@@ -1,0 +1,254 @@
+.......................s......sss..........s.s.s........................ [  9%]
+...s.............................................. [ 16%]
+...............F.......F.................s................F [ 25%]
+...FF................... [ 28%]
+.......F.................ss...........s...........................F..... [ 38%]
+...........................F...F.......F...........................F.... [ 48%]
+........................................................................ [ 58%]
+........................................................................ [ 68%]
+................................................................... [ 77%]
+.........s.s.s.s....s........................... [ 84%]
+....................................ss.s.s..s.s.s...s.s...........ss.. [ 93%]
+s........s.s.s.s............................                      [100%]
+=================================== FAILURES ===================================
+____ TestV122ScenarioFixesAndGates.test_v122_canonical_invariants_preserved ____
+
+self = <test_v122_scenario_fixes_and_gates.TestV122ScenarioFixesAndGates testMethod=test_v122_canonical_invariants_preserved>
+
+    def test_v122_canonical_invariants_preserved(self) -> None:
+        self.assertEqual(hashlib.sha256(BASE_YAML.read_bytes()).hexdigest(), EXPECTED_BASE_SHA)
+        self.assertEqual(hashlib.sha256(RF_YAML.read_bytes()).hexdigest(), EXPECTED_RF_SHA)
+        algo_files = sorted((ROOT / "uav_network/algorithms").rglob("*.py"))
+>       self.assertEqual(len(algo_files), 30)
+E       AssertionError: 34 != 30
+
+tests/test_v122_scenario_fixes_and_gates.py:117: AssertionError
+__________________ test_original_yaml_algorithm_byte_identity __________________
+
+    def test_original_yaml_algorithm_byte_identity():
+        paths=(
+            'research/zhang_xue/configs/scenario_v103_ds_only_1km.yaml',
+            'research/zhang_xue/configs/scenario_v105_ds_rf_stress_1km.yaml',
+        )
+        expected=('3fcfe434b35c29310835c2aa99f982a96c4af58375dc5e916e1e4d017a832fc5',
+                  '3ee084e793716baa9ea83d842af0b51345690fdb8156ab0e5c527739ad033b76')
+        for p,h in zip(paths,expected):
+            assert hashlib.sha256((ROOT/p).read_bytes()).hexdigest()==h
+        algos=sorted((ROOT/'uav_network/algorithms').rglob('*.py'))
+>       assert len(algos)==30
+E       AssertionError: assert 34 == 30
+E        +  where 34 = len([PosixPath('/home/aduy/Documents/NCKH/UAV_V149_FULL_SOURCE_GATE_HARDENED_20261129/source/uav_network/algorithms/__init...H/UAV_V149_FULL_SOURCE_GATE_HARDENED_20261129/source/uav_network/algorithms/baselines/v149_masked_continuous.py'), ...])
+
+tests/test_v123_gimbal_action_contracts.py:112: AssertionError
+__ TestV127BugfixesAndConsolidation.test_v127_canonical_invariants_preserved ___
+
+self = <test_v127_bugfixes_and_consolidation.TestV127BugfixesAndConsolidation testMethod=test_v127_canonical_invariants_preserved>
+
+    def test_v127_canonical_invariants_preserved(self) -> None:
+        self.assertEqual(hashlib.sha256(BASE_YAML.read_bytes()).hexdigest(), EXPECTED_BASE_SHA)
+        self.assertEqual(hashlib.sha256(RF_YAML.read_bytes()).hexdigest(), EXPECTED_RF_SHA)
+        algo_files = sorted((ROOT / "uav_network/algorithms").rglob("*.py"))
+>       self.assertEqual(len(algo_files), 30)
+E       AssertionError: 34 != 30
+
+tests/test_v127_bugfixes_and_consolidation.py:68: AssertionError
+____ TestV128ScenarioEvidence.test_pilot_3seeds_has_no_raw_per_seed_trials _____
+
+self = <test_v128_scenario_evidence_contracts.TestV128ScenarioEvidence testMethod=test_pilot_3seeds_has_no_raw_per_seed_trials>
+
+    def test_pilot_3seeds_has_no_raw_per_seed_trials(self):
+>       d = json.loads(PILOT.read_text())
+                       ^^^^^^^^^^^^^^^^^
+
+tests/test_v128_scenario_evidence_contracts.py:44: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/home/aduy/miniconda3/lib/python3.13/pathlib/_local.py:546: in read_text
+    return PathBase.read_text(self, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/aduy/miniconda3/lib/python3.13/pathlib/_abc.py:632: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/home/aduy/Documents/NCKH/UAV_V149_FULL_SOURCE_GATE_HARDENED_20261129/source/outputs/v127_audit_and_action_pilot/V127_ACTION_PILOT_CRN_RESULTS.json')
+mode = 'r', buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '/home/aduy/Documents/NCKH/UAV_V149_FULL_SOURCE_GATE_HARDENED_20261129/source/outputs/v127_audit_and_action_pilot/V127_ACTION_PILOT_CRN_RESULTS.json'
+
+/home/aduy/miniconda3/lib/python3.13/pathlib/_local.py:537: FileNotFoundError
+_ TestV128ScenarioEvidence.test_registry_exactly_102_ids_and_mutually_exclusive_buckets _
+
+self = <test_v128_scenario_evidence_contracts.TestV128ScenarioEvidence testMethod=test_registry_exactly_102_ids_and_mutually_exclusive_buckets>
+
+    def test_registry_exactly_102_ids_and_mutually_exclusive_buckets(self):
+>       d=json.loads(REGISTRY.read_text())
+                     ^^^^^^^^^^^^^^^^^^^^
+
+tests/test_v128_scenario_evidence_contracts.py:57: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/home/aduy/miniconda3/lib/python3.13/pathlib/_local.py:546: in read_text
+    return PathBase.read_text(self, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/aduy/miniconda3/lib/python3.13/pathlib/_abc.py:632: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/home/aduy/Documents/NCKH/UAV_V149_FULL_SOURCE_GATE_HARDENED_20261129/source/outputs/v127_audit_and_action_pilot/V127_CONSOLIDATED_CONFLICTS_C01_C102.json')
+mode = 'r', buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '/home/aduy/Documents/NCKH/UAV_V149_FULL_SOURCE_GATE_HARDENED_20261129/source/outputs/v127_audit_and_action_pilot/V127_CONSOLIDATED_CONFLICTS_C01_C102.json'
+
+/home/aduy/miniconda3/lib/python3.13/pathlib/_local.py:537: FileNotFoundError
+______ TestV132PolishAndG05Probe.test_v132_canonical_invariants_preserved ______
+
+self = <test_v132_polish_and_g05_probe.TestV132PolishAndG05Probe testMethod=test_v132_canonical_invariants_preserved>
+
+    def test_v132_canonical_invariants_preserved(self) -> None:
+        self.assertEqual(hashlib.sha256(BASE_YAML.read_bytes()).hexdigest(), EXPECTED_BASE_SHA)
+        self.assertEqual(hashlib.sha256(RF_YAML.read_bytes()).hexdigest(), EXPECTED_RF_SHA)
+        algo_files = sorted((ROOT / "uav_network/algorithms").rglob("*.py"))
+>       self.assertEqual(len(algo_files), 30)
+E       AssertionError: 34 != 30
+
+tests/test_v132_polish_and_g05_probe.py:45: AssertionError
+__________________ test_exact_frozen_algorithms_scenarios_33 ___________________
+
+    def test_exact_frozen_algorithms_scenarios_33():
+     import hashlib
+>    frozen=json.loads((ROOT.parent/"reports/V136_FROZEN_SOURCE_LINEAGE_SHA256.json").read_text())["frozen33_hashes"]
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_v137_benchmarl_curve_protocol.py:125: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/home/aduy/miniconda3/lib/python3.13/pathlib/_local.py:546: in read_text
+    return PathBase.read_text(self, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/aduy/miniconda3/lib/python3.13/pathlib/_abc.py:632: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/home/aduy/Documents/NCKH/UAV_V149_FULL_SOURCE_GATE_HARDENED_20261129/reports/V136_FROZEN_SOURCE_LINEAGE_SHA256.json')
+mode = 'r', buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '/home/aduy/Documents/NCKH/UAV_V149_FULL_SOURCE_GATE_HARDENED_20261129/reports/V136_FROZEN_SOURCE_LINEAGE_SHA256.json'
+
+/home/aduy/miniconda3/lib/python3.13/pathlib/_local.py:537: FileNotFoundError
+________________ test_root_source_and_tests_governed_500_lines _________________
+
+    def test_root_source_and_tests_governed_500_lines():
+        for root in ("uav_network", "tests", "scripts", "research/zhang_xue/src"):
+            p = ROOT / root
+            for file in p.rglob("*.py"):
+>               assert len(file.read_text().splitlines()) <= 500, file
+E               AssertionError: PosixPath('/home/aduy/Documents/NCKH/UAV_V149_FULL_SOURCE_GATE_HARDENED_20261129/source/scripts/gpu/run_v149_audited_rollout.py')
+E               assert 570 <= 500
+E                +  where 570 = len(['#!/usr/bin/env python3', '"""V84 verified GPU-vectorized Warp worlds -> MATD3/MASAC rollout with shield-aware replay...ire ablations.', '- Accumulates episode/termination/safety counters on-device and syncs only on `--log-interval`', ...])
+E                +    where ['#!/usr/bin/env python3', '"""V84 verified GPU-vectorized Warp worlds -> MATD3/MASAC rollout with shield-aware replay...ire ablations.', '- Accumulates episode/termination/safety counters on-device and syncs only on `--log-interval`', ...] = <built-in method splitlines of str object at 0x49c3c4e0>()
+E                +      where <built-in method splitlines of str object at 0x49c3c4e0> = '#!/usr/bin/env python3\n"""V84 verified GPU-vectorized Warp worlds -> MATD3/MASAC rollout with shield-aware replay.\n...TED" else (3 if result["status"].startswith("BLOCKED") else 1)\n\n\nif __name__ == "__main__":\n    sys.exit(main())\n'.splitlines
+E                +        where '#!/usr/bin/env python3\n"""V84 verified GPU-vectorized Warp worlds -> MATD3/MASAC rollout with shield-aware replay.\n...TED" else (3 if result["status"].startswith("BLOCKED") else 1)\n\n\nif __name__ == "__main__":\n    sys.exit(main())\n' = read_text()
+E                +          where read_text = PosixPath('/home/aduy/Documents/NCKH/UAV_V149_FULL_SOURCE_GATE_HARDENED_20261129/source/scripts/gpu/run_v149_audited_rollout.py').read_text
+
+tests/test_v60_scenario_boundary.py:56: AssertionError
+____________ test_folder_policy_all_source_files_at_most_500_lines _____________
+
+    def test_folder_policy_all_source_files_at_most_500_lines():
+        from scripts.maintenance.source_inventory import source_paths
+        for name in source_paths(ROOT):
+            f = ROOT / name
+            if f.suffix != '.py':
+                continue
+>           assert len(f.read_text().splitlines()) <= 500, f.relative_to(ROOT)
+E           AssertionError: PosixPath('scripts/gpu/run_v140_flash_recipe_rollout.py')
+E           assert 537 <= 500
+E            +  where 537 = len(['#!/usr/bin/env python3', '"""V84 verified GPU-vectorized Warp worlds -> MATD3/MASAC rollout with shield-aware replay...ire ablations.', '- Accumulates episode/termination/safety counters on-device and syncs only on `--log-interval`', ...])
+E            +    where ['#!/usr/bin/env python3', '"""V84 verified GPU-vectorized Warp worlds -> MATD3/MASAC rollout with shield-aware replay...ire ablations.', '- Accumulates episode/termination/safety counters on-device and syncs only on `--log-interval`', ...] = <built-in method splitlines of str object at 0x49050fb0>()
+E            +      where <built-in method splitlines of str object at 0x49050fb0> = '#!/usr/bin/env python3\n"""V84 verified GPU-vectorized Warp worlds -> MATD3/MASAC rollout with shield-aware replay.\n...TED" else (3 if result["status"].startswith("BLOCKED") else 1)\n\n\nif __name__ == "__main__":\n    sys.exit(main())\n'.splitlines
+E            +        where '#!/usr/bin/env python3\n"""V84 verified GPU-vectorized Warp worlds -> MATD3/MASAC rollout with shield-aware replay.\n...TED" else (3 if result["status"].startswith("BLOCKED") else 1)\n\n\nif __name__ == "__main__":\n    sys.exit(main())\n' = read_text()
+E            +          where read_text = PosixPath('/home/aduy/Documents/NCKH/UAV_V149_FULL_SOURCE_GATE_HARDENED_20261129/source/scripts/gpu/run_v140_flash_recipe_rollout.py').read_text
+
+tests/test_v63_folder_architecture.py:40: AssertionError
+_______ test_source_manifests_cover_entire_git_tree_and_research_subset ________
+
+    def test_source_manifests_cover_entire_git_tree_and_research_subset():
+        result=subprocess.run([sys.executable,str(CHECKER),'--check'],cwd=ROOT,
+                              capture_output=True,text=True)
+>       assert result.returncode==0, result.stdout+result.stderr
+E       AssertionError: FAIL SOURCE_SHA256_MANIFEST.json: missing, stale or incomplete source manifest
+E         
+E       assert 1 == 0
+E        +  where 1 = CompletedProcess(args=['/home/aduy/miniconda3/bin/python', '/home/aduy/Documents/NCKH/UAV_V149_FULL_SOURCE_GATE_HARDEN...'], returncode=1, stdout='FAIL SOURCE_SHA256_MANIFEST.json: missing, stale or incomplete source manifest\n', stderr='').returncode
+
+tests/test_v63_source_integrity.py:14: AssertionError
+_____ test_portable_source_archive_passes_policy_and_checksums_without_git _____
+
+tmp_path = PosixPath('/tmp/pytest-of-aduy/pytest-1/test_portable_source_archive_p0')
+
+    def test_portable_source_archive_passes_policy_and_checksums_without_git(tmp_path):
+        root = Path(__file__).resolve().parents[1]
+        archived = tmp_path / 'unpacked'
+        names = source_paths(root)
+        for name in names:
+            if not name:
+                continue
+            src = root / name
+            target = archived / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, target)
+        assert not (archived / '.git').exists()
+        for script, args in (
+            ('scripts/maintenance/verify_source_manifests.py', ['--check']),
+            ('scripts/maintenance/check_project_policy.py', ['--scope', 'full']),
+        ):
+            result = subprocess.run([sys.executable, script, *args], cwd=archived, capture_output=True, text=True)
+>           assert result.returncode == 0, (result.stdout, result.stderr)
+E           AssertionError: ('FAIL SOURCE_SHA256_MANIFEST.json: missing, stale or incomplete source manifest
+E             ', '')
+E           assert 1 == 0
+E            +  where 1 = CompletedProcess(args=['/home/aduy/miniconda3/bin/python', 'scripts/maintenance/verify_source_manifests.py', '--check'], returncode=1, stdout='FAIL SOURCE_SHA256_MANIFEST.json: missing, stale or incomplete source manifest\n', stderr='').returncode
+
+tests/test_v64_portable_archive.py:26: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_v122_scenario_fixes_and_gates.py::TestV122ScenarioFixesAndGates::test_v122_canonical_invariants_preserved
+FAILED tests/test_v123_gimbal_action_contracts.py::test_original_yaml_algorithm_byte_identity
+FAILED tests/test_v127_bugfixes_and_consolidation.py::TestV127BugfixesAndConsolidation::test_v127_canonical_invariants_preserved
+FAILED tests/test_v128_scenario_evidence_contracts.py::TestV128ScenarioEvidence::test_pilot_3seeds_has_no_raw_per_seed_trials
+FAILED tests/test_v128_scenario_evidence_contracts.py::TestV128ScenarioEvidence::test_registry_exactly_102_ids_and_mutually_exclusive_buckets
+FAILED tests/test_v132_polish_and_g05_probe.py::TestV132PolishAndG05Probe::test_v132_canonical_invariants_preserved
+FAILED tests/test_v137_benchmarl_curve_protocol.py::test_exact_frozen_algorithms_scenarios_33
+FAILED tests/test_v60_scenario_boundary.py::test_root_source_and_tests_governed_500_lines
+FAILED tests/test_v63_folder_architecture.py::test_folder_policy_all_source_files_at_most_500_lines
+FAILED tests/test_v63_source_integrity.py::test_source_manifests_cover_entire_git_tree_and_research_subset
+FAILED tests/test_v64_portable_archive.py::test_portable_source_archive_passes_policy_and_checksums_without_git
+11 failed, 678 passed, 33 skipped, 121 subtests passed in 88.50s (0:01:28)

@@ -1,0 +1,29 @@
+Warp 1.19.0 initialized:
+   CUDA Toolkit 13.4, Driver 13.2
+   Devices:
+     "cpu"      : "x86_64"
+     "cuda:0"   : "NVIDIA GeForce RTX 3060" (12 GiB, sm_86, mempool enabled)
+   Kernel cache:
+     /root/.cache/warp/1.19.0
+Module zhang_xue.gpu.kernels.reset_v67 50feae5 load on device 'cuda:0' took 1.15 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_reset_obs d388ec7 load on device 'cuda:0' took 1.62 ms  (cached)
+Module zhang_xue.gpu.kernels.phy_v67 94a15f9 load on device 'cuda:0' took 0.78 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v89_hello_peer fe1377e load on device 'cuda:0' took 1.11 ms  (cached)
+Module zhang_xue.gpu.kernels.inject_v67 be787c4 load on device 'cuda:0' took 1.18 ms  (cached)
+INIT 16 seconds 0.772 guard {'environments': 16, 'episode_steps': 0, 'active_truth_per_world_min': 15, 'active_truth_per_world_max': 15, 'distinct_target_layouts': 16}
+Module zhang_xue.gpu.kernels.mission_v93_validation 683798f load on device 'cuda:0' took 0.79 ms  (cached)
+Module zhang_xue.gpu.kernels.events_v67 b15029a load on device 'cuda:0' took 0.90 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v80_shield f9db8c7 load on device 'cuda:0' took 1.58 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_kernels 33de110 load on device 'cuda:0' took 2.52 ms  (cached)
+STEP 16 0 mean_reward 11.0 completed 0
+STEP 16 1 mean_reward 0.0 completed 0
+ENV_PASS 16 total_seconds 0.851
+INIT 128 seconds 0.01 guard {'environments': 128, 'episode_steps': 0, 'active_truth_per_world_min': 15, 'active_truth_per_world_max': 15, 'distinct_target_layouts': 128}
+STEP 128 0 mean_reward 11.0 completed 0
+STEP 128 1 mean_reward 0.0 completed 0
+ENV_PASS 128 total_seconds 0.048
+INIT 1024 seconds 0.011 guard {'environments': 1024, 'episode_steps': 0, 'active_truth_per_world_min': 15, 'active_truth_per_world_max': 15, 'distinct_target_layouts': 1024}
+STEP 1024 0 mean_reward 11.0 completed 0
+STEP 1024 1 mean_reward 0.0 completed 0
+ENV_PASS 1024 total_seconds 0.091
+GPU_WARP_SCALING_PASS_E16_E128_E1024
