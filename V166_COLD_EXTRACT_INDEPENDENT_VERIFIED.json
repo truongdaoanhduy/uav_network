@@ -1,0 +1,25 @@
+{
+  "status": "COLD_EXTRACT_FULL_SOURCE_PYTEST_SHA_PROOF_PASS",
+  "initial_zip_sha256": "4ebb6cf163050402b34f85274d73837f834072711acd9368f7aba95cb01d7c10",
+  "zip_individual_member_sha256_verified": 890,
+  "zip_total_members": 891,
+  "source_has_no_git_dir": true,
+  "project_source_files": 706,
+  "upstream_original_tracked_manifest_files": 173,
+  "frozen_config_and_canonical_sha256_unchanged": true,
+  "nested_V165_history_sha256_verified": true,
+  "cold_compileall": "PASS",
+  "cold_manifest_root": 704,
+  "cold_manifest_research": 144,
+  "cold_policy_files": 706,
+  "cold_policy_violations": 0,
+  "cold_full_pytest": {
+    "passed": 970,
+    "skipped": 34,
+    "subtests_passed": 203,
+    "failed": 0
+  },
+  "cold_pytest_log_sha256": "c29b603322979f7be92bce6a4a0c994f9c04364ed1a664bd59da1b770358bb31",
+  "generated_utc": "2026-11-29T17:43:17.231982+00:00",
+  "note": "Final rebuilt release adds this cold proof and log. Expected outer ZIP SHA will change, tracked source unchanged."
+}

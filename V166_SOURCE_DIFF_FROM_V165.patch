@@ -1,0 +1,188 @@
+diff --git a/SOURCE_SHA256_MANIFEST.json b/SOURCE_SHA256_MANIFEST.json
+index 95c3b4f..277ca74 100644
+--- a/SOURCE_SHA256_MANIFEST.json
++++ b/SOURCE_SHA256_MANIFEST.json
+@@ -303,8 +303,8 @@
+   "research/zhang_xue/src/zhang_xue/gpu/layout_v67.py": "c96c3accf8c5ff8999a946d0a00d1a7ef8b8e3a0110544896ea1bc2d62ca38d9",
+   "research/zhang_xue/src/zhang_xue/gpu/mac_functions.py": "91da2e0392826d58a3bb5c669b058fdb02568ca3f48be8930e05d8b53514c794",
+   "research/zhang_xue/src/zhang_xue/gpu/mission_v78.py": "359088d18b1e704e6a7c326713eb7effd2e6a84d1c3e69d173f9d97f543d52c8",
+-  "research/zhang_xue/src/zhang_xue/gpu/mission_v79.py": "172f69d393086123fc19759cd2e4798f0da0d9f78b8e573c862fa047e91dfdfc",
+-  "research/zhang_xue/src/zhang_xue/gpu/mission_v80.py": "85efc8e4087b8e827556133f1f79cc190f697da328bf8abe2b4099ea1851da61",
++  "research/zhang_xue/src/zhang_xue/gpu/mission_v79.py": "b6e59ab1409c630fc94382fdd7bd3e5377495c47c335614a9a5afa3c5d833c30",
++  "research/zhang_xue/src/zhang_xue/gpu/mission_v80.py": "8dbe2e4f682354cff2ef2bb10eb0d3a353318be90aecd46ebcb895a689d232e9",
+   "research/zhang_xue/src/zhang_xue/gpu/parity_v67_ref.py": "0b25f13fd179605e91e3a587d681a5523e9fa7ea6a82b0604c315cb4b55610f6",
+   "research/zhang_xue/src/zhang_xue/gpu/runtime.py": "6dab1a52feabc855a730dc13efef18f701edc32a6d99ffddc198100a8575f5b6",
+   "research/zhang_xue/src/zhang_xue/gpu/runtime_v65.py": "0322845bcff536e46a57bf2533473d053b8f9e17717d355dafc2757bca82a5ec",
+@@ -404,7 +404,7 @@
+   "scripts/gpu/v155_cli/v149.py": "f92d4f0b8524ed13c45a578a6b68420896560f67990fecd35f824737965630fc",
+   "scripts/gpu/v155_cli/v151.py": "d2d1315113978a9995c6841e034a5f7f3e519db1a1253a22428c7fe8a2f06e4b",
+   "scripts/gpu/v156_step_contract.py": "2ebfd087176f5617afecd7ec0f9dcff89c4313e7a817361ff9f17375e27eef5d",
+-  "scripts/gpu/v157_launch.py": "d62f1c677b6264a8d79a40ec843892ee18cf69607e5e7de336781d3a52115256",
++  "scripts/gpu/v157_launch.py": "bfd6cb0db5c646c7bbc6ed69a5c270d7e1d9cc5a57d8fa80a944611581b033e7",
+   "scripts/gpu/v158_scenario_cpu_e2e.py": "f572060bea67af921a73389858957839f49e0f1f769d87429686c7da9d66304b",
+   "scripts/gpu/v161_e1024_replay_500k_microbench.py": "7a9a6f009e911a1dec04b0dfe2f8bc2ad18f20c6a61a2e73ace5197e681a4a9f",
+   "scripts/gpu/v161_optimizer_forensics.py": "83082f94a968cdca19830943f374326089d0ad99949b2bf65a3559fd55bcff4d",
+@@ -577,6 +577,8 @@
+   "tests/test_v165_capture_feature_contract.py": "1eb76344dbd308c6ee496c06cbaeaa103a1c2a2ae4dc28924faf55acf0ae3848",
+   "tests/test_v165_capture_packet_event_semantics.py": "caf13658a4734a2cdaca92d3523bb08c9da19cee199e9a887d0b65823c7d8de2",
+   "tests/test_v165_real_upstream_ttl_nodecount.py": "1e8ae365da9ee5839ad9f7827c8db422bbe0531ae49fc2a2af2a6c9ba0f24cff",
++  "tests/test_v166_finite_rf_and_frozen_config.py": "38ca69fe211c4314596b7454849c850cb1b9129207a2ef4dc87ec850a77841be",
++  "tests/test_v166_learner_source_pin.py": "a7d86521e62b72a8541cbcb2cc5135016657c9b7b1b44e06954d16eafdc80a00",
+   "tests/test_v60_algorithm_smoke.py": "b0e77fa79a51007d4a9dc354285942317a2fcc54d5c884c1d3c0b17092e7a164",
+   "tests/test_v60_scenario_boundary.py": "a314f4dd7eacf5e23ed776f2d84a67c8689d35c72f5bdd2bad8b61c5c801724d",
+   "tests/test_v63_folder_architecture.py": "6c21c3764099630c99f259bf227f166213b6bb49272e8a6bf40628ff0c612a84",
+diff --git a/research/zhang_xue/SHA256_MANIFEST.json b/research/zhang_xue/SHA256_MANIFEST.json
+index ca36274..075c208 100644
+--- a/research/zhang_xue/SHA256_MANIFEST.json
++++ b/research/zhang_xue/SHA256_MANIFEST.json
+@@ -102,8 +102,8 @@
+   "src/zhang_xue/gpu/layout_v67.py": "c96c3accf8c5ff8999a946d0a00d1a7ef8b8e3a0110544896ea1bc2d62ca38d9",
+   "src/zhang_xue/gpu/mac_functions.py": "91da2e0392826d58a3bb5c669b058fdb02568ca3f48be8930e05d8b53514c794",
+   "src/zhang_xue/gpu/mission_v78.py": "359088d18b1e704e6a7c326713eb7effd2e6a84d1c3e69d173f9d97f543d52c8",
+-  "src/zhang_xue/gpu/mission_v79.py": "172f69d393086123fc19759cd2e4798f0da0d9f78b8e573c862fa047e91dfdfc",
+-  "src/zhang_xue/gpu/mission_v80.py": "85efc8e4087b8e827556133f1f79cc190f697da328bf8abe2b4099ea1851da61",
++  "src/zhang_xue/gpu/mission_v79.py": "b6e59ab1409c630fc94382fdd7bd3e5377495c47c335614a9a5afa3c5d833c30",
++  "src/zhang_xue/gpu/mission_v80.py": "8dbe2e4f682354cff2ef2bb10eb0d3a353318be90aecd46ebcb895a689d232e9",
+   "src/zhang_xue/gpu/parity_v67_ref.py": "0b25f13fd179605e91e3a587d681a5523e9fa7ea6a82b0604c315cb4b55610f6",
+   "src/zhang_xue/gpu/runtime.py": "6dab1a52feabc855a730dc13efef18f701edc32a6d99ffddc198100a8575f5b6",
+   "src/zhang_xue/gpu/runtime_v65.py": "0322845bcff536e46a57bf2533473d053b8f9e17717d355dafc2757bca82a5ec",
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/mission_v79.py b/research/zhang_xue/src/zhang_xue/gpu/mission_v79.py
+index c14bbc5..9a18939 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/mission_v79.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/mission_v79.py
+@@ -85,6 +85,13 @@ class GPUWorldV79Params:
+             raise ValueError("queue_capacity must be in [1, 127]")
+         if self.per_building_loss_db < 0.0 or not math.isfinite(self.per_building_loss_db):
+             raise ValueError("per_building_loss_db must be finite non-negative")
++        # V166 RF parameter fail-closed: NaN in CCA/SINR silently disables
++        # threshold comparisons in CUDA MAC kernels and poisons the experiment.
++        # These are logarithmic dB values, so finite negative values are valid.
++        for name in ("cca_threshold_dbm", "snr_threshold_db"):
++            v = getattr(self, name)
++            if type(v) not in (int, float) or not math.isfinite(v):
++                raise ValueError(f"{name} must be finite")
+         for name in ("noise_power_w", "tx_power_w", "uav_alt_m", "v_max_mps",
+                      "a_max_mps2", "uav_safe_distance_m", "e_max_j", "t_ref_s"):
+             x = getattr(self, name)
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/mission_v80.py b/research/zhang_xue/src/zhang_xue/gpu/mission_v80.py
+index 07cbafb..6df77c2 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/mission_v80.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/mission_v80.py
+@@ -19,6 +19,8 @@ class GPUWorldV80Params(GPUWorldV79Params):
+ 
+     def validate(self) -> None:
+         super().validate()
++        if type(self.strict_braking_terminate) is not bool:
++            raise ValueError("strict_braking_terminate must be bool")
+         # V79 fixed MAC duration, sensing sampling and physical shield assume dt=1s.
+         # Reject alternative dt instead of silently simulating a different experiment.
+         if not math.isfinite(self.dt_s) or abs(self.dt_s - 1.0) > 1.0e-12:
+diff --git a/scripts/gpu/v157_launch.py b/scripts/gpu/v157_launch.py
+index 77f1df8..73add01 100644
+--- a/scripts/gpu/v157_launch.py
++++ b/scripts/gpu/v157_launch.py
+@@ -12,18 +12,26 @@ RUNNER=BASE/"scripts/gpu/run_v151_episode_rollout.py"
+ MIRROR=BASE/"scripts/gpu/v151_tracking.py"
+ V157=BASE/"research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml"
+ CANONICAL=BASE/"uav_network/algorithms/baselines/canonical_continuous.py"
++# The V157 canonical baseline actually dispatches to these masked derivatives
++# (MATD3->V147, MASAC per-agent alpha->V149). Pin their bytes as well.
++V147=BASE/"uav_network/algorithms/baselines/v147_masked_continuous.py"
++V149=BASE/"uav_network/algorithms/baselines/v149_masked_continuous.py"
+ EXPECTED_V157="8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530"
+ EXPECTED_CANONICAL="b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135"
++EXPECTED_V147="6a99bcb8fcccd12b124fc9d3c18c69ac906cd4891de5ded28232dab82b778e6a"
++EXPECTED_V149="a04e0b97eec589801021ac9147509d8f30f55ed9c7d3a5289ddaa491643f4565"
+ def hashfile(p):
+     h=hashlib.sha256()
+     with p.open("rb") as f:
+         for block in iter(lambda:f.read(1024*1024),b""):h.update(block)
+     return h.hexdigest()
+ def preflight(args):
+-    for p in (RUNNER,MIRROR,V157,CANONICAL):
++    for p in (RUNNER,MIRROR,V157,CANONICAL,V147,V149):
+         if not p.is_file():raise FileNotFoundError(p)
+     if hashfile(V157)!=EXPECTED_V157:raise RuntimeError("Frozen V157 scenario SHA changed")
+     if hashfile(CANONICAL)!=EXPECTED_CANONICAL:raise RuntimeError("Frozen canonical learner SHA changed")
++    if hashfile(V147)!=EXPECTED_V147:raise RuntimeError("Frozen V147 masked MATD3 learner SHA changed")
++    if hashfile(V149)!=EXPECTED_V149:raise RuntimeError("Frozen V149 per-agent-alpha MASAC learner SHA changed")
+     free=shutil.disk_usage(args.runs_dir).free
+     # 3 model snapshots + best + final ~0.9 GiB/algorithm, model has 183MiB.
+     if free<5*1024**3:raise RuntimeError("Need at least 5GiB free disk for model-only checkpointing")
+diff --git a/tests/test_v166_finite_rf_and_frozen_config.py b/tests/test_v166_finite_rf_and_frozen_config.py
+new file mode 100644
+index 0000000..0f08afc
+--- /dev/null
++++ b/tests/test_v166_finite_rf_and_frozen_config.py
+@@ -0,0 +1,35 @@
++"""V166: RF thresholds must reject nonfinite values before Warp compilation."""
++from pathlib import Path
++import math
++import pytest
++from zhang_xue.gpu.mission_v80 import GPUWorldV80Params
++
++YAML=Path(__file__).resolve().parents[1]/'research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml'
++
++@pytest.mark.parametrize('name,value',[
++    ('cca_threshold_dbm',float('nan')),
++    ('cca_threshold_dbm',float('inf')),
++    ('cca_threshold_dbm',-float('inf')),
++    ('snr_threshold_db',float('nan')),
++    ('snr_threshold_db',float('inf')),
++    ('snr_threshold_db',-float('inf')),
++])
++def test_nonfinite_rf_threshold_fails_before_warp(name,value):
++    with pytest.raises(ValueError,match=name):
++        GPUWorldV80Params.from_yaml(YAML,envs=1,device='cpu',seed=44,**{name:value})
++
++@pytest.mark.parametrize('value',[None,0,1,'false',float('nan')])
++def test_braking_strict_flag_is_real_boolean(value):
++    with pytest.raises(ValueError,match='strict_braking_terminate'):
++        GPUWorldV80Params.from_yaml(YAML,envs=1,device='cpu',seed=44,strict_braking_terminate=value)
++
++@pytest.mark.parametrize('cca,snr',[(-82.0,6.0),(-100.0,-3.0)])
++def test_finite_realistic_rf_threshold_remains_supported(cca,snr):
++    p=GPUWorldV80Params.from_yaml(YAML,envs=1,device='cpu',seed=44,cca_threshold_dbm=cca,snr_threshold_db=snr)
++    assert p.cca_threshold_dbm==cca and p.snr_threshold_db==snr
++
++def test_frozen_yaml_no_implicit_capture():
++    p=GPUWorldV80Params.from_yaml(YAML,envs=1,device='cpu',seed=44)
++    assert not p.enable_strongest_capture
++    assert p.horizon==1000 and p.v_max_mps==15.0
++    assert p.uav_safe_distance_m==50.0 and p.enable_peer is False
+diff --git a/tests/test_v166_learner_source_pin.py b/tests/test_v166_learner_source_pin.py
+new file mode 100644
+index 0000000..9a777dc
+--- /dev/null
++++ b/tests/test_v166_learner_source_pin.py
+@@ -0,0 +1,30 @@
++"""V166: V157 launcher must pin actual V147/V149 learner variants, not canonical alone."""
++from __future__ import annotations
++from types import SimpleNamespace
++import pytest
++from scripts.gpu import v157_launch as v
++
++
++def args(tmp_path):
++    return SimpleNamespace(runs_dir=tmp_path,require_online=False,
++                           envs=1024,batch_size=2048,replay_capacity=500000)
++
++
++@pytest.mark.parametrize("target", ["V147","V149"])
++def test_launcher_blocks_masked_learner_drift_without_changing_canonical(monkeypatch,tmp_path,target):
++    real_hash=v.hashfile
++    file=getattr(v,target)
++    monkeypatch.setattr(v,"hashfile",lambda path: "0"*64 if path==file else real_hash(path))
++    monkeypatch.setattr(v.shutil,"disk_usage",lambda _: SimpleNamespace(free=12*1024**3))
++    with pytest.raises(RuntimeError,match=f"{target}"):
++        v.preflight(args(tmp_path))
++
++
++def test_launcher_pins_both_actually_used_masked_variants():
++    assert v.EXPECTED_V147 == v.hashfile(v.V147)
++    assert v.EXPECTED_V149 == v.hashfile(v.V149)
++
++
++def test_launcher_still_preserves_default_canonical_hash():
++    assert v.EXPECTED_V157 == v.hashfile(v.V157)
++    assert v.EXPECTED_CANONICAL == v.hashfile(v.CANONICAL)

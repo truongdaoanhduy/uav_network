@@ -1,0 +1,90 @@
+{
+  "status": "ENGINEERING_BASELINE_GATE_PASS_MODELED_SCIENCE_GAPS_OPEN",
+  "source_commit": "322dd5208b9d5fbd05ac479d28c7ae27ad89b939",
+  "user_frozen_baseline_unchanged": true,
+  "source_files": 706,
+  "root_manifest_entries": 704,
+  "research_manifest_entries": 144,
+  "project_policy_violations": 0,
+  "full_pytest_ubuntu": [
+    {
+      "passed": 970,
+      "skipped": 34,
+      "subtests_passed": 203,
+      "failed": 0
+    },
+    {
+      "passed": 970,
+      "skipped": 34,
+      "subtests_passed": 203,
+      "failed": 0
+    }
+  ],
+  "prepatch_rf_and_flag_tests": {
+    "failed": 11,
+    "passed": 3
+  },
+  "prepatch_active_learner_hash_tests": {
+    "failed": 3,
+    "passed": 1
+  },
+  "postpatch_new_targeted": {
+    "passed": 18
+  },
+  "frozen_scenario_sha256": "8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530",
+  "frozen_canonical_learner_sha256": "b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135",
+  "frozen_tag_commit": "2becd5ebfc2b7804abf0c6807faf22cdd0f2600f",
+  "original_UavNetSim_commit": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
+  "cuda_gpu": "GeForce RTX 3060 12GB",
+  "adversarial_cuda_stress": {
+    "boundary_push": {
+      "status": "PASS_STRESS_RESET_MODE",
+      "envs": 1024,
+      "steps": 1000,
+      "seed": 44,
+      "ever_safety_failure_worlds": 0,
+      "ever_overflow_worlds": 0,
+      "ever_nonfinite_worlds": 0,
+      "max_reward_component_sum_error": 5.960464477539063e-08,
+      "world_steps_per_sec": 57597.11
+    },
+    "command_churn": {
+      "status": "PASS_STRESS_RESET_MODE",
+      "envs": 1024,
+      "steps": 1000,
+      "seed": 44,
+      "ever_safety_failure_worlds": 0,
+      "ever_overflow_worlds": 0,
+      "ever_nonfinite_worlds": 0,
+      "max_reward_component_sum_error": 0.0,
+      "world_steps_per_sec": 43480.59
+    },
+    "random_exploration": {
+      "status": "PASS_STRESS_RESET_MODE",
+      "envs": 1024,
+      "steps": 1000,
+      "seed": 44,
+      "ever_safety_failure_worlds": 0,
+      "ever_overflow_worlds": 0,
+      "ever_nonfinite_worlds": 0,
+      "max_reward_component_sum_error": 1.9073486328125e-06,
+      "world_steps_per_sec": 33097.19
+    }
+  },
+  "frozen_baseline_cuda_e4096_t1000": {
+    "status": "PASS",
+    "seconds": 51.677,
+    "zero_safety_overflow_nonfinite_ledger": true,
+    "previous_v165_all_non_timing_fields_identical": true
+  },
+  "gpu_learner_MATD3_MASAC_2_updates_4_heldout_each": "PASS",
+  "findings_total": 45,
+  "findings_software_bugs_confirmed_fixed": 3,
+  "findings_entrypoint_misuse_risks": 2,
+  "remaining_findings_are_non_bug_model_science_ops_or_not_tested": 40,
+  "scientific_validation_full": false,
+  "full_original_UavNetSim_packet_parity": false,
+  "pilot_2000_to_3000_episodes_run": false,
+  "guarantee_no_untested_bugs": false,
+  "generated_utc": "2026-11-29T17:43:17.270260+00:00"
+}
