@@ -13,11 +13,11 @@ def parse_and_validate_args(ROOT: Path, description: str):
     parser.add_argument("--envs", type=int, default=1024)
     parser.add_argument("--steps", type=int, default=None, help="Optional MAX vector steps; auto-derived from completed episode budget")
     parser.add_argument("--episodes", type=int, default=20000, help="TARGET actual completed training episodes (not vector steps)")
-    parser.add_argument("--episode-steps", type=int, default=1000, help="Max simulator steps PER episode; V103=900 is overridden only at runtime")
+    parser.add_argument("--episode-steps", type=int, default=None, help="Maximum steps PER episode; default is read from scenario YAML (V103: 900)")
     parser.add_argument("--validation-every-episodes", type=int, default=1000, help="Run held-out validation after each N completed TRAINING episodes")
     parser.add_argument("--keep-model-snapshots", type=int, default=3, help="BenchMARL-like retention; independent best/latest/final files")
     parser.add_argument("--log-interval", type=int, default=100)
-    parser.add_argument("--horizon", type=int, default=None, help="Legacy alias; must agree with --episode-steps")
+    parser.add_argument("--horizon", type=int, default=None, help=argparse.SUPPRESS)  # deprecated input, never a separate step length
     parser.add_argument("--strict-braking-terminate", action="store_true")
     parser.add_argument("--updates-per-step", type=int, default=1)
     parser.add_argument("--batch-size", type=int, default=2048)
@@ -65,15 +65,26 @@ def parse_and_validate_args(ROOT: Path, description: str):
     parser.add_argument("--allow-experimental-physics", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    if args.episodes < 1 or args.episode_steps < 1 or args.envs < 1 or args.log_interval < 1:
+    if (args.episodes < 1 or args.envs < 1 or args.log_interval < 1
+            or (args.episode_steps is not None and args.episode_steps < 1)):
         parser.error("Episodes, episode-steps, envs and log-interval must be positive")
     if args.validation_every_episodes < 0 or args.keep_model_snapshots < 1:
         parser.error("Invalid validation cadence or snapshot retention")
     if args.eval_interval:
         parser.error("V151 uses --validation-every-episodes (actual completed episodes), not --eval-interval")
-    if args.horizon is not None and args.horizon != args.episode_steps:
-        parser.error("--horizon must equal --episode-steps in V151")
-    args.horizon = args.episode_steps
+    if args.horizon is not None:
+        if args.episode_steps is not None and args.horizon != args.episode_steps:
+            parser.error("Legacy --horizon disagrees with --episode-steps")
+        args.episode_steps = args.horizon
+    from scripts.gpu.v156_step_contract import resolve_episode_steps
+    try:
+        args.episode_steps = resolve_episode_steps(
+            args.scenario, args.episode_steps, args.scenario_set)
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))
+    # The Warp's internal horizon is populated from the scenario YAML.
+    # Never set an independent runtime override as V151 previously did.
+    args.horizon = None
     minimum_steps = ((args.episodes+args.envs-1)//args.envs)*args.episode_steps
     if args.steps is None:args.steps=minimum_steps
     if args.steps < 1:parser.error("Invalid max vector steps")

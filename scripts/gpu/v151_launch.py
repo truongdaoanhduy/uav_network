@@ -131,7 +131,7 @@ def main():
     p.add_argument("--execute",action="store_true",help="Explicitly start billed long training (default plan only)")
     p.add_argument("--offline-ok",action="store_true",help="Allow local W&B offline + HF ZIP shards if secrets missing")
     p.add_argument("--episodes",type=int,default=20000)
-    p.add_argument("--episode-steps",type=int,default=1000)
+    p.add_argument("--episode-steps",type=int,default=None,help="Maximum steps per episode; defaults to V103 YAML (900)")
     p.add_argument("--validation-every-episodes",type=int,default=1000)
     p.add_argument("--validation-episodes",type=int,default=100)
     p.add_argument("--eval-episodes",type=int,default=1000)
@@ -152,9 +152,15 @@ def main():
     p.add_argument("--hf-archive-interval",type=float,default=600)
     args=p.parse_args()
     args.require_online=not args.offline_ok
-    if (args.episodes<1 or args.episode_steps<1 or args.validation_every_episodes<1 or
-        args.validation_episodes<1 or args.eval_episodes<1 or args.keep_snapshots<1):
+    if (args.episodes<1 or (args.episode_steps is not None and args.episode_steps<1)
+        or args.validation_every_episodes<1 or args.validation_episodes<1
+        or args.eval_episodes<1 or args.keep_snapshots<1):
         p.error("All episode and snapshot settings must be positive")
+    from v156_step_contract import resolve_episode_steps
+    try:
+        args.episode_steps = resolve_episode_steps(V103, args.episode_steps)
+    except (ValueError, OSError) as exc:
+        p.error(str(exc))
     args.runs_dir.mkdir(parents=True,exist_ok=True)
     preflight(args)
     seq=["masac","matd3"] if args.algorithm=="both" else [args.algorithm]
