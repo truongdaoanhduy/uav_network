@@ -196,7 +196,19 @@ def evaluate_policy_heldout(
         scenario_overrides=tuple(scenario_overrides),
         horizon=int(horizon), strict_braking_terminate=bool(strict_braking_terminate),
     )
-    world = WarpParallelMissionV80(params)
+    # V162: even initial Warp kernel launches (world reset, buffers and observation)
+    # must follow the active Torch stream when the evaluator is entered under a
+    # non-default CUDA stream. Same pattern used for world.step() below.
+    _init_stream = (
+        wp.stream_from_torch(torch.cuda.current_stream(torch.device(world_device)))
+        if str(world_device).startswith("cuda") and torch.cuda.is_available()
+        else None
+    )
+    if _init_stream is not None:
+        with wp.ScopedStream(_init_stream):
+            world = WarpParallelMissionV80(params)
+    else:
+        world = WarpParallelMissionV80(params)
     tracker = CompletedEpisodeTracker(int(episodes), e_max_j=float(params.e_max_j), num_targets=15)
     finished = np.zeros(int(episodes), dtype=bool)
 
