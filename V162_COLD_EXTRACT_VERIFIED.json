@@ -1,0 +1,16 @@
+{
+  "status": "PASS",
+  "generated_utc": "2026-11-29T15:46:53.796444+00:00",
+  "initial_zip_sha256": "c4d22c64bf66b73ccf9c6b349c2ccc163ffc63e847604610e5b1c9a47e38883f",
+  "checked_member_count": 762,
+  "source_member_count": 670,
+  "source_no_git_dir": true,
+  "source_sha_manifests": "668+144 PASS",
+  "project_policy": "670 source files, zero violations",
+  "original_nested_V161_V160_bundle_intact": true,
+  "V157_yaml_and_canonical_byte_identical": true,
+  "cold_pytest": "922 passed, 34 skipped, 203 subtests passed",
+  "cold_pytest_exit": 0,
+  "cold_pytest_log_sha256": "0443f4cb5ce4d92e1e4b66238597a9b760c827b02453bf22a5d5e1a56f5cdc09",
+  "note": "Final ZIP includes this cold audit log and is rebuilt after cold test; its archive SHA necessarily differs from the initial checked ZIP, but all source members unchanged."
+}

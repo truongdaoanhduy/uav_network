@@ -1,0 +1,135 @@
+diff --git a/SOURCE_SHA256_MANIFEST.json b/SOURCE_SHA256_MANIFEST.json
+index cfefe10..fa27477 100644
+--- a/SOURCE_SHA256_MANIFEST.json
++++ b/SOURCE_SHA256_MANIFEST.json
+@@ -350,7 +350,7 @@
+   "scripts/experimental/v152_dispatch.py": "282793a53a43dfa7329f084c7ef59d72eb60915fb98e77393081e79c4bf0a38f",
+   "scripts/experimental/v152_generate_power_learners.py": "7faef0223c7bf4bdae7df4de34f4fb6df095cdf6bb4ec7ce5dc875995756e777",
+   "scripts/experimental/v153_packet_next_hop_cpu_smoke.py": "6941c1953b79ee139ccce950d19d14a96df1ea0e1bcf8b9cecf3088a73db0147",
+-  "scripts/gpu/episode_metrics_v87.py": "d6a251b09d0b3a31fd2f3bb769b9e9cbc4a4590676cba6f20cab7ef61af9bd11",
++  "scripts/gpu/episode_metrics_v87.py": "dad21292592aee2fc7622d752bf431685b74612beda007b12279deedbcdf5e73",
+   "scripts/gpu/evaluate_p02_1_best_checkpoint.py": "04c226fc5c539710c991046c79b12fbf16f3f1f809b57ce8584929f9e09d5784",
+   "scripts/gpu/experimental_power_relay.py": "fff82cce2c3fef33fd87a3b35e5ddc6b82b3eed11ef2cae3c7c69ee1a0af74b1",
+   "scripts/gpu/p02_run_state.py": "ae766cfaf3f3b415279a20f76fef87937276d1231ebdf8934dd9846036176b90",
+@@ -540,8 +540,9 @@
+   "tests/test_v160_p1_network_pending.py": "dc680f2783c2015646193472cf90e96764a683c5c15fc4bba5788da589cb2cc0",
+   "tests/test_v160_p1_provenance_guard.py": "a0856c2aaaf27cd4b2723da88a6ba7dbaf75a49a81addead7a4449e56499c508",
+   "tests/test_v160_scenario_p0.py": "bc1285f4a4b4dc66f4419209ab7cfef3061ca927623a84118af4110d3a7b7896",
+-  "tests/test_v161_eval_stream_and_guard.py": "06ea6d8b8ab1965cf62a8ae8822d9fa2e33689aedeffd3dad39d594a3699bd36",
++  "tests/test_v161_eval_stream_and_guard.py": "8c97924ddce9ef460b805853482f6b51d17cbce99c39451c30d4c0b606eaf7e2",
+   "tests/test_v161_optimizer_forensics.py": "fe194b292d088e6ba5097aca96e0b9c633ab6eccfa3ee909845c6009482d04d3",
++  "tests/test_v162_heldout_init_stream_and_upstream_airtime.py": "806387b95b43de409e0a0bd01720c8bc1af5fa33cb5cc8b541549ccd10bf89a2",
+   "tests/test_v60_algorithm_smoke.py": "b0e77fa79a51007d4a9dc354285942317a2fcc54d5c884c1d3c0b17092e7a164",
+   "tests/test_v60_scenario_boundary.py": "a314f4dd7eacf5e23ed776f2d84a67c8689d35c72f5bdd2bad8b61c5c801724d",
+   "tests/test_v63_folder_architecture.py": "6c21c3764099630c99f259bf227f166213b6bb49272e8a6bf40628ff0c612a84",
+diff --git a/scripts/gpu/episode_metrics_v87.py b/scripts/gpu/episode_metrics_v87.py
+index 33c476b..0222c5d 100644
+--- a/scripts/gpu/episode_metrics_v87.py
++++ b/scripts/gpu/episode_metrics_v87.py
+@@ -196,7 +196,19 @@ def evaluate_policy_heldout(
+         scenario_overrides=tuple(scenario_overrides),
+         horizon=int(horizon), strict_braking_terminate=bool(strict_braking_terminate),
+     )
+-    world = WarpParallelMissionV80(params)
++    # V162: even initial Warp kernel launches (world reset, buffers and observation)
++    # must follow the active Torch stream when the evaluator is entered under a
++    # non-default CUDA stream. Same pattern used for world.step() below.
++    _init_stream = (
++        wp.stream_from_torch(torch.cuda.current_stream(torch.device(world_device)))
++        if str(world_device).startswith("cuda") and torch.cuda.is_available()
++        else None
++    )
++    if _init_stream is not None:
++        with wp.ScopedStream(_init_stream):
++            world = WarpParallelMissionV80(params)
++    else:
++        world = WarpParallelMissionV80(params)
+     tracker = CompletedEpisodeTracker(int(episodes), e_max_j=float(params.e_max_j), num_targets=15)
+     finished = np.zeros(int(episodes), dtype=bool)
+ 
+diff --git a/tests/test_v161_eval_stream_and_guard.py b/tests/test_v161_eval_stream_and_guard.py
+index b702478..28154da 100644
+--- a/tests/test_v161_eval_stream_and_guard.py
++++ b/tests/test_v161_eval_stream_and_guard.py
+@@ -17,8 +17,20 @@ def test_eval_uses_torch_borrowed_stream_for_warp_step():
+     code=ast.get_source_segment(p.read_text(),fn)
+     assert "wp.stream_from_torch(torch.cuda.current_stream(act_cont.device))" in code
+     assert "with wp.ScopedStream(_wp_stream):" in code
+-    assert code.count("world.step(")==2  # same CUDA and CPU code path, no other action
+-    assert code.index("with wp.ScopedStream(_wp_stream):")<code.index("world.step(")
++    # Check the AST, not a raw string: comments/docstrings can mention world.step().
++    step_calls=[n for n in ast.walk(fn)
++                if isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute)
++                and n.func.attr=="step" and isinstance(n.func.value,ast.Name)
++                and n.func.value.id=="world"]
++    assert len(step_calls)==2  # CUDA and CPU world.step paths
++    # The GPU call must be INSIDE the active Warp scope (not merely later in a string).
++    scoped_blocks=[w for w in ast.walk(fn)
++                   if isinstance(w,ast.With)
++                   and any(isinstance(i.context_expr,ast.Call)
++                           and isinstance(i.context_expr.func,ast.Attribute)
++                           and i.context_expr.func.attr=="ScopedStream"
++                           for i in w.items)]
++    assert any(any(call in ast.walk(w) for call in step_calls) for w in scoped_blocks)
+ 
+ 
+ def test_direct_constructed_gpu_params_reject_unused_tp_unlatch():
+diff --git a/tests/test_v162_heldout_init_stream_and_upstream_airtime.py b/tests/test_v162_heldout_init_stream_and_upstream_airtime.py
+new file mode 100644
+index 0000000..bae1341
+--- /dev/null
++++ b/tests/test_v162_heldout_init_stream_and_upstream_airtime.py
+@@ -0,0 +1,53 @@
++"""V162: init stream regression and source-based IEEE 802.11b airtime units.
++
++Upstream pinned at c2703f24eb58cdb557a5f67ded5c7b0368a964ed.
++No network access or upstream source required to execute the tests.
++"""
++from __future__ import annotations
++
++import ast
++import math
++from pathlib import Path
++
++ROOT=Path(__file__).resolve().parents[1]
++
++
++def test_heldout_warp_initialization_borrows_active_torch_cuda_stream():
++    """V161 only wrapped world.step, not constructor creating Warp device state."""
++    p=ROOT/"scripts/gpu/episode_metrics_v87.py"
++    src=p.read_text()
++    fn=next(n for n in ast.parse(src).body
++            if isinstance(n,ast.FunctionDef) and n.name=="evaluate_policy_heldout")
++    init_calls=[n for n in ast.walk(fn) if isinstance(n,ast.Call) and
++                isinstance(n.func,ast.Name) and n.func.id=="WarpParallelMissionV80"]
++    assert len(init_calls)>=1, "Expected Warp world constructor in held-out evaluator"
++    scoped=[n for n in ast.walk(fn) if isinstance(n,ast.With) and
++            "wp.ScopedStream" in (ast.get_source_segment(src,n) or "")[:150]]
++    assert any(
++        any(isinstance(n,ast.Assign) and
++            any(isinstance(v,ast.Name) and v.id=="world" for v in n.targets) and
++            isinstance(n.value,ast.Call) and isinstance(n.value.func,ast.Name) and
++            n.value.func.id=="WarpParallelMissionV80"
++            for n in w.body)
++        for w in scoped), "GPU Warp constructor must live inside ScopedStream"
++
++
++def test_upstream_ieee80211b_1024_byte_data_airtime_is_4328_microseconds():
++    """UavNetSim utils/config.py defines lengths in BITS; bit rate is bits/s."""
++    payload_bits=1024*8
++    ip_header_bits=20*8
++    mac_header_bits=14*8
++    phy_header_bits=(128+16)+(8+8+16+16)
++    bit_rate=2e6
++    us=(payload_bits+ip_header_bits+mac_header_bits+phy_header_bits)/bit_rate*1e6
++    assert us==4328.0
++    assert math.isclose(us/1000,4.328,rel_tol=0,abs_tol=1e-12)
++    # Guard against the erroneous "4.328 microseconds" statement in V162 report.
++    assert us!=4.328
++
++
++def test_upstream_noise_formula_matches_locked_v157_constant():
++    import yaml
++    derived_noise=1e-3 * 10**((-174+10*math.log10(22e6)+7)/10)
++    cfg=yaml.safe_load((ROOT/"research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml").read_text())
++    assert math.isclose(cfg["mac_noise_power_w"],derived_noise,rel_tol=1e-12)

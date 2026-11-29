@@ -1,0 +1,119 @@
+{
+  "status": "GO_FROZEN_SCENARIO_SCOPED_V162_WITH_SCIENTIFIC_LIMITATIONS",
+  "generated_at_utc": "2026-11-29T15:46:54.373344+00:00",
+  "V162_source_commit": "e7bdc2ddcf3282da9a544a80d7455f4b23c16a4a",
+  "source_files_tracked": 670,
+  "frozen_tag": "scenario-v157-v160-frozen-20261129",
+  "frozen_V157_yaml_sha256": "8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530",
+  "frozen_canonical_learner_sha256": "b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135",
+  "manifest": "PASS root668 research144",
+  "project_policy": "PASS 670 files 0 violations",
+  "full_pytest_2_runs": {
+    "full_1": {
+      "status": "PASS",
+      "passed": 922,
+      "skipped": 34,
+      "subtests_passed": 203,
+      "log_sha256": "625dd0657dcd19289173cf18c46272cdd42e2df30f6905c78bf92df7cdff5a17"
+    },
+    "full_2": {
+      "status": "PASS",
+      "passed": 922,
+      "skipped": 34,
+      "subtests_passed": 203,
+      "log_sha256": "e2a30ae20b46870d2ddf20d82bd8a49a331aca88ab512bc1dd1b43a1c5b36880"
+    }
+  },
+  "prepatch_stream_initialization_regression": "1 FAIL 2 PASS -> after patch 3 PASS",
+  "prepatch_brittle_test_false_positive": "1 FAIL 921 PASS; fixed AST and preserved log",
+  "cpu_e2e_4_runs": {
+    "s44_patrol_1": {
+      "steps": 1000,
+      "reward": 150.50723946203144,
+      "enqueued": 5994,
+      "delivered": 5968,
+      "json_sha256": "25949e33c9d3baf49ea343b11d15392f09064bba27275ff6fd86a84b8e99a684"
+    },
+    "s44_patrol_2": {
+      "steps": 1000,
+      "reward": 150.50723946203144,
+      "enqueued": 5994,
+      "delivered": 5968,
+      "json_sha256": "b4e741552295d4fec35f3a40048987dcc7abb7ed0c8cbd5f5bb7bb7c525a60cb"
+    },
+    "s45_stationary_1": {
+      "steps": 981,
+      "reward": 11.0,
+      "enqueued": 5880,
+      "delivered": 5880,
+      "json_sha256": "2883df0928aeefa02df537f720c148ceb87b972ac8760b5c66475a70346e87e4"
+    },
+    "s47_aggressive_1": {
+      "steps": 1000,
+      "reward": 284.99493033761166,
+      "enqueued": 5994,
+      "delivered": 5850,
+      "json_sha256": "d13e6e4198b3e43b53165fd9362b4c8936a751982aa921cfa422dd37d24ac020"
+    }
+  },
+  "gpu_e4096_step1000_seed46": {
+    "status": "PASS",
+    "elapsed_sec": 52.257,
+    "total_world_transitions": 4096000,
+    "safety_failed_worlds": 0,
+    "overflow_worlds": 0,
+    "nonfinite_rewards": 0,
+    "max_reward_sum_err": 0.0,
+    "json_sha256": "f6d7df2689db4ffb8547d85ba8fc0c59810d7848d8db79d8cf4a770c6065d367"
+  },
+  "V161_to_V162_gpu_env_same_seed_output_comparison": {
+    "status": "PASS",
+    "exactly_equal_non_timing_fields": 20,
+    "different_non_timing_fields": [],
+    "elapsed_sec_V161": 52.248,
+    "elapsed_sec_V162": 52.257
+  },
+  "gpu_masked_MATD3_MASAC_actor2_and_nondefault_cuda_stream_heldout": {
+    "status": "PASS",
+    "heldout_episodes_per_algorithm": 8,
+    "matd3_polyak_max_abs_error": 3.725290298461914e-09,
+    "json_sha256": "939c21c4e01f15207e2c6aee3a824fde498c7597c43c25abf48e50c185fe3cb8"
+  },
+  "gpu_mac_cleanroom_DES_parity_by_radio_count": {
+    "2": {
+      "status": "PASS",
+      "upstream_simpy_packet_event_parity": "NOT_TESTED",
+      "scope": "self-written DES research surrogate only; NOT upstream UavNetSim-v1 SimPy",
+      "json_sha256": "932bf63f5077bb8763ed7cc0adc7b341ce2d0f18744d288be5a1878b173fc65c"
+    },
+    "4": {
+      "status": "PASS",
+      "upstream_simpy_packet_event_parity": "NOT_TESTED",
+      "scope": "self-written DES research surrogate only; NOT upstream UavNetSim-v1 SimPy",
+      "json_sha256": "c6db8433a2675d7b09d98b2a117cacd9b2da2f7bcdccd0ee5805e6e19cb5ab9e"
+    },
+    "6": {
+      "status": "PASS",
+      "upstream_simpy_packet_event_parity": "NOT_TESTED",
+      "scope": "self-written DES research surrogate only; NOT upstream UavNetSim-v1 SimPy",
+      "json_sha256": "77f522cdef435d2f3a1075a392bdbf4e919e1edb88d2bb4d6dbc7153ca1b864d"
+    }
+  },
+  "upstream_git_commit": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
+  "upstream_numeric_deltas": {
+    "DATA_1024_byte_airtime_us": 4328.0,
+    "noise_float64_bit_equal": false,
+    "noise_relative_error": 8.05111011965372e-16,
+    "backoff_interval_not_equal": true,
+    "mac_queue_not_equal": true,
+    "PHY_channel_model_not_equal": true
+  },
+  "source_archive_nested_previous_V161_archive_sha256": "8c4db720074c93171a92036eeb0561f77b8f5e740b66ff21a450478efbc4c189",
+  "uploaded_original_V162_supplement_zip_sha256": "b079698c29dcad5a987ce3ec3d1706d115f7d6b85d87aaa106aefafffea678d4",
+  "upstream_UavNetSim_v2_actual_SimPy_packet_event_parity": "NOT_TESTED",
+  "GPU_full_replay_500k_saturation": "NOT_TESTED",
+  "pilot_2000_to_3000_episodes": "NOT_STARTED",
+  "official_multiseed_training": "NOT_STARTED",
+  "RF_field_calibration": "NOT_TESTED",
+  "arbitrary_bugs_zero_guarantee": "NOT_CLAIMED"
+}

@@ -1,0 +1,115 @@
+{
+  "status": "SOURCE_NUMERIC_AUDIT_PASS_WITH_EXPLICIT_DIFFERENCES",
+  "upstream_url": "https://github.com/Zihao-Felix-Zhou/UavNetSim",
+  "upstream_git_commit": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
+  "upstream_declared_version": "2.0.0",
+  "source_commit": "9609301f85c625a29f9cc425d114a191c1723015",
+  "frozen_yaml_sha": "8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530",
+  "upstream_source_file_sha256": {
+    "utils/config.py": "a36d8599a5c2976a526d745cdce23402f858aa734817a0513392fcb005a2152d",
+    "utils/ieee_802_11.py": "bd13b53a353d8f26fdeb5f1f01635a6166059476d050469b737997f2c43488d9",
+    "mac/csma_ca.py": "89bfcd382466043cbb460011e16c3c3168c89dc7a8263bcf74cde29cb07910c6",
+    "phy/a2a.py": "80e46190dabe5853e37fe139492996bc2f6ebe5f9ba9bad89b54eff27fba3c57",
+    "energy/energy_model.py": "1c68460b05ee9b46221e8113088796e02de5db703e91ace4ecdb9e2e6fc08545",
+    "pyproject.toml": "72e9eecf097d76eda3ffab4a1b39234008d957709a80a9aaf492a0411bd77388",
+    "entities/drone.py": "8469f974dfb17a2396618b3be8cd7b719b180812281a86301cd7a72d12cd1115"
+  },
+  "exact_matching_numeric_constants": {
+    "tx_power_w": {
+      "frozen_V157": 0.1,
+      "upstream_v2": 0.1,
+      "match": true
+    },
+    "CCA_dBm": {
+      "frozen_V157": -82.0,
+      "upstream_v2": -82.0,
+      "match": true
+    },
+    "DIFS_us": {
+      "frozen_V157": 50,
+      "upstream_v2": 50,
+      "match": true
+    },
+    "SIFS_us": {
+      "frozen_V157": 10,
+      "upstream_v2": 10,
+      "match": true
+    },
+    "slot_us": {
+      "frozen_V157": 20,
+      "upstream_v2": 20,
+      "match": true
+    },
+    "CWmin": {
+      "frozen_V157": 31,
+      "upstream_v2": 31,
+      "match": true
+    },
+    "max_retry": {
+      "frozen_V157": 5,
+      "upstream_v2": 5,
+      "match": true
+    },
+    "ACK_TIMEOUT_us": {
+      "frozen_V157": 180,
+      "upstream_v2": 180.0,
+      "match": true
+    },
+    "MAC_ACK_TX_us": {
+      "frozen_V157": 120,
+      "upstream_v2": 120.0,
+      "match": true
+    },
+    "TTL_us": {
+      "frozen_V157": 10000000,
+      "upstream_v2": 10000000.0,
+      "match": true
+    }
+  },
+  "noise_w": {
+    "upstream": 4.3895770929315463e-13,
+    "frozen_V157": 4.38957709293155e-13,
+    "upstream_float_hex": "0x1.ee38f2170d8c6p-42",
+    "local_float_hex": "0x1.ee38f2170d8cdp-42",
+    "bit_identical": false,
+    "relative_error": 8.05111011965372e-16
+  },
+  "upstream_data_1024_byte_frame": {
+    "total_bits": 8656,
+    "airtime_microseconds": 4328.0,
+    "airtime_milliseconds": 4.328,
+    "mac_ack_microseconds": 120.0
+  },
+  "upstream_defaults": {
+    "num_uavs": 10,
+    "map_length_m": 600,
+    "energy_j": 20000.0,
+    "rotor_weight_n": 100
+  },
+  "V157_defaults": {
+    "num_uavs": 6,
+    "map_length_m": 1000.0,
+    "energy_j": 180000.0,
+    "rf_loss_db_per_intersected_building": 12.0,
+    "PEER": false
+  },
+  "upstream_urban_nlos_model": {
+    "path_loss_exponent": 3.0,
+    "excess_loss_db": 12.0
+  },
+  "distinct_network_semantics": {
+    "upstream_backoff": "randint(0, CW-1) in mac/csma_ca.py",
+    "frozen_Warp_backoff": "inclusive 0..CW; 7-state event-drive surrogate",
+    "upstream_max_queue": 200,
+    "warp_queue": 64,
+    "upstream_data_packet_1024B_airtime_us": 4328,
+    "warp_telemetry_payload": "packed DS records, not 1024-byte upstream DATA",
+    "packet_level_upstream_simpy_parity": "NOT_TESTED"
+  },
+  "incorrect_original_report_statements": [
+    "DATA: 1024 bytes is 4328 microseconds = 4.328 milliseconds, NOT 4.328 microseconds",
+    "Noise power is numerically close but not bit-identical (float64 hex differs)",
+    "Matching scalar PHY/MAC constants does NOT imply matching MAC transition traces",
+    "Upstream v2.0.0 default scenario has 10 UAVs on 600m map and E=20kJ, not frozen V157 mission"
+  ]
+}
