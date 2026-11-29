@@ -1,0 +1,44 @@
+{
+  "status": "CPU_ONE_STEP_PASS",
+  "profile": "xy_power_peer",
+  "backend": "cpu",
+  "power_enabled": true,
+  "relay_enabled": true,
+  "continuous_actions": 3,
+  "discrete_options": 7,
+  "discrete_head_learned": true,
+  "relay_interpretation": "learned peer-data destination, not routing next-hop",
+  "original_v103_and_canonical_sha_verified": true,
+  "warp_training_ready": false,
+  "warnings": [
+    "Power bounds 0.05-0.4W are experiment candidates, not PHY-calibrated.",
+    "Warp experimental TX/peer actions remain unsupported; no active V151 changes."
+  ],
+  "cpu_smoke": {
+    "profile": "xy_power_peer",
+    "algorithm": "masac",
+    "cpu_step_pass": true,
+    "continuous_dim": 3,
+    "discrete_options": 7,
+    "actor_discrete": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "tx_power_w": [
+      0.22500000000000003,
+      0.22500000000000003,
+      0.22500000000000003,
+      0.22500000000000003,
+      0.22500000000000003,
+      0.22500000000000003
+    ],
+    "reward": 10.0,
+    "terminated": false,
+    "truncated": false,
+    "routing": "peer data destination is learned only when relay.enabled; GCS packet next-hop remains HELLO/DV"
+  }
+}

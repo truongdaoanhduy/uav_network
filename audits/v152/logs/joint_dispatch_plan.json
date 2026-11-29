@@ -1,0 +1,14 @@
+{
+  "version": "V152",
+  "config": "/home/aduy/Documents/NCKH/uav_network_V152_OPTIONAL_TX_RELAY_20261129/configs/actions/v152_xy_power_peer_cpu.yaml",
+  "backend": "cpu",
+  "profile": "xy_power_peer",
+  "tx_power_enabled": true,
+  "relay_enabled": true,
+  "continuous_dim": 3,
+  "destination_categories": 7,
+  "seed": 44,
+  "frozen_canonical_unchanged": true,
+  "status": "EXPERIMENTAL_CPU_PLAN_ONLY",
+  "not_supported_yet": "Warp per-UAV TX PHY and learned packet next-hop routing"
+}

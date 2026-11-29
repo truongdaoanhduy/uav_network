@@ -1,0 +1,14 @@
+# V152: choose flags here, never change V103 frozen scenario YAML.
+# PEER means learned DATA DESTINATION, not learned packet next-hop to GCS.
+schema_version: v152_optional_actions_v1
+backend: cpu
+seed: 44
+movement_xy: true
+tx_power:
+  enabled: false
+  fixed_w: 0.1
+  min_w: 0.05
+  max_w: 0.4  # candidate for feasibility survey, not a validated PHY bound
+relay:
+  enabled: true
+  semantics: learned_peer_destination

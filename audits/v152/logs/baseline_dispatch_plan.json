@@ -1,0 +1,20 @@
+{
+  "version": "V152",
+  "config": "/home/aduy/Documents/NCKH/uav_network_V152_OPTIONAL_TX_RELAY_20261129/configs/actions/v152_choose_actions.yaml",
+  "backend": "warp",
+  "profile": "xy",
+  "tx_power_enabled": false,
+  "relay_enabled": false,
+  "continuous_dim": 2,
+  "destination_categories": 3,
+  "seed": 44,
+  "frozen_canonical_unchanged": true,
+  "launch_command": [
+    "/home/aduy/miniconda3/bin/python",
+    "/home/aduy/Documents/NCKH/uav_network_V152_OPTIONAL_TX_RELAY_20261129/scripts/gpu/v151_launch.py",
+    "--algorithm",
+    "matd3",
+    "--offline-ok"
+  ],
+  "status": "BASELINE_PLAN_ONLY"
+}
