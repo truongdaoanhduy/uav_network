@@ -21,9 +21,10 @@ def preflight(args):
         if not p.is_file():raise FileNotFoundError(p)
     if hashfile(V103)!=EXPECTED_V103:raise RuntimeError("Frozen V103 scenario SHA changed")
     if hashfile(CANONICAL)!=EXPECTED_CANONICAL:raise RuntimeError("Frozen canonical learner SHA changed")
-    free=shutil.disk_usage(args.runs_dir).free
-    # 3 model snapshots + best + final ~0.9 GiB/algorithm, model has 183MiB.
-    if free<5*1024**3:raise RuntimeError("Need at least 5GiB free disk for model-only checkpointing")
+    if args.execute:
+        free=shutil.disk_usage(args.runs_dir).free
+        # 3 model snapshots + best + final ~0.9 GiB/algorithm, model has 183MiB.
+        if free<5*1024**3:raise RuntimeError("Need at least 5GiB free disk for model-only checkpointing")
     if args.require_online and not os.getenv("WANDB_API_KEY"):
         raise RuntimeError("W&B online requested but WANDB_API_KEY is missing; use --offline-ok if willing to train locally + sync later")
     if args.require_online and not os.getenv("HF_TOKEN"):
@@ -62,6 +63,7 @@ def command(args,alg,folder):
         "--output",str(folder/"result.json"),
         "--allow-experimental-physics"]
     if alg=="masac" and args.v149_per_agent_alpha:cmd+=["--v149-per-agent-alpha"]
+    if alg=="matd3":cmd+=["--v147-inactive-agent-mask"]
     if alg=="matd3" and args.matd3_uniform_warmup:
         cmd+=["--uniform-warmup-transitions",str(args.matd3_uniform_warmup)]
     return cmd

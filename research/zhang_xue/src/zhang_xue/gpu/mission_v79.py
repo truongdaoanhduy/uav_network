@@ -73,17 +73,28 @@ class GPUWorldV79Params:
     def validate(self) -> None:
         if type(self.enable_strongest_capture) is not bool:
             raise ValueError("enable_strongest_capture must be boolean (opt-in experimental mode)")
-        if not (1 <= self.envs <= 8192 and 1 <= self.horizon <= 1999):
-            raise ValueError("envs must be in [1, 8192] and horizon in [1, 1999] (int32 NEVER_US=2e9 us ceiling)")
+        # V167 N001: strict type & finiteness checks (reject bool-as-int, float-as-int, NaN, invalid str)
+        if type(self.envs) is not int or type(self.horizon) is not int or not (1 <= self.envs <= 8192 and 1 <= self.horizon <= 1999):
+            raise ValueError("envs must be int in [1, 8192] and horizon must be int in [1, 1999] (int32 NEVER_US=2e9 us ceiling)")
+        # V168 N007: Warp int32 seed wraps modulo 2**32; reject colliding seeds.
+        if type(self.seed) is not int or not 0 <= self.seed <= 2**31-1:
+            raise ValueError("seed must be an int in [0, 2147483647]")
+        if type(self.device) is not str or not self.device.strip():
+            raise ValueError("device must be a non-empty string")
+        for bname in ("enable_fp_unlatch", "enable_tp_unlatch", "enable_peer", "enable_data_mule", "decentralized_peer_select"):
+            if type(getattr(self, bname)) is not bool:
+                raise ValueError(f"{bname} must be boolean")
         # V161: direct Params construction must obey the same unsupported-feature
         # contract as from_scenario(). TP unlatch is not implemented by GPU kernels.
         if self.enable_tp_unlatch:
             raise ValueError("enable_tp_unlatch=True unsupported by Warp GPU runtime")
+        if not self.enable_peer and self.enable_data_mule:
+            raise ValueError("enable_data_mule=True requires enable_peer=True")
         if self.obstacle_model not in ("binary_nlos", "multi_obstacle", "rf_opaque"):
             raise ValueError(f"Unsupported obstacle_model: {self.obstacle_model!r}")
-        if not (1 <= self.queue_capacity <= 127):
-            raise ValueError("queue_capacity must be in [1, 127]")
-        if self.per_building_loss_db < 0.0 or not math.isfinite(self.per_building_loss_db):
+        if type(self.queue_capacity) is not int or not (1 <= self.queue_capacity <= 127):
+            raise ValueError("queue_capacity must be int in [1, 127]")
+        if type(self.per_building_loss_db) not in (int, float) or not math.isfinite(self.per_building_loss_db) or self.per_building_loss_db < 0.0:
             raise ValueError("per_building_loss_db must be finite non-negative")
         # V166 RF parameter fail-closed: NaN in CCA/SINR silently disables
         # threshold comparisons in CUDA MAC kernels and poisons the experiment.
@@ -92,20 +103,26 @@ class GPUWorldV79Params:
             v = getattr(self, name)
             if type(v) not in (int, float) or not math.isfinite(v):
                 raise ValueError(f"{name} must be finite")
+            # Finite dB extremes can still overflow math.pow or underflow
+            # when converted to float32 linear PHY thresholds.
+            exponent10 = v / 10.0 - (3.0 if name == "cca_threshold_dbm" else 0.0)
+            f32 = np.finfo(np.float32)
+            if not math.log10(f32.tiny) <= exponent10 <= math.log10(f32.max):
+                raise ValueError(f"{name} must map to a finite normal float32 threshold")
         for name in ("noise_power_w", "tx_power_w", "uav_alt_m", "v_max_mps",
                      "a_max_mps2", "uav_safe_distance_m", "e_max_j", "t_ref_s"):
             x = getattr(self, name)
-            if not isinstance(x, (float, int)) or not math.isfinite(x) or x <= 0.0:
+            if type(x) not in (int, float) or not math.isfinite(x) or x <= 0.0:
                 raise ValueError(f"{name} must be finite and strictly positive")
         for name in ("pd", "pf", "ds_mf", "ds_me", "confirm_th", "ds_uncertainty_ceiling"):
             x = getattr(self, name)
-            if not isinstance(x, (float, int)) or not math.isfinite(x) or not 0.0 < x < 1.0:
+            if type(x) not in (int, float) or not math.isfinite(x) or not 0.0 < x < 1.0:
                 raise ValueError(f"{name} must be strictly in (0, 1)")
         if self.pf >= self.pd:
             raise ValueError("pf must be smaller than pd")
-        if self.max_events < 1 or self.max_events > 1_000_000:
-            raise ValueError("max_events must lie within [1, 1000000]")
-        if not math.isfinite(self.ds_aoi_eta) or self.ds_aoi_eta < 0.0:
+        if type(self.max_events) is not int or self.max_events < 1 or self.max_events > 1_000_000:
+            raise ValueError("max_events must be int within [1, 1000000]")
+        if type(self.ds_aoi_eta) not in (int, float) or not math.isfinite(self.ds_aoi_eta) or self.ds_aoi_eta < 0.0:
             raise ValueError("ds_aoi_eta must be finite and nonnegative")
         # V127 C101: fail-closed non-negative finite check on all reward weights
         for name in (

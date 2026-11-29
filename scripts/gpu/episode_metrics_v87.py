@@ -219,7 +219,8 @@ def evaluate_policy_heldout(
         masks = wp.to_torch(world.buffers["mask"]).to(learner_device, dtype=torch.float32)
         return encode_actor_input_torch(raw, masks)
 
-    for _ in range(int(horizon)):
+    overflow_checked_steps = 0
+    for step_idx in range(int(horizon)):
         if finished.all():
             break
         obs = _obs()
@@ -234,6 +235,16 @@ def evaluate_policy_heldout(
                 world.step(wp.from_torch(act_cont, dtype=wp.float32), wp.from_torch(act_dest, dtype=wp.int32))
         else:
             world.step(wp.from_torch(act_cont, dtype=wp.float32), wp.from_torch(act_dest, dtype=wp.int32))
+        # V167 N002: fail closed on Warp sticky MAC event overflow during held-out evaluation.
+        if hasattr(world, "network") and hasattr(world.network, "data") and "overflow" in world.network.data:
+            ov = wp.to_torch(world.network.data["overflow"]).to(learner_device)
+            active_ov = int((ov * torch.as_tensor((~finished).astype(np.int64), device=learner_device)).sum().item())
+            overflow_checked_steps = step_idx + 1
+            if active_ov > 0:
+                raise RuntimeError(
+                    f"Warp packet event/gen overflow during held-out evaluation at step={step_idx + 1}: "
+                    f"active_overflow_worlds={active_ov}"
+                )
         rew = wp.to_torch(world.buffers["reward"]).to(learner_device, dtype=torch.float32)
         done = wp.to_torch(world.buffers["done"]).to(learner_device, dtype=torch.float32)
         tr = wp.to_torch(world.buffers["termination_reason"]).to(learner_device)
@@ -248,4 +259,5 @@ def evaluate_policy_heldout(
     out["eval_seed"] = int(eval_seed)
     out["eval_episodes_requested"] = int(episodes)
     out["deterministic"] = True
+    out["overflow_checked_steps"] = int(overflow_checked_steps)
     return out

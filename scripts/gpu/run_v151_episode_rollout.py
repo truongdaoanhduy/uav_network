@@ -18,15 +18,7 @@ import time
 import traceback
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "research/zhang_xue/src")]
-def require_no_warp_overflow(world, vector_step: int) -> None:
-    """Fail closed on any MAC event overflow before the earliest auto reset."""
-    import warp as wp
-    count = int(wp.to_torch(world.network.data["overflow"]).sum().item())
-    if count:
-        raise RuntimeError(
-            f"Warp packet event/gen overflow at vector_step={vector_step}: "
-            f"{count} events before selective auto-reset"
-        )
+from scripts.gpu.v168_overflow_guard import require_no_warp_overflow
 def _store_transitions(replay, old, state, action, rew, nextobs, nextstate, term,
                        world, params, learner_device, mode, lam, *, return_details=False):
     from replay_v84 import store_transitions
@@ -95,7 +87,13 @@ def main() -> int:
         expected_obs_dim = 514 + (35 if params.obs_schema_v2 else 0) + 1 + 3
         result["v140_replay_budget"] = replay_preflight(capacity=hp.replay_capacity,
             obs_dim=expected_obs_dim,device=args.replay_device,compact=args.compact_replay)
-        world = WarpParallelMissionV80(params)
+        # V167 N004: bind Warp init/reset to active Torch CUDA stream.
+        stream = wp.stream_from_torch(torch.cuda.current_stream(torch.device(args.world_device))) if str(args.world_device).startswith("cuda") and torch.cuda.is_available() else None
+        if stream is None:
+            world = WarpParallelMissionV80(params)
+        else:
+            with wp.ScopedStream(stream):
+                world = WarpParallelMissionV80(params)
         result["initial_world_invariants"] = world.guard()
         obs_dim = int(world.buffers["obs"].shape[-1]) + 1 + int(world.buffers["mask"].shape[-1])
         state_dim = 6 * obs_dim
@@ -441,6 +439,10 @@ def main() -> int:
         if any(not torch.isfinite(p).all() for p in learner.parameters()):
             raise FloatingPointError("non-finite final model parameters")
         result["mission_snapshot"] = mission_snapshot(world)
+        # V167 N006: release training Warp world VRAM before allocating 1000-env final held-out world.
+        del world
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
         snap_dir=args.save_checkpoint.parent/(args.save_checkpoint.stem+".eval_snapshots")
         result["retained_validation_snapshots"]=[str(p) for p in sorted(snap_dir.glob("step*.pt"))]
         result["completed_episodes_summary"] = ep_tracker.summary()
@@ -493,7 +495,6 @@ def main() -> int:
         args.output.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
         print(json.dumps(result, indent=2, allow_nan=False))
     return 0 if result["status"] == "V84_ROLLOUT_COMPLETED" else (3 if result["status"].startswith("BLOCKED") else 1)
-
 
 if __name__ == "__main__":
     sys.exit(main())

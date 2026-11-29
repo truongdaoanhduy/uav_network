@@ -87,6 +87,7 @@ def test_capture_default_off_real_warp_traces_equal_original_v163(name,original)
 
 def test_old_original_v163_probe_live_runs_on_capture_modified_kernel_with_flag_implicitly_off(tmp_path):
     """Not only replay fixture: launch the pre-existing V163 probe against the V165 kernel."""
+    pytest.importorskip("warp", reason="Requires NVIDIA Warp to run live GPU/CPU probe")
     proc=subprocess.run([sys.executable,
         str(BASE/"scripts/gpu/v163_warp_gpu_packet_event_probe.py"),
         "--device","cpu","--case","collision_312","--cw-mode","upstream",
@@ -99,6 +100,7 @@ def test_old_original_v163_probe_live_runs_on_capture_modified_kernel_with_flag_
 
 
 def test_capture_knob_propagates_through_actual_GPUWorldV80Params_parser_and_mission():
+    pytest.importorskip("warp", reason="Requires NVIDIA Warp to construct WarpParallelMissionV80")
     from zhang_xue.gpu.mission_v80 import GPUWorldV80Params, WarpParallelMissionV80
     frozen=BASE/"research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml"
     params=GPUWorldV80Params.from_yaml(frozen,envs=1,device="cpu",seed=44,

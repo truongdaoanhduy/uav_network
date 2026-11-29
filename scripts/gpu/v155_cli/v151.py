@@ -112,7 +112,7 @@ def parse_and_validate_args(ROOT: Path, description: str):
     if args.resume and not args.checkpoint_interval:
         parser.error("P02 resume requires --checkpoint-interval to continue saving full state")
     if args.save_validation_snapshots and not args.validation_every_episodes:
-        parser.error("--save-validation-snapshots requires --eval-interval > 0")
+        parser.error("--save-validation-snapshots requires --validation-every-episodes > 0")
     if args.validation_every_episodes:
         if args.validation_episodes < 1 or args.validation_seed in (args.seed,args.eval_seed):
             parser.error("P02 validation must use positive episodes and a distinct seed from training and heldout")

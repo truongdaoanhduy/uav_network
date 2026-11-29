@@ -23,7 +23,7 @@ class GPUWorldV80Params(GPUWorldV79Params):
             raise ValueError("strict_braking_terminate must be bool")
         # V79 fixed MAC duration, sensing sampling and physical shield assume dt=1s.
         # Reject alternative dt instead of silently simulating a different experiment.
-        if not math.isfinite(self.dt_s) or abs(self.dt_s - 1.0) > 1.0e-12:
+        if type(self.dt_s) not in (int, float) or not math.isfinite(self.dt_s) or abs(self.dt_s - 1.0) > 1.0e-12:
             raise ValueError("V80 Warp runtime requires dt_s=1.0; MAC and safety kernels use a 1s tick")
 
 
