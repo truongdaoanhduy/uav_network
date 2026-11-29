@@ -3,6 +3,14 @@ from .common import *
 
 class _NetworkSchedulerMixin:
 
+    def _resolve_packet_next_hop(self, node_id: int, packet: Packet) -> int:
+        """Optional V153 hook; disabled by default for identical HELLO/DV behavior."""
+        if getattr(self, "_v153_packet_policy", None) is None:
+            return self._lookup_next_hop(node_id, packet.app_dst)
+        from .v153_next_hop import select_next_hop
+        return select_next_hop(self, node_id, packet)
+
+
     def _try_arm_idle_radios(self) -> None:
         for r_id in range(self.radio_n):
             if not self.radio_alive[r_id]:
@@ -50,7 +58,7 @@ class _NetworkSchedulerMixin:
                             chosen_idx = idx
                             chosen_nh = -1
                             break
-                        nh = self._lookup_next_hop(r_id, cand.app_dst)
+                        nh = self._resolve_packet_next_hop(r_id, cand)
                         if nh >= 0:
                             chosen_idx = idx
                             chosen_nh = nh
@@ -214,7 +222,7 @@ class _NetworkSchedulerMixin:
                     else:
                         # B9 fix: re-lookup next hop on MAC retry in case neighbor moved out of range
                         if r.active_pkt is not None and r.active_pkt.pkt_type != PKT_HELLO_DV:
-                            nh = self._lookup_next_hop(r_id, r.active_pkt.app_dst)
+                            nh = self._resolve_packet_next_hop(r_id, r.active_pkt)
                             if nh >= 0:
                                 r.active_next_hop = nh
                             else:
