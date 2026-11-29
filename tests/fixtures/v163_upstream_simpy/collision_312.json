@@ -144,13 +144,13 @@
       "packet_type": "DataPacket",
       "source": 0,
       "destination": 2,
-      "sinr_db": -6.02064930399238,
+      "sinr_db": -12.041212174290097,
       "reason": "sinr_below_threshold",
       "interferers": [
         {
           "node_id": 1,
           "overlap_ratio": 1.0,
-          "power_dbm": -44.13440770923398
+          "power_dbm": -38.113807795954365
         }
       ]
     },
@@ -161,7 +161,7 @@
       "packet_type": "DataPacket",
       "source": 1,
       "destination": 2,
-      "sinr_db": 6.020402353798719,
+      "sinr_db": 12.041002267078344,
       "reason": null,
       "interferers": [
         {
@@ -189,7 +189,7 @@
       "packet_type": "AckPacket",
       "source": 2,
       "destination": 1,
-      "sinr_db": 49.441365482543944,
+      "sinr_db": 55.461965395823555,
       "reason": null,
       "interferers": []
     },

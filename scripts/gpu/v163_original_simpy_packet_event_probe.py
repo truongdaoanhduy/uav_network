@@ -121,7 +121,7 @@ def run_upstream_case(upstream: Path, *, num_senders: int, payload_bytes: int,
     for i in range(n_radios):
         node=SimpleNamespace(
             identifier=i,env=env,simulator=simulator,
-            coords=(10.0 + (i*16.0),40.0,50.0),
+            coords=((10.0,34.0,42.0)[i] if num_senders==2 else (10.0,26.0)[i],40.0,50.0),
             residual_energy=20_000.0,sleep=False,
             mac_process_finish={},mac_process_dict={},mac_process_count=0,
             transmitting_queue=queue.Queue(),max_queue_size=200,

@@ -49,7 +49,7 @@ def test_simultaneous_collision_stronger_upstream_capture_is_missing_in_warp():
     upstream_first=[x for x in a["timeline_packet_events"] if x["time_us"]==382
                     and x["type"]=="packet_rx_succeeded" and x.get("packet_type")=="DataPacket"]
     assert len(upstream_first)==1 and upstream_first[0]["source"]==1
-    assert upstream_first[0]["sinr_db"]>6.0
+    assert upstream_first[0]["sinr_db"]>10.0
     warp_at=[x for x in b["timeline"] if x["time_us"]==382]
     assert len(warp_at)==1 and warp_at[0]["stats"]["stats_gcs"]==0
     assert {x["radio"] for x in b["tx_start_events"] if x["time_us"]==70}=={0,1}

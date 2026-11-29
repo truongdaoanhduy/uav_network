@@ -63,7 +63,7 @@ def main():
             raise AssertionError((name,src.shape,a.shape))
         wp.copy(a,wp.array(src,dtype=a.dtype,device=args.device))
     # Reproduce upstream fixed positions: x=(10+16*r), y=40, z=50.
-    points=np.array([[10.0+16.0*r,40.0,50.0] for r in range(radios)],dtype=np.float64)
+    points=np.array([[(10.0,34.0,42.0)[r] if n==2 else (10.0,26.0)[r],40.0,50.0] for r in range(radios)],dtype=np.float64)
     gains=np.zeros((1,radios,radios),dtype=np.float32)
     wavelength=299_792_458.0/2.4e9
     for i in range(radios):
