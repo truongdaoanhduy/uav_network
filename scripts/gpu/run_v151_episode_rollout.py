@@ -296,6 +296,11 @@ def main() -> int:
                     step_updates.append(metrics)
                     result["updates"] += 1
                     if forensic is not None:
+                        # V161 opt-in: expose raw post-backward grad L2 norms
+                        # without touching the canonical learner or its optimizer.
+                        from v161_optimizer_forensics import gradient_metrics
+                        metrics.update(gradient_metrics(
+                            learner, actor_updated=("actor_loss" in metrics)))
                         forensic.capture(i + 1, args.envs, result["updates"], metrics)
             result["world_steps"] = i + 1
             if should_log:

@@ -102,7 +102,7 @@
   "src/zhang_xue/gpu/layout_v67.py": "c96c3accf8c5ff8999a946d0a00d1a7ef8b8e3a0110544896ea1bc2d62ca38d9",
   "src/zhang_xue/gpu/mac_functions.py": "91da2e0392826d58a3bb5c669b058fdb02568ca3f48be8930e05d8b53514c794",
   "src/zhang_xue/gpu/mission_v78.py": "359088d18b1e704e6a7c326713eb7effd2e6a84d1c3e69d173f9d97f543d52c8",
-  "src/zhang_xue/gpu/mission_v79.py": "3e0909b516582d69053a27f67ba1d4b5b45f90a88961835dd827a7492072ed16",
+  "src/zhang_xue/gpu/mission_v79.py": "4443a35542f412c8f8d015545d89d132ecc590c6dad2a67b8c08002e2b50de14",
   "src/zhang_xue/gpu/mission_v80.py": "85efc8e4087b8e827556133f1f79cc190f697da328bf8abe2b4099ea1851da61",
   "src/zhang_xue/gpu/parity_v67_ref.py": "0b25f13fd179605e91e3a587d681a5523e9fa7ea6a82b0604c315cb4b55610f6",
   "src/zhang_xue/gpu/runtime.py": "6dab1a52feabc855a730dc13efef18f701edc32a6d99ffddc198100a8575f5b6",

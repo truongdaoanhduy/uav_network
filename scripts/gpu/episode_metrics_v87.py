@@ -214,7 +214,14 @@ def evaluate_policy_heldout(
         action = learner.act_batch(obs, deterministic=True, return_tensors=True)
         act_cont = action.continuous.to(world_device).contiguous()
         act_dest = action.destination.to(device=world_device, dtype=torch.int32).contiguous()
-        world.step(wp.from_torch(act_cont, dtype=wp.float32), wp.from_torch(act_dest, dtype=wp.int32))
+        # V161: PyTorch actor tensors and Warp simulation share the active stream.
+        # Works for CUDA and leaves CPU semantics unchanged.
+        _wp_stream = wp.stream_from_torch(torch.cuda.current_stream(act_cont.device)) if act_cont.is_cuda else None
+        if _wp_stream is not None:
+            with wp.ScopedStream(_wp_stream):
+                world.step(wp.from_torch(act_cont, dtype=wp.float32), wp.from_torch(act_dest, dtype=wp.int32))
+        else:
+            world.step(wp.from_torch(act_cont, dtype=wp.float32), wp.from_torch(act_dest, dtype=wp.int32))
         rew = wp.to_torch(world.buffers["reward"]).to(learner_device, dtype=torch.float32)
         done = wp.to_torch(world.buffers["done"]).to(learner_device, dtype=torch.float32)
         tr = wp.to_torch(world.buffers["termination_reason"]).to(learner_device)

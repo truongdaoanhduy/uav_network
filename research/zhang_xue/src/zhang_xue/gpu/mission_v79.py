@@ -72,6 +72,10 @@ class GPUWorldV79Params:
     def validate(self) -> None:
         if not (1 <= self.envs <= 8192 and 1 <= self.horizon <= 1999):
             raise ValueError("envs must be in [1, 8192] and horizon in [1, 1999] (int32 NEVER_US=2e9 us ceiling)")
+        # V161: direct Params construction must obey the same unsupported-feature
+        # contract as from_scenario(). TP unlatch is not implemented by GPU kernels.
+        if self.enable_tp_unlatch:
+            raise ValueError("enable_tp_unlatch=True unsupported by Warp GPU runtime")
         if self.obstacle_model not in ("binary_nlos", "multi_obstacle", "rf_opaque"):
             raise ValueError(f"Unsupported obstacle_model: {self.obstacle_model!r}")
         if not (1 <= self.queue_capacity <= 127):
