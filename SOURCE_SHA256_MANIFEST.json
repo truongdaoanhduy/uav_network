@@ -532,6 +532,7 @@
   "tests/test_v156_step_contract.py": "5708106edd43826f8918bf71633a1815b454cceeec238585aaf6855afbfc9340",
   "tests/test_v157_step_episode_contract.py": "d23e2bf27c3b56aa46dfad91dd7ec4741293aef311c173c8925f372b4f1871a6",
   "tests/test_v158_scenario_e2e_hardening.py": "a514d832b3e2863dffe705d047472ffc98debaa19bf362b064768aaa5b9e444d",
+  "tests/test_v160_scenario_p0.py": "bc1285f4a4b4dc66f4419209ab7cfef3061ca927623a84118af4110d3a7b7896",
   "tests/test_v60_algorithm_smoke.py": "b0e77fa79a51007d4a9dc354285942317a2fcc54d5c884c1d3c0b17092e7a164",
   "tests/test_v60_scenario_boundary.py": "a314f4dd7eacf5e23ed776f2d84a67c8689d35c72f5bdd2bad8b61c5c801724d",
   "tests/test_v63_folder_architecture.py": "6c21c3764099630c99f259bf227f166213b6bb49272e8a6bf40628ff0c612a84",
