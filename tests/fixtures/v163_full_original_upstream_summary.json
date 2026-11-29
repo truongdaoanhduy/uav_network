@@ -1,0 +1,74 @@
+{
+  "44": {
+    "source_sha": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
+    "seed": 44,
+    "nodes": 3,
+    "duration_s": 2.0,
+    "metrics": {
+      "generated": 36,
+      "delivered": 35,
+      "pdr_percent": 97.22222222222221,
+      "e2e_delay_ms": 6.7818000000000005,
+      "routing_load": 0.34285714285714286,
+      "throughput_kbps": 1521.239205232852,
+      "average_hops": 1.3142857142857143,
+      "average_mac_delay_ms": 5.15008,
+      "phy_success": 118,
+      "phy_failure": 10,
+      "phy_success_percent": 92.1875,
+      "collisions": 2
+    },
+    "event_count_all": 398,
+    "event_count_packet": 316,
+    "real_original_drone_routing_mac_phy_channel": true,
+    "channel_mode": "a2a"
+  },
+  "45": {
+    "source_sha": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
+    "seed": 45,
+    "nodes": 3,
+    "duration_s": 2.0,
+    "metrics": {
+      "generated": 32,
+      "delivered": 32,
+      "pdr_percent": 100.0,
+      "e2e_delay_ms": 7.05259375,
+      "routing_load": 0.375,
+      "throughput_kbps": 1395.9592089168607,
+      "average_hops": 1.40625,
+      "average_mac_delay_ms": 7.097199999999999,
+      "phy_success": 122,
+      "phy_failure": 13,
+      "phy_success_percent": 90.37037037037037,
+      "collisions": 5
+    },
+    "event_count_all": 416,
+    "event_count_packet": 325,
+    "real_original_drone_routing_mac_phy_channel": true,
+    "channel_mode": "a2a"
+  },
+  "46": {
+    "source_sha": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
+    "seed": 46,
+    "nodes": 3,
+    "duration_s": 2.0,
+    "metrics": {
+      "generated": 30,
+      "delivered": 30,
+      "pdr_percent": 100.0,
+      "e2e_delay_ms": 4.935066666666667,
+      "routing_load": 0.4,
+      "throughput_kbps": 1787.2521645817587,
+      "average_hops": 1.0,
+      "average_mac_delay_ms": 4.852666666666668,
+      "phy_success": 84,
+      "phy_failure": 0,
+      "phy_success_percent": 100.0,
+      "collisions": 0
+    },
+    "event_count_all": 299,
+    "event_count_packet": 216,
+    "real_original_drone_routing_mac_phy_channel": true,
+    "channel_mode": "a2a"
+  }
+}
