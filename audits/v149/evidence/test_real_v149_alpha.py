@@ -1,7 +1,7 @@
 """Real PyTorch CPU V149 integration test against frozen MATD3/MASAC full source."""
 from pathlib import Path
 import os,sys,json,torch,tempfile
-ROOT=Path(__file__).resolve().parents[2]/"source"
+ROOT=Path(__file__).resolve().parents[3]
 sys.path[:0]=[str(ROOT),str(ROOT/"research/zhang_xue/src")]
 from uav_network.algorithms.configuration.loader import load_learner_config
 from uav_network.algorithms.baselines.v149_masked_continuous import CanonicalContinuousMASAC
