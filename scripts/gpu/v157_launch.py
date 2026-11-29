@@ -12,18 +12,26 @@ RUNNER=BASE/"scripts/gpu/run_v151_episode_rollout.py"
 MIRROR=BASE/"scripts/gpu/v151_tracking.py"
 V157=BASE/"research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml"
 CANONICAL=BASE/"uav_network/algorithms/baselines/canonical_continuous.py"
+# The V157 canonical baseline actually dispatches to these masked derivatives
+# (MATD3->V147, MASAC per-agent alpha->V149). Pin their bytes as well.
+V147=BASE/"uav_network/algorithms/baselines/v147_masked_continuous.py"
+V149=BASE/"uav_network/algorithms/baselines/v149_masked_continuous.py"
 EXPECTED_V157="8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530"
 EXPECTED_CANONICAL="b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135"
+EXPECTED_V147="6a99bcb8fcccd12b124fc9d3c18c69ac906cd4891de5ded28232dab82b778e6a"
+EXPECTED_V149="a04e0b97eec589801021ac9147509d8f30f55ed9c7d3a5289ddaa491643f4565"
 def hashfile(p):
     h=hashlib.sha256()
     with p.open("rb") as f:
         for block in iter(lambda:f.read(1024*1024),b""):h.update(block)
     return h.hexdigest()
 def preflight(args):
-    for p in (RUNNER,MIRROR,V157,CANONICAL):
+    for p in (RUNNER,MIRROR,V157,CANONICAL,V147,V149):
         if not p.is_file():raise FileNotFoundError(p)
     if hashfile(V157)!=EXPECTED_V157:raise RuntimeError("Frozen V157 scenario SHA changed")
     if hashfile(CANONICAL)!=EXPECTED_CANONICAL:raise RuntimeError("Frozen canonical learner SHA changed")
+    if hashfile(V147)!=EXPECTED_V147:raise RuntimeError("Frozen V147 masked MATD3 learner SHA changed")
+    if hashfile(V149)!=EXPECTED_V149:raise RuntimeError("Frozen V149 per-agent-alpha MASAC learner SHA changed")
     free=shutil.disk_usage(args.runs_dir).free
     # 3 model snapshots + best + final ~0.9 GiB/algorithm, model has 183MiB.
     if free<5*1024**3:raise RuntimeError("Need at least 5GiB free disk for model-only checkpointing")

@@ -85,6 +85,13 @@ class GPUWorldV79Params:
             raise ValueError("queue_capacity must be in [1, 127]")
         if self.per_building_loss_db < 0.0 or not math.isfinite(self.per_building_loss_db):
             raise ValueError("per_building_loss_db must be finite non-negative")
+        # V166 RF parameter fail-closed: NaN in CCA/SINR silently disables
+        # threshold comparisons in CUDA MAC kernels and poisons the experiment.
+        # These are logarithmic dB values, so finite negative values are valid.
+        for name in ("cca_threshold_dbm", "snr_threshold_db"):
+            v = getattr(self, name)
+            if type(v) not in (int, float) or not math.isfinite(v):
+                raise ValueError(f"{name} must be finite")
         for name in ("noise_power_w", "tx_power_w", "uav_alt_m", "v_max_mps",
                      "a_max_mps2", "uav_safe_distance_m", "e_max_j", "t_ref_s"):
             x = getattr(self, name)

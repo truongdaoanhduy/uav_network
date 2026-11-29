@@ -19,6 +19,8 @@ class GPUWorldV80Params(GPUWorldV79Params):
 
     def validate(self) -> None:
         super().validate()
+        if type(self.strict_braking_terminate) is not bool:
+            raise ValueError("strict_braking_terminate must be bool")
         # V79 fixed MAC duration, sensing sampling and physical shield assume dt=1s.
         # Reject alternative dt instead of silently simulating a different experiment.
         if not math.isfinite(self.dt_s) or abs(self.dt_s - 1.0) > 1.0e-12:
