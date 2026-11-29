@@ -1,0 +1,100 @@
+{
+  "version": "V156",
+  "source_commit": "982786c7eb76d334d91fa9f32d3b781348a2dab5",
+  "parent_version": "V155",
+  "scenario": "V103 DS-only XY2 6 UAV 15 targets 20x20 map 1km 50m alt",
+  "steps_per_episode": 900,
+  "dt_seconds": 1.0,
+  "frozen_yaml_sha256": "3fcfe434b35c29310835c2aa99f982a96c4af58375dc5e916e1e4d017a832fc5",
+  "canonical_algorithms_sha256": "b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135",
+  "test_suite": {
+    "passed": 875,
+    "failed": 0,
+    "skipped": 34,
+    "subtests_passed": 202,
+    "elapsed_seconds": 80.56,
+    "log": "evidence/full_repo/pytest.log"
+  },
+  "source_manifests": {
+    "root_checksums": 649,
+    "research_checksums": 142,
+    "policy_checked_files": 651,
+    "violations": 0
+  },
+  "cpu_e2e_900": {
+    "e2e_seed44_patrol.json": {
+      "steps": 900,
+      "status": "PASS",
+      "runtime_sec": 41.209
+    },
+    "e2e_seed45_stationary.json": {
+      "steps": 900,
+      "status": "PASS",
+      "runtime_sec": 29.338
+    },
+    "e2e_seed46_patrol.json": {
+      "steps": 900,
+      "status": "PASS",
+      "runtime_sec": 40.254
+    },
+    "e2e_seed47_patrol.json": {
+      "steps": 900,
+      "status": "PASS",
+      "runtime_sec": 42.255
+    }
+  },
+  "cpu_stationary_1000_counterfactual": {
+    "kind": "CPU_COUNTERFACTUAL_NOT_TRAINING",
+    "yaml_horizon": 900,
+    "runtime_horizon": 1000,
+    "seed": 45,
+    "actual_ended_at_step": 981,
+    "terminated": true,
+    "truncated": false,
+    "termination_reason": 2,
+    "first_any_battery_depletion_step": 981,
+    "battery_remaining_min_j": 0.0,
+    "battery_remaining_max_j": 0.0,
+    "gcs_tp": 0,
+    "safety_violation": false,
+    "source_configuration_unmodified_on_disk": true
+  },
+  "gpu_v156_8x900": {
+    "status": "PASS",
+    "gate": "V98_WARP_4096X900_ENDURANCE",
+    "scenario": "/workspace/uav_v156_step_audit_20261129/source/research/zhang_xue/configs/scenario_v103_ds_only_1km.yaml",
+    "scenario_sha256": "3fcfe434b35c29310835c2aa99f982a96c4af58375dc5e916e1e4d017a832fc5",
+    "device": "cuda:0",
+    "envs": 8,
+    "steps": 900,
+    "motion": "gentle_patrol",
+    "total_world_transitions": 7200,
+    "elapsed_sec": 16.405,
+    "world_steps_per_sec": 438.9,
+    "safety_failed_worlds": 0,
+    "overflow_worlds": 0,
+    "nonfinite_rewards": 0,
+    "max_reward_sum_err": 0.0,
+    "mean_battery_remaining_j": 29042.24,
+    "torch_peak_vram_mib": 0.0,
+    "gates": {
+      "NO_NONFINITE_REWARDS": true,
+      "REWARD_LEDGER_EXACT": true,
+      "ZERO_QUEUE_OVERFLOW": true,
+      "ZERO_SAFETY_FAILURES": true
+    }
+  },
+  "gpu_v154_4096x900": "HISTORICAL_REUSED_ONLY",
+  "launch_plan_900_algorithms": [
+    "masac",
+    "matd3"
+  ],
+  "launcher_explicit_1000_exit": 2,
+  "V151_old_training": "ACTIVE_NOT_MODIFIED_H1000 on separate Vast workspace",
+  "research_limitations": [
+    "full CPU-Warp MAC/packet parity not established",
+    "original UavNetSim identity not established",
+    "34 GPU/device pytest cases skipped",
+    "no new RL training/retraining"
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "source_commit": "982786c7eb76d334d91fa9f32d3b781348a2dab5",
+  "zip": "UAV_V156_STEP900_FULL_SCENARIO_SOURCE_TESTS_LOGS_20261129.zip",
+  "sha256": "65b5e9431f2eea87e86d88453b7aeecdf3448aaba6ead8b3c911e2a41749942f",
+  "entries": 711,
+  "member_checksums_all_pass": true,
+  "cold_source_no_git": true,
+  "checks": [
+    {
+      "command": "/home/aduy/miniconda3/bin/python scripts/maintenance/verify_source_manifests.py --check",
+      "returncode": 0,
+      "tail": "PASS SOURCE_SHA256_MANIFEST.json: 649 source checksums\nPASS research/zhang_xue/SHA256_MANIFEST.json: 142 source checksums\n"
+    },
+    {
+      "command": "/home/aduy/miniconda3/bin/python scripts/maintenance/check_project_policy.py --scope full",
+      "returncode": 0,
+      "tail": "PROJECT_POLICY PASS | scope=full files=651 violations=0\n"
+    },
+    {
+      "command": "/home/aduy/miniconda3/bin/python -m pytest -q tests/test_v156_step_contract.py tests/test_v128_scenario_evidence_contracts.py tests/test_v137_benchmarl_curve_protocol.py tests/test_v63_source_integrity.py tests/test_v64_portable_archive.py --disable-warnings",
+      "returncode": 0,
+      "tail": "........................ [ 75%]\n........                                                                 [100%]\n32 passed, 48 subtests passed in 2.81s\n"
+    }
+  ],
+  "note": "Full 875-pass suite ran separately in final V156 source. This cold test is a targeted subset."
+}
