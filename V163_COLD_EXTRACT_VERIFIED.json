@@ -1,0 +1,16 @@
+{
+  "status": "COLD_EXTRACT_FULL_SOURCE_PASS",
+  "generated_utc": "2026-11-29T16:29:30.437425+00:00",
+  "checked_initial_zip_sha256": "2e143d6b8f9d1f8be80eaada65cd8ff66e1b35517293a930c219dae77e7c6173",
+  "checked_zip_member_sha256_count": 854,
+  "tracked_source_files_in_zip": 684,
+  "no_git_directory_in_extracted_source": true,
+  "frozen_yaml_and_canonical_sha256_same": true,
+  "root_and_research_source_manifest": "682+144 PASS",
+  "project_policy": "684 files, 0 violations",
+  "nested_V162_V161_V160_archives_sha256_verified": true,
+  "cold_pytest_summary": "929 passed, 34 skipped, 203 subtests passed, 0 failed",
+  "cold_pytest_exit": 0,
+  "cold_pytest_log_sha256": "34658615f3ca152e40806bfb670223bf785d4443436c78c725fdf8b1c7645b84",
+  "note": "Final rebuilt ZIP adds this report + cold log and therefore has a new overall archive SHA; tracked source members remain byte identical."
+}

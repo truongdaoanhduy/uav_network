@@ -1,0 +1,4037 @@
+diff --git a/SOURCE_SHA256_MANIFEST.json b/SOURCE_SHA256_MANIFEST.json
+index fa27477..2776b0f 100644
+--- a/SOURCE_SHA256_MANIFEST.json
++++ b/SOURCE_SHA256_MANIFEST.json
+@@ -409,6 +409,10 @@
+   "scripts/gpu/v161_e1024_replay_500k_microbench.py": "7a9a6f009e911a1dec04b0dfe2f8bc2ad18f20c6a61a2e73ace5197e681a4a9f",
+   "scripts/gpu/v161_optimizer_forensics.py": "83082f94a968cdca19830943f374326089d0ad99949b2bf65a3559fd55bcff4d",
+   "scripts/gpu/v161_training_path_smoke.py": "75c50b1d9988b6978a3391f1856de319608c1fee66f8a59068e0f7d1ce610ef7",
++  "scripts/gpu/v163_compare_original_simpy_vs_warp.py": "004dbd7cae9d63a2ecaf06893589e287421f416a12eaa2dede79673bbccee6d3",
++  "scripts/gpu/v163_original_full_simpy_a2a_trace.py": "9f859ec3568651768b3337efdd168d2720602848f43f405f67af064c55f174a4",
++  "scripts/gpu/v163_original_simpy_packet_event_probe.py": "b8aaddebe4af74460af01054fbe279ea43502e1674fe1515b3b2133e1691a2bf",
++  "scripts/gpu/v163_warp_gpu_packet_event_probe.py": "4026de1e6441bfdd2e350fbebe18784e4bb8d49757b4f8ce7b18ef50d91220b1",
+   "scripts/gpu/v79_selective_reset_safety_gate.py": "1faa9326aa3920c4e44afa22b345a07db2b1853d27fb798dfe4c0920c06bc7c4",
+   "scripts/gpu/v89_environment_gate.py": "46b4b43d41304e5aaea0ebd1d744672bf072158c2448e2b63fb8111fb1e5a008",
+   "scripts/gpu/v91_belief_reliability_audit.py": "881659e73e3bf46cc8e95a02978096603efb8d01ad81aaeead3a70c74e4932c9",
+@@ -473,6 +477,14 @@
+   "scripts/maintenance/v99_freeze_evidence_decision.py": "a99734daedac2fe9e35fdda27ded289f723891eec1b51a93aa294d81480907f6",
+   "scripts/maintenance/verify_source_manifests.py": "18bc290742dcb7597cac13b31f188fb0376113478b02481a5ebd09ec9d4fd4ee",
+   "setup.sh": "2a59880764d399b8b9e220d8a99ce09c02990ec23bb49aa8bfc9c94e7bb7c0cb",
++  "tests/fixtures/v163_full_original_upstream_summary.json": "f3743b5f79f4fb1f23edc3c87ba7f4cfe6333b61d2ec85c1f72449f7a8629ae3",
++  "tests/fixtures/v163_upstream_simpy/ack_loss_312.json": "332ed5d36e655534eebbd12cd00dcc67ac6fad7733e2e5fef1cfa093eefcd0d5",
++  "tests/fixtures/v163_upstream_simpy/collision_312.json": "20c347a5f52f93662d3779d89a91c6f827ae08ee76d8a6f208c5f224083a0321",
++  "tests/fixtures/v163_upstream_simpy/single_1024.json": "11059afd76fe67064941609051310617b96550eb4b56f109544fd91eb258fe46",
++  "tests/fixtures/v163_upstream_simpy/single_312.json": "105e8cba88c60199a8ed9cebdc3db2277da33546362aa8d434891600614fb3f5",
++  "tests/fixtures/v163_warp_cpu/ack_loss_312.json": "2e415e719120feaaffd6aa086e09570c50d09a5288d2f4895c7fadf34ca3bfc4",
++  "tests/fixtures/v163_warp_cpu/collision_312.json": "7f6f9f5957d139955a49500fb437fc728c8c8fea596b358ef4dea5e632b6e0d8",
++  "tests/fixtures/v163_warp_cpu/single_312.json": "928f3777dfbf1db54a6ef8e08406c745803e493b53d346db961a65bdbdd06efa",
+   "tests/test_governance_v59.py": "7cfcfab6fb019a91b1a49712d5954f881ba19fdb717f2aa203fda3ec46b28680",
+   "tests/test_p02_1_operations_and_statistics.py": "335ec81e23a3007c8ca3fa8ac49f3c6eef792c546d692ae71715ad8b41574493",
+   "tests/test_p02_2_training_config.py": "21bdda56708bd2a15887990d0db116b5e1606487d4f61ee3aaece33200613c47",
+@@ -543,6 +555,8 @@
+   "tests/test_v161_eval_stream_and_guard.py": "8c97924ddce9ef460b805853482f6b51d17cbce99c39451c30d4c0b606eaf7e2",
+   "tests/test_v161_optimizer_forensics.py": "fe194b292d088e6ba5097aca96e0b9c633ab6eccfa3ee909845c6009482d04d3",
+   "tests/test_v162_heldout_init_stream_and_upstream_airtime.py": "806387b95b43de409e0a0bd01720c8bc1af5fa33cb5cc8b541549ccd10bf89a2",
++  "tests/test_v163_original_upstream_full_simpy.py": "3210fbd5dfb3c3d17f3bddb098a44a1a289fdc611c982e9622d85d2ffc87a6bc",
++  "tests/test_v163_original_upstream_simpy_packet_parity.py": "8cd2aa0aae7ed538d81df6224dd818e60441bd4104738cb1065720b8b8381777",
+   "tests/test_v60_algorithm_smoke.py": "b0e77fa79a51007d4a9dc354285942317a2fcc54d5c884c1d3c0b17092e7a164",
+   "tests/test_v60_scenario_boundary.py": "a314f4dd7eacf5e23ed776f2d84a67c8689d35c72f5bdd2bad8b61c5c801724d",
+   "tests/test_v63_folder_architecture.py": "6c21c3764099630c99f259bf227f166213b6bb49272e8a6bf40628ff0c612a84",
+diff --git a/scripts/gpu/v163_compare_original_simpy_vs_warp.py b/scripts/gpu/v163_compare_original_simpy_vs_warp.py
+new file mode 100644
+index 0000000..84a2a39
+--- /dev/null
++++ b/scripts/gpu/v163_compare_original_simpy_vs_warp.py
+@@ -0,0 +1,147 @@
++#!/usr/bin/env python3
++"""Compare original UavNetSim-v2 SimPy packet events vs actual Warp-v67 event kernel.
++
++Only explicitly matched frame / A2A / first-backoff fixtures can be compared.
++The comparison reports exact event matches AND real mismatches. It MUST NOT
++emit 'upstream packet parity PASS' when capture, TTL or PHY differs.
++"""
++from __future__ import annotations
++import argparse,json,math
++from pathlib import Path
++
++
++def run_comparison(upstream: dict[str,dict],warp: dict[str,dict]):
++    single=upstream["single_312"]
++    wsingle=warp["single_312"]
++    events=single["timeline_packet_events"]
++
++    def uwhen(kind,packet_type=None,src=None,success=None):
++        out=[]
++        for item in events:
++            if item["type"]!=kind:
++                continue
++            if packet_type is not None and item.get("packet_type")!=packet_type:
++                continue
++            if src is not None and item.get("source")!=src:
++                continue
++            out.append(int(item["time_us"]))
++        return out
++
++    def wwhen(kind,case="single_312"):
++        return [int(e["time_us"]) for e in warp[case]["tx_start_events"] if e["state"]==kind]
++
++    def wstat_at(case,t,key):
++        found=[e for e in warp[case]["timeline"] if e["time_us"]==t]
++        assert found,(case,t)
++        return found[-1]["stats"][key]
++
++    comparisons={}
++    frames=[
++      ("single_data_start",uwhen("packet_tx_started","DataPacket"),wwhen("TX")),
++      ("single_MAC_ACK_start",uwhen("packet_tx_started","AckPacket"),wwhen("TX_ACK")),
++    ]
++    for name,lhs,rhs in frames:
++        comparisons[name]={"upstream_t_us":lhs,"warp_t_us":rhs,"match":lhs==rhs}
++    ack_us=uwhen("packet_rx_succeeded","AckPacket")
++    ack_w=[e["time_us"] for e in wsingle["timeline"] if e["stats"]["stats_mac_ack"]>0]
++    comparisons["single_MAC_ACK_complete"]={
++        "upstream_t_us":ack_us,"warp_first_counter_t_us":[min(ack_w)] if ack_w else [],
++        "match":ack_us==([min(ack_w)] if ack_w else [])
++    }
++    assert all(d["match"] for d in comparisons.values()),comparisons
++    assert upstream["single_1024"]["data_airtime_us"]==4328
++    assert single["data_airtime_us"]==312
++    assert all([wsingle["matched_design"]["data_airtime_us"]==312,
++                upstream["single_1024"]["frame_bits"]==8656,
++                single["frame_bits"]==624])
++    coll=upstream["collision_312"]
++    wc=warp["collision_312"]
++    initial_tx=[
++       e for e in coll["timeline_packet_events"]
++       if e["type"]=="packet_tx_started" and e.get("packet_type")=="DataPacket" and e["time_us"]==70
++    ]
++    warp_initial=[e for e in wc["tx_start_events"] if e["state"]=="TX" and e["time_us"]==70]
++    assert len(initial_tx)==len(warp_initial)==2
++    succ=[e for e in coll["timeline_packet_events"]
++          if e["type"]=="packet_rx_succeeded" and e.get("packet_type")=="DataPacket"
++          and e["time_us"]==382]
++    failed=[e for e in coll["timeline_packet_events"]
++          if e["type"]=="packet_rx_failed" and e.get("packet_type")=="DataPacket"
++          and e["time_us"]==382]
++    assert len(succ)==1 and len(failed)==1
++    assert succ[0]["source"]==1 and succ[0]["sinr_db"]>6
++    assert failed[0]["source"]==0 and failed[0]["sinr_db"]<6
++    assert wstat_at("collision_312",382,"stats_gcs")==0
++    assert not [e for e in wc["tx_start_events"] if e["state"]=="TX_ACK" and e["time_us"]==392]
++    # Distinct RNG preimages after the first slot: alignment preserves
++    # first collision at 70us and prevents artificial identical retries.
++    seeds=wc["gpu_backoff_rng_initial_seeds"]
++    assert seeds["0"]!=seeds["1"]
++    assert {"time_us":1372,"radio":0,"state":"TX"} in wc["tx_start_events"]
++    ack=upstream["ack_loss_312"]
++    wa=warp["ack_loss_312"]
++    assert ack["drop_ack"] is True
++    assert wa["matched_design"]["simulated_ack_loss_by_reverse_path_gain_zero"] is True
++    upstream_acktx=ack["summary"]["mac_ack_tx"]
++    warp_acktx=len([e for e in wa["tx_start_events"] if e["state"]=="TX_ACK"])
++    ttl_drops=[e for e in ack["timeline_packet_events"] if e["type"]=="packet_dropped" and e.get("reason")=="ttl_exceeded"]
++    assert upstream_acktx==2 and len(ttl_drops)>=1
++    assert warp_acktx>upstream_acktx,warp_acktx
++    assert wa["ending_stats"]["stats_retry"]==5 and wa["ending_stats"]["stats_drop"]==1
++
++    return {
++        "status":"REAL_UPSTREAM_SIMPY_PACKET_TRACE_COMPARISON_COMPLETE_WITH_DOCUMENTED_MISMATCHES",
++        "upstream_original_source_used":True,
++        "upstream_git_commit":"c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
++        "matched_single_packet_312us":comparisons,
++        "unmatched_upstream_default_packet_bytes":1024,
++        "default_packet_airtime_us_upstream":4328,
++        "native_warp_packed_frame_airtime_us":312,
++        "simultaneous_collision_capture":{
++            "first_tx_time_us":70,
++            "frame_end_time_us":382,
++            "upstream_first_arrival_success_sources":[int(x["source"]) for x in succ],
++            "upstream_first_arrival_failed_sources":[int(x["source"]) for x in failed],
++            "upstream_success_sinr_db":succ[0]["sinr_db"],
++            "upstream_failed_sinr_db":failed[0]["sinr_db"],
++            "warp_gcs_delivered_at_frame_end":wstat_at("collision_312",382,"stats_gcs"),
++            "same_packet_outcomes":False,
++            "root_cause":"Upstream per-packet interference SINR supports stronger-user capture; Warp rx_lock first-acquired suppresses stronger same-start sender.",
++            "can_claim_bit_exact_parity":False,
++        },
++        "ack_loss_and_ttl":{
++            "upstream_mac_ack_frames_before_ttl_drops":upstream_acktx,
++            "upstream_ttl_exceeded_drops_after_retries":len(ttl_drops),
++            "warp_mac_ack_frames":warp_acktx,
++            "warp_mac_retries":wa["ending_stats"]["stats_retry"],
++            "warp_mac_drops":wa["ending_stats"]["stats_drop"],
++            "same_packet_outcomes":False,
++            "root_cause":"Upstream DataPacket.increase_ttl() on every MAC re-TX and Drone.receive enforces hop TTL; Warp packet retry TTL is different; reverse ACK loss injected in both.",
++        },
++        "actual_upstream_PHY_is_Sionna_RT":False,
++        "actual_upstream_PHY_is_A2A_LoS":True,
++        "upstream_complete_mobility_routing_processes_run":False,
++        "warp_V157_frozen_full_mission_parity":False,
++        "canonical_frozen_scenario_unmodified":True,
++        "interpretation":"Isolated packet-event parity matches under matched frame/PHY/RNG; deliberate baseline and capture/TTL behavior differ. This evidence INVALIDATES claiming strict UavNetSim packet-level parity.",
++    }
++
++
++def main():
++    p=argparse.ArgumentParser()
++    p.add_argument("--upstream-dir",type=Path,required=True)
++    p.add_argument("--warp-dir",type=Path,required=True)
++    p.add_argument("--output",type=Path,required=True)
++    args=p.parse_args()
++    cases=["single_1024","single_312","collision_312","ack_loss_312"]
++    u={c:json.loads((args.upstream_dir/f"{c}.json").read_text()) for c in cases}
++    w={c:json.loads((args.warp_dir/f"{c}.json").read_text()) for c in cases[1:]}
++    result=run_comparison(u,w)
++    args.output.parent.mkdir(parents=True,exist_ok=True)
++    args.output.write_text(json.dumps(result,indent=2,ensure_ascii=False,allow_nan=False)+"\n")
++    print(json.dumps(result,indent=2,ensure_ascii=False))
++    return 0
++
++
++if __name__=="__main__":
++    raise SystemExit(main())
+diff --git a/scripts/gpu/v163_original_full_simpy_a2a_trace.py b/scripts/gpu/v163_original_full_simpy_a2a_trace.py
+new file mode 100644
+index 0000000..e9f6922
+--- /dev/null
++++ b/scripts/gpu/v163_original_full_simpy_a2a_trace.py
+@@ -0,0 +1,74 @@
++#!/usr/bin/env python3
++"""Run REAL UavNetSim Simulator/Drone/Greedy/MAC/PHY on compiled default scene.
++
++No mobility/routing/ACK source stubs. Uses upstream official CHANNEL_MODE='a2a'
++(avoids expensive online SionnaRT) and its own default_scene.json compiled via
++main.py compile-scene --no-osm2world. Upstream scene != frozen V157 geometry.
++"""
++from __future__ import annotations
++import argparse,hashlib,json,subprocess,sys
++from pathlib import Path
++
++UPSTREAM_COMMIT="c2703f24eb58cdb557a5f67ded5c7b0368a964ed"
++
++
++def main():
++    p=argparse.ArgumentParser()
++    p.add_argument("--upstream",type=Path,required=True)
++    p.add_argument("--output",type=Path,required=True)
++    p.add_argument("--seed",type=int,default=44)
++    p.add_argument("--nodes",type=int,default=3)
++    p.add_argument("--duration-s",type=float,default=2.0)
++    a=p.parse_args()
++    repo=a.upstream.resolve()
++    commit=subprocess.check_output(["git","rev-parse","HEAD"],cwd=repo,text=True).strip()
++    assert commit==UPSTREAM_COMMIT,commit
++    scene=repo/"artifacts/scene/scene.json"
++    if not scene.exists():
++        raise FileNotFoundError("Run upstream main.py compile-scene scenarios/default_scene.json --output artifacts/scene --no-osm2world first")
++    sys.path.insert(0,str(repo))
++    import simpy
++    from telemetry import EventBus
++    from simulator.simulator import Simulator
++    from utils import config
++    config.CHANNEL_MODE="a2a"
++    config.ROUTING_PROTOCOL="Greedy"
++    config.MAC_PROTOCOL="CSMA_CA"
++    config.MOBILITY_MODEL="GaussMarkov3D"
++    config.NUMBER_OF_DRONES=a.nodes
++    config.MAX_TTL=a.nodes+1
++    env=simpy.Environment()
++    bus=EventBus(history_size=300000)
++    sim=Simulator(seed=a.seed,env=env,n_drones=a.nodes,
++                  total_simulation_time=a.duration_s*1e6,event_bus=bus)
++    try:
++        env.run(until=a.duration_s*1e6)
++        metrics=sim.metrics.snapshot()
++        events=bus.since(0)
++    finally:
++        sim.close()
++    filt=[x for x in events if x["event_type"].startswith("packet_")]
++    report={
++      "status":"ORIGINAL_UPSTREAM_FULL_SIMPY_A2A_SIMULATOR_EXECUTED",
++      "upstream_commit":UPSTREAM_COMMIT,
++      "original_simulator_class":"simulator.simulator.Simulator",
++      "real_original_drone_routing_mac_phy_channel":True,
++      "channel_mode":"a2a","routing":"Greedy","mac":"CSMA_CA",
++      "mobility":"GaussMarkov3D",
++      "scene_sha256":hashlib.sha256(scene.read_bytes()).hexdigest(),
++      "scenario_equivalent_to_frozen_V157":False,
++      "seed":a.seed,"nodes":a.nodes,"duration_s":a.duration_s,
++      "upstream_metrics":metrics,
++      "event_count_all":len(events),"event_count_packet":len(filt),
++      "packet_events":filt,
++      "restrictions":"Full upstream own scene/traffic/mobility, not controlled 6-UAV V157 1km DS/GCS mission. No identical packet-event parity claim."
++    }
++    a.output.parent.mkdir(parents=True,exist_ok=True)
++    a.output.write_text(json.dumps(report,indent=2,ensure_ascii=False,allow_nan=False)+"\n")
++    print(json.dumps({k:report[k] for k in ("status","upstream_commit","seed","nodes","duration_s",
++                                            "event_count_all","event_count_packet","upstream_metrics")},indent=2))
++    return 0
++
++
++if __name__=="__main__":
++    raise SystemExit(main())
+diff --git a/scripts/gpu/v163_original_simpy_packet_event_probe.py b/scripts/gpu/v163_original_simpy_packet_event_probe.py
+new file mode 100644
+index 0000000..623a390
+--- /dev/null
++++ b/scripts/gpu/v163_original_simpy_packet_event_probe.py
+@@ -0,0 +1,241 @@
++#!/usr/bin/env python3
++"""Run unmodified UavNetSim-v2.0.0 MAC, PHY, channel, Greedy RX and Drone packet routines.
++
++The *external* upstream source must be independently pinned. Minimal controlled
++node/airspace/event-bus fixtures replace full mobile UAV startup and routing
++timers, not the studied upstream packet routines. Physical channel is actual
++upstream A2A, not the cleanroom DES. Evidence includes raw packet-event traces.
++"""
++from __future__ import annotations
++
++import argparse
++import hashlib
++import json
++import logging
++import math
++import queue
++import random
++import subprocess
++import sys
++from pathlib import Path
++from types import SimpleNamespace
++
++EXPECTED_UPSTREAM_SHA = "c2703f24eb58cdb557a5f67ded5c7b0368a964ed"
++
++
++class TraceHandler(logging.Handler):
++    def __init__(self, env):
++        super().__init__(logging.INFO)
++        self.env = env
++        self.events = []
++
++    def emit(self, record):
++        msg = record.getMessage()
++        if any(word in msg for word in (
++            "sets its back-off counter", "can send packet", "starts to wait ACK",
++            "ACK timeout of packet", "Packet: ", "receives the ACK",
++            "wait_ack process", "was interrupted", "has been added to the buffer",
++        )):
++            self.events.append({
++                "time_us": float(self.env.now),
++                "type": "UPSTREAM_LOG",
++                "message": msg,
++            })
++
++
++class EventBus:
++    def __init__(self):
++        self.events = []
++
++    def publish(self, event_type, time_us, **kwargs):
++        if event_type in ("packet_tx_started", "packet_rx_succeeded", "packet_rx_failed", "packet_dropped"):
++            event = {"time_us": float(time_us), "type": event_type}
++            for key in ("packet_id", "packet_type", "source", "destination",
++                        "destinations", "duration_us", "sinr_db", "reason", "interferers"):
++                if key in kwargs:
++                    event[key] = kwargs[key]
++            self.events.append(event)
++
++
++class ProbeMetrics:
++    def __init__(self):
++        self.mac_delay = []
++        self.datapacket_arrived = set()
++        self.phy_ok = 0
++        self.phy_failed = 0
++        self.phy_failed_collisions = 0
++
++    def record_phy_result(self, success, has_interferers):
++        if success:
++            self.phy_ok += 1
++        else:
++            self.phy_failed += 1
++            if has_interferers:
++                self.phy_failed_collisions += 1
++
++    def calculate_metrics(self, packet):
++        self.datapacket_arrived.add(int(packet.packet_id))
++
++
++class LineOfSightAirspace:
++    def has_line_of_sight(self, *_):
++        return True
++
++
++def run_upstream_case(upstream: Path, *, num_senders: int, payload_bytes: int,
++                      seed: int, drop_ack: bool, duration_us: int = 200_000):
++    import simpy
++    from entities.drone import Drone
++    from entities.packet import DataPacket, AckPacket
++    from mac.csma_ca import CsmaCa
++    from phy.channel import Channel
++    from routing.greedy.greedy import Greedy
++    from utils import config
++
++    assert config.CHANNEL_MODE in ("online", "a2a")
++    config.CHANNEL_MODE = "a2a"  # real upstream A2A physical model; no SionnaRT
++    config.GL_ID_ACK_PACKET = 20000
++    env = simpy.Environment()
++    metrics = ProbeMetrics()
++    events = EventBus()
++    n_radios = num_senders + 1
++    gcs_id = num_senders
++    simulator = SimpleNamespace(env=env,seed=seed,metrics=metrics,event_bus=events,
++                                airspace=LineOfSightAirspace(),n_drones=n_radios,
++                                channel_states={i: simpy.Resource(env,capacity=1) for i in range(n_radios)},
++                                drones=[])
++    simulator.channel = Channel(env,simulator)
++    if drop_ack:
++        actual_eval = simulator.channel._evaluate
++
++        def controlled_ack_loss(target, rx):
++            if isinstance(target.packet, AckPacket):
++                return -200.0, -200.0, []
++            return actual_eval(target,rx)
++
++        simulator.channel._evaluate=controlled_ack_loss
++
++    # All packet, channel, MAC, PHY, Greedy RX and Drone receive/packet_coming
++    # methods below are ORIGINAL upstream unmodified class implementations.
++    # Only the initialization fixture is minimized to suppress random traffic.
++    for i in range(n_radios):
++        node=SimpleNamespace(
++            identifier=i,env=env,simulator=simulator,
++            coords=((10.0,34.0,42.0)[i] if num_senders==2 else (10.0,26.0)[i],40.0,50.0),
++            residual_energy=20_000.0,sleep=False,
++            mac_process_finish={},mac_process_dict={},mac_process_count=0,
++            transmitting_queue=queue.Queue(),max_queue_size=200,
++            buffer=simpy.Resource(env,capacity=1),
++            inbox=simulator.channel.create_inbox_for_receiver(i),
++            waiting_list=[],
++        )
++        simulator.drones.append(node)
++        node.mac_protocol=CsmaCa(node)
++        routing=object.__new__(Greedy)
++        routing.my_drone=node
++        routing.simulator=simulator
++        node.routing_protocol=routing
++        node.packet_coming=lambda p,n=node: Drone.packet_coming(n,p)
++        node.receive=lambda n=node: Drone.receive(n)
++        node.remove_from_queue=lambda p,n=node: Drone.remove_from_queue(n,p)
++        env.process(node.receive())
++
++    for i in range(num_senders):
++        sender=simulator.drones[i]
++        target=simulator.drones[gcs_id]
++        # This chooses a controlled 312us frame (624bits) or the upstream
++        # DEFAULT 1024B payload with IEEE headers (8656bits, 4328us).
++        hdr=config.IP_HEADER_LENGTH+config.MAC_HEADER_LENGTH+config.PHY_HEADER_LENGTH
++        frame_bits=hdr+8*payload_bytes
++        p=DataPacket(sender,dst_drone=target,creation_time=0.0,
++                     data_packet_id=i+1,data_packet_length=frame_bits,
++                     simulator=simulator,channel_id=0)
++        p.transmission_mode=0
++        p.next_hop_id=gcs_id
++        sender.transmitting_queue.put(p)
++        env.process(sender.packet_coming(p))
++
++    handler=TraceHandler(env)
++    upstream_logger=logging.getLogger()
++    prior_level=upstream_logger.level
++    upstream_logger.setLevel(logging.INFO)
++    upstream_logger.addHandler(handler)
++    try:
++        env.run(until=duration_us)
++    finally:
++        upstream_logger.removeHandler(handler)
++        upstream_logger.setLevel(prior_level)
++        simulator.channel.close()
++
++    tx=[e for e in events.events if e["type"]=="packet_tx_started"]
++    data_tx=[e for e in tx if e.get("packet_type")=="DataPacket"]
++    ack_tx=[e for e in tx if e.get("packet_type")=="AckPacket"]
++    data_rx=[e for e in events.events if e["type"]=="packet_rx_succeeded" and e.get("packet_type")=="DataPacket"]
++    ack_rx=[e for e in events.events if e["type"]=="packet_rx_succeeded" and e.get("packet_type")=="AckPacket"]
++    return dict(status="UPSTREAM_ACTUAL_SIMPY_PHY_MAC_PACKET_EVENTS_RECORDED",
++                upstream_commit=EXPECTED_UPSTREAM_SHA,
++                fixture_scope="Real upstream Channel A2A, Phy, CsmaCa, DataPacket, Greedy.packet_reception, Drone.receive and packet_coming; minimal fixed-position fixture excludes mobility and routing timers",
++                source_code_modified=False,
++                num_senders=num_senders,gcs_id=gcs_id,seed=seed,payload_bytes=payload_bytes,
++                drop_ack=drop_ack,sim_duration_us=duration_us,frame_bits=frame_bits,
++                data_airtime_us=frame_bits / config.BIT_RATE * 1e6,
++                upstream_default_1024B=(payload_bytes==1024),
++                timeline_mac_logs=handler.events,
++                timeline_packet_events=events.events,
++                summary=dict(data_tx=len(data_tx),mac_ack_tx=len(ack_tx),
++                             data_rx_succeeded=len(data_rx),mac_ack_rx_succeeded=len(ack_rx),
++                             phy_pass=metrics.phy_ok,phy_fail=metrics.phy_failed,
++                             phy_collided=metrics.phy_failed_collisions,
++                             delivered_unique=len(metrics.datapacket_arrived),
++                             mean_mac_delay_ms=(sum(metrics.mac_delay)/len(metrics.mac_delay)) if metrics.mac_delay else None),
++                caution="The actual full upstream Simulator with mobility, dynamic routing, SionnaRT is NOT used. Inferences must be limited to controlled fixed-position original MAC/PHY/packet methods.")
++
++
++def choose_seed_for_backoff(*, num_senders: int, desired: int):
++    from utils import config
++    for seed in range(400_000):
++        if all(random.Random(i+seed+5).randint(0,config.CW_MIN-1)==desired
++               for i in range(num_senders)):
++            return seed
++    raise AssertionError("No seed with desired backoff found")
++
++
++def main():
++    p=argparse.ArgumentParser()
++    p.add_argument("--upstream",type=Path,required=True)
++    p.add_argument("--output",type=Path,required=True)
++    p.add_argument("--case",choices=("single_1024","single_312","collision_312","ack_loss_312"),required=True)
++    p.add_argument("--seed",type=int,default=None)
++    args=p.parse_args()
++    repo=args.upstream.resolve()
++    sha=subprocess.check_output(["git","rev-parse","HEAD"],cwd=repo,text=True).strip()
++    if sha!=EXPECTED_UPSTREAM_SHA:
++        raise ValueError("Pin UavNetSim original commit exactly: "+EXPECTED_UPSTREAM_SHA)
++    sys.path.insert(0,str(repo))
++    from utils import config
++    sc={
++      "single_1024":(1,1024,False),
++      # 312us at 2Mbps = 624 bits, headers 464bits ->20B payload:
++      "single_312":(1,20,False),
++      "collision_312":(2,20,False),
++      "ack_loss_312":(1,20,True),
++    }
++    senders,bytes_,drop=sc[args.case]
++    seed=args.seed if args.seed is not None else choose_seed_for_backoff(
++        num_senders=senders,desired=0 if senders==1 else 1)
++    result=run_upstream_case(repo,num_senders=senders,payload_bytes=bytes_,seed=seed,
++                             drop_ack=drop,duration_us=200_000)
++    result["case"]=args.case
++    result["upstream_source_files_sha256"]={
++        name:hashlib.sha256((repo/name).read_bytes()).hexdigest() for name in
++        ("mac/csma_ca.py","phy/channel.py","phy/phy.py",
++         "routing/greedy/greedy.py","entities/drone.py","entities/packet.py","utils/config.py")}
++    args.output.parent.mkdir(parents=True,exist_ok=True)
++    args.output.write_text(json.dumps(result,indent=2,allow_nan=False,ensure_ascii=False)+"\n")
++    print(json.dumps({k:result[k] for k in ("case","upstream_commit","seed","frame_bits",
++                                            "data_airtime_us","summary")},indent=2))
++    return 0
++
++
++if __name__=="__main__":
++    raise SystemExit(main())
+diff --git a/scripts/gpu/v163_warp_gpu_packet_event_probe.py b/scripts/gpu/v163_warp_gpu_packet_event_probe.py
+new file mode 100644
+index 0000000..d7eeec3
+--- /dev/null
++++ b/scripts/gpu/v163_warp_gpu_packet_event_probe.py
+@@ -0,0 +1,195 @@
++#!/usr/bin/env python3
++"""Inspect the *actual* Warp-v67 CUDA MAC state-machine event-by-event, not cleanroom DES.
++
++Controlled matching: fixed position, one DATA frame per UAV, no HELLO,
++A2A free-space link gains, per-node injected first-backoff RNG slot, no
++learned radio action. Upstream Python Random != Warp LCG, so explicit
++first-backoff matching is a controlled intervention, not unchanged seed parity.
++
++Snapshots use the next scheduled time from real GPU deadlines and include
++state, queue identity, ACKs, failed sends, counters. No production kernel edits.
++"""
++from __future__ import annotations
++import argparse,hashlib,json,math,sys
++from pathlib import Path
++import numpy as np
++
++ROOT=Path(__file__).resolve().parents[2]
++sys.path[:0]=[str(ROOT),str(ROOT/"research/zhang_xue/src")]
++
++
++def rng_preimage(first_slot: int, *, inclusive: bool, second_slot: int | None = None):
++    span=32 if inclusive else 31
++    for val in range(300_000):
++        nxt=(val*1664525+1013904223)&0xffffffff
++        if ((nxt>>16) % span)==first_slot:
++            if second_slot is not None:
++                x2=(nxt*1664525+1013904223)&0xffffffff
++                secondary_span=64 if inclusive else 63
++                if ((x2>>16) % secondary_span)!=second_slot:
++                    continue
++            return val
++    raise AssertionError("LCG preimage not found")
++
++
++def main():
++    ap=argparse.ArgumentParser()
++    ap.add_argument("--case",choices=("single_312","collision_312","ack_loss_312"),required=True)
++    ap.add_argument("--device",default="cuda:0")
++    ap.add_argument("--cw-mode",choices=("upstream","frozen"),default="upstream")
++    ap.add_argument("--output",type=Path,required=True)
++    args=ap.parse_args()
++    import warp as wp
++    from zhang_xue.gpu.runtime_v67 import WarpCompressedRadioNetworkV67
++    from zhang_xue.gpu.state_v67 import (
++        PKT_DATA, NEVER_US,ST_IDLE,ST_DIFS,ST_BACKOFF,ST_TX,ST_WAIT_ACK,ST_SIFS,ST_TX_ACK
++    )
++    states=["IDLE","DIFS","BACKOFF","TX","WAIT_ACK","SIFS","TX_ACK"]
++    n=2 if args.case=="collision_312" else 1
++    radios=n+1
++    gcs=n
++    is_ack_loss=args.case=="ack_loss_312"
++    is_inclusive=args.cw_mode=="frozen"
++    net=WarpCompressedRadioNetworkV67(
++        num_envs=1,num_uavs=n,grid_w=2,q_cap=64,
++        enable_data_mule=False,enable_peer=False,
++        enable_peer_telemetry=False,
++        cw_inclusive_upper=int(is_inclusive),
++        device=args.device,seed=44)
++    def put(name,arr):
++        a=net.data[name]
++        src=np.asarray(arr)
++        if src.shape != a.shape:
++            raise AssertionError((name,src.shape,a.shape))
++        wp.copy(a,wp.array(src,dtype=a.dtype,device=args.device))
++    # Reproduce upstream fixed positions: x=(10+16*r), y=40, z=50.
++    points=np.array([[(10.0,34.0,42.0)[r] if n==2 else (10.0,26.0)[r],40.0,50.0] for r in range(radios)],dtype=np.float64)
++    gains=np.zeros((1,radios,radios),dtype=np.float32)
++    wavelength=299_792_458.0/2.4e9
++    for i in range(radios):
++        for j in range(radios):
++            if i!=j:
++                dist=np.linalg.norm(points[i]-points[j])
++                gains[0,i,j]=(wavelength/(4*math.pi*dist))**2
++    if is_ack_loss:
++        gains[0,gcs,:n]=0.0  # controlled reverse-path RF outage, DATA still received
++    net.set_channel_gain(gains)
++    put("hello_due",np.full((1,radios),NEVER_US,dtype=np.int32))
++    put("hello_pending",np.zeros((1,radios),dtype=np.uint8))
++    rh=np.full((1,radios,radios),-1,dtype=np.int8)
++    rd=np.full((1,radios,radios),127,dtype=np.int8)
++    re=np.zeros((1,radios,radios),dtype=np.int32)
++    for i in range(n):
++        rh[0,i,gcs]=gcs
++        rd[0,i,gcs]=1
++        re[0,i,gcs]=NEVER_US
++    for key,a in (("route_hop",rh),("route_dist",rd),("route_expiry",re)):
++        put(key,a)
++    qcount=np.zeros((1,radios),dtype=np.uint8)
++    qused=np.zeros((1,radios,64),dtype=np.uint8)
++    qorder=np.zeros((1,radios,64),dtype=np.uint8)
++    qtype=np.zeros((1,radios,64),dtype=np.uint8)
++    qsrc=np.zeros((1,radios,64),dtype=np.int8)
++    qdst=np.zeros((1,radios,64),dtype=np.int8)
++    qentries=np.zeros((1,radios,64),dtype=np.uint8)
++    qexp=np.zeros((1,radios,64),dtype=np.int32)
++    qpids=np.zeros((1,radios,64),dtype=np.int32)
++    qvis=np.zeros((1,radios,64),dtype=np.uint32)
++    qrng=net.data["rng"].numpy()
++    for i in range(n):
++        qcount[0,i]=1;qused[0,i,0]=1;qorder[0,i,0]=0
++        qtype[0,i,0]=PKT_DATA;qsrc[0,i,0]=i
++        qdst[0,i,0]=gcs;qentries[0,i,0]=1
++        qexp[0,i,0]=NEVER_US;qpids[0,i,0]=i+1
++        qvis[0,i,0]=1<<i
++        first_slot=1 if args.case=="collision_312" else 0
++        # Upstream collision seed1584 starts both at slot1 but uses 38/59
++        # slots on the second attempt. Do not accidentally synchronize Warp
++        # *entire* LCG streams by giving both radios the same seed.
++        second_slot=(38,59)[i] if args.case=="collision_312" and not is_inclusive else None
++        qrng[0,i]=rng_preimage(first_slot,inclusive=is_inclusive,second_slot=second_slot)
++    for name,a in (("q_count",qcount),("q_used",qused),("q_order",qorder),
++      ("q_type",qtype),("q_src",qsrc),("q_dst",qdst),("q_entries",qentries),
++      ("q_expiry",qexp),("q_pid",qpids),("q_visited",qvis),("rng",qrng)):
++        put(name,a)
++    # Snapshot after calling REAL step_v67. The time for each step is the next
++    # GPU deadline, not an independently implemented MAC transition model.
++    metrics=["stats_mac_ack","stats_retry","stats_drop","stats_gcs","stats_e2e",
++             "stats_ttl","stats_loop","overflow"]
++    def snap():
++        data={k:net.data[k].numpy()[0] for k in
++              ("now","state","deadline","retries","q_count","active_slot",
++               "tx_pkt_id","next_hop","ack_pid","ack_dst","rx_lock","rx_corrupt",
++               *metrics)}
++        now=int(data["now"])
++        radios_state=[{
++            "radio":r,"state":states[int(data["state"][r])],
++            "deadline_us":int(data["deadline"][r]),
++            "retry":int(data["retries"][r]),
++            "q_count":int(data["q_count"][r]),
++            "active_slot":int(data["active_slot"][r]),
++            "tx_pkt_id":int(data["tx_pkt_id"][r]),
++            "next_hop":int(data["next_hop"][r]),
++            "rx_lock":int(data["rx_lock"][r]),
++        } for r in range(radios)]
++        return {"time_us":now,"radios":radios_state,
++                "stats":{name:int(np.ravel(data[name])[0]) for name in metrics}}
++    timeline=[snap()]
++    observed=set()
++    stop_time=25000 if is_ack_loss else 2500
++    # initial 1us to arm t=0 DIFS without doing giant 2500-step stream; probe
++    # next event deadlines until stop_time, get exact event times from GPU state.
++    net.step(duration_us=1,max_events=10000)
++    timeline.append(snap())
++    for _ in range(450):
++        curr=timeline[-1]
++        now=curr["time_us"]
++        future=[r["deadline_us"] for r in curr["radios"]
++                if now<r["deadline_us"]<NEVER_US]
++        if not future:
++            break
++        when=min(future)
++        if when>stop_time:
++            break
++        net.step(duration_us=when-now,max_events=10000)
++        nxt=snap()
++        if nxt["time_us"]!=when:
++            raise AssertionError(("Warp event time mismatch",when,nxt["time_us"]))
++        if any(r["state"] in ("TX","TX_ACK") for r in nxt["radios"]):
++            for r in nxt["radios"]:
++                if r["state"] in ("TX","TX_ACK"):
++                    observed.add((when,r["radio"],r["state"]))
++        timeline.append(nxt)
++    status=timeline[-1]["stats"]
++    assert status["overflow"]==0,status
++    assert not any(x["stats"]["overflow"]!=0 for x in timeline)
++    output={
++        "status":"WARP_REAL_GPU_MAC_EVENT_TRACE_PASS",
++        "case":args.case,"source_file":"zhang_xue.gpu.kernels.events_v67.step_v67",
++        "device":args.device,"cw_mode":args.cw_mode,
++        "cw_inclusive_upper":int(is_inclusive),
++        "trace_method":"Real Warp-v67 GPU/CPU MAC event kernel. Sample next scheduled deadline; no cleanroom DES or modified MAC kernel.",
++        "matched_design":dict(num_senders=n,first_slot=1 if n==2 else 0,
++          data_airtime_us=312,mac_ack_airtime_us=120,
++          shared_a2a_los_gain=True,hello_disabled=True,
++          upstream_mac_first_backoff_rng_overridden=True,
++          upstream_payload_byte_count_if_matched=20,
++          simulated_ack_loss_by_reverse_path_gain_zero=is_ack_loss),
++        "gpu_backoff_rng_initial_seeds":{
++            str(i):rng_preimage(1 if n==2 else 0,inclusive=is_inclusive,
++                               second_slot=((38,59)[i] if n==2 and not is_inclusive else None))
++            for i in range(n)},
++        "timeline":timeline,
++        "tx_start_events":[{"time_us":t,"radio":r,"state":state} for (t,r,state) in sorted(observed)],
++        "ending_stats":status,
++        "source_sha256":hashlib.sha256((ROOT/"research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py").read_bytes()).hexdigest(),
++        "caveat":"Frozen scenario uses different RF/buildings, payloads, HELLO and queue scheduling; controlled probe is NOT full V157 E2E packet parity.",
++    }
++    args.output.parent.mkdir(parents=True,exist_ok=True)
++    args.output.write_text(json.dumps(output,indent=2,allow_nan=False)+"\n")
++    print(json.dumps({k:output[k] for k in ("status","case","device","cw_mode","matched_design",
++       "tx_start_events","ending_stats")},indent=2))
++    return 0
++
++if __name__=="__main__":
++    raise SystemExit(main())
+diff --git a/tests/fixtures/v163_full_original_upstream_summary.json b/tests/fixtures/v163_full_original_upstream_summary.json
+new file mode 100644
+index 0000000..2c86a4b
+--- /dev/null
++++ b/tests/fixtures/v163_full_original_upstream_summary.json
+@@ -0,0 +1,74 @@
++{
++  "44": {
++    "source_sha": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
++    "seed": 44,
++    "nodes": 3,
++    "duration_s": 2.0,
++    "metrics": {
++      "generated": 36,
++      "delivered": 35,
++      "pdr_percent": 97.22222222222221,
++      "e2e_delay_ms": 6.7818000000000005,
++      "routing_load": 0.34285714285714286,
++      "throughput_kbps": 1521.239205232852,
++      "average_hops": 1.3142857142857143,
++      "average_mac_delay_ms": 5.15008,
++      "phy_success": 118,
++      "phy_failure": 10,
++      "phy_success_percent": 92.1875,
++      "collisions": 2
++    },
++    "event_count_all": 398,
++    "event_count_packet": 316,
++    "real_original_drone_routing_mac_phy_channel": true,
++    "channel_mode": "a2a"
++  },
++  "45": {
++    "source_sha": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
++    "seed": 45,
++    "nodes": 3,
++    "duration_s": 2.0,
++    "metrics": {
++      "generated": 32,
++      "delivered": 32,
++      "pdr_percent": 100.0,
++      "e2e_delay_ms": 7.05259375,
++      "routing_load": 0.375,
++      "throughput_kbps": 1395.9592089168607,
++      "average_hops": 1.40625,
++      "average_mac_delay_ms": 7.097199999999999,
++      "phy_success": 122,
++      "phy_failure": 13,
++      "phy_success_percent": 90.37037037037037,
++      "collisions": 5
++    },
++    "event_count_all": 416,
++    "event_count_packet": 325,
++    "real_original_drone_routing_mac_phy_channel": true,
++    "channel_mode": "a2a"
++  },
++  "46": {
++    "source_sha": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
++    "seed": 46,
++    "nodes": 3,
++    "duration_s": 2.0,
++    "metrics": {
++      "generated": 30,
++      "delivered": 30,
++      "pdr_percent": 100.0,
++      "e2e_delay_ms": 4.935066666666667,
++      "routing_load": 0.4,
++      "throughput_kbps": 1787.2521645817587,
++      "average_hops": 1.0,
++      "average_mac_delay_ms": 4.852666666666668,
++      "phy_success": 84,
++      "phy_failure": 0,
++      "phy_success_percent": 100.0,
++      "collisions": 0
++    },
++    "event_count_all": 299,
++    "event_count_packet": 216,
++    "real_original_drone_routing_mac_phy_channel": true,
++    "channel_mode": "a2a"
++  }
++}
+diff --git a/tests/fixtures/v163_upstream_simpy/ack_loss_312.json b/tests/fixtures/v163_upstream_simpy/ack_loss_312.json
+new file mode 100644
+index 0000000..305557a
+--- /dev/null
++++ b/tests/fixtures/v163_upstream_simpy/ack_loss_312.json
+@@ -0,0 +1,368 @@
++{
++  "status": "UPSTREAM_ACTUAL_SIMPY_PHY_MAC_PACKET_EVENTS_RECORDED",
++  "upstream_commit": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
++  "fixture_scope": "Real upstream Channel A2A, Phy, CsmaCa, DataPacket, Greedy.packet_reception, Drone.receive and packet_coming; minimal fixed-position fixture excludes mobility and routing timers",
++  "source_code_modified": false,
++  "num_senders": 1,
++  "gcs_id": 1,
++  "seed": 26,
++  "payload_bytes": 20,
++  "drop_ack": true,
++  "sim_duration_us": 200000,
++  "frame_bits": 624,
++  "data_airtime_us": 312.0,
++  "upstream_default_1024B": false,
++  "timeline_mac_logs": [
++    {
++      "time_us": 0.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 0 (us) ---- Packet: 1 starts waiting for UAV: 0 buffer resource"
++    },
++    {
++      "time_us": 0.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 0 (us) ---- Packet: 1 has been added to the buffer of UAV: 0, waiting time is: 0"
++    },
++    {
++      "time_us": 0.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 0 (us) ---- UAV: 0 sets its back-off counter as: 0"
++    },
++    {
++      "time_us": 50.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 50 (us) ---- UAV: 0 can send packet (pkd id: 1)"
++    },
++    {
++      "time_us": 362.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 362.0 (us) ---- UAV: 0 starts to wait ACK for packet: 1"
++    },
++    {
++      "time_us": 542.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 542.0 (us) ---- ACK timeout of packet: 1"
++    },
++    {
++      "time_us": 542.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 542.0 (us) ---- Packet: 1 starts waiting for UAV: 0 buffer resource"
++    },
++    {
++      "time_us": 542.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 542.0 (us) ---- Packet: 1 has been added to the buffer of UAV: 0, waiting time is: 0.0"
++    },
++    {
++      "time_us": 542.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 542.0 (us) ---- UAV: 0 sets its back-off counter as: 600"
++    },
++    {
++      "time_us": 1192.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 1192.0 (us) ---- UAV: 0 can send packet (pkd id: 1)"
++    },
++    {
++      "time_us": 1504.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 1504.0 (us) ---- UAV: 0 starts to wait ACK for packet: 1"
++    },
++    {
++      "time_us": 1684.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 1684.0 (us) ---- ACK timeout of packet: 1"
++    },
++    {
++      "time_us": 1684.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 1684.0 (us) ---- Packet: 1 starts waiting for UAV: 0 buffer resource"
++    },
++    {
++      "time_us": 1684.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 1684.0 (us) ---- Packet: 1 has been added to the buffer of UAV: 0, waiting time is: 0.0"
++    },
++    {
++      "time_us": 1684.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 1684.0 (us) ---- UAV: 0 sets its back-off counter as: 280"
++    },
++    {
++      "time_us": 2014.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 2014.0 (us) ---- UAV: 0 can send packet (pkd id: 1)"
++    },
++    {
++      "time_us": 2326.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 2326.0 (us) ---- UAV: 0 starts to wait ACK for packet: 1"
++    },
++    {
++      "time_us": 2506.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 2506.0 (us) ---- ACK timeout of packet: 1"
++    },
++    {
++      "time_us": 2506.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 2506.0 (us) ---- Packet: 1 starts waiting for UAV: 0 buffer resource"
++    },
++    {
++      "time_us": 2506.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 2506.0 (us) ---- Packet: 1 has been added to the buffer of UAV: 0, waiting time is: 0.0"
++    },
++    {
++      "time_us": 2506.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 2506.0 (us) ---- UAV: 0 sets its back-off counter as: 3900"
++    },
++    {
++      "time_us": 6456.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 6456.0 (us) ---- UAV: 0 can send packet (pkd id: 1)"
++    },
++    {
++      "time_us": 6768.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 6768.0 (us) ---- UAV: 0 starts to wait ACK for packet: 1"
++    },
++    {
++      "time_us": 6948.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 6948.0 (us) ---- ACK timeout of packet: 1"
++    },
++    {
++      "time_us": 6948.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 6948.0 (us) ---- Packet: 1 starts waiting for UAV: 0 buffer resource"
++    },
++    {
++      "time_us": 6948.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 6948.0 (us) ---- Packet: 1 has been added to the buffer of UAV: 0, waiting time is: 0.0"
++    },
++    {
++      "time_us": 6948.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 6948.0 (us) ---- UAV: 0 sets its back-off counter as: 4020"
++    },
++    {
++      "time_us": 11018.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 11018.0 (us) ---- UAV: 0 can send packet (pkd id: 1)"
++    },
++    {
++      "time_us": 11330.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 11330.0 (us) ---- UAV: 0 starts to wait ACK for packet: 1"
++    },
++    {
++      "time_us": 11510.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 11510.0 (us) ---- ACK timeout of packet: 1"
++    },
++    {
++      "time_us": 11510.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 11510.0 (us) ---- Packet: 1 is dropped!"
++    }
++  ],
++  "timeline_packet_events": [
++    {
++      "time_us": 50.0,
++      "type": "packet_tx_started",
++      "packet_id": 1,
++      "packet_type": "DataPacket",
++      "source": 0,
++      "destinations": [
++        1
++      ],
++      "duration_us": 312.0
++    },
++    {
++      "time_us": 362.0,
++      "type": "packet_rx_succeeded",
++      "packet_id": 1,
++      "packet_type": "DataPacket",
++      "source": 0,
++      "destination": 1,
++      "sinr_db": 49.441365482543944,
++      "reason": null,
++      "interferers": []
++    },
++    {
++      "time_us": 372.0,
++      "type": "packet_tx_started",
++      "packet_id": 20001,
++      "packet_type": "AckPacket",
++      "source": 1,
++      "destinations": [
++        0
++      ],
++      "duration_us": 120.0
++    },
++    {
++      "time_us": 492.0,
++      "type": "packet_rx_failed",
++      "packet_id": 20001,
++      "packet_type": "AckPacket",
++      "source": 1,
++      "destination": 0,
++      "sinr_db": -200.0,
++      "reason": "sinr_below_threshold",
++      "interferers": []
++    },
++    {
++      "time_us": 1192.0,
++      "type": "packet_tx_started",
++      "packet_id": 1,
++      "packet_type": "DataPacket",
++      "source": 0,
++      "destinations": [
++        1
++      ],
++      "duration_us": 312.0
++    },
++    {
++      "time_us": 1504.0,
++      "type": "packet_rx_succeeded",
++      "packet_id": 1,
++      "packet_type": "DataPacket",
++      "source": 0,
++      "destination": 1,
++      "sinr_db": 49.441365482543944,
++      "reason": null,
++      "interferers": []
++    },
++    {
++      "time_us": 1514.0,
++      "type": "packet_tx_started",
++      "packet_id": 20002,
++      "packet_type": "AckPacket",
++      "source": 1,
++      "destinations": [
++        0
++      ],
++      "duration_us": 120.0
++    },
++    {
++      "time_us": 1634.0,
++      "type": "packet_rx_failed",
++      "packet_id": 20002,
++      "packet_type": "AckPacket",
++      "source": 1,
++      "destination": 0,
++      "sinr_db": -200.0,
++      "reason": "sinr_below_threshold",
++      "interferers": []
++    },
++    {
++      "time_us": 2014.0,
++      "type": "packet_tx_started",
++      "packet_id": 1,
++      "packet_type": "DataPacket",
++      "source": 0,
++      "destinations": [
++        1
++      ],
++      "duration_us": 312.0
++    },
++    {
++      "time_us": 2326.0,
++      "type": "packet_rx_succeeded",
++      "packet_id": 1,
++      "packet_type": "DataPacket",
++      "source": 0,
++      "destination": 1,
++      "sinr_db": 49.441365482543944,
++      "reason": null,
++      "interferers": []
++    },
++    {
++      "time_us": 2326.0,
++      "type": "packet_dropped",
++      "packet_id": 1,
++      "reason": "ttl_exceeded"
++    },
++    {
++      "time_us": 6456.0,
++      "type": "packet_tx_started",
++      "packet_id": 1,
++      "packet_type": "DataPacket",
++      "source": 0,
++      "destinations": [
++        1
++      ],
++      "duration_us": 312.0
++    },
++    {
++      "time_us": 6768.0,
++      "type": "packet_rx_succeeded",
++      "packet_id": 1,
++      "packet_type": "DataPacket",
++      "source": 0,
++      "destination": 1,
++      "sinr_db": 49.441365482543944,
++      "reason": null,
++      "interferers": []
++    },
++    {
++      "time_us": 6768.0,
++      "type": "packet_dropped",
++      "packet_id": 1,
++      "reason": "ttl_exceeded"
++    },
++    {
++      "time_us": 11018.0,
++      "type": "packet_tx_started",
++      "packet_id": 1,
++      "packet_type": "DataPacket",
++      "source": 0,
++      "destinations": [
++        1
++      ],
++      "duration_us": 312.0
++    },
++    {
++      "time_us": 11330.0,
++      "type": "packet_rx_succeeded",
++      "packet_id": 1,
++      "packet_type": "DataPacket",
++      "source": 0,
++      "destination": 1,
++      "sinr_db": 49.441365482543944,
++      "reason": null,
++      "interferers": []
++    },
++    {
++      "time_us": 11330.0,
++      "type": "packet_dropped",
++      "packet_id": 1,
++      "reason": "ttl_exceeded"
++    }
++  ],
++  "summary": {
++    "data_tx": 5,
++    "mac_ack_tx": 2,
++    "data_rx_succeeded": 5,
++    "mac_ack_rx_succeeded": 0,
++    "phy_pass": 5,
++    "phy_fail": 2,
++    "phy_collided": 0,
++    "delivered_unique": 1,
++    "mean_mac_delay_ms": 11.51
++  },
++  "caution": "The actual full upstream Simulator with mobility, dynamic routing, SionnaRT is NOT used. Inferences must be limited to controlled fixed-position original MAC/PHY/packet methods.",
++  "case": "ack_loss_312",
++  "upstream_source_files_sha256": {
++    "mac/csma_ca.py": "89bfcd382466043cbb460011e16c3c3168c89dc7a8263bcf74cde29cb07910c6",
++    "phy/channel.py": "f8378e0577e755dcded69d10ca94ccba1ebbe98c9ec261e65cd6ef70af3a07a0",
++    "phy/phy.py": "0add9a5f349bdbc6643aab9aa624ae36c0dff8333164a8305eac0ffcbb4f9681",
++    "routing/greedy/greedy.py": "9a9d7e79ceaa342a7b012ea508393f4fefa4f6b1b5f198146aeabb2dbbebe264",
++    "entities/drone.py": "8469f974dfb17a2396618b3be8cd7b719b180812281a86301cd7a72d12cd1115",
++    "entities/packet.py": "3f000dfb7a5c479863e6e75e1a2e10df82749b355b76cb3286e56c04ffa082e3",
++    "utils/config.py": "a36d8599a5c2976a526d745cdce23402f858aa734817a0513392fcb005a2152d"
++  }
++}
+diff --git a/tests/fixtures/v163_upstream_simpy/collision_312.json b/tests/fixtures/v163_upstream_simpy/collision_312.json
+new file mode 100644
+index 0000000..219d654
+--- /dev/null
++++ b/tests/fixtures/v163_upstream_simpy/collision_312.json
+@@ -0,0 +1,263 @@
++{
++  "status": "UPSTREAM_ACTUAL_SIMPY_PHY_MAC_PACKET_EVENTS_RECORDED",
++  "upstream_commit": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
++  "fixture_scope": "Real upstream Channel A2A, Phy, CsmaCa, DataPacket, Greedy.packet_reception, Drone.receive and packet_coming; minimal fixed-position fixture excludes mobility and routing timers",
++  "source_code_modified": false,
++  "num_senders": 2,
++  "gcs_id": 2,
++  "seed": 1584,
++  "payload_bytes": 20,
++  "drop_ack": false,
++  "sim_duration_us": 200000,
++  "frame_bits": 624,
++  "data_airtime_us": 312.0,
++  "upstream_default_1024B": false,
++  "timeline_mac_logs": [
++    {
++      "time_us": 0.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 0 (us) ---- Packet: 1 starts waiting for UAV: 0 buffer resource"
++    },
++    {
++      "time_us": 0.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 0 (us) ---- Packet: 2 starts waiting for UAV: 1 buffer resource"
++    },
++    {
++      "time_us": 0.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 0 (us) ---- Packet: 1 has been added to the buffer of UAV: 0, waiting time is: 0"
++    },
++    {
++      "time_us": 0.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 0 (us) ---- UAV: 0 sets its back-off counter as: 20"
++    },
++    {
++      "time_us": 0.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 0 (us) ---- Packet: 2 has been added to the buffer of UAV: 1, waiting time is: 0"
++    },
++    {
++      "time_us": 0.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 0 (us) ---- UAV: 1 sets its back-off counter as: 20"
++    },
++    {
++      "time_us": 70.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 70 (us) ---- UAV: 0 can send packet (pkd id: 1)"
++    },
++    {
++      "time_us": 70.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 70 (us) ---- UAV: 1 can send packet (pkd id: 2)"
++    },
++    {
++      "time_us": 382.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 382.0 (us) ---- UAV: 0 starts to wait ACK for packet: 1"
++    },
++    {
++      "time_us": 382.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 382.0 (us) ---- UAV: 1 starts to wait ACK for packet: 2"
++    },
++    {
++      "time_us": 512.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 512.0 (us) ---- wait_ack process (id: wait_ack1_2) of UAV: 1 is interrupted by UAV: 2"
++    },
++    {
++      "time_us": 512.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 512.0 (us) ---- UAV: 1 receives the ACK for data packet: 2"
++    },
++    {
++      "time_us": 562.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 562.0 (us) ---- ACK timeout of packet: 1"
++    },
++    {
++      "time_us": 562.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 562.0 (us) ---- Packet: 1 starts waiting for UAV: 0 buffer resource"
++    },
++    {
++      "time_us": 562.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 562.0 (us) ---- Packet: 1 has been added to the buffer of UAV: 0, waiting time is: 0.0"
++    },
++    {
++      "time_us": 562.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 562.0 (us) ---- UAV: 0 sets its back-off counter as: 760"
++    },
++    {
++      "time_us": 1372.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 1372.0 (us) ---- UAV: 0 can send packet (pkd id: 1)"
++    },
++    {
++      "time_us": 1684.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 1684.0 (us) ---- UAV: 0 starts to wait ACK for packet: 1"
++    },
++    {
++      "time_us": 1814.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 1814.0 (us) ---- wait_ack process (id: wait_ack0_1) of UAV: 0 is interrupted by UAV: 2"
++    },
++    {
++      "time_us": 1814.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 1814.0 (us) ---- UAV: 0 receives the ACK for data packet: 1"
++    }
++  ],
++  "timeline_packet_events": [
++    {
++      "time_us": 70.0,
++      "type": "packet_tx_started",
++      "packet_id": 1,
++      "packet_type": "DataPacket",
++      "source": 0,
++      "destinations": [
++        2
++      ],
++      "duration_us": 312.0
++    },
++    {
++      "time_us": 70.0,
++      "type": "packet_tx_started",
++      "packet_id": 2,
++      "packet_type": "DataPacket",
++      "source": 1,
++      "destinations": [
++        2
++      ],
++      "duration_us": 312.0
++    },
++    {
++      "time_us": 382.0,
++      "type": "packet_rx_failed",
++      "packet_id": 1,
++      "packet_type": "DataPacket",
++      "source": 0,
++      "destination": 2,
++      "sinr_db": -12.041212174290097,
++      "reason": "sinr_below_threshold",
++      "interferers": [
++        {
++          "node_id": 1,
++          "overlap_ratio": 1.0,
++          "power_dbm": -38.113807795954365
++        }
++      ]
++    },
++    {
++      "time_us": 382.0,
++      "type": "packet_rx_succeeded",
++      "packet_id": 2,
++      "packet_type": "DataPacket",
++      "source": 1,
++      "destination": 2,
++      "sinr_db": 12.041002267078344,
++      "reason": null,
++      "interferers": [
++        {
++          "node_id": 0,
++          "overlap_ratio": 1.0,
++          "power_dbm": -50.15500762251361
++        }
++      ]
++    },
++    {
++      "time_us": 392.0,
++      "type": "packet_tx_started",
++      "packet_id": 20001,
++      "packet_type": "AckPacket",
++      "source": 2,
++      "destinations": [
++        1
++      ],
++      "duration_us": 120.0
++    },
++    {
++      "time_us": 512.0,
++      "type": "packet_rx_succeeded",
++      "packet_id": 20001,
++      "packet_type": "AckPacket",
++      "source": 2,
++      "destination": 1,
++      "sinr_db": 55.461965395823555,
++      "reason": null,
++      "interferers": []
++    },
++    {
++      "time_us": 1372.0,
++      "type": "packet_tx_started",
++      "packet_id": 1,
++      "packet_type": "DataPacket",
++      "source": 0,
++      "destinations": [
++        2
++      ],
++      "duration_us": 312.0
++    },
++    {
++      "time_us": 1684.0,
++      "type": "packet_rx_succeeded",
++      "packet_id": 1,
++      "packet_type": "DataPacket",
++      "source": 0,
++      "destination": 2,
++      "sinr_db": 43.42076556926432,
++      "reason": null,
++      "interferers": []
++    },
++    {
++      "time_us": 1694.0,
++      "type": "packet_tx_started",
++      "packet_id": 20002,
++      "packet_type": "AckPacket",
++      "source": 2,
++      "destinations": [
++        0
++      ],
++      "duration_us": 120.0
++    },
++    {
++      "time_us": 1814.0,
++      "type": "packet_rx_succeeded",
++      "packet_id": 20002,
++      "packet_type": "AckPacket",
++      "source": 2,
++      "destination": 0,
++      "sinr_db": 43.42076556926432,
++      "reason": null,
++      "interferers": []
++    }
++  ],
++  "summary": {
++    "data_tx": 3,
++    "mac_ack_tx": 2,
++    "data_rx_succeeded": 2,
++    "mac_ack_rx_succeeded": 2,
++    "phy_pass": 4,
++    "phy_fail": 1,
++    "phy_collided": 1,
++    "delivered_unique": 2,
++    "mean_mac_delay_ms": 1.163
++  },
++  "caution": "The actual full upstream Simulator with mobility, dynamic routing, SionnaRT is NOT used. Inferences must be limited to controlled fixed-position original MAC/PHY/packet methods.",
++  "case": "collision_312",
++  "upstream_source_files_sha256": {
++    "mac/csma_ca.py": "89bfcd382466043cbb460011e16c3c3168c89dc7a8263bcf74cde29cb07910c6",
++    "phy/channel.py": "f8378e0577e755dcded69d10ca94ccba1ebbe98c9ec261e65cd6ef70af3a07a0",
++    "phy/phy.py": "0add9a5f349bdbc6643aab9aa624ae36c0dff8333164a8305eac0ffcbb4f9681",
++    "routing/greedy/greedy.py": "9a9d7e79ceaa342a7b012ea508393f4fefa4f6b1b5f198146aeabb2dbbebe264",
++    "entities/drone.py": "8469f974dfb17a2396618b3be8cd7b719b180812281a86301cd7a72d12cd1115",
++    "entities/packet.py": "3f000dfb7a5c479863e6e75e1a2e10df82749b355b76cb3286e56c04ffa082e3",
++    "utils/config.py": "a36d8599a5c2976a526d745cdce23402f858aa734817a0513392fcb005a2152d"
++  }
++}
+diff --git a/tests/fixtures/v163_upstream_simpy/single_1024.json b/tests/fixtures/v163_upstream_simpy/single_1024.json
+new file mode 100644
+index 0000000..dc5f956
+--- /dev/null
++++ b/tests/fixtures/v163_upstream_simpy/single_1024.json
+@@ -0,0 +1,120 @@
++{
++  "status": "UPSTREAM_ACTUAL_SIMPY_PHY_MAC_PACKET_EVENTS_RECORDED",
++  "upstream_commit": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
++  "fixture_scope": "Real upstream Channel A2A, Phy, CsmaCa, DataPacket, Greedy.packet_reception, Drone.receive and packet_coming; minimal fixed-position fixture excludes mobility and routing timers",
++  "source_code_modified": false,
++  "num_senders": 1,
++  "gcs_id": 1,
++  "seed": 26,
++  "payload_bytes": 1024,
++  "drop_ack": false,
++  "sim_duration_us": 200000,
++  "frame_bits": 8656,
++  "data_airtime_us": 4328.0,
++  "upstream_default_1024B": true,
++  "timeline_mac_logs": [
++    {
++      "time_us": 0.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 0 (us) ---- Packet: 1 starts waiting for UAV: 0 buffer resource"
++    },
++    {
++      "time_us": 0.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 0 (us) ---- Packet: 1 has been added to the buffer of UAV: 0, waiting time is: 0"
++    },
++    {
++      "time_us": 0.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 0 (us) ---- UAV: 0 sets its back-off counter as: 0"
++    },
++    {
++      "time_us": 50.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 50 (us) ---- UAV: 0 can send packet (pkd id: 1)"
++    },
++    {
++      "time_us": 4378.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 4378.0 (us) ---- UAV: 0 starts to wait ACK for packet: 1"
++    },
++    {
++      "time_us": 4508.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 4508.0 (us) ---- wait_ack process (id: wait_ack0_1) of UAV: 0 is interrupted by UAV: 1"
++    },
++    {
++      "time_us": 4508.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 4508.0 (us) ---- UAV: 0 receives the ACK for data packet: 1"
++    }
++  ],
++  "timeline_packet_events": [
++    {
++      "time_us": 50.0,
++      "type": "packet_tx_started",
++      "packet_id": 1,
++      "packet_type": "DataPacket",
++      "source": 0,
++      "destinations": [
++        1
++      ],
++      "duration_us": 4328.0
++    },
++    {
++      "time_us": 4378.0,
++      "type": "packet_rx_succeeded",
++      "packet_id": 1,
++      "packet_type": "DataPacket",
++      "source": 0,
++      "destination": 1,
++      "sinr_db": 49.441365482543944,
++      "reason": null,
++      "interferers": []
++    },
++    {
++      "time_us": 4388.0,
++      "type": "packet_tx_started",
++      "packet_id": 20001,
++      "packet_type": "AckPacket",
++      "source": 1,
++      "destinations": [
++        0
++      ],
++      "duration_us": 120.0
++    },
++    {
++      "time_us": 4508.0,
++      "type": "packet_rx_succeeded",
++      "packet_id": 20001,
++      "packet_type": "AckPacket",
++      "source": 1,
++      "destination": 0,
++      "sinr_db": 49.441365482543944,
++      "reason": null,
++      "interferers": []
++    }
++  ],
++  "summary": {
++    "data_tx": 1,
++    "mac_ack_tx": 1,
++    "data_rx_succeeded": 1,
++    "mac_ack_rx_succeeded": 1,
++    "phy_pass": 2,
++    "phy_fail": 0,
++    "phy_collided": 0,
++    "delivered_unique": 1,
++    "mean_mac_delay_ms": 4.508
++  },
++  "caution": "The actual full upstream Simulator with mobility, dynamic routing, SionnaRT is NOT used. Inferences must be limited to controlled fixed-position original MAC/PHY/packet methods.",
++  "case": "single_1024",
++  "upstream_source_files_sha256": {
++    "mac/csma_ca.py": "89bfcd382466043cbb460011e16c3c3168c89dc7a8263bcf74cde29cb07910c6",
++    "phy/channel.py": "f8378e0577e755dcded69d10ca94ccba1ebbe98c9ec261e65cd6ef70af3a07a0",
++    "phy/phy.py": "0add9a5f349bdbc6643aab9aa624ae36c0dff8333164a8305eac0ffcbb4f9681",
++    "routing/greedy/greedy.py": "9a9d7e79ceaa342a7b012ea508393f4fefa4f6b1b5f198146aeabb2dbbebe264",
++    "entities/drone.py": "8469f974dfb17a2396618b3be8cd7b719b180812281a86301cd7a72d12cd1115",
++    "entities/packet.py": "3f000dfb7a5c479863e6e75e1a2e10df82749b355b76cb3286e56c04ffa082e3",
++    "utils/config.py": "a36d8599a5c2976a526d745cdce23402f858aa734817a0513392fcb005a2152d"
++  }
++}
+diff --git a/tests/fixtures/v163_upstream_simpy/single_312.json b/tests/fixtures/v163_upstream_simpy/single_312.json
+new file mode 100644
+index 0000000..452f344
+--- /dev/null
++++ b/tests/fixtures/v163_upstream_simpy/single_312.json
+@@ -0,0 +1,120 @@
++{
++  "status": "UPSTREAM_ACTUAL_SIMPY_PHY_MAC_PACKET_EVENTS_RECORDED",
++  "upstream_commit": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
++  "fixture_scope": "Real upstream Channel A2A, Phy, CsmaCa, DataPacket, Greedy.packet_reception, Drone.receive and packet_coming; minimal fixed-position fixture excludes mobility and routing timers",
++  "source_code_modified": false,
++  "num_senders": 1,
++  "gcs_id": 1,
++  "seed": 26,
++  "payload_bytes": 20,
++  "drop_ack": false,
++  "sim_duration_us": 200000,
++  "frame_bits": 624,
++  "data_airtime_us": 312.0,
++  "upstream_default_1024B": false,
++  "timeline_mac_logs": [
++    {
++      "time_us": 0.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 0 (us) ---- Packet: 1 starts waiting for UAV: 0 buffer resource"
++    },
++    {
++      "time_us": 0.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 0 (us) ---- Packet: 1 has been added to the buffer of UAV: 0, waiting time is: 0"
++    },
++    {
++      "time_us": 0.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 0 (us) ---- UAV: 0 sets its back-off counter as: 0"
++    },
++    {
++      "time_us": 50.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 50 (us) ---- UAV: 0 can send packet (pkd id: 1)"
++    },
++    {
++      "time_us": 362.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 362.0 (us) ---- UAV: 0 starts to wait ACK for packet: 1"
++    },
++    {
++      "time_us": 492.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 492.0 (us) ---- wait_ack process (id: wait_ack0_1) of UAV: 0 is interrupted by UAV: 1"
++    },
++    {
++      "time_us": 492.0,
++      "type": "UPSTREAM_LOG",
++      "message": "At time: 492.0 (us) ---- UAV: 0 receives the ACK for data packet: 1"
++    }
++  ],
++  "timeline_packet_events": [
++    {
++      "time_us": 50.0,
++      "type": "packet_tx_started",
++      "packet_id": 1,
++      "packet_type": "DataPacket",
++      "source": 0,
++      "destinations": [
++        1
++      ],
++      "duration_us": 312.0
++    },
++    {
++      "time_us": 362.0,
++      "type": "packet_rx_succeeded",
++      "packet_id": 1,
++      "packet_type": "DataPacket",
++      "source": 0,
++      "destination": 1,
++      "sinr_db": 49.441365482543944,
++      "reason": null,
++      "interferers": []
++    },
++    {
++      "time_us": 372.0,
++      "type": "packet_tx_started",
++      "packet_id": 20001,
++      "packet_type": "AckPacket",
++      "source": 1,
++      "destinations": [
++        0
++      ],
++      "duration_us": 120.0
++    },
++    {
++      "time_us": 492.0,
++      "type": "packet_rx_succeeded",
++      "packet_id": 20001,
++      "packet_type": "AckPacket",
++      "source": 1,
++      "destination": 0,
++      "sinr_db": 49.441365482543944,
++      "reason": null,
++      "interferers": []
++    }
++  ],
++  "summary": {
++    "data_tx": 1,
++    "mac_ack_tx": 1,
++    "data_rx_succeeded": 1,
++    "mac_ack_rx_succeeded": 1,
++    "phy_pass": 2,
++    "phy_fail": 0,
++    "phy_collided": 0,
++    "delivered_unique": 1,
++    "mean_mac_delay_ms": 0.492
++  },
++  "caution": "The actual full upstream Simulator with mobility, dynamic routing, SionnaRT is NOT used. Inferences must be limited to controlled fixed-position original MAC/PHY/packet methods.",
++  "case": "single_312",
++  "upstream_source_files_sha256": {
++    "mac/csma_ca.py": "89bfcd382466043cbb460011e16c3c3168c89dc7a8263bcf74cde29cb07910c6",
++    "phy/channel.py": "f8378e0577e755dcded69d10ca94ccba1ebbe98c9ec261e65cd6ef70af3a07a0",
++    "phy/phy.py": "0add9a5f349bdbc6643aab9aa624ae36c0dff8333164a8305eac0ffcbb4f9681",
++    "routing/greedy/greedy.py": "9a9d7e79ceaa342a7b012ea508393f4fefa4f6b1b5f198146aeabb2dbbebe264",
++    "entities/drone.py": "8469f974dfb17a2396618b3be8cd7b719b180812281a86301cd7a72d12cd1115",
++    "entities/packet.py": "3f000dfb7a5c479863e6e75e1a2e10df82749b355b76cb3286e56c04ffa082e3",
++    "utils/config.py": "a36d8599a5c2976a526d745cdce23402f858aa734817a0513392fcb005a2152d"
++  }
++}
+diff --git a/tests/fixtures/v163_warp_cpu/ack_loss_312.json b/tests/fixtures/v163_warp_cpu/ack_loss_312.json
+new file mode 100644
+index 0000000..30f6dd3
+--- /dev/null
++++ b/tests/fixtures/v163_warp_cpu/ack_loss_312.json
+@@ -0,0 +1,1236 @@
++{
++  "status": "WARP_REAL_GPU_MAC_EVENT_TRACE_PASS",
++  "case": "ack_loss_312",
++  "source_file": "zhang_xue.gpu.kernels.events_v67.step_v67",
++  "device": "cpu",
++  "cw_mode": "upstream",
++  "cw_inclusive_upper": 0,
++  "trace_method": "Real Warp-v67 GPU/CPU MAC event kernel. Sample next scheduled deadline; no cleanroom DES or modified MAC kernel.",
++  "matched_design": {
++    "num_senders": 1,
++    "first_slot": 0,
++    "data_airtime_us": 312,
++    "mac_ack_airtime_us": 120,
++    "shared_a2a_los_gain": true,
++    "hello_disabled": true,
++    "upstream_mac_first_backoff_rng_overridden": true,
++    "upstream_payload_byte_count_if_matched": 20,
++    "simulated_ack_loss_by_reverse_path_gain_zero": true
++  },
++  "gpu_backoff_rng_initial_seeds": {
++    "0": 28
++  },
++  "timeline": [
++    {
++      "time_us": 0,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": -1,
++          "tx_pkt_id": -1,
++          "next_hop": -1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 0,
++          "active_slot": -1,
++          "tx_pkt_id": -1,
++          "next_hop": -1,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 0,
++        "stats_drop": 0,
++        "stats_gcs": 0,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 1,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "DIFS",
++          "deadline_us": 50,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": -1,
++          "tx_pkt_id": -1,
++          "next_hop": -1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 0,
++          "active_slot": -1,
++          "tx_pkt_id": -1,
++          "next_hop": -1,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 0,
++        "stats_drop": 0,
++        "stats_gcs": 0,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 50,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "TX",
++          "deadline_us": 362,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 0,
++          "active_slot": -1,
++          "tx_pkt_id": -1,
++          "next_hop": -1,
++          "rx_lock": 0
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 0,
++        "stats_drop": 0,
++        "stats_gcs": 0,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 362,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "WAIT_ACK",
++          "deadline_us": 542,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "SIFS",
++          "deadline_us": 372,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": -1,
++          "tx_pkt_id": -1,
++          "next_hop": -1,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 0,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 372,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "WAIT_ACK",
++          "deadline_us": 542,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "TX_ACK",
++          "deadline_us": 492,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 0,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 492,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "WAIT_ACK",
++          "deadline_us": 542,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 0,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 542,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "DIFS",
++          "deadline_us": 592,
++          "retry": 1,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 1,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 592,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "BACKOFF",
++          "deadline_us": 852,
++          "retry": 1,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 1,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 852,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "TX",
++          "deadline_us": 1164,
++          "retry": 1,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": 0
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 1,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 1164,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "WAIT_ACK",
++          "deadline_us": 1344,
++          "retry": 1,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "SIFS",
++          "deadline_us": 1174,
++          "retry": 0,
++          "q_count": 2,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 1,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 1174,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "WAIT_ACK",
++          "deadline_us": 1344,
++          "retry": 1,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "TX_ACK",
++          "deadline_us": 1294,
++          "retry": 0,
++          "q_count": 2,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 1,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 1294,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "WAIT_ACK",
++          "deadline_us": 1344,
++          "retry": 1,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 2,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 1,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 1344,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "DIFS",
++          "deadline_us": 1394,
++          "retry": 2,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 2,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 2,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 1394,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "BACKOFF",
++          "deadline_us": 2854,
++          "retry": 2,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 2,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 2,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 2854,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "TX",
++          "deadline_us": 3166,
++          "retry": 2,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 2,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": 0
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 2,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 3166,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "WAIT_ACK",
++          "deadline_us": 3346,
++          "retry": 2,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "SIFS",
++          "deadline_us": 3176,
++          "retry": 0,
++          "q_count": 3,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 2,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 3176,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "WAIT_ACK",
++          "deadline_us": 3346,
++          "retry": 2,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "TX_ACK",
++          "deadline_us": 3296,
++          "retry": 0,
++          "q_count": 3,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 2,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 3296,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "WAIT_ACK",
++          "deadline_us": 3346,
++          "retry": 2,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 3,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 2,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 3346,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "DIFS",
++          "deadline_us": 3396,
++          "retry": 3,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 3,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 3,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 3396,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "BACKOFF",
++          "deadline_us": 3456,
++          "retry": 3,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 3,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 3,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 3456,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "TX",
++          "deadline_us": 3768,
++          "retry": 3,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 3,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": 0
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 3,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 3768,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "WAIT_ACK",
++          "deadline_us": 3948,
++          "retry": 3,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "SIFS",
++          "deadline_us": 3778,
++          "retry": 0,
++          "q_count": 4,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 3,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 3778,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "WAIT_ACK",
++          "deadline_us": 3948,
++          "retry": 3,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "TX_ACK",
++          "deadline_us": 3898,
++          "retry": 0,
++          "q_count": 4,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 3,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 3898,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "WAIT_ACK",
++          "deadline_us": 3948,
++          "retry": 3,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 4,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 3,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 3948,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "DIFS",
++          "deadline_us": 3998,
++          "retry": 4,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 4,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 4,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 3998,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "BACKOFF",
++          "deadline_us": 12038,
++          "retry": 4,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 4,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 4,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 12038,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "TX",
++          "deadline_us": 12350,
++          "retry": 4,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 4,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": 0
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 4,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 12350,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "WAIT_ACK",
++          "deadline_us": 12530,
++          "retry": 4,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "SIFS",
++          "deadline_us": 12360,
++          "retry": 0,
++          "q_count": 5,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 4,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 12360,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "WAIT_ACK",
++          "deadline_us": 12530,
++          "retry": 4,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "TX_ACK",
++          "deadline_us": 12480,
++          "retry": 0,
++          "q_count": 5,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 4,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 12480,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "WAIT_ACK",
++          "deadline_us": 12530,
++          "retry": 4,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 5,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 4,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 12530,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 0,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 5,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 5,
++        "stats_drop": 1,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    }
++  ],
++  "tx_start_events": [
++    {
++      "time_us": 50,
++      "radio": 0,
++      "state": "TX"
++    },
++    {
++      "time_us": 372,
++      "radio": 1,
++      "state": "TX_ACK"
++    },
++    {
++      "time_us": 852,
++      "radio": 0,
++      "state": "TX"
++    },
++    {
++      "time_us": 1174,
++      "radio": 1,
++      "state": "TX_ACK"
++    },
++    {
++      "time_us": 2854,
++      "radio": 0,
++      "state": "TX"
++    },
++    {
++      "time_us": 3176,
++      "radio": 1,
++      "state": "TX_ACK"
++    },
++    {
++      "time_us": 3456,
++      "radio": 0,
++      "state": "TX"
++    },
++    {
++      "time_us": 3778,
++      "radio": 1,
++      "state": "TX_ACK"
++    },
++    {
++      "time_us": 12038,
++      "radio": 0,
++      "state": "TX"
++    },
++    {
++      "time_us": 12360,
++      "radio": 1,
++      "state": "TX_ACK"
++    }
++  ],
++  "ending_stats": {
++    "stats_mac_ack": 0,
++    "stats_retry": 5,
++    "stats_drop": 1,
++    "stats_gcs": 1,
++    "stats_e2e": 0,
++    "stats_ttl": 0,
++    "stats_loop": 0,
++    "overflow": 0
++  },
++  "source_sha256": "0dd1bbbcdb95da92e30a01da143a1f9a727865d95ce116639a179c9ce3017608",
++  "caveat": "Frozen scenario uses different RF/buildings, payloads, HELLO and queue scheduling; controlled probe is NOT full V157 E2E packet parity."
++}
+diff --git a/tests/fixtures/v163_warp_cpu/collision_312.json b/tests/fixtures/v163_warp_cpu/collision_312.json
+new file mode 100644
+index 0000000..c64ff0d
+--- /dev/null
++++ b/tests/fixtures/v163_warp_cpu/collision_312.json
+@@ -0,0 +1,689 @@
++{
++  "status": "WARP_REAL_GPU_MAC_EVENT_TRACE_PASS",
++  "case": "collision_312",
++  "source_file": "zhang_xue.gpu.kernels.events_v67.step_v67",
++  "device": "cpu",
++  "cw_mode": "upstream",
++  "cw_inclusive_upper": 0,
++  "trace_method": "Real Warp-v67 GPU/CPU MAC event kernel. Sample next scheduled deadline; no cleanroom DES or modified MAC kernel.",
++  "matched_design": {
++    "num_senders": 2,
++    "first_slot": 1,
++    "data_airtime_us": 312,
++    "mac_ack_airtime_us": 120,
++    "shared_a2a_los_gain": true,
++    "hello_disabled": true,
++    "upstream_mac_first_backoff_rng_overridden": true,
++    "upstream_payload_byte_count_if_matched": 20,
++    "simulated_ack_loss_by_reverse_path_gain_zero": false
++  },
++  "gpu_backoff_rng_initial_seeds": {
++    "0": 2446,
++    "1": 2540
++  },
++  "timeline": [
++    {
++      "time_us": 0,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": -1,
++          "tx_pkt_id": -1,
++          "next_hop": -1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": -1,
++          "tx_pkt_id": -1,
++          "next_hop": -1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 2,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 0,
++          "active_slot": -1,
++          "tx_pkt_id": -1,
++          "next_hop": -1,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 0,
++        "stats_drop": 0,
++        "stats_gcs": 0,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 1,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "DIFS",
++          "deadline_us": 50,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": -1,
++          "tx_pkt_id": -1,
++          "next_hop": -1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "DIFS",
++          "deadline_us": 50,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": -1,
++          "tx_pkt_id": -1,
++          "next_hop": -1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 2,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 0,
++          "active_slot": -1,
++          "tx_pkt_id": -1,
++          "next_hop": -1,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 0,
++        "stats_drop": 0,
++        "stats_gcs": 0,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 50,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "BACKOFF",
++          "deadline_us": 70,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": -1,
++          "tx_pkt_id": -1,
++          "next_hop": -1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "BACKOFF",
++          "deadline_us": 70,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": -1,
++          "tx_pkt_id": -1,
++          "next_hop": -1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 2,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 0,
++          "active_slot": -1,
++          "tx_pkt_id": -1,
++          "next_hop": -1,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 0,
++        "stats_drop": 0,
++        "stats_gcs": 0,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 70,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "TX",
++          "deadline_us": 382,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 2,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "TX",
++          "deadline_us": 382,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 2,
++          "next_hop": 2,
++          "rx_lock": 0
++        },
++        {
++          "radio": 2,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 0,
++          "active_slot": -1,
++          "tx_pkt_id": -1,
++          "next_hop": -1,
++          "rx_lock": 0
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 0,
++        "stats_drop": 0,
++        "stats_gcs": 0,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 382,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "WAIT_ACK",
++          "deadline_us": 562,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 2,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "WAIT_ACK",
++          "deadline_us": 562,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 2,
++          "next_hop": 2,
++          "rx_lock": -1
++        },
++        {
++          "radio": 2,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 0,
++          "active_slot": -1,
++          "tx_pkt_id": -1,
++          "next_hop": -1,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 0,
++        "stats_drop": 0,
++        "stats_gcs": 0,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 562,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "DIFS",
++          "deadline_us": 612,
++          "retry": 1,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 2,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "DIFS",
++          "deadline_us": 612,
++          "retry": 1,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 2,
++          "next_hop": 2,
++          "rx_lock": -1
++        },
++        {
++          "radio": 2,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 0,
++          "active_slot": -1,
++          "tx_pkt_id": -1,
++          "next_hop": -1,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 2,
++        "stats_drop": 0,
++        "stats_gcs": 0,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 612,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "BACKOFF",
++          "deadline_us": 1372,
++          "retry": 1,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 2,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "BACKOFF",
++          "deadline_us": 1792,
++          "retry": 1,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 2,
++          "next_hop": 2,
++          "rx_lock": -1
++        },
++        {
++          "radio": 2,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 0,
++          "active_slot": -1,
++          "tx_pkt_id": -1,
++          "next_hop": -1,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 2,
++        "stats_drop": 0,
++        "stats_gcs": 0,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 1372,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "TX",
++          "deadline_us": 1684,
++          "retry": 1,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 2,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 1,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 2,
++          "next_hop": 2,
++          "rx_lock": 0
++        },
++        {
++          "radio": 2,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 0,
++          "active_slot": -1,
++          "tx_pkt_id": -1,
++          "next_hop": -1,
++          "rx_lock": 0
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 2,
++        "stats_drop": 0,
++        "stats_gcs": 0,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 1684,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "WAIT_ACK",
++          "deadline_us": 1864,
++          "retry": 1,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 2,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "DIFS",
++          "deadline_us": 1734,
++          "retry": 1,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 2,
++          "next_hop": 2,
++          "rx_lock": -1
++        },
++        {
++          "radio": 2,
++          "state": "SIFS",
++          "deadline_us": 1694,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": -1,
++          "tx_pkt_id": -1,
++          "next_hop": -1,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 2,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 1694,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "WAIT_ACK",
++          "deadline_us": 1864,
++          "retry": 1,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 2,
++          "rx_lock": 2
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 1,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 2,
++          "next_hop": 2,
++          "rx_lock": 2
++        },
++        {
++          "radio": 2,
++          "state": "TX_ACK",
++          "deadline_us": 1814,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 2,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 1814,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 0,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 2,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "DIFS",
++          "deadline_us": 1864,
++          "retry": 1,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 2,
++          "next_hop": 2,
++          "rx_lock": -1
++        },
++        {
++          "radio": 2,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 1,
++        "stats_retry": 2,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 1864,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 0,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 2,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "BACKOFF",
++          "deadline_us": 2284,
++          "retry": 1,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 2,
++          "next_hop": 2,
++          "rx_lock": -1
++        },
++        {
++          "radio": 2,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 1,
++        "stats_retry": 2,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 2284,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 0,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 2,
++          "rx_lock": 1
++        },
++        {
++          "radio": 1,
++          "state": "TX",
++          "deadline_us": 2596,
++          "retry": 1,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 2,
++          "next_hop": 2,
++          "rx_lock": -1
++        },
++        {
++          "radio": 2,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": 1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 1,
++        "stats_retry": 2,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    }
++  ],
++  "tx_start_events": [
++    {
++      "time_us": 70,
++      "radio": 0,
++      "state": "TX"
++    },
++    {
++      "time_us": 70,
++      "radio": 1,
++      "state": "TX"
++    },
++    {
++      "time_us": 1372,
++      "radio": 0,
++      "state": "TX"
++    },
++    {
++      "time_us": 1694,
++      "radio": 2,
++      "state": "TX_ACK"
++    },
++    {
++      "time_us": 2284,
++      "radio": 1,
++      "state": "TX"
++    }
++  ],
++  "ending_stats": {
++    "stats_mac_ack": 1,
++    "stats_retry": 2,
++    "stats_drop": 0,
++    "stats_gcs": 1,
++    "stats_e2e": 0,
++    "stats_ttl": 0,
++    "stats_loop": 0,
++    "overflow": 0
++  },
++  "source_sha256": "0dd1bbbcdb95da92e30a01da143a1f9a727865d95ce116639a179c9ce3017608",
++  "caveat": "Frozen scenario uses different RF/buildings, payloads, HELLO and queue scheduling; controlled probe is NOT full V157 E2E packet parity."
++}
+diff --git a/tests/fixtures/v163_warp_cpu/single_312.json b/tests/fixtures/v163_warp_cpu/single_312.json
+new file mode 100644
+index 0000000..0428efa
+--- /dev/null
++++ b/tests/fixtures/v163_warp_cpu/single_312.json
+@@ -0,0 +1,271 @@
++{
++  "status": "WARP_REAL_GPU_MAC_EVENT_TRACE_PASS",
++  "case": "single_312",
++  "source_file": "zhang_xue.gpu.kernels.events_v67.step_v67",
++  "device": "cpu",
++  "cw_mode": "upstream",
++  "cw_inclusive_upper": 0,
++  "trace_method": "Real Warp-v67 GPU/CPU MAC event kernel. Sample next scheduled deadline; no cleanroom DES or modified MAC kernel.",
++  "matched_design": {
++    "num_senders": 1,
++    "first_slot": 0,
++    "data_airtime_us": 312,
++    "mac_ack_airtime_us": 120,
++    "shared_a2a_los_gain": true,
++    "hello_disabled": true,
++    "upstream_mac_first_backoff_rng_overridden": true,
++    "upstream_payload_byte_count_if_matched": 20,
++    "simulated_ack_loss_by_reverse_path_gain_zero": false
++  },
++  "gpu_backoff_rng_initial_seeds": {
++    "0": 28
++  },
++  "timeline": [
++    {
++      "time_us": 0,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": -1,
++          "tx_pkt_id": -1,
++          "next_hop": -1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 0,
++          "active_slot": -1,
++          "tx_pkt_id": -1,
++          "next_hop": -1,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 0,
++        "stats_drop": 0,
++        "stats_gcs": 0,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 1,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "DIFS",
++          "deadline_us": 50,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": -1,
++          "tx_pkt_id": -1,
++          "next_hop": -1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 0,
++          "active_slot": -1,
++          "tx_pkt_id": -1,
++          "next_hop": -1,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 0,
++        "stats_drop": 0,
++        "stats_gcs": 0,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 50,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "TX",
++          "deadline_us": 362,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 0,
++          "active_slot": -1,
++          "tx_pkt_id": -1,
++          "next_hop": -1,
++          "rx_lock": 0
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 0,
++        "stats_drop": 0,
++        "stats_gcs": 0,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 362,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "WAIT_ACK",
++          "deadline_us": 542,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "SIFS",
++          "deadline_us": 372,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": -1,
++          "tx_pkt_id": -1,
++          "next_hop": -1,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 0,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 372,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "WAIT_ACK",
++          "deadline_us": 542,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": 0,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": 1
++        },
++        {
++          "radio": 1,
++          "state": "TX_ACK",
++          "deadline_us": 492,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 0,
++        "stats_retry": 0,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    },
++    {
++      "time_us": 492,
++      "radios": [
++        {
++          "radio": 0,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 0,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 1,
++          "rx_lock": -1
++        },
++        {
++          "radio": 1,
++          "state": "IDLE",
++          "deadline_us": 2000000000,
++          "retry": 0,
++          "q_count": 1,
++          "active_slot": -1,
++          "tx_pkt_id": 1,
++          "next_hop": 0,
++          "rx_lock": -1
++        }
++      ],
++      "stats": {
++        "stats_mac_ack": 1,
++        "stats_retry": 0,
++        "stats_drop": 0,
++        "stats_gcs": 1,
++        "stats_e2e": 0,
++        "stats_ttl": 0,
++        "stats_loop": 0,
++        "overflow": 0
++      }
++    }
++  ],
++  "tx_start_events": [
++    {
++      "time_us": 50,
++      "radio": 0,
++      "state": "TX"
++    },
++    {
++      "time_us": 372,
++      "radio": 1,
++      "state": "TX_ACK"
++    }
++  ],
++  "ending_stats": {
++    "stats_mac_ack": 1,
++    "stats_retry": 0,
++    "stats_drop": 0,
++    "stats_gcs": 1,
++    "stats_e2e": 0,
++    "stats_ttl": 0,
++    "stats_loop": 0,
++    "overflow": 0
++  },
++  "source_sha256": "0dd1bbbcdb95da92e30a01da143a1f9a727865d95ce116639a179c9ce3017608",
++  "caveat": "Frozen scenario uses different RF/buildings, payloads, HELLO and queue scheduling; controlled probe is NOT full V157 E2E packet parity."
++}
+diff --git a/tests/test_v163_original_upstream_full_simpy.py b/tests/test_v163_original_upstream_full_simpy.py
+new file mode 100644
+index 0000000..3a0d377
+--- /dev/null
++++ b/tests/test_v163_original_upstream_full_simpy.py
+@@ -0,0 +1,38 @@
++"""Source-derived fixtures from real original UavNetSim Simulator, three seeds.
++
++Original upstream Simulator and original scene are run in an external pinned
++checkout; these tests verify recorded statistics and scope, not causal
++equivalence against the frozen V157 multi-UAV simulation.
++"""
++from __future__ import annotations
++import json
++from pathlib import Path
++
++REF=Path(__file__).resolve().parent/"fixtures/v163_full_original_upstream_summary.json"
++
++
++def test_full_upstream_simulator_three_seed_reports_and_real_modules():
++    data=json.loads(REF.read_text())
++    assert set(data)=={"44","45","46"}
++    expected=[(44,36,35,316,2),(45,32,32,325,5),(46,30,30,216,0)]
++    for seed,generated,delivered,packet_events,collisions in expected:
++        d=data[str(seed)]
++        assert d["source_sha"]=="c2703f24eb58cdb557a5f67ded5c7b0368a964ed"
++        assert d["nodes"]==3 and d["duration_s"]==2.0
++        assert d["real_original_drone_routing_mac_phy_channel"] is True
++        assert d["channel_mode"]=="a2a"
++        assert d["metrics"]["generated"]==generated
++        assert d["metrics"]["delivered"]==delivered
++        assert d["event_count_packet"]==packet_events
++        assert d["metrics"]["collisions"]==collisions
++
++
++def test_original_full_upstream_not_identical_to_frozen_V157_case():
++    from pathlib import Path
++    import yaml
++    cfg=yaml.safe_load((REF.parents[2]/"research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml").read_text())
++    full=json.loads(REF.read_text())
++    assert cfg["num_uavs"]==6
++    assert cfg["num_targets"]==15
++    assert cfg["map_size_m"]==1000.0
++    assert full["44"]["nodes"]==3
+diff --git a/tests/test_v163_original_upstream_simpy_packet_parity.py b/tests/test_v163_original_upstream_simpy_packet_parity.py
+new file mode 100644
+index 0000000..ea1cbdf
+--- /dev/null
++++ b/tests/test_v163_original_upstream_simpy_packet_parity.py
+@@ -0,0 +1,78 @@
++"""Immutable event-trace fixtures captured from the ACTUAL upstream SimPy stack.
++
++Source: Zihao-Felix-Zhou/UavNetSim pinned at c2703f24; original MAC+PHY+Channel+
++Greedy RX+Drone packet processing are called by v163_original_simpy_packet_event_probe.py.
++No upstream copy is vendored. Independent reproducibility: clone at pinned commit
++and run the probe; not equivalent to full upstream mission simulation.
++"""
++from __future__ import annotations
++import json
++import math
++from pathlib import Path
++
++ROOT=Path(__file__).resolve().parents[1]
++U=ROOT/"tests/fixtures/v163_upstream_simpy"
++W=ROOT/"tests/fixtures/v163_warp_cpu"
++UPSTREAM_SHA="c2703f24eb58cdb557a5f67ded5c7b0368a964ed"
++
++
++def _load(case,root):
++    return json.loads((root/f"{case}.json").read_text())
++
++
++def test_original_simpy_source_and_payload_1024byte_duration():
++    a=_load("single_1024",U)
++    assert a["upstream_commit"]==UPSTREAM_SHA
++    assert a["source_code_modified"] is False
++    assert a["frame_bits"]==8656 and a["data_airtime_us"]==4328
++    assert a["summary"]["data_tx"]==1
++    assert a["summary"]["mac_ack_rx_succeeded"]==1
++    assert a["summary"]["mean_mac_delay_ms"]==4.508
++
++
++def test_original_simpy_single_312us_matches_warp_real_mac_event_times():
++    a=_load("single_312",U)
++    b=_load("single_312",W)
++    from scripts.gpu.v163_compare_original_simpy_vs_warp import run_comparison
++    upstream={k:_load(k,U) for k in ("single_1024","single_312","collision_312","ack_loss_312")}
++    warp={k:_load(k,W) for k in ("single_312","collision_312","ack_loss_312")}
++    result=run_comparison(upstream,warp)
++    assert result["status"].endswith("DOCUMENTED_MISMATCHES")
++    assert all(x["match"] for x in result["matched_single_packet_312us"].values())
++    assert a["frame_bits"]==624 and a["summary"]["mac_ack_rx_succeeded"]==1
++    assert b["ending_stats"]["stats_mac_ack"]==1
++
++
++def test_simultaneous_collision_stronger_upstream_capture_is_missing_in_warp():
++    a=_load("collision_312",U)
++    b=_load("collision_312",W)
++    upstream_first=[x for x in a["timeline_packet_events"] if x["time_us"]==382
++                    and x["type"]=="packet_rx_succeeded" and x.get("packet_type")=="DataPacket"]
++    assert len(upstream_first)==1 and upstream_first[0]["source"]==1
++    assert upstream_first[0]["sinr_db"]>10.0
++    warp_at=[x for x in b["timeline"] if x["time_us"]==382]
++    assert len(warp_at)==1 and warp_at[0]["stats"]["stats_gcs"]==0
++    assert {x["radio"] for x in b["tx_start_events"] if x["time_us"]==70}=={0,1}
++    assert b["gpu_backoff_rng_initial_seeds"]["0"]!=b["gpu_backoff_rng_initial_seeds"]["1"]
++
++
++def test_upstream_mac_retry_increments_hop_ttl_but_warp_does_not():
++    a=_load("ack_loss_312",U)
++    b=_load("ack_loss_312",W)
++    assert a["summary"]["data_tx"]==b["ending_stats"]["stats_retry"]==5
++    assert a["summary"]["mac_ack_tx"]==2
++    assert len([x for x in a["timeline_packet_events"]
++                if x["type"]=="packet_dropped" and x.get("reason")=="ttl_exceeded"])==3
++    assert len([x for x in b["tx_start_events"] if x["state"]=="TX_ACK"])==5
++    assert b["ending_stats"]["stats_drop"]==1
++
++
++def test_reference_trace_fixtures_identify_real_upstream_version_and_scope():
++    for name in ("single_1024","single_312","collision_312","ack_loss_312"):
++        a=_load(name,U)
++        assert a["upstream_commit"]==UPSTREAM_SHA
++        assert a["fixture_scope"].startswith("Real upstream Channel A2A")
++        assert a["source_code_modified"] is False
++        assert a["caution"].startswith("The actual full upstream Simulator")
++        assert "mac/csma_ca.py" in a["upstream_source_files_sha256"]
++        assert math.isfinite(a["data_airtime_us"])

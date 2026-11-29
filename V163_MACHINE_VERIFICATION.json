@@ -1,0 +1,139 @@
+{
+  "status": "GO_FROZEN_SCENARIO_WITH_EXPLICIT_ORIGINAL_SIMPY_PACKET_MISMATCH",
+  "generated_utc": "2026-11-29T16:29:31.025802+00:00",
+  "V163_source_commit": "be6efa1ef89ff823816fa487c5d7e5e99d346ccb",
+  "frozen_V157_tag_commit": "2becd5ebfc2b7804abf0c6807faf22cdd0f2600f",
+  "frozen_yaml_sha256": "8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530",
+  "frozen_canonical_learner_sha256": "b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135",
+  "source_tracked_files": 684,
+  "source_sha_manifest": "PASS root 682 research 144",
+  "project_policy": "PASS 684 files, zero violations",
+  "full_source_pytest_2_runs": {
+    "final_full_1": {
+      "status": "PASS",
+      "passed": 929,
+      "skipped": 34,
+      "subtests_passed": 203,
+      "log_sha256": "824f16f46411b02ca14feada165d59718b6ac3d4fac91fa5a8b407436ea6ac05"
+    },
+    "final_full_2": {
+      "status": "PASS",
+      "passed": 929,
+      "skipped": 34,
+      "subtests_passed": 203,
+      "log_sha256": "c213ec2c48691ec9c29639ae4c2b1d2b52e4d2be312f8619c41d4a026bb39041"
+    }
+  },
+  "old_V162_full_zip_sha256": "b6f79f35dac8a5bb99c55a231360b4318ad5c756d20615c0375e037aeee99b19",
+  "original_simpy_pinned_commit": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
+  "original_simpy_controlled_cases": {
+    "single_1024": {
+      "status": "PASS_ORIGINAL_SIMPY_RUN",
+      "DATA_TX": 1,
+      "MAC_ACK_TX": 1,
+      "PHY_RX_SUCCESS": 2,
+      "timeline_event_count": 4,
+      "json_sha256": "11059afd76fe67064941609051310617b96550eb4b56f109544fd91eb258fe46"
+    },
+    "single_312": {
+      "status": "PASS_ORIGINAL_SIMPY_RUN",
+      "DATA_TX": 1,
+      "MAC_ACK_TX": 1,
+      "PHY_RX_SUCCESS": 2,
+      "timeline_event_count": 4,
+      "json_sha256": "105e8cba88c60199a8ed9cebdc3db2277da33546362aa8d434891600614fb3f5"
+    },
+    "collision_312": {
+      "status": "PASS_ORIGINAL_SIMPY_RUN",
+      "DATA_TX": 3,
+      "MAC_ACK_TX": 2,
+      "PHY_RX_SUCCESS": 4,
+      "timeline_event_count": 10,
+      "json_sha256": "20c347a5f52f93662d3779d89a91c6f827ae08ee76d8a6f208c5f224083a0321"
+    },
+    "ack_loss_312": {
+      "status": "PASS_ORIGINAL_SIMPY_RUN",
+      "DATA_TX": 5,
+      "MAC_ACK_TX": 2,
+      "PHY_RX_SUCCESS": 5,
+      "timeline_event_count": 17,
+      "json_sha256": "332ed5d36e655534eebbd12cd00dcc67ac6fad7733e2e5fef1cfa093eefcd0d5"
+    }
+  },
+  "original_simpy_full_3node_2s_scenarios": {
+    "44": {
+      "status": "PASS_FULL_ORIGINAL_SIMULATOR",
+      "generated": 36,
+      "delivered": 35,
+      "PHY_collision": 2,
+      "packet_events": 316,
+      "json_sha256": "cee609f16d576558f45ffb7ec28877d896352188aac450cb2459b7e562eb5bcb"
+    },
+    "45": {
+      "status": "PASS_FULL_ORIGINAL_SIMULATOR",
+      "generated": 32,
+      "delivered": 32,
+      "PHY_collision": 5,
+      "packet_events": 325,
+      "json_sha256": "de7f70b93d1029141645d6526fd432c85af78437f443f5e344897619fb3f7d98"
+    },
+    "46": {
+      "status": "PASS_FULL_ORIGINAL_SIMULATOR",
+      "generated": 30,
+      "delivered": 30,
+      "PHY_collision": 0,
+      "packet_events": 216,
+      "json_sha256": "6d1adfb19befce239844fc16d403762377b9998c44d50ef1db810e51e9871158"
+    }
+  },
+  "original_simpy_real_interoperability": "SINGLE_DATA_ACK_TIME_MATCH_ONLY",
+  "original_simpy_strict_packet_parity": "FAIL_DOCUMENTED_PHYSICAL_CAPTURE_AND_TTL_RETRY",
+  "real_original_simpy_to_real_Warp_CUDA_comparison": {
+    "status": "REAL_UPSTREAM_SIMPY_PACKET_TRACE_COMPARISON_COMPLETE_WITH_DOCUMENTED_MISMATCHES",
+    "source_file_sha256": "abe16fdacae58a6e652d86170e99cfabd745022ee8c13264b202d8c6cfc7c589",
+    "capture_sinr_db": 12.041002267078344,
+    "SimPy_ACK_frames_when_loss": 2,
+    "Warp_ACK_frames_when_loss": 5,
+    "perfect_parity": false
+  },
+  "Warp_CPU_to_GPU_three_cases": {
+    "single_312": {
+      "status": "WARP_CPU_CUDA_IDENTICAL_ALL_SNAPSHOTS",
+      "original_simpy_parity": "MIXED_OR_FALSE",
+      "gpu_json_sha256": "d95352d6b3fe4c423c4fc2d172a840e0dc5515ac8cd8b96fc3181bd3dbe386b3",
+      "trace_entries": 6
+    },
+    "collision_312": {
+      "status": "WARP_CPU_CUDA_IDENTICAL_ALL_SNAPSHOTS",
+      "original_simpy_parity": "MIXED_OR_FALSE",
+      "gpu_json_sha256": "9715be66154047c0ec8beaaab79c751348077e7eb5bffbbc71ab9e68d3911327",
+      "trace_entries": 13
+    },
+    "ack_loss_312": {
+      "status": "WARP_CPU_CUDA_IDENTICAL_ALL_SNAPSHOTS",
+      "original_simpy_parity": "MIXED_OR_FALSE",
+      "gpu_json_sha256": "6182b57eb39250c671ce04f5d1ab036347dfe5c4dfc3191dff54f2e205ebd6ac",
+      "trace_entries": 31
+    }
+  },
+  "V163_E4096x1000_GPU": {
+    "status": "PASS",
+    "elapsed_sec": 52.406,
+    "zero_safety_failures": true,
+    "zero_overflow": true,
+    "zero_nonfinite_reward": true,
+    "zero_reward_ledger_difference": true,
+    "non_timing_exact_V162_match_fields": 20,
+    "json_sha256": "6ab42f05e2b4ad66ce7bb1e5c9563516570645f165bfc65203d7f73f19621669"
+  },
+  "scientific_remaining_limitations": [
+    "No calibrated RF channel or SionnaRT equivalent for 4096env",
+    "UavNetSim upstream packet capture not in frozen Warp rx_lock semantics",
+    "UavNetSim original MAC retransmissions increment hop TTL; Warp semantics different",
+    "Peer and TX power actions not trained; motion-only two XY",
+    "No real-world Pd/Pf DS conditional independence proof",
+    "No 2000-3000 episode pilot and no 5-seed 20000 episode convergence"
+  ],
+  "pilot_2000_plus_episodes_started": false,
+  "upstream_packet_event_equivalence_can_be_claimed": false
+}
