@@ -65,6 +65,7 @@ def command(args,alg,folder):
         "--output",str(folder/"result.json"),
         "--allow-experimental-physics"]
     if alg=="masac" and args.v149_per_agent_alpha:cmd+=["--v149-per-agent-alpha"]
+    if alg=="matd3" and args.v149_per_agent_alpha:cmd+=["--v147-inactive-agent-mask"]
     if alg=="matd3" and args.matd3_uniform_warmup:
         cmd+=["--uniform-warmup-transitions",str(args.matd3_uniform_warmup)]
     return cmd

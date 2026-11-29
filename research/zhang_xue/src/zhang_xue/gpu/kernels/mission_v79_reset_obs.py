@@ -139,7 +139,7 @@ if HAS_WARP:
         unsafe_mask: wp.array2d(dtype=wp.uint8), reward: wp.array(dtype=wp.float32),
         intervention: wp.array(dtype=wp.float32), pos_xy: wp.array3d(dtype=wp.float32),
         legal: wp.array(dtype=wp.int32), legal_size: int, n_targets: int,
-        battery_max: float, uav_alt: float, seed: int,
+        battery_max: float, uav_alt: float, seed: int, u_prev_init: float,
     ):
         e = wp.tid()
         if done[e] == wp.uint8(0):
@@ -154,7 +154,7 @@ if HAS_WARP:
         gcs_tp_drops[e] = 0
         for c in range(NUM_CELLS):
             truth[e, c] = wp.uint8(0)
-            u_prev[e, c] = 1.0
+            u_prev[e, c] = u_prev_init
             gcs_tp[e, c] = wp.uint8(0)
             gcs_tp_active[e, c] = wp.uint8(0)
             gcs_fp[e, c] = wp.uint8(0)

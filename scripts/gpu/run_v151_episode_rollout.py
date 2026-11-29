@@ -228,7 +228,14 @@ def main() -> int:
                 action = learner.act_batch(old, deterministic=False, return_tensors=True)
             act_cont = action.continuous.to(args.world_device).contiguous()
             act_dest = action.destination.to(device=args.world_device, dtype=torch.int32).contiguous()
-            world.step(wp.from_torch(act_cont, dtype=wp.float32), wp.from_torch(act_dest, dtype=wp.int32))
+            # V160: make PyTorch actor output and Warp environment use one CUDA stream.
+            # Do not synchronize the entire device (which would serialize other training).
+            _wp_stream = wp.stream_from_torch(torch.cuda.current_stream(act_cont.device)) if act_cont.is_cuda else None
+            if _wp_stream is not None:
+                with wp.ScopedStream(_wp_stream):
+                    world.step(wp.from_torch(act_cont, dtype=wp.float32), wp.from_torch(act_dest, dtype=wp.int32))
+            else:
+                world.step(wp.from_torch(act_cont, dtype=wp.float32), wp.from_torch(act_dest, dtype=wp.int32))
             nextobs = encoded_obs()
             nextstate = nextobs.reshape(args.envs, -1)
             rew = wp.to_torch(world.buffers["reward"]).to(args.learner_device, dtype=torch.float32).clone()
@@ -251,7 +258,11 @@ def main() -> int:
             goal_reached=(completed_training_episodes >= args.episodes)
             result["training_episodes_completed"]=completed_training_episodes
             result["train_episode_overshoot"]=max(0,completed_training_episodes-args.episodes)
-            world.auto_reset_gpu()
+            if _wp_stream is not None:
+                with wp.ScopedStream(_wp_stream):
+                    world.auto_reset_gpu()
+            else:
+                world.auto_reset_gpu()
 
             step_vec = torch.stack((
                 (term + trunc).clamp(max=1.0).to(torch.int64).sum(),

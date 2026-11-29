@@ -296,6 +296,7 @@ class WarpParallelMissionV79:
         n = self.network
         self._launch(reset_world_v67, self.envs, [n.state, n.dims, done_wp, int(self.params.seed)])
         self._launch(reset_cells_v67, (self.envs, 400), [n.state, n.dims, done_wp])
+        u_prev_init = (math.log(3.0) / math.log(5.0)) if self.params.exploration_reward_mode == "deng_entropy" else 1.0
         self._launch(_reset_world_v79, self.envs, [
             w["positions"], w["velocities"], w["battery"], w["battery_comp"], w["truth"], w["team_u_prev"],
             w["gcs_tp"], w["gcs_tp_active"], w["gcs_tp_drops"], w["gcs_fp"], w["gcs_fp_ever"],
@@ -303,6 +304,7 @@ class WarpParallelMissionV79:
             done_wp, w["terminated"], w["truncated"], w["failed"], w["unsafe_mask"],
             w["reward"], w["intervention"], w["pos_xy"], self.legal, int(len(self.legal)),
             15, float(self.params.e_max_j), float(self.params.uav_alt_m), int(self.params.seed),
+            float(u_prev_init),
         ])
         self._launch(_clear_masked_diagnostics_v79, self.envs, [
             done_wp, w["termination_reason"], w["safety_reason"], w["reward_components"],

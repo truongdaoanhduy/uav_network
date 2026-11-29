@@ -209,7 +209,12 @@ class ZhangXue7NodePacketEnv(_ObservationMixin, _TransitionMixin):
                 )
             self.true_targets[chosen] = True
 
-        self.team_u_prev.fill(1.0)
+        # V160: reward watermark starts at the vacuous Deng normalized value
+        # ONLY for optional Deng-entropy mode. First-visit DS V157 stays exactly 1.0.
+        self.team_u_prev.fill(
+            math.log2(3.0) / math.log2(5.0)
+            if self.cfg.exploration_reward_mode == "deng_entropy" else 1.0
+        )
         self.gcs_tp_latch.fill(0)
         self.gcs_tp_active.fill(0)
         self.gcs_tp_belief_drops = 0

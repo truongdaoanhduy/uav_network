@@ -139,7 +139,7 @@ class _TransitionMixin:
 
         # 3. Compute GCS TP/FP latch, DS conflict/entropy diagnostics & AoI rewards
         from ..belief.dempster_shafer import (
-            DENG_MAX_BITS, decode_uq88, deng_entropy, ds_cumulative_conflict, ds_disagreement_rate,
+            DENG_MAX_BITS, DENG_THEORETICAL_MAX_BITS, decode_uq88, deng_entropy, ds_cumulative_conflict, ds_disagreement_rate,
         )
         r_gcs_tp = r_gcs_aoi = r_gcs_fp = 0.0
         t_step_s = self.t + 1
@@ -366,7 +366,7 @@ class _TransitionMixin:
             elif c.shared_coverage_reward:
                 u_now = math.pow(0.5, p_tot + n_tot)
             elif c.exploration_reward_mode == 'deng_entropy':
-                u_now = deng_entropy(m_t_team, m_f_team, u_ds) / DENG_MAX_BITS
+                u_now = deng_entropy(m_t_team, m_f_team, u_ds) / DENG_THEORETICAL_MAX_BITS
             else:
                 u_now = u_ds
             # Monotone minimum-uncertainty watermark prevents oscillatory reward farming.

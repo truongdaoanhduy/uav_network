@@ -77,7 +77,7 @@ class _NetworkDeliveryMixin:
                         self.stats["data_delivered_gcs"] += 1
                     # Merge packed 2x uint32 entries into receiver's provenance ledger.
                     from ..belief.dempster_shafer import (
-                        DENG_MAX_BITS, deng_entropy, fuse_ewma_provenance_uq88, fuse_raw_provenance_counts,
+                        DENG_MAX_BITS, DENG_THEORETICAL_MAX_BITS, deng_entropy, fuse_ewma_provenance_uq88, fuse_raw_provenance_counts,
                     )
                     rx_now_s = max(0.0, (self.sim_time_us - self.mission_epoch_us) / 1e6)
                     for w0, w1 in pkt.packed_entries:
@@ -117,7 +117,7 @@ class _NetworkDeliveryMixin:
                                     mf=self.ds_mf, me=self.ds_me, mode=self.ds_fusion_mode,
                                 )
                             h_post = deng_entropy(mt, mf_v, mu)
-                            delta_i = max(0.0, (self.peer_h_min[rx, cid] - h_post) / DENG_MAX_BITS)
+                            delta_i = max(0.0, (self.peer_h_min[rx, cid] - h_post) / DENG_THEORETICAL_MAX_BITS)
                             if h_post < self.peer_h_min[rx, cid]:
                                 self.peer_h_min[rx, cid] = h_post
                             self.step_peer_info_gain += delta_i
