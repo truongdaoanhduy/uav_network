@@ -1,0 +1,7 @@
+{"metrics": {"actor_loss": -0.6974873344103495, "alpha_mean": 0.19993999600410461, "critic_loss": 51.97227223714193}, "optimizer_step": 1, "true_transition_count": 2048, "vector_step": 2}
+{"metrics": {"actor_loss": -1.0941323439280193, "alpha_mean": 0.19988000392913818, "critic_loss": 266.4178517659505}, "optimizer_step": 2, "true_transition_count": 3072, "vector_step": 3}
+{"metrics": {"actor_loss": -1.5045540531476338, "alpha_mean": 0.19982288777828217, "critic_loss": 228.2839558919271}, "optimizer_step": 3, "true_transition_count": 4096, "vector_step": 4}
+{"metrics": {"actor_loss": -1.9016014337539673, "alpha_mean": 0.19977328181266785, "critic_loss": 195.18053690592447}, "optimizer_step": 4, "true_transition_count": 5120, "vector_step": 5}
+{"metrics": {"actor_loss": -2.2549572785695395, "alpha_mean": 0.1997329443693161, "critic_loss": 167.55259958902994}, "optimizer_step": 5, "true_transition_count": 6144, "vector_step": 6}
+{"metrics": {"actor_loss": -2.5604008436203003, "alpha_mean": 0.19970010221004486, "critic_loss": 152.14217885335287}, "optimizer_step": 6, "true_transition_count": 7168, "vector_step": 7}
+{"metrics": {"actor_loss": -2.8531866868336997, "alpha_mean": 0.19967012107372284, "critic_loss": 137.53679911295572}, "optimizer_step": 7, "true_transition_count": 8192, "vector_step": 8}

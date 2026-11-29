@@ -1,0 +1,7 @@
+{"metrics": {"critic_loss": 108.84815343221028}, "optimizer_step": 1, "true_transition_count": 2048, "vector_step": 2}
+{"metrics": {"actor_loss": -0.7418489754199982, "critic_loss": 568.3423767089844}, "optimizer_step": 2, "true_transition_count": 3072, "vector_step": 3}
+{"metrics": {"critic_loss": 483.95286560058594}, "optimizer_step": 3, "true_transition_count": 4096, "vector_step": 4}
+{"metrics": {"actor_loss": -1.4586004217465718, "critic_loss": 426.39593505859375}, "optimizer_step": 4, "true_transition_count": 5120, "vector_step": 5}
+{"metrics": {"critic_loss": 356.6274108886719}, "optimizer_step": 5, "true_transition_count": 6144, "vector_step": 6}
+{"metrics": {"actor_loss": -2.030961791674296, "critic_loss": 301.4210662841797}, "optimizer_step": 6, "true_transition_count": 7168, "vector_step": 7}
+{"metrics": {"critic_loss": 263.73858642578125}, "optimizer_step": 7, "true_transition_count": 8192, "vector_step": 8}

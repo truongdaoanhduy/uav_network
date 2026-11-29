@@ -1,0 +1,10 @@
+{
+  "hf_mode": "local_zip_only",
+  "not_convergence_proof": true,
+  "remote_upload_errors": [],
+  "shards": 5,
+  "uploaded_models": 0,
+  "uploaded_shards": 0,
+  "version": "V151",
+  "wandb_mode": "disabled"
+}

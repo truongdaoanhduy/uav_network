@@ -1,0 +1,62 @@
+{
+  "errors": [],
+  "hf_offset": {
+    "optimizer": 1319,
+    "progress": 4084,
+    "reward": 2266,
+    "test": 1821,
+    "validation": 2210
+  },
+  "model_uploads": [],
+  "run_id": "v151smoke44abc",
+  "shards": [
+    {
+      "name": "progress_000000000000_000000004084_c11a9cdd42f1.zip",
+      "path": "runs/v151smoke44abc/v151/masac/seed-44/logs/progress_000000000000_000000004084_c11a9cdd42f1.zip",
+      "raw_sha256": "486ee054e9f2b21a41de58b88bb2ee0d4babb47a335060dd584b4ba0939e02c0",
+      "sha256": "c11a9cdd42f139833767f42adb25e55376bb1da905f13239f09978a89bc6d9bd",
+      "stream": "progress",
+      "uploaded": false
+    },
+    {
+      "name": "validation_000000000000_000000002210_c953e25576ae.zip",
+      "path": "runs/v151smoke44abc/v151/masac/seed-44/logs/validation_000000000000_000000002210_c953e25576ae.zip",
+      "raw_sha256": "dc5d029181c214b7d5358566876c7d52275c24d1ad372813669b63b6ada6739b",
+      "sha256": "c953e25576aeeddaff3dcc8f0aea9eac2beb5266fabaadb9d925417a724a8181",
+      "stream": "validation",
+      "uploaded": false
+    },
+    {
+      "name": "optimizer_000000000000_000000001319_bbf4ead4eb1e.zip",
+      "path": "runs/v151smoke44abc/v151/masac/seed-44/logs/optimizer_000000000000_000000001319_bbf4ead4eb1e.zip",
+      "raw_sha256": "54bd68576ccdaa88596567f392a079b995f2782e442ce5b2e60598cf25fd9b84",
+      "sha256": "bbf4ead4eb1ea09a071680a2b98a822205e0bb686f29b12f9548dee45ad2eebb",
+      "stream": "optimizer",
+      "uploaded": false
+    },
+    {
+      "name": "reward_000000000000_000000002266_8d4db6d57089.zip",
+      "path": "runs/v151smoke44abc/v151/masac/seed-44/logs/reward_000000000000_000000002266_8d4db6d57089.zip",
+      "raw_sha256": "f3cfe93b1648ad2efb37422b523ba5d258460266ba5e7bc9f8556e0ccda64d59",
+      "sha256": "8d4db6d570895bb51ce7c047aedd910603492f13329214ef4fe06aca9d2611bd",
+      "stream": "reward",
+      "uploaded": false
+    },
+    {
+      "name": "test_000000000000_000000001821_268fc277f7c8.zip",
+      "path": "runs/v151smoke44abc/v151/masac/seed-44/logs/test_000000000000_000000001821_268fc277f7c8.zip",
+      "raw_sha256": "364c61438b234189fceb8dc4d7aa114495bebbe43c563ec980fbd22520991aea",
+      "sha256": "268fc277f7c8dff3d5e7cbd1a184c5780ac2e4b1955e17b5dffed613f5f2532f",
+      "stream": "test",
+      "uploaded": false
+    }
+  ],
+  "version": "V151",
+  "wandb_offset": {
+    "optimizer": 1319,
+    "progress": 4084,
+    "reward": 2266,
+    "test": 1821,
+    "validation": 2210
+  }
+}

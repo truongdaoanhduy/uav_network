@@ -1,0 +1,8 @@
+{
+  "source_sha256": "41e0e7ec98bc6438ca3c539f3dd1aeea0204ede507a030301da375fe0f26e5e5",
+  "generated_sha256": "26f924de73d08fd33340e0c61a63a375c4d27c7dc67d5a9ceb897bcd4b792e22",
+  "generated_runner": "scripts/gpu/run_v151_episode_rollout.py",
+  "v149_source_untouched": true,
+  "line_count": 649,
+  "known_policy_debt": "new generated runner >500 lines (existing V149 likewise)"
+}

@@ -1,0 +1,4 @@
+# Extra MLOps/plot dependencies confirmed on the new Vast RTX3060 (separate from frozen training core).
+wandb==0.31.2
+huggingface-hub==1.33.0
+matplotlib==3.10.9

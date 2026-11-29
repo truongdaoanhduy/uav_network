@@ -1,0 +1,106 @@
+{
+  "MASAC_U1_H8_E1024": {
+    "status": "V84_ROLLOUT_COMPLETED",
+    "algorithm": "masac",
+    "envs": 1024,
+    "world_steps": 8,
+    "train_episode_target": 1024,
+    "training_episodes_completed": 1024,
+    "train_episode_overshoot": 0,
+    "episode_step_limit": 8,
+    "actual_training_vector_steps": 8,
+    "actual_training_world_transitions": 8192,
+    "validation_every_episodes": 1024,
+    "updates": 7,
+    "heldout_test_model_selection": "best_validation",
+    "best_validation_at_training_episode": 1024,
+    "cuda_peak_memory_bytes": {
+      "cuda:0": {
+        "max_allocated": 489398784,
+        "max_reserved": 555745280
+      }
+    },
+    "safety_gate_pass": true,
+    "scientific_status": "CONVERGENCE_AND_MISSION_SUCCESS_UNPROVEN",
+    "validation_checkpoints": 1,
+    "heldout_completed_episodes": 4
+  },
+  "MATD3_U1_H8_E1024": {
+    "status": "V84_ROLLOUT_COMPLETED",
+    "algorithm": "matd3",
+    "envs": 1024,
+    "world_steps": 8,
+    "train_episode_target": 1024,
+    "training_episodes_completed": 1024,
+    "train_episode_overshoot": 0,
+    "episode_step_limit": 8,
+    "actual_training_vector_steps": 8,
+    "actual_training_world_transitions": 8192,
+    "validation_every_episodes": 1024,
+    "updates": 7,
+    "heldout_test_model_selection": "best_validation",
+    "best_validation_at_training_episode": 1024,
+    "cuda_peak_memory_bytes": {
+      "cuda:0": {
+        "max_allocated": 444658688,
+        "max_reserved": 503316480
+      }
+    },
+    "safety_gate_pass": true,
+    "scientific_status": "CONVERGENCE_AND_MISSION_SUCCESS_UNPROVEN",
+    "validation_checkpoints": 1,
+    "heldout_completed_episodes": 4
+  },
+  "MASAC_U4_H8_E1024": {
+    "status": "V84_ROLLOUT_COMPLETED",
+    "algorithm": "masac",
+    "envs": 1024,
+    "world_steps": 8,
+    "train_episode_target": 1024,
+    "training_episodes_completed": 1024,
+    "train_episode_overshoot": 0,
+    "episode_step_limit": 8,
+    "actual_training_vector_steps": 8,
+    "actual_training_world_transitions": 8192,
+    "validation_every_episodes": 1024,
+    "updates": 28,
+    "heldout_test_model_selection": "best_validation",
+    "best_validation_at_training_episode": 1024,
+    "cuda_peak_memory_bytes": {
+      "cuda:0": {
+        "max_allocated": 489316864,
+        "max_reserved": 555745280
+      }
+    },
+    "safety_gate_pass": true,
+    "scientific_status": "CONVERGENCE_AND_MISSION_SUCCESS_UNPROVEN",
+    "validation_checkpoints": 1,
+    "heldout_completed_episodes": 4
+  },
+  "MASAC_H1000_E64": {
+    "status": "V84_ROLLOUT_COMPLETED",
+    "algorithm": "masac",
+    "envs": 64,
+    "world_steps": 1000,
+    "train_episode_target": 64,
+    "training_episodes_completed": 64,
+    "train_episode_overshoot": 0,
+    "episode_step_limit": 1000,
+    "actual_training_vector_steps": 1000,
+    "actual_training_world_transitions": 64000,
+    "validation_every_episodes": 64,
+    "updates": 0,
+    "heldout_test_model_selection": "best_validation",
+    "best_validation_at_training_episode": 64,
+    "cuda_peak_memory_bytes": {
+      "cuda:0": {
+        "max_allocated": 107203584,
+        "max_reserved": 123731968
+      }
+    },
+    "safety_gate_pass": true,
+    "scientific_status": "CONVERGENCE_AND_MISSION_SUCCESS_UNPROVEN",
+    "validation_checkpoints": 1,
+    "heldout_completed_episodes": 4
+  }
+}
