@@ -1,0 +1,22 @@
+FROZEN_SHA_PASS V103 and canonical
+Driver: 550.120
+GPU: NVIDIA GeForce RTX 3060, 12288 MiB
+Free disk: overlay          32G  9.8G   23G  31% /
+Available RAM: Mem:            31Gi       3.6Gi       9.1Gi       5.0Mi        18Gi        27Gi
+No broken requirements found.
+PASS SOURCE_SHA256_MANIFEST.json: 525 source checksums
+PASS research/zhang_xue/SHA256_MANIFEST.json: 141 source checksums
+TORCH 2.7.1+cu118 TORCH_CUDA_BUILD 11.8
+WARP 1.18.0+cu12 NUMPY 2.2.6
+Warp 1.18.0 initialized:
+   CUDA Toolkit 12.9, Driver 12.4
+   Devices:
+     "cpu"      : "x86_64"
+     "cuda:0"   : "NVIDIA GeForce RTX 3060" (12 GiB, sm_86, mempool enabled)
+   Kernel cache:
+     /root/.cache/warp/1.18.0
+GPU_SMOKE_PASS NVIDIA GeForce RTX 3060
+WANDB_API_KEY_PRESENT False
+HF_TOKEN_PRESENT False
+BOOTSTRAP_VERIFICATION_PASS
+No production training, no checkpoint writing, no cloud upload.

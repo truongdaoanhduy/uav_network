@@ -1,0 +1,108 @@
+{
+  "hardware": {
+    "hostname": "9e2b42864b3c",
+    "os": "Ubuntu 22.04.5 LTS",
+    "gpu": "NVIDIA GeForce RTX 3060",
+    "gpu_vram_mib": 12288,
+    "cpu_logical_cores": 12,
+    "host_ram_gib_approx": 31,
+    "disk_total_gib_approx": 32,
+    "driver": "550.120",
+    "cuda_toolkit": "12.4",
+    "python": "3.10.22",
+    "torch": "2.7.1+cu118",
+    "warp": "1.18.0+cu12",
+    "numpy": "2.2.6",
+    "pytest": "9.2.0",
+    "wandb": "0.31.2",
+    "huggingface_hub": "1.33.0",
+    "wandb_api_key_present": false,
+    "hf_token_present": false,
+    "pip_check": "PASS",
+    "source_manifest": "525 PASS",
+    "scenario_manifest": "141 PASS"
+  },
+  "models": {
+    "MATD3": {
+      "status": "V84_ROLLOUT_COMPLETED",
+      "algorithm": "matd3",
+      "baseline_mode": "canonical_continuous",
+      "v149_per_agent_alpha": null,
+      "envs": 1024,
+      "batch_size": 2048,
+      "world_steps": 8,
+      "updates": 7,
+      "elapsed_s": 40.272,
+      "integration_pass": true,
+      "safety_gate_pass": true,
+      "learning_updates_executed": true,
+      "cuda_peak_memory_bytes": {
+        "cuda:0": {
+          "max_allocated": 444658688,
+          "max_reserved": 503316480
+        }
+      },
+      "termination_reason_counts": {
+        "safety_failed": 0,
+        "all_uavs_depleted": 0,
+        "all_targets_confirmed_at_gcs": 0,
+        "horizon_truncated": 0
+      },
+      "safety_failure_type_counts": {
+        "boundary_collision": 0,
+        "building_collision": 0,
+        "uav_pair_collision": 0,
+        "braking_margin_warning": 0,
+        "invalid_action": 0,
+        "pair_2step_lookahead": 0
+      },
+      "replay_capacity_requested": 500000,
+      "true_transition_count": 8192,
+      "scientific_status": "CONVERGENCE_AND_MISSION_SUCCESS_UNPROVEN",
+      "file_sha256": "61f8d5aa3b98d3d89d3c1d643c37440b5b9ecedd84c7bb86d35d51d23a5c97e1"
+    },
+    "MASAC_V149_MASKED_ALPHA": {
+      "status": "V84_ROLLOUT_COMPLETED",
+      "algorithm": "masac",
+      "baseline_mode": "canonical_continuous",
+      "v149_per_agent_alpha": null,
+      "envs": 1024,
+      "batch_size": 2048,
+      "world_steps": 8,
+      "updates": 7,
+      "elapsed_s": 3.236,
+      "integration_pass": true,
+      "safety_gate_pass": true,
+      "learning_updates_executed": true,
+      "cuda_peak_memory_bytes": {
+        "cuda:0": {
+          "max_allocated": 489398784,
+          "max_reserved": 555745280
+        }
+      },
+      "termination_reason_counts": {
+        "safety_failed": 0,
+        "all_uavs_depleted": 0,
+        "all_targets_confirmed_at_gcs": 0,
+        "horizon_truncated": 0
+      },
+      "safety_failure_type_counts": {
+        "boundary_collision": 0,
+        "building_collision": 0,
+        "uav_pair_collision": 0,
+        "braking_margin_warning": 1,
+        "invalid_action": 0,
+        "pair_2step_lookahead": 0
+      },
+      "replay_capacity_requested": 500000,
+      "true_transition_count": 8192,
+      "scientific_status": "CONVERGENCE_AND_MISSION_SUCCESS_UNPROVEN",
+      "file_sha256": "c466f019d764e4b6a6fa3388f3de35d98c715384a436a980fc693db9bc9377b9"
+    }
+  },
+  "notes": [
+    "Smoke 8 vector steps uses learning_starts=2048 vs default 131072, does not represent paper training.",
+    "torch.cuda.max_memory_* excludes allocation managed directly by NVIDIA Warp.",
+    "GPU integration PASS is not 900-step endurance, statistical convergence, W&B/HF live canary or exact resumed-run equivalence."
+  ]
+}

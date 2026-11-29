@@ -1,0 +1,66 @@
+{
+  "source_path": "/home/aduy/Documents/NCKH/UAV_V149_FULL_SOURCE_GATE_HARDENED_20261129/source",
+  "source_files": 527,
+  "python_files": 377,
+  "source_bytes": 3126413,
+  "syntax_errors": [],
+  "yaml_errors": [],
+  "findings_count": 48,
+  "findings_per_status": {
+    "CONFIRMED_STATIC": 14,
+    "RESOURCE_RISK": 3,
+    "CONFIRMED_BEHAVIOR_PRIOR": 2,
+    "UNVERIFIED_NUMERICAL": 1,
+    "METHOD_LIMITATION": 1,
+    "MEASUREMENT_RISK": 1,
+    "SCIENTIFIC_SEMANTICS": 2,
+    "METHODOLOGY_RISK": 4,
+    "PERFORMANCE_RISK": 1,
+    "POLICY_FAILURE": 1,
+    "REGRESSION_FAILURE": 1,
+    "PACKAGING_FAILURE": 2,
+    "SCIENTIFIC_LIMITATION": 3,
+    "NUMERICAL_RISK": 2,
+    "HARDWARE_LIMIT": 1,
+    "SAFETY_LIMIT": 1,
+    "REPRODUCIBILITY_LIMIT": 2,
+    "CONFIRMED_RUNTIME": 1,
+    "OPERATIONAL_LIMIT": 2,
+    "QUALITY_LIMIT": 2,
+    "GPU_SMOKE_PASS": 1
+  },
+  "findings_per_priority": {
+    "P0": 4,
+    "P1": 30,
+    "P2": 14
+  },
+  "source_evidence_missing": [],
+  "test_summary": "10 failed, 795 passed, 33 skipped, 201 subtests passed in 82.86s (0:01:22)",
+  "failed_test_names": [
+    "tests/test_v122_scenario_fixes_and_gates.py::TestV122ScenarioFixesAndGates::test_v122_canonical_invariants_preserved",
+    "tests/test_v123_gimbal_action_contracts.py::test_original_yaml_algorithm_byte_identity",
+    "tests/test_v127_bugfixes_and_consolidation.py::TestV127BugfixesAndConsolidation::test_v127_canonical_invariants_preserved",
+    "tests/test_v128_scenario_evidence_contracts.py::TestV128ScenarioEvidence::test_pilot_3seeds_has_no_raw_per_seed_trials",
+    "tests/test_v128_scenario_evidence_contracts.py::TestV128ScenarioEvidence::test_registry_exactly_102_ids_and_mutually_exclusive_buckets",
+    "tests/test_v132_polish_and_g05_probe.py::TestV132PolishAndG05Probe::test_v132_canonical_invariants_preserved",
+    "tests/test_v137_benchmarl_curve_protocol.py::test_exact_frozen_algorithms_scenarios_33",
+    "tests/test_v60_scenario_boundary.py::test_root_source_and_tests_governed_500_lines",
+    "tests/test_v63_folder_architecture.py::test_folder_policy_all_source_files_at_most_500_lines",
+    "tests/test_v64_portable_archive.py::test_portable_source_archive_passes_policy_and_checksums_without_git"
+  ],
+  "frozen_integrity": {
+    "canonical_algorithms": {
+      "path": "uav_network/algorithms/baselines/canonical_continuous.py",
+      "expected": "b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135",
+      "actual": "b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135",
+      "pass": true
+    },
+    "v103_scenario": {
+      "path": "research/zhang_xue/configs/scenario_v103_ds_only_1km.yaml",
+      "expected": "3fcfe434b35c29310835c2aa99f982a96c4af58375dc5e916e1e4d017a832fc5",
+      "actual": "3fcfe434b35c29310835c2aa99f982a96c4af58375dc5e916e1e4d017a832fc5",
+      "pass": true
+    }
+  },
+  "coverage_note": "Static inventory, AST, YAML, CPU regression and bounded GPU runtime checks; not mathematical proof that no other conflict exists."
+}

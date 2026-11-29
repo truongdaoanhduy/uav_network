@@ -1,0 +1,818 @@
+[
+  {
+    "id": "C01",
+    "priority": "P0",
+    "status": "CONFIRMED_STATIC",
+    "title": "V149 mặc định chọn hybrid không phải XY-only canonical",
+    "root_cause": "Parser đặt hybrid là default nên gọi không có flag có thể đổi loại policy/action và network path.",
+    "impact": "Benchmark hai action bị lẫn vào hybrid.",
+    "remediation": "Luôn pin --baseline-mode canonical_continuous và lưu flag trong run identity.",
+    "evidence": [
+      {
+        "file": "scripts/gpu/run_v149_audited_rollout.py",
+        "line": 59,
+        "excerpt": "parser.add_argument(\"--baseline-mode\", choices=[\"hybrid\", \"canonical_continuous\"], default=\"hybrid\")",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C02",
+    "priority": "P0",
+    "status": "CONFIRMED_STATIC",
+    "title": "V149 mặc định 900 vector steps không phải 20000 episode training",
+    "root_cause": "--steps là vòng lặp vector, số episode hoàn thành phụ thuộc termination, với horizon=900 thì 900 vector steps chỉ khoảng một episode mỗi env nếu không kết thúc sớm.",
+    "impact": "Người dùng tưởng 20000 episodes nhưng run khác hoàn toàn.",
+    "remediation": "Dùng episode-target runner có early stops hoặc ghi train episodes thực tế; giữ frozen 900 horizon.",
+    "evidence": [
+      {
+        "file": "scripts/gpu/run_v149_audited_rollout.py",
+        "line": 43,
+        "excerpt": "parser.add_argument(\"--steps\", type=int, default=900)",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C03",
+    "priority": "P1",
+    "status": "CONFIRMED_STATIC",
+    "title": "Final test 1000 episodes không bật mặc định",
+    "root_cause": "--eval-episodes default 0, path heldout chỉ chạy khi >0.",
+    "impact": "Không có kết quả test 1000 nếu chạy lệnh mặc định.",
+    "remediation": "Pin --eval-episodes 1000, seed riêng, model selection policy rõ.",
+    "evidence": [
+      {
+        "file": "scripts/gpu/run_v149_audited_rollout.py",
+        "line": 82,
+        "excerpt": "parser.add_argument(\"--eval-episodes\", type=int, default=0)",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C04",
+    "priority": "P1",
+    "status": "CONFIRMED_STATIC",
+    "title": "Validation định kỳ không bật mặc định",
+    "root_cause": "--eval-interval=0, model best không được chọn.",
+    "impact": "Có thể chỉ báo final model, không có best validation.",
+    "remediation": "Pin --eval-interval hợp lý và --save-checkpoint khi thực hiện training thật.",
+    "evidence": [
+      {
+        "file": "scripts/gpu/run_v149_audited_rollout.py",
+        "line": 69,
+        "excerpt": "parser.add_argument(\"--eval-interval\", type=int, default=0,",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C05",
+    "priority": "P1",
+    "status": "CONFIRMED_STATIC",
+    "title": "Checkpoint và resume bị tắt nếu thiếu flags",
+    "root_cause": "--checkpoint-interval default0 và --save-checkpoint None.",
+    "impact": "Mất phiên thuê GPU có thể mất khả năng resume.",
+    "remediation": "Chọn model-only plus periodic full-state trên disk đủ lớn, snapshot khác nhau.",
+    "evidence": [
+      {
+        "file": "scripts/gpu/run_v149_audited_rollout.py",
+        "line": 63,
+        "excerpt": "parser.add_argument(\"--save-checkpoint\", type=Path, default=None)",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C06",
+    "priority": "P1",
+    "status": "CONFIRMED_STATIC",
+    "title": "W&B và Hugging Face bridge chưa được nối trực tiếp runner V149",
+    "root_cause": "Runner dùng JSONL forensic local, không gọi live metrics bridge/upload HF trực tiếp.",
+    "impact": "Không tự có đồ thị online hoặc ZIP trên HF dù mô-đun phụ có.",
+    "remediation": "Thêm một wrapper MLOps tích hợp + online canary có kiểm checksum, không sửa core.",
+    "evidence": [
+      {
+        "file": "scripts/gpu/run_v149_audited_rollout.py",
+        "line": 186,
+        "excerpt": "from v138_forensic_journal import StepRewardJournal",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C07",
+    "priority": "P0",
+    "status": "CONFIRMED_STATIC",
+    "title": "Warp gpu extra có nguy cơ lấy bản không phù hợp R550",
+    "root_cause": "Hai pyproject khai báo warp-lang==1.18.0 trong khi requirements dùng +cu12 wheel và driver550 cần CUDA12 compatibility.",
+    "impact": "pip install -e .[gpu] có thể chọn default binary không tương thích.",
+    "remediation": "Cài yêu cầu đã pin requirements.txt hoặc sử dụng install_warp_compat.py; tránh generic extra trên R550.",
+    "evidence": [
+      {
+        "file": "pyproject.toml",
+        "line": 14,
+        "excerpt": "gpu = [\"warp-lang==1.18.0\"]",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C08",
+    "priority": "P1",
+    "status": "CONFIRMED_STATIC",
+    "title": "Hai package pyproject đều khai GPU extra warp không có +cu12",
+    "root_cause": "Research package cũng khai warp-lang==1.18.0 không có suffix.",
+    "impact": "Cài phần research riêng với gpu extra có thể tái gây không có GPU Warp.",
+    "remediation": "Tạo constraint chung theo driver; không đổi binary đang dùng khi đã kiểm chứng.",
+    "evidence": [
+      {
+        "file": "research/zhang_xue/pyproject.toml",
+        "line": 13,
+        "excerpt": "gpu = [\"warp-lang==1.18.0\"]",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C09",
+    "priority": "P1",
+    "status": "RESOURCE_RISK",
+    "title": "CPU replay 500k FP32 cần gần 12.4GiB RAM",
+    "root_cause": "replay_preflight kiểm tra MemAvailable + reserve 4GiB nhưng chưa kiểm OOM đồng thời learner+data loaders+MLOps.",
+    "impact": "Máy Vast 31GiB không có swap dễ cạn RAM khi full checkpoint và training.",
+    "remediation": "Theo dõi RSS/cgroup peak; giữ đúng 500k; giảm concurrency hoặc thuê RAM nhiều hơn.",
+    "evidence": [
+      {
+        "file": "scripts/gpu/v140_training_recipe.py",
+        "line": 59,
+        "excerpt": "free=available_host(); reserve=4*1024**3",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C10",
+    "priority": "P0",
+    "status": "RESOURCE_RISK",
+    "title": "Full-state checkpoint có thể cần hơn 2 lần dung lượng replay trong lúc atomic save",
+    "root_cause": "save_full_state gom replay và Warp/RNG rồi dùng torch.save atomic; peak disk cho old+tmp+new tùy retention.",
+    "impact": "32GiB disk sau install chỉ còn hạn chế, với mỗi resume >=12GiB dễ ENOSPC.",
+    "remediation": "Preflight disk free trước mỗi save, quay vòng tối đa 1 state và model, tốt hơn ghi sang persistent volume.",
+    "evidence": [
+      {
+        "file": "scripts/gpu/p02_run_state.py",
+        "line": 220,
+        "excerpt": "_atomic_torch_save(state,path)",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C11",
+    "priority": "P1",
+    "status": "RESOURCE_RISK",
+    "title": "torch.compile bật mặc định trên GPU 12GiB",
+    "root_cause": "compile mạng actor/critic có thể JIT nhiều graphs và tăng peak VRAM.",
+    "impact": "Có thể OOM/stall khi full batch=2048.",
+    "remediation": "Smoke --no-compile-networks trước, A/B compile and no-compile sau.",
+    "evidence": [
+      {
+        "file": "scripts/gpu/run_v149_audited_rollout.py",
+        "line": 53,
+        "excerpt": "parser.add_argument(\"--compile-networks\", action=argparse.BooleanOptionalAction, default=True)",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C12",
+    "priority": "P1",
+    "status": "CONFIRMED_STATIC",
+    "title": "MATD3 uniform warmup mặc định bằng 0",
+    "root_cause": "Trước learning starts, runner gọi learner.act_batch thay vì uniform samples nếu flag0.",
+    "impact": "Khởi tạo replay hẹp dễ dẫn tanh saturation collapse theo log cũ.",
+    "remediation": "Ablation --uniform-warmup và đối chiếu chính sách canonical.",
+    "evidence": [
+      {
+        "file": "scripts/gpu/run_v149_audited_rollout.py",
+        "line": 80,
+        "excerpt": "type=int, default=0, dest=\"uniform_warmup_transitions\",",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C13",
+    "priority": "P1",
+    "status": "CONFIRMED_BEHAVIOR_PRIOR",
+    "title": "MATD3 canonical actor update trên UAV inactive",
+    "root_cause": "Actor loss canonical không mask obs alive ở learner actor step; previous CPU all-dead gradient nonzero.",
+    "impact": "Actor học các action không được thực thi.",
+    "remediation": "Giữ canonical làm control; dùng V147 masked variant opt-in và test nhiều seed.",
+    "evidence": [
+      {
+        "file": "uav_network/algorithms/baselines/canonical_continuous.py",
+        "line": 193,
+        "excerpt": "def update(self, batch):",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C14",
+    "priority": "P1",
+    "status": "CONFIRMED_BEHAVIOR_PRIOR",
+    "title": "MASAC canonical alpha và actor update UAV inactive",
+    "root_cause": "Original actor/alpha không loại transition dead, trong khi act_batch zero action dead.",
+    "impact": "Không khớp alive semantics, alpha drift vô nghĩa.",
+    "remediation": "Dùng --v149-per-agent-alpha opt-in, không ghi đè vanilla và tránh trộn checkpoint.",
+    "evidence": [
+      {
+        "file": "uav_network/algorithms/baselines/v149_masked_continuous.py",
+        "line": 460,
+        "excerpt": "self.alpha_opt.step(alive_mask=active_mask)",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C15",
+    "priority": "P1",
+    "status": "CONFIRMED_STATIC",
+    "title": "Checkpoint V149 MASAC masked không tương thích định dạng shared Adam cũ",
+    "root_cause": "Loader V149 bắt format per-coordinate mới.",
+    "impact": "Resume checkpoint canonical/V147 không thể trực tiếp chuyển sang alpha optimizer mới.",
+    "remediation": "Khởi tạo training V149 riêng hoặc migration được kiểm chứng; không bỏ validation format.",
+    "evidence": [
+      {
+        "file": "uav_network/algorithms/baselines/v149_masked_continuous.py",
+        "line": 319,
+        "excerpt": "\"format\": \"v149_masked_per_coordinate_adam_masac\",",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C16",
+    "priority": "P1",
+    "status": "UNVERIFIED_NUMERICAL",
+    "title": "DS numeric float64 reference chưa tích hợp kernels Warp active",
+    "root_cause": "Code DS reference xử lý conflict cao, nhưng active Warp vẫn là bản frozen độc lập.",
+    "impact": "Không thể tuyên bố high-conflict bug đã sửa thực tế CUDA.",
+    "remediation": "Thực hiện CUDA parity reference và nhân quả trước khi thay kernel.",
+    "evidence": [
+      {
+        "file": "research/zhang_xue/src/zhang_xue/gpu/v149_ds_reference.py",
+        "line": 20,
+        "excerpt": "def ds_counts_stable(pos_count,neg_count,*,cfg=StableDSOptions()):",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C17",
+    "priority": "P1",
+    "status": "CONFIRMED_STATIC",
+    "title": "PEER dissemination và data mule forwarding bị tắt",
+    "root_cause": "Scenario frozen đặt false.",
+    "impact": "Không thể tuyên bố policy học relay hoặc peer routing; kênh PEER khác thiết kế network RL.",
+    "remediation": "Chỉ diễn giải là baseline XY navigation + local communication; branch riêng cho learned networking.",
+    "evidence": [
+      {
+        "file": "research/zhang_xue/configs/scenario_v103_ds_only_1km.yaml",
+        "line": 11,
+        "excerpt": "enable_peer_dissemination: false",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C18",
+    "priority": "P1",
+    "status": "CONFIRMED_STATIC",
+    "title": "TX power fixed và disabled power control",
+    "root_cause": "Scenario đặt tx_power_w0.1 và control false.",
+    "impact": "Không có action chọn công suất truyền.",
+    "remediation": "Không báo TX control như đóng góp RL; ablation mới phải có physics và budget riêng.",
+    "evidence": [
+      {
+        "file": "research/zhang_xue/configs/scenario_v103_ds_only_1km.yaml",
+        "line": 37,
+        "excerpt": "enable_tx_power_control: false",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C19",
+    "priority": "P1",
+    "status": "METHOD_LIMITATION",
+    "title": "MAC surrogate Warp chưa được chứng minh bit parity với full SimPy UavNetSim",
+    "root_cause": "Network kernel vector hóa và nguồn UavNetSim event-based khác cấu trúc simulation.",
+    "impact": "Không được claim parity packet-by-packet khi chỉ có synthetic numeric cases.",
+    "remediation": "Bổ sung trace cùng seed/slot/queue và thống kê PDR delay with confidence intervals.",
+    "evidence": [
+      {
+        "file": "scripts/gpu/v98_simpy_vs_warp_mac_parity.py",
+        "line": 402,
+        "excerpt": "\"upstream_packet_level_simpy_parity\": \"NOT_TESTED\",",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C20",
+    "priority": "P1",
+    "status": "MEASUREMENT_RISK",
+    "title": "Coverage metrics chưa chắc là diện tích geometric độc lập",
+    "root_cause": "Ledger-derived coverage có thể đo đã xử lý belief thay vì footprint quan sát thực.",
+    "impact": "Bài báo dễ suy luận nhầm coverage vật lý.",
+    "remediation": "Bổ sung independent geometry truth map, false pos controls và AUC.",
+    "evidence": [
+      {
+        "file": "scripts/gpu/episode_metrics_v87.py",
+        "line": 56,
+        "excerpt": "\"team_coverage_pct\": [],",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C21",
+    "priority": "P1",
+    "status": "SCIENTIFIC_SEMANTICS",
+    "title": "Raw action shield khác executed action",
+    "root_cause": "Replay default raw nhưng safety shield thay đổi action tại world.step.",
+    "impact": "Đây là shielded MDP có thể hợp lệ nhưng khác thuật toán trên action vật lý trực tiếp.",
+    "remediation": "Ghi rõ formulation, tách raw/executed counters, không relabel thiếu chứng cứ.",
+    "evidence": [
+      {
+        "file": "scripts/gpu/run_v149_audited_rollout.py",
+        "line": 58,
+        "excerpt": "parser.add_argument(\"--replay-action-mode\", choices=[\"raw\", \"raw_penalized\", \"executed\", \"dual\"], default=\"raw\")",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C22",
+    "priority": "P1",
+    "status": "SCIENTIFIC_SEMANTICS",
+    "title": "Truncated horizon và terminated cần chuẩn Bellman rõ",
+    "root_cause": "Replay code chuyển terminated, không nhét truncated vào TD mask.",
+    "impact": "Có thể đúng TimeLimit continuing task, sai nếu horizon terminal finite-horizon MDP nội tại.",
+    "remediation": "Quyết định semantics bài báo, test Bellman at step900.",
+    "evidence": [
+      {
+        "file": "scripts/gpu/run_v149_audited_rollout.py",
+        "line": 30,
+        "excerpt": "def _store_transitions(replay, old, state, action, rew, nextobs, nextstate, term,",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C23",
+    "priority": "P1",
+    "status": "METHODOLOGY_RISK",
+    "title": "Heldout final dùng learner last, chưa reload best validation",
+    "root_cause": "Mã cuối runner eval learner đang giữ sau last update dù best checkpoint có thể ở bước trước.",
+    "impact": "Đánh giá policy cuối và best policy là hai câu hỏi khác nhau.",
+    "remediation": "Nếu paper chọn best model, reload best.pt rồi test disjoint, log identity SHA.",
+    "evidence": [
+      {
+        "file": "scripts/gpu/run_v149_audited_rollout.py",
+        "line": 530,
+        "excerpt": "result[\"heldout_evaluation\"] = evaluate_policy_heldout(",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C24",
+    "priority": "P1",
+    "status": "METHODOLOGY_RISK",
+    "title": "MATD3 policy_delay tạo số actor updates khác MASAC",
+    "root_cause": "MATD3 actor chỉ update mỗi 2 critic steps, MASAC actor mỗi update.",
+    "impact": "So sánh updates_per_step giống nhau không có actor SGD steps giống nhau.",
+    "remediation": "Báo actor/critic updates và walltime, quy định fairness trước experiment.",
+    "evidence": [
+      {
+        "file": "uav_network/algorithms/baselines/canonical_continuous.py",
+        "line": 113,
+        "excerpt": "self.policy_delay = int(a.policy_delay)",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C25",
+    "priority": "P2",
+    "status": "PERFORMANCE_RISK",
+    "title": "CPU replay D2H H2D và pinned allocation mỗi sample",
+    "root_cause": "Replay lấy mẫu CPU rồi pin_memory và to(device) mỗi minibatch.",
+    "impact": "Có thể CPU↔GPU băng thông là nút cổ chai.",
+    "remediation": "Profile sample_ms transfer_ms optimizer_ms GPU utilization.",
+    "evidence": [
+      {
+        "file": "scripts/gpu/v141_cpu_only_replay.py",
+        "line": 41,
+        "excerpt": "pinned = batch[key].pin_memory()",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C26",
+    "priority": "P1",
+    "status": "POLICY_FAILURE",
+    "title": "Năm launcher vượt chính sách 500 dòng",
+    "root_cause": "Git project policy check hard-fails khi 5 scripts GPU hơn 500 lines.",
+    "impact": "CI full policy gate bị block dù source syntax đúng.",
+    "remediation": "Refactor shared helpers có test tương đương và giữ core frozen; không nới policy vô cớ.",
+    "evidence": [
+      {
+        "file": "scripts/gpu/run_v149_audited_rollout.py",
+        "line": 36,
+        "excerpt": "def main() -> int:",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C27",
+    "priority": "P1",
+    "status": "REGRESSION_FAILURE",
+    "title": "Test cũ hardcode 30 algorithm Python files, hiện có 34",
+    "root_cause": "V147 V149 thêm 4 optional modules nhưng test V122/V123/V127/V132 vẫn count toàn tree.",
+    "impact": "4 tests FAIL dù frozen subset SHA có thể nguyên vẹn.",
+    "remediation": "Assert 30 frozen manifest paths byte-identical, tách extension modules khỏi exact count.",
+    "evidence": [
+      {
+        "file": "tests/test_v123_gimbal_action_contracts.py",
+        "line": 112,
+        "excerpt": "assert len(algos)==30",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C28",
+    "priority": "P1",
+    "status": "PACKAGING_FAILURE",
+    "title": "Thiếu output V127 pilot theo path tests",
+    "root_cause": "Snapshot không mang outputs/v127_audit_and_action_pilot bị .gitignore bỏ.",
+    "impact": "Hai V128 evidence tests FileNotFoundError, không thể reproduce từ ZIP.",
+    "remediation": "Đóng gói read-only fixture provenance hoặc skip có lý do riêng cho artifact-only assertions.",
+    "evidence": [
+      {
+        "file": "tests/test_v128_scenario_evidence_contracts.py",
+        "line": 24,
+        "excerpt": "PILOT = ROOT / 'outputs/v127_audit_and_action_pilot/V127_ACTION_PILOT_CRN_RESULTS.json'",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C29",
+    "priority": "P1",
+    "status": "PACKAGING_FAILURE",
+    "title": "Thiếu V136 frozen lineage report ở parent reports",
+    "root_cause": "Test V137 mở ROOT.parent/reports/V136_FROZEN_SOURCE_LINEAGE_SHA256.json không có.",
+    "impact": "Bộ test 33 frozen paths lỗi FileNotFoundError trước khi kiểm checksum.",
+    "remediation": "Kèm report đúng SHA trong archive hoặc đưa test fixture độc lập.",
+    "evidence": [
+      {
+        "file": "tests/test_v137_benchmarl_curve_protocol.py",
+        "line": 125,
+        "excerpt": "frozen=json.loads((ROOT.parent/\"reports/V136_FROZEN_SOURCE_LINEAGE_SHA256.json\").read_text())[\"frozen33_hashes\"]",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C30",
+    "priority": "P1",
+    "status": "CONFIRMED_STATIC",
+    "title": "V149 runner result metadata còn version V87",
+    "root_cause": "version value là world lineage chứ không phải training release V149.",
+    "impact": "Người đọc logs có thể gán nhầm kết quả cho V87.",
+    "remediation": "Ghi scenario_version, runner_version, code_hash riêng.",
+    "evidence": [
+      {
+        "file": "scripts/gpu/run_v149_audited_rollout.py",
+        "line": 140,
+        "excerpt": "\"status\": \"RUNNING\", \"version\": \"V87\", \"envs\": args.envs, \"steps\": args.steps,",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C31",
+    "priority": "P1",
+    "status": "CONFIRMED_STATIC",
+    "title": "Mặc định validation/test cadence khác kỳ vọng 100 episodes/100 steps",
+    "root_cause": "Validation 4 episodes khi eval-interval bật, không tự là 100/100 hay 1000 final.",
+    "impact": "Không trùng protocol benchmark đã thảo luận.",
+    "remediation": "Pin --validation-episodes 100 --eval-interval 100 --eval-episodes 1000 theo budget thực.",
+    "evidence": [
+      {
+        "file": "scripts/gpu/run_v149_audited_rollout.py",
+        "line": 77,
+        "excerpt": "parser.add_argument(\"--validation-episodes\", type=int, default=4)",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C32",
+    "priority": "P2",
+    "status": "METHODOLOGY_RISK",
+    "title": "Default E1024 900 vector step + UTD1 chỉ khoảng 770 learner updates",
+    "root_cause": "Warmup threshold 131072 transitions khoảng 128 vector steps; tối đa gần 773 updates sau warmup.",
+    "impact": "Không thể mong hội tụ 20k episodes hoặc 100k updates theo default.",
+    "remediation": "Tăng training budget được đánh dấu rõ sau canary, đo actual updates.",
+    "evidence": [
+      {
+        "file": "scripts/gpu/run_v149_audited_rollout.py",
+        "line": 49,
+        "excerpt": "parser.add_argument(\"--learning-starts\", type=int, default=131072)",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C33",
+    "priority": "P2",
+    "status": "SCIENTIFIC_LIMITATION",
+    "title": "Bản đồ 1km XY và altitude cố định không phải full 3D trajectory RL",
+    "root_cause": "Action hai velocity XY, sensor 3D occlusion; Z không được policy điều khiển.",
+    "impact": "Không suy diễn learned altitude/path 3D motion từ experiment.",
+    "remediation": "Ghi rõ fixed altitude 50m và 2D control with 3D sensing effects.",
+    "evidence": [
+      {
+        "file": "research/zhang_xue/configs/scenario_v103_ds_only_1km.yaml",
+        "line": 38,
+        "excerpt": "enable_3d_sensing_occlusion: true",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C34",
+    "priority": "P2",
+    "status": "NUMERICAL_RISK",
+    "title": "DS mass normalization high-conflict underflow chưa chứng minh giải quyết trên GPU",
+    "root_cause": "V149 float64 reference không thay mass kernel raw_u16; path vacuous tại gần zero có thể làm mất conflict.",
+    "impact": "False-negative/uncertainty bias khi high conflict.",
+    "remediation": "Test FP32/FP64 adversarial counts, Warp parity, no hidden truth.",
+    "evidence": [
+      {
+        "file": "research/zhang_xue/src/zhang_xue/gpu/v149_ds_reference.py",
+        "line": 28,
+        "excerpt": "den=mf_num+me_num+mu_num  # NOT 1-K (float cancellation)",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C35",
+    "priority": "P2",
+    "status": "NUMERICAL_RISK",
+    "title": "False-positive evidence unlatch cần thống kê thực",
+    "root_cause": "enable_fp_unlatch true nhưng không có kết quả FPR/FNR robust seeds ở mã.",
+    "impact": "Không được gọi always latched, cũng không được claim đã loại false alarm.",
+    "remediation": "Tách threshold/latch logs và Ablation multiple seeds.",
+    "evidence": [
+      {
+        "file": "research/zhang_xue/configs/scenario_v103_ds_only_1km.yaml",
+        "line": 40,
+        "excerpt": "enable_fp_unlatch: true",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C36",
+    "priority": "P2",
+    "status": "HARDWARE_LIMIT",
+    "title": "Vast mới RAM31GiB 12GB VRAM driver550 CUDA12.4",
+    "root_cause": "Cùng 1024 env và 2048 batch vẫn có thể vướng GPU VRAM/CPU peak dù CUDA initialization pass.",
+    "impact": "Cần GPU full learner end-to-end, profiling và reserve disk.",
+    "remediation": "Ghi actual GPU memory, CPU RSS, throughput và abort on failure.",
+    "evidence": [
+      {
+        "file": "scripts/gpu/run_v149_audited_rollout.py",
+        "line": 42,
+        "excerpt": "parser.add_argument(\"--envs\", type=int, default=1024)",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C37",
+    "priority": "P2",
+    "status": "SAFETY_LIMIT",
+    "title": "Warp safety shield 66 candidate có thể can thiệp cao",
+    "root_cause": "Safety may zero/modify proposed action and gradient objective remains on raw action.",
+    "impact": "Policy có thể collapse/saturate dù collision rate0.",
+    "remediation": "Report safety intervention shield_cost, before/after action, independent safety tests.",
+    "evidence": [
+      {
+        "file": "research/zhang_xue/configs/scenario_v103_ds_only_1km.yaml",
+        "line": 19,
+        "excerpt": "uav_safe_distance_m: 50.0",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C38",
+    "priority": "P1",
+    "status": "REPRODUCIBILITY_LIMIT",
+    "title": "Resume exact parity chưa được chứng minh cho joint Warp+Torch toàn E1024",
+    "root_cause": "P02 saves RNG/world/replay yet cross-run bitwise parity may fail due GPU async kernels or different hardware and version.",
+    "impact": "Checkpoint loaded không đảm bảo identical sequence nếu ABI/driver khác.",
+    "remediation": "Test interrupted vs uninterrupted 3-way checksum and world actions on new Vast.",
+    "evidence": [
+      {
+        "file": "scripts/gpu/p02_run_state.py",
+        "line": 239,
+        "excerpt": "restore_warp(world,bundle['world_state'])",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C39",
+    "priority": "P2",
+    "status": "METHODOLOGY_RISK",
+    "title": "Seed validation and heldout disjoint by seed but not necessarily coverage independent",
+    "root_cause": "Pairwise distinct initial seeds validated; time-based world traces and chosen checkpoint also cần train split leakage audit.",
+    "impact": "Overfitting by repeated validation and misleading heldout.",
+    "remediation": "Log seed schedules per episode and never peek final for selection.",
+    "evidence": [
+      {
+        "file": "scripts/gpu/run_v149_audited_rollout.py",
+        "line": 95,
+        "excerpt": "if args.validation_seed == args.eval_seed or args.validation_seed == args.seed or args.eval_seed == args.seed:",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C40",
+    "priority": "P1",
+    "status": "CONFIRMED_RUNTIME",
+    "title": "Vast đã cài W&B HF nhưng thiếu token để upload online",
+    "root_cause": "Đã cài wandb và huggingface_hub trong Venv mới, cả WANDB_API_KEY và HF_TOKEN hiện không được thiết lập.",
+    "impact": "Online tracking/upload chưa thể thử thật, chưa có run ID.",
+    "remediation": "Cấp token qua secret env ngoài source, chạy canary trước khi chạy production.",
+    "evidence": [
+      {
+        "file": "requirements.txt",
+        "line": 18,
+        "excerpt": "pytest==9.2.0",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C41",
+    "priority": "P2",
+    "status": "SCIENTIFIC_LIMITATION",
+    "title": "Physically different RF noise values across baseline vs stress",
+    "root_cause": "Baseline V103 has 4.3895e-13 W; stress profiles can use khoảng 4e-11 W.",
+    "impact": "Cross-scenario PDR/delivery comparisons cannot be attributed solely to policy.",
+    "remediation": "Freeze baseline and profile table with exact noise and seed.",
+    "evidence": [
+      {
+        "file": "research/zhang_xue/configs/scenario_v103_ds_only_1km.yaml",
+        "line": 36,
+        "excerpt": "mac_noise_power_w: 4.38957709293155e-13",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C42",
+    "priority": "P2",
+    "status": "REPRODUCIBILITY_LIMIT",
+    "title": "Runtime scenario overrides permit silently altering frozen scenario without editing YAML",
+    "root_cause": "--scenario-set passes into from_yaml, while SHA is raw file hash.",
+    "impact": "If report only file SHA, overrides produce different environment with identical source SHA.",
+    "remediation": "Persist sorted scenario_set, resolved params and command line, validate frozen profile.",
+    "evidence": [
+      {
+        "file": "scripts/gpu/run_v149_audited_rollout.py",
+        "line": 230,
+        "excerpt": "scenario_overrides=tuple(args.scenario_set), **overrides,",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C43",
+    "priority": "P1",
+    "status": "OPERATIONAL_LIMIT",
+    "title": "Vast GPU experiments require explicit experimental physics acknowledgement",
+    "root_cause": "Runner fails closed without --allow-experimental-physics.",
+    "impact": "Copy-paste training command from legacy docs may block at startup.",
+    "remediation": "Use acknowledged flag only after reviewing V83 scope, do not remove gate.",
+    "evidence": [
+      {
+        "file": "scripts/gpu/run_v149_audited_rollout.py",
+        "line": 192,
+        "excerpt": "if not args.allow_experimental_physics:",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C44",
+    "priority": "P2",
+    "status": "QUALITY_LIMIT",
+    "title": "Skipped 33 tests leave CUDA and optional gates uncovered in full CPU run",
+    "root_cause": "Skip means feature/test path not exercised, not pass.",
+    "impact": "Do not claim all modules validated by 795 passed counts.",
+    "remediation": "Run GPU-specific and cloud integration tests separately with markers and evidence logs.",
+    "evidence": [
+      {
+        "file": "tests/test_v149_ds_reference.py",
+        "line": 8,
+        "excerpt": "def test_high_conflict_not_accidental_vacuous():",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C45",
+    "priority": "P2",
+    "status": "OPERATIONAL_LIMIT",
+    "title": "Versioned duplicate runners can launch different experiments from same source tree",
+    "root_cause": "V140 V141 V145 V147 V149 entrypoints coexist, defaults differ.",
+    "impact": "Easy to use wrong runner/hyperparameters inadvertently.",
+    "remediation": "Expose one explicit documented entrypoint and fingerprint per run; no deletion of historical code.",
+    "evidence": [
+      {
+        "file": "scripts/gpu/run_v145_core_r500k_rollout.py",
+        "line": 36,
+        "excerpt": "def main() -> int:",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C46",
+    "priority": "P2",
+    "status": "SCIENTIFIC_LIMITATION",
+    "title": "Learned relay/route selection is not part of XY-only canonical",
+    "root_cause": "Canonical comm destination generated by deterministic rule/mask rather than actor trainable action.",
+    "impact": "Do not claim RL route performance gains as physics effect.",
+    "remediation": "Keep comm heuristic as baseline, create separate experiment branch for additional actions.",
+    "evidence": [
+      {
+        "file": "uav_network/algorithms/baselines/canonical_continuous.py",
+        "line": 13,
+        "excerpt": "- event_driven_comm_action_*: Zero-oracle rule-based MAC trigger using only the local",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C47",
+    "priority": "P2",
+    "status": "QUALITY_LIMIT",
+    "title": "Stale comments still reference seven-radio and earlier V84/V87",
+    "root_cause": "Package metadata and CLI docstring predate active 6-UAV 2-action V103 scenario.",
+    "impact": "Incorrect documentation can lead wrong reproduction decisions.",
+    "remediation": "Clarify lineage, prefer actual frozen YAML and runtime provenance, do not mutate study identity.",
+    "evidence": [
+      {
+        "file": "pyproject.toml",
+        "line": 8,
+        "excerpt": "description = \"MATD3 and MASAC learner cores for the new seven-radio UAV scenario\"",
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "C48",
+    "priority": "P1",
+    "status": "GPU_SMOKE_PASS",
+    "title": "MATD3 MASAC E1024 B2048 đã chạy 7 updates trên Vast mới",
+    "root_cause": "E1024 B2048 8 vector steps learning_starts2048, cả canonical MATD3 và V149 masked MASAC run hoàn tất CUDA.",
+    "impact": "Chỉ chứng minh smoke hữu hạn, KHÔNG chứng minh học hội tụ hay full horizon900.",
+    "remediation": "Giữ log JSON nguồn, huấn luyện thực sau khi giải quyết policy/eval/resource/cloud.",
+    "evidence": [
+      {
+        "file": "scripts/gpu/run_v149_audited_rollout.py",
+        "line": 412,
+        "excerpt": "metrics = {k: float(v) for k, v in learner.update(replay.sample(args.batch_size, target_device=args.learner_device)).items()}",
+        "verified": true
+      }
+    ]
+  }
+]
