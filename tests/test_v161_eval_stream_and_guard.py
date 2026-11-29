@@ -17,8 +17,20 @@ def test_eval_uses_torch_borrowed_stream_for_warp_step():
     code=ast.get_source_segment(p.read_text(),fn)
     assert "wp.stream_from_torch(torch.cuda.current_stream(act_cont.device))" in code
     assert "with wp.ScopedStream(_wp_stream):" in code
-    assert code.count("world.step(")==2  # same CUDA and CPU code path, no other action
-    assert code.index("with wp.ScopedStream(_wp_stream):")<code.index("world.step(")
+    # Check the AST, not a raw string: comments/docstrings can mention world.step().
+    step_calls=[n for n in ast.walk(fn)
+                if isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute)
+                and n.func.attr=="step" and isinstance(n.func.value,ast.Name)
+                and n.func.value.id=="world"]
+    assert len(step_calls)==2  # CUDA and CPU world.step paths
+    # The GPU call must be INSIDE the active Warp scope (not merely later in a string).
+    scoped_blocks=[w for w in ast.walk(fn)
+                   if isinstance(w,ast.With)
+                   and any(isinstance(i.context_expr,ast.Call)
+                           and isinstance(i.context_expr.func,ast.Attribute)
+                           and i.context_expr.func.attr=="ScopedStream"
+                           for i in w.items)]
+    assert any(any(call in ast.walk(w) for call in step_calls) for w in scoped_blocks)
 
 
 def test_direct_constructed_gpu_params_reject_unused_tp_unlatch():

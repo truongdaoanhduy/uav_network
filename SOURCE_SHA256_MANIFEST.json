@@ -540,7 +540,7 @@
   "tests/test_v160_p1_network_pending.py": "dc680f2783c2015646193472cf90e96764a683c5c15fc4bba5788da589cb2cc0",
   "tests/test_v160_p1_provenance_guard.py": "a0856c2aaaf27cd4b2723da88a6ba7dbaf75a49a81addead7a4449e56499c508",
   "tests/test_v160_scenario_p0.py": "bc1285f4a4b4dc66f4419209ab7cfef3061ca927623a84118af4110d3a7b7896",
-  "tests/test_v161_eval_stream_and_guard.py": "06ea6d8b8ab1965cf62a8ae8822d9fa2e33689aedeffd3dad39d594a3699bd36",
+  "tests/test_v161_eval_stream_and_guard.py": "8c97924ddce9ef460b805853482f6b51d17cbce99c39451c30d4c0b606eaf7e2",
   "tests/test_v161_optimizer_forensics.py": "fe194b292d088e6ba5097aca96e0b9c633ab6eccfa3ee909845c6009482d04d3",
   "tests/test_v162_heldout_init_stream_and_upstream_airtime.py": "806387b95b43de409e0a0bd01720c8bc1af5fa33cb5cc8b541549ccd10bf89a2",
   "tests/test_v60_algorithm_smoke.py": "b0e77fa79a51007d4a9dc354285942317a2fcc54d5c884c1d3c0b17092e7a164",
