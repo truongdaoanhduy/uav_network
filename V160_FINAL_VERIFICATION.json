@@ -1,0 +1,118 @@
+{
+  "result": "PASS_SCOPED_WITH_OPEN_NETWORK_AND_EXTERNAL_VALIDITY_LIMITATIONS",
+  "generated_utc": "2026-11-29T14:42:55.437327+00:00",
+  "source_git_commit": "2becd5ebfc2b7804abf0c6807faf22cdd0f2600f",
+  "original_v158_parent_commit": "0496e2b38f01bc6153b25c7d2f3e727b6618123a",
+  "tracked_source_file_count_including_2_manifests": 664,
+  "sha256": {
+    "frozen_V157_scenario": "8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530",
+    "frozen_canonical_learner": "b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135"
+  },
+  "manifest_root_662_and_research_144": "PASS",
+  "source_policy_all_500lines": "PASS",
+  "pytest_full_independent_repeated": {
+    "final_repeated_1": {
+      "passed": 914,
+      "skipped": 34,
+      "subtests_passed": 203,
+      "failures": 0,
+      "exit_code": 0,
+      "log_sha256": "0de285857b7564bfeec2af7a0322441c937d69c9eda81355854479e0fc721c20"
+    },
+    "final_repeated_2": {
+      "passed": 914,
+      "skipped": 34,
+      "subtests_passed": 203,
+      "failures": 0,
+      "exit_code": 0,
+      "log_sha256": "1d10b81467d8f7e00241e71f69e81c982d186c9de837dd0ec09238633326af44"
+    }
+  },
+  "p1_unconditional_network_failed_9_tests_pre_optional_fix": {
+    "kept_log": true,
+    "status": "EXPECTED_HISTORICAL_FAILURE",
+    "failure_count": 9
+  },
+  "cpu_final_full_episodes": {
+    "v160_FINAL_seed44_patrol_default": {
+      "steps": 1000,
+      "seed": 44,
+      "mode": "patrol",
+      "stop_wait": false,
+      "enqueued_gcs": 5994,
+      "delivered_gcs_packets": 5968,
+      "reward": 150.50723946203144,
+      "sha256": "4f58438a75cb8ebaaf6b45c87d94e45e3de85c1bac9a65805537ae6d7403bb20"
+    },
+    "v160_FINAL_seed44_patrol_optin": {
+      "steps": 1000,
+      "seed": 44,
+      "mode": "patrol",
+      "stop_wait": true,
+      "enqueued_gcs": 5769,
+      "delivered_gcs_packets": 5744,
+      "reward": 150.507488451943,
+      "sha256": "d605273c3b20de0cb6ed078b52d6ad14b4946ff3cfc8be772b0ba5f654b0c668"
+    },
+    "v160_FINAL_seed45_stationary_default": {
+      "steps": 981,
+      "seed": 45,
+      "mode": "stationary",
+      "stop_wait": false,
+      "enqueued_gcs": 5880,
+      "delivered_gcs_packets": 5880,
+      "reward": 11.0,
+      "sha256": "f63ff01203b9d1485ee1a990165e02468a49008e86488e607c9216d09ab0cf77"
+    },
+    "v160_FINAL_seed47_aggressive_default": {
+      "steps": 1000,
+      "seed": 47,
+      "mode": "aggressive",
+      "stop_wait": false,
+      "enqueued_gcs": 5994,
+      "delivered_gcs_packets": 5850,
+      "reward": 284.99493033761166,
+      "sha256": "8cfcf3b7bfc5b90dfaafa0a702faeefdc6e26c47905810d529a495c5eee9f989"
+    }
+  },
+  "gpu": {
+    "final_e4096": {
+      "envs": 4096,
+      "steps": 1000,
+      "world_step_calls": 4096000,
+      "elapsed_sec": 52.255,
+      "status": "PASS",
+      "json_sha256": "3c66a4efd713ba270f444f55e48a7be508e4ce3b12a707852305005debd27be7"
+    },
+    "gpu_legal_coverage": {
+      "status": "PASS",
+      "completed_episodes": 8,
+      "percent_means": {
+        "team_coverage_pct": 13.75,
+        "team_coverage_legal_pct": 14.030612244897958,
+        "gcs_delivered_coverage_pct": 13.750000000000002,
+        "gcs_delivered_coverage_legal_pct": 14.030612244897958
+      }
+    },
+    "training_path_smoke": {
+      "status": "PASS",
+      "masked_matd3_one_real_update": true,
+      "masked_masac_one_real_update": true,
+      "claim": "one gradient update each; not convergence",
+      "json_sha256": "dbe71cde70aef93ff22b12c6dd47574fbc12a74c54f7c550ae4babf9cbdc5ad2"
+    },
+    "p0_first_visit_regression": {
+      "status": "PASS",
+      "compared_fields": 14
+    }
+  },
+  "all_tests_no_fault": "YES only for tested inputs; 34 skipped tests per pytest run",
+  "upstream_simpy_uavnetsim_packet_event_parity": "NOT_VERIFIED",
+  "true_finite_horizon_time_awareness": "OPEN: observations lack time-to-go",
+  "rf_path_loss_field_calibration": "NOT_PERFORMED",
+  "trained_MARL_long_run_convergence": "NOT_PERFORMED",
+  "learned_action_dimensions": 2,
+  "new_full_rl_training_launched": false,
+  "exact_scope": "V157 frozen 6 UAV DS-only XY2, Warp GPU, 1km2, 1000 steps max, 15 targets",
+  "disclaimer": "Neither deterministic scope-locked simulation nor 1 real gradient update is a universal no-bug proof."
+}

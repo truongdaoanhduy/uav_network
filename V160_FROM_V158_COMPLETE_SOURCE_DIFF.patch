@@ -1,0 +1,995 @@
+diff --git a/SOURCE_SHA256_MANIFEST.json b/SOURCE_SHA256_MANIFEST.json
+index afe861b..008e52b 100644
+--- a/SOURCE_SHA256_MANIFEST.json
++++ b/SOURCE_SHA256_MANIFEST.json
+@@ -257,11 +257,11 @@
+   "research/zhang_xue/src/zhang_xue/communication/__init__.py": "1845611a069ffa077a64fb3016b802722c4ae66b5de8a9d7aab0b5bf8512962b",
+   "research/zhang_xue/src/zhang_xue/communication/channel.py": "cc4ec194e6fb692e0b6681c887d7e6d0dcc529e7fb1c04288e81439414ab5d1c",
+   "research/zhang_xue/src/zhang_xue/communication/common.py": "a7fe4c5ea544da365b139b7a727f82df336588bc742005a10ac055495dc4e237",
+-  "research/zhang_xue/src/zhang_xue/communication/delivery.py": "5fbace564ab23a188f8453b76cf55c501a5b4a9bfd3195191aac5db2cafeb6e9",
+-  "research/zhang_xue/src/zhang_xue/communication/ledger.py": "a44c70db24059129ad4c538f1f27e7dbf27ed26cb28bcbb8844443113649ebc1",
+-  "research/zhang_xue/src/zhang_xue/communication/lifecycle.py": "7cba56081cffa52c4aadd5dde64ba2a43e5f2b26accff394308abc82c1ad995e",
++  "research/zhang_xue/src/zhang_xue/communication/delivery.py": "c033fc1c3cc5166b680c365f6a8748ab942be71c64962a62bb8be3490a3bcc18",
++  "research/zhang_xue/src/zhang_xue/communication/ledger.py": "db41ca5ce30bbea81c58f877162c88f7c8d54154ce5820ca29d556ac44add1a9",
++  "research/zhang_xue/src/zhang_xue/communication/lifecycle.py": "128ff808751057ef05c74105a64e1b261920a4a9584d5d11a9220d31ae275be7",
+   "research/zhang_xue/src/zhang_xue/communication/network.py": "024b37ac8d1e5efddd0af848db228627e23226bf4c0c88a004f40805e4423e70",
+-  "research/zhang_xue/src/zhang_xue/communication/scheduler.py": "fcb7dfd0d5edc8a2600833ce13f24f011c0f5086cdea3adc6e7b3173f17486fc",
++  "research/zhang_xue/src/zhang_xue/communication/scheduler.py": "9028bf0e9ba5ba000427752b8b9e0fbb2d30a04306235d6601ba7527a6cf06af",
+   "research/zhang_xue/src/zhang_xue/communication/v153_next_hop.py": "79f876080bf4a9cf58e3b4a7b26da8d97e4463d25d9561200439b75ee61b6232",
+   "research/zhang_xue/src/zhang_xue/compat/__init__.py": "36aba60d7916ce36444fdccc926b39a455dc25006916be8569480ad3d6224fbe",
+   "research/zhang_xue/src/zhang_xue/compat/belief_mobility.py": "ab3c77d168517fbfb79c21247422d23b5f1574b6c95b8249aef09063f0467861",
+@@ -272,11 +272,12 @@
+   "research/zhang_xue/src/zhang_xue/configuration/loader.py": "1f192467865bbbd01b8e2f5c2c618f91bcc4e7a7d014acf062c819e699525ba1",
+   "research/zhang_xue/src/zhang_xue/environment/__init__.py": "1845611a069ffa077a64fb3016b802722c4ae66b5de8a9d7aab0b5bf8512962b",
+   "research/zhang_xue/src/zhang_xue/environment/aoi_metrics.py": "41200cb4075dc056630bb7f398aab2c9b7c33d16a9b923d7a7583a7989571b0f",
+-  "research/zhang_xue/src/zhang_xue/environment/configuration.py": "4c7d5b6f8682f707eaa8954014597311b602d1498c85c02ff39ec27dc677fdc1",
+-  "research/zhang_xue/src/zhang_xue/environment/core.py": "b782cb1a0092d98bf9c8665b15d176d8d0c3c78edb0012f1b6aadb562c6b9b4c",
++  "research/zhang_xue/src/zhang_xue/environment/configuration.py": "737901a80114c93af6e8b935044c39f002bc7c25fc1812281d2db449b6368bc2",
++  "research/zhang_xue/src/zhang_xue/environment/core.py": "a7a87895e1a0b8fd6474e25de2f39ade7c9d7497d7608bdbdd5847ffeae104cb",
++  "research/zhang_xue/src/zhang_xue/environment/coverage_metrics.py": "794e19c19358c1dd1b5f8b1882550ae55cc914d7539f451333392507f556c747",
+   "research/zhang_xue/src/zhang_xue/environment/observations.py": "ea9b0f5ab61d8e4df9fe8afcaff67beba4348761a16dabca8b902c50140d7637",
+   "research/zhang_xue/src/zhang_xue/environment/shared.py": "58940adb925879e0e64ea22b2b67f91a45470c1d8e34802d08107610b6c7d629",
+-  "research/zhang_xue/src/zhang_xue/environment/transition.py": "4f198ee58afbddf4ca21416ec1f8757b7fa6645e330446473b286b6d0669497c",
++  "research/zhang_xue/src/zhang_xue/environment/transition.py": "82a62f607b1691e9508b1ad258a951b6d12ccb4f23ca564ad9332cc1acbb50bd",
+   "research/zhang_xue/src/zhang_xue/gpu/__init__.py": "1845611a069ffa077a64fb3016b802722c4ae66b5de8a9d7aab0b5bf8512962b",
+   "research/zhang_xue/src/zhang_xue/gpu/kernels/__init__.py": "36aba60d7916ce36444fdccc926b39a455dc25006916be8569480ad3d6224fbe",
+   "research/zhang_xue/src/zhang_xue/gpu/kernels/actor_maps.py": "19026c4c508a0c70b324a02637b2fa1667e36a9da230c44073dbd66bc06ebffe",
+@@ -286,7 +287,7 @@
+   "research/zhang_xue/src/zhang_xue/gpu/kernels/injection.py": "e2220fc4c4a6ea268c302b3d5e10a7f9b32fd44224e16791d861ae8fc5b6fc3c",
+   "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "08c8ef55894717ed86d1dbd08dcea74df51b3356102d03b741102e2890c4a8f3",
+   "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_kernels.py": "519163f46f2513cdf336bc53832ab1de191ba44f2b40852d73e9606cc783586e",
+-  "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_reset_obs.py": "96fd7ad468ec7eb00e520f8cb5c3627e3520b43276b1a2ca06dfdc95f958cec7",
++  "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_reset_obs.py": "9b0e11e25da3c8b9bc19ecf8ccd8a9cce6bec8b91d61de5aab5dda2c867a8ffa",
+   "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v80_shield.py": "68c0b4eb346e1bcd539d831e2418488c7c78a35222c22a0be05d320bd0428c92",
+   "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v89_hello_peer.py": "716bb3d445ff360f05ad7562e2dd9bf1ae3c546cec567249aa7dac5cbb68b32a",
+   "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v91_bayesian.py": "8dcfef869e6308e38bb5547e4c37988b6c55d3aa16355d6bcb121c672d50c7ae",
+@@ -302,7 +303,7 @@
+   "research/zhang_xue/src/zhang_xue/gpu/layout_v67.py": "c96c3accf8c5ff8999a946d0a00d1a7ef8b8e3a0110544896ea1bc2d62ca38d9",
+   "research/zhang_xue/src/zhang_xue/gpu/mac_functions.py": "91da2e0392826d58a3bb5c669b058fdb02568ca3f48be8930e05d8b53514c794",
+   "research/zhang_xue/src/zhang_xue/gpu/mission_v78.py": "359088d18b1e704e6a7c326713eb7effd2e6a84d1c3e69d173f9d97f543d52c8",
+-  "research/zhang_xue/src/zhang_xue/gpu/mission_v79.py": "2cb5f272eef0c49990f5fd6ae9354a80b6102082510e36eff3caeeb0915e3c94",
++  "research/zhang_xue/src/zhang_xue/gpu/mission_v79.py": "3e0909b516582d69053a27f67ba1d4b5b45f90a88961835dd827a7492072ed16",
+   "research/zhang_xue/src/zhang_xue/gpu/mission_v80.py": "85efc8e4087b8e827556133f1f79cc190f697da328bf8abe2b4099ea1851da61",
+   "research/zhang_xue/src/zhang_xue/gpu/parity_v67_ref.py": "0b25f13fd179605e91e3a587d681a5523e9fa7ea6a82b0604c315cb4b55610f6",
+   "research/zhang_xue/src/zhang_xue/gpu/runtime.py": "6dab1a52feabc855a730dc13efef18f701edc32a6d99ffddc198100a8575f5b6",
+@@ -349,7 +350,7 @@
+   "scripts/experimental/v152_dispatch.py": "282793a53a43dfa7329f084c7ef59d72eb60915fb98e77393081e79c4bf0a38f",
+   "scripts/experimental/v152_generate_power_learners.py": "7faef0223c7bf4bdae7df4de34f4fb6df095cdf6bb4ec7ce5dc875995756e777",
+   "scripts/experimental/v153_packet_next_hop_cpu_smoke.py": "6941c1953b79ee139ccce950d19d14a96df1ea0e1bcf8b9cecf3088a73db0147",
+-  "scripts/gpu/episode_metrics_v87.py": "456fbcd3b41d47ef603e1ef239f9d31d8ac9e77f5d21226eb50da3dc2c331210",
++  "scripts/gpu/episode_metrics_v87.py": "5b4822486a1c9995920d17dddbd66efd7741be3ea3955dde0abc3f51e00d2160",
+   "scripts/gpu/evaluate_p02_1_best_checkpoint.py": "04c226fc5c539710c991046c79b12fbf16f3f1f809b57ce8584929f9e09d5784",
+   "scripts/gpu/experimental_power_relay.py": "fff82cce2c3fef33fd87a3b35e5ddc6b82b3eed11ef2cae3c7c69ee1a0af74b1",
+   "scripts/gpu/p02_run_state.py": "ae766cfaf3f3b415279a20f76fef87937276d1231ebdf8934dd9846036176b90",
+@@ -368,7 +369,7 @@
+   "scripts/gpu/run_v145_core_r500k_rollout.py": "a39c94d6eea93dcb47a8c23865bdb94f9bb197135e73809c4e85062aebdf8af4",
+   "scripts/gpu/run_v147_audited_rollout.py": "908ba5c053e3a78f4fa2b8a454a135afef68dae6d5cebaa79903acd8a1fce32e",
+   "scripts/gpu/run_v149_audited_rollout.py": "8235dd47db5c4a1bc157be2ae0bbca414a5d7792592c278b4479d0876c63da22",
+-  "scripts/gpu/run_v151_episode_rollout.py": "375626e00fec393e7c77385e02362a22d0f94019adc9a6c1224b5e3bd98240ea",
++  "scripts/gpu/run_v151_episode_rollout.py": "a58ded59d50e4fe34807ccf2802101abbf913f8395b3d5d071780b9adffa6ad2",
+   "scripts/gpu/run_v78_real_rollout.py": "fe58a07e53e7361ae6759f805c72a52baaba721a4ddb02806f7a358becc1e0af",
+   "scripts/gpu/run_v79_real_rollout.py": "e08c7ce39b7983cc7dba1177cf92e4c17f2b7ad79c7a62d1ce644cc1bc81a3b0",
+   "scripts/gpu/run_v80_real_rollout.py": "4b8e56a107b21f01ca78b61b17940a080776524165bbe459de777026903ceda5",
+@@ -394,17 +395,17 @@
+   "scripts/gpu/v141_cpu_only_replay.py": "c94ba0f9dd0b352082cc658298baa03c0ac653c17d35e5eb082aea5e22070e95",
+   "scripts/gpu/v151_launch.py": "39a7308e39d6683c92697ed7fac6f9fff14bd408d25b71501466965a90c0b8cb",
+   "scripts/gpu/v151_plot.py": "aab2280b7b40a313b38709784cb59c1120b954d9d0407c6fc61e1f879b6fdf4b",
+-  "scripts/gpu/v151_tracking.py": "2c3453679c0d63adc51a18052c4dca92972b11547d7db2f4018eeb69c3817e0b",
++  "scripts/gpu/v151_tracking.py": "26486b482df50990230e999e172dae33577114a1d6de6daf7a9ad0fd4d43b5df",
+   "scripts/gpu/v155_cli/__init__.py": "e7e5da6cce0eb7b59d7e7bce4e40104d82e3919a98487206a155a08e772aea9d",
+   "scripts/gpu/v155_cli/v140.py": "219f4ac6198051828932fa5ce28ae3eae423cb3b85ba1ca1aa8583021843c1ab",
+   "scripts/gpu/v155_cli/v141.py": "b71a24d9afe5f39259c1a9daeccda161f49b2ea333b7ce43e8683168f8cc881d",
+   "scripts/gpu/v155_cli/v145.py": "848c7d82b97f1a6952e48438e3aa9a903bf5b1aa7cf84efcc18474fbff517873",
+   "scripts/gpu/v155_cli/v147.py": "ed70ad23754d2d2846f2252591c1a49686df39361b825fc4978154826f9b2499",
+   "scripts/gpu/v155_cli/v149.py": "f92d4f0b8524ed13c45a578a6b68420896560f67990fecd35f824737965630fc",
+-  "scripts/gpu/v155_cli/v151.py": "d0966270c1958f06da0f7f3c758bea846c93cbf94d56f29aabe3588e718a6049",
++  "scripts/gpu/v155_cli/v151.py": "d2d1315113978a9995c6841e034a5f7f3e519db1a1253a22428c7fe8a2f06e4b",
+   "scripts/gpu/v156_step_contract.py": "2ebfd087176f5617afecd7ec0f9dcff89c4313e7a817361ff9f17375e27eef5d",
+-  "scripts/gpu/v157_launch.py": "b138c12b5f0e9a4b2fdcefc404e5a4f81581d71a019b3f103984b73afcf95f78",
+-  "scripts/gpu/v158_scenario_cpu_e2e.py": "e237a2d20f276a59ff91b9619c6fa8a1dea5ad0befc1d63888e992515a1bfc15",
++  "scripts/gpu/v157_launch.py": "d62f1c677b6264a8d79a40ec843892ee18cf69607e5e7de336781d3a52115256",
++  "scripts/gpu/v158_scenario_cpu_e2e.py": "f572060bea67af921a73389858957839f49e0f1f769d87429686c7da9d66304b",
+   "scripts/gpu/v79_selective_reset_safety_gate.py": "1faa9326aa3920c4e44afa22b345a07db2b1853d27fb798dfe4c0920c06bc7c4",
+   "scripts/gpu/v89_environment_gate.py": "46b4b43d41304e5aaea0ebd1d744672bf072158c2448e2b63fb8111fb1e5a008",
+   "scripts/gpu/v91_belief_reliability_audit.py": "881659e73e3bf46cc8e95a02978096603efb8d01ad81aaeead3a70c74e4932c9",
+@@ -532,6 +533,10 @@
+   "tests/test_v156_step_contract.py": "5708106edd43826f8918bf71633a1815b454cceeec238585aaf6855afbfc9340",
+   "tests/test_v157_step_episode_contract.py": "d23e2bf27c3b56aa46dfad91dd7ec4741293aef311c173c8925f372b4f1871a6",
+   "tests/test_v158_scenario_e2e_hardening.py": "a514d832b3e2863dffe705d047472ffc98debaa19bf362b064768aaa5b9e444d",
++  "tests/test_v160_p1_coverage.py": "658a504463f35eec7e18b5d2d47d148aae0efb87850eed51f275f0a04d0a6664",
++  "tests/test_v160_p1_network_pending.py": "dc680f2783c2015646193472cf90e96764a683c5c15fc4bba5788da589cb2cc0",
++  "tests/test_v160_p1_provenance_guard.py": "a0856c2aaaf27cd4b2723da88a6ba7dbaf75a49a81addead7a4449e56499c508",
++  "tests/test_v160_scenario_p0.py": "bc1285f4a4b4dc66f4419209ab7cfef3061ca927623a84118af4110d3a7b7896",
+   "tests/test_v60_algorithm_smoke.py": "b0e77fa79a51007d4a9dc354285942317a2fcc54d5c884c1d3c0b17092e7a164",
+   "tests/test_v60_scenario_boundary.py": "a314f4dd7eacf5e23ed776f2d84a67c8689d35c72f5bdd2bad8b61c5c801724d",
+   "tests/test_v63_folder_architecture.py": "6c21c3764099630c99f259bf227f166213b6bb49272e8a6bf40628ff0c612a84",
+diff --git a/research/zhang_xue/SHA256_MANIFEST.json b/research/zhang_xue/SHA256_MANIFEST.json
+index a48a290..e115f61 100644
+--- a/research/zhang_xue/SHA256_MANIFEST.json
++++ b/research/zhang_xue/SHA256_MANIFEST.json
+@@ -56,11 +56,11 @@
+   "src/zhang_xue/communication/__init__.py": "1845611a069ffa077a64fb3016b802722c4ae66b5de8a9d7aab0b5bf8512962b",
+   "src/zhang_xue/communication/channel.py": "cc4ec194e6fb692e0b6681c887d7e6d0dcc529e7fb1c04288e81439414ab5d1c",
+   "src/zhang_xue/communication/common.py": "a7fe4c5ea544da365b139b7a727f82df336588bc742005a10ac055495dc4e237",
+-  "src/zhang_xue/communication/delivery.py": "5fbace564ab23a188f8453b76cf55c501a5b4a9bfd3195191aac5db2cafeb6e9",
+-  "src/zhang_xue/communication/ledger.py": "a44c70db24059129ad4c538f1f27e7dbf27ed26cb28bcbb8844443113649ebc1",
+-  "src/zhang_xue/communication/lifecycle.py": "7cba56081cffa52c4aadd5dde64ba2a43e5f2b26accff394308abc82c1ad995e",
++  "src/zhang_xue/communication/delivery.py": "c033fc1c3cc5166b680c365f6a8748ab942be71c64962a62bb8be3490a3bcc18",
++  "src/zhang_xue/communication/ledger.py": "db41ca5ce30bbea81c58f877162c88f7c8d54154ce5820ca29d556ac44add1a9",
++  "src/zhang_xue/communication/lifecycle.py": "128ff808751057ef05c74105a64e1b261920a4a9584d5d11a9220d31ae275be7",
+   "src/zhang_xue/communication/network.py": "024b37ac8d1e5efddd0af848db228627e23226bf4c0c88a004f40805e4423e70",
+-  "src/zhang_xue/communication/scheduler.py": "fcb7dfd0d5edc8a2600833ce13f24f011c0f5086cdea3adc6e7b3173f17486fc",
++  "src/zhang_xue/communication/scheduler.py": "9028bf0e9ba5ba000427752b8b9e0fbb2d30a04306235d6601ba7527a6cf06af",
+   "src/zhang_xue/communication/v153_next_hop.py": "79f876080bf4a9cf58e3b4a7b26da8d97e4463d25d9561200439b75ee61b6232",
+   "src/zhang_xue/compat/__init__.py": "36aba60d7916ce36444fdccc926b39a455dc25006916be8569480ad3d6224fbe",
+   "src/zhang_xue/compat/belief_mobility.py": "ab3c77d168517fbfb79c21247422d23b5f1574b6c95b8249aef09063f0467861",
+@@ -71,11 +71,12 @@
+   "src/zhang_xue/configuration/loader.py": "1f192467865bbbd01b8e2f5c2c618f91bcc4e7a7d014acf062c819e699525ba1",
+   "src/zhang_xue/environment/__init__.py": "1845611a069ffa077a64fb3016b802722c4ae66b5de8a9d7aab0b5bf8512962b",
+   "src/zhang_xue/environment/aoi_metrics.py": "41200cb4075dc056630bb7f398aab2c9b7c33d16a9b923d7a7583a7989571b0f",
+-  "src/zhang_xue/environment/configuration.py": "4c7d5b6f8682f707eaa8954014597311b602d1498c85c02ff39ec27dc677fdc1",
+-  "src/zhang_xue/environment/core.py": "b782cb1a0092d98bf9c8665b15d176d8d0c3c78edb0012f1b6aadb562c6b9b4c",
++  "src/zhang_xue/environment/configuration.py": "737901a80114c93af6e8b935044c39f002bc7c25fc1812281d2db449b6368bc2",
++  "src/zhang_xue/environment/core.py": "a7a87895e1a0b8fd6474e25de2f39ade7c9d7497d7608bdbdd5847ffeae104cb",
++  "src/zhang_xue/environment/coverage_metrics.py": "794e19c19358c1dd1b5f8b1882550ae55cc914d7539f451333392507f556c747",
+   "src/zhang_xue/environment/observations.py": "ea9b0f5ab61d8e4df9fe8afcaff67beba4348761a16dabca8b902c50140d7637",
+   "src/zhang_xue/environment/shared.py": "58940adb925879e0e64ea22b2b67f91a45470c1d8e34802d08107610b6c7d629",
+-  "src/zhang_xue/environment/transition.py": "4f198ee58afbddf4ca21416ec1f8757b7fa6645e330446473b286b6d0669497c",
++  "src/zhang_xue/environment/transition.py": "82a62f607b1691e9508b1ad258a951b6d12ccb4f23ca564ad9332cc1acbb50bd",
+   "src/zhang_xue/gpu/__init__.py": "1845611a069ffa077a64fb3016b802722c4ae66b5de8a9d7aab0b5bf8512962b",
+   "src/zhang_xue/gpu/kernels/__init__.py": "36aba60d7916ce36444fdccc926b39a455dc25006916be8569480ad3d6224fbe",
+   "src/zhang_xue/gpu/kernels/actor_maps.py": "19026c4c508a0c70b324a02637b2fa1667e36a9da230c44073dbd66bc06ebffe",
+@@ -85,7 +86,7 @@
+   "src/zhang_xue/gpu/kernels/injection.py": "e2220fc4c4a6ea268c302b3d5e10a7f9b32fd44224e16791d861ae8fc5b6fc3c",
+   "src/zhang_xue/gpu/kernels/mac_v67.py": "08c8ef55894717ed86d1dbd08dcea74df51b3356102d03b741102e2890c4a8f3",
+   "src/zhang_xue/gpu/kernels/mission_v79_kernels.py": "519163f46f2513cdf336bc53832ab1de191ba44f2b40852d73e9606cc783586e",
+-  "src/zhang_xue/gpu/kernels/mission_v79_reset_obs.py": "96fd7ad468ec7eb00e520f8cb5c3627e3520b43276b1a2ca06dfdc95f958cec7",
++  "src/zhang_xue/gpu/kernels/mission_v79_reset_obs.py": "9b0e11e25da3c8b9bc19ecf8ccd8a9cce6bec8b91d61de5aab5dda2c867a8ffa",
+   "src/zhang_xue/gpu/kernels/mission_v80_shield.py": "68c0b4eb346e1bcd539d831e2418488c7c78a35222c22a0be05d320bd0428c92",
+   "src/zhang_xue/gpu/kernels/mission_v89_hello_peer.py": "716bb3d445ff360f05ad7562e2dd9bf1ae3c546cec567249aa7dac5cbb68b32a",
+   "src/zhang_xue/gpu/kernels/mission_v91_bayesian.py": "8dcfef869e6308e38bb5547e4c37988b6c55d3aa16355d6bcb121c672d50c7ae",
+@@ -101,7 +102,7 @@
+   "src/zhang_xue/gpu/layout_v67.py": "c96c3accf8c5ff8999a946d0a00d1a7ef8b8e3a0110544896ea1bc2d62ca38d9",
+   "src/zhang_xue/gpu/mac_functions.py": "91da2e0392826d58a3bb5c669b058fdb02568ca3f48be8930e05d8b53514c794",
+   "src/zhang_xue/gpu/mission_v78.py": "359088d18b1e704e6a7c326713eb7effd2e6a84d1c3e69d173f9d97f543d52c8",
+-  "src/zhang_xue/gpu/mission_v79.py": "2cb5f272eef0c49990f5fd6ae9354a80b6102082510e36eff3caeeb0915e3c94",
++  "src/zhang_xue/gpu/mission_v79.py": "3e0909b516582d69053a27f67ba1d4b5b45f90a88961835dd827a7492072ed16",
+   "src/zhang_xue/gpu/mission_v80.py": "85efc8e4087b8e827556133f1f79cc190f697da328bf8abe2b4099ea1851da61",
+   "src/zhang_xue/gpu/parity_v67_ref.py": "0b25f13fd179605e91e3a587d681a5523e9fa7ea6a82b0604c315cb4b55610f6",
+   "src/zhang_xue/gpu/runtime.py": "6dab1a52feabc855a730dc13efef18f701edc32a6d99ffddc198100a8575f5b6",
+diff --git a/research/zhang_xue/src/zhang_xue/communication/delivery.py b/research/zhang_xue/src/zhang_xue/communication/delivery.py
+index 68ec032..b08a607 100644
+--- a/research/zhang_xue/src/zhang_xue/communication/delivery.py
++++ b/research/zhang_xue/src/zhang_xue/communication/delivery.py
+@@ -77,7 +77,7 @@ class _NetworkDeliveryMixin:
+                         self.stats["data_delivered_gcs"] += 1
+                     # Merge packed 2x uint32 entries into receiver's provenance ledger.
+                     from ..belief.dempster_shafer import (
+-                        DENG_MAX_BITS, deng_entropy, fuse_ewma_provenance_uq88, fuse_raw_provenance_counts,
++                        DENG_MAX_BITS, DENG_THEORETICAL_MAX_BITS, deng_entropy, fuse_ewma_provenance_uq88, fuse_raw_provenance_counts,
+                     )
+                     rx_now_s = max(0.0, (self.sim_time_us - self.mission_epoch_us) / 1e6)
+                     for w0, w1 in pkt.packed_entries:
+@@ -117,7 +117,7 @@ class _NetworkDeliveryMixin:
+                                     mf=self.ds_mf, me=self.ds_me, mode=self.ds_fusion_mode,
+                                 )
+                             h_post = deng_entropy(mt, mf_v, mu)
+-                            delta_i = max(0.0, (self.peer_h_min[rx, cid] - h_post) / DENG_MAX_BITS)
++                            delta_i = max(0.0, (self.peer_h_min[rx, cid] - h_post) / DENG_THEORETICAL_MAX_BITS)
+                             if h_post < self.peer_h_min[rx, cid]:
+                                 self.peer_h_min[rx, cid] = h_post
+                             self.step_peer_info_gain += delta_i
+diff --git a/research/zhang_xue/src/zhang_xue/communication/ledger.py b/research/zhang_xue/src/zhang_xue/communication/ledger.py
+index 13a549d..869a0ce 100644
+--- a/research/zhang_xue/src/zhang_xue/communication/ledger.py
++++ b/research/zhang_xue/src/zhang_xue/communication/ledger.py
+@@ -76,16 +76,35 @@ class _NetworkLedgerMixin:
+         # Own traffic also takes a turn: 62 own entries cannot starve relay origins.
+         return origins
+ 
++    def _has_live_pending_e2e_for_destination(self, src: int, dst: int) -> bool:
++        """Warp V67 producer parity: one unacknowledged DATA per (UAV,destination).
++
++        This changes the default *environment emission policy*, not the
++        explicit enqueue_app_data API; ACK cleanup/10s TTL still govern resend.
++        Sender-local pending state only: never consult oracle/GCS truth.
++        """
++        if not self.cpu_stop_and_wait_pending_gate:
++            return False  # V157 / historical SimPy CPU behavior is immutable by default.
++        return any(
++            u == src and peer_dst == dst
++            and self.e2e_pending_expires_us.get((u, seq), -1) > self.sim_time_us
++            for (u, seq), (peer_dst, _) in self.e2e_pending.items()
++        )
++
+     def count_all_dirty_entries_non_oracle(self, src: int, dst: int) -> int:
+         """Total dirty (origin, cell) entries before MAX_ENTRIES_PER_PKT (62) truncation."""
+         if not (0 <= src < self.actor_n) or not (0 <= dst < self.radio_n) or src == dst:
+             return 0
++        if self._has_live_pending_e2e_for_destination(src, dst):
++            return 0
+         return sum(int(np.count_nonzero(self._dirty_mask_for_origin(src, dst, o))) for o in self._origin_order(src, dst))
+ 
+     def get_dirty_entries_non_oracle(self, src: int, dst: int) -> List[Tuple[int, int]]:
+         """Read-only payload preview from local evidence and local E2E ACK watermarks."""
+         if not (0 <= src < self.actor_n) or not (0 <= dst < self.radio_n) or src == dst:
+             return []
++        if self._has_live_pending_e2e_for_destination(src, dst):
++            return []
+         entries: List[Tuple[int, int]] = []
+         for origin in self._origin_order(src, dst):
+             dirty_cells = np.flatnonzero(self._dirty_mask_for_origin(src, dst, origin))
+diff --git a/research/zhang_xue/src/zhang_xue/communication/lifecycle.py b/research/zhang_xue/src/zhang_xue/communication/lifecycle.py
+index b355b49..66e1e9c 100644
+--- a/research/zhang_xue/src/zhang_xue/communication/lifecycle.py
++++ b/research/zhang_xue/src/zhang_xue/communication/lifecycle.py
+@@ -25,6 +25,7 @@ class _NetworkLifecycleMixin:
+         enable_data_mule_forwarding: bool = False,
+         ds_fusion_mode: str = "sum",
+         coalesce_duplicate_queue: bool = False,
++        cpu_stop_and_wait_pending_gate: bool = False,
+         rf_obstacle_model: str = "binary_nlos",
+         rf_per_building_loss_db: float = 12.0,
+         static_evidence_mode: str = "ewma_uq88",
+@@ -51,6 +52,7 @@ class _NetworkLifecycleMixin:
+         self.ds_me = float(ds_me)
+         self.ds_fusion_mode = str(ds_fusion_mode)
+         self.coalesce_duplicate_queue = bool(coalesce_duplicate_queue)
++        self.cpu_stop_and_wait_pending_gate = bool(cpu_stop_and_wait_pending_gate)
+         self._origin_cursor: Dict[Tuple[int, int], int] = {}
+         self.noise_power_w = float(noise_power_w)
+         self.snr_th_lin = 10.0 ** (snr_threshold_db / 10.0)
+diff --git a/research/zhang_xue/src/zhang_xue/communication/scheduler.py b/research/zhang_xue/src/zhang_xue/communication/scheduler.py
+index 6dfc6cb..abd2beb 100644
+--- a/research/zhang_xue/src/zhang_xue/communication/scheduler.py
++++ b/research/zhang_xue/src/zhang_xue/communication/scheduler.py
+@@ -1,6 +1,13 @@
+ from .common import *
+ 
+ 
++def contention_window_for_retry(cw_min: int, retx_cnt: int) -> int:
++    """802.11-style saturated CW; in the V157 max-retry=5 scenario CW<=1023 already."""
++    if cw_min < 0 or retx_cnt < 0:
++        raise ValueError("CW parameters must be nonnegative")
++    return min(1023, (cw_min + 1) * (1 << min(retx_cnt, 16)) - 1)
++
++
+ class _NetworkSchedulerMixin:
+ 
+     def _resolve_packet_next_hop(self, node_id: int, packet: Packet) -> int:
+@@ -129,7 +136,7 @@ class _NetworkSchedulerMixin:
+             if r.backoff_frozen:
+                 rem = r.backoff_rem_us
+             else:
+-                cw = (self.protocol.cw_min + 1) * (1 << r.retx_cnt) - 1
++                cw = contention_window_for_retry(self.protocol.cw_min, r.retx_cnt)
+                 rem = int(self.rng.integers(0, cw + 1)) * self.protocol.slot_us
+             r.backoff_frozen = False
+             r.backoff_rem_us = 0
+diff --git a/research/zhang_xue/src/zhang_xue/environment/configuration.py b/research/zhang_xue/src/zhang_xue/environment/configuration.py
+index bd1a8fe..e607044 100644
+--- a/research/zhang_xue/src/zhang_xue/environment/configuration.py
++++ b/research/zhang_xue/src/zhang_xue/environment/configuration.py
+@@ -73,6 +73,7 @@ class EnvConfigV54:
+     enable_peer_dissemination: bool = True  # controlled research ablation, mask SHARE_PEERS when false
+     enable_data_mule_forwarding: bool = False  # v6.5: store-carry-forward multi-origin relay via SHARE_PEERS
+     coalesce_duplicate_queue: bool = False    # optional protocol variant; retain baseline FIFO by default
++    cpu_stop_and_wait_pending_gate: bool = False  # V160 CPU-only MAC parity ablation; FALSE preserves historical API
+     scale_obstacles_with_map: bool = True      # v6.5: scale 5 buildings & 2 blackouts proportionally for 2-3 km maps
+     rf_obstacle_model: str = 'binary_nlos'      # binary_nlos | multi_obstacle | rf_opaque
+     rf_per_building_loss_db: float = 12.0       # parametric RF sweep, not an empirical material calibration
+diff --git a/research/zhang_xue/src/zhang_xue/environment/core.py b/research/zhang_xue/src/zhang_xue/environment/core.py
+index 46cb6e0..4dce44c 100644
+--- a/research/zhang_xue/src/zhang_xue/environment/core.py
++++ b/research/zhang_xue/src/zhang_xue/environment/core.py
+@@ -58,6 +58,7 @@ class ZhangXue7NodePacketEnv(_ObservationMixin, _TransitionMixin):
+             rf_per_building_loss_db=self.cfg.rf_per_building_loss_db,
+             enable_data_mule_forwarding=self.effective_data_mule_forwarding,
+             coalesce_duplicate_queue=self.cfg.coalesce_duplicate_queue,
++            cpu_stop_and_wait_pending_gate=self.cfg.cpu_stop_and_wait_pending_gate,
+             num_uavs=self.actor_n,
+             grid_w=self.grid_w,
+             cell_size_m=self.cell_size_m,
+@@ -182,6 +183,8 @@ class ZhangXue7NodePacketEnv(_ObservationMixin, _TransitionMixin):
+             if math.hypot(cx - gcs_x, cy - gcs_y) < self.cfg.gcs_target_exclusion_m:
+                 continue
+             legal_cells.append(cid)
++        # Explicitly cache actual target-placement legal area for audit metrics.
++        self.legal_cell_ids = np.asarray(legal_cells, dtype=np.intp)
+         if len(legal_cells) < self.cfg.num_targets:
+             raise ValueError(
+                 f"Not enough legal target cells: {len(legal_cells)} < {self.cfg.num_targets}"
+@@ -209,7 +212,12 @@ class ZhangXue7NodePacketEnv(_ObservationMixin, _TransitionMixin):
+                 )
+             self.true_targets[chosen] = True
+ 
+-        self.team_u_prev.fill(1.0)
++        # V160: reward watermark starts at the vacuous Deng normalized value
++        # ONLY for optional Deng-entropy mode. First-visit DS V157 stays exactly 1.0.
++        self.team_u_prev.fill(
++            math.log2(3.0) / math.log2(5.0)
++            if self.cfg.exploration_reward_mode == "deng_entropy" else 1.0
++        )
+         self.gcs_tp_latch.fill(0)
+         self.gcs_tp_active.fill(0)
+         self.gcs_tp_belief_drops = 0
+diff --git a/research/zhang_xue/src/zhang_xue/environment/coverage_metrics.py b/research/zhang_xue/src/zhang_xue/environment/coverage_metrics.py
+new file mode 100644
+index 0000000..980a092
+--- /dev/null
++++ b/research/zhang_xue/src/zhang_xue/environment/coverage_metrics.py
+@@ -0,0 +1,20 @@
++"""CPU coverage evidence: legal target placement vs full map, team vs actual GCS deliveries."""
++from __future__ import annotations
++import numpy as np
++
++
++def observed_coverage_stats(ledger_gen_ts_s, gcs_latest_u_s, actor_diag, legal_ids):
++    """Report physically legal target-cell area without oracle discovery/confirmation."""
++    own_seen = np.any(ledger_gen_ts_s[actor_diag, actor_diag, :] >= 0, axis=0)
++    legal = np.asarray(legal_ids, dtype=np.intp)
++    if legal.ndim != 1 or legal.size == 0:
++        raise ValueError("Legal target cells cannot be empty")
++    team_pct = float(own_seen.mean() * 100.0)
++    legal_info = {
++        "team_coverage_legal_pct": round(float(own_seen[legal].mean() * 100.0), 2),
++        "gcs_delivered_coverage_legal_pct": round(
++            float((gcs_latest_u_s[legal] >= 0).mean() * 100.0), 2
++        ),
++        "legal_target_cell_count": int(legal.size),
++    }
++    return team_pct, legal_info
+diff --git a/research/zhang_xue/src/zhang_xue/environment/transition.py b/research/zhang_xue/src/zhang_xue/environment/transition.py
+index fbb0ad0..c723cdf 100644
+--- a/research/zhang_xue/src/zhang_xue/environment/transition.py
++++ b/research/zhang_xue/src/zhang_xue/environment/transition.py
+@@ -1,6 +1,7 @@
+ from .shared import *
+ from .configuration import EnvConfigV54, make_v57_config
+ from .aoi_metrics import fixed_horizon_aoi_no_new_deliveries
++from .coverage_metrics import observed_coverage_stats
+ class _TransitionMixin:
+     def _active_local_routes(self, actor_id: int) -> Dict[int, Tuple[int, int, int, int]]:
+         """Read usable HELLO routes without pruning the actor's local table."""
+@@ -139,7 +140,7 @@ class _TransitionMixin:
+ 
+         # 3. Compute GCS TP/FP latch, DS conflict/entropy diagnostics & AoI rewards
+         from ..belief.dempster_shafer import (
+-            DENG_MAX_BITS, decode_uq88, deng_entropy, ds_cumulative_conflict, ds_disagreement_rate,
++            DENG_MAX_BITS, DENG_THEORETICAL_MAX_BITS, decode_uq88, deng_entropy, ds_cumulative_conflict, ds_disagreement_rate,
+         )
+         r_gcs_tp = r_gcs_aoi = r_gcs_fp = 0.0
+         t_step_s = self.t + 1
+@@ -366,7 +367,7 @@ class _TransitionMixin:
+             elif c.shared_coverage_reward:
+                 u_now = math.pow(0.5, p_tot + n_tot)
+             elif c.exploration_reward_mode == 'deng_entropy':
+-                u_now = deng_entropy(m_t_team, m_f_team, u_ds) / DENG_MAX_BITS
++                u_now = deng_entropy(m_t_team, m_f_team, u_ds) / DENG_THEORETICAL_MAX_BITS
+             else:
+                 u_now = u_ds
+             # Monotone minimum-uncertainty watermark prevents oscillatory reward farming.
+@@ -376,7 +377,6 @@ class _TransitionMixin:
+             if (bool(self.true_targets[cid]) and self.local_tp_latch[cid] == 0
+                     and m_t_team >= c.confirm_th and u_ds <= c.ds_uncertainty_ceiling):
+                 self.local_tp_latch[cid] = 1
+-
+         # Active airtime & FP hold penalties
+         if tx_p is not None and c.enable_tx_power_control:
+             w_p = 0.5 + 0.5 * (tx_p / max(1e-6, c.tx_power_max_w))
+@@ -390,7 +390,6 @@ class _TransitionMixin:
+         else:
+             r_peer_information = c.w_p2p * min(c.reward_peer_cap_per_step, self.net.step_new_peer_cells)
+         r_fp_hold = -c.fp_hold * float(self.gcs_fp_latch.sum())
+-
+         if c.reward_scale_mode == 'per_target_norm':
+             t_scale = 15.0 / float(max(1, c.num_targets))
+             c_scale = 400.0 / float(max(1, self.num_cells))
+@@ -417,7 +416,8 @@ class _TransitionMixin:
+         local_tp_now = int(self.local_tp_latch[self.true_targets].sum())
+         self.discovery_auc_sum += gcs_tp_now / max(1, c.num_targets)
+         self.queue_len_sum += sum(len(self.net.radios[u].queue) for u in range(self.actor_n)) / float(self.actor_n)
+-        obs_pct = float(np.any(self.net.ledger_gen_ts_s[self._actor_diag, self._actor_diag, :] >= 0, axis=0).mean() * 100.0)
++        obs_pct, legal_info = observed_coverage_stats(
++            self.net.ledger_gen_ts_s, self.net.gcs_latest_u_s, self._actor_diag, self.legal_cell_ids)
+         enq_gcs = self.net.stats["data_enqueued_gcs"]
+         termination_reason = ((1 if (safety_violation and c.safety_failure_terminate) else 0) | (2 if battery_mission_done else 0)
+                               | (4 if bool(np.all(self.gcs_tp_active[self.true_targets] == 1)) else 0) | (8 if truncated else 0))
+@@ -496,4 +496,5 @@ class _TransitionMixin:
+         if c.enable_gimbal_azimuth_action:
+             info["gimbal_pilot_cpu_only"] = True
+             info["gimbal_azimuth_rad"] = self.gimbal_azimuth_rad.tolist()
++        info.update(legal_info)
+         return obs, state, mask, float(reward), terminated, truncated, info
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_reset_obs.py b/research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_reset_obs.py
+index 89c4fd9..9ed6438 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_reset_obs.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_reset_obs.py
+@@ -139,7 +139,7 @@ if HAS_WARP:
+         unsafe_mask: wp.array2d(dtype=wp.uint8), reward: wp.array(dtype=wp.float32),
+         intervention: wp.array(dtype=wp.float32), pos_xy: wp.array3d(dtype=wp.float32),
+         legal: wp.array(dtype=wp.int32), legal_size: int, n_targets: int,
+-        battery_max: float, uav_alt: float, seed: int,
++        battery_max: float, uav_alt: float, seed: int, u_prev_init: float,
+     ):
+         e = wp.tid()
+         if done[e] == wp.uint8(0):
+@@ -154,7 +154,7 @@ if HAS_WARP:
+         gcs_tp_drops[e] = 0
+         for c in range(NUM_CELLS):
+             truth[e, c] = wp.uint8(0)
+-            u_prev[e, c] = 1.0
++            u_prev[e, c] = u_prev_init
+             gcs_tp[e, c] = wp.uint8(0)
+             gcs_tp_active[e, c] = wp.uint8(0)
+             gcs_fp[e, c] = wp.uint8(0)
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/mission_v79.py b/research/zhang_xue/src/zhang_xue/gpu/mission_v79.py
+index baac4fa..807d653 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/mission_v79.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/mission_v79.py
+@@ -150,6 +150,8 @@ class GPUWorldV79Params:
+             "coalesce_duplicate_queue": False, "reward_scale_mode": "raw",
+             "aoi_reward_mode": "exponential", "battery_termination_mode": "all_depleted",
+             "safety_failure_terminate": True, "w_p2p": 0.0,
++            "enable_tp_unlatch": False, "scale_obstacles_with_map": True,
++            "peer_reward_mode": "info_gain",
+             "gcs_target_exclusion_m": 0.0, "target_min_separation_m": 0.0,
+             "mac_difs_us": 50, "mac_sifs_us": 10, "mac_slot_us": 20,
+             "mac_cw_min": 31, "mac_max_retries": 5, "mac_ack_timeout_us": 180,
+@@ -296,6 +298,7 @@ class WarpParallelMissionV79:
+         n = self.network
+         self._launch(reset_world_v67, self.envs, [n.state, n.dims, done_wp, int(self.params.seed)])
+         self._launch(reset_cells_v67, (self.envs, 400), [n.state, n.dims, done_wp])
++        u_prev_init = (math.log(3.0) / math.log(5.0)) if self.params.exploration_reward_mode == "deng_entropy" else 1.0
+         self._launch(_reset_world_v79, self.envs, [
+             w["positions"], w["velocities"], w["battery"], w["battery_comp"], w["truth"], w["team_u_prev"],
+             w["gcs_tp"], w["gcs_tp_active"], w["gcs_tp_drops"], w["gcs_fp"], w["gcs_fp_ever"],
+@@ -303,6 +306,7 @@ class WarpParallelMissionV79:
+             done_wp, w["terminated"], w["truncated"], w["failed"], w["unsafe_mask"],
+             w["reward"], w["intervention"], w["pos_xy"], self.legal, int(len(self.legal)),
+             15, float(self.params.e_max_j), float(self.params.uav_alt_m), int(self.params.seed),
++            float(u_prev_init),
+         ])
+         self._launch(_clear_masked_diagnostics_v79, self.envs, [
+             done_wp, w["termination_reason"], w["safety_reason"], w["reward_components"],
+diff --git a/scripts/gpu/episode_metrics_v87.py b/scripts/gpu/episode_metrics_v87.py
+index f6902b9..ee09909 100644
+--- a/scripts/gpu/episode_metrics_v87.py
++++ b/scripts/gpu/episode_metrics_v87.py
+@@ -39,6 +39,28 @@ def summarize_series(values: List[float]) -> Dict[str, float]:
+     }
+ 
+ 
++def coverage_percentages(own_observed, gcs_received, legal_indices) -> Dict[str, np.ndarray]:
++    """Four explicit area-coverages, no oracle truth or claim of target confirmation.
++
++    Rows are worlds and columns are cells. LEGAL cells are only those valid
++    for target placement (centers outside building footprints). All received
++    means at least one actual GCS DATA ledger receipt, not only sensed locally.
++    """
++    own=np.asarray(own_observed, dtype=np.bool_)
++    gcs=np.asarray(gcs_received, dtype=np.bool_)
++    legal=np.asarray(legal_indices, dtype=np.intp)
++    if own.ndim!=2 or own.shape!=gcs.shape or legal.ndim!=1 or legal.size==0:
++        raise ValueError("Coverage masks must be same (envs, cells) shape and legal indices nonempty")
++    if np.any((legal<0)|(legal>=own.shape[1])) or len(np.unique(legal))!=len(legal):
++        raise ValueError("Illegal or duplicate legal cell indexes")
++    return {
++        "team_coverage_pct": own.mean(1)*100.0,
++        "team_coverage_legal_pct": own[:,legal].mean(1)*100.0,
++        "gcs_delivered_coverage_pct": gcs.mean(1)*100.0,
++        "gcs_delivered_coverage_legal_pct": gcs[:,legal].mean(1)*100.0,
++    }
++
++
+ class CompletedEpisodeTracker:
+     """Tracks per-env running return/length and snapshots completed worlds BEFORE auto_reset."""
+ 
+@@ -54,6 +76,9 @@ class CompletedEpisodeTracker:
+             "gcs_delivery_pct": [],
+             "false_confirmed_cells": [],
+             "team_coverage_pct": [],
++            "team_coverage_legal_pct": [],
++            "gcs_delivered_coverage_pct": [],
++            "gcs_delivered_coverage_legal_pct": [],
+             "battery_pct": [],
+             "full15_success": [],
+             "safety_failed": [],
+@@ -68,6 +93,10 @@ class CompletedEpisodeTracker:
+         gcs_fp_counts,
+         coverage_pct,
+         battery_pct,
++        *,
++        team_legal_coverage_pct=None,
++        gcs_legal_coverage_pct=None,
++        gcs_coverage_pct=None,
+     ) -> int:
+         """Pure-NumPy update called BEFORE `auto_reset_gpu()`. Returns newly completed count."""
+         rew = np.asarray(reward, dtype=np.float64)
+@@ -82,12 +111,26 @@ class CompletedEpisodeTracker:
+         fp = np.asarray(gcs_fp_counts, dtype=np.float64)
+         cov = np.asarray(coverage_pct, dtype=np.float64)
+         bat = np.asarray(battery_pct, dtype=np.float64)
++        add_values = {
++            "team_coverage_legal_pct": team_legal_coverage_pct,
++            "gcs_delivered_coverage_legal_pct": gcs_legal_coverage_pct,
++            "gcs_delivered_coverage_pct": gcs_coverage_pct,
++        }
++        for k, values in list(add_values.items()):
++            if values is not None:
++                arr=np.asarray(values,dtype=np.float64)
++                if arr.shape!=(self.num_envs,) or not np.isfinite(arr).all() or ((arr<0)|(arr>100)).any():
++                    raise ValueError("Invalid episode coverage metric: "+k)
++                add_values[k]=arr
+         for e in idxs:
+             self.records["return"].append(float(self.running_return[e]))
+             self.records["length"].append(float(self.running_length[e]))
+             self.records["gcs_delivery_pct"].append(float(tp[e] / max(1, self.num_targets) * 100.0))
+             self.records["false_confirmed_cells"].append(float(fp[e]))
+             self.records["team_coverage_pct"].append(float(cov[e]))
++            for metric, values in add_values.items():
++                if values is not None:
++                    self.records[metric].append(float(values[e]))
+             self.records["battery_pct"].append(float(bat[e]))
+             self.records["full15_success"].append(1.0 if (tr[e] & 4) != 0 else 0.0)
+             self.records["safety_failed"].append(1.0 if (tr[e] & 1) != 0 else 0.0)
+@@ -111,10 +154,18 @@ class CompletedEpisodeTracker:
+         fp = wp.to_torch(b["gcs_fp"]).float().sum(-1).cpu().numpy()
+         gen = wp.to_torch(n["ledger_gen"])
+         ids = torch.arange(6, device=gen.device)
+-        cov = ((gen[:, ids, ids] >= 0).any(1).float().mean(-1) * 100.0).cpu().numpy()
++        own_seen=(gen[:, ids, ids] >= 0).any(1)
++        cov = (own_seen.float().mean(-1) * 100.0).cpu().numpy()
++        gcs_seen=(wp.to_torch(n["gcs_latest"]) >= 0)
++        legal_idx=wp.to_torch(world.legal).cpu().numpy()
++        areas=coverage_percentages(own_seen.cpu().numpy(),gcs_seen.cpu().numpy(),legal_idx)
+         bat = (wp.to_torch(b["battery"]).float().mean(-1) / self.e_max_j * 100.0).cpu().numpy()
+         tr_np = t_reason_t.detach().cpu().numpy()
+-        return self.record_step_np(rew_np, dn_np, tr_np, tp, fp, cov, bat)
++        return self.record_step_np(
++            rew_np,dn_np,tr_np,tp,fp,cov,bat,
++            team_legal_coverage_pct=areas["team_coverage_legal_pct"],
++            gcs_legal_coverage_pct=areas["gcs_delivered_coverage_legal_pct"],
++            gcs_coverage_pct=areas["gcs_delivered_coverage_pct"])
+ 
+     def summary(self) -> Dict[str, object]:
+         return {
+diff --git a/scripts/gpu/run_v151_episode_rollout.py b/scripts/gpu/run_v151_episode_rollout.py
+index 14efb67..0efe27d 100644
+--- a/scripts/gpu/run_v151_episode_rollout.py
++++ b/scripts/gpu/run_v151_episode_rollout.py
+@@ -228,7 +228,14 @@ def main() -> int:
+                 action = learner.act_batch(old, deterministic=False, return_tensors=True)
+             act_cont = action.continuous.to(args.world_device).contiguous()
+             act_dest = action.destination.to(device=args.world_device, dtype=torch.int32).contiguous()
+-            world.step(wp.from_torch(act_cont, dtype=wp.float32), wp.from_torch(act_dest, dtype=wp.int32))
++            # V160: make PyTorch actor output and Warp environment use one CUDA stream.
++            # Do not synchronize the entire device (which would serialize other training).
++            _wp_stream = wp.stream_from_torch(torch.cuda.current_stream(act_cont.device)) if act_cont.is_cuda else None
++            if _wp_stream is not None:
++                with wp.ScopedStream(_wp_stream):
++                    world.step(wp.from_torch(act_cont, dtype=wp.float32), wp.from_torch(act_dest, dtype=wp.int32))
++            else:
++                world.step(wp.from_torch(act_cont, dtype=wp.float32), wp.from_torch(act_dest, dtype=wp.int32))
+             nextobs = encoded_obs()
+             nextstate = nextobs.reshape(args.envs, -1)
+             rew = wp.to_torch(world.buffers["reward"]).to(args.learner_device, dtype=torch.float32).clone()
+@@ -251,7 +258,11 @@ def main() -> int:
+             goal_reached=(completed_training_episodes >= args.episodes)
+             result["training_episodes_completed"]=completed_training_episodes
+             result["train_episode_overshoot"]=max(0,completed_training_episodes-args.episodes)
+-            world.auto_reset_gpu()
++            if _wp_stream is not None:
++                with wp.ScopedStream(_wp_stream):
++                    world.auto_reset_gpu()
++            else:
++                world.auto_reset_gpu()
+ 
+             step_vec = torch.stack((
+                 (term + trunc).clamp(max=1.0).to(torch.int64).sum(),
+diff --git a/scripts/gpu/v151_tracking.py b/scripts/gpu/v151_tracking.py
+index 09feb63..2cc8abe 100644
+--- a/scripts/gpu/v151_tracking.py
++++ b/scripts/gpu/v151_tracking.py
+@@ -61,6 +61,8 @@ def metrics(stream,row,envs):
+         if int(e["completed_episodes"]) < 1:raise ValueError("No evaluation episodes completed")
+         prefix="validation" if stream=="validation" else "test"
+         for name in ("return","gcs_delivery_pct","team_coverage_pct",
++                     "team_coverage_legal_pct","gcs_delivered_coverage_pct",
++                     "gcs_delivered_coverage_legal_pct",
+                      "full15_success","false_confirmed_cells","safety_failed",
+                      "battery_pct","length"):
+             for stat in ("mean","iqm","std","median"):
+@@ -146,6 +148,13 @@ class Mirror:
+                         "test_episodes":self.a.test_episodes,"envs":self.a.envs,
+                         "batch_size":self.a.batch_size,"replay_capacity":self.a.replay_capacity,
+                         "replay_device":"cpu","baseline_mode":"canonical_continuous",
++                        "v147_inactive_agent_mask":bool(getattr(self.a,"v147_inactive_agent_mask",False)),
++                        "v149_per_agent_alpha":bool(getattr(self.a,"v149_per_agent_alpha",False)),
++                        "learner_variant":(
++                            "v149_masked_continuous" if getattr(self.a,"v149_per_agent_alpha",False)
++                            else "v147_masked_continuous" if getattr(self.a,"v147_inactive_agent_mask",False)
++                            else "canonical_continuous"),
++
+                         "scenario":self.label+" DS-only XY2; scenario identity verified by hash when supplied",
+                         "scenario_lineage":self.label,
+                         "scenario_path":str(self.scenario_path) if self.scenario_path else None,
+@@ -271,6 +280,8 @@ def main():
+     p.add_argument("--scenario-label",default="V151")
+     p.add_argument("--scenario-path",type=Path,default=None)
+     p.add_argument("--scenario-sha256",default=None)
++    p.add_argument("--v147-inactive-agent-mask",action="store_true")
++    p.add_argument("--v149-per-agent-alpha",action="store_true")
+     p.add_argument("--algorithm",choices=("matd3","masac"),required=True)
+     p.add_argument("--seed",type=int,default=44)
+     p.add_argument("--train-episodes",type=int,default=20000)
+diff --git a/scripts/gpu/v155_cli/v151.py b/scripts/gpu/v155_cli/v151.py
+index f6b1390..dd2d03e 100644
+--- a/scripts/gpu/v155_cli/v151.py
++++ b/scripts/gpu/v155_cli/v151.py
+@@ -147,7 +147,7 @@ def build_initial_result(args):
+         "8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530": "V157",
+     }.get(scenario_sha, "UNVERIFIED_SCENARIO")
+     result = {
+-        "status": "RUNNING", "version": "V151", "scenario_lineage": scenario_lineage, "envs": args.envs, "steps": args.steps,
++        "status": "RUNNING", "version": scenario_lineage, "scenario_lineage": scenario_lineage, "envs": args.envs, "steps": args.steps,
+         "train_episode_target":int(args.episodes),"episode_step_limit":int(args.episode_steps),
+         "validation_every_episodes":int(args.validation_every_episodes),"snapshot_keep_last":int(args.keep_model_snapshots),
+         "algorithm": args.algorithm, "batch_size": args.batch_size,
+@@ -159,6 +159,7 @@ def build_initial_result(args):
+         "replay_action_mode": args.replay_action_mode,
+         "baseline_mode": args.baseline_mode,
+         "v147_inactive_agent_mask": bool(args.v147_inactive_agent_mask),
++        "v149_per_agent_alpha": bool(args.v149_per_agent_alpha),
+         "comm_policy": ("event_driven_zero_oracle" if args.baseline_mode == "canonical_continuous" else "learned_compact_3"),
+         "shield_penalty_lambda": float(args.shield_penalty_lambda),
+         "dual_penalty_transitions_added": 0,
+diff --git a/scripts/gpu/v157_launch.py b/scripts/gpu/v157_launch.py
+index 3a27838..77f1df8 100644
+--- a/scripts/gpu/v157_launch.py
++++ b/scripts/gpu/v157_launch.py
+@@ -65,6 +65,7 @@ def command(args,alg,folder):
+         "--output",str(folder/"result.json"),
+         "--allow-experimental-physics"]
+     if alg=="masac" and args.v149_per_agent_alpha:cmd+=["--v149-per-agent-alpha"]
++    if alg=="matd3" and args.v149_per_agent_alpha:cmd+=["--v147-inactive-agent-mask"]
+     if alg=="matd3" and args.matd3_uniform_warmup:
+         cmd+=["--uniform-warmup-transitions",str(args.matd3_uniform_warmup)]
+     return cmd
+@@ -84,6 +85,8 @@ def monitor_command(args,alg,folder,run_id):
+        "--hf-repo",args.hf_repo,
+        "--archive-interval-sec",str(args.hf_archive_interval),
+        "--follow","--poll-sec","5"]
++    if alg=="masac" and args.v149_per_agent_alpha:cmd+=["--v149-per-agent-alpha"]
++    if alg=="matd3" and args.v149_per_agent_alpha:cmd+=["--v147-inactive-agent-mask"]
+     return cmd
+ def launch_one(args,alg):
+     run_id="v157"+uuid.uuid4().hex[:12]
+diff --git a/scripts/gpu/v158_scenario_cpu_e2e.py b/scripts/gpu/v158_scenario_cpu_e2e.py
+index 6f716b8..f04ccce 100644
+--- a/scripts/gpu/v158_scenario_cpu_e2e.py
++++ b/scripts/gpu/v158_scenario_cpu_e2e.py
+@@ -1,6 +1,7 @@
+ #!/usr/bin/env python3
+ """Read-only E2E CPU scenario evidence; no learner or GPU. V158 audit-only instrument."""
+ from __future__ import annotations
++from dataclasses import replace
+ import argparse, hashlib, json, math, pathlib, sys, time
+ import numpy as np
+ ROOT=pathlib.Path(__file__).resolve().parents[2]
+@@ -9,8 +10,8 @@ from zhang_xue.configuration.loader import load_scenario
+ from zhang_xue.environment.core import ZhangXue7NodePacketEnv
+ SCENARIO=ROOT/'research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml'
+ 
+-def run(seed:int,mode:str,output:pathlib.Path)->dict:
+-    cfg=load_scenario(SCENARIO)
++def run(seed:int,mode:str,output:pathlib.Path,stop_and_wait:bool=False)->dict:
++    cfg=replace(load_scenario(SCENARIO),cpu_stop_and_wait_pending_gate=bool(stop_and_wait))
+     env=ZhangXue7NodePacketEnv(cfg)
+     obs,global_obs,mask=env.reset(seed=seed)
+     start_clock=env.net.sim_time_us
+@@ -97,6 +98,7 @@ def run(seed:int,mode:str,output:pathlib.Path)->dict:
+     stats={k:int(v) for k,v in env.net.stats.items() if isinstance(v,(int,np.integer))}
+     result={'status':status,'scope':'CPU true event-driven MAC; no RL training','scenario':str(SCENARIO),
+         'scenario_sha256':hashlib.sha256(SCENARIO.read_bytes()).hexdigest(),'seed':seed,'mode':mode,
++        'effective_cpu_stop_and_wait_pending_gate':bool(stop_and_wait),
+         'requested_steps':1000,'actual_steps':env.t,'terminated':bool(term),'truncated':bool(trunc),
+         'termination_reason':int(info['termination_reason']), 'episode_end':ended,
+         'flags':flags,'first_failures':first_problems,'cpu_event_stats':stats,
+@@ -113,7 +115,9 @@ def run(seed:int,mode:str,output:pathlib.Path)->dict:
+ def main():
+     ap=argparse.ArgumentParser();ap.add_argument('--seed',type=int,required=True)
+     ap.add_argument('--mode',choices=('patrol','stationary','aggressive'),required=True)
+-    ap.add_argument('--output',type=pathlib.Path,required=True);a=ap.parse_args()
++    ap.add_argument('--output',type=pathlib.Path,required=True)
++    ap.add_argument('--stop-and-wait',action='store_true',help='EXPERIMENTAL CPU parity mode; V157 baseline defaults OFF')
++    a=ap.parse_args()
+     a.output.parent.mkdir(parents=True,exist_ok=True)
+-    return 0 if run(a.seed,a.mode,a.output)['status']=='PASS' else 2
++    return 0 if run(a.seed,a.mode,a.output,stop_and_wait=a.stop_and_wait)['status']=='PASS' else 2
+ if __name__=='__main__':raise SystemExit(main())
+diff --git a/tests/test_v160_p1_coverage.py b/tests/test_v160_p1_coverage.py
+new file mode 100644
+index 0000000..c4de63b
+--- /dev/null
++++ b/tests/test_v160_p1_coverage.py
+@@ -0,0 +1,60 @@
++"""Coverage reporting differentiates physically legal area, local discovery and delivery."""
++from __future__ import annotations
++import numpy as np
++from pathlib import Path
++ROOT=Path(__file__).resolve().parents[1]
++V157=ROOT/"research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml"
++
++def test_392_legal_vs_400_raw_and_delivered_gap():
++    from scripts.gpu.episode_metrics_v87 import coverage_percentages
++    own=np.zeros((1,400),dtype=np.bool_)
++    legal=np.array([i for i in range(400) if i not in (105,130,209,214,215,229,286,306)],dtype=np.int32)
++    assert len(legal)==392
++    own[:,legal]=True
++    delivered=np.zeros_like(own)
++    delivered[:,legal[:196]]=True
++    p=coverage_percentages(own,delivered,legal)
++    assert p["team_coverage_pct"][0]==98
++    assert p["team_coverage_legal_pct"][0]==100
++    assert p["gcs_delivered_coverage_pct"][0]==49
++    assert p["gcs_delivered_coverage_legal_pct"][0]==50
++
++def test_episode_tracker_records_new_metrics_without_fabricating_legacy_calls():
++    from scripts.gpu.episode_metrics_v87 import CompletedEpisodeTracker
++    tr=CompletedEpisodeTracker(1)
++    tr.record_step_np([1],[1],[8],[0],[0],[98],[80],
++                      team_legal_coverage_pct=[100],gcs_legal_coverage_pct=[50],gcs_coverage_pct=[49])
++    metrics=tr.summary()["metrics"]
++    assert metrics["team_coverage_legal_pct"]["mean"]==100
++    assert metrics["gcs_delivered_coverage_legal_pct"]["mean"]==50
++    assert metrics["gcs_delivered_coverage_pct"]["mean"]==49
++    legacy=CompletedEpisodeTracker(1)
++    legacy.record_step_np([1],[1],[8],[0],[0],[25],[95])
++    assert legacy.summary()["metrics"]["team_coverage_legal_pct"]["count"]==0
++
++def test_cpu_step_reports_separate_legal_and_delivered_coverage():
++    from zhang_xue.configuration.loader import load_scenario
++    from zhang_xue.environment.core import ZhangXue7NodePacketEnv
++    cfg=load_scenario(V157);env=ZhangXue7NodePacketEnv(cfg)
++    env.reset(seed=44)
++    act=np.zeros((6,2),dtype=np.float64)
++    _,_,_,_,term,trunc,info=env.step(act,np.ones(6,dtype=np.int32))
++    assert info["legal_target_cell_count"]==392
++    assert 0<=info["team_coverage_legal_pct"]<=100
++    assert 0<=info["gcs_delivered_coverage_legal_pct"]<=100
++    diag=np.any(env.net.ledger_gen_ts_s[env._actor_diag,env._actor_diag,:]>=0,axis=0)
++    ix=np.asarray(env.legal_cell_ids,dtype=np.int32)
++    assert abs(info["team_coverage_legal_pct"]-float(diag[ix].mean()*100))<.011
++    assert abs(info["gcs_delivered_coverage_legal_pct"]-float((env.net.gcs_latest_u_s[ix]>=0).mean()*100))<.011
++
++def test_wandb_valid_and_test_emit_legal_coverage():
++    from scripts.gpu.v151_tracking import metrics
++    def stat(mean):
++        return {"mean":mean,"std":0.,"iqm":mean,"median":mean}
++    ev={"deterministic":True,"completed_episodes":2,"metrics":{
++        "team_coverage_pct":stat(98.0),"team_coverage_legal_pct":stat(100.0),
++        "gcs_delivered_coverage_pct":stat(49.0),"gcs_delivered_coverage_legal_pct":stat(50.0)}}
++    row={"evaluation":ev,"true_transition_count":10240,"vector_step":10}
++    vals=metrics("validation",row,envs=1024)
++    assert vals["validation/team_coverage_legal_pct/mean"]==100
++    assert vals["validation/gcs_delivered_coverage_legal_pct/mean"]==50
+diff --git a/tests/test_v160_p1_network_pending.py b/tests/test_v160_p1_network_pending.py
+new file mode 100644
+index 0000000..95ee038
+--- /dev/null
++++ b/tests/test_v160_p1_network_pending.py
+@@ -0,0 +1,64 @@
++"""Stop-and-wait E2E ACK producer parity for CPU vs Warp pending destination gating."""
++from pathlib import Path
++import numpy as np
++import pytest
++ROOT=Path(__file__).resolve().parents[1]
++SC=ROOT/"research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml"
++
++def new_dirty_net():
++    from zhang_xue.configuration.loader import load_scenario
++    from zhang_xue.environment.core import ZhangXue7NodePacketEnv
++    from dataclasses import replace
++    e=ZhangXue7NodePacketEnv(replace(load_scenario(SC),cpu_stop_and_wait_pending_gate=True));e.reset(seed=44)
++    n=e.net
++    n.ledger_gen_ts_s[0,0,55]=1
++    n.ledger_pos[0,0,55]=256
++    return e,n
++
++def test_live_pending_e2e_suppresses_cpu_local_dirty_preview_and_mask():
++    env,n=new_dirty_net()
++    assert n.count_all_dirty_entries_non_oracle(0,6)==1
++    original=n.get_dirty_entries_non_oracle(0,6)
++    assert len(original)==1
++    assert n.enqueue_app_data(0,6,original) is not None
++    assert len(n.e2e_pending)==1
++    assert n.count_all_dirty_entries_non_oracle(0,6)==0
++    assert n.get_dirty_entries_non_oracle(0,6)==[]
++    _,_,mask=env._build_obs_state_mask()
++    assert mask[0,1]==0
++
++def test_pending_expiry_recovers_cpu_send_opportunity():
++    env,n=new_dirty_net()
++    first=n.get_dirty_entries_non_oracle(0,6)
++    n.enqueue_app_data(0,6,first)
++    for key in list(n.e2e_pending_expires_us):
++        n.e2e_pending_expires_us[key]=n.sim_time_us
++    assert n.count_all_dirty_entries_non_oracle(0,6)==1
++    assert n.get_dirty_entries_non_oracle(0,6)==first
++
++def test_other_destination_not_blocked_by_pending_gcs_when_peer_enabled():
++    env,n=new_dirty_net()
++    n.enqueue_app_data(0,6,n.get_dirty_entries_non_oracle(0,6))
++    assert n.count_all_dirty_entries_non_oracle(0,1)==1
++
++def test_warp_existing_pending_mask_semantics():
++    p=ROOT/"research/zhang_xue/src/zhang_xue/gpu/kernels/inject_v67.py"
++    src=p.read_text()
++    assert "s.pending_valid[e, u, p_idx]" in src
++    assert "s.pending_expiry[e, u, p_idx] > s.now[e]" in src
++    assert "s.dirty_dest[e, u, dst] = wp.uint8(0)" in src
++
++
++def test_default_cpu_v157_keeps_multi_pending_legacy_semantics():
++    from zhang_xue.configuration.loader import load_scenario
++    from zhang_xue.environment.core import ZhangXue7NodePacketEnv
++    env=ZhangXue7NodePacketEnv(load_scenario(SC));env.reset(seed=44)
++    n=env.net
++    assert n.cpu_stop_and_wait_pending_gate is False
++    n.ledger_gen_ts_s[0,0,55]=1
++    n.ledger_pos[0,0,55]=256
++    entries=n.get_dirty_entries_non_oracle(0,6)
++    assert entries
++    assert n.enqueue_app_data(0,6,entries) is not None
++    assert n.count_all_dirty_entries_non_oracle(0,6)==1
++    assert n.get_dirty_entries_non_oracle(0,6)==entries
+diff --git a/tests/test_v160_p1_provenance_guard.py b/tests/test_v160_p1_provenance_guard.py
+new file mode 100644
+index 0000000..8e68bde
+--- /dev/null
++++ b/tests/test_v160_p1_provenance_guard.py
+@@ -0,0 +1,71 @@
++"""V160 P1: executable provenance/masking metadata, silent-config guards, CW saturation."""
++import json,subprocess,sys,types,math
++from pathlib import Path
++import pytest
++ROOT=Path(__file__).resolve().parents[1]
++V157=ROOT/"research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml"
++
++def test_actual_result_labels_v157_and_records_alpha(monkeypatch,tmp_path):
++    from scripts.gpu.v155_cli.v151 import parse_and_validate_args,build_initial_result
++    monkeypatch.setattr(sys,"argv",["rollout","--algorithm","masac","--scenario",str(V157),
++        "--episodes","2","--episode-steps","1000","--v149-per-agent-alpha",
++        "--output",str(tmp_path/"result.json")])
++    args=parse_and_validate_args(ROOT,"V160 provenance")
++    d=build_initial_result(args)
++    assert d["version"]=="V157"
++    assert d["scenario_lineage"]=="V157"
++    assert d["v149_per_agent_alpha"] is True
++    assert d["v147_inactive_agent_mask"] is False
++
++def plans(tmp_path):
++    proc=subprocess.run([sys.executable,str(ROOT/"scripts/gpu/v157_launch.py"),
++       "--algorithm","both","--steps","1000","--episodes","2","--offline-ok",
++       "--runs-dir",str(tmp_path/"out")],cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,timeout=30)
++    assert proc.returncode==0,proc.stderr
++    dec=json.JSONDecoder();text=proc.stdout.strip(); result=[]
++    while text:
++        obj,end=dec.raw_decode(text);result.append(obj);text=text[end:].strip()
++    assert len(result)==2
++    return {p["algorithm"]:p for p in result}
++
++def test_tracker_command_contains_real_mask_and_alpha_flags(tmp_path):
++    p=plans(tmp_path)
++    for algo,payload in p.items():
++        train=payload["training_command"]
++        monitor=payload["tracking_command"]
++        for flag in ("--v149-per-agent-alpha","--v147-inactive-agent-mask"):
++            assert (flag in monitor)==(flag in train),(algo,flag,monitor)
++
++def test_wandb_mask_attributes_available_and_true(monkeypatch,tmp_path):
++    from scripts.gpu.v151_tracking import Mirror
++    from hashlib import sha256
++    written={}
++    fake=types.SimpleNamespace(define_metric=lambda *x,**k:None,finish=lambda:None)
++    monkeypatch.setitem(sys.modules,"wandb",types.SimpleNamespace(init=lambda **kw:(written.update(kw) or fake)))
++    args=types.SimpleNamespace(
++        result=tmp_path/"r.json",run_id="v160audit001",algorithm="matd3",seed=44,
++        train_episodes=15,episode_steps=1000,validation_episodes=3,test_episodes=4,
++        envs=1024,batch_size=2048,replay_capacity=500000,wandb=True,hf=False,hf_repo="test/no",
++        wandb_entity="test",wandb_project="test",scenario_label="V157",scenario_path=V157,
++        scenario_sha256=sha256(V157.read_bytes()).hexdigest(),v147_inactive_agent_mask=True,
++        v149_per_agent_alpha=False)
++    m=Mirror(args);m.connect()
++    assert written["config"]["v147_inactive_agent_mask"] is True
++    assert written["config"]["v149_per_agent_alpha"] is False
++    assert written["config"]["learner_variant"]=="v147_masked_continuous"
++    assert written["config"]["scenario_lineage"]=="V157"
++
++def test_gpu_refuses_unsupported_tp_unlatch_and_geometry_flags():
++    from zhang_xue.gpu.mission_v80 import GPUWorldV80Params
++    for param,setting in [("enable_tp_unlatch",True),("scale_obstacles_with_map",False),
++                          ("peer_reward_mode","cell_count")]:
++        with pytest.raises(ValueError):
++            GPUWorldV80Params.from_yaml(V157,envs=1,device="cpu",seed=44,
++                                       scenario_overrides=(f"{param}={setting}",))
++
++def test_cpu_cw_saturation_ieee1023_without_v157_change():
++    from zhang_xue.communication.scheduler import contention_window_for_retry
++    assert contention_window_for_retry(31,0)==31
++    assert contention_window_for_retry(31,5)==1023
++    assert contention_window_for_retry(31,6)==1023
++    assert contention_window_for_retry(31,100)==1023
+diff --git a/tests/test_v160_scenario_p0.py b/tests/test_v160_scenario_p0.py
+new file mode 100644
+index 0000000..fe3e007
+--- /dev/null
++++ b/tests/test_v160_scenario_p0.py
+@@ -0,0 +1,66 @@
++"""V160 mandatory proof tests; deliberately fail against V158 prior to fix."""
++from __future__ import annotations
++import ast,math,re,subprocess,sys,json
++from pathlib import Path
++import pytest
++
++SRC=Path(__file__).resolve().parents[1]
++YAML=SRC/"research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml"
++
++def plan(algorithm:str,tmp_path):
++    proc=subprocess.run([sys.executable,str(SRC/"scripts/gpu/v157_launch.py"),
++        "--algorithm",algorithm,"--steps","1000","--episodes","2",
++        "--offline-ok","--runs-dir",str(tmp_path/algorithm)],
++        capture_output=True,text=True,timeout=30,cwd=SRC)
++    assert proc.returncode==0,proc.stderr
++    return json.loads(proc.stdout)
++
++def test_v160_p0_1_matd3_mask_default_while_masac_mask(tmp_path):
++    mat=plan("matd3",tmp_path)["training_command"]
++    sac=plan("masac",tmp_path)["training_command"]
++    assert "--v147-inactive-agent-mask" in mat,mat
++    assert "--v149-per-agent-alpha" in sac,sac
++    assert "--v149-per-agent-alpha" not in mat
++    assert "--v147-inactive-agent-mask" not in sac
++
++def test_v160_p0_2_torch_warp_step_and_reset_same_cuda_stream():
++    text=(SRC/"scripts/gpu/run_v151_episode_rollout.py").read_text()
++    assert text.count("with wp.ScopedStream(_wp_stream):")==2
++    assert "wp.stream_from_torch(torch.cuda.current_stream(act_cont.device))" in text
++    assert text.index("with wp.ScopedStream(_wp_stream):") < text.index("world.step(wp.from_torch")
++
++def test_v160_p0_3_cpu_deng_theoretical_max_consistent():
++    from zhang_xue.belief.dempster_shafer import DENG_THEORETICAL_MAX_BITS,deng_entropy
++    assert math.isclose(deng_entropy(.2,.2,.6)/DENG_THEORETICAL_MAX_BITS,1.,rel_tol=1e-14)
++    src=(SRC/"research/zhang_xue/src/zhang_xue/environment/transition.py").read_text()
++    dest=(SRC/"research/zhang_xue/src/zhang_xue/communication/delivery.py").read_text()
++    assert "u_now = deng_entropy(m_t_team, m_f_team, u_ds) / DENG_THEORETICAL_MAX_BITS" in src
++    assert "h_post) / DENG_THEORETICAL_MAX_BITS" in dest
++
++def test_v160_p0_3_deng_reset_without_phantom_reward_first_visit_unchanged():
++    cpu=(SRC/"research/zhang_xue/src/zhang_xue/environment/core.py").read_text()
++    gpu=(SRC/"research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_reset_obs.py").read_text()
++    assert "DENG_THEORETICAL_MAX_BITS" in cpu or "math.log2(5.0)" in cpu
++    assert "u_prev_init" in gpu
++    assert "u_prev_init" in (SRC/"research/zhang_xue/src/zhang_xue/gpu/mission_v79.py").read_text()
++
++def test_v160_frozen_yaml_and_canonical_unchanged():
++    from hashlib import sha256
++    assert sha256(YAML.read_bytes()).hexdigest()=="8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530"
++    assert sha256((SRC/"uav_network/algorithms/baselines/canonical_continuous.py").read_bytes()).hexdigest()=="b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135"
++
++def test_v160_cpu_deng_reset_expected_mass():
++    from zhang_xue.configuration.loader import load_scenario
++    from zhang_xue.environment.core import ZhangXue7NodePacketEnv
++    from dataclasses import replace
++    cfg=replace(load_scenario(YAML),exploration_reward_mode="deng_entropy")
++    env=ZhangXue7NodePacketEnv(cfg);env.reset(seed=44)
++    expected=math.log(3)/math.log(5)
++    assert abs(float(env.team_u_prev[0])-expected)<1e-10
++
++def test_v160_legal_cells_exactly_392():
++    from zhang_xue.configuration.loader import load_scenario
++    from zhang_xue.environment.core import ZhangXue7NodePacketEnv
++    cfg=load_scenario(YAML);env=ZhangXue7NodePacketEnv(cfg)
++    legal=[j for j in range(400) if all((((j%20+.5)*50-bx)**2+((j//20+.5)*50-by)**2)>r*r for bx,by,r,h in env.buildings)]
++    assert len(legal)==392

@@ -1,0 +1,16 @@
+{
+  "status": "PASS",
+  "cold_dir": "/home/aduy/Documents/NCKH/UAV_V160_COLD_EXTRACT_20261129",
+  "archive_tested_before_final_evidence_inclusion_sha256": "90a42eb57b7165d83dd30005c2113d14ad9fae59ec0120d08cfc6b127d0a4724",
+  "no_git_directory": true,
+  "missing_sibling_reports_required": false,
+  "source_git_tracked_file_count": 664,
+  "frozen_scenario_and_canonical_sha256_match": true,
+  "source_manifest_root_662_and_research_144": "PASS",
+  "project_policy_664_files_zero_violations": "PASS",
+  "full_pytest_cold_extract_914_passed_34_skipped_203_subtests": "PASS",
+  "full_pytest_cold_exit_code": 0,
+  "full_pytest_cold_log_sha256": "d96b2dbf01e499ca1dc0a60c3774d50b6d7bbf888927c2bb433c7707d1edbd10",
+  "archive_crc_and_all_member_sha256_before_final_log_inclusion": "PASS",
+  "note": "The final ZIP will include the cold-extract logs and verification JSON; its ZIP hash therefore differs, but its 664 source member hashes are identical."
+}
