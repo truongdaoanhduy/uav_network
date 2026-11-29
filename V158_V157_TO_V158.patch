@@ -1,0 +1,1629 @@
+diff --git a/SOURCE_SHA256_MANIFEST.json b/SOURCE_SHA256_MANIFEST.json
+index 88c5e4c..afe861b 100644
+--- a/SOURCE_SHA256_MANIFEST.json
++++ b/SOURCE_SHA256_MANIFEST.json
+@@ -194,7 +194,10 @@
+   "docs/superpowers/plans/2026-11-26-e4096-b8192-diagnostics.md": "c2c15ebfe68b630c03e7b5cefbd57c3de6b85868bcf19d0c6929a7dc7754d5e2",
+   "docs/superpowers/plans/2026-11-26-v72-verifiable-audit.md": "7b437ede43d0f20c5c2ff376a3d73e3c43be1c2291f7673a754f2953ad85c4eb",
+   "docs/superpowers/plans/2026-11-28-v121-scenario-validation.md": "6841ccd5a90ffcad62a47097bfa2590573a6fa905f3413e3578e8f17a9824bf3",
++  "legacy_evidence/v127/V127_ACTION_PILOT_CRN_RESULTS.json": "fca37cfee008a6b7238c78935ca3ca44f39eff0d47346f395cca99c00c3df41e",
++  "legacy_evidence/v127/V127_CONSOLIDATED_CONFLICTS_C01_C102.json": "28ee6cf4c7aab90576d6694c07fbefb57c7527ad124b84f6f2d63db924d9d8b4",
+   "pyproject.toml": "783ad662fd5d6b7195394b0e820b37ffe70aa23315f685f371c33509fb371f9e",
++  "reports/V136_FROZEN_SOURCE_LINEAGE_SHA256.json": "7db452c9fdc0c591e92d029d50978b5f4b13c515bc74734d52145ec969c8de46",
+   "requirements-plots.txt": "5263578935c19f76ca28baa93e8dda6a3a6f7d562e1d951ff2452ceffb66f765",
+   "requirements.txt": "2483623f18e28265f2b55de3e01970c696bc50b1d2e49a69e690e55a26484cd4",
+   "research/zhang_xue/README.md": "de44206e40b95ba584c11bc5b24b5da4eeca6314f43cb0c4c8846a1d003119d3",
+@@ -391,7 +394,7 @@
+   "scripts/gpu/v141_cpu_only_replay.py": "c94ba0f9dd0b352082cc658298baa03c0ac653c17d35e5eb082aea5e22070e95",
+   "scripts/gpu/v151_launch.py": "39a7308e39d6683c92697ed7fac6f9fff14bd408d25b71501466965a90c0b8cb",
+   "scripts/gpu/v151_plot.py": "aab2280b7b40a313b38709784cb59c1120b954d9d0407c6fc61e1f879b6fdf4b",
+-  "scripts/gpu/v151_tracking.py": "2c6ed6fc6331ef0f82b9b406633555c341e9d74b10208be4113b89364245b6a2",
++  "scripts/gpu/v151_tracking.py": "2c3453679c0d63adc51a18052c4dca92972b11547d7db2f4018eeb69c3817e0b",
+   "scripts/gpu/v155_cli/__init__.py": "e7e5da6cce0eb7b59d7e7bce4e40104d82e3919a98487206a155a08e772aea9d",
+   "scripts/gpu/v155_cli/v140.py": "219f4ac6198051828932fa5ce28ae3eae423cb3b85ba1ca1aa8583021843c1ab",
+   "scripts/gpu/v155_cli/v141.py": "b71a24d9afe5f39259c1a9daeccda161f49b2ea333b7ce43e8683168f8cc881d",
+@@ -400,7 +403,8 @@
+   "scripts/gpu/v155_cli/v149.py": "f92d4f0b8524ed13c45a578a6b68420896560f67990fecd35f824737965630fc",
+   "scripts/gpu/v155_cli/v151.py": "d0966270c1958f06da0f7f3c758bea846c93cbf94d56f29aabe3588e718a6049",
+   "scripts/gpu/v156_step_contract.py": "2ebfd087176f5617afecd7ec0f9dcff89c4313e7a817361ff9f17375e27eef5d",
+-  "scripts/gpu/v157_launch.py": "e411f78edd9e109cf8f71ccef46e8b5189d5d789728fc2ea0a649895fade233d",
++  "scripts/gpu/v157_launch.py": "b138c12b5f0e9a4b2fdcefc404e5a4f81581d71a019b3f103984b73afcf95f78",
++  "scripts/gpu/v158_scenario_cpu_e2e.py": "e237a2d20f276a59ff91b9619c6fa8a1dea5ad0befc1d63888e992515a1bfc15",
+   "scripts/gpu/v79_selective_reset_safety_gate.py": "1faa9326aa3920c4e44afa22b345a07db2b1853d27fb798dfe4c0920c06bc7c4",
+   "scripts/gpu/v89_environment_gate.py": "46b4b43d41304e5aaea0ebd1d744672bf072158c2448e2b63fb8111fb1e5a008",
+   "scripts/gpu/v91_belief_reliability_audit.py": "881659e73e3bf46cc8e95a02978096603efb8d01ad81aaeead3a70c74e4932c9",
+@@ -420,7 +424,7 @@
+   "scripts/gpu/v97_warp_scale_smoke.py": "79faa53061fd95900ded1173ef8051c5a2b191504002336c18c6d79bfd1f4f2b",
+   "scripts/gpu/v98_scenario_ablation_suite.py": "e02f4d22517d2d6f4670e86fe55e921bc2a3113c0669e3f470ebe2c0379c5da0",
+   "scripts/gpu/v98_simpy_vs_warp_mac_parity.py": "6ac2b26d448bf403dbe526ae8f121937c1dfd86da8cde9a7a7d722017d59e541",
+-  "scripts/gpu/v98_warp_4096x900_endurance_gate.py": "b0a77e477449008be3b470a3bf9c8251f69f9757d528f148692dd5b2cef34123",
++  "scripts/gpu/v98_warp_4096x900_endurance_gate.py": "63e2fcc03851d7481d5253fc5f1f44c6c1e6d822ea9b174dd97b48a251666aab",
+   "scripts/gpu/v99_endurance_sticky_cuda_gate.py": "fdf011b777321de75c5f5341ff464946c5be129326040e5e713d51c003496757",
+   "scripts/gpu/warp_packet_cuda_gate.py": "ae0820212a354c150c4b3d594f0b0a83bc48980443ea09c91e391f7e21f2e4ee",
+   "scripts/gpu/warp_phy_cuda_gate.py": "699c28f8ccdd32b4e6a6e40eb5116c58dce869de16c3b8753527483b1f21cab9",
+@@ -505,7 +509,7 @@
+   "tests/test_v124_ds_revisit_and_crn.py": "48c11d657a061ad95495cc32b95dc2033e6aea496a7a20074fca647979ea4780",
+   "tests/test_v124_freeze_readiness_gate.py": "e649eab3d2b5bfcf5ec78faac58c3e7fba022470bb4de88c7df3bd42b1711f26",
+   "tests/test_v127_bugfixes_and_consolidation.py": "9049c2a5c2f61250a255f5b98e0de1504b0d5cfadc9e307068a44676e04ae079",
+-  "tests/test_v128_scenario_evidence_contracts.py": "87c1316e0b9c80740f1b222109e2dac6ffdbba90224db926e381d5e2e4d71279",
++  "tests/test_v128_scenario_evidence_contracts.py": "d867a538a7e128cab1908bda9d8821cfd4529c762adf50309d2408c3e01ad935",
+   "tests/test_v129_c103_c39_scenario_only_two_actions.py": "e76b09d8da94aadfc0c24e6c9e812a21ca58123a1af4ea323f1197afd295f400",
+   "tests/test_v130_final_scenario_hardening.py": "271cc1715ea67367b646391a9b79b7e45b4e9e31fbaa35ced3a6957ee5577d5d",
+   "tests/test_v131_c111_active_delivery_contract.py": "cec4adebdcebedad1bf0ba7f9608665602bca8e4fcaa9382c39b4e0744959353",
+@@ -517,7 +521,7 @@
+   "tests/test_v135_p3_silent_semantics.py": "6792c2d9a3df2aad825419dc6feec1156178c574eeaf53cad9f7193072c6da19",
+   "tests/test_v135_upstream_phy_provenance.py": "fcfe191be5eae78ed5f3ee0499c8ea15f0ffcc3ef923fc41af3a94e6fe72282c",
+   "tests/test_v136_release_hardening.py": "e220587a7d181f68ae0860b7b4a54d7a748257460ad2c4a1d9fecef6ae9b77a0",
+-  "tests/test_v137_benchmarl_curve_protocol.py": "523bbf6fbcf386964e193006bac321b02c681c4bfad2556823ce6e99efa2b827",
++  "tests/test_v137_benchmarl_curve_protocol.py": "00d10a05341f8a12c2f85ee811e1ffde2906c8d05ab018d0c58d6163b8027d41",
+   "tests/test_v138_full_reward_forensics.py": "c94e4900f1d0f412a1b1baae44b79c56479d0fc5fccb214bb3226f0212b18b2e",
+   "tests/test_v138_live_metrics_bridge.py": "6dab1e9e964f3ee9aaef18b0bdf1f49354b4ea2f036692ae9466beaf54fea110",
+   "tests/test_v149_ds_reference.py": "65099a2b09ff1580cded76c0e0e382500033db6000560da368a41e5db3eb8784",
+@@ -527,6 +531,7 @@
+   "tests/test_v154_scenario_lock_preflight.py": "0b5f1bec09576bf19534d3f995a07807a9a0d73acc8facfb0468c3e5d766fbf8",
+   "tests/test_v156_step_contract.py": "5708106edd43826f8918bf71633a1815b454cceeec238585aaf6855afbfc9340",
+   "tests/test_v157_step_episode_contract.py": "d23e2bf27c3b56aa46dfad91dd7ec4741293aef311c173c8925f372b4f1871a6",
++  "tests/test_v158_scenario_e2e_hardening.py": "a514d832b3e2863dffe705d047472ffc98debaa19bf362b064768aaa5b9e444d",
+   "tests/test_v60_algorithm_smoke.py": "b0e77fa79a51007d4a9dc354285942317a2fcc54d5c884c1d3c0b17092e7a164",
+   "tests/test_v60_scenario_boundary.py": "a314f4dd7eacf5e23ed776f2d84a67c8689d35c72f5bdd2bad8b61c5c801724d",
+   "tests/test_v63_folder_architecture.py": "6c21c3764099630c99f259bf227f166213b6bb49272e8a6bf40628ff0c612a84",
+diff --git a/legacy_evidence/v127/V127_ACTION_PILOT_CRN_RESULTS.json b/legacy_evidence/v127/V127_ACTION_PILOT_CRN_RESULTS.json
+new file mode 100644
+index 0000000..8a4342e
+--- /dev/null
++++ b/legacy_evidence/v127/V127_ACTION_PILOT_CRN_RESULTS.json
+@@ -0,0 +1,58 @@
++{
++  "experiment": "V127_CRN_ACTION_PILOT_FIXED_Z50M",
++  "seeds": [
++    44,
++    45,
++    46
++  ],
++  "steps": 300,
++  "exp1_optical_zoom_fixed_z50m": {
++    "nadir_50m_fixed": {
++      "tp": 11.667,
++      "fp_ever": 0.667,
++      "cov_pct": 79.25,
++      "narrow_pct": 0.0
++    },
++    "wide_75m_fixed": {
++      "tp": 13.0,
++      "fp_ever": 1.333,
++      "cov_pct": 96.75,
++      "narrow_pct": 0.0
++    },
++    "narrow_35m_fixed": {
++      "tp": 10.667,
++      "fp_ever": 0.0,
++      "cov_pct": 76.25,
++      "narrow_pct": 0.0
++    },
++    "adaptive_zoom_75_35": {
++      "tp": 12.333,
++      "fp_ever": 1.667,
++      "cov_pct": 96.0,
++      "narrow_pct": 13.907
++    }
++  },
++  "exp2_speed_coupled_sensing_0_extra_dim": {
++    "always_fast_15mps": {
++      "tp": 11.667,
++      "fp_ever": 0.667,
++      "cov_pct": 79.25,
++      "batt_pct": 74.12,
++      "slow_pct": 0.0
++    },
++    "always_slow_5mps": {
++      "tp": 4.333,
++      "fp_ever": 0.0,
++      "cov_pct": 34.5,
++      "batt_pct": 72.81,
++      "slow_pct": 0.0
++    },
++    "adaptive_dwell_speed": {
++      "tp": 11.333,
++      "fp_ever": 0.0,
++      "cov_pct": 78.667,
++      "batt_pct": 74.087,
++      "slow_pct": 4.76
++    }
++  }
++}
+\ No newline at end of file
+diff --git a/legacy_evidence/v127/V127_CONSOLIDATED_CONFLICTS_C01_C102.json b/legacy_evidence/v127/V127_CONSOLIDATED_CONFLICTS_C01_C102.json
+new file mode 100644
+index 0000000..77abe83
+--- /dev/null
++++ b/legacy_evidence/v127/V127_CONSOLIDATED_CONFLICTS_C01_C102.json
+@@ -0,0 +1,929 @@
++{
++  "total": 102,
++  "bucket_counts": {
++    "CLOSED_VERIFIED_IN_CODE": 38,
++    "SCIENTIFIC_GATE_G01_G08": 30,
++    "RETIRED_OR_LOCKED_SCOPE": 31,
++    "DOCUMENTED_ABI_OR_RUNNER_CONTRACT": 3
++  },
++  "conflicts": [
++    {
++      "id": "C01",
++      "category": "STALE_TEST",
++      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "",
++      "root_cause": "V72 expects legacy 65m spawn; V105 S10 changed active 6-UAV spacing to 120m",
++      "v127_resolution": "test_v72... on Vast (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C02",
++      "category": "CONFIG_CONFLICT",
++      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "",
++      "root_cause": "V95 test enables shared_coverage_reward=true without disabling first_visit; active validation rejects this intentionally",
++      "v127_resolution": "test_v95... on Vast (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C03",
++      "category": "BUG",
++      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "",
++      "root_cause": "PEER OFF and data_mule ON changes ACK actor feature denominator by factor num_uavs=6 although no data-mule packets can be forwarded",
++      "v127_resolution": "test_v109_peer_mule_noop 2 GREEN + full suite (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C04",
++      "category": "MODEL_LIMITATION",
++      "v126_status": "PARTIAL_CUTOFF_NOT_CALIBRATED",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G01_DS_TEMPORAL_DEPENDENCE",
++      "root_cause": "Dempster repeated evidence fusion assumes independent samples; correlated sensing can over-confirm",
++      "v127_resolution": "Empirical rho and false-confirm sensitivity. (Gates: G01_DS_TEMPORAL_DEPENDENCE)"
++    },
++    {
++      "id": "C05",
++      "category": "RESEARCH_CHOICE",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G01_DS_TEMPORAL_DEPENDENCE",
++      "root_cause": "confirm_th=.90 retained; .99 improves independent first passage but not sufficient with correlation",
++      "v127_resolution": "GCS-delivered false alarms and missed targets under 900-step routes (Gates: G01_DS_TEMPORAL_DEPENDENCE)"
++    },
++    {
++      "id": "C06",
++      "category": "RESOLVED_BUG",
++      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "",
++      "root_cause": "DS ignorance reward allowed repeat-hover exploitation, first_visit fixes novelty",
++      "v127_resolution": "extended trajectory/reward accounting (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C07",
++      "category": "UNSUPPORTED_CLAIM",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G04_MAC_UPSTREAM",
++      "root_cause": "GPU MAC is a DCF surrogate, NOT identical SimPy UavNetSim",
++      "v127_resolution": "trace parity matched packet ID, retry, ACK, collision, TTL (Gates: G04_MAC_UPSTREAM)"
++    },
++    {
++      "id": "C08",
++      "category": "MODEL_LIMITATION",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G06_NON_ORACLE_MISSIONS",
++      "root_cause": "geometric reachability is not battery-constrained dynamic mission delivery",
++      "v127_resolution": "seeded path reachability by battery and RF stress (Gates: G06_NON_ORACLE_MISSIONS)"
++    },
++    {
++      "id": "C09",
++      "category": "INSUFFICIENT_EVIDENCE",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G06_NON_ORACLE_MISSIONS",
++      "root_cause": "S20 2x2 120-step means identical: no measured benefit of PEER ON despite flags",
++      "v127_resolution": "5+ seeds and measurable treatment effect (Gates: G06_NON_ORACLE_MISSIONS)"
++    },
++    {
++      "id": "C10",
++      "category": "RESEARCH_CHOICE",
++      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
++      "root_cause": "TX power=0.1W fixed and disable learned TX; justified by action utility policy",
++      "v127_resolution": "RF sweep and PDR/energy Pareto before optional action (Gates: G08_TRAINING_POLICY_CONTRACT)"
++    },
++    {
++      "id": "C11",
++      "category": "PHASE2_BLOCKER",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
++      "root_cause": "compact_3 discrete transmission mode exists alongside continuous XY; canonical MATD3/MASAC are not directly hybrid",
++      "v127_resolution": "phase 2 adapter interface spec, no algorithm edits yet (Gates: G08_TRAINING_POLICY_CONTRACT)"
++    },
++    {
++      "id": "C12",
++      "category": "MODEL_LIMITATION",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G03_RF_PROPAGATION",
++      "root_cause": "steady-level Zeng-like power plus optional acceleration; not identical to aircraft measurement",
++      "v127_resolution": "in-flight 900-step GPU energy accounting and battery depletion (Gates: G03_RF_PROPAGATION)"
++    },
++    {
++      "id": "C13",
++      "category": "MODEL_LIMITATION",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G03_RF_PROPAGATION",
++      "root_cause": "12dB/building RF attenuation is synthetic scenario coefficient, not empirical material measurement",
++      "v127_resolution": "PHY/collision/PDR sensitivity ablation (Gates: G03_RF_PROPAGATION)"
++    },
++    {
++      "id": "C14",
++      "category": "OPEN_GAP",
++      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
++      "root_cause": "4096x900 sticky-reset tests monitor sampled states, not exhaustive policy trajectories",
++      "v127_resolution": "action-policy stress; mission energy, radio and safety realism (Gates: G05_CPU_CUDA_WHOLE_WORLD)"
++    },
++    {
++      "id": "C15",
++      "category": "SCIENTIFIC_VALIDITY",
++      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "",
++      "root_cause": "actor semantic pooling is non-simplex (target max, empty min, unknown mean), not posterior BBA",
++      "v127_resolution": "CPU/Warp numeric feature parity under seeded observations (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C16",
++      "category": "OPEN_GAP",
++      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "",
++      "root_cause": "active Warp DS-only; CPU supports legacy Bayesian ablation branch in code but YAML does not invoke it",
++      "v127_resolution": "runtime assertion logged per source and hashes (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C17",
++      "category": "DOCUMENTATION_BUG",
++      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "",
++      "root_cause": "V108 GPU example names missing tests/test_v102_cuda_reset_sanitizer.py",
++      "v127_resolution": "corrected sanitizer result (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C18",
++      "category": "OPEN_GAP",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G04_MAC_UPSTREAM,G06_NON_ORACLE_MISSIONS",
++      "root_cause": "freeze requires pinned upstream packet trace comparison, 5 seeded ablations, cumulative endurance; V108 checklist claims only GPU gates needed",
++      "v127_resolution": "formal freeze evaluator with trace artifacts (Gates: G04_MAC_UPSTREAM, G06_NON_ORACLE_MISSIONS)"
++    },
++    {
++      "id": "C19",
++      "category": "INTERFACE_MISMATCH",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD,G08_TRAINING_POLICY_CONTRACT",
++      "root_cause": "Legacy adapter RAW_DIM=514/DISC_DIM=7 versus active 549/3; canonical learner assumes alive obs[9] and mask obs tail[-3:], but active raw549 has alive obs[5], GCS distance obs[9], HELLO telemetry tail",
++      "v127_resolution": "Patched in V127 (dynamic obs_dim from mask.shape[-1])"
++    },
++    {
++      "id": "C20",
++      "category": "EXPERIMENT_CONFOUND",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "DOCUMENTED_ABI_OR_RUNNER_CONTRACT",
++      "associated_gates": "G03_RF_PROPAGATION",
++      "root_cause": "The two named benchmark YAMLs change PEER, MULE and noise simultaneously (4.389577e-13 vs 4e-11 W). A difference between the two cannot be attributed causally to only PEER/MULE or only RF noise.",
++      "v127_resolution": "paired-seed isolated network factorial (Gates: G03_RF_PROPAGATION)"
++    },
++    {
++      "id": "C21",
++      "category": "INACTIVE_REWARD_KNOBS",
++      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
++      "root_cause": "w_p2p=0 and lambda_b=0 make direct peer-information reward and airtime penalty zero in both active configs. Logging/protocol/flight-energy are still meaningful; do not claim these direct reward incentives are in force.",
++      "v127_resolution": "check direct reward sum and indirect GCS/energy effects (Gates: G08_TRAINING_POLICY_CONTRACT)"
++    },
++    {
++      "id": "C22",
++      "category": "DISABLED_AOI_DS_COUPLING",
++      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "G01_DS_TEMPORAL_DEPENDENCE",
++      "root_cause": "ds_aoi_eta=0 and raw_u16_count preserve evidence with no DS freshness discount. AoI telemetry and first-confirm latency reward remain; cannot claim to implement Xue 2026 full AoI-weighted DS.",
++      "v127_resolution": "AoI mediation ablation and comm-delay benefit (Gates: G01_DS_TEMPORAL_DEPENDENCE)"
++    },
++    {
++      "id": "C23",
++      "category": "PARAMETER_CALIBRATION_GAP",
++      "v126_status": "UNRESOLVED_SENSOR_CALIBRATION",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G01_DS_TEMPORAL_DEPENDENCE,G02_SENSOR_QUALITY",
++      "root_cause": "Pd=.85 Pf=.03 define observation frequencies; fixed DS masses mf=me=.8 represent evidence strength but are not derived/estimated from these sensor characteristics. Not logically impossible; calibration absent.",
++      "v127_resolution": "Provenance and sensor reliability stress distributions. (Gates: G01_DS_TEMPORAL_DEPENDENCE, G02_SENSOR_QUALITY)"
++    },
++    {
++      "id": "C24",
++      "category": "CONTROL_PLANE_SEMANTICS",
++      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "G04_MAC_UPSTREAM",
++      "root_cause": "Comm action 0 SILENT means no new app DATA packet requested by actor; periodic HELLO/routing/MAC control packets can still transmit. Calling it radio-off/spectrum-off would be misleading.",
++      "v127_resolution": "control-plane traffic with all comm actions=0 (Gates: G04_MAC_UPSTREAM)"
++    },
++    {
++      "id": "C25",
++      "category": "FIRST_VISIT_VS_CONFIRMATION",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G06_NON_ORACLE_MISSIONS,G07_SUCCESS_SEMANTICS",
++      "root_cause": "First-visit exploration reward incentivizes new cells while DS threshold .9 with mf=.8 needs >=2 positive observations absent counterevidence; repeated visits may be needed. Potential tradeoff, not established defect.",
++      "v127_resolution": "coverage-versus-verification reward ablation (Gates: G06_NON_ORACLE_MISSIONS, G07_SUCCESS_SEMANTICS)"
++    },
++    {
++      "id": "C26",
++      "category": "COMM_AS_ACTION_CLAIM",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
++      "root_cause": "Scenario exposes compact_3 comm action, but canonical pure-continuous learner may use heuristic comm rule rather than learning it. Thus cannot claim RL learns communication choice, MAC or routing when fixed local controller is used.",
++      "v127_resolution": "end-to-end actor-controller semantics with mask and unit tests (Gates: G08_TRAINING_POLICY_CONTRACT)"
++    },
++    {
++      "id": "C27",
++      "category": "MODEL_SCOPE_GCS_TRUTH",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G06_NON_ORACLE_MISSIONS,G07_SUCCESS_SEMANTICS",
++      "root_cause": "Ground truth is used by simulator to score TP/FP and determine episode success, appropriate for RL reward. Must prove truth not leaked to observation, policy route choice or critic.",
++      "v127_resolution": "nonoracle contract audit all paths (Gates: G06_NON_ORACLE_MISSIONS, G07_SUCCESS_SEMANTICS)"
++    },
++    {
++      "id": "C28",
++      "category": "RF_TIME_DISCRETIZATION",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G03_RF_PROPAGATION,G04_MAC_UPSTREAM",
++      "root_cause": "Active network_substeps defaults to 1: network runs first using current geometry, then motion/sensing. One-second mobility may change links within step; not necessarily bug, but is a fidelity approximation.",
++      "v127_resolution": "channel-update discretization sensitivity (Gates: G03_RF_PROPAGATION, G04_MAC_UPSTREAM)"
++    },
++    {
++      "id": "C29",
++      "category": "STATIC_SCENE_GENERALIZATION",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G02_SENSOR_QUALITY,G06_NON_ORACLE_MISSIONS",
++      "root_cause": "Fixed 50m flight altitude, 15 static targets, 1km square, 5 buildings & two blackout zones, 900s are scenario choices, not proof of general SAR performance.",
++      "v127_resolution": "geometry and instance sensitivity (Gates: G02_SENSOR_QUALITY, G06_NON_ORACLE_MISSIONS)"
++    },
++    {
++      "id": "C30",
++      "category": "REWARD_MISSING_NETWORK_COST",
++      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "G03_RF_PROPAGATION,G08_TRAINING_POLICY_CONTRACT",
++      "root_cause": "lambda_b=0 removes direct airtime penalty; TX battery energy still deducted. If the claim is direct latency-airtime-rate tradeoff in RL reward, the corresponding objective is not active.",
++      "v127_resolution": "radio energy use vs GCS utility Pareto (Gates: G03_RF_PROPAGATION, G08_TRAINING_POLICY_CONTRACT)"
++    },
++    {
++      "id": "C31",
++      "category": "RELEASE_GOVERNANCE",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
++      "root_cause": "587 pytest PASS and CUDA endurance gentle_patrol PASS do not certify scenario truth/physical correctness or RL interface. A reported freeze would be unsupported.",
++      "v127_resolution": "independent decision of freeze evidence (Gates: G05_CPU_CUDA_WHOLE_WORLD)"
++    },
++    {
++      "id": "C32",
++      "category": "SOURCE_PROVENANCE",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G03_RF_PROPAGATION",
++      "root_cause": "Paper reports RF noise 4e-11 W; pinned config.py computes -174+10log10(22MHz)+7 dBm=4.389577e-13 W",
++      "v127_resolution": "full RF noise sweep (Gates: G03_RF_PROPAGATION)"
++    },
++    {
++      "id": "C33",
++      "category": "PACKET_AIRTIME_PARITY",
++      "v126_status": "UNRESOLVED_UPSTREAM_EQUIVALENCE",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G04_MAC_UPSTREAM",
++      "root_cause": "Warp evidence compact frame 280+32*entries us (~312us for one entry) vs UavNetSim paper 1024 byte payload (~4328us at 2Mbps); not same offered bytes",
++      "v127_resolution": "Build same traffic packet-level SimPy comparison; no false equivalence. (Gates: G04_MAC_UPSTREAM)"
++    },
++    {
++      "id": "C34",
++      "category": "NEGATIVE_EFFECT",
++      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "G06_NON_ORACLE_MISSIONS",
++      "root_cause": "Enabling PEER under RF-stress increases peer traffic/retry/drop and reduces mean GCS delivery 56.667% to 24.0%",
++      "v127_resolution": "positive partition relay workload with matched routes/bytes; distinct seeds (Gates: G06_NON_ORACLE_MISSIONS)"
++    },
++    {
++      "id": "C35",
++      "category": "DS_THRESHOLD_TRADEOFF",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G01_DS_TEMPORAL_DEPENDENCE,G02_SENSOR_QUALITY,G06_NON_ORACLE_MISSIONS",
++      "root_cause": "TH0.99 changes required p-n from 2 to 3; GCS false-ever 0.30->0 but delivery 98.0->95.333 in 20 worlds",
++      "v127_resolution": "correlated sensor mission test, multi-seed and 0.90/0.99 pre-registration (Gates: G01_DS_TEMPORAL_DEPENDENCE, G02_SENSOR_QUALITY, G06_NON_ORACLE_MISSIONS)"
++    },
++    {
++      "id": "C36",
++      "category": "ADVERSARIAL_STRESS_SCOPE",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
++      "root_cause": "Earlier gentle_patrol is insufficient; V112 adds 4096x900 random motion/boundary/churn with sticky all-step safety and overflow",
++      "v127_resolution": "read outcomes of 4 x 4096x900 CUDA tests (Gates: G05_CPU_CUDA_WHOLE_WORLD)"
++    },
++    {
++      "id": "C37",
++      "category": "PHYSICAL_STATE_COMMIT_BUG",
++      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "",
++      "root_cause": "CPU step originally computed swept-trajectory safety_violation but committed v_safe position/energy anyway on terminal invalid motion; a first fix broke legacy nonterminal partial sensing mode.",
++      "v127_resolution": "Post-change full CUDA rollout and safety test action/initial-state sweep; inspect legacy nonterminal unsafe-commit if used outside canonical. (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C38",
++      "category": "ACTION_ABI_MISMATCH",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "DOCUMENTED_ABI_OR_RUNNER_CONTRACT",
++      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD,G08_TRAINING_POLICY_CONTRACT",
++      "root_cause": "CPU step treats act_vel_cmd as m/s while GPU vectorized interface uses normalized XY controls; raw numbers are non-equivalent without adapter.",
++      "v127_resolution": "CPU vs Warp paired one-step movement on same initial state, same real speed commands, no safety interventions (Gates: G05_CPU_CUDA_WHOLE_WORLD, G08_TRAINING_POLICY_CONTRACT)"
++    },
++    {
++      "id": "C39",
++      "category": "SUCCESS_SEMANTICS",
++      "v126_status": "UNRESOLVED_SUCCESS_CONTRACT",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G07_SUCCESS_SEMANTICS",
++      "root_cause": "GCS success/reward use ever-true gcs_tp_latch even if current gcs_tp_active later clears on contradictory evidence.",
++      "v127_resolution": "Formal define and assert terminal condition under contradictory evidence. (Gates: G07_SUCCESS_SEMANTICS)"
++    },
++    {
++      "id": "C40",
++      "category": "BLACKOUT_RECOVERY_SEMANTICS",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G04_MAC_UPSTREAM,G07_SUCCESS_SEMANTICS",
++      "root_cause": "Xue paper describes buffer flush at exit; current V113 sends app DATA only if action/route/TTL permit; exit alone is insufficient.",
++      "v127_resolution": "Boundary exit scenario with forced no-route, then restored route: exactly-once GCS ledger/ack and bounded latency (Gates: G04_MAC_UPSTREAM, G07_SUCCESS_SEMANTICS)"
++    },
++    {
++      "id": "C41",
++      "category": "ZHANG_REPRODUCTION_SCOPE",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G01_DS_TEMPORAL_DEPENDENCE,G02_SENSOR_QUALITY",
++      "root_cause": "Zhang 2024 assumes fully connected fusion across UAV and MAX counters; active V113 disables application PEER and fuses SUM at GCS.",
++      "v127_resolution": "Matched base-graph experiment, same sensor seeds, MAX vs SUM and PEER ON/OFF, report overhead and correlations (Gates: G01_DS_TEMPORAL_DEPENDENCE, G02_SENSOR_QUALITY)"
++    },
++    {
++      "id": "C42",
++      "category": "RUNNER_DEFAULT_RISK",
++      "v126_status": "IN_SCOPE_EXCLUDED_RUNNER",
++      "v127_bucket": "DOCUMENTED_ABI_OR_RUNNER_CONTRACT",
++      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
++      "root_cause": "GPU training runner defaults to legacy v77 scenario and baseline-mode hybrid, not frozen V103 DS-only with canonical_continuous.",
++      "v127_resolution": "Canonical wrapper must pin current DS-only configs when phase2 begins. (Gates: G08_TRAINING_POLICY_CONTRACT)"
++    },
++    {
++      "id": "C43",
++      "category": "PRIORITY_NONORACLE_RISK",
++      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
++      "root_cause": "Proposed DS-value-aware priority scheduling must not use GCS private receiver ledger or true_targets; only local ACK/timestamp/route info is available.",
++      "v127_resolution": "No-oracle taint test for learned priority selector, ack-inference, loss/duplicate recovery (Gates: G08_TRAINING_POLICY_CONTRACT)"
++    },
++    {
++      "id": "C44",
++      "category": "ACTION_UTILITY_DEGENERACY",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
++      "root_cause": "A learned send/no-send bit can be trivial if SEND whenever legal dominates HOLD because there is no explicit airtime reward penalty; MAC contention and battery still create implicit costs.",
++      "v127_resolution": "Paired shadow action trials / regret against always-send, include AoI/bytes/delivery/false-confirm CI (Gates: G08_TRAINING_POLICY_CONTRACT)"
++    },
++    {
++      "id": "C45",
++      "category": "PROPOSED_ACTION_ABSENT",
++      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
++      "root_cause": "Proposed HOLD/NEW/PRIORITY action is NOT in compact_3; action index 2 is PEER_SEND not PRIORITY.",
++      "v127_resolution": "Typed action schema, mask+dispatch branch tests, queue priority tests; no claim of implementation before pass (Gates: G08_TRAINING_POLICY_CONTRACT)"
++    },
++    {
++      "id": "C46",
++      "category": "HYBRID_ALGORITHM_PROVENANCE",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
++      "root_cause": "Categorical communication scheduling with continuous XY changes the action distribution and policy gradient/objective relative to canonical continuous TD3/SAC.",
++      "v127_resolution": "Independent mathematical audit of hybrid policy, entropy and Q action encodings, separate source and experiment labels (Gates: G08_TRAINING_POLICY_CONTRACT)"
++    },
++    {
++      "id": "C47",
++      "category": "ZHANG_MOTION_DYNAMICS_DIFFERENCE",
++      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "",
++      "root_cause": "Zhang continuous action is control force/acceleration integrated into velocity; active V113 action is desired XY velocity projected by kinematic safety shield.",
++      "v127_resolution": "Equation/units comparison, physical track parity with common acceleration commands if reproduction required (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C48",
++      "category": "LAUNCHER_MISSING_V83_ACK",
++      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
++      "root_cause": "New canonical wrapper did not expose/forward downstream mandatory --allow-experimental-physics flag, so launch stops before Warp initialization.",
++      "v127_resolution": "GPU 1-env/64-env launch with explicit opt-in; verify no changes to physics (Gates: G08_TRAINING_POLICY_CONTRACT)"
++    },
++    {
++      "id": "C49",
++      "category": "EVENT_DRIVEN_REPEATED_DATA",
++      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "G01_DS_TEMPORAL_DEPENDENCE,G07_SUCCESS_SEMANTICS",
++      "root_cause": "Local sensor re-observations renew dirty timestamp every step; event-driven sends once per step when route exists even for static targets, creating repetitive DATA without improvement in short stationary mission.",
++      "v127_resolution": "Paired 5+ seeds 900 steps; same XY, RF stress, GCS TP latency, PDR, AoI, airtime and energy (Gates: G01_DS_TEMPORAL_DEPENDENCE, G07_SUCCESS_SEMANTICS)"
++    },
++    {
++      "id": "C50",
++      "category": "PACKET_CAP_MISREAD",
++      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "",
++      "root_cause": "The number 62 limits entries per transmitted packet, not dirty-cell cardinality. Saying priority cannot matter because one packet holds everything is a false universal inference.",
++      "v127_resolution": "Dirty entries histogram under 2 blackouts+RF; compare GCS first confirmation and freshness (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C51",
++      "category": "WRAPPER_SCENARIO_SCOPE",
++      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
++      "root_cause": "The V115 wrapper accepted DS-only but arbitrary scenario e.g. RF stress + PEER enabled and could silently claim canonical base. Direct invocation of legacy runner still defaults V77/hybrid.",
++      "v127_resolution": "GPU dry-run and real launch via wrapper; grep provenance recorded in result.json (Gates: G08_TRAINING_POLICY_CONTRACT)"
++    },
++    {
++      "id": "C52",
++      "category": "STALE_ACTIVE_CURRENT_TASK_BAYES",
++      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "",
++      "root_cause": "In V115 current-task still called v91 Bayesian scenario active even though v103 DS YAML is active. Future maintenance/agents could run Bayes by mistake.",
++      "v127_resolution": "Run test_v116_current_task_ds_contract.py with manifest validation (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C53",
++      "category": "V116_GPU_ENV_NOT_READY",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
++      "root_cause": "Accessible Vast NVIDIA RTX3060 12GiB and V113 core sources match V116 hashes; available Python environment does not import torch/warp, so cannot claim fresh V116 CUDA gate.",
++      "v127_resolution": "Post-V113 4096x900 four stress modes, safety faults, packet counters, time, VRAM (Gates: G05_CPU_CUDA_WHOLE_WORLD)"
++    },
++    {
++      "id": "C54",
++      "category": "ALTITUDE_ACTION_NOT_IMPLEMENTED",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
++      "root_cause": "Adding a third continuous v_z head to current fixed-altitude 50m model would be dead; manual act_dim=-3 without physics redesign is invalid.",
++      "v127_resolution": "Vertical sensitivity and nontrivial action effect; same-fixed-seed ablation (Gates: G08_TRAINING_POLICY_CONTRACT)"
++    },
++    {
++      "id": "C55",
++      "category": "POST_V113_FULL_STRESS_ABSENT",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
++      "root_cause": "V112 four CUDA 4096x900 stress tests predate V113 safety terminal patch C37; V113 full pytest 593pass does not automatically certify post-patch 4 stress families.",
++      "v127_resolution": "Post-change four scenarios/adverse actions, source SHA, raw log exit and invariant suite (Gates: G05_CPU_CUDA_WHOLE_WORLD)"
++    },
++    {
++      "id": "C56",
++      "category": "CPU_ONLY_LEARNED_ACTION_RUNTIME",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
++      "root_cause": "Action evidence/relay only wired into CPU env.step; Warp mission.step still takes XY + original comm only.",
++      "v127_resolution": "CPU/Warp same-seed action event parity, 4096-env 900-step stress (Gates: G08_TRAINING_POLICY_CONTRACT)"
++    },
++    {
++      "id": "C57",
++      "category": "NO_HYBRID_RL_POLICY",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
++      "root_cause": "Canonical MATD3 and MASAC learn continuous XY; two categorical action heads are not part of the learner; no trained experimental policy.",
++      "v127_resolution": "RL-gradient / action mask / sampled categorical correctness; paired trained seeds (Gates: G08_TRAINING_POLICY_CONTRACT)"
++    },
++    {
++      "id": "C58",
++      "category": "PRIORITY_SCORE_UNCALIBRATED",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
++      "root_cause": "DS+AoI priority uses engineering score 0.65*mT +0.35*min(age/120,1); these numbers are NOT Zhang/Xue equations.",
++      "v127_resolution": "Sensitivity 0.25/0.5/0.75 DS, age 30/60/120s; generalization (Gates: G08_TRAINING_POLICY_CONTRACT)"
++    },
++    {
++      "id": "C59",
++      "category": "BACKLOG_REQUIRED_FOR_PRIORITY",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
++      "root_cause": "If dirty entries <=62, all priorities may transmit identical content, making scheduling choice ineffective.",
++      "v127_resolution": "5-seed×900 dynamic UAV scenarios; effect size vs newest-first (Gates: G08_TRAINING_POLICY_CONTRACT)"
++    },
++    {
++      "id": "C60",
++      "category": "RELAY_HELLO_STALE",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "G04_MAC_UPSTREAM",
++      "root_cause": "Relay candidates depend on received HELLO routes with 2-s TTL; a valid choice can still be physically disconnected or congested.",
++      "v127_resolution": "5seed moving network path selection versus shortest-hop; drop/loop/TTL (Gates: G04_MAC_UPSTREAM)"
++    },
++    {
++      "id": "C61",
++      "category": "ACTOR_VIEW_CPU_ONLY",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
++      "root_cause": "Experimental augmented actor has 569 features (549+4+8+8), cannot be passed to legacy 553-input canonical actor or Warp 549 without an adapter.",
++      "v127_resolution": "Hybrid actor/critic dimension and masks validated CUDA + PyTorch (Gates: G08_TRAINING_POLICY_CONTRACT)"
++    },
++    {
++      "id": "C62",
++      "category": "RELAY_NOT_PEER_BELIEF_FUSION",
++      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "",
++      "root_cause": "Next-hop changes forwarding route of GCS-bound DATA; it does NOT distribute DS belief into a peer map as Zhang paper assumes.",
++      "v127_resolution": "Zhang MAX fully-connected ablation vs peer exchange (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C63",
++      "category": "CANONICAL_NO_REGRESSION_SCOPE",
++      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
++      "root_cause": "New route cache must not change original baseline packet routing when no experimental actions supplied.",
++      "v127_resolution": ">=5seed×900 traffic traces and Warp parity (Gates: G05_CPU_CUDA_WHOLE_WORLD)"
++    },
++    {
++      "id": "C64",
++      "category": "NO_END_TO_END_LEARNED_DELIVERY_GAIN",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G06_NON_ORACLE_MISSIONS,G08_TRAINING_POLICY_CONTRACT",
++      "root_cause": "5-seed synthetic action effects demonstrate controllability, NOT better learned AoI/GCS delivery on natural 15-target mission.",
++      "v127_resolution": "Five seeds or more×4 worlds×900, paired bootstrap and zero-oracle constraints (Gates: G06_NON_ORACLE_MISSIONS, G08_TRAINING_POLICY_CONTRACT)"
++    },
++    {
++      "id": "C65",
++      "category": "NETWORK_FRAMES_UPSTREAM_UNPROVEN",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G04_MAC_UPSTREAM",
++      "root_cause": "UavNetSim-inspired MAC uses compact DATA and custom timing, not byte/event-equivalent to UavNetSim SimPy.",
++      "v127_resolution": "MAC/PHY event parity with same packet trace (Gates: G04_MAC_UPSTREAM)"
++    },
++    {
++      "id": "C66",
++      "category": "DS_INDEPENDENCE_AND_FP",
++      "v126_status": "PARTIAL_CUTOFF_NOT_CALIBRATED",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G01_DS_TEMPORAL_DEPENDENCE",
++      "root_cause": "SUM of repeated independent evidence can overconfirm if sensor samples correlated. Switching action modes does not fix it.",
++      "v127_resolution": "Calibrate empirical dependence or bound with cautious combination. (Gates: G01_DS_TEMPORAL_DEPENDENCE)"
++    },
++    {
++      "id": "C67",
++      "category": "POSTCHANGE_WARP_SAFETY_GATE",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
++      "root_cause": "V112 GPU 4096×900 stress predates V113 safety fix; V117 CPU-only action code has no GPU implementation.",
++      "v127_resolution": "4×(4096env×900steps) with no overflow/nonfinite/safety faults (Gates: G05_CPU_CUDA_WHOLE_WORLD)"
++    },
++    {
++      "id": "C68",
++      "category": "MOTOR_NORMALIZATION_GPU_ABI",
++      "v126_status": "PATCHED_HISTORIC_PRESTATE_LIMITED",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
++      "root_cause": "V118 per-axis scaling of normalized actions before acceleration differs from CPU pre-normalized disk at nonzero previous velocity",
++      "v127_resolution": "Perform full matched-scenarios CPU/Warp state parity. (Gates: G05_CPU_CUDA_WHOLE_WORLD)"
++    },
++    {
++      "id": "C69",
++      "category": "CANONICAL_WRAPPER_MISLABEL",
++      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
++      "root_cause": "V118 wrapper did not pin scenario/learner hashes or verify pure-GCS flags; arbitrary alternate DS YAML could be labeled canonical",
++      "v127_resolution": "end-to-end learner smoke after freeze (Gates: G08_TRAINING_POLICY_CONTRACT)"
++    },
++    {
++      "id": "C70",
++      "category": "BROKEN_FOUR_STRESS_RUNBOOK",
++      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
++      "root_cause": "V118 documented command omitted required --output and only one mode rather than 4",
++      "v127_resolution": "compare actual output receiver metrics (Gates: G08_TRAINING_POLICY_CONTRACT)"
++    },
++    {
++      "id": "C71",
++      "category": "NATURAL_ACTION_STUDY_REPRODUCIBILITY",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "G06_NON_ORACLE_MISSIONS",
++      "root_cause": "V118 3-seed/300-step summary lacks per-seed raw packet traces and script to reproduce its original V117 action experiment",
++      "v127_resolution": "reproduce natural 900 step multi-seed raw traces only if trying to claim generality (Gates: G06_NON_ORACLE_MISSIONS)"
++    },
++    {
++      "id": "C72",
++      "category": "RESET_STRESS_SCOPE",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
++      "root_cause": "4x 4096x900 tests use reset semantics, monitor world episodes; not each of 4096 worlds untruncated for 900 consecutive steps",
++      "v127_resolution": "sticky 900-step episode assertions and statistical mission outcomes (Gates: G05_CPU_CUDA_WHOLE_WORLD)"
++    },
++    {
++      "id": "C73",
++      "category": "VALIDATION_BUG",
++      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "",
++      "root_cause": "V120 command used --worlds although legacy gate only supports --envs; and its unconditional auto-reset invalidates uninterrupted episode claim",
++      "v127_resolution": "Review historical evidence (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C74",
++      "category": "UNIT_BUG",
++      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "",
++      "root_cause": "Sector controller returned normalized length 1 but CPU env.step expects XY velocity in m/s (15 m/s max)",
++      "v127_resolution": "Review historical evidence (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C75",
++      "category": "CPU_MAC_RACE",
++      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "",
++      "root_cause": "Simultaneous DIFS/backoff expiries were committed sequentially by radio index; hidden terminals could falsely avoid collisions",
++      "v127_resolution": "Review historical evidence (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C76",
++      "category": "AIRTIME_ACCOUNTING",
++      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "",
++      "root_cause": "HELLO peer-telemetry bytes not charged on CPU; Warp V89 already charged telemetry",
++      "v127_resolution": "Review historical evidence (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C77",
++      "category": "DS_RUNTIME_BYPASS",
++      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "",
++      "root_cause": "Legacy CPU config and direct runtime override could enter Bayesian belief despite DS-only active YAML",
++      "v127_resolution": "Review historical evidence (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C78",
++      "category": "CPU_CUDA_TIE",
++      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
++      "root_cause": "FP32 vs FP64 near equal projection costs produced distinct candidate enumeration, up to 2.87m/s",
++      "v127_resolution": "Review historical evidence (Gates: G05_CPU_CUDA_WHOLE_WORLD)"
++    },
++    {
++      "id": "C79",
++      "category": "TEST_FIXTURE_SCOPE",
++      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "",
++      "root_cause": "Test invoked geometry-only projection check_peers=0 yet expected CPU full three-pass peer shield result",
++      "v127_resolution": "Review historical evidence (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C80",
++      "category": "STALE_METADATA",
++      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "",
++      "root_cause": "Active project documentation called obsolete Bayes configuration despite DS-only",
++      "v127_resolution": "Review historical evidence (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C81",
++      "category": "SCIENTIFIC_CLAIM",
++      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "",
++      "root_cause": "V120 claimed only two GPU checks needed to freeze despite correlated DS and full CPU/GPU/SimPy parity gaps",
++      "v127_resolution": "Reproduce and close with scoped test (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C82",
++      "category": "FEASIBILITY_CLAIM",
++      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "",
++      "root_cause": "Straight-line target-aware path ignoring obstacles/routing falsely described as end-to-end mission feasibility",
++      "v127_resolution": "Review historical evidence (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C83",
++      "category": "PHYSICS_FORMULA_BUG",
++      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "",
++      "root_cause": "zeng_propulsion_power_with_accel_w computed kappa**1.5 * sqrt(1/(hypot(1,x)+x)) instead of exact Zeng 2019 Appendix A Eq. (69) kappa * sqrt(kappa^2/(hypot(kappa,x)+x)), underestimating induced power by 2.35 W at v=10 m/s, a=5 m/s^2",
++      "v127_resolution": "Run pytest on Vast.ai RTX 3060 (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C84",
++      "category": "CPU_GPU_PARITY_BUG",
++      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "",
++      "root_cause": "On terminal safety_violation (safety_failure_terminate=True), Warp _move_v80 zeros intervention[e]=0.0, whereas CPU transition.py kept nonzero shield_intervention and subtracted extra r_blocked_motion penalty",
++      "v127_resolution": "Run pytest on Vast.ai RTX 3060 (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C85",
++      "category": "DS_TEMPORAL_CORRELATION",
++      "v126_status": "PATCHED_OPT_IN_REMAINS_SCIENTIFIC_OPEN",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G01_DS_TEMPORAL_DEPENDENCE",
++      "root_cause": "ds_correlation_mitigation.py only referenced in stand-alone calibration and tests, not in CPU/Warp production sensing",
++      "v127_resolution": "Cần xác định rho/TP/FP để chọn cooldown thực nghiệm, không tự động bật trong YAML. (Gates: G01_DS_TEMPORAL_DEPENDENCE)"
++    },
++    {
++      "id": "C86",
++      "category": "FREEZE_GATE_UNSOUND",
++      "v126_status": "PATCHED_FAIL_CLOSED_FROZEN_FALSE",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
++      "root_cause": "V122 docs state scenario can be frozen after only pytest on Vast",
++      "v127_resolution": "Independent review per G01-G08; never infer freeze from pytest. (Gates: G08_TRAINING_POLICY_CONTRACT)"
++    },
++    {
++      "id": "C87",
++      "category": "OPTICAL_SENSOR_UNCALIBRATED",
++      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "G02_SENSOR_QUALITY",
++      "root_cause": "Optical cone azimuth pilot has geometric direction and slew but inherits constant pd=.85 and pf=.03 for all off-nadir angles",
++      "v127_resolution": "Reject action from canonical; require GSD/resolution-aware Pd/Pf measured or literature-calibrated and paired benchmark to promote (Gates: G02_SENSOR_QUALITY)"
++    },
++    {
++      "id": "C88",
++      "category": "ACTION_TRANSACTIONALITY",
++      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "",
++      "root_cause": "Pilot initially committed gimbal orientation before validating motion/comm inputs",
++      "v127_resolution": "Validate action shapes first, commit orientation and network side effects after validation; no Warp pilot implementation (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C89",
++      "category": "BAYES_LEGACY_ARTIFACTS",
++      "v126_status": "DOCUMENTED_INACTIVE_BAYES_ONLY",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "",
++      "root_cause": "Legacy bayes_prior_occupancy dataclass field and mission_v91_bayesian.py archived, although DS-only runtime rejects alternate belief_inference_mode",
++      "v127_resolution": "Remove legacy only with separate compatibility review; no Bayes runtime in canonical. (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C90",
++      "category": "CPU_WARP_STATE_PARITY",
++      "v126_status": "PARTIAL_BOUNDED_GPU_GATE",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
++      "root_cause": "Stationary Warp 4096 x900 performance and shield prestate parity are not whole-world transition parity",
++      "v127_resolution": "Cần same-seed matched position+observations+DS+radio+reward rollout. (Gates: G05_CPU_CUDA_WHOLE_WORLD)"
++    },
++    {
++      "id": "C91",
++      "category": "ACTION_ABLATION_DEGENERACY",
++      "v126_status": "REJECTED_ACTION_NO_CHANGE",
++      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
++      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
++      "root_cause": "Proposed learning nonmotion camera azimuth on 6 UAV map risks increasing action dimensions with no demonstrated gain",
++      "v127_resolution": "No camera/altitude/routing/TX/hold action to continuous canonical baseline. (Gates: G08_TRAINING_POLICY_CONTRACT)"
++    },
++    {
++      "id": "C92",
++      "category": "MAC_PARITY_AND_TRAFFIC",
++      "v126_status": "UNRESOLVED_UPSTREAM_EQUIVALENCE",
++      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
++      "associated_gates": "G04_MAC_UPSTREAM",
++      "root_cause": "Custom 1s PHY snapshot and 70+8kB compressed DS packet differ from upstream packet-level UavNetSim SimPy 1082B and event scheduling",
++      "v127_resolution": "Provide profile comparison, possible calibrated surrogate error bounds. (Gates: G04_MAC_UPSTREAM)"
++    },
++    {
++      "id": "C93",
++      "category": "RF_GATE_LABEL",
++      "v126_status": "PATCHED_TRUE_RF_GPU_GATE",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
++      "root_cause": "V123 repeated CUDA RF-only with noise=4e-11 using Base YAML; not full v105 PEER relay RF stress",
++      "v127_resolution": "Cần không-reset exact RF-stress non-oracle, peer airtime parity and fidelity. (Gates: G05_CPU_CUDA_WHOLE_WORLD)"
++    },
++    {
++      "id": "C94",
++      "category": "PAIRED_CAUSAL_DESIGN",
++      "v126_status": "PATCHED_CPU_PAIRED_PILOT",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "",
++      "root_cause": "Camera comparison keeps seed+trajectory but consumes RNG with different visible-cell sets, making stochastic observations not cell-tick paired",
++      "v127_resolution": "Thêm CTDE/Warptest chỉ nếu đưa sensor mode vào canonical; không thêm action dựa trên pilot. (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C95",
++      "category": "DS_DUPLICATE_PROVENANCE_RECORD",
++      "v126_status": "PATCHED_OPT_IN_SCIENTIFIC_OPEN",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "",
++      "root_cause": "Research DS mitigation module accepted identical per-UAV/cell/timestamp records twice, and failed to reject invalid indices or reversed time.",
++      "v127_resolution": "Caution: Warp kernel does not use this helper; runtime cooldown separately tested. (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C96",
++      "category": "DS_RUNTIME_CPU_WARP_COOLDOWN",
++      "v126_status": "PATCHED_OPT_IN_SCIENTIFIC_OPEN",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "",
++      "root_cause": "Prior offline correlation mitigation was not connected to real sensing; repeated local observations were counted every tick even under correlated error.",
++      "v127_resolution": "Still open science: correlated error model, false positive and true positive trade-off, cooldown choice; not enabled in canonical. (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C97",
++      "category": "PAIRED_CAMERA_RNG_CONFOUNDER",
++      "v126_status": "BOUNDED_TESTED_NOT_FROZEN",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "",
++      "root_cause": "Changing visible camera cells consumed a different sequential random draw stream, invalidating naive seed-only paired comparisons.",
++      "v127_resolution": "Still needs scene-independent detector/gimbal calibration if revisited. No new canonical action. (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C98",
++      "category": "RF_PEER_GPU_GATE_MISLABEL",
++      "v126_status": "BOUNDED_TESTED_NOT_FROZEN",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "",
++      "root_cause": "V123 CUDA RF-only was Base YAML with injected noise; it did not test RF-stress YAML peer/data mule, and no moving no-reset gate.",
++      "v127_resolution": "Not same test: no-reset gentle patrol is v103 Base; v105 stress does reset, and mission metrics are not learning evidence. (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C99",
++      "category": "SCIENTIFIC_FREEZE_GOVERNANCE",
++      "v126_status": "PATCHED_OPT_IN_SCIENTIFIC_OPEN",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "",
++      "root_cause": "Unit tests and stress workload passing cannot independently establish physical/DS/MAC validity or authorise MATD3/MASAC training.",
++      "v127_resolution": "Resolve and independently review eight named gates; leave scenario_frozen=false and phase2=false. (Gates: không trực tiếp)"
++    },
++    {
++      "id": "C100",
++      "category": "WARP_SHIELD_AND_TELEMETRY_BUG",
++      "v126_status": "NEW_IN_V127",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
++      "root_cause": "mission_v80_shield.py:431-432 omitted depleted-depleted pair skip in 2-step lookahead; run_v81_real_rollout.py omitted safety_reason bits 16 & 32",
++      "v127_resolution": "FIXED RED->GREEN in V127 (test_v127_bugfixes_and_consolidation.py PASS)"
++    },
++    {
++      "id": "C101",
++      "category": "CONFIG_VALIDATION_GAP",
++      "v126_status": "NEW_IN_V127",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
++      "root_cause": "EnvConfigV54 allowed negative reward weights; GPUWorldV79Params.validate() did not check finite/non-negative on 9 reward weights",
++      "v127_resolution": "FIXED RED->GREEN in V127 (configuration.py + mission_v79.py fail-closed)"
++    },
++    {
++      "id": "C102",
++      "category": "CPU_WARP_AOI_PARITY_BUG",
++      "v126_status": "NEW_IN_V127",
++      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
++      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
++      "root_cause": "mac_v67.py:264 did not update gcs_last_rx_us when novel GCS evidence arrived with gen < gcs_latest, diverging from CPU gcs_last_novel_rx_us",
++      "v127_resolution": "FIXED RED->GREEN in V127 (update gcs_last_rx_us whenever rx == dims.gcs_id and new_info != 0)"
++    }
++  ]
++}
+\ No newline at end of file
+diff --git a/reports/V136_FROZEN_SOURCE_LINEAGE_SHA256.json b/reports/V136_FROZEN_SOURCE_LINEAGE_SHA256.json
+new file mode 100644
+index 0000000..62bbd7d
+--- /dev/null
++++ b/reports/V136_FROZEN_SOURCE_LINEAGE_SHA256.json
+@@ -0,0 +1,71 @@
++{
++  "source_V135_SHA": "9b20e2ec8cbf6ff50dd18a0fd010e31c17798eabae463d03570df508f83fbdb2",
++  "full_original_V135_source_files": 716,
++  "full_new_V136_source_files": 717,
++  "modified_paths": [
++    "SOURCE_SHA256_MANIFEST.json",
++    "scripts/gpu/p3_paired_network_ablation.py",
++    "scripts/gpu/p3_train_comm_head.py",
++    "scripts/gpu/v135_locked_ds_pair_launcher.py"
++  ],
++  "added_paths": [
++    "tests/test_v136_release_hardening.py"
++  ],
++  "deleted_paths": [],
++  "frozen33_same_sha": true,
++  "frozen33_hashes": {
++    "uav_network/algorithms/__init__.py": "08de6f8f884e786cc4fb43a953f9c2f2ffd4a11a122087a5d58521cff0804a2c",
++    "uav_network/algorithms/baselines/__init__.py": "18e993f3244017a6a39a416b5ed5633617a499c4fbbad1ef009706e45853935d",
++    "uav_network/algorithms/baselines/canonical_continuous.py": "b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135",
++    "uav_network/algorithms/baselines/vanilla.py": "739259564d959424da3f7509a6f99087795324dba80722cab3fcae5d391d9da1",
++    "uav_network/algorithms/baselines/vanilla_masac.py": "0e164e34c55f28a89506f27812dafb160dba759cc659a8f416d19d3206adb28c",
++    "uav_network/algorithms/checkpoints/__init__.py": "8258e508f56592f68789e29ff5f91c145aa961f5c849ffbccf160a0d12756e09",
++    "uav_network/algorithms/configuration/__init__.py": "a8b8a162485bdfb6a1f96348876fec672dd1ccd028bebfd7216e268d96e42277",
++    "uav_network/algorithms/configuration/loader.py": "c732269ebe9d8f10ceeddaad85187e316e5d33cf1ab4a1d855417bdea477c989",
++    "uav_network/algorithms/configuration/schema.py": "dc3634c0427a402bf4e67efc757a2e067b8e61a233b4962b2c1d3d3a277ba839",
++    "uav_network/algorithms/core/__init__.py": "0dd2b8b43e41d7f103dfde1679e58a73547368950bf84a3a5cbf1f424911d62f",
++    "uav_network/algorithms/core/action_types.py": "d2f4631d72926a8e222f53c673b72677b4a0d3fad71cbe874d947e493787c0a7",
++    "uav_network/algorithms/core/action_utils.py": "73945e7df3b745bdaf4b02ee5691cb36bf8fc25f56eedbb32b1ed42a6a61ae10",
++    "uav_network/algorithms/core/checkpoints.py": "7d47bfa955bb7b0a237c5dc3e0a82929e864a0b91544de8df3ee7c64eb1b9e3e",
++    "uav_network/algorithms/core/critic_chunks.py": "71d9eb90009e1880998515d425d8d76214fedb436d1a4f59e4f2b606ab6dc3eb",
++    "uav_network/algorithms/core/factorized_candidate.py": "f0c0dfee0ce2215bd9310fa6e8d3a625564f37efa876e6e6c2547e1ae3536882",
++    "uav_network/algorithms/core/hybrid_replay.py": "b856a7d7eb1b2d15d7c30a264683be99e2500cb28395bcb4f0de1c1a6fbdd2d7",
++    "uav_network/algorithms/core/layerwise_gradient_probe.py": "699b1ce84570db21f25efa8f9a945f4e56b48a532f09b31bc9a9e23e186f2ce6",
++    "uav_network/algorithms/core/models.py": "0a1f443026a665930acf907f1dda1bf583098cbab6ae88ccd26a95f1f26b0ee9",
++    "uav_network/algorithms/core/optimization.py": "713215147332c985a2267457ac5a9fb375cb75cdeb5c806518268d5352f0f447",
++    "uav_network/algorithms/core/parallel_critics.py": "16df2ac028f0961618d8a8ca93becc96829e0376793967a6ab08e34a6f5aee92",
++    "uav_network/algorithms/core/precision.py": "bcc5769437dc29c20c9c21c4291bc15c8244eecfdda980dc13a6b4088723f78a",
++    "uav_network/algorithms/core/replay.py": "a4c4814b90e8ff9a216182351641ad0cc77f9a8ba03c2dd33a7a3452b9cbf7e1",
++    "uav_network/algorithms/masac/__init__.py": "43343160f1fa36dcfb51f9c35876b0e6627fa852b3936842a9b1c64c0184cc25",
++    "uav_network/algorithms/masac/gradient_probe.py": "bddef8f020b64475c68fd2e075c5c7cfd4cc241cc5a964687fd68787a9df47f4",
++    "uav_network/algorithms/masac/learner.py": "b49eb85f756bb9d76266dc8a60e1becf73fca8d16a511ed9249b6ec001ab4078",
++    "uav_network/algorithms/matd3/__init__.py": "c7130a649b02796cfe1f8908505b483ffd5d7ae2efadea5c8d4302e9d5c3a107",
++    "uav_network/algorithms/matd3/diagnostics.py": "50fa955fd806f42ad0ec39e6185bf3fdf9fff502ee9300d6c47c9cf051fd45c8",
++    "uav_network/algorithms/matd3/gradient_probe.py": "969f1a9280338e79e5e8b9e6f8f58d28cd54d4d81ad254ae568e6f7f61d7acba",
++    "uav_network/algorithms/matd3/learner.py": "ead9af6d32c3f054c84c78566ca510abd8ef956d14f6b9a070c4d2d0237d4192",
++    "uav_network/algorithms/vanilla_baselines/__init__.py": "0c2b5154fa14b0e81e6cc1b3173986608a388e6a1d5c881b75741e6e7c8d602f",
++    "research/zhang_xue/configs/scenario_v103_ds_only_1km.yaml": "3fcfe434b35c29310835c2aa99f982a96c4af58375dc5e916e1e4d017a832fc5",
++    "research/zhang_xue/configs/scenario_v105_ds_rf_stress_1km.yaml": "3ee084e793716baa9ea83d842af0b51345690fdb8156ab0e5c527739ad033b76",
++    "configs/learners/v85_canonical_matd3_masac_baseline.yaml": "f75ab58ad939ae829225ca65f623ed4d289d52bc89c7b9f03745d84482138e94"
++  },
++  "modified_before_sha": {
++    "SOURCE_SHA256_MANIFEST.json": "7054d1ddd9ba2f4f9dd1f52f6314a2bf3fcb035eb2e8dbac831aab70e9dca0d5",
++    "scripts/gpu/p3_paired_network_ablation.py": "03f8ea216ea412d43e9053bcd081ffded7e411e00be73a9f69caf055a55c2e9c",
++    "scripts/gpu/p3_train_comm_head.py": "88d27978d1d96b079ffb838b53413dc852f33c7bc726c56e5ac8a30d44cc8bed",
++    "scripts/gpu/v135_locked_ds_pair_launcher.py": "9e45c43d9d4e1d15d68aef65a5770b51ccce568fc523aa32d9603e3848d7600c"
++  },
++  "modified_after_sha": {
++    "SOURCE_SHA256_MANIFEST.json": "0ea93e3d9f4f0397a977da0f2cacd5848f52b2e3bdeaa8573d4dda1f89487524",
++    "scripts/gpu/p3_paired_network_ablation.py": "6dffcacfc536f113bc12170b0542177397a2fa38725fb84443f019279122c9cc",
++    "scripts/gpu/p3_train_comm_head.py": "f251e9bd4b88cd53ddfe36cbb8bbd2c85df4154f50bf0b5cba1c3a8b16eeea27",
++    "scripts/gpu/v135_locked_ds_pair_launcher.py": "5276604bedada44c9e996c7ec6e92745196bd7646c5708154346caa760aee928"
++  },
++  "new_sha": {
++    "tests/test_v136_release_hardening.py": "e220587a7d181f68ae0860b7b4a54d7a748257460ad2c4a1d9fecef6ae9b77a0"
++  },
++  "algorithm_py_count": 30,
++  "scope": "V136 release hardening: launcher guards and experimental P3 telemetry/anchor only",
++  "DS_only_scenario_YAMLs_identical": true,
++  "MASAC_MATD3_canonical_identical": true,
++  "canonical_learner_yaml_identical": true
++}
+diff --git a/scripts/gpu/v151_tracking.py b/scripts/gpu/v151_tracking.py
+index 1d09efc..09feb63 100644
+--- a/scripts/gpu/v151_tracking.py
++++ b/scripts/gpu/v151_tracking.py
+@@ -81,13 +81,13 @@ def metrics(stream,row,envs):
+     else:raise ValueError("Unknown JSONL stream")
+     return metrics
+ 
+-def archive(stream,raw,start,end):
++def archive(stream,raw,start,end,version="V151"):
+     if not raw.endswith(b"\n"):raise ValueError("Incomplete archive")
+     secret_values=(os.environ.get("WANDB_API_KEY"),os.environ.get("HF_TOKEN"))
+     for v in secret_values:
+         if v and len(v)>8 and v.encode() in raw:raise ValueError("Credential leaked into archive")
+     if SENSITIVE.search(raw):raise ValueError("Possible access token or private key in JSONL")
+-    meta={"schema":"V151_LOG_SHARD","stream":stream,"start_byte":start,"end_byte":end,
++    meta={"schema":version+"_LOG_SHARD","stream":stream,"start_byte":start,"end_byte":end,
+           "raw_sha256":digest(raw),"rows":raw.count(b"\n")}
+     buf=io.BytesIO()
+     with zipfile.ZipFile(buf,"w",zipfile.ZIP_DEFLATED,compresslevel=8) as z:
+@@ -98,17 +98,30 @@ def archive(stream,raw,start,end):
+ class Mirror:
+     def __init__(self,args):
+         self.a=args;self.result=args.result.resolve()
+-        self.store=self.result.parent/(self.result.stem+".v151_tracking")
++        self.label=getattr(args,"scenario_label","V151").upper()
++        if not re.fullmatch(r"V[0-9]+",self.label):
++            raise ValueError("Invalid scenario label")
++        self.scenario_path=getattr(args,"scenario_path",None)
++        self.scenario_sha256=getattr(args,"scenario_sha256",None)
++        if (self.scenario_path is None) != (self.scenario_sha256 is None):
++            raise ValueError("Scenario path and SHA256 must be supplied together")
++        if self.label!="V151" and self.scenario_path is None:
++            raise ValueError("New scenario tracking requires frozen scenario path and SHA256")
++        if self.scenario_path is not None:
++            if digest(Path(self.scenario_path).read_bytes())!=self.scenario_sha256:
++                raise ValueError("Tracker scenario SHA256 mismatch: refuse incorrect W&B/HF provenance")
++        self.store=self.result.parent/(self.result.stem+"."+self.label.lower()+"_tracking")
+         self.store.mkdir(parents=True,exist_ok=True)
+         self.state_path=self.store/"state.json"
+         if self.state_path.exists():
+             self.state=json.loads(self.state_path.read_text())
+         else:
+-            self.state={"version":"V151","run_id":args.run_id,
++            self.state={"version":self.label,"run_id":args.run_id,
+                         "wandb_offset":{k:0 for k in STREAMS},
+                         "hf_offset":{k:0 for k in STREAMS},
+                         "shards":[],"errors":[],"model_uploads":[]}
+         if self.state["run_id"] != args.run_id:raise ValueError("Refuse run-id drift")
++        if self.state.get("version")!=self.label:raise ValueError("Refuse scenario-version drift")
+         self.wandb=None;self.hf_api=None;self.last_archive=0.0
+         self.wandb_mode="disabled";self.hf_mode="local_zip_only"
+     def connect(self):
+@@ -116,10 +129,15 @@ class Mirror:
+             import wandb
+             self.wandb_mode="online" if os.environ.get("WANDB_API_KEY") else "offline"
+             self.wandb=wandb.init(entity=self.a.wandb_entity,project=self.a.wandb_project,
+-                id=self.a.run_id,name=f"V151-{self.a.algorithm.upper()}-EP20000-H1000-S44",
+-                group="V151-XY2-E1024-B2048-R500K",
+-                tags=["V151","XY2","seed44","episode1000","validation100",
+-                      "test1000",self.a.algorithm],
++                id=self.a.run_id,
++                name=(f"{self.label}-{self.a.algorithm.upper()}-EP{self.a.train_episodes}"
++                      f"-STEP{self.a.episode_steps}-S{self.a.seed}"),
++                group=(f"{self.label}-XY2-E{self.a.envs}-B{self.a.batch_size}"
++                       f"-R{self.a.replay_capacity}"),
++                tags=[self.label,"XY2",f"seed{self.a.seed}",
++                      f"episode_steps{self.a.episode_steps}",
++                      f"validation{self.a.validation_episodes}",
++                      f"test{self.a.test_episodes}",self.a.algorithm],
+                 dir=str(self.store),resume="allow",mode=self.wandb_mode,
+                 config={"algorithm":self.a.algorithm,"seed":self.a.seed,
+                         "target_train_episodes":self.a.train_episodes,
+@@ -128,7 +146,10 @@ class Mirror:
+                         "test_episodes":self.a.test_episodes,"envs":self.a.envs,
+                         "batch_size":self.a.batch_size,"replay_capacity":self.a.replay_capacity,
+                         "replay_device":"cpu","baseline_mode":"canonical_continuous",
+-                        "scenario":"V103 DS-only XY2; horizon overridden to 1000",
++                        "scenario":self.label+" DS-only XY2; scenario identity verified by hash when supplied",
++                        "scenario_lineage":self.label,
++                        "scenario_path":str(self.scenario_path) if self.scenario_path else None,
++                        "scenario_sha256":self.scenario_sha256,
+                         "metric_source":"actual JSONL; no fabricated normalized return"},
+                 save_code=False)
+             self.wandb.define_metric("time/true_transitions")
+@@ -181,7 +202,7 @@ class Mirror:
+             try:
+                 resp=self.hf_api.upload_file(path_or_fileobj=str(p),repo_id=self.a.hf_repo,
+                     repo_type="dataset",path_in_repo=shard["path"],
+-                    commit_message="V151 "+self.a.algorithm+" immutable "+shard["stream"]+" audit logs")
++                    commit_message=self.label+" "+self.a.algorithm+" immutable "+shard["stream"]+" audit logs")
+                 shard["uploaded"]=True
+                 shard["commit"]=str(getattr(resp,"oid",""))
+             except Exception as err:
+@@ -196,14 +217,14 @@ class Mirror:
+             rows,end,raw=read_new(journal_path(self.result,stream),start)
+             if not rows:continue
+             for row in rows:metrics(stream,row,self.a.envs)
+-            data=archive(stream,raw,start,end)
++            data=archive(stream,raw,start,end,version=self.label)
+             name=f"{stream}_{start:012d}_{end:012d}_{digest(data)[:12]}.zip"
+             p=self.store/name
+             if p.exists() and p.read_bytes()!=data:raise IOError("Archive checksum collision")
+             if not p.exists():p.write_bytes(data)
+             self.state["shards"].append({"stream":stream,"name":name,
+                 "sha256":digest(data),"raw_sha256":digest(raw),"uploaded":False,
+-                "path":f"runs/{self.a.run_id}/v151/{self.a.algorithm}/seed-{self.a.seed}/logs/{name}"})
++                "path":f"runs/{self.a.run_id}/{self.label.lower()}/{self.a.algorithm}/seed-{self.a.seed}/logs/{name}"})
+             self.state["hf_offset"][stream]=end
+             atomic_json(self.state_path,self.state)
+         self._sync_hf_pending()
+@@ -223,10 +244,10 @@ class Mirror:
+         for p,label in targets:
+             sha=digest(p.read_bytes())
+             if any(v["sha256"]==sha and v["label"]==label for v in self.state["model_uploads"]):continue
+-            dst=f"runs/{self.a.run_id}/v151/{self.a.algorithm}/seed-{self.a.seed}/models/{label}_{sha[:12]}.pt"
++            dst=f"runs/{self.a.run_id}/{self.label.lower()}/{self.a.algorithm}/seed-{self.a.seed}/models/{label}_{sha[:12]}.pt"
+             self.hf_api.upload_file(path_or_fileobj=str(p),repo_id=self.a.hf_repo,
+                 repo_type="dataset",path_in_repo=dst,
+-                commit_message="V151 "+self.a.algorithm+" model snapshot "+label)
++                commit_message=self.label+" "+self.a.algorithm+" model snapshot "+label)
+             self.state["model_uploads"].append({"label":label,"sha256":sha,"remote_path":dst})
+             atomic_json(self.state_path,self.state)
+     def once(self,force=False):
+@@ -236,7 +257,7 @@ class Mirror:
+         if self.result.exists() and self.hf_api is not None and self.a.upload_models:
+             self.upload_models()
+         if self.wandb is not None:self.wandb.finish()
+-        atomic_json(self.store/"mirror_report.json",{"version":"V151",
++        atomic_json(self.store/"mirror_report.json",{"version":self.label,
+             "wandb_mode":self.wandb_mode,"hf_mode":self.hf_mode,
+             "shards":len(self.state["shards"]),
+             "uploaded_shards":sum(int(x.get("uploaded",False)) for x in self.state["shards"]),
+@@ -247,6 +268,9 @@ def main():
+     p=argparse.ArgumentParser()
+     p.add_argument("--result",type=Path,required=True)
+     p.add_argument("--run-id",required=True)
++    p.add_argument("--scenario-label",default="V151")
++    p.add_argument("--scenario-path",type=Path,default=None)
++    p.add_argument("--scenario-sha256",default=None)
+     p.add_argument("--algorithm",choices=("matd3","masac"),required=True)
+     p.add_argument("--seed",type=int,default=44)
+     p.add_argument("--train-episodes",type=int,default=20000)
+diff --git a/scripts/gpu/v157_launch.py b/scripts/gpu/v157_launch.py
+index f1be72f..3a27838 100644
+--- a/scripts/gpu/v157_launch.py
++++ b/scripts/gpu/v157_launch.py
+@@ -72,6 +72,8 @@ def monitor_command(args,alg,folder,run_id):
+     cmd=[sys.executable,str(MIRROR),
+        "--result",str(folder/"result.json"),"--run-id",run_id,
+        "--algorithm",alg,"--seed",str(args.seed),
++       "--scenario-label","V157","--scenario-path",str(V157),
++       "--scenario-sha256",EXPECTED_V157,
+        "--train-episodes",str(args.episodes),
+        "--episode-steps",str(args.episode_steps),
+        "--validation-episodes",str(args.validation_episodes),
+diff --git a/scripts/gpu/v158_scenario_cpu_e2e.py b/scripts/gpu/v158_scenario_cpu_e2e.py
+new file mode 100644
+index 0000000..6f716b8
+--- /dev/null
++++ b/scripts/gpu/v158_scenario_cpu_e2e.py
+@@ -0,0 +1,119 @@
++#!/usr/bin/env python3
++"""Read-only E2E CPU scenario evidence; no learner or GPU. V158 audit-only instrument."""
++from __future__ import annotations
++import argparse, hashlib, json, math, pathlib, sys, time
++import numpy as np
++ROOT=pathlib.Path(__file__).resolve().parents[2]
++sys.path.insert(0,str(ROOT/'research/zhang_xue/src'))
++from zhang_xue.configuration.loader import load_scenario
++from zhang_xue.environment.core import ZhangXue7NodePacketEnv
++SCENARIO=ROOT/'research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml'
++
++def run(seed:int,mode:str,output:pathlib.Path)->dict:
++    cfg=load_scenario(SCENARIO)
++    env=ZhangXue7NodePacketEnv(cfg)
++    obs,global_obs,mask=env.reset(seed=seed)
++    start_clock=env.net.sim_time_us
++    gcs=env.positions[-1].copy()
++    initial_truth=int(env.true_targets.sum())
++    flags={k:True for k in ('shape','target_count','static_gcs','clock','finite','monotonic_battery','finite_obs',
++                            'action_mask_peer_disabled','position_map_bounds','battery_bounds',
++                            'safety_failure_zero','terminal_consistent','true_1000_step_semantics','not_stale_net')}
++    flags['shape']=bool(obs.shape==(6,549) and global_obs.shape==(3294,) and mask.shape==(6,3))
++    flags['target_count']=initial_truth==cfg.num_targets
++    flags['action_mask_peer_disabled']=bool(np.all(mask[:,2]==0))
++    flags['static_gcs']=bool(np.array_equal(env.positions[-1],gcs))
++    previous_battery=env.battery_j.copy()
++    previous_sim_time=start_clock
++    logs=output.with_suffix('.jsonl')
++    first_problems=[]
++    # Reject malformed input and ensure mission/network states are unchanged.
++    before=(env.t,env.net.sim_time_us,env.battery_j.copy(),env.positions.copy())
++    rejection_ok=False
++    try:
++        env.step(np.full((6,2),np.nan),np.ones(6,np.int32))
++    except ValueError:
++        rejection_ok=(env.t==before[0] and env.net.sim_time_us==before[1] and
++                      np.array_equal(env.battery_j,before[2]) and np.array_equal(env.positions,before[3]))
++    flags['invalid_action_rejected_atomically']=bool(rejection_ok)
++    angles=np.linspace(0.0,2*np.pi,6,endpoint=False)
++    ended=False
++    max_reward=0.0;total_reward=0.0;max_queue=0;max_battery_increase=0.0
++    started=time.monotonic()
++    with logs.open('w') as stream:
++        for step in range(1,1001):
++            action=np.zeros((6,2),dtype=np.float64)
++            if mode=='patrol':
++                d=1 if (step//60)%2==0 else -1
++                action[:,0]=d*0.25*cfg.v_max_mps*np.cos(angles)
++                action[:,1]=d*0.25*cfg.v_max_mps*np.sin(angles)
++            elif mode=='aggressive':
++                rs=np.random.default_rng(10000+seed*1009+step)
++                action[:,:]=rs.uniform(-cfg.v_max_mps,cfg.v_max_mps,(6,2))
++            elif mode!='stationary':raise ValueError(mode)
++            prev_t=env.t
++            obs,state,mask,reward,term,trunc,info=env.step(action,np.ones(6,dtype=np.int32))
++            expected_us=start_clock+step*round(cfg.dt_s*1e6)
++            current=dict(
++                shape=bool(obs.shape==(6,549) and state.shape==(3294,) and mask.shape==(6,3)),
++                clock=bool(env.t==step==prev_t+1 and env.net.sim_time_us==expected_us),
++                not_stale_net=bool(env.net.sim_time_us>previous_sim_time),
++                finite=bool(np.isfinite(reward) and np.isfinite(env.positions).all() and np.isfinite(env.battery_j).all()),
++                finite_obs=bool(np.isfinite(obs).all() and np.isfinite(state).all()),
++                action_mask_peer_disabled=bool(np.all(mask[:,2]==0)),
++                static_gcs=bool(np.array_equal(env.positions[-1],gcs)),
++                monotonic_battery=bool(np.all(env.battery_j<=previous_battery+1e-7)),
++                battery_bounds=bool(np.all(env.battery_j>=-0.05) and np.all(env.battery_j<=env.batt_cfg.e_max_j+0.05)),
++                position_map_bounds=bool(np.all(env.positions[:6,:2]>=0.0) and np.all(env.positions[:6,:2]<=cfg.map_size_m)),
++                safety_failure_zero=not bool(info['safety_violation']),
++                terminal_consistent=bool(not(term and trunc)),
++            )
++            for k,ok in current.items():
++                flags[k]=flags.get(k,True) and ok
++                if not ok and len(first_problems)<30:first_problems.append({'step':step,'gate':k,'info':str(info.get('termination_reason',''))})
++            max_battery_increase=max(max_battery_increase,float(np.max(env.battery_j-previous_battery)))
++            previous_battery=env.battery_j.copy()
++            previous_sim_time=env.net.sim_time_us
++            max_reward=max(max_reward,abs(float(reward)))
++            total_reward+=float(reward)
++            max_queue=max(max_queue,max(len(r.queue) for r in env.net.radios))
++            if step%25==0 or term or trunc or step==1:
++                row=dict(seed=seed,mode=mode,step=step,sim_time_us=env.net.sim_time_us,
++                         elapsed_sim_s=(env.net.sim_time_us-start_clock)/1e6, rewards=float(reward),
++                         min_battery_j=float(env.battery_j.min()), max_battery_j=float(env.battery_j.max()),
++                         active_uavs=int(info['active_uavs']), reward_cumulative=total_reward,
++                         gcs_tp=int(info['gcs_tp_active_confirmed']), local_tp=int(info['local_tp_discovered']),
++                         coverage_pct=float(info['true_area_observed_pct']),delivered_area_pct=float(info['delivered_cell_coverage_pct']),
++                         data_delivered_gcs=int(info['data_delivered_gcs']),mac_ack_ok=int(info['mac_ack_ok']),
++                         overflow=int(env.net.stats['drop_qfull']),safety=bool(info['safety_violation']),
++                         terminated=bool(term),truncated=bool(trunc),reason=int(info['termination_reason']))
++                stream.write(json.dumps(row)+'\n')
++            if term or trunc:
++                ended=True
++                break
++    flags['true_1000_step_semantics']=bool(ended and ((trunc and env.t==1000) or (term and env.t<=1000)))
++    flags['target_count']=flags['target_count'] and int(env.true_targets.sum())==cfg.num_targets
++    status='PASS' if all(flags.values()) else 'FAIL'
++    stats={k:int(v) for k,v in env.net.stats.items() if isinstance(v,(int,np.integer))}
++    result={'status':status,'scope':'CPU true event-driven MAC; no RL training','scenario':str(SCENARIO),
++        'scenario_sha256':hashlib.sha256(SCENARIO.read_bytes()).hexdigest(),'seed':seed,'mode':mode,
++        'requested_steps':1000,'actual_steps':env.t,'terminated':bool(term),'truncated':bool(trunc),
++        'termination_reason':int(info['termination_reason']), 'episode_end':ended,
++        'flags':flags,'first_failures':first_problems,'cpu_event_stats':stats,
++        'max_queue_len':max_queue,'max_abs_reward':max_reward,'total_reward':total_reward,
++        'max_battery_increase_j':max_battery_increase,
++        'remaining_min_battery_j':float(env.battery_j.min()),'active_uavs':int(info['active_uavs']),
++        'data_delivered_gcs':int(info['data_delivered_gcs']),'gcs_tp':int(info['gcs_tp_active_confirmed']),
++        'local_tp':int(info['local_tp_discovered']),
++        'runtime_seconds':round(time.monotonic()-started,3),'hello_warmup_us':start_clock}
++    output.write_text(json.dumps(result,indent=2)+'\n')
++    print(json.dumps(result,indent=2),flush=True)
++    return result
++
++def main():
++    ap=argparse.ArgumentParser();ap.add_argument('--seed',type=int,required=True)
++    ap.add_argument('--mode',choices=('patrol','stationary','aggressive'),required=True)
++    ap.add_argument('--output',type=pathlib.Path,required=True);a=ap.parse_args()
++    a.output.parent.mkdir(parents=True,exist_ok=True)
++    return 0 if run(a.seed,a.mode,a.output)['status']=='PASS' else 2
++if __name__=='__main__':raise SystemExit(main())
+diff --git a/scripts/gpu/v98_warp_4096x900_endurance_gate.py b/scripts/gpu/v98_warp_4096x900_endurance_gate.py
+index df58288..ff5d349 100644
+--- a/scripts/gpu/v98_warp_4096x900_endurance_gate.py
++++ b/scripts/gpu/v98_warp_4096x900_endurance_gate.py
+@@ -22,6 +22,11 @@ ROOT = Path(__file__).resolve().parents[2]
+ sys.path[:0] = [str(ROOT), str(ROOT / "research/zhang_xue/src")]
+ 
+ 
++def effective_gate_name(envs: int, steps: int) -> str:
++    """Name the gate after ACTUAL execution, not legacy V98 script filename."""
++    return f"WARP_ENDURANCE_E{envs}_STEP{steps}"
++
++
+ def main(argv=None) -> int:
+     ap = argparse.ArgumentParser(description=__doc__)
+     ap.add_argument("--scenario", type=Path, default=ROOT / "research/zhang_xue/configs/scenario_v103_ds_only_1km.yaml")
+@@ -82,7 +87,8 @@ def main(argv=None) -> int:
+     }
+     out = {
+         "status": "PASS" if all(gates.values()) else "FAIL",
+-        "gate": "V98_WARP_4096X900_ENDURANCE",
++        "gate": effective_gate_name(args.envs, args.steps),
++        "historical_script": "v98_warp_4096x900_endurance_gate.py",
+         "scenario": str(args.scenario),
+         "scenario_sha256": hashlib.sha256(args.scenario.read_bytes()).hexdigest(),
+         "device": args.device,
+@@ -90,6 +96,8 @@ def main(argv=None) -> int:
+         "steps": args.steps,
+         "motion": args.motion,
+         "total_world_transitions": args.envs * args.steps,
++        "transition_count_semantics": "world step calls; may include done-world no-op calls",
++        "true_nonterminal_transitions_counted": False,
+         "elapsed_sec": round(elapsed, 3),
+         "world_steps_per_sec": round((args.envs * args.steps) / max(1e-6, elapsed), 1),
+         "safety_failed_worlds": safety_fails,
+@@ -98,6 +106,7 @@ def main(argv=None) -> int:
+         "max_reward_sum_err": max_reward_sum_err,
+         "mean_battery_remaining_j": round(mean_bat, 2),
+         "torch_peak_vram_mib": round(vram_mb, 2),
++        "vram_note": "PyTorch allocator ONLY; Warp allocations and other GPU processes excluded; do not interpret 0 as zero GPU usage",
+         "gates": gates,
+     }
+     args.output.parent.mkdir(parents=True, exist_ok=True)
+diff --git a/tests/test_v128_scenario_evidence_contracts.py b/tests/test_v128_scenario_evidence_contracts.py
+index 60881cd..d6c0b4d 100644
+--- a/tests/test_v128_scenario_evidence_contracts.py
++++ b/tests/test_v128_scenario_evidence_contracts.py
+@@ -21,8 +21,8 @@ from zhang_xue.gpu.mission_v79 import GPUWorldV79Params
+ 
+ ROOT = Path(__file__).resolve().parents[1]
+ BASE = ROOT / 'research/zhang_xue/configs/scenario_v103_ds_only_1km.yaml'
+-PILOT = ROOT / 'outputs/v127_audit_and_action_pilot/V127_ACTION_PILOT_CRN_RESULTS.json'
+-REGISTRY = ROOT / 'outputs/v127_audit_and_action_pilot/V127_CONSOLIDATED_CONFLICTS_C01_C102.json'
++PILOT = ROOT / 'legacy_evidence/v127/V127_ACTION_PILOT_CRN_RESULTS.json'
++REGISTRY = ROOT / 'legacy_evidence/v127/V127_CONSOLIDATED_CONFLICTS_C01_C102.json'
+ 
+ class TestV128ScenarioEvidence(unittest.TestCase):
+     def test_wide_mf_060_cannot_force_narrow_with_repeated_evidence(self):
+diff --git a/tests/test_v137_benchmarl_curve_protocol.py b/tests/test_v137_benchmarl_curve_protocol.py
+index c4154a3..bb7a64b 100644
+--- a/tests/test_v137_benchmarl_curve_protocol.py
++++ b/tests/test_v137_benchmarl_curve_protocol.py
+@@ -122,7 +122,7 @@ def test_chart_can_be_emitted_without_fabricated_norm_or_CI(tmp_path):
+ 
+ def test_exact_frozen_algorithms_scenarios_33():
+  import hashlib
+- frozen=json.loads((ROOT.parent/"reports/V136_FROZEN_SOURCE_LINEAGE_SHA256.json").read_text())["frozen33_hashes"]
++ frozen=json.loads((ROOT/"reports/V136_FROZEN_SOURCE_LINEAGE_SHA256.json").read_text())["frozen33_hashes"]
+  assert len(frozen)==33
+  for rel,h in frozen.items():
+   assert hashlib.sha256((ROOT/rel).read_bytes()).hexdigest()==h
+diff --git a/tests/test_v158_scenario_e2e_hardening.py b/tests/test_v158_scenario_e2e_hardening.py
+new file mode 100644
+index 0000000..5c777f4
+--- /dev/null
++++ b/tests/test_v158_scenario_e2e_hardening.py
+@@ -0,0 +1,124 @@
++"""V158 fail-closed version provenance, hermetic historical evidence, action mask."""
++from __future__ import annotations
++import argparse
++import hashlib
++import io
++import json
++import subprocess
++import sys
++import types
++import zipfile
++from pathlib import Path
++
++import numpy as np
++import pytest
++
++ROOT=Path(__file__).resolve().parents[1]
++V157=ROOT/"research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml"
++SHA="8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530"
++
++def test_v158_reproducible_historical_evidence_inside_git_source():
++    paths = {
++        "reports/V136_FROZEN_SOURCE_LINEAGE_SHA256.json":
++          "7db452c9fdc0c591e92d029d50978b5f4b13c515bc74734d52145ec969c8de46",
++        "legacy_evidence/v127/V127_ACTION_PILOT_CRN_RESULTS.json":
++          "fca37cfee008a6b7238c78935ca3ca44f39eff0d47346f395cca99c00c3df41e",
++        "legacy_evidence/v127/V127_CONSOLIDATED_CONFLICTS_C01_C102.json":
++          "28ee6cf4c7aab90576d6694c07fbefb57c7527ad124b84f6f2d63db924d9d8b4",
++    }
++    for rel,sha in paths.items():
++        p=ROOT/rel
++        assert p.is_file(),f"Missing evidence in cold clone: {rel}"
++        assert hashlib.sha256(p.read_bytes()).hexdigest()==sha
++    frozen=json.loads((ROOT/"reports/V136_FROZEN_SOURCE_LINEAGE_SHA256.json").read_text())["frozen33_hashes"]
++    assert len(frozen)==33
++    assert all(hashlib.sha256((ROOT/rel).read_bytes()).hexdigest()==sha
++               for rel,sha in frozen.items())
++
++def test_peer_mask_column_is_2_not_gcs_column_1():
++    from zhang_xue.configuration.loader import load_scenario
++    from zhang_xue.environment.core import ZhangXue7NodePacketEnv
++    e=ZhangXue7NodePacketEnv(load_scenario(V157))
++    obs,state,mask=e.reset(seed=44)
++    assert np.all(mask[:,0]==1)  # SILENT always allowed
++    assert np.all(mask[:,2]==0)  # PEER forbidden by V157 YAML
++    assert mask.shape==(6,3)
++    for i in range(5):
++        obs,state,mask,r,term,trunc,info=e.step(np.zeros((6,2)),np.ones(6,np.int32))
++        assert np.all(mask[:,2]==0)
++        assert np.any(mask[:,1]==1), "GCS action should be available with dirty evidence"
++
++def test_v157_launcher_passes_versioned_tracking_identity(tmp_path):
++    cmd=[sys.executable,str(ROOT/"scripts/gpu/v157_launch.py"),
++         "--offline-ok","--algorithm","masac","--episodes","20",
++         "--steps","1000","--runs-dir",str(tmp_path)]
++    p=subprocess.run(cmd,capture_output=True,text=True,cwd=ROOT,timeout=30)
++    assert p.returncode==0,p.stderr
++    plan=json.loads(p.stdout)
++    tc=plan["tracking_command"]
++    assert tc[tc.index("--scenario-label")+1]=="V157"
++    assert tc[tc.index("--scenario-sha256")+1]==SHA
++    assert Path(tc[tc.index("--scenario-path")+1])==V157
++    assert "--execute" not in tc
++    assert not list(tmp_path.glob("v157_*"))
++
++def tracker_args(tmp_path,**kw):
++    args=dict(result=tmp_path/"result.json",run_id="v157audit001",algorithm="masac",
++              seed=46,train_episodes=314,episode_steps=1000,validation_episodes=7,
++              test_episodes=15,envs=1024,batch_size=2048,replay_capacity=500000,
++              wandb=True,wandb_entity="safe_test",wandb_project="safe_test_project",
++              hf=False,hf_repo="test/none",scenario_label="V157",scenario_path=V157,scenario_sha256=SHA)
++    args.update(kw)
++    return argparse.Namespace(**args)
++
++def test_wandb_identity_matches_actual_v157_source_and_seed(monkeypatch,tmp_path):
++    from scripts.gpu.v151_tracking import Mirror
++    written={}
++    fake_run=types.SimpleNamespace(define_metric=lambda *a,**k:None,
++                                   finish=lambda:None)
++    def wandb_init(**kw):
++        written.update(kw)
++        return fake_run
++    monkeypatch.setitem(sys.modules,"wandb",types.SimpleNamespace(init=wandb_init))
++    mirror=Mirror(tracker_args(tmp_path))
++    mirror.connect()
++    assert written["id"]=="v157audit001"
++    assert written["name"]=="V157-MASAC-EP314-STEP1000-S46"
++    assert written["group"]=="V157-XY2-E1024-B2048-R500000"
++    assert "V157" in written["tags"] and "seed46" in written["tags"]
++    assert "V151" not in written["name"] and "V103" not in str(written["config"])
++    assert written["config"]["scenario_lineage"]=="V157"
++    assert written["config"]["scenario_sha256"]==SHA
++    assert written["config"]["scenario_path"]==str(V157)
++    assert mirror.state["version"]=="V157"
++
++def test_legacy_v151_tracking_schema_default_unchanged():
++    from scripts.gpu.v151_tracking import archive
++    payload=b'{"vector_step":1}\n'
++    for ver in ["V151","V157"]:
++        data=archive("progress",payload,0,len(payload),version=ver)
++        with zipfile.ZipFile(io.BytesIO(data)) as z:
++            manifest=json.loads(z.read("SHA256_MANIFEST.json"))
++        assert manifest["schema"]==ver+"_LOG_SHARD"
++
++@pytest.mark.parametrize("kwargs",[
++    {"scenario_sha256":"0"*64},
++    {"scenario_sha256":None},
++    {"scenario_path":None},
++    {"scenario_label":"../../bad"}])
++def test_tracker_rejects_mismatched_or_missing_provenance(tmp_path,kwargs):
++    from scripts.gpu.v151_tracking import Mirror
++    with pytest.raises(ValueError):
++        Mirror(tracker_args(tmp_path,**kwargs))
++
++def test_v157_unmodified_scenario_and_frozen_actor_hashes():
++    assert hashlib.sha256(V157.read_bytes()).hexdigest()==SHA
++    actor=ROOT/"uav_network/algorithms/baselines/canonical_continuous.py"
++    assert hashlib.sha256(actor.read_bytes()).hexdigest()=="b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135"
++
++
++def test_endurance_gate_label_does_not_falsely_claim_step900_or_e4096():
++    from scripts.gpu.v98_warp_4096x900_endurance_gate import effective_gate_name
++    assert effective_gate_name(4096,1000)=="WARP_ENDURANCE_E4096_STEP1000"
++    assert effective_gate_name(8,1000)=="WARP_ENDURANCE_E8_STEP1000"
++    assert effective_gate_name(4096,900)=="WARP_ENDURANCE_E4096_STEP900"

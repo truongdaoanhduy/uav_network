@@ -1,0 +1,16 @@
+{
+  "status": "PASS",
+  "zip_source_without_git": true,
+  "zip_source_exact_files": 659,
+  "initial_zip_crc_valid": true,
+  "initial_zip_all_members_sha256_valid": true,
+  "initial_zip_sha256": "f25cb4f4a246df7fb05f0a7f76bd9d32177dea9c97d9d2620f45a1be59bfe5ec",
+  "root_checksum_manifest": "PASS 657 SHA256 entries",
+  "research_checksum_manifest": "PASS 143 SHA256 entries",
+  "full_pytest": "893 passed, 34 skipped, 202 subtests passed",
+  "full_pytest_exit": 0,
+  "full_pytest_log_sha256": "995bd95c5110b1a85589a0f56efa9b5e06d646aa129aa4acedaae3083c24a3be",
+  "external_sibling_reports_not_required": true,
+  "legacy_v127_evidence_in_source": true,
+  "scope_warning": "CPU pytest in cold ZIP; CUDA 1000-step evidence comes from Vast and is separately logged"
+}

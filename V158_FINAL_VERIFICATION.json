@@ -1,0 +1,159 @@
+{
+  "status": "PASS_WITH_KNOWN_SCIENTIFIC_SCOPE_LIMITATIONS",
+  "date_utc": "2026-11-29T13:16:31.420709+00:00",
+  "v157_source_parent": "b0c5012f018f2a45d3c204140c27e740aaf56cde",
+  "current_source_commit": "0496e2b38f01bc6153b25c7d2f3e727b6618123a",
+  "current_branch": "experiment/v158-final-scenario-cold-e2e-20261129",
+  "frozen_source_sha256": {
+    "V157_scenario": "8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530",
+    "V103_scenario": "3fcfe434b35c29310835c2aa99f982a96c4af58375dc5e916e1e4d017a832fc5",
+    "canonical_learner": "b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135"
+  },
+  "source_checksum_manifest_status": "PASS SOURCE_SHA256_MANIFEST.json: 657 source checksums\nPASS research/zhang_xue/SHA256_MANIFEST.json: 143 source checksums",
+  "source_frozen33_matches": true,
+  "repeated_full_pytest": {
+    "postpatch_1": {
+      "exit": 0,
+      "passed": 892,
+      "skipped": 34,
+      "subtests": 202,
+      "log_sha256": "a88af3581f38bc2343f872f81cba432bf5b9ae365aef927d88c7685cd28cae14"
+    },
+    "postpatch_2": {
+      "exit": 0,
+      "passed": 892,
+      "skipped": 34,
+      "subtests": 202,
+      "log_sha256": "dda6e22d9101e3c65900b1cfff2ae9b8b79eb2d2593ce56a37fc7ff25425e145"
+    },
+    "final_1": {
+      "exit": 0,
+      "passed": 893,
+      "skipped": 34,
+      "subtests": 202,
+      "log_sha256": "1c0b58fcedd63396291a0f71d616431b8bd41f7f665fa4d27f2d44e00a9eef9a"
+    },
+    "final_2": {
+      "exit": 0,
+      "passed": 893,
+      "skipped": 34,
+      "subtests": 202,
+      "log_sha256": "ddadcde7bc998ab0ce52d9cd384e7d26cf27e913eb97e1723d499ad0b23578a4"
+    }
+  },
+  "original_prepatch_pytest": {
+    "failures": 1,
+    "passes": 881,
+    "reason": "external sibling V136 frozen lineage file"
+  },
+  "cpu_true_event_e2e": {
+    "seed44_patrol_1": {
+      "actual_steps": 1000,
+      "status": "PASS",
+      "termination_reason": 8,
+      "gcs_tp": 4,
+      "packet_data_deliveries": 5968,
+      "total_reward": 150.50723946203144,
+      "json_sha256": "2f645ca3d8b813c1563090bf3e34fb69fac75f8791de64a549cb292285cf7efb"
+    },
+    "seed44_patrol_2": {
+      "actual_steps": 1000,
+      "status": "PASS",
+      "termination_reason": 8,
+      "gcs_tp": 4,
+      "packet_data_deliveries": 5968,
+      "total_reward": 150.50723946203144,
+      "json_sha256": "59a68c46c59ee099c961b38eeda32d816a05e2e911446fa2f281540da1d192bf"
+    },
+    "seed45_stationary_1": {
+      "actual_steps": 981,
+      "status": "PASS",
+      "termination_reason": 2,
+      "gcs_tp": 0,
+      "packet_data_deliveries": 5880,
+      "total_reward": 11.0,
+      "json_sha256": "810a936c3f822723649a0e8b2f4e7b21ba2e2aee1e5c080a90712f09b0d00c6f"
+    },
+    "seed46_patrol_1": {
+      "actual_steps": 1000,
+      "status": "PASS",
+      "termination_reason": 8,
+      "gcs_tp": 5,
+      "packet_data_deliveries": 5963,
+      "total_reward": 181.5072362609269,
+      "json_sha256": "302987b1dc209b623d4d07f7710e07a68eb1eaefb389b2c286a836fbca204682"
+    },
+    "seed47_aggressive_1": {
+      "actual_steps": 1000,
+      "status": "PASS",
+      "termination_reason": 8,
+      "gcs_tp": 7,
+      "packet_data_deliveries": 5850,
+      "total_reward": 284.99493033761166,
+      "json_sha256": "526daa28e75d12197a002600f1063dfe421745a479fb2bafc5b9eeda0c0d57ca"
+    }
+  },
+  "cpu_deterministic_repeat_seed44": true,
+  "cpu_false_positive_harness_reproduced": true,
+  "gpu_warp_full_scenario": {
+    "v157_1000_seed44_E4096_patrol": {
+      "envs": 4096,
+      "step_calls": 4096000,
+      "elapsed_seconds": 94.332,
+      "passed": true,
+      "sha256": "138de56d641b2c1655f4a283c43234b74cf5ee4ec8fd6b42cb09892dce5604e9",
+      "legacy_gate_label": "V98_WARP_4096X900_ENDURANCE"
+    },
+    "v157_1000_seed44_gentle_patrol": {
+      "envs": 8,
+      "step_calls": 8000,
+      "elapsed_seconds": 19.096,
+      "passed": true,
+      "sha256": "b89caf57d49456cb8653186502877d2b6a653724b2b74bdb7eca434b1539eb1e",
+      "legacy_gate_label": "V98_WARP_4096X900_ENDURANCE"
+    },
+    "v157_1000_seed45_stationary": {
+      "envs": 8,
+      "step_calls": 8000,
+      "elapsed_seconds": 17.782,
+      "passed": true,
+      "sha256": "a2c555a9405ddca957ed9206531bf6e7f426f883a6a5f254d9e3cbe578ee64bd",
+      "legacy_gate_label": "V98_WARP_4096X900_ENDURANCE"
+    },
+    "v157_1000_seed46_gentle_patrol": {
+      "envs": 8,
+      "step_calls": 8000,
+      "elapsed_seconds": 19.04,
+      "passed": true,
+      "sha256": "6110d44f9d3393c401a59abccfa34bfb5197f8f900597e732fd64022ce248b0b",
+      "legacy_gate_label": "V98_WARP_4096X900_ENDURANCE"
+    }
+  },
+  "gpu_net_mac_cleanroom": {
+    "status": "PASS",
+    "upstream_packet_level_simpy_parity": "NOT_TESTED",
+    "nodes": [
+      2,
+      4,
+      6
+    ]
+  },
+  "v157_g05_scoped_sensor_limit_cpu_warp": {
+    "44": {
+      "status": "SCOPED_PASS",
+      "max_obs_ds_map_500d_diff": 5.960464477539063e-08,
+      "summary_sha256": "d34e592b17953455a352f715ca91d6ec79b9506bfa11053265e2cb128dd3b4e7"
+    },
+    "45": {
+      "status": "SCOPED_PASS",
+      "max_obs_ds_map_500d_diff": 5.960464477539063e-08,
+      "summary_sha256": "48f2203b443582ed511cc23d72ddbda95b056d7c7b430d3008f7bffeb0ec8020"
+    }
+  },
+  "all_cuda_pytest_on_ubuntu_run": false,
+  "full_simpy_uavnetsim_packet_event_parity_proven": false,
+  "environment_physic_config_modified": false,
+  "canonical_actor_modified": false,
+  "new_rl_training_started": false,
+  "scope_disclaimer": "No proof of no future bugs; no full upstream packet-event parity or policy convergence claim"
+}
