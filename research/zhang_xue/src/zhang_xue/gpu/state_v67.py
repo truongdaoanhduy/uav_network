@@ -71,6 +71,7 @@ if HAS_WARP:
         slot_us: wp.int32
         cw_min: wp.int32
         cw_inclusive_upper: wp.int32
+        enable_strongest_capture: wp.int32  # V165 opt-in PHY ablation; baseline 0
         max_retx: wp.int32
         ack_timeout_us: wp.int32
 

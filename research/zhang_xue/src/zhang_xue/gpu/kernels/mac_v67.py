@@ -172,6 +172,23 @@ if HAS_WARP:
                     s.rx_sig[e, rx] = p_rx
                     s.rx_interf[e, rx] = _sum_interf_v67(s, dims, e, rx, tx, tx_p)
             else:
+                # V165 opt-in strongest-SINR capture ONLY for simultaneous
+                # preselected contenders from the same DCF slot.
+                # Do NOT allow a late-arriving frame to preempt the receiver:
+                # late-capture requires separately modeled preamble/SFD sync.
+                # This path is unreachable at enable_strongest_capture=0:
+                # the complete frozen first-acquired lock behavior is preserved.
+                locked_tx = int(s.rx_lock[e, rx])
+                old_same_slot = (ready_mask & (wp.uint32(1) << wp.uint32(locked_tx))) != wp.uint32(0)
+                if dims.enable_strongest_capture != 0 and old_same_slot and p_rx > s.rx_sig[e, rx]:
+                    candidate_interf = _sum_interf_v67(s, dims, e, rx, tx, tx_p)
+                    if p_rx >= (noise_w + candidate_interf) * snr_th and p_rx >= rx_lock_th:
+                        s.rx_lock[e, rx] = wp.int8(tx)
+                        s.rx_corrupt[e, rx] = wp.uint8(0)
+                        s.rx_sig[e, rx] = p_rx
+                        s.rx_interf[e, rx] = candidate_interf
+                # Compute maximal concurrent interference for the *currently*
+                # locked sender. This remains the only effect in default mode.
                 interf = _sum_interf_v67(s, dims, e, rx, int(s.rx_lock[e, rx]), tx_p)
                 if interf > s.rx_interf[e, rx]:
                     s.rx_interf[e, rx] = interf

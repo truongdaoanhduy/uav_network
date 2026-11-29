@@ -68,8 +68,11 @@ class GPUWorldV79Params:
     enable_peer: bool = True
     enable_data_mule: bool = True
     decentralized_peer_select: bool = True
+    enable_strongest_capture: bool = False  # V165 opt-in; never change frozen V157 YAML
 
     def validate(self) -> None:
+        if type(self.enable_strongest_capture) is not bool:
+            raise ValueError("enable_strongest_capture must be boolean (opt-in experimental mode)")
         if not (1 <= self.envs <= 8192 and 1 <= self.horizon <= 1999):
             raise ValueError("envs must be in [1, 8192] and horizon in [1, 1999] (int32 NEVER_US=2e9 us ceiling)")
         # V161: direct Params construction must obey the same unsupported-feature
@@ -243,6 +246,7 @@ class WarpParallelMissionV79:
             decentralized_peer_select=params.decentralized_peer_select,
             aoi_ewma=True, aoi_eta=params.ds_aoi_eta,
             enable_peer_telemetry=params.obs_schema_v2,
+            enable_strongest_capture=params.enable_strongest_capture,
         )
         specs = {
             "positions": ((params.envs, 7, 3), wp.float32),

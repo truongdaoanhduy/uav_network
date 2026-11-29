@@ -155,6 +155,7 @@ class WarpCompressedRadioNetworkV67:
         aoi_eta: float = 0.02,
         rx_lock_on_cca: bool = False,
         cw_inclusive_upper: int = 1,
+        enable_strongest_capture: bool = False,
         device: str = "cpu",
         seed: int = 20261125,
         decentralized_peer_select: bool = True,
@@ -230,6 +231,9 @@ class WarpCompressedRadioNetworkV67:
         if isinstance(cw_inclusive_upper, (bool, np.bool_)) or int(cw_inclusive_upper) not in (0, 1):
             raise ValueError('cw_inclusive_upper must be integer 0 ([0, CW-1]) or 1 ([0, CW])')
         self.dims.cw_inclusive_upper = int(cw_inclusive_upper)
+        if type(enable_strongest_capture) is not bool:
+            raise ValueError("enable_strongest_capture must be bool (opt-in PHY ablation only)")
+        self.dims.enable_strongest_capture = int(enable_strongest_capture)
         self.dims.max_retx = int(proto.max_retries)
         self.dims.ack_timeout_us = int(proto.ack_timeout_us)
 
