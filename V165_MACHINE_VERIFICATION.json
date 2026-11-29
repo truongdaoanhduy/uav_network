@@ -1,0 +1,149 @@
+{
+  "status": "GO_FROZEN_V157_BASELINE_OPTIN_V165_CAPTURE_ABLATION_SEPARATE",
+  "source_commit": "f8f67a50a92e925548481e61a80d209c94abbabc",
+  "frozen_tag": "scenario-v157-v160-frozen-20261129",
+  "frozen_tag_commit": "2becd5ebfc2b7804abf0c6807faf22cdd0f2600f",
+  "frozen_yaml_sha256": "8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530",
+  "frozen_learner_sha256": "b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135",
+  "original_uavnetsim_git_commit": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
+  "user_uploaded_V164_zip_sha256_verified_local": "326cc6d001b440cf46e42ad47deba29808628368341a16e8bcb098d079e1a3ae",
+  "root_manifest": 702,
+  "research_manifest": 144,
+  "git_tracked_source_files": 704,
+  "project_policy_violations": 0,
+  "full_pytest_runs": [
+    {
+      "pass": 952,
+      "skip": 34,
+      "subtests_pass": 203,
+      "fail": 0
+    },
+    {
+      "pass": 952,
+      "skip": 34,
+      "subtests_pass": 203,
+      "fail": 0
+    }
+  ],
+  "new_v165_regressions_pass": 23,
+  "prepatch_expected_FAIL": 7,
+  "warp_cpu_vs_vast_cuda_packet_case_count": 8,
+  "warp_cpu_gpu_all_states_equal": true,
+  "original_simpy_ttl_nodecount_matrix": {
+    "2": {
+      "data_tx": 5,
+      "ack_tx": 2,
+      "rx_ttl_drops": 3,
+      "source_json_sha256": "d4116fd2f570880f0d0839ddca733aa97e11143f4337970c2910a1aba66ab721"
+    },
+    "3": {
+      "data_tx": 5,
+      "ack_tx": 3,
+      "rx_ttl_drops": 2,
+      "source_json_sha256": "70ee69b6d8af58a62ec23acab9e39d4b046fe4652d42cc6a7b4c1398da3e5b23"
+    },
+    "4": {
+      "data_tx": 5,
+      "ack_tx": 4,
+      "rx_ttl_drops": 1,
+      "source_json_sha256": "e242e6d9fd7bfc89802cc9dba137e79397b12137a6c52716f345f5919f00a060"
+    },
+    "6": {
+      "data_tx": 5,
+      "ack_tx": 5,
+      "rx_ttl_drops": 0,
+      "source_json_sha256": "0ddcbb9779d5cc1bf5ebc216bdbfd40a768ab2fc3e2a79ecbfe53897932be7db"
+    },
+    "7": {
+      "data_tx": 5,
+      "ack_tx": 5,
+      "rx_ttl_drops": 0,
+      "source_json_sha256": "510e3e44e55fb5401e28a97884fb4f3748d53c3a39c38596a30d0edaa53a0abe"
+    },
+    "8": {
+      "data_tx": 5,
+      "ack_tx": 5,
+      "rx_ttl_drops": 0,
+      "source_json_sha256": "3e8f987340650c20141d5a3a859a8bf12c3ac9d26461ca6770a1d10bac0b0eef"
+    }
+  },
+  "frozen_default_e4096": {
+    "elapsed_sec": 51.516,
+    "status": "PASS",
+    "V163_all_non_timing_output_fields_identical": true
+  },
+  "capture_off_e4096": {
+    "elapsed_sec": 51.727,
+    "status": "PASS"
+  },
+  "capture_on_e4096": {
+    "elapsed_sec": 51.584,
+    "status": "PASS"
+  },
+  "capture_on_minus_off_e4096_network_deltas": {
+    "stats_gcs": {
+      "off": 23314490,
+      "on": 23314532,
+      "delta_on_minus_off": 42,
+      "relative_change_pct": 0.00018
+    },
+    "stats_mac_ack": {
+      "off": 46970197,
+      "on": 46964392,
+      "delta_on_minus_off": -5805,
+      "relative_change_pct": -0.012359
+    },
+    "stats_drop": {
+      "off": 108122,
+      "on": 107873,
+      "delta_on_minus_off": -249,
+      "relative_change_pct": -0.230295
+    },
+    "stats_retry": {
+      "off": 12136494,
+      "on": 12095662,
+      "delta_on_minus_off": -40832,
+      "relative_change_pct": -0.33644
+    },
+    "stats_ttl": {
+      "off": 0,
+      "on": 0,
+      "delta_on_minus_off": 0,
+      "relative_change_pct": null
+    },
+    "stats_peer": {
+      "off": 0,
+      "on": 0,
+      "delta_on_minus_off": 0,
+      "relative_change_pct": null
+    },
+    "true_confirmed_targets_at_gcs": {
+      "off": 9334,
+      "on": 9334,
+      "delta_on_minus_off": 0,
+      "relative_change_pct": 0.0
+    }
+  },
+  "real_gpu_optimizer_smoke": {
+    "status": "PASS",
+    "matd3_updates": 2,
+    "masac_updates": 2,
+    "matd3_policy_delay": 2,
+    "matd3_polyak_max_abs_error": 3.725290298461914e-09,
+    "heldout_episodes_per_algorithm": 4
+  },
+  "material_unresolved_scientific_gaps": [
+    "No true full original UavNetSim packet parity due custom PHY, packet size, queue and routing",
+    "Same-slot capture only; no late capture, preamble timing, temporal-overlap fractional PHY",
+    "No full scale RF/material calibration/Sionna RT equivalence",
+    "Upstream Packet.__ttl coupled to per-attempt MAC tx; node-count-dependent effects; no multi-hop equal-traffic exhaustive comparison",
+    "DS repeated measurement independence and Pd/Pf uncalibrated",
+    "NVIDIA E4096 gentle patrol proves no tested runtime safety failure, not every possible policy action",
+    "Replay 500K with E1024 shorter than one horizon in retained vector steps",
+    "No long heldout multi-seed MATD3/MASAC convergence test"
+  ],
+  "pilot_2000_to_3000_episodes_executed": false,
+  "standard_conformance_IEEE80211_full": false,
+  "original_upstream_packet_event_parity_full": false,
+  "generated_utc": "2026-11-29T17:26:01.121963+00:00"
+}

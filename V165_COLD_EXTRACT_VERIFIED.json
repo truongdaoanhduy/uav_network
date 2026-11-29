@@ -1,0 +1,19 @@
+{
+  "status": "COLD_ZIP_FULL_SOURCE_PYTEST_AND_UPSTREAM_MANIFEST_PASS",
+  "utc": "2026-11-29T17:26:00.551206+00:00",
+  "initial_zip_sha256_checked": "f8ebce698d807b24edd201baed224ae533d83055d65b30845a12f962f9b41ae2",
+  "zip_members_verified_with_sha256": 956,
+  "independent_source_has_no_git_dir": true,
+  "project_source_files": 704,
+  "upstream_source_tracked_manifest_total": 173,
+  "upstream_source_subset_contains_MIT_license": true,
+  "nested_V163_V162_V161_V160_release_SHA256_verified": true,
+  "frozen_scenario_YAML_and_canonical_learner_sha256_unchanged": true,
+  "cold_root_checksum_entries": 702,
+  "cold_research_checksum_entries": 144,
+  "cold_source_policy_violations": 0,
+  "cold_full_pytest_exit": 0,
+  "cold_full_pytest_summary": "952 passed, 34 skipped, 203 subtests passed, 0 failed",
+  "cold_full_pytest_log_sha256": "9a88245fba49e3d914ceea01582709290b452b1a27106906b7c61dbf036663cf",
+  "note": "A final rebuilt ZIP adding this proof will have different overall SHA but identical tracked source and nested history."
+}
