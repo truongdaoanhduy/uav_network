@@ -141,13 +141,18 @@ def parse_and_validate_args(ROOT: Path, description: str):
     return args
 
 def build_initial_result(args):
+    scenario_sha = __import__("hashlib").sha256(args.scenario.read_bytes()).hexdigest()
+    scenario_lineage = {
+        "3fcfe434b35c29310835c2aa99f982a96c4af58375dc5e916e1e4d017a832fc5": "V103",
+        "8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530": "V157",
+    }.get(scenario_sha, "UNVERIFIED_SCENARIO")
     result = {
-        "status": "RUNNING", "version": "V151", "scenario_lineage": "V103", "envs": args.envs, "steps": args.steps,
+        "status": "RUNNING", "version": "V151", "scenario_lineage": scenario_lineage, "envs": args.envs, "steps": args.steps,
         "train_episode_target":int(args.episodes),"episode_step_limit":int(args.episode_steps),
         "validation_every_episodes":int(args.validation_every_episodes),"snapshot_keep_last":int(args.keep_model_snapshots),
         "algorithm": args.algorithm, "batch_size": args.batch_size,
         "seed":int(args.seed),"scenario_path":str(args.scenario),
-        "scenario_sha256":__import__("hashlib").sha256(args.scenario.read_bytes()).hexdigest(),
+        "scenario_sha256":scenario_sha,
         "learner_config": str(args.learner_config),
         "learning_starts": int(args.learning_starts), "log_interval": args.log_interval,
         "replay_capacity_requested": int(args.replay_capacity),

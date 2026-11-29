@@ -36,14 +36,14 @@ def configured_episode_steps(scenario: Path) -> int:
 def resolve_episode_steps(scenario: Path, requested: int | None, scenario_overrides=()) -> int:
     if scenario_overrides:
         raise ValueError(
-            "V156 scenario-frozen V151 forbids --scenario-set; use a versioned YAML "
-            "and a separately identified experiment instead"
+            "scenario-frozen run rejects runtime overrides; use an explicitly versioned "
+            "scenario YAML for a different episode length or physics."
         )
     expected = configured_episode_steps(scenario)
     if requested is not None and requested != expected:
         raise ValueError(
             f"Episode step mismatch: YAML specifies {expected} step/episode but "
-            f"--episode-steps requests {requested}. The old V151 default of 1000 "
-            f"silently overrode V103's 900. Do not modify the scenario at runtime."
+            f"--steps/--episode-steps requests {requested}. Step means the episode "
+            f"horizon and must match the selected versioned scenario YAML."
         )
     return expected
