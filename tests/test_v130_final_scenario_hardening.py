@@ -73,7 +73,7 @@ class TestV130FinalScenarioHardening(unittest.TestCase):
         self.assertEqual(hashlib.sha256(RF_YAML.read_bytes()).hexdigest(), EXPECTED_RF_SHA)
         algo_files_all = sorted((ROOT / "uav_network/algorithms").rglob("*.py"))
         # V145/V147 add explicitly opt-in variants; preserve the frozen 30-file fingerprint.
-        optional_variants = {"v145_masked_continuous.py", "v147_masked_continuous.py", "v149_masked_continuous.py", "v149_per_coordinate_adam.py"}
+        optional_variants = {"v145_masked_continuous.py", "v147_masked_continuous.py", "v149_masked_continuous.py", "v149_per_coordinate_adam.py", "v152_canonical_power.py"}
         extras = {f.name for f in algo_files_all if f.name in optional_variants}
         self.assertEqual(extras, optional_variants)
         algo_files = [f for f in algo_files_all if f.name not in optional_variants]

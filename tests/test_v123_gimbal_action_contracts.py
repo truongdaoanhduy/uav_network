@@ -108,7 +108,10 @@ def test_original_yaml_algorithm_byte_identity():
               '3ee084e793716baa9ea83d842af0b51345690fdb8156ab0e5c527739ad033b76')
     for p,h in zip(paths,expected):
         assert hashlib.sha256((ROOT/p).read_bytes()).hexdigest()==h
-    algos=sorted((ROOT/'uav_network/algorithms').rglob('*.py'))
+    all_algos=sorted((ROOT/'uav_network/algorithms').rglob('*.py'))
+    optional={"v145_masked_continuous.py", "v147_masked_continuous.py", "v149_masked_continuous.py", "v149_per_coordinate_adam.py", "v152_canonical_power.py"}
+    assert {p.name for p in all_algos if p.name in optional}==optional
+    algos=[p for p in all_algos if p.name not in optional]
     assert len(algos)==30
     digest=hashlib.sha256()
     for p in algos:

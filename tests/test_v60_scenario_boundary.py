@@ -11,7 +11,8 @@ def test_single_canonical_seven_radio_scenario():
     # Root configuration is now strictly separated by responsibility.
     # Old scenario/world YAML at root is still forbidden.
     assert not list((ROOT / "configs").glob("*.yaml")), "Old root scenario YAML must be retired"
-    assert {p.name for p in (ROOT / "configs").iterdir()} <= {"data", "learners"}
+    assert {p.name for p in (ROOT / "configs").iterdir()} <= {"data", "learners", "actions"}
+    assert all(p.name.startswith("v152_") for p in (ROOT / "configs/actions").glob("*.yaml"))
     scenario = ROOT / "research/zhang_xue"
     assert (scenario / "configs/scenario_7radio.yaml").exists()
     assert (scenario / "configs/cpu_smoke.yaml").exists()
@@ -61,7 +62,7 @@ def test_release_source_has_no_old_config_or_notebooks():
     tracked = source_paths(ROOT)
     assert not any(
         name.startswith("configs/")
-        and not name.startswith(("configs/data/", "configs/learners/"))
+        and not name.startswith(("configs/data/", "configs/learners/", "configs/actions/"))
         for name in tracked
     )
     assert not any(name.endswith(".ipynb") for name in tracked)

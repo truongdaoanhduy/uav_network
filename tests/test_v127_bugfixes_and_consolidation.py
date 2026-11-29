@@ -64,7 +64,12 @@ class TestV127BugfixesAndConsolidation(unittest.TestCase):
     def test_v127_canonical_invariants_preserved(self) -> None:
         self.assertEqual(hashlib.sha256(BASE_YAML.read_bytes()).hexdigest(), EXPECTED_BASE_SHA)
         self.assertEqual(hashlib.sha256(RF_YAML.read_bytes()).hexdigest(), EXPECTED_RF_SHA)
-        algo_files = sorted((ROOT / "uav_network/algorithms").rglob("*.py"))
+        all_algo_files = sorted((ROOT / "uav_network/algorithms").rglob("*.py"))
+        # V154: preserve SHA fingerprint of the EXACT 30 original sources;
+        # five opt-in experiment variants are explicitly allowlisted, never imported as baseline.
+        optional = {"v145_masked_continuous.py", "v147_masked_continuous.py", "v149_masked_continuous.py", "v149_per_coordinate_adam.py", "v152_canonical_power.py"}
+        self.assertEqual({p.name for p in all_algo_files if p.name in optional}, optional)
+        algo_files = [p for p in all_algo_files if p.name not in optional]
         self.assertEqual(len(algo_files), 30)
         h = hashlib.sha256()
         for f in algo_files:
