@@ -1,0 +1,929 @@
+{
+  "total": 102,
+  "bucket_counts": {
+    "CLOSED_VERIFIED_IN_CODE": 38,
+    "SCIENTIFIC_GATE_G01_G08": 30,
+    "RETIRED_OR_LOCKED_SCOPE": 31,
+    "DOCUMENTED_ABI_OR_RUNNER_CONTRACT": 3
+  },
+  "conflicts": [
+    {
+      "id": "C01",
+      "category": "STALE_TEST",
+      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "",
+      "root_cause": "V72 expects legacy 65m spawn; V105 S10 changed active 6-UAV spacing to 120m",
+      "v127_resolution": "test_v72... on Vast (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C02",
+      "category": "CONFIG_CONFLICT",
+      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "",
+      "root_cause": "V95 test enables shared_coverage_reward=true without disabling first_visit; active validation rejects this intentionally",
+      "v127_resolution": "test_v95... on Vast (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C03",
+      "category": "BUG",
+      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "",
+      "root_cause": "PEER OFF and data_mule ON changes ACK actor feature denominator by factor num_uavs=6 although no data-mule packets can be forwarded",
+      "v127_resolution": "test_v109_peer_mule_noop 2 GREEN + full suite (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C04",
+      "category": "MODEL_LIMITATION",
+      "v126_status": "PARTIAL_CUTOFF_NOT_CALIBRATED",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G01_DS_TEMPORAL_DEPENDENCE",
+      "root_cause": "Dempster repeated evidence fusion assumes independent samples; correlated sensing can over-confirm",
+      "v127_resolution": "Empirical rho and false-confirm sensitivity. (Gates: G01_DS_TEMPORAL_DEPENDENCE)"
+    },
+    {
+      "id": "C05",
+      "category": "RESEARCH_CHOICE",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G01_DS_TEMPORAL_DEPENDENCE",
+      "root_cause": "confirm_th=.90 retained; .99 improves independent first passage but not sufficient with correlation",
+      "v127_resolution": "GCS-delivered false alarms and missed targets under 900-step routes (Gates: G01_DS_TEMPORAL_DEPENDENCE)"
+    },
+    {
+      "id": "C06",
+      "category": "RESOLVED_BUG",
+      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "",
+      "root_cause": "DS ignorance reward allowed repeat-hover exploitation, first_visit fixes novelty",
+      "v127_resolution": "extended trajectory/reward accounting (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C07",
+      "category": "UNSUPPORTED_CLAIM",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G04_MAC_UPSTREAM",
+      "root_cause": "GPU MAC is a DCF surrogate, NOT identical SimPy UavNetSim",
+      "v127_resolution": "trace parity matched packet ID, retry, ACK, collision, TTL (Gates: G04_MAC_UPSTREAM)"
+    },
+    {
+      "id": "C08",
+      "category": "MODEL_LIMITATION",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G06_NON_ORACLE_MISSIONS",
+      "root_cause": "geometric reachability is not battery-constrained dynamic mission delivery",
+      "v127_resolution": "seeded path reachability by battery and RF stress (Gates: G06_NON_ORACLE_MISSIONS)"
+    },
+    {
+      "id": "C09",
+      "category": "INSUFFICIENT_EVIDENCE",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G06_NON_ORACLE_MISSIONS",
+      "root_cause": "S20 2x2 120-step means identical: no measured benefit of PEER ON despite flags",
+      "v127_resolution": "5+ seeds and measurable treatment effect (Gates: G06_NON_ORACLE_MISSIONS)"
+    },
+    {
+      "id": "C10",
+      "category": "RESEARCH_CHOICE",
+      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
+      "root_cause": "TX power=0.1W fixed and disable learned TX; justified by action utility policy",
+      "v127_resolution": "RF sweep and PDR/energy Pareto before optional action (Gates: G08_TRAINING_POLICY_CONTRACT)"
+    },
+    {
+      "id": "C11",
+      "category": "PHASE2_BLOCKER",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
+      "root_cause": "compact_3 discrete transmission mode exists alongside continuous XY; canonical MATD3/MASAC are not directly hybrid",
+      "v127_resolution": "phase 2 adapter interface spec, no algorithm edits yet (Gates: G08_TRAINING_POLICY_CONTRACT)"
+    },
+    {
+      "id": "C12",
+      "category": "MODEL_LIMITATION",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G03_RF_PROPAGATION",
+      "root_cause": "steady-level Zeng-like power plus optional acceleration; not identical to aircraft measurement",
+      "v127_resolution": "in-flight 900-step GPU energy accounting and battery depletion (Gates: G03_RF_PROPAGATION)"
+    },
+    {
+      "id": "C13",
+      "category": "MODEL_LIMITATION",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G03_RF_PROPAGATION",
+      "root_cause": "12dB/building RF attenuation is synthetic scenario coefficient, not empirical material measurement",
+      "v127_resolution": "PHY/collision/PDR sensitivity ablation (Gates: G03_RF_PROPAGATION)"
+    },
+    {
+      "id": "C14",
+      "category": "OPEN_GAP",
+      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
+      "root_cause": "4096x900 sticky-reset tests monitor sampled states, not exhaustive policy trajectories",
+      "v127_resolution": "action-policy stress; mission energy, radio and safety realism (Gates: G05_CPU_CUDA_WHOLE_WORLD)"
+    },
+    {
+      "id": "C15",
+      "category": "SCIENTIFIC_VALIDITY",
+      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "",
+      "root_cause": "actor semantic pooling is non-simplex (target max, empty min, unknown mean), not posterior BBA",
+      "v127_resolution": "CPU/Warp numeric feature parity under seeded observations (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C16",
+      "category": "OPEN_GAP",
+      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "",
+      "root_cause": "active Warp DS-only; CPU supports legacy Bayesian ablation branch in code but YAML does not invoke it",
+      "v127_resolution": "runtime assertion logged per source and hashes (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C17",
+      "category": "DOCUMENTATION_BUG",
+      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "",
+      "root_cause": "V108 GPU example names missing tests/test_v102_cuda_reset_sanitizer.py",
+      "v127_resolution": "corrected sanitizer result (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C18",
+      "category": "OPEN_GAP",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G04_MAC_UPSTREAM,G06_NON_ORACLE_MISSIONS",
+      "root_cause": "freeze requires pinned upstream packet trace comparison, 5 seeded ablations, cumulative endurance; V108 checklist claims only GPU gates needed",
+      "v127_resolution": "formal freeze evaluator with trace artifacts (Gates: G04_MAC_UPSTREAM, G06_NON_ORACLE_MISSIONS)"
+    },
+    {
+      "id": "C19",
+      "category": "INTERFACE_MISMATCH",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD,G08_TRAINING_POLICY_CONTRACT",
+      "root_cause": "Legacy adapter RAW_DIM=514/DISC_DIM=7 versus active 549/3; canonical learner assumes alive obs[9] and mask obs tail[-3:], but active raw549 has alive obs[5], GCS distance obs[9], HELLO telemetry tail",
+      "v127_resolution": "Patched in V127 (dynamic obs_dim from mask.shape[-1])"
+    },
+    {
+      "id": "C20",
+      "category": "EXPERIMENT_CONFOUND",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "DOCUMENTED_ABI_OR_RUNNER_CONTRACT",
+      "associated_gates": "G03_RF_PROPAGATION",
+      "root_cause": "The two named benchmark YAMLs change PEER, MULE and noise simultaneously (4.389577e-13 vs 4e-11 W). A difference between the two cannot be attributed causally to only PEER/MULE or only RF noise.",
+      "v127_resolution": "paired-seed isolated network factorial (Gates: G03_RF_PROPAGATION)"
+    },
+    {
+      "id": "C21",
+      "category": "INACTIVE_REWARD_KNOBS",
+      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
+      "root_cause": "w_p2p=0 and lambda_b=0 make direct peer-information reward and airtime penalty zero in both active configs. Logging/protocol/flight-energy are still meaningful; do not claim these direct reward incentives are in force.",
+      "v127_resolution": "check direct reward sum and indirect GCS/energy effects (Gates: G08_TRAINING_POLICY_CONTRACT)"
+    },
+    {
+      "id": "C22",
+      "category": "DISABLED_AOI_DS_COUPLING",
+      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "G01_DS_TEMPORAL_DEPENDENCE",
+      "root_cause": "ds_aoi_eta=0 and raw_u16_count preserve evidence with no DS freshness discount. AoI telemetry and first-confirm latency reward remain; cannot claim to implement Xue 2026 full AoI-weighted DS.",
+      "v127_resolution": "AoI mediation ablation and comm-delay benefit (Gates: G01_DS_TEMPORAL_DEPENDENCE)"
+    },
+    {
+      "id": "C23",
+      "category": "PARAMETER_CALIBRATION_GAP",
+      "v126_status": "UNRESOLVED_SENSOR_CALIBRATION",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G01_DS_TEMPORAL_DEPENDENCE,G02_SENSOR_QUALITY",
+      "root_cause": "Pd=.85 Pf=.03 define observation frequencies; fixed DS masses mf=me=.8 represent evidence strength but are not derived/estimated from these sensor characteristics. Not logically impossible; calibration absent.",
+      "v127_resolution": "Provenance and sensor reliability stress distributions. (Gates: G01_DS_TEMPORAL_DEPENDENCE, G02_SENSOR_QUALITY)"
+    },
+    {
+      "id": "C24",
+      "category": "CONTROL_PLANE_SEMANTICS",
+      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "G04_MAC_UPSTREAM",
+      "root_cause": "Comm action 0 SILENT means no new app DATA packet requested by actor; periodic HELLO/routing/MAC control packets can still transmit. Calling it radio-off/spectrum-off would be misleading.",
+      "v127_resolution": "control-plane traffic with all comm actions=0 (Gates: G04_MAC_UPSTREAM)"
+    },
+    {
+      "id": "C25",
+      "category": "FIRST_VISIT_VS_CONFIRMATION",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G06_NON_ORACLE_MISSIONS,G07_SUCCESS_SEMANTICS",
+      "root_cause": "First-visit exploration reward incentivizes new cells while DS threshold .9 with mf=.8 needs >=2 positive observations absent counterevidence; repeated visits may be needed. Potential tradeoff, not established defect.",
+      "v127_resolution": "coverage-versus-verification reward ablation (Gates: G06_NON_ORACLE_MISSIONS, G07_SUCCESS_SEMANTICS)"
+    },
+    {
+      "id": "C26",
+      "category": "COMM_AS_ACTION_CLAIM",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
+      "root_cause": "Scenario exposes compact_3 comm action, but canonical pure-continuous learner may use heuristic comm rule rather than learning it. Thus cannot claim RL learns communication choice, MAC or routing when fixed local controller is used.",
+      "v127_resolution": "end-to-end actor-controller semantics with mask and unit tests (Gates: G08_TRAINING_POLICY_CONTRACT)"
+    },
+    {
+      "id": "C27",
+      "category": "MODEL_SCOPE_GCS_TRUTH",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G06_NON_ORACLE_MISSIONS,G07_SUCCESS_SEMANTICS",
+      "root_cause": "Ground truth is used by simulator to score TP/FP and determine episode success, appropriate for RL reward. Must prove truth not leaked to observation, policy route choice or critic.",
+      "v127_resolution": "nonoracle contract audit all paths (Gates: G06_NON_ORACLE_MISSIONS, G07_SUCCESS_SEMANTICS)"
+    },
+    {
+      "id": "C28",
+      "category": "RF_TIME_DISCRETIZATION",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G03_RF_PROPAGATION,G04_MAC_UPSTREAM",
+      "root_cause": "Active network_substeps defaults to 1: network runs first using current geometry, then motion/sensing. One-second mobility may change links within step; not necessarily bug, but is a fidelity approximation.",
+      "v127_resolution": "channel-update discretization sensitivity (Gates: G03_RF_PROPAGATION, G04_MAC_UPSTREAM)"
+    },
+    {
+      "id": "C29",
+      "category": "STATIC_SCENE_GENERALIZATION",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G02_SENSOR_QUALITY,G06_NON_ORACLE_MISSIONS",
+      "root_cause": "Fixed 50m flight altitude, 15 static targets, 1km square, 5 buildings & two blackout zones, 900s are scenario choices, not proof of general SAR performance.",
+      "v127_resolution": "geometry and instance sensitivity (Gates: G02_SENSOR_QUALITY, G06_NON_ORACLE_MISSIONS)"
+    },
+    {
+      "id": "C30",
+      "category": "REWARD_MISSING_NETWORK_COST",
+      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "G03_RF_PROPAGATION,G08_TRAINING_POLICY_CONTRACT",
+      "root_cause": "lambda_b=0 removes direct airtime penalty; TX battery energy still deducted. If the claim is direct latency-airtime-rate tradeoff in RL reward, the corresponding objective is not active.",
+      "v127_resolution": "radio energy use vs GCS utility Pareto (Gates: G03_RF_PROPAGATION, G08_TRAINING_POLICY_CONTRACT)"
+    },
+    {
+      "id": "C31",
+      "category": "RELEASE_GOVERNANCE",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
+      "root_cause": "587 pytest PASS and CUDA endurance gentle_patrol PASS do not certify scenario truth/physical correctness or RL interface. A reported freeze would be unsupported.",
+      "v127_resolution": "independent decision of freeze evidence (Gates: G05_CPU_CUDA_WHOLE_WORLD)"
+    },
+    {
+      "id": "C32",
+      "category": "SOURCE_PROVENANCE",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G03_RF_PROPAGATION",
+      "root_cause": "Paper reports RF noise 4e-11 W; pinned config.py computes -174+10log10(22MHz)+7 dBm=4.389577e-13 W",
+      "v127_resolution": "full RF noise sweep (Gates: G03_RF_PROPAGATION)"
+    },
+    {
+      "id": "C33",
+      "category": "PACKET_AIRTIME_PARITY",
+      "v126_status": "UNRESOLVED_UPSTREAM_EQUIVALENCE",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G04_MAC_UPSTREAM",
+      "root_cause": "Warp evidence compact frame 280+32*entries us (~312us for one entry) vs UavNetSim paper 1024 byte payload (~4328us at 2Mbps); not same offered bytes",
+      "v127_resolution": "Build same traffic packet-level SimPy comparison; no false equivalence. (Gates: G04_MAC_UPSTREAM)"
+    },
+    {
+      "id": "C34",
+      "category": "NEGATIVE_EFFECT",
+      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "G06_NON_ORACLE_MISSIONS",
+      "root_cause": "Enabling PEER under RF-stress increases peer traffic/retry/drop and reduces mean GCS delivery 56.667% to 24.0%",
+      "v127_resolution": "positive partition relay workload with matched routes/bytes; distinct seeds (Gates: G06_NON_ORACLE_MISSIONS)"
+    },
+    {
+      "id": "C35",
+      "category": "DS_THRESHOLD_TRADEOFF",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G01_DS_TEMPORAL_DEPENDENCE,G02_SENSOR_QUALITY,G06_NON_ORACLE_MISSIONS",
+      "root_cause": "TH0.99 changes required p-n from 2 to 3; GCS false-ever 0.30->0 but delivery 98.0->95.333 in 20 worlds",
+      "v127_resolution": "correlated sensor mission test, multi-seed and 0.90/0.99 pre-registration (Gates: G01_DS_TEMPORAL_DEPENDENCE, G02_SENSOR_QUALITY, G06_NON_ORACLE_MISSIONS)"
+    },
+    {
+      "id": "C36",
+      "category": "ADVERSARIAL_STRESS_SCOPE",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
+      "root_cause": "Earlier gentle_patrol is insufficient; V112 adds 4096x900 random motion/boundary/churn with sticky all-step safety and overflow",
+      "v127_resolution": "read outcomes of 4 x 4096x900 CUDA tests (Gates: G05_CPU_CUDA_WHOLE_WORLD)"
+    },
+    {
+      "id": "C37",
+      "category": "PHYSICAL_STATE_COMMIT_BUG",
+      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "",
+      "root_cause": "CPU step originally computed swept-trajectory safety_violation but committed v_safe position/energy anyway on terminal invalid motion; a first fix broke legacy nonterminal partial sensing mode.",
+      "v127_resolution": "Post-change full CUDA rollout and safety test action/initial-state sweep; inspect legacy nonterminal unsafe-commit if used outside canonical. (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C38",
+      "category": "ACTION_ABI_MISMATCH",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "DOCUMENTED_ABI_OR_RUNNER_CONTRACT",
+      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD,G08_TRAINING_POLICY_CONTRACT",
+      "root_cause": "CPU step treats act_vel_cmd as m/s while GPU vectorized interface uses normalized XY controls; raw numbers are non-equivalent without adapter.",
+      "v127_resolution": "CPU vs Warp paired one-step movement on same initial state, same real speed commands, no safety interventions (Gates: G05_CPU_CUDA_WHOLE_WORLD, G08_TRAINING_POLICY_CONTRACT)"
+    },
+    {
+      "id": "C39",
+      "category": "SUCCESS_SEMANTICS",
+      "v126_status": "UNRESOLVED_SUCCESS_CONTRACT",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G07_SUCCESS_SEMANTICS",
+      "root_cause": "GCS success/reward use ever-true gcs_tp_latch even if current gcs_tp_active later clears on contradictory evidence.",
+      "v127_resolution": "Formal define and assert terminal condition under contradictory evidence. (Gates: G07_SUCCESS_SEMANTICS)"
+    },
+    {
+      "id": "C40",
+      "category": "BLACKOUT_RECOVERY_SEMANTICS",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G04_MAC_UPSTREAM,G07_SUCCESS_SEMANTICS",
+      "root_cause": "Xue paper describes buffer flush at exit; current V113 sends app DATA only if action/route/TTL permit; exit alone is insufficient.",
+      "v127_resolution": "Boundary exit scenario with forced no-route, then restored route: exactly-once GCS ledger/ack and bounded latency (Gates: G04_MAC_UPSTREAM, G07_SUCCESS_SEMANTICS)"
+    },
+    {
+      "id": "C41",
+      "category": "ZHANG_REPRODUCTION_SCOPE",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G01_DS_TEMPORAL_DEPENDENCE,G02_SENSOR_QUALITY",
+      "root_cause": "Zhang 2024 assumes fully connected fusion across UAV and MAX counters; active V113 disables application PEER and fuses SUM at GCS.",
+      "v127_resolution": "Matched base-graph experiment, same sensor seeds, MAX vs SUM and PEER ON/OFF, report overhead and correlations (Gates: G01_DS_TEMPORAL_DEPENDENCE, G02_SENSOR_QUALITY)"
+    },
+    {
+      "id": "C42",
+      "category": "RUNNER_DEFAULT_RISK",
+      "v126_status": "IN_SCOPE_EXCLUDED_RUNNER",
+      "v127_bucket": "DOCUMENTED_ABI_OR_RUNNER_CONTRACT",
+      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
+      "root_cause": "GPU training runner defaults to legacy v77 scenario and baseline-mode hybrid, not frozen V103 DS-only with canonical_continuous.",
+      "v127_resolution": "Canonical wrapper must pin current DS-only configs when phase2 begins. (Gates: G08_TRAINING_POLICY_CONTRACT)"
+    },
+    {
+      "id": "C43",
+      "category": "PRIORITY_NONORACLE_RISK",
+      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
+      "root_cause": "Proposed DS-value-aware priority scheduling must not use GCS private receiver ledger or true_targets; only local ACK/timestamp/route info is available.",
+      "v127_resolution": "No-oracle taint test for learned priority selector, ack-inference, loss/duplicate recovery (Gates: G08_TRAINING_POLICY_CONTRACT)"
+    },
+    {
+      "id": "C44",
+      "category": "ACTION_UTILITY_DEGENERACY",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
+      "root_cause": "A learned send/no-send bit can be trivial if SEND whenever legal dominates HOLD because there is no explicit airtime reward penalty; MAC contention and battery still create implicit costs.",
+      "v127_resolution": "Paired shadow action trials / regret against always-send, include AoI/bytes/delivery/false-confirm CI (Gates: G08_TRAINING_POLICY_CONTRACT)"
+    },
+    {
+      "id": "C45",
+      "category": "PROPOSED_ACTION_ABSENT",
+      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
+      "root_cause": "Proposed HOLD/NEW/PRIORITY action is NOT in compact_3; action index 2 is PEER_SEND not PRIORITY.",
+      "v127_resolution": "Typed action schema, mask+dispatch branch tests, queue priority tests; no claim of implementation before pass (Gates: G08_TRAINING_POLICY_CONTRACT)"
+    },
+    {
+      "id": "C46",
+      "category": "HYBRID_ALGORITHM_PROVENANCE",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
+      "root_cause": "Categorical communication scheduling with continuous XY changes the action distribution and policy gradient/objective relative to canonical continuous TD3/SAC.",
+      "v127_resolution": "Independent mathematical audit of hybrid policy, entropy and Q action encodings, separate source and experiment labels (Gates: G08_TRAINING_POLICY_CONTRACT)"
+    },
+    {
+      "id": "C47",
+      "category": "ZHANG_MOTION_DYNAMICS_DIFFERENCE",
+      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "",
+      "root_cause": "Zhang continuous action is control force/acceleration integrated into velocity; active V113 action is desired XY velocity projected by kinematic safety shield.",
+      "v127_resolution": "Equation/units comparison, physical track parity with common acceleration commands if reproduction required (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C48",
+      "category": "LAUNCHER_MISSING_V83_ACK",
+      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
+      "root_cause": "New canonical wrapper did not expose/forward downstream mandatory --allow-experimental-physics flag, so launch stops before Warp initialization.",
+      "v127_resolution": "GPU 1-env/64-env launch with explicit opt-in; verify no changes to physics (Gates: G08_TRAINING_POLICY_CONTRACT)"
+    },
+    {
+      "id": "C49",
+      "category": "EVENT_DRIVEN_REPEATED_DATA",
+      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "G01_DS_TEMPORAL_DEPENDENCE,G07_SUCCESS_SEMANTICS",
+      "root_cause": "Local sensor re-observations renew dirty timestamp every step; event-driven sends once per step when route exists even for static targets, creating repetitive DATA without improvement in short stationary mission.",
+      "v127_resolution": "Paired 5+ seeds 900 steps; same XY, RF stress, GCS TP latency, PDR, AoI, airtime and energy (Gates: G01_DS_TEMPORAL_DEPENDENCE, G07_SUCCESS_SEMANTICS)"
+    },
+    {
+      "id": "C50",
+      "category": "PACKET_CAP_MISREAD",
+      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "",
+      "root_cause": "The number 62 limits entries per transmitted packet, not dirty-cell cardinality. Saying priority cannot matter because one packet holds everything is a false universal inference.",
+      "v127_resolution": "Dirty entries histogram under 2 blackouts+RF; compare GCS first confirmation and freshness (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C51",
+      "category": "WRAPPER_SCENARIO_SCOPE",
+      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
+      "root_cause": "The V115 wrapper accepted DS-only but arbitrary scenario e.g. RF stress + PEER enabled and could silently claim canonical base. Direct invocation of legacy runner still defaults V77/hybrid.",
+      "v127_resolution": "GPU dry-run and real launch via wrapper; grep provenance recorded in result.json (Gates: G08_TRAINING_POLICY_CONTRACT)"
+    },
+    {
+      "id": "C52",
+      "category": "STALE_ACTIVE_CURRENT_TASK_BAYES",
+      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "",
+      "root_cause": "In V115 current-task still called v91 Bayesian scenario active even though v103 DS YAML is active. Future maintenance/agents could run Bayes by mistake.",
+      "v127_resolution": "Run test_v116_current_task_ds_contract.py with manifest validation (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C53",
+      "category": "V116_GPU_ENV_NOT_READY",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
+      "root_cause": "Accessible Vast NVIDIA RTX3060 12GiB and V113 core sources match V116 hashes; available Python environment does not import torch/warp, so cannot claim fresh V116 CUDA gate.",
+      "v127_resolution": "Post-V113 4096x900 four stress modes, safety faults, packet counters, time, VRAM (Gates: G05_CPU_CUDA_WHOLE_WORLD)"
+    },
+    {
+      "id": "C54",
+      "category": "ALTITUDE_ACTION_NOT_IMPLEMENTED",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
+      "root_cause": "Adding a third continuous v_z head to current fixed-altitude 50m model would be dead; manual act_dim=-3 without physics redesign is invalid.",
+      "v127_resolution": "Vertical sensitivity and nontrivial action effect; same-fixed-seed ablation (Gates: G08_TRAINING_POLICY_CONTRACT)"
+    },
+    {
+      "id": "C55",
+      "category": "POST_V113_FULL_STRESS_ABSENT",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
+      "root_cause": "V112 four CUDA 4096x900 stress tests predate V113 safety terminal patch C37; V113 full pytest 593pass does not automatically certify post-patch 4 stress families.",
+      "v127_resolution": "Post-change four scenarios/adverse actions, source SHA, raw log exit and invariant suite (Gates: G05_CPU_CUDA_WHOLE_WORLD)"
+    },
+    {
+      "id": "C56",
+      "category": "CPU_ONLY_LEARNED_ACTION_RUNTIME",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
+      "root_cause": "Action evidence/relay only wired into CPU env.step; Warp mission.step still takes XY + original comm only.",
+      "v127_resolution": "CPU/Warp same-seed action event parity, 4096-env 900-step stress (Gates: G08_TRAINING_POLICY_CONTRACT)"
+    },
+    {
+      "id": "C57",
+      "category": "NO_HYBRID_RL_POLICY",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
+      "root_cause": "Canonical MATD3 and MASAC learn continuous XY; two categorical action heads are not part of the learner; no trained experimental policy.",
+      "v127_resolution": "RL-gradient / action mask / sampled categorical correctness; paired trained seeds (Gates: G08_TRAINING_POLICY_CONTRACT)"
+    },
+    {
+      "id": "C58",
+      "category": "PRIORITY_SCORE_UNCALIBRATED",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
+      "root_cause": "DS+AoI priority uses engineering score 0.65*mT +0.35*min(age/120,1); these numbers are NOT Zhang/Xue equations.",
+      "v127_resolution": "Sensitivity 0.25/0.5/0.75 DS, age 30/60/120s; generalization (Gates: G08_TRAINING_POLICY_CONTRACT)"
+    },
+    {
+      "id": "C59",
+      "category": "BACKLOG_REQUIRED_FOR_PRIORITY",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
+      "root_cause": "If dirty entries <=62, all priorities may transmit identical content, making scheduling choice ineffective.",
+      "v127_resolution": "5-seed×900 dynamic UAV scenarios; effect size vs newest-first (Gates: G08_TRAINING_POLICY_CONTRACT)"
+    },
+    {
+      "id": "C60",
+      "category": "RELAY_HELLO_STALE",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "G04_MAC_UPSTREAM",
+      "root_cause": "Relay candidates depend on received HELLO routes with 2-s TTL; a valid choice can still be physically disconnected or congested.",
+      "v127_resolution": "5seed moving network path selection versus shortest-hop; drop/loop/TTL (Gates: G04_MAC_UPSTREAM)"
+    },
+    {
+      "id": "C61",
+      "category": "ACTOR_VIEW_CPU_ONLY",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
+      "root_cause": "Experimental augmented actor has 569 features (549+4+8+8), cannot be passed to legacy 553-input canonical actor or Warp 549 without an adapter.",
+      "v127_resolution": "Hybrid actor/critic dimension and masks validated CUDA + PyTorch (Gates: G08_TRAINING_POLICY_CONTRACT)"
+    },
+    {
+      "id": "C62",
+      "category": "RELAY_NOT_PEER_BELIEF_FUSION",
+      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "",
+      "root_cause": "Next-hop changes forwarding route of GCS-bound DATA; it does NOT distribute DS belief into a peer map as Zhang paper assumes.",
+      "v127_resolution": "Zhang MAX fully-connected ablation vs peer exchange (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C63",
+      "category": "CANONICAL_NO_REGRESSION_SCOPE",
+      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
+      "root_cause": "New route cache must not change original baseline packet routing when no experimental actions supplied.",
+      "v127_resolution": ">=5seed×900 traffic traces and Warp parity (Gates: G05_CPU_CUDA_WHOLE_WORLD)"
+    },
+    {
+      "id": "C64",
+      "category": "NO_END_TO_END_LEARNED_DELIVERY_GAIN",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G06_NON_ORACLE_MISSIONS,G08_TRAINING_POLICY_CONTRACT",
+      "root_cause": "5-seed synthetic action effects demonstrate controllability, NOT better learned AoI/GCS delivery on natural 15-target mission.",
+      "v127_resolution": "Five seeds or more×4 worlds×900, paired bootstrap and zero-oracle constraints (Gates: G06_NON_ORACLE_MISSIONS, G08_TRAINING_POLICY_CONTRACT)"
+    },
+    {
+      "id": "C65",
+      "category": "NETWORK_FRAMES_UPSTREAM_UNPROVEN",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G04_MAC_UPSTREAM",
+      "root_cause": "UavNetSim-inspired MAC uses compact DATA and custom timing, not byte/event-equivalent to UavNetSim SimPy.",
+      "v127_resolution": "MAC/PHY event parity with same packet trace (Gates: G04_MAC_UPSTREAM)"
+    },
+    {
+      "id": "C66",
+      "category": "DS_INDEPENDENCE_AND_FP",
+      "v126_status": "PARTIAL_CUTOFF_NOT_CALIBRATED",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G01_DS_TEMPORAL_DEPENDENCE",
+      "root_cause": "SUM of repeated independent evidence can overconfirm if sensor samples correlated. Switching action modes does not fix it.",
+      "v127_resolution": "Calibrate empirical dependence or bound with cautious combination. (Gates: G01_DS_TEMPORAL_DEPENDENCE)"
+    },
+    {
+      "id": "C67",
+      "category": "POSTCHANGE_WARP_SAFETY_GATE",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
+      "root_cause": "V112 GPU 4096×900 stress predates V113 safety fix; V117 CPU-only action code has no GPU implementation.",
+      "v127_resolution": "4×(4096env×900steps) with no overflow/nonfinite/safety faults (Gates: G05_CPU_CUDA_WHOLE_WORLD)"
+    },
+    {
+      "id": "C68",
+      "category": "MOTOR_NORMALIZATION_GPU_ABI",
+      "v126_status": "PATCHED_HISTORIC_PRESTATE_LIMITED",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
+      "root_cause": "V118 per-axis scaling of normalized actions before acceleration differs from CPU pre-normalized disk at nonzero previous velocity",
+      "v127_resolution": "Perform full matched-scenarios CPU/Warp state parity. (Gates: G05_CPU_CUDA_WHOLE_WORLD)"
+    },
+    {
+      "id": "C69",
+      "category": "CANONICAL_WRAPPER_MISLABEL",
+      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
+      "root_cause": "V118 wrapper did not pin scenario/learner hashes or verify pure-GCS flags; arbitrary alternate DS YAML could be labeled canonical",
+      "v127_resolution": "end-to-end learner smoke after freeze (Gates: G08_TRAINING_POLICY_CONTRACT)"
+    },
+    {
+      "id": "C70",
+      "category": "BROKEN_FOUR_STRESS_RUNBOOK",
+      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
+      "root_cause": "V118 documented command omitted required --output and only one mode rather than 4",
+      "v127_resolution": "compare actual output receiver metrics (Gates: G08_TRAINING_POLICY_CONTRACT)"
+    },
+    {
+      "id": "C71",
+      "category": "NATURAL_ACTION_STUDY_REPRODUCIBILITY",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "G06_NON_ORACLE_MISSIONS",
+      "root_cause": "V118 3-seed/300-step summary lacks per-seed raw packet traces and script to reproduce its original V117 action experiment",
+      "v127_resolution": "reproduce natural 900 step multi-seed raw traces only if trying to claim generality (Gates: G06_NON_ORACLE_MISSIONS)"
+    },
+    {
+      "id": "C72",
+      "category": "RESET_STRESS_SCOPE",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
+      "root_cause": "4x 4096x900 tests use reset semantics, monitor world episodes; not each of 4096 worlds untruncated for 900 consecutive steps",
+      "v127_resolution": "sticky 900-step episode assertions and statistical mission outcomes (Gates: G05_CPU_CUDA_WHOLE_WORLD)"
+    },
+    {
+      "id": "C73",
+      "category": "VALIDATION_BUG",
+      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "",
+      "root_cause": "V120 command used --worlds although legacy gate only supports --envs; and its unconditional auto-reset invalidates uninterrupted episode claim",
+      "v127_resolution": "Review historical evidence (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C74",
+      "category": "UNIT_BUG",
+      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "",
+      "root_cause": "Sector controller returned normalized length 1 but CPU env.step expects XY velocity in m/s (15 m/s max)",
+      "v127_resolution": "Review historical evidence (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C75",
+      "category": "CPU_MAC_RACE",
+      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "",
+      "root_cause": "Simultaneous DIFS/backoff expiries were committed sequentially by radio index; hidden terminals could falsely avoid collisions",
+      "v127_resolution": "Review historical evidence (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C76",
+      "category": "AIRTIME_ACCOUNTING",
+      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "",
+      "root_cause": "HELLO peer-telemetry bytes not charged on CPU; Warp V89 already charged telemetry",
+      "v127_resolution": "Review historical evidence (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C77",
+      "category": "DS_RUNTIME_BYPASS",
+      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "",
+      "root_cause": "Legacy CPU config and direct runtime override could enter Bayesian belief despite DS-only active YAML",
+      "v127_resolution": "Review historical evidence (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C78",
+      "category": "CPU_CUDA_TIE",
+      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
+      "root_cause": "FP32 vs FP64 near equal projection costs produced distinct candidate enumeration, up to 2.87m/s",
+      "v127_resolution": "Review historical evidence (Gates: G05_CPU_CUDA_WHOLE_WORLD)"
+    },
+    {
+      "id": "C79",
+      "category": "TEST_FIXTURE_SCOPE",
+      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "",
+      "root_cause": "Test invoked geometry-only projection check_peers=0 yet expected CPU full three-pass peer shield result",
+      "v127_resolution": "Review historical evidence (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C80",
+      "category": "STALE_METADATA",
+      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "",
+      "root_cause": "Active project documentation called obsolete Bayes configuration despite DS-only",
+      "v127_resolution": "Review historical evidence (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C81",
+      "category": "SCIENTIFIC_CLAIM",
+      "v126_status": "OPEN_INHERITED_NEEDS_ACCEPTANCE",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "",
+      "root_cause": "V120 claimed only two GPU checks needed to freeze despite correlated DS and full CPU/GPU/SimPy parity gaps",
+      "v127_resolution": "Reproduce and close with scoped test (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C82",
+      "category": "FEASIBILITY_CLAIM",
+      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "",
+      "root_cause": "Straight-line target-aware path ignoring obstacles/routing falsely described as end-to-end mission feasibility",
+      "v127_resolution": "Review historical evidence (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C83",
+      "category": "PHYSICS_FORMULA_BUG",
+      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "",
+      "root_cause": "zeng_propulsion_power_with_accel_w computed kappa**1.5 * sqrt(1/(hypot(1,x)+x)) instead of exact Zeng 2019 Appendix A Eq. (69) kappa * sqrt(kappa^2/(hypot(kappa,x)+x)), underestimating induced power by 2.35 W at v=10 m/s, a=5 m/s^2",
+      "v127_resolution": "Run pytest on Vast.ai RTX 3060 (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C84",
+      "category": "CPU_GPU_PARITY_BUG",
+      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "",
+      "root_cause": "On terminal safety_violation (safety_failure_terminate=True), Warp _move_v80 zeros intervention[e]=0.0, whereas CPU transition.py kept nonzero shield_intervention and subtracted extra r_blocked_motion penalty",
+      "v127_resolution": "Run pytest on Vast.ai RTX 3060 (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C85",
+      "category": "DS_TEMPORAL_CORRELATION",
+      "v126_status": "PATCHED_OPT_IN_REMAINS_SCIENTIFIC_OPEN",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G01_DS_TEMPORAL_DEPENDENCE",
+      "root_cause": "ds_correlation_mitigation.py only referenced in stand-alone calibration and tests, not in CPU/Warp production sensing",
+      "v127_resolution": "Cần xác định rho/TP/FP để chọn cooldown thực nghiệm, không tự động bật trong YAML. (Gates: G01_DS_TEMPORAL_DEPENDENCE)"
+    },
+    {
+      "id": "C86",
+      "category": "FREEZE_GATE_UNSOUND",
+      "v126_status": "PATCHED_FAIL_CLOSED_FROZEN_FALSE",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
+      "root_cause": "V122 docs state scenario can be frozen after only pytest on Vast",
+      "v127_resolution": "Independent review per G01-G08; never infer freeze from pytest. (Gates: G08_TRAINING_POLICY_CONTRACT)"
+    },
+    {
+      "id": "C87",
+      "category": "OPTICAL_SENSOR_UNCALIBRATED",
+      "v126_status": "SCOPE_CHOICE_OR_DOCUMENTED",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "G02_SENSOR_QUALITY",
+      "root_cause": "Optical cone azimuth pilot has geometric direction and slew but inherits constant pd=.85 and pf=.03 for all off-nadir angles",
+      "v127_resolution": "Reject action from canonical; require GSD/resolution-aware Pd/Pf measured or literature-calibrated and paired benchmark to promote (Gates: G02_SENSOR_QUALITY)"
+    },
+    {
+      "id": "C88",
+      "category": "ACTION_TRANSACTIONALITY",
+      "v126_status": "HISTORICAL_PATCHED_NOT_RETESTED_IN_V124",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "",
+      "root_cause": "Pilot initially committed gimbal orientation before validating motion/comm inputs",
+      "v127_resolution": "Validate action shapes first, commit orientation and network side effects after validation; no Warp pilot implementation (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C89",
+      "category": "BAYES_LEGACY_ARTIFACTS",
+      "v126_status": "DOCUMENTED_INACTIVE_BAYES_ONLY",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "",
+      "root_cause": "Legacy bayes_prior_occupancy dataclass field and mission_v91_bayesian.py archived, although DS-only runtime rejects alternate belief_inference_mode",
+      "v127_resolution": "Remove legacy only with separate compatibility review; no Bayes runtime in canonical. (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C90",
+      "category": "CPU_WARP_STATE_PARITY",
+      "v126_status": "PARTIAL_BOUNDED_GPU_GATE",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
+      "root_cause": "Stationary Warp 4096 x900 performance and shield prestate parity are not whole-world transition parity",
+      "v127_resolution": "Cần same-seed matched position+observations+DS+radio+reward rollout. (Gates: G05_CPU_CUDA_WHOLE_WORLD)"
+    },
+    {
+      "id": "C91",
+      "category": "ACTION_ABLATION_DEGENERACY",
+      "v126_status": "REJECTED_ACTION_NO_CHANGE",
+      "v127_bucket": "RETIRED_OR_LOCKED_SCOPE",
+      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
+      "root_cause": "Proposed learning nonmotion camera azimuth on 6 UAV map risks increasing action dimensions with no demonstrated gain",
+      "v127_resolution": "No camera/altitude/routing/TX/hold action to continuous canonical baseline. (Gates: G08_TRAINING_POLICY_CONTRACT)"
+    },
+    {
+      "id": "C92",
+      "category": "MAC_PARITY_AND_TRAFFIC",
+      "v126_status": "UNRESOLVED_UPSTREAM_EQUIVALENCE",
+      "v127_bucket": "SCIENTIFIC_GATE_G01_G08",
+      "associated_gates": "G04_MAC_UPSTREAM",
+      "root_cause": "Custom 1s PHY snapshot and 70+8kB compressed DS packet differ from upstream packet-level UavNetSim SimPy 1082B and event scheduling",
+      "v127_resolution": "Provide profile comparison, possible calibrated surrogate error bounds. (Gates: G04_MAC_UPSTREAM)"
+    },
+    {
+      "id": "C93",
+      "category": "RF_GATE_LABEL",
+      "v126_status": "PATCHED_TRUE_RF_GPU_GATE",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
+      "root_cause": "V123 repeated CUDA RF-only with noise=4e-11 using Base YAML; not full v105 PEER relay RF stress",
+      "v127_resolution": "Cần không-reset exact RF-stress non-oracle, peer airtime parity and fidelity. (Gates: G05_CPU_CUDA_WHOLE_WORLD)"
+    },
+    {
+      "id": "C94",
+      "category": "PAIRED_CAUSAL_DESIGN",
+      "v126_status": "PATCHED_CPU_PAIRED_PILOT",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "",
+      "root_cause": "Camera comparison keeps seed+trajectory but consumes RNG with different visible-cell sets, making stochastic observations not cell-tick paired",
+      "v127_resolution": "Thêm CTDE/Warptest chỉ nếu đưa sensor mode vào canonical; không thêm action dựa trên pilot. (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C95",
+      "category": "DS_DUPLICATE_PROVENANCE_RECORD",
+      "v126_status": "PATCHED_OPT_IN_SCIENTIFIC_OPEN",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "",
+      "root_cause": "Research DS mitigation module accepted identical per-UAV/cell/timestamp records twice, and failed to reject invalid indices or reversed time.",
+      "v127_resolution": "Caution: Warp kernel does not use this helper; runtime cooldown separately tested. (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C96",
+      "category": "DS_RUNTIME_CPU_WARP_COOLDOWN",
+      "v126_status": "PATCHED_OPT_IN_SCIENTIFIC_OPEN",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "",
+      "root_cause": "Prior offline correlation mitigation was not connected to real sensing; repeated local observations were counted every tick even under correlated error.",
+      "v127_resolution": "Still open science: correlated error model, false positive and true positive trade-off, cooldown choice; not enabled in canonical. (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C97",
+      "category": "PAIRED_CAMERA_RNG_CONFOUNDER",
+      "v126_status": "BOUNDED_TESTED_NOT_FROZEN",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "",
+      "root_cause": "Changing visible camera cells consumed a different sequential random draw stream, invalidating naive seed-only paired comparisons.",
+      "v127_resolution": "Still needs scene-independent detector/gimbal calibration if revisited. No new canonical action. (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C98",
+      "category": "RF_PEER_GPU_GATE_MISLABEL",
+      "v126_status": "BOUNDED_TESTED_NOT_FROZEN",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "",
+      "root_cause": "V123 CUDA RF-only was Base YAML with injected noise; it did not test RF-stress YAML peer/data mule, and no moving no-reset gate.",
+      "v127_resolution": "Not same test: no-reset gentle patrol is v103 Base; v105 stress does reset, and mission metrics are not learning evidence. (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C99",
+      "category": "SCIENTIFIC_FREEZE_GOVERNANCE",
+      "v126_status": "PATCHED_OPT_IN_SCIENTIFIC_OPEN",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "",
+      "root_cause": "Unit tests and stress workload passing cannot independently establish physical/DS/MAC validity or authorise MATD3/MASAC training.",
+      "v127_resolution": "Resolve and independently review eight named gates; leave scenario_frozen=false and phase2=false. (Gates: không trực tiếp)"
+    },
+    {
+      "id": "C100",
+      "category": "WARP_SHIELD_AND_TELEMETRY_BUG",
+      "v126_status": "NEW_IN_V127",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
+      "root_cause": "mission_v80_shield.py:431-432 omitted depleted-depleted pair skip in 2-step lookahead; run_v81_real_rollout.py omitted safety_reason bits 16 & 32",
+      "v127_resolution": "FIXED RED->GREEN in V127 (test_v127_bugfixes_and_consolidation.py PASS)"
+    },
+    {
+      "id": "C101",
+      "category": "CONFIG_VALIDATION_GAP",
+      "v126_status": "NEW_IN_V127",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "G08_TRAINING_POLICY_CONTRACT",
+      "root_cause": "EnvConfigV54 allowed negative reward weights; GPUWorldV79Params.validate() did not check finite/non-negative on 9 reward weights",
+      "v127_resolution": "FIXED RED->GREEN in V127 (configuration.py + mission_v79.py fail-closed)"
+    },
+    {
+      "id": "C102",
+      "category": "CPU_WARP_AOI_PARITY_BUG",
+      "v126_status": "NEW_IN_V127",
+      "v127_bucket": "CLOSED_VERIFIED_IN_CODE",
+      "associated_gates": "G05_CPU_CUDA_WHOLE_WORLD",
+      "root_cause": "mac_v67.py:264 did not update gcs_last_rx_us when novel GCS evidence arrived with gen < gcs_latest, diverging from CPU gcs_last_novel_rx_us",
+      "v127_resolution": "FIXED RED->GREEN in V127 (update gcs_last_rx_us whenever rx == dims.gcs_id and new_info != 0)"
+    }
+  ]
+}

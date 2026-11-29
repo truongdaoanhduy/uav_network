@@ -81,13 +81,13 @@ def metrics(stream,row,envs):
     else:raise ValueError("Unknown JSONL stream")
     return metrics
 
-def archive(stream,raw,start,end):
+def archive(stream,raw,start,end,version="V151"):
     if not raw.endswith(b"\n"):raise ValueError("Incomplete archive")
     secret_values=(os.environ.get("WANDB_API_KEY"),os.environ.get("HF_TOKEN"))
     for v in secret_values:
         if v and len(v)>8 and v.encode() in raw:raise ValueError("Credential leaked into archive")
     if SENSITIVE.search(raw):raise ValueError("Possible access token or private key in JSONL")
-    meta={"schema":"V151_LOG_SHARD","stream":stream,"start_byte":start,"end_byte":end,
+    meta={"schema":version+"_LOG_SHARD","stream":stream,"start_byte":start,"end_byte":end,
           "raw_sha256":digest(raw),"rows":raw.count(b"\n")}
     buf=io.BytesIO()
     with zipfile.ZipFile(buf,"w",zipfile.ZIP_DEFLATED,compresslevel=8) as z:
@@ -98,17 +98,30 @@ def archive(stream,raw,start,end):
 class Mirror:
     def __init__(self,args):
         self.a=args;self.result=args.result.resolve()
-        self.store=self.result.parent/(self.result.stem+".v151_tracking")
+        self.label=getattr(args,"scenario_label","V151").upper()
+        if not re.fullmatch(r"V[0-9]+",self.label):
+            raise ValueError("Invalid scenario label")
+        self.scenario_path=getattr(args,"scenario_path",None)
+        self.scenario_sha256=getattr(args,"scenario_sha256",None)
+        if (self.scenario_path is None) != (self.scenario_sha256 is None):
+            raise ValueError("Scenario path and SHA256 must be supplied together")
+        if self.label!="V151" and self.scenario_path is None:
+            raise ValueError("New scenario tracking requires frozen scenario path and SHA256")
+        if self.scenario_path is not None:
+            if digest(Path(self.scenario_path).read_bytes())!=self.scenario_sha256:
+                raise ValueError("Tracker scenario SHA256 mismatch: refuse incorrect W&B/HF provenance")
+        self.store=self.result.parent/(self.result.stem+"."+self.label.lower()+"_tracking")
         self.store.mkdir(parents=True,exist_ok=True)
         self.state_path=self.store/"state.json"
         if self.state_path.exists():
             self.state=json.loads(self.state_path.read_text())
         else:
-            self.state={"version":"V151","run_id":args.run_id,
+            self.state={"version":self.label,"run_id":args.run_id,
                         "wandb_offset":{k:0 for k in STREAMS},
                         "hf_offset":{k:0 for k in STREAMS},
                         "shards":[],"errors":[],"model_uploads":[]}
         if self.state["run_id"] != args.run_id:raise ValueError("Refuse run-id drift")
+        if self.state.get("version")!=self.label:raise ValueError("Refuse scenario-version drift")
         self.wandb=None;self.hf_api=None;self.last_archive=0.0
         self.wandb_mode="disabled";self.hf_mode="local_zip_only"
     def connect(self):
@@ -116,10 +129,15 @@ class Mirror:
             import wandb
             self.wandb_mode="online" if os.environ.get("WANDB_API_KEY") else "offline"
             self.wandb=wandb.init(entity=self.a.wandb_entity,project=self.a.wandb_project,
-                id=self.a.run_id,name=f"V151-{self.a.algorithm.upper()}-EP20000-H1000-S44",
-                group="V151-XY2-E1024-B2048-R500K",
-                tags=["V151","XY2","seed44","episode1000","validation100",
-                      "test1000",self.a.algorithm],
+                id=self.a.run_id,
+                name=(f"{self.label}-{self.a.algorithm.upper()}-EP{self.a.train_episodes}"
+                      f"-STEP{self.a.episode_steps}-S{self.a.seed}"),
+                group=(f"{self.label}-XY2-E{self.a.envs}-B{self.a.batch_size}"
+                       f"-R{self.a.replay_capacity}"),
+                tags=[self.label,"XY2",f"seed{self.a.seed}",
+                      f"episode_steps{self.a.episode_steps}",
+                      f"validation{self.a.validation_episodes}",
+                      f"test{self.a.test_episodes}",self.a.algorithm],
                 dir=str(self.store),resume="allow",mode=self.wandb_mode,
                 config={"algorithm":self.a.algorithm,"seed":self.a.seed,
                         "target_train_episodes":self.a.train_episodes,
@@ -128,7 +146,10 @@ class Mirror:
                         "test_episodes":self.a.test_episodes,"envs":self.a.envs,
                         "batch_size":self.a.batch_size,"replay_capacity":self.a.replay_capacity,
                         "replay_device":"cpu","baseline_mode":"canonical_continuous",
-                        "scenario":"V103 DS-only XY2; horizon overridden to 1000",
+                        "scenario":self.label+" DS-only XY2; scenario identity verified by hash when supplied",
+                        "scenario_lineage":self.label,
+                        "scenario_path":str(self.scenario_path) if self.scenario_path else None,
+                        "scenario_sha256":self.scenario_sha256,
                         "metric_source":"actual JSONL; no fabricated normalized return"},
                 save_code=False)
             self.wandb.define_metric("time/true_transitions")
@@ -181,7 +202,7 @@ class Mirror:
             try:
                 resp=self.hf_api.upload_file(path_or_fileobj=str(p),repo_id=self.a.hf_repo,
                     repo_type="dataset",path_in_repo=shard["path"],
-                    commit_message="V151 "+self.a.algorithm+" immutable "+shard["stream"]+" audit logs")
+                    commit_message=self.label+" "+self.a.algorithm+" immutable "+shard["stream"]+" audit logs")
                 shard["uploaded"]=True
                 shard["commit"]=str(getattr(resp,"oid",""))
             except Exception as err:
@@ -196,14 +217,14 @@ class Mirror:
             rows,end,raw=read_new(journal_path(self.result,stream),start)
             if not rows:continue
             for row in rows:metrics(stream,row,self.a.envs)
-            data=archive(stream,raw,start,end)
+            data=archive(stream,raw,start,end,version=self.label)
             name=f"{stream}_{start:012d}_{end:012d}_{digest(data)[:12]}.zip"
             p=self.store/name
             if p.exists() and p.read_bytes()!=data:raise IOError("Archive checksum collision")
             if not p.exists():p.write_bytes(data)
             self.state["shards"].append({"stream":stream,"name":name,
                 "sha256":digest(data),"raw_sha256":digest(raw),"uploaded":False,
-                "path":f"runs/{self.a.run_id}/v151/{self.a.algorithm}/seed-{self.a.seed}/logs/{name}"})
+                "path":f"runs/{self.a.run_id}/{self.label.lower()}/{self.a.algorithm}/seed-{self.a.seed}/logs/{name}"})
             self.state["hf_offset"][stream]=end
             atomic_json(self.state_path,self.state)
         self._sync_hf_pending()
@@ -223,10 +244,10 @@ class Mirror:
         for p,label in targets:
             sha=digest(p.read_bytes())
             if any(v["sha256"]==sha and v["label"]==label for v in self.state["model_uploads"]):continue
-            dst=f"runs/{self.a.run_id}/v151/{self.a.algorithm}/seed-{self.a.seed}/models/{label}_{sha[:12]}.pt"
+            dst=f"runs/{self.a.run_id}/{self.label.lower()}/{self.a.algorithm}/seed-{self.a.seed}/models/{label}_{sha[:12]}.pt"
             self.hf_api.upload_file(path_or_fileobj=str(p),repo_id=self.a.hf_repo,
                 repo_type="dataset",path_in_repo=dst,
-                commit_message="V151 "+self.a.algorithm+" model snapshot "+label)
+                commit_message=self.label+" "+self.a.algorithm+" model snapshot "+label)
             self.state["model_uploads"].append({"label":label,"sha256":sha,"remote_path":dst})
             atomic_json(self.state_path,self.state)
     def once(self,force=False):
@@ -236,7 +257,7 @@ class Mirror:
         if self.result.exists() and self.hf_api is not None and self.a.upload_models:
             self.upload_models()
         if self.wandb is not None:self.wandb.finish()
-        atomic_json(self.store/"mirror_report.json",{"version":"V151",
+        atomic_json(self.store/"mirror_report.json",{"version":self.label,
             "wandb_mode":self.wandb_mode,"hf_mode":self.hf_mode,
             "shards":len(self.state["shards"]),
             "uploaded_shards":sum(int(x.get("uploaded",False)) for x in self.state["shards"]),
@@ -247,6 +268,9 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("--result",type=Path,required=True)
     p.add_argument("--run-id",required=True)
+    p.add_argument("--scenario-label",default="V151")
+    p.add_argument("--scenario-path",type=Path,default=None)
+    p.add_argument("--scenario-sha256",default=None)
     p.add_argument("--algorithm",choices=("matd3","masac"),required=True)
     p.add_argument("--seed",type=int,default=44)
     p.add_argument("--train-episodes",type=int,default=20000)

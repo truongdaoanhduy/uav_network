@@ -22,6 +22,11 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "research/zhang_xue/src")]
 
 
+def effective_gate_name(envs: int, steps: int) -> str:
+    """Name the gate after ACTUAL execution, not legacy V98 script filename."""
+    return f"WARP_ENDURANCE_E{envs}_STEP{steps}"
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--scenario", type=Path, default=ROOT / "research/zhang_xue/configs/scenario_v103_ds_only_1km.yaml")
@@ -82,7 +87,8 @@ def main(argv=None) -> int:
     }
     out = {
         "status": "PASS" if all(gates.values()) else "FAIL",
-        "gate": "V98_WARP_4096X900_ENDURANCE",
+        "gate": effective_gate_name(args.envs, args.steps),
+        "historical_script": "v98_warp_4096x900_endurance_gate.py",
         "scenario": str(args.scenario),
         "scenario_sha256": hashlib.sha256(args.scenario.read_bytes()).hexdigest(),
         "device": args.device,
@@ -90,6 +96,8 @@ def main(argv=None) -> int:
         "steps": args.steps,
         "motion": args.motion,
         "total_world_transitions": args.envs * args.steps,
+        "transition_count_semantics": "world step calls; may include done-world no-op calls",
+        "true_nonterminal_transitions_counted": False,
         "elapsed_sec": round(elapsed, 3),
         "world_steps_per_sec": round((args.envs * args.steps) / max(1e-6, elapsed), 1),
         "safety_failed_worlds": safety_fails,
@@ -98,6 +106,7 @@ def main(argv=None) -> int:
         "max_reward_sum_err": max_reward_sum_err,
         "mean_battery_remaining_j": round(mean_bat, 2),
         "torch_peak_vram_mib": round(vram_mb, 2),
+        "vram_note": "PyTorch allocator ONLY; Warp allocations and other GPU processes excluded; do not interpret 0 as zero GPU usage",
         "gates": gates,
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)

@@ -72,6 +72,8 @@ def monitor_command(args,alg,folder,run_id):
     cmd=[sys.executable,str(MIRROR),
        "--result",str(folder/"result.json"),"--run-id",run_id,
        "--algorithm",alg,"--seed",str(args.seed),
+       "--scenario-label","V157","--scenario-path",str(V157),
+       "--scenario-sha256",EXPECTED_V157,
        "--train-episodes",str(args.episodes),
        "--episode-steps",str(args.episode_steps),
        "--validation-episodes",str(args.validation_episodes),

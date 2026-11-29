@@ -21,8 +21,8 @@ from zhang_xue.gpu.mission_v79 import GPUWorldV79Params
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / 'research/zhang_xue/configs/scenario_v103_ds_only_1km.yaml'
-PILOT = ROOT / 'outputs/v127_audit_and_action_pilot/V127_ACTION_PILOT_CRN_RESULTS.json'
-REGISTRY = ROOT / 'outputs/v127_audit_and_action_pilot/V127_CONSOLIDATED_CONFLICTS_C01_C102.json'
+PILOT = ROOT / 'legacy_evidence/v127/V127_ACTION_PILOT_CRN_RESULTS.json'
+REGISTRY = ROOT / 'legacy_evidence/v127/V127_CONSOLIDATED_CONFLICTS_C01_C102.json'
 
 class TestV128ScenarioEvidence(unittest.TestCase):
     def test_wide_mf_060_cannot_force_narrow_with_repeated_evidence(self):
