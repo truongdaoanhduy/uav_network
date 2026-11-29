@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Read-only E2E CPU scenario evidence; no learner or GPU. V158 audit-only instrument."""
 from __future__ import annotations
+from dataclasses import replace
 import argparse, hashlib, json, math, pathlib, sys, time
 import numpy as np
 ROOT=pathlib.Path(__file__).resolve().parents[2]
@@ -9,8 +10,8 @@ from zhang_xue.configuration.loader import load_scenario
 from zhang_xue.environment.core import ZhangXue7NodePacketEnv
 SCENARIO=ROOT/'research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml'
 
-def run(seed:int,mode:str,output:pathlib.Path)->dict:
-    cfg=load_scenario(SCENARIO)
+def run(seed:int,mode:str,output:pathlib.Path,stop_and_wait:bool=False)->dict:
+    cfg=replace(load_scenario(SCENARIO),cpu_stop_and_wait_pending_gate=bool(stop_and_wait))
     env=ZhangXue7NodePacketEnv(cfg)
     obs,global_obs,mask=env.reset(seed=seed)
     start_clock=env.net.sim_time_us
@@ -97,6 +98,7 @@ def run(seed:int,mode:str,output:pathlib.Path)->dict:
     stats={k:int(v) for k,v in env.net.stats.items() if isinstance(v,(int,np.integer))}
     result={'status':status,'scope':'CPU true event-driven MAC; no RL training','scenario':str(SCENARIO),
         'scenario_sha256':hashlib.sha256(SCENARIO.read_bytes()).hexdigest(),'seed':seed,'mode':mode,
+        'effective_cpu_stop_and_wait_pending_gate':bool(stop_and_wait),
         'requested_steps':1000,'actual_steps':env.t,'terminated':bool(term),'truncated':bool(trunc),
         'termination_reason':int(info['termination_reason']), 'episode_end':ended,
         'flags':flags,'first_failures':first_problems,'cpu_event_stats':stats,
@@ -113,7 +115,9 @@ def run(seed:int,mode:str,output:pathlib.Path)->dict:
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--seed',type=int,required=True)
     ap.add_argument('--mode',choices=('patrol','stationary','aggressive'),required=True)
-    ap.add_argument('--output',type=pathlib.Path,required=True);a=ap.parse_args()
+    ap.add_argument('--output',type=pathlib.Path,required=True)
+    ap.add_argument('--stop-and-wait',action='store_true',help='EXPERIMENTAL CPU parity mode; V157 baseline defaults OFF')
+    a=ap.parse_args()
     a.output.parent.mkdir(parents=True,exist_ok=True)
-    return 0 if run(a.seed,a.mode,a.output)['status']=='PASS' else 2
+    return 0 if run(a.seed,a.mode,a.output,stop_and_wait=a.stop_and_wait)['status']=='PASS' else 2
 if __name__=='__main__':raise SystemExit(main())

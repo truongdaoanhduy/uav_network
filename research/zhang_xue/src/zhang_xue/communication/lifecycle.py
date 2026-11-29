@@ -25,6 +25,7 @@ class _NetworkLifecycleMixin:
         enable_data_mule_forwarding: bool = False,
         ds_fusion_mode: str = "sum",
         coalesce_duplicate_queue: bool = False,
+        cpu_stop_and_wait_pending_gate: bool = False,
         rf_obstacle_model: str = "binary_nlos",
         rf_per_building_loss_db: float = 12.0,
         static_evidence_mode: str = "ewma_uq88",
@@ -51,6 +52,7 @@ class _NetworkLifecycleMixin:
         self.ds_me = float(ds_me)
         self.ds_fusion_mode = str(ds_fusion_mode)
         self.coalesce_duplicate_queue = bool(coalesce_duplicate_queue)
+        self.cpu_stop_and_wait_pending_gate = bool(cpu_stop_and_wait_pending_gate)
         self._origin_cursor: Dict[Tuple[int, int], int] = {}
         self.noise_power_w = float(noise_power_w)
         self.snr_th_lin = 10.0 ** (snr_threshold_db / 10.0)

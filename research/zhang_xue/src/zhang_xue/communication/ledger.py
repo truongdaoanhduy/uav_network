@@ -83,6 +83,8 @@ class _NetworkLedgerMixin:
         explicit enqueue_app_data API; ACK cleanup/10s TTL still govern resend.
         Sender-local pending state only: never consult oracle/GCS truth.
         """
+        if not self.cpu_stop_and_wait_pending_gate:
+            return False  # V157 / historical SimPy CPU behavior is immutable by default.
         return any(
             u == src and peer_dst == dst
             and self.e2e_pending_expires_us.get((u, seq), -1) > self.sim_time_us

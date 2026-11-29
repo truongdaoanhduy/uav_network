@@ -1,6 +1,7 @@
 from .shared import *
 from .configuration import EnvConfigV54, make_v57_config
 from .aoi_metrics import fixed_horizon_aoi_no_new_deliveries
+from .coverage_metrics import observed_coverage_stats
 class _TransitionMixin:
     def _active_local_routes(self, actor_id: int) -> Dict[int, Tuple[int, int, int, int]]:
         """Read usable HELLO routes without pruning the actor's local table."""
@@ -376,7 +377,6 @@ class _TransitionMixin:
             if (bool(self.true_targets[cid]) and self.local_tp_latch[cid] == 0
                     and m_t_team >= c.confirm_th and u_ds <= c.ds_uncertainty_ceiling):
                 self.local_tp_latch[cid] = 1
-
         # Active airtime & FP hold penalties
         if tx_p is not None and c.enable_tx_power_control:
             w_p = 0.5 + 0.5 * (tx_p / max(1e-6, c.tx_power_max_w))
@@ -390,7 +390,6 @@ class _TransitionMixin:
         else:
             r_peer_information = c.w_p2p * min(c.reward_peer_cap_per_step, self.net.step_new_peer_cells)
         r_fp_hold = -c.fp_hold * float(self.gcs_fp_latch.sum())
-
         if c.reward_scale_mode == 'per_target_norm':
             t_scale = 15.0 / float(max(1, c.num_targets))
             c_scale = 400.0 / float(max(1, self.num_cells))
@@ -417,11 +416,8 @@ class _TransitionMixin:
         local_tp_now = int(self.local_tp_latch[self.true_targets].sum())
         self.discovery_auc_sum += gcs_tp_now / max(1, c.num_targets)
         self.queue_len_sum += sum(len(self.net.radios[u].queue) for u in range(self.actor_n)) / float(self.actor_n)
-        own_seen = np.any(self.net.ledger_gen_ts_s[self._actor_diag, self._actor_diag, :] >= 0, axis=0)
-        obs_pct = float(own_seen.mean()*100.0)
-        legal_ids = self.legal_cell_ids
-        own_seen_legal_pct = float(own_seen[legal_ids].mean()*100.0)
-        gcs_seen_legal_pct = float((self.net.gcs_latest_u_s[legal_ids] >= 0).mean()*100.0)
+        obs_pct, legal_info = observed_coverage_stats(
+            self.net.ledger_gen_ts_s, self.net.gcs_latest_u_s, self._actor_diag, self.legal_cell_ids)
         enq_gcs = self.net.stats["data_enqueued_gcs"]
         termination_reason = ((1 if (safety_violation and c.safety_failure_terminate) else 0) | (2 if battery_mission_done else 0)
                               | (4 if bool(np.all(self.gcs_tp_active[self.true_targets] == 1)) else 0) | (8 if truncated else 0))
@@ -453,9 +449,6 @@ class _TransitionMixin:
             "mean_first_tp_confirm_latency_s": round(float(np.mean(self.confirm_latencies_s)), 4) if self.confirm_latencies_s else -1.0,
             "mean_gcs_aoi_delivered_cells_s": round(self.delivered_age_sum_s / self.delivered_age_samples, 3) if self.delivered_age_samples > 0 else -1.0,
             "delivered_cell_coverage_pct": round(float((self.net.gcs_latest_u_s >= 0).mean() * 100.0), 2),
-            "team_coverage_legal_pct": round(own_seen_legal_pct, 2),
-            "gcs_delivered_coverage_legal_pct": round(gcs_seen_legal_pct, 2),
-            "legal_target_cell_count": int(legal_ids.size),
             # For never-delivered cells we use elapsed mission time as an explicit
             # initialization convention; this is NOT ground-truth AoI.
             "mean_gcs_aoi_mapwide_censored_s": round(self.mapwide_age_sum_s / max(1, self.mapwide_age_samples), 3),
@@ -503,4 +496,5 @@ class _TransitionMixin:
         if c.enable_gimbal_azimuth_action:
             info["gimbal_pilot_cpu_only"] = True
             info["gimbal_azimuth_rad"] = self.gimbal_azimuth_rad.tolist()
+        info.update(legal_info)
         return obs, state, mask, float(reward), terminated, truncated, info

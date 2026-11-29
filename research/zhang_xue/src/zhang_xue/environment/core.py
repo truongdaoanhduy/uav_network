@@ -58,6 +58,7 @@ class ZhangXue7NodePacketEnv(_ObservationMixin, _TransitionMixin):
             rf_per_building_loss_db=self.cfg.rf_per_building_loss_db,
             enable_data_mule_forwarding=self.effective_data_mule_forwarding,
             coalesce_duplicate_queue=self.cfg.coalesce_duplicate_queue,
+            cpu_stop_and_wait_pending_gate=self.cfg.cpu_stop_and_wait_pending_gate,
             num_uavs=self.actor_n,
             grid_w=self.grid_w,
             cell_size_m=self.cell_size_m,

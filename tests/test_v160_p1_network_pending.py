@@ -8,7 +8,8 @@ SC=ROOT/"research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml"
 def new_dirty_net():
     from zhang_xue.configuration.loader import load_scenario
     from zhang_xue.environment.core import ZhangXue7NodePacketEnv
-    e=ZhangXue7NodePacketEnv(load_scenario(SC));e.reset(seed=44)
+    from dataclasses import replace
+    e=ZhangXue7NodePacketEnv(replace(load_scenario(SC),cpu_stop_and_wait_pending_gate=True));e.reset(seed=44)
     n=e.net
     n.ledger_gen_ts_s[0,0,55]=1
     n.ledger_pos[0,0,55]=256
@@ -46,3 +47,18 @@ def test_warp_existing_pending_mask_semantics():
     assert "s.pending_valid[e, u, p_idx]" in src
     assert "s.pending_expiry[e, u, p_idx] > s.now[e]" in src
     assert "s.dirty_dest[e, u, dst] = wp.uint8(0)" in src
+
+
+def test_default_cpu_v157_keeps_multi_pending_legacy_semantics():
+    from zhang_xue.configuration.loader import load_scenario
+    from zhang_xue.environment.core import ZhangXue7NodePacketEnv
+    env=ZhangXue7NodePacketEnv(load_scenario(SC));env.reset(seed=44)
+    n=env.net
+    assert n.cpu_stop_and_wait_pending_gate is False
+    n.ledger_gen_ts_s[0,0,55]=1
+    n.ledger_pos[0,0,55]=256
+    entries=n.get_dirty_entries_non_oracle(0,6)
+    assert entries
+    assert n.enqueue_app_data(0,6,entries) is not None
+    assert n.count_all_dirty_entries_non_oracle(0,6)==1
+    assert n.get_dirty_entries_non_oracle(0,6)==entries

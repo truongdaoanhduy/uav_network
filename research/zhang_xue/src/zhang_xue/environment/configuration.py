@@ -73,6 +73,7 @@ class EnvConfigV54:
     enable_peer_dissemination: bool = True  # controlled research ablation, mask SHARE_PEERS when false
     enable_data_mule_forwarding: bool = False  # v6.5: store-carry-forward multi-origin relay via SHARE_PEERS
     coalesce_duplicate_queue: bool = False    # optional protocol variant; retain baseline FIFO by default
+    cpu_stop_and_wait_pending_gate: bool = False  # V160 CPU-only MAC parity ablation; FALSE preserves historical API
     scale_obstacles_with_map: bool = True      # v6.5: scale 5 buildings & 2 blackouts proportionally for 2-3 km maps
     rf_obstacle_model: str = 'binary_nlos'      # binary_nlos | multi_obstacle | rf_opaque
     rf_per_building_loss_db: float = 12.0       # parametric RF sweep, not an empirical material calibration
