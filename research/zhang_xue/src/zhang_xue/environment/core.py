@@ -182,6 +182,8 @@ class ZhangXue7NodePacketEnv(_ObservationMixin, _TransitionMixin):
             if math.hypot(cx - gcs_x, cy - gcs_y) < self.cfg.gcs_target_exclusion_m:
                 continue
             legal_cells.append(cid)
+        # Explicitly cache actual target-placement legal area for audit metrics.
+        self.legal_cell_ids = np.asarray(legal_cells, dtype=np.intp)
         if len(legal_cells) < self.cfg.num_targets:
             raise ValueError(
                 f"Not enough legal target cells: {len(legal_cells)} < {self.cfg.num_targets}"

@@ -61,6 +61,8 @@ def metrics(stream,row,envs):
         if int(e["completed_episodes"]) < 1:raise ValueError("No evaluation episodes completed")
         prefix="validation" if stream=="validation" else "test"
         for name in ("return","gcs_delivery_pct","team_coverage_pct",
+                     "team_coverage_legal_pct","gcs_delivered_coverage_pct",
+                     "gcs_delivered_coverage_legal_pct",
                      "full15_success","false_confirmed_cells","safety_failed",
                      "battery_pct","length"):
             for stat in ("mean","iqm","std","median"):
@@ -146,6 +148,13 @@ class Mirror:
                         "test_episodes":self.a.test_episodes,"envs":self.a.envs,
                         "batch_size":self.a.batch_size,"replay_capacity":self.a.replay_capacity,
                         "replay_device":"cpu","baseline_mode":"canonical_continuous",
+                        "v147_inactive_agent_mask":bool(getattr(self.a,"v147_inactive_agent_mask",False)),
+                        "v149_per_agent_alpha":bool(getattr(self.a,"v149_per_agent_alpha",False)),
+                        "learner_variant":(
+                            "v149_masked_continuous" if getattr(self.a,"v149_per_agent_alpha",False)
+                            else "v147_masked_continuous" if getattr(self.a,"v147_inactive_agent_mask",False)
+                            else "canonical_continuous"),
+
                         "scenario":self.label+" DS-only XY2; scenario identity verified by hash when supplied",
                         "scenario_lineage":self.label,
                         "scenario_path":str(self.scenario_path) if self.scenario_path else None,
@@ -271,6 +280,8 @@ def main():
     p.add_argument("--scenario-label",default="V151")
     p.add_argument("--scenario-path",type=Path,default=None)
     p.add_argument("--scenario-sha256",default=None)
+    p.add_argument("--v147-inactive-agent-mask",action="store_true")
+    p.add_argument("--v149-per-agent-alpha",action="store_true")
     p.add_argument("--algorithm",choices=("matd3","masac"),required=True)
     p.add_argument("--seed",type=int,default=44)
     p.add_argument("--train-episodes",type=int,default=20000)

@@ -150,6 +150,8 @@ class GPUWorldV79Params:
             "coalesce_duplicate_queue": False, "reward_scale_mode": "raw",
             "aoi_reward_mode": "exponential", "battery_termination_mode": "all_depleted",
             "safety_failure_terminate": True, "w_p2p": 0.0,
+            "enable_tp_unlatch": False, "scale_obstacles_with_map": True,
+            "peer_reward_mode": "info_gain",
             "gcs_target_exclusion_m": 0.0, "target_min_separation_m": 0.0,
             "mac_difs_us": 50, "mac_sifs_us": 10, "mac_slot_us": 20,
             "mac_cw_min": 31, "mac_max_retries": 5, "mac_ack_timeout_us": 180,

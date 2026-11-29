@@ -85,6 +85,8 @@ def monitor_command(args,alg,folder,run_id):
        "--hf-repo",args.hf_repo,
        "--archive-interval-sec",str(args.hf_archive_interval),
        "--follow","--poll-sec","5"]
+    if alg=="masac" and args.v149_per_agent_alpha:cmd+=["--v149-per-agent-alpha"]
+    if alg=="matd3" and args.v149_per_agent_alpha:cmd+=["--v147-inactive-agent-mask"]
     return cmd
 def launch_one(args,alg):
     run_id="v157"+uuid.uuid4().hex[:12]

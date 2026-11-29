@@ -417,7 +417,11 @@ class _TransitionMixin:
         local_tp_now = int(self.local_tp_latch[self.true_targets].sum())
         self.discovery_auc_sum += gcs_tp_now / max(1, c.num_targets)
         self.queue_len_sum += sum(len(self.net.radios[u].queue) for u in range(self.actor_n)) / float(self.actor_n)
-        obs_pct = float(np.any(self.net.ledger_gen_ts_s[self._actor_diag, self._actor_diag, :] >= 0, axis=0).mean() * 100.0)
+        own_seen = np.any(self.net.ledger_gen_ts_s[self._actor_diag, self._actor_diag, :] >= 0, axis=0)
+        obs_pct = float(own_seen.mean()*100.0)
+        legal_ids = self.legal_cell_ids
+        own_seen_legal_pct = float(own_seen[legal_ids].mean()*100.0)
+        gcs_seen_legal_pct = float((self.net.gcs_latest_u_s[legal_ids] >= 0).mean()*100.0)
         enq_gcs = self.net.stats["data_enqueued_gcs"]
         termination_reason = ((1 if (safety_violation and c.safety_failure_terminate) else 0) | (2 if battery_mission_done else 0)
                               | (4 if bool(np.all(self.gcs_tp_active[self.true_targets] == 1)) else 0) | (8 if truncated else 0))
@@ -449,6 +453,9 @@ class _TransitionMixin:
             "mean_first_tp_confirm_latency_s": round(float(np.mean(self.confirm_latencies_s)), 4) if self.confirm_latencies_s else -1.0,
             "mean_gcs_aoi_delivered_cells_s": round(self.delivered_age_sum_s / self.delivered_age_samples, 3) if self.delivered_age_samples > 0 else -1.0,
             "delivered_cell_coverage_pct": round(float((self.net.gcs_latest_u_s >= 0).mean() * 100.0), 2),
+            "team_coverage_legal_pct": round(own_seen_legal_pct, 2),
+            "gcs_delivered_coverage_legal_pct": round(gcs_seen_legal_pct, 2),
+            "legal_target_cell_count": int(legal_ids.size),
             # For never-delivered cells we use elapsed mission time as an explicit
             # initialization convention; this is NOT ground-truth AoI.
             "mean_gcs_aoi_mapwide_censored_s": round(self.mapwide_age_sum_s / max(1, self.mapwide_age_samples), 3),

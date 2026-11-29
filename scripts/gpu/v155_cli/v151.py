@@ -147,7 +147,7 @@ def build_initial_result(args):
         "8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530": "V157",
     }.get(scenario_sha, "UNVERIFIED_SCENARIO")
     result = {
-        "status": "RUNNING", "version": "V151", "scenario_lineage": scenario_lineage, "envs": args.envs, "steps": args.steps,
+        "status": "RUNNING", "version": scenario_lineage, "scenario_lineage": scenario_lineage, "envs": args.envs, "steps": args.steps,
         "train_episode_target":int(args.episodes),"episode_step_limit":int(args.episode_steps),
         "validation_every_episodes":int(args.validation_every_episodes),"snapshot_keep_last":int(args.keep_model_snapshots),
         "algorithm": args.algorithm, "batch_size": args.batch_size,
@@ -159,6 +159,7 @@ def build_initial_result(args):
         "replay_action_mode": args.replay_action_mode,
         "baseline_mode": args.baseline_mode,
         "v147_inactive_agent_mask": bool(args.v147_inactive_agent_mask),
+        "v149_per_agent_alpha": bool(args.v149_per_agent_alpha),
         "comm_policy": ("event_driven_zero_oracle" if args.baseline_mode == "canonical_continuous" else "learned_compact_3"),
         "shield_penalty_lambda": float(args.shield_penalty_lambda),
         "dual_penalty_transitions_added": 0,

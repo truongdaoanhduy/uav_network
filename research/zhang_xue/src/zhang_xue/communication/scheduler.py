@@ -1,6 +1,13 @@
 from .common import *
 
 
+def contention_window_for_retry(cw_min: int, retx_cnt: int) -> int:
+    """802.11-style saturated CW; in the V157 max-retry=5 scenario CW<=1023 already."""
+    if cw_min < 0 or retx_cnt < 0:
+        raise ValueError("CW parameters must be nonnegative")
+    return min(1023, (cw_min + 1) * (1 << min(retx_cnt, 16)) - 1)
+
+
 class _NetworkSchedulerMixin:
 
     def _resolve_packet_next_hop(self, node_id: int, packet: Packet) -> int:
@@ -129,7 +136,7 @@ class _NetworkSchedulerMixin:
             if r.backoff_frozen:
                 rem = r.backoff_rem_us
             else:
-                cw = (self.protocol.cw_min + 1) * (1 << r.retx_cnt) - 1
+                cw = contention_window_for_retry(self.protocol.cw_min, r.retx_cnt)
                 rem = int(self.rng.integers(0, cw + 1)) * self.protocol.slot_us
             r.backoff_frozen = False
             r.backoff_rem_us = 0

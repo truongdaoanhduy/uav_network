@@ -39,6 +39,28 @@ def summarize_series(values: List[float]) -> Dict[str, float]:
     }
 
 
+def coverage_percentages(own_observed, gcs_received, legal_indices) -> Dict[str, np.ndarray]:
+    """Four explicit area-coverages, no oracle truth or claim of target confirmation.
+
+    Rows are worlds and columns are cells. LEGAL cells are only those valid
+    for target placement (centers outside building footprints). All received
+    means at least one actual GCS DATA ledger receipt, not only sensed locally.
+    """
+    own=np.asarray(own_observed, dtype=np.bool_)
+    gcs=np.asarray(gcs_received, dtype=np.bool_)
+    legal=np.asarray(legal_indices, dtype=np.intp)
+    if own.ndim!=2 or own.shape!=gcs.shape or legal.ndim!=1 or legal.size==0:
+        raise ValueError("Coverage masks must be same (envs, cells) shape and legal indices nonempty")
+    if np.any((legal<0)|(legal>=own.shape[1])) or len(np.unique(legal))!=len(legal):
+        raise ValueError("Illegal or duplicate legal cell indexes")
+    return {
+        "team_coverage_pct": own.mean(1)*100.0,
+        "team_coverage_legal_pct": own[:,legal].mean(1)*100.0,
+        "gcs_delivered_coverage_pct": gcs.mean(1)*100.0,
+        "gcs_delivered_coverage_legal_pct": gcs[:,legal].mean(1)*100.0,
+    }
+
+
 class CompletedEpisodeTracker:
     """Tracks per-env running return/length and snapshots completed worlds BEFORE auto_reset."""
 
@@ -54,6 +76,9 @@ class CompletedEpisodeTracker:
             "gcs_delivery_pct": [],
             "false_confirmed_cells": [],
             "team_coverage_pct": [],
+            "team_coverage_legal_pct": [],
+            "gcs_delivered_coverage_pct": [],
+            "gcs_delivered_coverage_legal_pct": [],
             "battery_pct": [],
             "full15_success": [],
             "safety_failed": [],
@@ -68,6 +93,10 @@ class CompletedEpisodeTracker:
         gcs_fp_counts,
         coverage_pct,
         battery_pct,
+        *,
+        team_legal_coverage_pct=None,
+        gcs_legal_coverage_pct=None,
+        gcs_coverage_pct=None,
     ) -> int:
         """Pure-NumPy update called BEFORE `auto_reset_gpu()`. Returns newly completed count."""
         rew = np.asarray(reward, dtype=np.float64)
@@ -82,12 +111,26 @@ class CompletedEpisodeTracker:
         fp = np.asarray(gcs_fp_counts, dtype=np.float64)
         cov = np.asarray(coverage_pct, dtype=np.float64)
         bat = np.asarray(battery_pct, dtype=np.float64)
+        add_values = {
+            "team_coverage_legal_pct": team_legal_coverage_pct,
+            "gcs_delivered_coverage_legal_pct": gcs_legal_coverage_pct,
+            "gcs_delivered_coverage_pct": gcs_coverage_pct,
+        }
+        for k, values in list(add_values.items()):
+            if values is not None:
+                arr=np.asarray(values,dtype=np.float64)
+                if arr.shape!=(self.num_envs,) or not np.isfinite(arr).all() or ((arr<0)|(arr>100)).any():
+                    raise ValueError("Invalid episode coverage metric: "+k)
+                add_values[k]=arr
         for e in idxs:
             self.records["return"].append(float(self.running_return[e]))
             self.records["length"].append(float(self.running_length[e]))
             self.records["gcs_delivery_pct"].append(float(tp[e] / max(1, self.num_targets) * 100.0))
             self.records["false_confirmed_cells"].append(float(fp[e]))
             self.records["team_coverage_pct"].append(float(cov[e]))
+            for metric, values in add_values.items():
+                if values is not None:
+                    self.records[metric].append(float(values[e]))
             self.records["battery_pct"].append(float(bat[e]))
             self.records["full15_success"].append(1.0 if (tr[e] & 4) != 0 else 0.0)
             self.records["safety_failed"].append(1.0 if (tr[e] & 1) != 0 else 0.0)
@@ -111,10 +154,18 @@ class CompletedEpisodeTracker:
         fp = wp.to_torch(b["gcs_fp"]).float().sum(-1).cpu().numpy()
         gen = wp.to_torch(n["ledger_gen"])
         ids = torch.arange(6, device=gen.device)
-        cov = ((gen[:, ids, ids] >= 0).any(1).float().mean(-1) * 100.0).cpu().numpy()
+        own_seen=(gen[:, ids, ids] >= 0).any(1)
+        cov = (own_seen.float().mean(-1) * 100.0).cpu().numpy()
+        gcs_seen=(wp.to_torch(n["gcs_latest"]) >= 0)
+        legal_idx=wp.to_torch(world.legal).cpu().numpy()
+        areas=coverage_percentages(own_seen.cpu().numpy(),gcs_seen.cpu().numpy(),legal_idx)
         bat = (wp.to_torch(b["battery"]).float().mean(-1) / self.e_max_j * 100.0).cpu().numpy()
         tr_np = t_reason_t.detach().cpu().numpy()
-        return self.record_step_np(rew_np, dn_np, tr_np, tp, fp, cov, bat)
+        return self.record_step_np(
+            rew_np,dn_np,tr_np,tp,fp,cov,bat,
+            team_legal_coverage_pct=areas["team_coverage_legal_pct"],
+            gcs_legal_coverage_pct=areas["gcs_delivered_coverage_legal_pct"],
+            gcs_coverage_pct=areas["gcs_delivered_coverage_pct"])
 
     def summary(self) -> Dict[str, object]:
         return {

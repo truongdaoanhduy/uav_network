@@ -76,15 +76,32 @@ class _NetworkLedgerMixin:
         # Own traffic also takes a turn: 62 own entries cannot starve relay origins.
         return origins
 
+    def _has_live_pending_e2e_for_destination(self, src: int, dst: int) -> bool:
+        """Warp V67 producer parity: one unacknowledged DATA per (UAV,destination).
+
+        This changes the default *environment emission policy*, not the
+        explicit enqueue_app_data API; ACK cleanup/10s TTL still govern resend.
+        Sender-local pending state only: never consult oracle/GCS truth.
+        """
+        return any(
+            u == src and peer_dst == dst
+            and self.e2e_pending_expires_us.get((u, seq), -1) > self.sim_time_us
+            for (u, seq), (peer_dst, _) in self.e2e_pending.items()
+        )
+
     def count_all_dirty_entries_non_oracle(self, src: int, dst: int) -> int:
         """Total dirty (origin, cell) entries before MAX_ENTRIES_PER_PKT (62) truncation."""
         if not (0 <= src < self.actor_n) or not (0 <= dst < self.radio_n) or src == dst:
+            return 0
+        if self._has_live_pending_e2e_for_destination(src, dst):
             return 0
         return sum(int(np.count_nonzero(self._dirty_mask_for_origin(src, dst, o))) for o in self._origin_order(src, dst))
 
     def get_dirty_entries_non_oracle(self, src: int, dst: int) -> List[Tuple[int, int]]:
         """Read-only payload preview from local evidence and local E2E ACK watermarks."""
         if not (0 <= src < self.actor_n) or not (0 <= dst < self.radio_n) or src == dst:
+            return []
+        if self._has_live_pending_e2e_for_destination(src, dst):
             return []
         entries: List[Tuple[int, int]] = []
         for origin in self._origin_order(src, dst):
