@@ -1,0 +1,27 @@
+{
+  "status": "PASS_INDEPENDENT_NOGIT_COLD_EXTRACT_AND_FULL_PYTEST",
+  "input_zip_sha256": "3b7e86a0c3720eacbaedbd8b1f9ccb4184d42990c7807937abf3fbea9b863cf5",
+  "input_zip_members": 947,
+  "input_zip_individual_member_sha_verified": 946,
+  "source_without_git": true,
+  "project_source_files": 709,
+  "upstream_original_source_text": 126,
+  "upstream_all_original_git_tracked_manifest": 173,
+  "nested_v166_history_verified": true,
+  "nested_user_v167_original_verified": true,
+  "cold_source_compileall": "PASS",
+  "cold_root_manifest_checksums": 707,
+  "cold_research_manifest_checksums": 144,
+  "cold_project_policy_files": 709,
+  "cold_policy_violations": 0,
+  "cold_full_pytest": {
+    "passed": 1023,
+    "skipped": 34,
+    "subtests_passed": 203,
+    "failed": 0
+  },
+  "cold_full_pytest_log_sha256": "d44cfe6cde7f21559118a90a90a2bd68b5e31bbec01b9e65ea553d09ed941988",
+  "source_commit": "f6d400cb4ddbf55ded4301f3dc8cac9a8f9a9a81",
+  "generated_utc": "2026-11-29T18:25:39.907719+00:00",
+  "note": "Final release rebuilt after including cold proof/log; outer ZIP SHA will change."
+}

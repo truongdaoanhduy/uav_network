@@ -1,0 +1,128 @@
+{
+  "status": "V168_ENGINEERING_FROZEN_BASELINE_GATE_PASS_OPEN_SCIENTIFIC_ABLATIONS",
+  "code_source_commit": "f6d400cb4ddbf55ded4301f3dc8cac9a8f9a9a81",
+  "original_uavnetsim_pinned_commit": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
+  "frozen_tag": "scenario-v157-v160-frozen-20261129",
+  "frozen_sha256_6_of_6": {
+    "research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml": "8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530",
+    "uav_network/algorithms/baselines/canonical_continuous.py": "b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135",
+    "uav_network/algorithms/baselines/v147_masked_continuous.py": "6a99bcb8fcccd12b124fc9d3c18c69ac906cd4891de5ded28232dab82b778e6a",
+    "uav_network/algorithms/baselines/v149_masked_continuous.py": "a04e0b97eec589801021ac9147509d8f30f55ed9c7d3a5289ddaa491643f4565",
+    "uav_network/algorithms/baselines/v149_per_coordinate_adam.py": "a763f5e0e122456a0785a468682da682fa3b6e5fcdb5d81b0831ba4bef179458",
+    "configs/learners/v145_core_e1024_b2048_cpu_r500k.yaml": "81a48670d46867367809c05c1fd3396e68ad7e6784bedb4e408f255335b8889c"
+  },
+  "newly_discovered_v167_full_repository_regressions": 4,
+  "V167_full_repository_prepatch": {
+    "passed": 1004,
+    "failed": 4,
+    "skipped": 34,
+    "subtests_passed": 203
+  },
+  "V168_numeric_prepatch": {
+    "failed": 8,
+    "passed": 7
+  },
+  "V168_postpatch_focused": {
+    "passed": 71,
+    "failed": 0
+  },
+  "V168_full_pytest_two_independent_runs": [
+    {
+      "passed": 1023,
+      "failed": 0,
+      "skipped": 34,
+      "subtests_passed": 203
+    },
+    {
+      "passed": 1023,
+      "failed": 0,
+      "skipped": 34,
+      "subtests_passed": 203
+    }
+  ],
+  "project_policy": {
+    "source_files": 709,
+    "violations": 0,
+    "max_training_runner_lines": 500
+  },
+  "manifest": {
+    "root_source_sha_count": 707,
+    "research_source_sha_count": 144,
+    "status": "PASS"
+  },
+  "cuda_vast_gpu": "RTX 3060 12288MiB",
+  "cuda_stress_1024env_1000steps": {
+    "boundary_push": {
+      "status": "PASS_STRESS_RESET_MODE",
+      "envs": 1024,
+      "steps": 1000,
+      "ever_safety_failure_worlds": 0,
+      "ever_overflow_worlds": 0,
+      "ever_nonfinite_worlds": 0,
+      "max_reward_component_sum_error": 5.960464477539063e-08
+    },
+    "command_churn": {
+      "status": "PASS_STRESS_RESET_MODE",
+      "envs": 1024,
+      "steps": 1000,
+      "ever_safety_failure_worlds": 0,
+      "ever_overflow_worlds": 0,
+      "ever_nonfinite_worlds": 0,
+      "max_reward_component_sum_error": 0.0
+    },
+    "random_exploration": {
+      "status": "PASS_STRESS_RESET_MODE",
+      "envs": 1024,
+      "steps": 1000,
+      "ever_safety_failure_worlds": 0,
+      "ever_overflow_worlds": 0,
+      "ever_nonfinite_worlds": 0,
+      "max_reward_component_sum_error": 1.9073486328125e-06
+    }
+  },
+  "cuda_frozen_baseline_4096env_1000steps": {
+    "status": "PASS",
+    "seconds": 51.628,
+    "zero_physical_safety_failures": true,
+    "zero_overflow": true,
+    "zero_nonfinite": true,
+    "zero_reward_ledger_err": true,
+    "all_non_timing_fields_identical_to_v166": true
+  },
+  "cuda_marl_optimizer": {
+    "matd3_updates": 2,
+    "masac_updates": 2,
+    "heldout_episodes_each": 4,
+    "status": "PASS_SMOKE_NOT_CONVERGENCE"
+  },
+  "cuda_overflow_fault_injection": {
+    "status": "PASS_EXPECTED_RUNTIME_ERROR",
+    "injected_after_real_cuda_world_step": true,
+    "step_calls": 1,
+    "observed_exception": "Warp packet event/gen overflow during held-out evaluation at step=1: active_overflow_worlds=1"
+  },
+  "original_SimPy_v2_reexecuted_cases": [
+    "0 original_SimPy_single_1024",
+    "0 original_SimPy_single_312",
+    "0 original_SimPy_collision_312",
+    "0 original_SimPy_ack_loss_312",
+    "0 original_SimPy_TTL_extra0",
+    "0 original_SimPy_TTL_extra4",
+    "0 full_original_SimPy_seed44",
+    "0 full_original_SimPy_seed45",
+    "0 full_original_SimPy_seed46"
+  ],
+  "issue_register": {
+    "legacy_v166": 45,
+    "v167_six_fixes": 6,
+    "v168_three_new_defects": 3,
+    "total_indexed": 54,
+    "total_distinct_current_bugs_not_claimed": true
+  },
+  "official_2000episode_V157_launcher_dry_run_passed": true,
+  "actual_2000episode_training_pilot_completed": false,
+  "full_original_UavNetSim_packet_event_parity_claimed": false,
+  "formal_safety_theorem_claimed": false,
+  "complete_bug_free_guarantee": false,
+  "generated_utc": "2026-11-29T18:22:02.102880+00:00"
+}

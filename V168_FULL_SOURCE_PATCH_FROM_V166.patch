@@ -1,0 +1,567 @@
+diff --git a/SOURCE_SHA256_MANIFEST.json b/SOURCE_SHA256_MANIFEST.json
+index 277ca74..535e1ff 100644
+--- a/SOURCE_SHA256_MANIFEST.json
++++ b/SOURCE_SHA256_MANIFEST.json
+@@ -303,8 +303,8 @@
+   "research/zhang_xue/src/zhang_xue/gpu/layout_v67.py": "c96c3accf8c5ff8999a946d0a00d1a7ef8b8e3a0110544896ea1bc2d62ca38d9",
+   "research/zhang_xue/src/zhang_xue/gpu/mac_functions.py": "91da2e0392826d58a3bb5c669b058fdb02568ca3f48be8930e05d8b53514c794",
+   "research/zhang_xue/src/zhang_xue/gpu/mission_v78.py": "359088d18b1e704e6a7c326713eb7effd2e6a84d1c3e69d173f9d97f543d52c8",
+-  "research/zhang_xue/src/zhang_xue/gpu/mission_v79.py": "b6e59ab1409c630fc94382fdd7bd3e5377495c47c335614a9a5afa3c5d833c30",
+-  "research/zhang_xue/src/zhang_xue/gpu/mission_v80.py": "8dbe2e4f682354cff2ef2bb10eb0d3a353318be90aecd46ebcb895a689d232e9",
++  "research/zhang_xue/src/zhang_xue/gpu/mission_v79.py": "0b9aa02b830d5d365899ed953ff2d055933d1220e4755cf91236c918377213c8",
++  "research/zhang_xue/src/zhang_xue/gpu/mission_v80.py": "433a1c5c88e4cc5c2baa6cef0bd1ffc8e3585db6f3cdade611d1e16723f3e444",
+   "research/zhang_xue/src/zhang_xue/gpu/parity_v67_ref.py": "0b25f13fd179605e91e3a587d681a5523e9fa7ea6a82b0604c315cb4b55610f6",
+   "research/zhang_xue/src/zhang_xue/gpu/runtime.py": "6dab1a52feabc855a730dc13efef18f701edc32a6d99ffddc198100a8575f5b6",
+   "research/zhang_xue/src/zhang_xue/gpu/runtime_v65.py": "0322845bcff536e46a57bf2533473d053b8f9e17717d355dafc2757bca82a5ec",
+@@ -350,7 +350,7 @@
+   "scripts/experimental/v152_dispatch.py": "282793a53a43dfa7329f084c7ef59d72eb60915fb98e77393081e79c4bf0a38f",
+   "scripts/experimental/v152_generate_power_learners.py": "7faef0223c7bf4bdae7df4de34f4fb6df095cdf6bb4ec7ce5dc875995756e777",
+   "scripts/experimental/v153_packet_next_hop_cpu_smoke.py": "6941c1953b79ee139ccce950d19d14a96df1ea0e1bcf8b9cecf3088a73db0147",
+-  "scripts/gpu/episode_metrics_v87.py": "dad21292592aee2fc7622d752bf431685b74612beda007b12279deedbcdf5e73",
++  "scripts/gpu/episode_metrics_v87.py": "9f2a653467e5a52ab2fbc4846003210a50554e999e30bc956baad29ba42b035e",
+   "scripts/gpu/evaluate_p02_1_best_checkpoint.py": "04c226fc5c539710c991046c79b12fbf16f3f1f809b57ce8584929f9e09d5784",
+   "scripts/gpu/experimental_power_relay.py": "fff82cce2c3fef33fd87a3b35e5ddc6b82b3eed11ef2cae3c7c69ee1a0af74b1",
+   "scripts/gpu/p02_run_state.py": "ae766cfaf3f3b415279a20f76fef87937276d1231ebdf8934dd9846036176b90",
+@@ -369,7 +369,7 @@
+   "scripts/gpu/run_v145_core_r500k_rollout.py": "a39c94d6eea93dcb47a8c23865bdb94f9bb197135e73809c4e85062aebdf8af4",
+   "scripts/gpu/run_v147_audited_rollout.py": "908ba5c053e3a78f4fa2b8a454a135afef68dae6d5cebaa79903acd8a1fce32e",
+   "scripts/gpu/run_v149_audited_rollout.py": "8235dd47db5c4a1bc157be2ae0bbca414a5d7792592c278b4479d0876c63da22",
+-  "scripts/gpu/run_v151_episode_rollout.py": "f70afa2c1af8080813cf7dc22a43eb702a8119c54bba7d5dfe9ae237790deff2",
++  "scripts/gpu/run_v151_episode_rollout.py": "88d74098dcc0a21404ed14453b26f825327a7379d90f99ffc75803fcf5b8f544",
+   "scripts/gpu/run_v78_real_rollout.py": "fe58a07e53e7361ae6759f805c72a52baaba721a4ddb02806f7a358becc1e0af",
+   "scripts/gpu/run_v79_real_rollout.py": "e08c7ce39b7983cc7dba1177cf92e4c17f2b7ad79c7a62d1ce644cc1bc81a3b0",
+   "scripts/gpu/run_v80_real_rollout.py": "4b8e56a107b21f01ca78b61b17940a080776524165bbe459de777026903ceda5",
+@@ -393,7 +393,7 @@
+   "scripts/gpu/v138_upload_models_to_hub.py": "69de5d58f328f2cf3853bfb87e14e7f94dac53f330c1973b5e0c9dc670ef9b28",
+   "scripts/gpu/v140_training_recipe.py": "0182b9384a9395774b981d505edf33898089e43cef1ee0adca5fac84e0f3e026",
+   "scripts/gpu/v141_cpu_only_replay.py": "c94ba0f9dd0b352082cc658298baa03c0ac653c17d35e5eb082aea5e22070e95",
+-  "scripts/gpu/v151_launch.py": "39a7308e39d6683c92697ed7fac6f9fff14bd408d25b71501466965a90c0b8cb",
++  "scripts/gpu/v151_launch.py": "814963573b9fb4af574cb8c84729f95580af62f974927a4763e0fd26799bde5a",
+   "scripts/gpu/v151_plot.py": "aab2280b7b40a313b38709784cb59c1120b954d9d0407c6fc61e1f879b6fdf4b",
+   "scripts/gpu/v151_tracking.py": "26486b482df50990230e999e172dae33577114a1d6de6daf7a9ad0fd4d43b5df",
+   "scripts/gpu/v155_cli/__init__.py": "e7e5da6cce0eb7b59d7e7bce4e40104d82e3919a98487206a155a08e772aea9d",
+@@ -402,9 +402,9 @@
+   "scripts/gpu/v155_cli/v145.py": "848c7d82b97f1a6952e48438e3aa9a903bf5b1aa7cf84efcc18474fbff517873",
+   "scripts/gpu/v155_cli/v147.py": "ed70ad23754d2d2846f2252591c1a49686df39361b825fc4978154826f9b2499",
+   "scripts/gpu/v155_cli/v149.py": "f92d4f0b8524ed13c45a578a6b68420896560f67990fecd35f824737965630fc",
+-  "scripts/gpu/v155_cli/v151.py": "d2d1315113978a9995c6841e034a5f7f3e519db1a1253a22428c7fe8a2f06e4b",
++  "scripts/gpu/v155_cli/v151.py": "3bd6d1c547407979d46591ed0c7465b117a67b53154943a5230fa1d3da8dca8d",
+   "scripts/gpu/v156_step_contract.py": "2ebfd087176f5617afecd7ec0f9dcff89c4313e7a817361ff9f17375e27eef5d",
+-  "scripts/gpu/v157_launch.py": "bfd6cb0db5c646c7bbc6ed69a5c270d7e1d9cc5a57d8fa80a944611581b033e7",
++  "scripts/gpu/v157_launch.py": "67fa00e2eeff7232da871c420b7b6ce19b96a6e52ec00fc879d02f207a2406e0",
+   "scripts/gpu/v158_scenario_cpu_e2e.py": "f572060bea67af921a73389858957839f49e0f1f769d87429686c7da9d66304b",
+   "scripts/gpu/v161_e1024_replay_500k_microbench.py": "7a9a6f009e911a1dec04b0dfe2f8bc2ad18f20c6a61a2e73ace5197e681a4a9f",
+   "scripts/gpu/v161_optimizer_forensics.py": "83082f94a968cdca19830943f374326089d0ad99949b2bf65a3559fd55bcff4d",
+@@ -416,6 +416,7 @@
+   "scripts/gpu/v165_capture_ablation_actual_warp_probe.py": "3c7671590d1f0a8e9b6798fafea583c246860f13d8bd8bcd84cb5e8e32f085ea",
+   "scripts/gpu/v165_capture_mission_endurance_gate.py": "a8f868488719234420dc0d3064f203c048ca5f5a5ce1870c6df904460119563c",
+   "scripts/gpu/v165_original_simpy_ttl_nodecount_matrix.py": "01322bde821d62aa3d53a004c8df3ead58e46cd4fa1e45e762d4c043357df676",
++  "scripts/gpu/v168_overflow_guard.py": "77102e1a36f03b68bd99163632ed87b0c0dfe203c11c3ef23a24c807882d58ad",
+   "scripts/gpu/v79_selective_reset_safety_gate.py": "1faa9326aa3920c4e44afa22b345a07db2b1853d27fb798dfe4c0920c06bc7c4",
+   "scripts/gpu/v89_environment_gate.py": "46b4b43d41304e5aaea0ebd1d744672bf072158c2448e2b63fb8111fb1e5a008",
+   "scripts/gpu/v91_belief_reliability_audit.py": "881659e73e3bf46cc8e95a02978096603efb8d01ad81aaeead3a70c74e4932c9",
+@@ -575,10 +576,12 @@
+   "tests/test_v163_original_upstream_full_simpy.py": "3210fbd5dfb3c3d17f3bddb098a44a1a289fdc611c982e9622d85d2ffc87a6bc",
+   "tests/test_v163_original_upstream_simpy_packet_parity.py": "8cd2aa0aae7ed538d81df6224dd818e60441bd4104738cb1065720b8b8381777",
+   "tests/test_v165_capture_feature_contract.py": "1eb76344dbd308c6ee496c06cbaeaa103a1c2a2ae4dc28924faf55acf0ae3848",
+-  "tests/test_v165_capture_packet_event_semantics.py": "caf13658a4734a2cdaca92d3523bb08c9da19cee199e9a887d0b65823c7d8de2",
++  "tests/test_v165_capture_packet_event_semantics.py": "1028f3f47e313d0c2bb62173fd50098283b9364b860572b84e89c18d04c40a1f",
+   "tests/test_v165_real_upstream_ttl_nodecount.py": "1e8ae365da9ee5839ad9f7827c8db422bbe0531ae49fc2a2af2a6c9ba0f24cff",
+   "tests/test_v166_finite_rf_and_frozen_config.py": "38ca69fe211c4314596b7454849c850cb1b9129207a2ef4dc87ec850a77841be",
+   "tests/test_v166_learner_source_pin.py": "a7d86521e62b72a8541cbcb2cc5135016657c9b7b1b44e06954d16eafdc80a00",
++  "tests/test_v167_hardening_and_parity_guards.py": "f33ad6ae9aed5294f8fe5bdf4c2b4d4b4f6adbe0c37492b374fbfec9cf34da17",
++  "tests/test_v168_seed_and_rf_numeric_boundary.py": "8ea6bd463171defb5e6edf0eeb3383f54b1f0c66169a43302baef275857d8720",
+   "tests/test_v60_algorithm_smoke.py": "b0e77fa79a51007d4a9dc354285942317a2fcc54d5c884c1d3c0b17092e7a164",
+   "tests/test_v60_scenario_boundary.py": "a314f4dd7eacf5e23ed776f2d84a67c8689d35c72f5bdd2bad8b61c5c801724d",
+   "tests/test_v63_folder_architecture.py": "6c21c3764099630c99f259bf227f166213b6bb49272e8a6bf40628ff0c612a84",
+diff --git a/research/zhang_xue/SHA256_MANIFEST.json b/research/zhang_xue/SHA256_MANIFEST.json
+index 075c208..31531dd 100644
+--- a/research/zhang_xue/SHA256_MANIFEST.json
++++ b/research/zhang_xue/SHA256_MANIFEST.json
+@@ -102,8 +102,8 @@
+   "src/zhang_xue/gpu/layout_v67.py": "c96c3accf8c5ff8999a946d0a00d1a7ef8b8e3a0110544896ea1bc2d62ca38d9",
+   "src/zhang_xue/gpu/mac_functions.py": "91da2e0392826d58a3bb5c669b058fdb02568ca3f48be8930e05d8b53514c794",
+   "src/zhang_xue/gpu/mission_v78.py": "359088d18b1e704e6a7c326713eb7effd2e6a84d1c3e69d173f9d97f543d52c8",
+-  "src/zhang_xue/gpu/mission_v79.py": "b6e59ab1409c630fc94382fdd7bd3e5377495c47c335614a9a5afa3c5d833c30",
+-  "src/zhang_xue/gpu/mission_v80.py": "8dbe2e4f682354cff2ef2bb10eb0d3a353318be90aecd46ebcb895a689d232e9",
++  "src/zhang_xue/gpu/mission_v79.py": "0b9aa02b830d5d365899ed953ff2d055933d1220e4755cf91236c918377213c8",
++  "src/zhang_xue/gpu/mission_v80.py": "433a1c5c88e4cc5c2baa6cef0bd1ffc8e3585db6f3cdade611d1e16723f3e444",
+   "src/zhang_xue/gpu/parity_v67_ref.py": "0b25f13fd179605e91e3a587d681a5523e9fa7ea6a82b0604c315cb4b55610f6",
+   "src/zhang_xue/gpu/runtime.py": "6dab1a52feabc855a730dc13efef18f701edc32a6d99ffddc198100a8575f5b6",
+   "src/zhang_xue/gpu/runtime_v65.py": "0322845bcff536e46a57bf2533473d053b8f9e17717d355dafc2757bca82a5ec",
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/mission_v79.py b/research/zhang_xue/src/zhang_xue/gpu/mission_v79.py
+index 9a18939..43ac7c2 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/mission_v79.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/mission_v79.py
+@@ -73,17 +73,28 @@ class GPUWorldV79Params:
+     def validate(self) -> None:
+         if type(self.enable_strongest_capture) is not bool:
+             raise ValueError("enable_strongest_capture must be boolean (opt-in experimental mode)")
+-        if not (1 <= self.envs <= 8192 and 1 <= self.horizon <= 1999):
+-            raise ValueError("envs must be in [1, 8192] and horizon in [1, 1999] (int32 NEVER_US=2e9 us ceiling)")
++        # V167 N001: strict type & finiteness checks (reject bool-as-int, float-as-int, NaN, invalid str)
++        if type(self.envs) is not int or type(self.horizon) is not int or not (1 <= self.envs <= 8192 and 1 <= self.horizon <= 1999):
++            raise ValueError("envs must be int in [1, 8192] and horizon must be int in [1, 1999] (int32 NEVER_US=2e9 us ceiling)")
++        # V168 N007: Warp int32 seed wraps modulo 2**32; reject colliding seeds.
++        if type(self.seed) is not int or not 0 <= self.seed <= 2**31-1:
++            raise ValueError("seed must be an int in [0, 2147483647]")
++        if type(self.device) is not str or not self.device.strip():
++            raise ValueError("device must be a non-empty string")
++        for bname in ("enable_fp_unlatch", "enable_tp_unlatch", "enable_peer", "enable_data_mule", "decentralized_peer_select"):
++            if type(getattr(self, bname)) is not bool:
++                raise ValueError(f"{bname} must be boolean")
+         # V161: direct Params construction must obey the same unsupported-feature
+         # contract as from_scenario(). TP unlatch is not implemented by GPU kernels.
+         if self.enable_tp_unlatch:
+             raise ValueError("enable_tp_unlatch=True unsupported by Warp GPU runtime")
++        if not self.enable_peer and self.enable_data_mule:
++            raise ValueError("enable_data_mule=True requires enable_peer=True")
+         if self.obstacle_model not in ("binary_nlos", "multi_obstacle", "rf_opaque"):
+             raise ValueError(f"Unsupported obstacle_model: {self.obstacle_model!r}")
+-        if not (1 <= self.queue_capacity <= 127):
+-            raise ValueError("queue_capacity must be in [1, 127]")
+-        if self.per_building_loss_db < 0.0 or not math.isfinite(self.per_building_loss_db):
++        if type(self.queue_capacity) is not int or not (1 <= self.queue_capacity <= 127):
++            raise ValueError("queue_capacity must be int in [1, 127]")
++        if type(self.per_building_loss_db) not in (int, float) or not math.isfinite(self.per_building_loss_db) or self.per_building_loss_db < 0.0:
+             raise ValueError("per_building_loss_db must be finite non-negative")
+         # V166 RF parameter fail-closed: NaN in CCA/SINR silently disables
+         # threshold comparisons in CUDA MAC kernels and poisons the experiment.
+@@ -92,20 +103,26 @@ class GPUWorldV79Params:
+             v = getattr(self, name)
+             if type(v) not in (int, float) or not math.isfinite(v):
+                 raise ValueError(f"{name} must be finite")
++            # Finite dB extremes can still overflow math.pow or underflow
++            # when converted to float32 linear PHY thresholds.
++            exponent10 = v / 10.0 - (3.0 if name == "cca_threshold_dbm" else 0.0)
++            f32 = np.finfo(np.float32)
++            if not math.log10(f32.tiny) <= exponent10 <= math.log10(f32.max):
++                raise ValueError(f"{name} must map to a finite normal float32 threshold")
+         for name in ("noise_power_w", "tx_power_w", "uav_alt_m", "v_max_mps",
+                      "a_max_mps2", "uav_safe_distance_m", "e_max_j", "t_ref_s"):
+             x = getattr(self, name)
+-            if not isinstance(x, (float, int)) or not math.isfinite(x) or x <= 0.0:
++            if type(x) not in (int, float) or not math.isfinite(x) or x <= 0.0:
+                 raise ValueError(f"{name} must be finite and strictly positive")
+         for name in ("pd", "pf", "ds_mf", "ds_me", "confirm_th", "ds_uncertainty_ceiling"):
+             x = getattr(self, name)
+-            if not isinstance(x, (float, int)) or not math.isfinite(x) or not 0.0 < x < 1.0:
++            if type(x) not in (int, float) or not math.isfinite(x) or not 0.0 < x < 1.0:
+                 raise ValueError(f"{name} must be strictly in (0, 1)")
+         if self.pf >= self.pd:
+             raise ValueError("pf must be smaller than pd")
+-        if self.max_events < 1 or self.max_events > 1_000_000:
+-            raise ValueError("max_events must lie within [1, 1000000]")
+-        if not math.isfinite(self.ds_aoi_eta) or self.ds_aoi_eta < 0.0:
++        if type(self.max_events) is not int or self.max_events < 1 or self.max_events > 1_000_000:
++            raise ValueError("max_events must be int within [1, 1000000]")
++        if type(self.ds_aoi_eta) not in (int, float) or not math.isfinite(self.ds_aoi_eta) or self.ds_aoi_eta < 0.0:
+             raise ValueError("ds_aoi_eta must be finite and nonnegative")
+         # V127 C101: fail-closed non-negative finite check on all reward weights
+         for name in (
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/mission_v80.py b/research/zhang_xue/src/zhang_xue/gpu/mission_v80.py
+index 6df77c2..41cfdd9 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/mission_v80.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/mission_v80.py
+@@ -23,7 +23,7 @@ class GPUWorldV80Params(GPUWorldV79Params):
+             raise ValueError("strict_braking_terminate must be bool")
+         # V79 fixed MAC duration, sensing sampling and physical shield assume dt=1s.
+         # Reject alternative dt instead of silently simulating a different experiment.
+-        if not math.isfinite(self.dt_s) or abs(self.dt_s - 1.0) > 1.0e-12:
++        if type(self.dt_s) not in (int, float) or not math.isfinite(self.dt_s) or abs(self.dt_s - 1.0) > 1.0e-12:
+             raise ValueError("V80 Warp runtime requires dt_s=1.0; MAC and safety kernels use a 1s tick")
+ 
+ 
+diff --git a/scripts/gpu/episode_metrics_v87.py b/scripts/gpu/episode_metrics_v87.py
+index 0222c5d..6f9cb24 100644
+--- a/scripts/gpu/episode_metrics_v87.py
++++ b/scripts/gpu/episode_metrics_v87.py
+@@ -219,7 +219,8 @@ def evaluate_policy_heldout(
+         masks = wp.to_torch(world.buffers["mask"]).to(learner_device, dtype=torch.float32)
+         return encode_actor_input_torch(raw, masks)
+ 
+-    for _ in range(int(horizon)):
++    overflow_checked_steps = 0
++    for step_idx in range(int(horizon)):
+         if finished.all():
+             break
+         obs = _obs()
+@@ -234,6 +235,16 @@ def evaluate_policy_heldout(
+                 world.step(wp.from_torch(act_cont, dtype=wp.float32), wp.from_torch(act_dest, dtype=wp.int32))
+         else:
+             world.step(wp.from_torch(act_cont, dtype=wp.float32), wp.from_torch(act_dest, dtype=wp.int32))
++        # V167 N002: fail closed on Warp sticky MAC event overflow during held-out evaluation.
++        if hasattr(world, "network") and hasattr(world.network, "data") and "overflow" in world.network.data:
++            ov = wp.to_torch(world.network.data["overflow"]).to(learner_device)
++            active_ov = int((ov * torch.as_tensor((~finished).astype(np.int64), device=learner_device)).sum().item())
++            overflow_checked_steps = step_idx + 1
++            if active_ov > 0:
++                raise RuntimeError(
++                    f"Warp packet event/gen overflow during held-out evaluation at step={step_idx + 1}: "
++                    f"active_overflow_worlds={active_ov}"
++                )
+         rew = wp.to_torch(world.buffers["reward"]).to(learner_device, dtype=torch.float32)
+         done = wp.to_torch(world.buffers["done"]).to(learner_device, dtype=torch.float32)
+         tr = wp.to_torch(world.buffers["termination_reason"]).to(learner_device)
+@@ -248,4 +259,5 @@ def evaluate_policy_heldout(
+     out["eval_seed"] = int(eval_seed)
+     out["eval_episodes_requested"] = int(episodes)
+     out["deterministic"] = True
++    out["overflow_checked_steps"] = int(overflow_checked_steps)
+     return out
+diff --git a/scripts/gpu/run_v151_episode_rollout.py b/scripts/gpu/run_v151_episode_rollout.py
+index 2a059c7..e52b4e7 100644
+--- a/scripts/gpu/run_v151_episode_rollout.py
++++ b/scripts/gpu/run_v151_episode_rollout.py
+@@ -18,15 +18,7 @@ import time
+ import traceback
+ ROOT = Path(__file__).resolve().parents[2]
+ sys.path[:0] = [str(ROOT), str(ROOT / "research/zhang_xue/src")]
+-def require_no_warp_overflow(world, vector_step: int) -> None:
+-    """Fail closed on any MAC event overflow before the earliest auto reset."""
+-    import warp as wp
+-    count = int(wp.to_torch(world.network.data["overflow"]).sum().item())
+-    if count:
+-        raise RuntimeError(
+-            f"Warp packet event/gen overflow at vector_step={vector_step}: "
+-            f"{count} events before selective auto-reset"
+-        )
++from scripts.gpu.v168_overflow_guard import require_no_warp_overflow
+ def _store_transitions(replay, old, state, action, rew, nextobs, nextstate, term,
+                        world, params, learner_device, mode, lam, *, return_details=False):
+     from replay_v84 import store_transitions
+@@ -95,7 +87,13 @@ def main() -> int:
+         expected_obs_dim = 514 + (35 if params.obs_schema_v2 else 0) + 1 + 3
+         result["v140_replay_budget"] = replay_preflight(capacity=hp.replay_capacity,
+             obs_dim=expected_obs_dim,device=args.replay_device,compact=args.compact_replay)
+-        world = WarpParallelMissionV80(params)
++        # V167 N004: bind Warp init/reset to active Torch CUDA stream.
++        stream = wp.stream_from_torch(torch.cuda.current_stream(torch.device(args.world_device))) if str(args.world_device).startswith("cuda") and torch.cuda.is_available() else None
++        if stream is None:
++            world = WarpParallelMissionV80(params)
++        else:
++            with wp.ScopedStream(stream):
++                world = WarpParallelMissionV80(params)
+         result["initial_world_invariants"] = world.guard()
+         obs_dim = int(world.buffers["obs"].shape[-1]) + 1 + int(world.buffers["mask"].shape[-1])
+         state_dim = 6 * obs_dim
+@@ -441,6 +439,10 @@ def main() -> int:
+         if any(not torch.isfinite(p).all() for p in learner.parameters()):
+             raise FloatingPointError("non-finite final model parameters")
+         result["mission_snapshot"] = mission_snapshot(world)
++        # V167 N006: release training Warp world VRAM before allocating 1000-env final held-out world.
++        del world
++        if torch.cuda.is_available():
++            torch.cuda.empty_cache()
+         snap_dir=args.save_checkpoint.parent/(args.save_checkpoint.stem+".eval_snapshots")
+         result["retained_validation_snapshots"]=[str(p) for p in sorted(snap_dir.glob("step*.pt"))]
+         result["completed_episodes_summary"] = ep_tracker.summary()
+@@ -494,6 +496,5 @@ def main() -> int:
+         print(json.dumps(result, indent=2, allow_nan=False))
+     return 0 if result["status"] == "V84_ROLLOUT_COMPLETED" else (3 if result["status"].startswith("BLOCKED") else 1)
+ 
+-
+ if __name__ == "__main__":
+     sys.exit(main())
+diff --git a/scripts/gpu/v151_launch.py b/scripts/gpu/v151_launch.py
+index 0a1f2d4..953433d 100644
+--- a/scripts/gpu/v151_launch.py
++++ b/scripts/gpu/v151_launch.py
+@@ -21,9 +21,10 @@ def preflight(args):
+         if not p.is_file():raise FileNotFoundError(p)
+     if hashfile(V103)!=EXPECTED_V103:raise RuntimeError("Frozen V103 scenario SHA changed")
+     if hashfile(CANONICAL)!=EXPECTED_CANONICAL:raise RuntimeError("Frozen canonical learner SHA changed")
+-    free=shutil.disk_usage(args.runs_dir).free
+-    # 3 model snapshots + best + final ~0.9 GiB/algorithm, model has 183MiB.
+-    if free<5*1024**3:raise RuntimeError("Need at least 5GiB free disk for model-only checkpointing")
++    if args.execute:
++        free=shutil.disk_usage(args.runs_dir).free
++        # 3 model snapshots + best + final ~0.9 GiB/algorithm, model has 183MiB.
++        if free<5*1024**3:raise RuntimeError("Need at least 5GiB free disk for model-only checkpointing")
+     if args.require_online and not os.getenv("WANDB_API_KEY"):
+         raise RuntimeError("W&B online requested but WANDB_API_KEY is missing; use --offline-ok if willing to train locally + sync later")
+     if args.require_online and not os.getenv("HF_TOKEN"):
+@@ -62,6 +63,7 @@ def command(args,alg,folder):
+         "--output",str(folder/"result.json"),
+         "--allow-experimental-physics"]
+     if alg=="masac" and args.v149_per_agent_alpha:cmd+=["--v149-per-agent-alpha"]
++    if alg=="matd3":cmd+=["--v147-inactive-agent-mask"]
+     if alg=="matd3" and args.matd3_uniform_warmup:
+         cmd+=["--uniform-warmup-transitions",str(args.matd3_uniform_warmup)]
+     return cmd
+diff --git a/scripts/gpu/v155_cli/v151.py b/scripts/gpu/v155_cli/v151.py
+index dd2d03e..01b855f 100644
+--- a/scripts/gpu/v155_cli/v151.py
++++ b/scripts/gpu/v155_cli/v151.py
+@@ -112,7 +112,7 @@ def parse_and_validate_args(ROOT: Path, description: str):
+     if args.resume and not args.checkpoint_interval:
+         parser.error("P02 resume requires --checkpoint-interval to continue saving full state")
+     if args.save_validation_snapshots and not args.validation_every_episodes:
+-        parser.error("--save-validation-snapshots requires --eval-interval > 0")
++        parser.error("--save-validation-snapshots requires --validation-every-episodes > 0")
+     if args.validation_every_episodes:
+         if args.validation_episodes < 1 or args.validation_seed in (args.seed,args.eval_seed):
+             parser.error("P02 validation must use positive episodes and a distinct seed from training and heldout")
+diff --git a/scripts/gpu/v157_launch.py b/scripts/gpu/v157_launch.py
+index 73add01..3483d55 100644
+--- a/scripts/gpu/v157_launch.py
++++ b/scripts/gpu/v157_launch.py
+@@ -16,25 +16,32 @@ CANONICAL=BASE/"uav_network/algorithms/baselines/canonical_continuous.py"
+ # (MATD3->V147, MASAC per-agent alpha->V149). Pin their bytes as well.
+ V147=BASE/"uav_network/algorithms/baselines/v147_masked_continuous.py"
+ V149=BASE/"uav_network/algorithms/baselines/v149_masked_continuous.py"
++V149_ADAM=BASE/"uav_network/algorithms/baselines/v149_per_coordinate_adam.py"
++LEARNER_CFG=BASE/"configs/learners/v145_core_e1024_b2048_cpu_r500k.yaml"
+ EXPECTED_V157="8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530"
+ EXPECTED_CANONICAL="b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135"
+ EXPECTED_V147="6a99bcb8fcccd12b124fc9d3c18c69ac906cd4891de5ded28232dab82b778e6a"
+ EXPECTED_V149="a04e0b97eec589801021ac9147509d8f30f55ed9c7d3a5289ddaa491643f4565"
++EXPECTED_V149_ADAM="a763f5e0e122456a0785a468682da682fa3b6e5fcdb5d81b0831ba4bef179458"
++EXPECTED_LEARNER_CFG="81a48670d46867367809c05c1fd3396e68ad7e6784bedb4e408f255335b8889c"
+ def hashfile(p):
+     h=hashlib.sha256()
+     with p.open("rb") as f:
+         for block in iter(lambda:f.read(1024*1024),b""):h.update(block)
+     return h.hexdigest()
+ def preflight(args):
+-    for p in (RUNNER,MIRROR,V157,CANONICAL,V147,V149):
++    for p in (RUNNER,MIRROR,V157,CANONICAL,V147,V149,V149_ADAM,LEARNER_CFG):
+         if not p.is_file():raise FileNotFoundError(p)
+     if hashfile(V157)!=EXPECTED_V157:raise RuntimeError("Frozen V157 scenario SHA changed")
+     if hashfile(CANONICAL)!=EXPECTED_CANONICAL:raise RuntimeError("Frozen canonical learner SHA changed")
+     if hashfile(V147)!=EXPECTED_V147:raise RuntimeError("Frozen V147 masked MATD3 learner SHA changed")
+     if hashfile(V149)!=EXPECTED_V149:raise RuntimeError("Frozen V149 per-agent-alpha MASAC learner SHA changed")
+-    free=shutil.disk_usage(args.runs_dir).free
+-    # 3 model snapshots + best + final ~0.9 GiB/algorithm, model has 183MiB.
+-    if free<5*1024**3:raise RuntimeError("Need at least 5GiB free disk for model-only checkpointing")
++    if hashfile(V149_ADAM)!=EXPECTED_V149_ADAM:raise RuntimeError("Frozen V149 per-coordinate Adam SHA changed")
++    if hashfile(LEARNER_CFG)!=EXPECTED_LEARNER_CFG:raise RuntimeError("Frozen V145 learner config YAML SHA changed")
++    if args.execute:
++        free=shutil.disk_usage(args.runs_dir).free
++        # 3 model snapshots + best + final ~0.9 GiB/algorithm, model has 183MiB.
++        if free<5*1024**3:raise RuntimeError("Need at least 5GiB free disk for model-only checkpointing")
+     if args.require_online and not os.getenv("WANDB_API_KEY"):
+         raise RuntimeError("W&B online requested but WANDB_API_KEY is missing; use --offline-ok if willing to train locally + sync later")
+     if args.require_online and not os.getenv("HF_TOKEN"):
+@@ -184,7 +191,8 @@ def main():
+         args.episode_steps = resolve_episode_steps(V157, args.steps)
+     except (ValueError, OSError) as exc:
+         p.error(str(exc))
+-    args.runs_dir.mkdir(parents=True,exist_ok=True)
++    if args.execute:
++        args.runs_dir.mkdir(parents=True,exist_ok=True)
+     preflight(args)
+     seq=["masac","matd3"] if args.algorithm=="both" else [args.algorithm]
+     for alg in seq:
+diff --git a/scripts/gpu/v168_overflow_guard.py b/scripts/gpu/v168_overflow_guard.py
+new file mode 100644
+index 0000000..52487d8
+--- /dev/null
++++ b/scripts/gpu/v168_overflow_guard.py
+@@ -0,0 +1,14 @@
++"""Fail-closed Warp MAC overflow check shared by rollout entrypoints."""
++from __future__ import annotations
++
++
++def require_no_warp_overflow(world, vector_step: int) -> None:
++    """Reject any sticky Warp packet/event/gen overflow before selective auto reset."""
++    import warp as wp
++
++    count = int(wp.to_torch(world.network.data["overflow"]).sum().item())
++    if count:
++        raise RuntimeError(
++            f"Warp packet event/gen overflow at vector_step={vector_step}: "
++            f"{count} events before selective auto-reset"
++        )
+diff --git a/tests/test_v165_capture_packet_event_semantics.py b/tests/test_v165_capture_packet_event_semantics.py
+index b9663b4..1ff0674 100644
+--- a/tests/test_v165_capture_packet_event_semantics.py
++++ b/tests/test_v165_capture_packet_event_semantics.py
+@@ -87,6 +87,7 @@ def test_capture_default_off_real_warp_traces_equal_original_v163(name,original)
+ 
+ def test_old_original_v163_probe_live_runs_on_capture_modified_kernel_with_flag_implicitly_off(tmp_path):
+     """Not only replay fixture: launch the pre-existing V163 probe against the V165 kernel."""
++    pytest.importorskip("warp", reason="Requires NVIDIA Warp to run live GPU/CPU probe")
+     proc=subprocess.run([sys.executable,
+         str(BASE/"scripts/gpu/v163_warp_gpu_packet_event_probe.py"),
+         "--device","cpu","--case","collision_312","--cw-mode","upstream",
+@@ -99,6 +100,7 @@ def test_old_original_v163_probe_live_runs_on_capture_modified_kernel_with_flag_
+ 
+ 
+ def test_capture_knob_propagates_through_actual_GPUWorldV80Params_parser_and_mission():
++    pytest.importorskip("warp", reason="Requires NVIDIA Warp to construct WarpParallelMissionV80")
+     from zhang_xue.gpu.mission_v80 import GPUWorldV80Params, WarpParallelMissionV80
+     frozen=BASE/"research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml"
+     params=GPUWorldV80Params.from_yaml(frozen,envs=1,device="cpu",seed=44,
+diff --git a/tests/test_v167_hardening_and_parity_guards.py b/tests/test_v167_hardening_and_parity_guards.py
+new file mode 100644
+index 0000000..b49450e
+--- /dev/null
++++ b/tests/test_v167_hardening_and_parity_guards.py
+@@ -0,0 +1,129 @@
++"""V167 targeted regression tests for N001-N006 hardening fixes."""
++from __future__ import annotations
++import ast
++import importlib.util
++import math
++import sys
++from pathlib import Path
++import pytest
++
++BASE = Path(__file__).resolve().parents[1]
++YAML_V157 = BASE / "research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml"
++
++def _ensure_paths():
++    for p in (BASE, BASE / "research/zhang_xue/src", BASE / "scripts/gpu"):
++        s = str(p)
++        if s not in sys.path:
++            sys.path.insert(0, s)
++
++_ensure_paths()
++from zhang_xue.gpu.mission_v80 import GPUWorldV80Params
++
++
++@pytest.mark.parametrize("kwargs", [
++    {"max_events": float("nan")},
++    {"max_events": True},
++    {"max_events": 100.5},
++    {"seed": float("nan")},
++    {"seed": -1},
++    {"seed": "44"},
++    {"seed": True},
++    {"device": 123},
++    {"device": "   "},
++    {"envs": True},
++    {"envs": 4.5},
++    {"horizon": True},
++    {"horizon": 100.5},
++    {"queue_capacity": True},
++    {"queue_capacity": 64.5},
++    {"enable_fp_unlatch": "false"},
++    {"enable_fp_unlatch": float("nan")},
++    {"enable_tp_unlatch": None},
++    {"enable_tp_unlatch": 0},
++    {"enable_peer": "false"},
++    {"enable_data_mule": "false"},
++    {"decentralized_peer_select": "false"},
++    {"enable_peer": False, "enable_data_mule": True},
++    {"v_max_mps": True},
++    {"noise_power_w": True},
++    {"per_building_loss_db": True},
++    {"per_building_loss_db": None},
++    {"ds_aoi_eta": None},
++    {"dt_s": True},
++    {"dt_s": None},
++])
++def test_n001_v79_v80_params_reject_invalid_types_and_nan(kwargs):
++    with pytest.raises(ValueError):
++        GPUWorldV80Params.from_yaml(YAML_V157, envs=kwargs.pop("envs", 1),
++                                    device=kwargs.pop("device", "cpu"),
++                                    seed=kwargs.pop("seed", 44), **kwargs)
++
++
++def test_n001_frozen_v157_yaml_still_valid():
++    p = GPUWorldV80Params.from_yaml(YAML_V157, envs=1, device="cpu", seed=44)
++    assert p.envs == 1
++    assert p.horizon == 1000
++    assert p.enable_tp_unlatch is False
++    assert p.strict_braking_terminate is False
++
++
++def test_n002_heldout_eval_checks_warp_overflow():
++    src = (BASE / "scripts/gpu/episode_metrics_v87.py").read_text(encoding="utf-8")
++    assert 'world.network.data["overflow"]' in src or "require_no_warp_overflow" in src
++    assert "overflow_checked_steps" in src
++
++
++def test_n003_v157_launch_pins_adam_and_learner_yaml():
++    src = (BASE / "scripts/gpu/v157_launch.py").read_text(encoding="utf-8")
++    assert "v149_per_coordinate_adam.py" in src
++    assert "v145_core_e1024_b2048_cpu_r500k.yaml" in src
++    assert "a763f5e0e122456a0785a468682da682fa3b6e5fcdb5d81b0831ba4bef179458" in src
++    assert "81a48670d46867367809c05c1fd3396e68ad7e6784bedb4e408f255335b8889c" in src
++
++
++def test_n003_v151_launch_passes_matd3_inactive_mask():
++    src = (BASE / "scripts/gpu/v151_launch.py").read_text(encoding="utf-8")
++    assert "--v147-inactive-agent-mask" in src
++
++
++def test_n004_train_rollout_wraps_world_init_in_scoped_stream():
++    src = (BASE / "scripts/gpu/run_v151_episode_rollout.py").read_text(encoding="utf-8")
++    tree = ast.parse(src)
++    found_scoped_init = False
++    for node in ast.walk(tree):
++        if isinstance(node, ast.With):
++            ctx_src = ast.unparse(node)
++            if "ScopedStream" in ctx_src and "WarpParallelMissionV80(params)" in ctx_src:
++                found_scoped_init = True
++                break
++    assert found_scoped_init, "WarpParallelMissionV80(params) in run_v151_episode_rollout.py must be wrapped in wp.ScopedStream"
++
++
++def test_n005_v151_cli_error_message_not_contradictory():
++    src = (BASE / "scripts/gpu/v155_cli/v151.py").read_text(encoding="utf-8")
++    assert "--save-validation-snapshots requires --eval-interval > 0" not in src
++    assert "--save-validation-snapshots requires --validation-every-episodes > 0" in src
++
++
++def test_n005_v157_launch_dry_run_has_no_mkdir_side_effect(tmp_path):
++    spec = importlib.util.spec_from_file_location("v157_launch_v167", BASE / "scripts/gpu/v157_launch.py")
++    mod = importlib.util.module_from_spec(spec)
++    spec.loader.exec_module(mod)
++    target = tmp_path / "never_created_on_dry_run"
++    old_argv = sys.argv
++    try:
++        sys.argv = ["v157_launch.py", "--algorithm", "matd3", "--episodes", "2000", "--steps", "1000",
++                    "--offline-ok", "--runs-dir", str(target)]
++        rc = mod.main()
++    finally:
++        sys.argv = old_argv
++    assert rc == 0
++    assert not target.exists(), "Dry-run must not create runs_dir on disk"
++
++
++def test_n006_train_rollout_frees_world_before_heldout_eval():
++    src = (BASE / "scripts/gpu/run_v151_episode_rollout.py").read_text(encoding="utf-8")
++    snap_idx = src.index('result["mission_snapshot"] = mission_snapshot(world)')
++    eval_idx = src.index('result["heldout_evaluation"] = evaluate_policy_heldout(')
++    between = src[snap_idx:eval_idx]
++    assert "del world" in between, "Training world should be freed before allocating final held-out world"
+diff --git a/tests/test_v168_seed_and_rf_numeric_boundary.py b/tests/test_v168_seed_and_rf_numeric_boundary.py
+new file mode 100644
+index 0000000..89543c6
+--- /dev/null
++++ b/tests/test_v168_seed_and_rf_numeric_boundary.py
+@@ -0,0 +1,31 @@
++"""V168 N007: avoid seed alias due to signed 32-bit Warp kernel casts; RF dB overflow."""
++from __future__ import annotations
++import pytest
++from pathlib import Path
++from zhang_xue.gpu.mission_v80 import GPUWorldV80Params
++YAML=Path(__file__).resolve().parents[1]/"research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml"
++
++@pytest.mark.parametrize('seed',[2**31,2**32,2**32+1,2**63])
++def test_reject_seeds_outside_signed_int32_range(seed):
++    with pytest.raises(ValueError,match="seed"):
++        GPUWorldV80Params.from_yaml(YAML,envs=1,device="cpu",seed=seed)
++
++@pytest.mark.parametrize('key,value',[
++    ("cca_threshold_dbm",1e308),
++    ("snr_threshold_db",1e308),
++    ("cca_threshold_dbm",-1e308),
++    ("snr_threshold_db",-1e308),
++])
++def test_reject_finite_db_values_that_cannot_be_represented_as_positive_normal_f32(key,value):
++    with pytest.raises(ValueError,match=key):
++        GPUWorldV80Params.from_yaml(YAML,envs=1,device="cpu",seed=44,**{key:value})
++
++@pytest.mark.parametrize('seed',[0,1,44,2**31-1])
++def test_accept_int32_safe_seed(seed):
++    p=GPUWorldV80Params.from_yaml(YAML,envs=1,device="cpu",seed=seed)
++    assert p.seed==seed
++
++@pytest.mark.parametrize("cca,snr",[(-82.0,6.0),(-100.0,-3.0),(-150.0,12.0)])
++def test_accept_representable_rf_decibel_thresholds(cca,snr):
++    p=GPUWorldV80Params.from_yaml(YAML,envs=1,device="cpu",seed=44,cca_threshold_dbm=cca,snr_threshold_db=snr)
++    assert p.cca_threshold_dbm==cca and p.snr_threshold_db==snr
