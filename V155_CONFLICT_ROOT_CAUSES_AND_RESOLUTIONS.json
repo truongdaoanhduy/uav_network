@@ -1,0 +1,242 @@
+[
+  {
+    "id": "V154-01",
+    "title": "V103 H900 vs V151 training H1000",
+    "category": "CONFIRMED_CURRENT_CONFIG_CONFLICT",
+    "root_cause": "V103 YAML sets safety_horizon_s=900, but V151 launcher uses episode-steps1000 and runner overrides runtime horizon.",
+    "evidence": [
+      "source/research/zhang_xue/configs/scenario_v103_ds_only_1km.yaml",
+      "source/scripts/gpu/v151_launch.py",
+      "evidence/cpu/v154_preflight_h1000.json"
+    ],
+    "action_completed": "Added independent preflight: H900 PASS and H1000 exit2, without touching active training.",
+    "remaining_work": "Use H900 for next paper-comparable run, or fully declare H1000 as a separate scenario. Existing V151 process remains H1000.",
+    "v155_state": "OPEN_SEPARATE_EXPERIMENT_H1000",
+    "v155_update": "V155 preflight H900 MASAC/MATD3 PASS; H1000 BLOCKED exit2. Vast V151 MASAC vẫn chạy H1000 trên bản source cũ; không chỉnh quy trình đó."
+  },
+  {
+    "id": "V154-02",
+    "title": "H1000 battery termination before time limit",
+    "category": "CONFIRMED_CPU_COUNTERFACTUAL",
+    "root_cause": "At E180000J and stationary control, all six batteries reach zero by step981, causing terminated not truncated before H1000.",
+    "evidence": [
+      "evidence/cpu/cpu_h1000_counterfactual.json",
+      "evidence/cpu/cpu_e2e_seed45_stationary.json"
+    ],
+    "action_completed": "Executed CPU counterfactual seed45 H1000 without changing on-disk V103 YAML.",
+    "remaining_work": "Do not generalize fixed step981 to learned MASAC policy; benchmark energy/terminal reason per actual policy and seed.",
+    "v155_state": "CONFIRMED_COUNTERFACTUAL_NOT_POLICY",
+    "v155_update": "Giữ nguyên bằng chứng và giới hạn phạm vi đã mô tả tại V154; không tự đánh dấu resolved."
+  },
+  {
+    "id": "V154-03",
+    "title": "HELLO warmup clock misinterpreted in audit",
+    "category": "FIXED_AUDIT_TEST_FALSE_NEGATIVE",
+    "root_cause": "env.reset() warms up MAC HELLO to 600000us and sets mission epoch_us; first audit expected raw sim_time_us to start at zero.",
+    "evidence": [
+      "source/research/zhang_xue/src/zhang_xue/environment/core.py",
+      "evidence/cpu/initial_false_negative/cpu_e2e_seed44_patrol.json",
+      "source/tests/test_v154_epoch_queue_audit_contract.py"
+    ],
+    "action_completed": "Changed audit clock comparison to sim_time_us minus epoch_us; reran all seeds.",
+    "remaining_work": "No runtime scenario code change required.",
+    "v155_state": "RESOLVED_V154",
+    "v155_update": "Giữ nguyên bằng chứng và giới hạn phạm vi đã mô tả tại V154; không tự đánh dấu resolved."
+  },
+  {
+    "id": "V154-04",
+    "title": "Incorrect CPU queue-drop metric masked possible losses",
+    "category": "FIXED_AUDIT_TEST_FALSE_POSITIVE",
+    "root_cause": "CPU net.stats has drop_qfull but no queue_overflow; dict.get(queue_overflow,0) always returned zero.",
+    "evidence": [
+      "source/research/zhang_xue/src/zhang_xue/communication/lifecycle.py",
+      "source/tests/test_v154_epoch_queue_audit_contract.py",
+      "evidence/cpu/cpu_e2e_seed44_patrol.json"
+    ],
+    "action_completed": "Use stats[drop_qfull] and explicit queue length cap; synthetic full-queue regression proves increments.",
+    "remaining_work": "Observed four CPU run seeds had zero drop_qfull, not a universal no-queue-loss proof.",
+    "v155_state": "RESOLVED_V154",
+    "v155_update": "Giữ nguyên bằng chứng và giới hạn phạm vi đã mô tả tại V154; không tự đánh dấu resolved."
+  },
+  {
+    "id": "V154-05",
+    "title": "Short MAC parity test underpowered",
+    "category": "RESOLVED_PROBE_CONFIGURATION",
+    "root_cause": "Short E16 chunks10 produces ~2487 attempts for 2 nodes, violating script own >5000 attempts rule; CW-direction test fluctuates.",
+    "evidence": [
+      "evidence/gpu/mac_des_vs_warp.json",
+      "evidence/gpu/mac_des_vs_warp_confirmatory.json",
+      "source/scripts/gpu/v98_simpy_vs_warp_mac_parity.py"
+    ],
+    "action_completed": "Reran 64 envs/60 chunks/24s DES, 59k-77k attempts: PASS 2/4/6 nodes.",
+    "remaining_work": "This verifies clean-room DES surrogate vs Warp, NOT upstream SimPy protocol parity.",
+    "v155_state": "RESOLVED_CLEANROOM_ONLY",
+    "v155_update": "Giữ nguyên bằng chứng và giới hạn phạm vi đã mô tả tại V154; không tự đánh dấu resolved."
+  },
+  {
+    "id": "V154-06",
+    "title": "Queue/FIFO/MAC not identical to upstream UavNetSim",
+    "category": "CONFIRMED_DESIGN_DIFFERENCE",
+    "root_cause": "UavNetSim commit c2703f24 uses FIFO queue.Queue, waiting_list, SimPy buffer1, queue cap200; V103 uses route-eligible DATA FIFO, prioritizes E2E_ACK, cap64; frame/CW/ACK timing differ.",
+    "evidence": [
+      "source/docs/V153_FIFO_NEXT_HOP_SCENARIO_AUDIT_VI.md",
+      "evidence/gpu/mac_des_vs_warp_confirmatory.json"
+    ],
+    "action_completed": "Locked truthful surrogate description and upstream delta.",
+    "remaining_work": "If claiming reproduction of upstream UavNetSim, run original SimPy side-by-side and reconcile protocol/parameters.",
+    "v155_state": "DESIGN_DIFFERENCE_DOCUMENTED",
+    "v155_update": "Giữ nguyên bằng chứng và giới hạn phạm vi đã mô tả tại V154; không tự đánh dấu resolved."
+  },
+  {
+    "id": "V154-07",
+    "title": "Old frozen-30 test assumed count never grows",
+    "category": "FIXED_TEST_GOVERNANCE",
+    "root_cause": "Five explicit optional algorithm Python variants made 35 files; old tests treated 35 as a canonical source modification.",
+    "evidence": [
+      "source/tests/test_v122_scenario_fixes_and_gates.py",
+      "source/tests/test_v130_final_scenario_hardening.py"
+    ],
+    "action_completed": "Added exact five-file allowlist, still SHA-check 30 immutable original algorithms fingerprint.",
+    "remaining_work": "Keep allowlist explicit and audit any newly added algorithm file.",
+    "v155_state": "RESOLVED_V154",
+    "v155_update": "Giữ nguyên bằng chứng và giới hạn phạm vi đã mô tả tại V154; không tự đánh dấu resolved."
+  },
+  {
+    "id": "V154-08",
+    "title": "Old configs directory test rejects opt-in V152 profiles",
+    "category": "FIXED_TEST_GOVERNANCE",
+    "root_cause": "Root configs/actions created for V152 optional experiments, while V60 test only allowed data and learners.",
+    "evidence": [
+      "source/tests/test_v60_scenario_boundary.py",
+      "source/configs/actions/v152_xy_baseline.yaml"
+    ],
+    "action_completed": "Allow only configs/actions with filenames v152_, still ban root scenario YAML.",
+    "remaining_work": "Do not confuse optional action configs with V103 canonical scenario.",
+    "v155_state": "RESOLVED_V154",
+    "v155_update": "Giữ nguyên bằng chứng và giới hạn phạm vi đã mô tả tại V154; không tự đánh dấu resolved."
+  },
+  {
+    "id": "V154-09",
+    "title": "Stale root/scenario SHA manifests after source additions",
+    "category": "FIXED_PACKAGING_CHECK",
+    "root_cause": "Tracked source tree changed but two integrity manifests were not regenerated.",
+    "evidence": [
+      "source/SOURCE_SHA256_MANIFEST.json",
+      "source/research/zhang_xue/SHA256_MANIFEST.json"
+    ],
+    "action_completed": "Regenerated with verify_source_manifests.py --write and --check (source 643, research 142).",
+    "remaining_work": "Rerun after any further tracked source or doc changes.",
+    "v155_state": "RESOLVED_V155_MANIFEST",
+    "v155_update": "Regenerated source manifests after stage, PASS 647 root and 142 research checksums."
+  },
+  {
+    "id": "V154-10",
+    "title": "V127 pilot and C01-C102 registry artifacts missing",
+    "category": "OPEN_HISTORICAL_EVIDENCE",
+    "root_cause": "Two historical JSON outputs required by V128 tests are absent from the actual working tree and local searches.",
+    "evidence": [
+      "evidence/cpu/full_pytest.log",
+      "source/tests/test_v128_scenario_evidence_contracts.py"
+    ],
+    "action_completed": "Kept authentic traceback, did not synthesize pilot data.",
+    "remaining_work": "Recover original versioned V127 outputs or rerun exact experiment with provenance; old result must not be fabricated.",
+    "v155_state": "RECOVERED_ORIGINAL_V136_ARCHIVE",
+    "v155_update": "Khôi phục 2 JSON V127 nguyên bản từ ZIP V136 lưu ngày 28/11; test tương ứng PASS; lưu SHA và original path, không dựng dữ liệu."
+  },
+  {
+    "id": "V154-11",
+    "title": "V136 frozen-source lineage file absent",
+    "category": "OPEN_HISTORICAL_EVIDENCE",
+    "root_cause": "V137 test reads ../reports/V136_FROZEN_SOURCE_LINEAGE_SHA256.json, which was not present in the distributed checkout or local artifact search.",
+    "evidence": [
+      "evidence/cpu/full_pytest.log",
+      "source/tests/test_v137_benchmarl_curve_protocol.py"
+    ],
+    "action_completed": "Kept test failed and recorded missing file.",
+    "remaining_work": "Recover independently verified V136 lineage and include in reproducible release.",
+    "v155_state": "RECOVERED_AND_33_OF_33_MATCH",
+    "v155_update": "Khôi phục lineage JSON V136 từ ZIP gốc và kiểm tra 33/33 SHA tệp nguồn không đổi; test V137 PASS."
+  },
+  {
+    "id": "V154-12",
+    "title": "Source policy max500 lines violated by 7 tracked Python scripts",
+    "category": "OPEN_CODE_GOVERNANCE",
+    "root_cause": "Six launcher versions and one audit archive contain 537-649 lines, and two tracked ZIP archives exceed generated/heavy artifact policy; current full policy reports 9 violations.",
+    "evidence": [
+      "evidence/cpu/full_pytest.log",
+      "source/tests/test_v63_folder_architecture.py"
+    ],
+    "action_completed": "Counted 7 exact files; did not weaken the 500-line rule to force a green check.",
+    "remaining_work": "Separate large launchers into tested functions/modules without changing active V151 training or behavioral semantics.",
+    "v155_state": "RESOLVED_SOURCE_POLICY_0_VIOLATIONS",
+    "v155_update": "Tách nguyên vẹn argparse/validation của 6 launcher sang scripts/gpu/v155_cli; CLI --help 6/6 identical; phần runtime phía sau giữ byte-identical; 2 ZIP + 1 generated patch archive đã được chép nguyên bản ra evidence/source_history; full policy 649 files 0 violations."
+  },
+  {
+    "id": "V154-13",
+    "title": "CPU-Warp G05 does not establish complete network parity",
+    "category": "OPEN_VERIFICATION_SCOPE",
+    "root_cause": "The 25-step probe synchronizes selected motion/DS fields, not MAC RNG and all HELLO queues; max observed HELLO delta exceeds zero.",
+    "evidence": [
+      "evidence/gpu/g05_zero_rng_parity.summary.json"
+    ],
+    "action_completed": "Reported scoped tier-A/B/C pass and nonzero MAC/HELLO differences explicitly.",
+    "remaining_work": "Full packet-level CPU/Warp trace parity requires paired RNG/event semantics and longer network differential gate.",
+    "v155_state": "OPEN_FULL_PACKET_EVENT_PARITY",
+    "v155_update": "G05 V154 có max_hello_35d_diff=0.50455 và MAC RNG không đồng bộ, vẫn CHƯA chứng minh packet/event parity toàn mạng."
+  },
+  {
+    "id": "V154-14",
+    "title": "RF 12dB/building, sensor confidence and DS independence assumption",
+    "category": "SCIENTIFIC_LIMITATION",
+    "root_cause": "The urban path-loss and evidence reliabilities are scenario parameters; four seeds and 900-step no-NaN do not calibrate against hardware/sensor measurements.",
+    "evidence": [
+      "source/research/zhang_xue/configs/scenario_v103_ds_only_1km.yaml",
+      "source/tests/test_v128_scenario_evidence_contracts.py"
+    ],
+    "action_completed": "Declared model assumptions, and kept first-visit, DS mass and FP diagnostics distinct.",
+    "remaining_work": "Ablations and calibration against literature/field data needed before physical realism claims.",
+    "v155_state": "SCIENTIFIC_ASSUMPTION_TO_DECLARE",
+    "v155_update": "Giữ nguyên bằng chứng và giới hạn phạm vi đã mô tả tại V154; không tự đánh dấu resolved."
+  },
+  {
+    "id": "V154-15",
+    "title": "V153 learned routing present on CPU but disabled in frozen baseline",
+    "category": "INTENTIONAL_SCOPE_LOCK",
+    "root_cause": "V103 PEER dissemination OFF, TX power fixed, only XY2 continuous actions; V153 packet router is an opt-in CPU experimental module, not Warp action ABI.",
+    "evidence": [
+      "source/research/zhang_xue/src/zhang_xue/communication/v153_next_hop.py",
+      "source/research/zhang_xue/configs/scenario_v103_ds_only_1km.yaml"
+    ],
+    "action_completed": "Left experimental RL packet next-hop disabled by default; no training code injected into baseline.",
+    "remaining_work": "GPU routing integration and attribution training only after scenario freeze.",
+    "v155_state": "DEFERRED_OPTIONAL_AFTER_BASELINE",
+    "v155_update": "Giữ nguyên bằng chứng và giới hạn phạm vi đã mô tả tại V154; không tự đánh dấu resolved."
+  },
+  {
+    "id": "V154-16",
+    "title": "Training methodology risks not scenario physics errors",
+    "category": "DEFERRED_PHASE_2",
+    "root_cause": "Raw replay action may differ from shield-executed motion; MATD3 warmup/updates and MASAC per-agent alpha belong to learner/baseline design.",
+    "evidence": [
+      "source/scripts/gpu/run_v151_episode_rollout.py"
+    ],
+    "action_completed": "Preserved policy/runtime source and existing Vast process.",
+    "remaining_work": "Address actor-critic replay, training convergence, checkpoint and online telemetry after scenario-first decision.",
+    "v155_state": "DEFERRED_TRAINING_METHOD_NOT_SCENARIO",
+    "v155_update": "Giữ nguyên bằng chứng và giới hạn phạm vi đã mô tả tại V154; không tự đánh dấu resolved."
+  },
+  {
+    "id": "V154-17",
+    "title": "Full CPU suite includes skipped GPU tests and separate historical evidence",
+    "category": "RELEASE_GOVERNANCE_OPEN",
+    "root_cause": "CPU pytest skips device-only gates and legacy evidence files; standalone Vast CUDA probes cover specific scopes but not all 33 skipped tests.",
+    "evidence": [
+      "evidence/cpu/full_pytest.log",
+      "evidence/gpu/gpu_manifest.txt"
+    ],
+    "action_completed": "Ran V89, G05, E128/E1024/E4096 endurance and cleanroom MAC on RTX3060.",
+    "remaining_work": "Report scoped gates separately; do not assert universal GPU test coverage.",
+    "v155_state": "OPEN_GPU_SKIPPED_SCOPE_NOT_CLAIMED",
+    "v155_update": "Giữ nguyên bằng chứng và giới hạn phạm vi đã mô tả tại V154; không tự đánh dấu resolved."
+  }
+]
