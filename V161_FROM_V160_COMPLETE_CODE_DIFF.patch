@@ -1,0 +1,593 @@
+diff --git a/SOURCE_SHA256_MANIFEST.json b/SOURCE_SHA256_MANIFEST.json
+index 008e52b..cfefe10 100644
+--- a/SOURCE_SHA256_MANIFEST.json
++++ b/SOURCE_SHA256_MANIFEST.json
+@@ -303,7 +303,7 @@
+   "research/zhang_xue/src/zhang_xue/gpu/layout_v67.py": "c96c3accf8c5ff8999a946d0a00d1a7ef8b8e3a0110544896ea1bc2d62ca38d9",
+   "research/zhang_xue/src/zhang_xue/gpu/mac_functions.py": "91da2e0392826d58a3bb5c669b058fdb02568ca3f48be8930e05d8b53514c794",
+   "research/zhang_xue/src/zhang_xue/gpu/mission_v78.py": "359088d18b1e704e6a7c326713eb7effd2e6a84d1c3e69d173f9d97f543d52c8",
+-  "research/zhang_xue/src/zhang_xue/gpu/mission_v79.py": "3e0909b516582d69053a27f67ba1d4b5b45f90a88961835dd827a7492072ed16",
++  "research/zhang_xue/src/zhang_xue/gpu/mission_v79.py": "4443a35542f412c8f8d015545d89d132ecc590c6dad2a67b8c08002e2b50de14",
+   "research/zhang_xue/src/zhang_xue/gpu/mission_v80.py": "85efc8e4087b8e827556133f1f79cc190f697da328bf8abe2b4099ea1851da61",
+   "research/zhang_xue/src/zhang_xue/gpu/parity_v67_ref.py": "0b25f13fd179605e91e3a587d681a5523e9fa7ea6a82b0604c315cb4b55610f6",
+   "research/zhang_xue/src/zhang_xue/gpu/runtime.py": "6dab1a52feabc855a730dc13efef18f701edc32a6d99ffddc198100a8575f5b6",
+@@ -350,7 +350,7 @@
+   "scripts/experimental/v152_dispatch.py": "282793a53a43dfa7329f084c7ef59d72eb60915fb98e77393081e79c4bf0a38f",
+   "scripts/experimental/v152_generate_power_learners.py": "7faef0223c7bf4bdae7df4de34f4fb6df095cdf6bb4ec7ce5dc875995756e777",
+   "scripts/experimental/v153_packet_next_hop_cpu_smoke.py": "6941c1953b79ee139ccce950d19d14a96df1ea0e1bcf8b9cecf3088a73db0147",
+-  "scripts/gpu/episode_metrics_v87.py": "5b4822486a1c9995920d17dddbd66efd7741be3ea3955dde0abc3f51e00d2160",
++  "scripts/gpu/episode_metrics_v87.py": "d6a251b09d0b3a31fd2f3bb769b9e9cbc4a4590676cba6f20cab7ef61af9bd11",
+   "scripts/gpu/evaluate_p02_1_best_checkpoint.py": "04c226fc5c539710c991046c79b12fbf16f3f1f809b57ce8584929f9e09d5784",
+   "scripts/gpu/experimental_power_relay.py": "fff82cce2c3fef33fd87a3b35e5ddc6b82b3eed11ef2cae3c7c69ee1a0af74b1",
+   "scripts/gpu/p02_run_state.py": "ae766cfaf3f3b415279a20f76fef87937276d1231ebdf8934dd9846036176b90",
+@@ -369,7 +369,7 @@
+   "scripts/gpu/run_v145_core_r500k_rollout.py": "a39c94d6eea93dcb47a8c23865bdb94f9bb197135e73809c4e85062aebdf8af4",
+   "scripts/gpu/run_v147_audited_rollout.py": "908ba5c053e3a78f4fa2b8a454a135afef68dae6d5cebaa79903acd8a1fce32e",
+   "scripts/gpu/run_v149_audited_rollout.py": "8235dd47db5c4a1bc157be2ae0bbca414a5d7792592c278b4479d0876c63da22",
+-  "scripts/gpu/run_v151_episode_rollout.py": "a58ded59d50e4fe34807ccf2802101abbf913f8395b3d5d071780b9adffa6ad2",
++  "scripts/gpu/run_v151_episode_rollout.py": "f70afa2c1af8080813cf7dc22a43eb702a8119c54bba7d5dfe9ae237790deff2",
+   "scripts/gpu/run_v78_real_rollout.py": "fe58a07e53e7361ae6759f805c72a52baaba721a4ddb02806f7a358becc1e0af",
+   "scripts/gpu/run_v79_real_rollout.py": "e08c7ce39b7983cc7dba1177cf92e4c17f2b7ad79c7a62d1ce644cc1bc81a3b0",
+   "scripts/gpu/run_v80_real_rollout.py": "4b8e56a107b21f01ca78b61b17940a080776524165bbe459de777026903ceda5",
+@@ -406,6 +406,9 @@
+   "scripts/gpu/v156_step_contract.py": "2ebfd087176f5617afecd7ec0f9dcff89c4313e7a817361ff9f17375e27eef5d",
+   "scripts/gpu/v157_launch.py": "d62f1c677b6264a8d79a40ec843892ee18cf69607e5e7de336781d3a52115256",
+   "scripts/gpu/v158_scenario_cpu_e2e.py": "f572060bea67af921a73389858957839f49e0f1f769d87429686c7da9d66304b",
++  "scripts/gpu/v161_e1024_replay_500k_microbench.py": "7a9a6f009e911a1dec04b0dfe2f8bc2ad18f20c6a61a2e73ace5197e681a4a9f",
++  "scripts/gpu/v161_optimizer_forensics.py": "83082f94a968cdca19830943f374326089d0ad99949b2bf65a3559fd55bcff4d",
++  "scripts/gpu/v161_training_path_smoke.py": "75c50b1d9988b6978a3391f1856de319608c1fee66f8a59068e0f7d1ce610ef7",
+   "scripts/gpu/v79_selective_reset_safety_gate.py": "1faa9326aa3920c4e44afa22b345a07db2b1853d27fb798dfe4c0920c06bc7c4",
+   "scripts/gpu/v89_environment_gate.py": "46b4b43d41304e5aaea0ebd1d744672bf072158c2448e2b63fb8111fb1e5a008",
+   "scripts/gpu/v91_belief_reliability_audit.py": "881659e73e3bf46cc8e95a02978096603efb8d01ad81aaeead3a70c74e4932c9",
+@@ -537,6 +540,8 @@
+   "tests/test_v160_p1_network_pending.py": "dc680f2783c2015646193472cf90e96764a683c5c15fc4bba5788da589cb2cc0",
+   "tests/test_v160_p1_provenance_guard.py": "a0856c2aaaf27cd4b2723da88a6ba7dbaf75a49a81addead7a4449e56499c508",
+   "tests/test_v160_scenario_p0.py": "bc1285f4a4b4dc66f4419209ab7cfef3061ca927623a84118af4110d3a7b7896",
++  "tests/test_v161_eval_stream_and_guard.py": "06ea6d8b8ab1965cf62a8ae8822d9fa2e33689aedeffd3dad39d594a3699bd36",
++  "tests/test_v161_optimizer_forensics.py": "fe194b292d088e6ba5097aca96e0b9c633ab6eccfa3ee909845c6009482d04d3",
+   "tests/test_v60_algorithm_smoke.py": "b0e77fa79a51007d4a9dc354285942317a2fcc54d5c884c1d3c0b17092e7a164",
+   "tests/test_v60_scenario_boundary.py": "a314f4dd7eacf5e23ed776f2d84a67c8689d35c72f5bdd2bad8b61c5c801724d",
+   "tests/test_v63_folder_architecture.py": "6c21c3764099630c99f259bf227f166213b6bb49272e8a6bf40628ff0c612a84",
+diff --git a/research/zhang_xue/SHA256_MANIFEST.json b/research/zhang_xue/SHA256_MANIFEST.json
+index e115f61..5d31c3c 100644
+--- a/research/zhang_xue/SHA256_MANIFEST.json
++++ b/research/zhang_xue/SHA256_MANIFEST.json
+@@ -102,7 +102,7 @@
+   "src/zhang_xue/gpu/layout_v67.py": "c96c3accf8c5ff8999a946d0a00d1a7ef8b8e3a0110544896ea1bc2d62ca38d9",
+   "src/zhang_xue/gpu/mac_functions.py": "91da2e0392826d58a3bb5c669b058fdb02568ca3f48be8930e05d8b53514c794",
+   "src/zhang_xue/gpu/mission_v78.py": "359088d18b1e704e6a7c326713eb7effd2e6a84d1c3e69d173f9d97f543d52c8",
+-  "src/zhang_xue/gpu/mission_v79.py": "3e0909b516582d69053a27f67ba1d4b5b45f90a88961835dd827a7492072ed16",
++  "src/zhang_xue/gpu/mission_v79.py": "4443a35542f412c8f8d015545d89d132ecc590c6dad2a67b8c08002e2b50de14",
+   "src/zhang_xue/gpu/mission_v80.py": "85efc8e4087b8e827556133f1f79cc190f697da328bf8abe2b4099ea1851da61",
+   "src/zhang_xue/gpu/parity_v67_ref.py": "0b25f13fd179605e91e3a587d681a5523e9fa7ea6a82b0604c315cb4b55610f6",
+   "src/zhang_xue/gpu/runtime.py": "6dab1a52feabc855a730dc13efef18f701edc32a6d99ffddc198100a8575f5b6",
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/mission_v79.py b/research/zhang_xue/src/zhang_xue/gpu/mission_v79.py
+index 807d653..c0ad30e 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/mission_v79.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/mission_v79.py
+@@ -72,6 +72,10 @@ class GPUWorldV79Params:
+     def validate(self) -> None:
+         if not (1 <= self.envs <= 8192 and 1 <= self.horizon <= 1999):
+             raise ValueError("envs must be in [1, 8192] and horizon in [1, 1999] (int32 NEVER_US=2e9 us ceiling)")
++        # V161: direct Params construction must obey the same unsupported-feature
++        # contract as from_scenario(). TP unlatch is not implemented by GPU kernels.
++        if self.enable_tp_unlatch:
++            raise ValueError("enable_tp_unlatch=True unsupported by Warp GPU runtime")
+         if self.obstacle_model not in ("binary_nlos", "multi_obstacle", "rf_opaque"):
+             raise ValueError(f"Unsupported obstacle_model: {self.obstacle_model!r}")
+         if not (1 <= self.queue_capacity <= 127):
+diff --git a/scripts/gpu/episode_metrics_v87.py b/scripts/gpu/episode_metrics_v87.py
+index ee09909..33c476b 100644
+--- a/scripts/gpu/episode_metrics_v87.py
++++ b/scripts/gpu/episode_metrics_v87.py
+@@ -214,7 +214,14 @@ def evaluate_policy_heldout(
+         action = learner.act_batch(obs, deterministic=True, return_tensors=True)
+         act_cont = action.continuous.to(world_device).contiguous()
+         act_dest = action.destination.to(device=world_device, dtype=torch.int32).contiguous()
+-        world.step(wp.from_torch(act_cont, dtype=wp.float32), wp.from_torch(act_dest, dtype=wp.int32))
++        # V161: PyTorch actor tensors and Warp simulation share the active stream.
++        # Works for CUDA and leaves CPU semantics unchanged.
++        _wp_stream = wp.stream_from_torch(torch.cuda.current_stream(act_cont.device)) if act_cont.is_cuda else None
++        if _wp_stream is not None:
++            with wp.ScopedStream(_wp_stream):
++                world.step(wp.from_torch(act_cont, dtype=wp.float32), wp.from_torch(act_dest, dtype=wp.int32))
++        else:
++            world.step(wp.from_torch(act_cont, dtype=wp.float32), wp.from_torch(act_dest, dtype=wp.int32))
+         rew = wp.to_torch(world.buffers["reward"]).to(learner_device, dtype=torch.float32)
+         done = wp.to_torch(world.buffers["done"]).to(learner_device, dtype=torch.float32)
+         tr = wp.to_torch(world.buffers["termination_reason"]).to(learner_device)
+diff --git a/scripts/gpu/run_v151_episode_rollout.py b/scripts/gpu/run_v151_episode_rollout.py
+index 0efe27d..2a059c7 100644
+--- a/scripts/gpu/run_v151_episode_rollout.py
++++ b/scripts/gpu/run_v151_episode_rollout.py
+@@ -296,6 +296,11 @@ def main() -> int:
+                     step_updates.append(metrics)
+                     result["updates"] += 1
+                     if forensic is not None:
++                        # V161 opt-in: expose raw post-backward grad L2 norms
++                        # without touching the canonical learner or its optimizer.
++                        from v161_optimizer_forensics import gradient_metrics
++                        metrics.update(gradient_metrics(
++                            learner, actor_updated=("actor_loss" in metrics)))
+                         forensic.capture(i + 1, args.envs, result["updates"], metrics)
+             result["world_steps"] = i + 1
+             if should_log:
+diff --git a/scripts/gpu/v161_e1024_replay_500k_microbench.py b/scripts/gpu/v161_e1024_replay_500k_microbench.py
+new file mode 100644
+index 0000000..b7171be
+--- /dev/null
++++ b/scripts/gpu/v161_e1024_replay_500k_microbench.py
+@@ -0,0 +1,125 @@
++#!/usr/bin/env python3
++"""V161 exact-dimension E1024/R500K/B2048 GPU MARL training path microbenchmark.
++
++Three Warp vector-steps + two gradient updates/algorithm, fully-shape checked,
++without changing locked V157 YAML or canonical learner. Do NOT extrapolate
++from two steps to a 20k-episode training time or replay-full-memory proof.
++"""
++from __future__ import annotations
++import argparse
++import gc
++import hashlib
++import json
++import math
++import sys
++import time
++from pathlib import Path
++
++ROOT=Path(__file__).resolve().parents[2]
++sys.path[:0]=[str(ROOT),str(ROOT/"research/zhang_xue/src"),str(ROOT/"scripts/gpu")]
++
++
++def main():
++    p=argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--output",type=Path,required=True)
++    p.add_argument("--seed",type=int,default=44)
++    p.add_argument("--device",default="cuda:0")
++    p.add_argument("--algorithms",choices=("both","matd3","masac"),default="both")
++    args=p.parse_args()
++    import torch
++    import warp as wp
++    from zhang_xue.gpu.mission_v80 import GPUWorldV80Params,WarpParallelMissionV80
++    from zhang_xue.learners.actor_adapter import encode_actor_input_torch
++    from uav_network.algorithms.configuration.loader import load_learner_config
++    from uav_network.algorithms.baselines.v147_masked_continuous import CanonicalContinuousMATD3
++    from uav_network.algorithms.baselines.v149_masked_continuous import CanonicalContinuousMASAC
++    from v141_cpu_only_replay import CPUOnlyReplay
++    from v140_training_recipe import replay_preflight
++    from v161_optimizer_forensics import gradient_metrics
++    from run_v151_episode_rollout import require_no_warp_overflow
++    if not torch.cuda.is_available() or not args.device.startswith("cuda"):
++        raise RuntimeError("CUDA required")
++    torch.cuda.set_device(torch.device(args.device))
++    torch.manual_seed(args.seed)
++    wp.init()
++    scenario=ROOT/"research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml"
++    if hashlib.sha256(scenario.read_bytes()).hexdigest()!="8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530":
++        raise RuntimeError("frozen V157 SHA mismatch")
++    before=replay_preflight(capacity=500000,obs_dim=553,device="cpu",compact=True)
++    if before["required_gib"]<12 or before["required_gib"]>13:
++        raise RuntimeError("Unexpected replay FP32 allocation dimensions")
++    output={"status":"RUNNING","source_git_commit":__import__("subprocess").check_output(
++            ["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
++            "seed":args.seed,"envs":1024,"replay_capacity":500000,"minibatch_size":2048,
++            "steps_per_algorithm":3,"updates_per_algorithm":2,
++            "cpu_only_replay_preflight":before,"algorithm_results":{},
++            "scientific_limit":"warm replay not full; wall-time includes first kernel jit and optimizer init"}
++    for name,cls in (("matd3",CanonicalContinuousMATD3),("masac",CanonicalContinuousMASAC)):
++        if args.algorithms!="both" and name!=args.algorithms:
++            continue
++        started=time.monotonic()
++        torch.cuda.reset_peak_memory_stats()
++        cfg=load_learner_config(ROOT/"configs/learners/v145_core_e1024_b2048_cpu_r500k.yaml")
++        par=GPUWorldV80Params.from_yaml(scenario,envs=1024,device=args.device,seed=args.seed)
++        world=WarpParallelMissionV80(par)
++        model=cls(cfg,553,6*553,device=args.device)
++        replay=CPUOnlyReplay(500000,(6,553),3318,seed=args.seed,device="cpu",continuous_dim=2)
++        assert replay.storage_location=="cpu"
++        assert all(v.device.type=="cpu" for v in replay.data.values())
++        assert replay.allocated_bytes > 12*1024**3
++        def obs():
++            raw=wp.to_torch(world.buffers["obs"]).float()
++            mask=wp.to_torch(world.buffers["mask"]).float()
++            return encode_actor_input_torch(raw,mask).contiguous()
++        times=[]
++        for it in (1,2,3):
++            old=obs()
++            act=model.act_batch(old,deterministic=False,return_tensors=True)
++            motion=act.continuous.contiguous()
++            route=act.destination.to(device=args.device,dtype=torch.int32).contiguous()
++            t0=time.monotonic()
++            with wp.ScopedStream(wp.stream_from_torch(torch.cuda.current_stream(motion.device))):
++                world.step(wp.from_torch(motion,dtype=wp.float32),
++                           wp.from_torch(route,dtype=wp.int32))
++            require_no_warp_overflow(world,it)
++            newest=obs()
++            rew=wp.to_torch(world.buffers["reward"]).float().clone()
++            term=wp.to_torch(world.buffers["terminated"]).float().clone()
++            assert torch.isfinite(rew).all()
++            replay.add_batch(old,old.reshape(1024,-1),act,rew,
++                             newest,newest.reshape(1024,-1),term)
++            torch.cuda.synchronize()
++            collect_sec=time.monotonic()-t0
++            assert len(replay)==it*1024
++            with wp.ScopedStream(wp.stream_from_torch(torch.cuda.current_stream(motion.device))):
++                world.auto_reset_gpu()
++            if len(replay)>=2048:
++                t1=time.monotonic()
++                batch=replay.sample(2048,target_device=args.device)
++                assert batch["state"].shape==(2048,3318)
++                assert batch["continuous"].shape==(2048,6,2)
++                assert all(t.is_cuda for t in batch.values())
++                stats={k:float(v) for k,v in model.update(batch).items()}
++                stats.update(gradient_metrics(model,actor_updated=("actor_loss" in stats)))
++                assert all(math.isfinite(v) for v in stats.values()),stats
++                torch.cuda.synchronize()
++                times.append(dict(step=it,collection_wall_sec=collect_sec,
++                                  minibatch_update_wall_sec=round(time.monotonic()-t1,4),
++                                  stats=stats))
++            else:
++                times.append(dict(step=it,collection_wall_sec=collect_sec))
++        assert model.updates==2
++        output["algorithm_results"][name]=dict(status="PASS",actual_optimizer_updates=model.updates,
++             replay_storage="CPU FP32",replay_allocated_gib=round(replay.allocated_bytes/1024**3,3),
++             replay_populated_transitions=len(replay),elapsed_seconds=round(time.monotonic()-started,3),
++             torch_cuda_peak_mib=round(torch.cuda.max_memory_allocated()/1024**2,3),
++             steps=times)
++        del replay,world,model,par,cfg
++        gc.collect()
++        torch.cuda.empty_cache()
++    output["status"]="PASS"
++    args.output.parent.mkdir(parents=True,exist_ok=True)
++    args.output.write_text(json.dumps(output,indent=2,allow_nan=False)+"\n")
++    print(json.dumps(output,indent=2,allow_nan=False))
++if __name__=="__main__":
++    main()
+diff --git a/scripts/gpu/v161_optimizer_forensics.py b/scripts/gpu/v161_optimizer_forensics.py
+new file mode 100644
+index 0000000..f17925b
+--- /dev/null
++++ b/scripts/gpu/v161_optimizer_forensics.py
+@@ -0,0 +1,43 @@
++"""Opt-in (ForensicJournal only) post-backward gradient norm diagnostics.
++
++This does NOT change parameters, gradient values, losses, optimizer steps,
++clipping, replay, or the frozen scenario. Report gradients *as stored at end of
++update()*, before the next zero_grad(), with actor omitted on MATD3 delay steps.
++"""
++from __future__ import annotations
++import math
++
++
++def gradient_metrics(learner, *, actor_updated: bool) -> dict[str, float]:
++    import torch
++
++    def collect(groups):
++        grad_list=[]
++        for group in groups:
++            for p in group.parameters():
++                if p.grad is not None:
++                    grad_list.append(p.grad.detach())
++        if not grad_list:
++            return 0.0, 0
++        # Use foreach kernels where possible to reduce Python/CUDA synchronizations.
++        component_norms=torch._foreach_norm(grad_list,ord=2)
++        total=torch.linalg.vector_norm(torch.stack(component_norms))
++        val=float(total.item())
++        if not math.isfinite(val):
++            raise FloatingPointError("nonfinite optimizer gradient norm")
++        return val,len(grad_list)
++
++    critics=[*getattr(learner,"critics_q1",()),*getattr(learner,"critics_q2",())]
++    critic_norm,critic_count=collect(critics)
++    if critic_count==0:
++        raise ValueError("missing critic gradients after optimizer update")
++    metrics={"critic_grad_norm_l2":critic_norm,
++             "critic_grad_tensors":float(critic_count),
++             "actor_grad_updated":float(bool(actor_updated))}
++    if actor_updated:
++        actor_norm,actor_count=collect(getattr(learner,"actors",()))
++        if actor_count==0:
++            raise ValueError("actor loss reported but actor gradients missing")
++        metrics["actor_grad_norm_l2"]=actor_norm
++        metrics["actor_grad_tensors"]=float(actor_count)
++    return metrics
+diff --git a/scripts/gpu/v161_training_path_smoke.py b/scripts/gpu/v161_training_path_smoke.py
+new file mode 100644
+index 0000000..0f6eea2
+--- /dev/null
++++ b/scripts/gpu/v161_training_path_smoke.py
+@@ -0,0 +1,157 @@
++#!/usr/bin/env python3
++"""V161 GPU-only reproduction: real V157 XY2 world+masked MATD3 actor-delay2+MASAC+held-out.
++
++This is a small integration smoke, NOT 20k episodes of training and NOT proof of convergence.
++No W&B/HF network, random exploratory samples, or source/YAML mutations.
++"""
++from __future__ import annotations
++import argparse
++import hashlib
++import json
++import math
++import sys
++import time
++from pathlib import Path
++
++ROOT=Path(__file__).resolve().parents[2]
++sys.path[:0]=[str(ROOT),str(ROOT/"research/zhang_xue/src"),str(ROOT/"scripts/gpu")]
++SCENARIO=ROOT/"research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml"
++LEARNER=ROOT/"configs/learners/v145_core_e1024_b2048_cpu_r500k.yaml"
++
++
++def main():
++    parser=argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--output",type=Path,required=True)
++    parser.add_argument("--envs",type=int,default=8)
++    parser.add_argument("--eval-episodes",type=int,default=8)
++    parser.add_argument("--seed",type=int,default=44)
++    parser.add_argument("--device",default="cuda:0")
++    args=parser.parse_args()
++    if args.device.startswith("cuda") is False:
++        parser.error("V161 smoke intentionally runs CUDA, so CPU-only passes cannot mislead")
++    if not 1<=args.envs<=64 or not 0<=args.eval_episodes<=32:
++        parser.error("Scope-limited small GPU integration smoke")
++    import torch
++    import warp as wp
++    from zhang_xue.gpu.mission_v80 import GPUWorldV80Params,WarpParallelMissionV80
++    from zhang_xue.learners.actor_adapter import encode_actor_input_torch
++    from uav_network.algorithms.configuration.loader import load_learner_config
++    from uav_network.algorithms.baselines.v147_masked_continuous import CanonicalContinuousMATD3
++    from uav_network.algorithms.baselines.v149_masked_continuous import CanonicalContinuousMASAC
++    from episode_metrics_v87 import evaluate_policy_heldout
++
++    if not torch.cuda.is_available():
++        raise RuntimeError("NVIDIA CUDA unavailable")
++    torch.cuda.set_device(torch.device(args.device))
++    torch.manual_seed(args.seed)
++    wp.init()
++    sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
++    if sha(SCENARIO)!="8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530":
++        raise RuntimeError("V157 scenario drift")
++    rows={}
++    for name,cls in (("matd3",CanonicalContinuousMATD3),
++                     ("masac",CanonicalContinuousMASAC)):
++        started=time.monotonic()
++        cfg=load_learner_config(LEARNER)
++        p=GPUWorldV80Params.from_yaml(SCENARIO,envs=args.envs,device=args.device,
++                                      seed=args.seed)
++        world=WarpParallelMissionV80(p)
++        model=cls(cfg,observation_dim=553,state_dim=3318,device=args.device)
++        def read_obs():
++            raw=wp.to_torch(world.buffers["obs"]).float()
++            mask=wp.to_torch(world.buffers["mask"]).float()
++            return encode_actor_input_torch(raw,mask).contiguous()
++        before_actor=[t.detach().clone() for t in model.actors[0].parameters()]
++        before_tgt=[t.detach().clone() for t in model.target_actors[0].parameters()] if name=="matd3" else None
++        before_tgtcrit=[t.detach().clone() for t in model.target_q1[0].parameters()]
++        train_metrics=[]
++        for vstep in (1,2):
++            old=read_obs()
++            assert old.shape==(args.envs,6,553)
++            act=model.act_batch(old,deterministic=False,return_tensors=True)
++            assert act.continuous.shape==(args.envs,6,2)
++            assert act.destination.shape==(args.envs,6)
++            motion=act.continuous.contiguous()
++            dest=act.destination.to(device=args.device,dtype=torch.int32).contiguous()
++            stream=wp.stream_from_torch(torch.cuda.current_stream(motion.device))
++            with wp.ScopedStream(stream):
++                world.step(wp.from_torch(motion,dtype=wp.float32),
++                           wp.from_torch(dest,dtype=wp.int32))
++            nextobs=read_obs()
++            reward=wp.to_torch(world.buffers["reward"]).float().clone()
++            terminal=wp.to_torch(world.buffers["terminated"]).float().clone()
++            assert torch.isfinite(reward).all()
++            sample=dict(observation=old.detach(),next_observation=nextobs.detach(),
++                        state=old.reshape(args.envs,-1).detach(),
++                        next_state=nextobs.reshape(args.envs,-1).detach(),
++                        continuous=motion.detach(),reward=reward.detach(),terminated=terminal.detach())
++            stats={k:float(x) for k,x in model.update(sample).items()}
++            assert all(math.isfinite(x) for x in stats.values()),stats
++            train_metrics.append(stats)
++            if name=="matd3" and vstep==1:
++                assert "actor_loss" not in stats,stats
++                assert all(torch.equal(before,after) for before,after in
++                    zip(before_actor,model.actors[0].parameters()))
++            with wp.ScopedStream(stream):
++                world.auto_reset_gpu()
++        assert model.updates==2
++        assert "actor_loss" in train_metrics[-1],(name,train_metrics[-1])
++        actor_after=list(model.actors[0].parameters())
++        actor_diff=math.sqrt(sum(float(torch.sum((a.detach()-b)**2).item())
++                                 for a,b in zip(actor_after,before_actor)))
++        assert actor_diff>0.0,(name,actor_diff)
++        tar_diff=math.sqrt(sum(float(torch.sum((a.detach()-b)**2).item())
++                                 for a,b in zip(model.target_q1[0].parameters(),before_tgtcrit)))
++        assert tar_diff>0.0,(name,tar_diff)
++        item=dict(status="PASS",actual_cuda_warp_world_steps=2,critic_updates=2,
++                  actor_loss_step1=train_metrics[0].get("actor_loss"),
++                  actor_loss_step2=train_metrics[1].get("actor_loss"),
++                  final_metrics=train_metrics[-1],actor_l2_parameter_change=actor_diff,
++                  target_critic_l2_parameter_change=tar_diff)
++        if name=="matd3":
++            assert before_tgt is not None
++            err=max(float((target.detach()-(old*(1.-model.tau)+
++                        actor.detach()*model.tau)).abs().max().item())
++                    for old,actor,target in zip(before_tgt,model.actors[0].parameters(),
++                                                 model.target_actors[0].parameters()))
++            assert err<=1e-6,err
++            assert "actor_loss" not in train_metrics[0]
++            item["actor_polyak_max_abs_error"]=err
++            item["policy_delay"]=int(model.policy_delay)
++        if args.eval_episodes:
++            # V161 patched evaluator: deterministic 1000-step held-out on non-default
++            # PyTorch stream to ensure Warp+Torch zero-copy sharing is ordered.
++            torch_stream=torch.cuda.Stream(device=args.device)
++            with torch.cuda.stream(torch_stream):
++                eval_out=evaluate_policy_heldout(
++                    model,SCENARIO,(),episodes=args.eval_episodes,
++                    eval_seed=args.seed+100000 if name=="matd3" else args.seed+200000,
++                    horizon=1000,world_device=args.device,learner_device=args.device)
++            torch.cuda.current_stream().wait_stream(torch_stream)
++            assert eval_out["completed_episodes"]==args.eval_episodes,(
++                name,eval_out["completed_episodes"])
++            assert len(eval_out["episode_records"]["return"])==args.eval_episodes
++            assert all(math.isfinite(x) for x in eval_out["episode_records"]["return"])
++            for label in ("team_coverage_legal_pct","gcs_delivered_coverage_legal_pct"):
++                assert eval_out["metrics"][label]["count"]==args.eval_episodes
++            item["heldout_eval"]=dict(status="PASS",completed_episodes=eval_out["completed_episodes"],
++                                       mean_return=eval_out["metrics"]["return"]["mean"],
++                                       deterministic=eval_out["deterministic"],
++                                       stream="non_default_torch_cuda_stream",
++                                       horizon=1000)
++        torch.cuda.synchronize()
++        item["elapsed_seconds"]=round(time.monotonic()-started,3)
++        rows[name]=item
++    out=dict(status="PASS",scenario_sha256=sha(SCENARIO),
++             canonical_sha256=sha(ROOT/"uav_network/algorithms/baselines/canonical_continuous.py"),
++             source_commit=__import__("subprocess").check_output(
++                 ["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
++             envs=args.envs,episodes_per_heldout=args.eval_episodes,
++             note="two optimizer updates and held-out only, not a convergence or statistical test",
++             algorithms=rows,
++             torch_cuda_peak_allocated_mib=round(torch.cuda.max_memory_allocated()/1024**2,3))
++    args.output.parent.mkdir(parents=True,exist_ok=True)
++    args.output.write_text(json.dumps(out,indent=2,allow_nan=False)+"\n")
++    print(json.dumps(out,indent=2,allow_nan=False))
++if __name__=="__main__":
++    main()
+diff --git a/tests/test_v161_eval_stream_and_guard.py b/tests/test_v161_eval_stream_and_guard.py
+new file mode 100644
+index 0000000..b702478
+--- /dev/null
++++ b/tests/test_v161_eval_stream_and_guard.py
+@@ -0,0 +1,64 @@
++"""V161 regression gates for held-out interop, GPU-only configuration guard, delayed TD3 update."""
++from __future__ import annotations
++
++import ast
++from pathlib import Path
++
++import pytest
++
++ROOT=Path(__file__).resolve().parents[1]
++
++
++def test_eval_uses_torch_borrowed_stream_for_warp_step():
++    """The held-out evaluator must own the same stream as the action on GPU."""
++    p=ROOT/"scripts/gpu/episode_metrics_v87.py"
++    fn=next(x for x in ast.parse(p.read_text()).body
++            if isinstance(x,ast.FunctionDef) and x.name=="evaluate_policy_heldout")
++    code=ast.get_source_segment(p.read_text(),fn)
++    assert "wp.stream_from_torch(torch.cuda.current_stream(act_cont.device))" in code
++    assert "with wp.ScopedStream(_wp_stream):" in code
++    assert code.count("world.step(")==2  # same CUDA and CPU code path, no other action
++    assert code.index("with wp.ScopedStream(_wp_stream):")<code.index("world.step(")
++
++
++def test_direct_constructed_gpu_params_reject_unused_tp_unlatch():
++    """Cannot bypass from_scenario() guard by building GPUWorldV79Params directly."""
++    from zhang_xue.gpu.mission_v79 import GPUWorldV79Params
++    with pytest.raises(ValueError,match="enable_tp_unlatch"):
++        GPUWorldV79Params(enable_tp_unlatch=True).validate()
++    assert GPUWorldV79Params(enable_tp_unlatch=False).validate() is None
++
++
++def test_masked_matd3_actual_actor_and_polyak_path_after_two_updates():
++    """The real V147 branch must update critic at step1 and actor + target at step2."""
++    import torch
++    from uav_network.algorithms.baselines.v147_masked_continuous import CanonicalContinuousMATD3
++    from uav_network.algorithms.configuration.loader import load_learner_config
++    cfg=load_learner_config(ROOT/"configs/learners/v145_core_e1024_b2048_cpu_r500k.yaml")
++    cfg.world.num_uavs=2
++    cfg.matd3.hidden_sizes=[16,16]
++    assert cfg.matd3.policy_delay==2
++    learner=CanonicalContinuousMATD3(cfg,553,1106,device="cpu")
++    torch.manual_seed(321)
++    obs=torch.randn(8,2,553)
++    obs[:,:,9]=1.
++    nxt=obs.clone()
++    nxt[:,1,9]=0.
++    batch=dict(observation=obs,next_observation=nxt,state=obs.reshape(8,-1),
++               next_state=nxt.reshape(8,-1),continuous=torch.randn(8,2,2).clamp(-1.,1.),
++               reward=torch.randn(8),terminated=torch.zeros(8))
++    actor_before=[p.detach().clone() for p in learner.actors[0].parameters()]
++    tgt_before=[p.detach().clone() for p in learner.target_actors[0].parameters()]
++    m1=learner.update(batch)
++    assert learner.updates==1
++    assert "critic_loss" in m1 and "actor_loss" not in m1
++    for a,b in zip(actor_before,learner.actors[0].parameters()):
++        assert torch.equal(a,b)
++    m2=learner.update(batch)
++    assert learner.updates==2 and "actor_loss" in m2
++    assert torch.isfinite(torch.tensor([m2["critic_loss"],m2["actor_loss"]])).all()
++    assert any(not torch.equal(a,b) for a,b in zip(actor_before,learner.actors[0].parameters()))
++    assert any(not torch.equal(a,b) for a,b in zip(tgt_before,learner.target_actors[0].parameters()))
++    for old,cur,target in zip(tgt_before,learner.actors[0].parameters(),
++                              learner.target_actors[0].parameters()):
++        assert torch.allclose(target,old*(1.-learner.tau)+cur.detach()*learner.tau,atol=1e-6)
+diff --git a/tests/test_v161_optimizer_forensics.py b/tests/test_v161_optimizer_forensics.py
+new file mode 100644
+index 0000000..dbf30f0
+--- /dev/null
++++ b/tests/test_v161_optimizer_forensics.py
+@@ -0,0 +1,60 @@
++"""Forensic gradient norms reflect actual backprop, never mutate any parameters."""
++from __future__ import annotations
++import math
++from pathlib import Path
++import pytest
++import torch
++
++from scripts.gpu.v161_optimizer_forensics import gradient_metrics
++
++ROOT=Path(__file__).resolve().parents[1]
++
++
++def _simple_model():
++    from torch import nn
++    class Simple:
++        actors=nn.ModuleList([nn.Linear(2,1,bias=False)])
++        critics_q1=nn.ModuleList([nn.Linear(2,1,bias=False)])
++        critics_q2=nn.ModuleList([nn.Linear(2,1,bias=False)])
++    return Simple()
++
++
++def test_forensic_grad_norm_and_actor_delay_do_not_modify_any_gradients():
++    model=_simple_model()
++    with torch.no_grad():
++        model.actors[0].weight.grad=torch.tensor([[3.,4.]])
++        model.critics_q1[0].weight.grad=torch.tensor([[5.,12.]])
++        model.critics_q2[0].weight.grad=torch.tensor([[8.,15.]])
++    actor_grad=model.actors[0].weight.grad.clone()
++    critic_grad=model.critics_q1[0].weight.grad.clone()
++    met=gradient_metrics(model,actor_updated=False)
++    assert met["critic_grad_norm_l2"]==pytest.approx(math.sqrt(13**2+17**2),rel=1e-6)
++    assert met["actor_grad_updated"]==0
++    assert "actor_grad_norm_l2" not in met
++    met2=gradient_metrics(model,actor_updated=True)
++    assert met2["actor_grad_norm_l2"]==pytest.approx(5.)
++    assert met2["actor_grad_tensors"]==1.
++    assert torch.equal(actor_grad,model.actors[0].weight.grad)
++    assert torch.equal(critic_grad,model.critics_q1[0].weight.grad)
++
++
++def test_forensic_real_masked_matd3_actor_delay_and_gradient_presence():
++    from uav_network.algorithms.baselines.v147_masked_continuous import CanonicalContinuousMATD3
++    from uav_network.algorithms.configuration.loader import load_learner_config
++    torch.manual_seed(8)
++    cfg=load_learner_config(ROOT/"configs/learners/v145_core_e1024_b2048_cpu_r500k.yaml")
++    cfg.world.num_uavs=2
++    cfg.matd3.hidden_sizes=[16,16]
++    model=CanonicalContinuousMATD3(cfg,553,1106,"cpu")
++    obs=torch.randn(8,2,553);obs[:,:,9]=1.
++    batch=dict(observation=obs,next_observation=obs.clone(),state=obs.reshape(8,-1),
++       next_state=obs.reshape(8,-1),continuous=torch.randn(8,2,2).clamp(-1,1),
++       reward=torch.randn(8),terminated=torch.zeros(8))
++    first=model.update(batch)
++    first_grads=gradient_metrics(model,actor_updated="actor_loss" in first)
++    assert first_grads["critic_grad_norm_l2"]>0
++    assert "actor_grad_norm_l2" not in first_grads
++    second=model.update(batch)
++    second_grads=gradient_metrics(model,actor_updated="actor_loss" in second)
++    assert second_grads["critic_grad_norm_l2"]>0
++    assert second_grads["actor_grad_norm_l2"]>0

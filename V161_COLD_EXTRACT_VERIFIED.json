@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "extracted_without_git": true,
+  "initial_verified_zip_sha256": "b33e98cf992f44117ee3d5f2e56a0d845950b46dcfa5db54ce9a3e279d5333fe",
+  "matched_member_sha256_count": 757,
+  "crc_test": "PASS",
+  "root_667_and_research_144_sha_manifest": "PASS",
+  "policy_669_source_files_zero_violations": "PASS",
+  "frozen_v157_yaml_and_canonical_unchanged": true,
+  "old_v160_990_item_archive_sha_match": true,
+  "cold_pytest": "919 passed, 34 skipped, 203 subtests passed, 0 failed",
+  "cold_pytest_log_sha256": "025305ffee504124acb8a351d87b877917a8a7292742b128041a69820b3b566a",
+  "note": "The FINAL ZIP includes this audit and cold logs, so its overall checksum differs from the initial checked ZIP; source members are identical."
+}

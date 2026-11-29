@@ -1,0 +1,137 @@
+{
+  "status": "PASS_V161_SCOPED_NOT_ALL_NETWORK_PARITY",
+  "generated_utc": "2026-11-29T15:17:01.164702+00:00",
+  "source_commit": "9f1628e276703808a94f8bffbc173fa1c8c0f896",
+  "original_frozen_tag": "scenario-v157-v160-frozen-20261129",
+  "original_frozen_commit": "2becd5ebfc2b7804abf0c6807faf22cdd0f2600f",
+  "tracked_source_count": 669,
+  "sha256": {
+    "v157_frozen_yaml": "8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530",
+    "canonical_learner": "b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135",
+    "input_v160_full_990_items_zip": "1e87baacf37d6896a5ebc206d9d15222acae5ded5915a67e1b34972254d1090f"
+  },
+  "manifest": "PASS 667 source + 144 research",
+  "project_policy": "PASS zero violations",
+  "pytest_independent_runs": {
+    "final_1": {
+      "passed": 919,
+      "skipped": 34,
+      "subtests_passed": 203,
+      "failed": 0,
+      "exit_code": 0,
+      "log_sha256": "279df41dcc1762f7c052311a83fb1d540a16deca0ad5ef9cb99d01b8e7b6dc77"
+    },
+    "final_2": {
+      "passed": 919,
+      "skipped": 34,
+      "subtests_passed": 203,
+      "failed": 0,
+      "exit_code": 0,
+      "log_sha256": "8cb611f25f1db24eb5d6413071da270f42d73e4a10150a0b07e92ef9a654be21"
+    }
+  },
+  "unit_test_prepatch_reproduced": "2 FAILED 1 PASS",
+  "targeted_postpatch": "3 PASS + 2 gradient tests PASS; 21 selected PASS",
+  "cpu_e2e": {
+    "seed44_patrol_1": {
+      "seed": 44,
+      "mode": "patrol",
+      "steps": 1000,
+      "reward": 150.50723946203144,
+      "enqueued_gcs": 5994,
+      "delivered_gcs": 5968,
+      "json_sha256": "a7544b71848e9b9d2487369443a2b6719eaa7171161d7bda8f7fcc9d401204a9"
+    },
+    "seed44_patrol_2": {
+      "seed": 44,
+      "mode": "patrol",
+      "steps": 1000,
+      "reward": 150.50723946203144,
+      "enqueued_gcs": 5994,
+      "delivered_gcs": 5968,
+      "json_sha256": "9122e847a5ee8256c0c7d6b77327fb1fad838f2df994ed88e102edad3397121c"
+    },
+    "seed45_stationary_1": {
+      "seed": 45,
+      "mode": "stationary",
+      "steps": 981,
+      "reward": 11.0,
+      "enqueued_gcs": 5880,
+      "delivered_gcs": 5880,
+      "json_sha256": "7fb3839718ce290c21aed3af7d61404dbee4214cf0b2b5946301ee80b999f3bf"
+    },
+    "seed47_aggressive_1": {
+      "seed": 47,
+      "mode": "aggressive",
+      "steps": 1000,
+      "reward": 284.99493033761166,
+      "enqueued_gcs": 5994,
+      "delivered_gcs": 5850,
+      "json_sha256": "e63a50437e6ab4052fedad98a0f92fa2dccdb043695a94342f69c91171e41460"
+    }
+  },
+  "gpu": {
+    "e4096_step1000": {
+      "status": "PASS",
+      "envs": 4096,
+      "steps": 1000,
+      "elapsed_seconds": 52.248,
+      "no_safety_failure": true,
+      "no_overflow": true,
+      "no_nonfinite": true,
+      "json_sha256": "602a32130b7e293b5a8eab6ba163eefdbee250fa932f668048702d1f612c5561"
+    },
+    "v160_v161_exact_environment_output_parity": {
+      "status": "PASS",
+      "compared_fields": 20,
+      "timing_only_differences": {
+        "world_steps_per_sec": [
+          78385.0,
+          78395.7
+        ],
+        "elapsed_sec": [
+          52.255,
+          52.248
+        ]
+      }
+    },
+    "matd3_masac_actor2_and_heldout": {
+      "status": "PASS",
+      "algorithms": {
+        "matd3": {
+          "actor_loss_step2": -0.505117803812027,
+          "heldout_episodes": 8,
+          "heldout_mean_return_NOT_SCORING": 37.09846368129365
+        },
+        "masac": {
+          "actor_loss_step2": -0.8176574806372324,
+          "heldout_episodes": 8,
+          "heldout_mean_return_NOT_SCORING": 39.94920141925104
+        }
+      },
+      "matd3_polyak_max_abs_error": 3.725290298461914e-09,
+      "json_sha256": "4c0151eb4f56f5feb0ea2c062752e67052ff91337a2ae9965f1fa87a0dd293e0"
+    },
+    "e1024_r500k_b2048_real_optimizer_microbench": {
+      "status": "PASS",
+      "nominal_replay_gib": 12.408941984176636,
+      "available_ram_gib_at_preflight": 26.62533950805664,
+      "microbench_only_3072_rows": true,
+      "elapsed_seconds_per_alg": {
+        "matd3": 1.409,
+        "masac": 0.407
+      },
+      "json_sha256": "f3c778a10de53247baf0c28b1eab9bedafd4b9a4787f2f2823a0c58207785fc7"
+    }
+  },
+  "active_actions": "continuous XY2 only, fixed altitude 50m, event-driven comm",
+  "training_episodes_long": 0,
+  "full_buffer_500k_rows_saturated_tested": false,
+  "full_uavnetsim_simpy_packet_event_parity": "NOT_VERIFIED",
+  "RF_field_calibration": "NOT_PERFORMED",
+  "DS_conditional_independence_sensitivity": "NOT_PERFORMED",
+  "finite_horizon_time_remaining_in_obs": false,
+  "arbitrary_bug_free_guarantee": "NOT_CLAIMED",
+  "remaining_skipped_tests_per_full_pytest": 34,
+  "scientific_status": "V157/V160 baseline scope locked; pilot-ready mechanically; not validated scientific superiority"
+}
