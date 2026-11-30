@@ -112,3 +112,40 @@ def test_v174_100_episode_validation_and_4096_final_test_dryrun():
     assert cmd[cmd.index('--lr-schedule')+1]=='constant'
     assert '--v149-per-agent-alpha' not in cmd
     assert d['tracking_command'][1].endswith('/v174_tracking.py')
+
+
+def test_resource_peak_summary_is_max_and_all_gpus(tmp_path):
+    from scripts.gpu.v174_tracking import ResourceMirror
+    class FakeWandB:
+        def __init__(self):self.summary={}
+    p=tmp_path/'result.json'
+    p.with_suffix('.resource_summary.json').write_text(json.dumps({
+        'gpu_peak_observed_mib':{'0':2500.0,'1':9888.0},
+        'process_rss_peak_mib':861.4,
+        'host_ram_peak_observed_mib':58798.8,
+        'samples':57,'gpu_poll_errors':0,
+    }))
+    obj=ResourceMirror.__new__(ResourceMirror)
+    obj.wandb=FakeWandB();obj.result=p
+    obj.publish_peak_summary()
+    assert obj.wandb.summary['resources/gpu_0/vram_peak_observed_mib']==2500
+    assert obj.wandb.summary['resources/gpu_1/vram_peak_observed_mib']==9888
+    assert obj.wandb.summary['resources/process/peak_rss_mib']==861.4
+    assert obj.wandb.summary['resources/sample_count']==57
+    # No summary marker: no invented peak.
+    p.with_suffix('.resource_summary.json').unlink()
+    obj.wandb=FakeWandB()
+    obj.publish_peak_summary()
+    assert obj.wandb.summary=={}
+
+def test_train_episode_axis_is_from_real_completed_count():
+    from scripts.gpu.v174_tracking import metrics
+    row={'vector_step':100,'true_transition_count':102400,
+         'training_episodes_completed':37,'mean_reward':-2.0}
+    d=metrics('progress',row,1024)
+    assert d['time/train_episodes']==37
+    assert d['time/true_transitions']==102400
+    assert d['train/step_environment_reward_mean']==-2
+    assert 'time/train_episodes' not in metrics('progress',{
+        'vector_step':100,'true_transition_count':102400,
+        'mean_reward':-2.0},1024)

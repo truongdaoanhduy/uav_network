@@ -18,7 +18,13 @@ STREAMS=(*legacy.STREAMS,"resources")
 
 def metrics(stream,row,envs):
     if stream!="resources":
-        return _ORIGINAL_METRICS(stream,row,envs)
+        result=_ORIGINAL_METRICS(stream,row,envs)
+        if stream=="progress" and row.get("training_episodes_completed") is not None:
+            n=int(row["training_episodes_completed"])
+            if n<0:
+                raise ValueError("Negative completed-training-episode count")
+            result["time/train_episodes"]=n
+        return result
     step=int(row["vector_step"])
     count=int(row["true_transition_count"])
     if step<0 or count!=step*int(envs):
@@ -65,6 +71,7 @@ class ResourceMirror(legacy.Mirror):
         super().connect()
         if self.wandb is not None:
             self.wandb.define_metric("resources/*",step_metric="time/true_transitions")
+            self.wandb.define_metric("time/train_episodes")
 
     def _sync_checkpoint_snapshots(self):
         if self.hf_api is None or not self.a.upload_models:
@@ -102,6 +109,37 @@ class ResourceMirror(legacy.Mirror):
         super().once(force=force)
         self._sync_checkpoint_snapshots()
 
+    def publish_peak_summary(self):
+        """Persist run-wide MAX values, not just the latest resource sample.
+
+        ResourceSampler.close() writes one monotonically accumulated summary.
+        A run without resource samples must NOT invent zero-usage peaks.
+        """
+        marker=self.result.with_suffix(".resource_summary.json")
+        if self.wandb is None or not marker.is_file():
+            return
+        peak=json.loads(marker.read_text())
+        if not isinstance(peak.get("gpu_peak_observed_mib"),dict):
+            raise ValueError("Missing all-GPU peak resource dictionary")
+        for index,v in peak["gpu_peak_observed_mib"].items():
+            i=int(index)
+            if i<0 or i>255 or str(i)!=index:
+                raise ValueError("Invalid peak GPU index")
+            peak_mib=float(v)
+            if not 0<=peak_mib<float("inf"):
+                raise ValueError("Invalid GPU VRAM max")
+            self.wandb.summary[f"resources/gpu_{i}/vram_peak_observed_mib"]=peak_mib
+        for src,dest in (
+            ("process_rss_peak_mib","resources/process/peak_rss_mib"),
+            ("host_ram_peak_observed_mib","resources/host/ram_peak_observed_mib"),
+        ):
+            v=float(peak[src])
+            if not 0<=v<float("inf"):
+                raise ValueError("Invalid summary peak "+src)
+            self.wandb.summary[dest]=v
+        self.wandb.summary["resources/sample_count"]=int(peak["samples"])
+        self.wandb.summary["resources/gpu_poll_errors"]=int(peak["gpu_poll_errors"])
+
     def finish(self):
         # The training child can write result.json before the supervising parent
         # flushes the final resource sample. Wait for the summary marker before
@@ -112,6 +150,7 @@ class ResourceMirror(legacy.Mirror):
                 if marker.is_file():
                     break
                 time.sleep(1)
+        self.publish_peak_summary()
         super().finish()
 
     def upload_models(self):
