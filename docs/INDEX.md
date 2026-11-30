@@ -8,6 +8,7 @@ This index separates *active operating instructions* from historical reports. Fi
 
 | Document | When to read |
 |:--|:--|
+| [V180 E4096/B8192 dual-GPU Kaggle profile](v180_e4096_b8192_kaggle_dual_gpu_vi.md) | Experimental V180 budget + split GPU0 Warp/GPU1 learner, Kaggle notebook |
 | [V179 full-flow safety, Kaggle and Vast](v179_fullflow_safety_kaggle_vast_vi.md) | Launcher bug fixes, Train20k/Val100/Test1000, HF/W&B, recovery limitations |
 | [V170 Vast environment audit](V170_VAST_NEW_MACHINE_FINAL_REAUDIT_VI.md) | Recorded Vast machine/runtime checks; verify against the actual GPU machine before running |
 | [V175 W&B train/eval/test metrics](v175_wandb_train_eval_test_max_peaks_vi.md) | Experiment plot axes, monitoring and telemetry conventions |

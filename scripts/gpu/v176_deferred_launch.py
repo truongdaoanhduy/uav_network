@@ -1,4 +1,4 @@
-"""V176 canonical V157 E1024 train20k -> Actor100 -> paired Val100 -> best Test1000.
+"""V180 canonical V157 E4096/B8192 train20k -> Actor100 -> paired Val100 -> best Test1000.
 
 Dry-run by default; --execute is an explicit billable main-training action.
 Training log is V175 unchanged. All snapshots are immutable Actor-only weights.
@@ -15,10 +15,15 @@ import subprocess
 import sys
 import time
 import uuid
+
+# Allow documented `python scripts/gpu/v176_deferred_launch.py` from repo root
+# without relying on an externally exported PYTHONPATH.
+ROOT=Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0,str(ROOT))
 from scripts.gpu import v173_canonical_baseline_launch as canonical
 from scripts.gpu.v174_resource_sampler import ResourceSampler
 
-ROOT=Path(__file__).resolve().parents[2]
 TRACKER=ROOT/"scripts/gpu/v176_tracking.py"
 EVALUATOR=ROOT/"scripts/gpu/v176_deferred_eval.py"
 
@@ -46,11 +51,16 @@ def parse_args(argv=None):
         remain=["--eval-episodes","1000",*remain]
     if not any(x=="--validation-episodes" or x.startswith("--validation-episodes=") for x in remain):
         remain=["--validation-episodes","100",*remain]
+    # Historical V173 keeps its old defaults; V180 deferred full flow uses E4096/B8192.
+    for flag, value in (("--envs", "4096"), ("--batch-size", "8192")):
+        if not any(x == flag or x.startswith(flag + "=") for x in remain):
+            remain = [flag, value, *remain]
     args=canonical.parse_args(remain)
     if (args.episodes!=20000 or args.eval_episodes!=1000
         or args.validation_episodes!=100 or args.log_interval!=100
-        or args.seed>2**31-1-200000 or args.resume_state):
-        p.error("V176 requires Train20k / log100 / Val100 / Test1000 and fresh run")
+        or args.seed>2**31-1-200000 or args.resume_state
+        or args.envs!=4096 or args.batch_size!=8192):
+        p.error("V180 requires E4096/B8192/Train20k/log100/Val100/Test1000 and fresh run")
     args.resource_poll_sec=f.resource_poll_sec
     args.tracking_ready_timeout_sec=f.tracking_ready_timeout_sec
     args.tracking_finish_timeout_sec=f.tracking_finish_timeout_sec
@@ -87,7 +97,8 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
              "--result",str(folder/"result.json"),"--algorithm",algorithm,
              "--validation-seed",str(args.seed+100000),
              "--test-seed",str(args.seed+200000),
-             "--validation-episodes","100","--test-episodes","1000"]
+             "--validation-episodes","100","--test-episodes","1000",
+             "--world-device",args.world_device,"--learner-device",args.learner_device]
     info.update(
         training_command=cmd,tracking_command=track,
         post_training_command=val_cmd,
@@ -118,7 +129,7 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
 def disk_preflight(args):
     check=argparse.Namespace(**vars(args))
     check.execute=False
-    canonical.prior.preflight(check)
+    canonical.preflight(check)
     if not all(canonical.frozen_pin_checks().values()):
         raise RuntimeError("Frozen V157 scenario/learners SHA changed")
     if args.execute:

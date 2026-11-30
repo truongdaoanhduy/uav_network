@@ -88,6 +88,7 @@ def test_recover_completed_training_only_replays_post_stage(tmp_path,monkeypatch
     runid="v176synthetic"
     original_plan=_fake_plan(args,"matd3",folder,runid)
     original_plan["scenario_sha256"]=launch.canonical.SCENARIO_SHA
+    original_plan.update(envs=args.envs,batch_size=args.batch_size)
     (folder/"execution_plan.json").write_text(json.dumps(original_plan))
     names=CORE_EVAL_METRICS+DS_EVAL_METRICS
     metric={k:{"mean":0.0,"std":0.0,"iqm":0.0,"median":0.0,
@@ -104,7 +105,7 @@ def test_recover_completed_training_only_replays_post_stage(tmp_path,monkeypatch
     (folder/"result.json").write_text(json.dumps(result))
     monkeypatch.setattr(launch,"plan",_fake_plan)
     monkeypatch.setattr(launch.canonical,"frozen_pin_checks",lambda:{"fixture":True})
-    monkeypatch.setattr(launch.canonical.prior,"preflight",lambda a:None)
+    monkeypatch.setattr(launch.canonical,"preflight",lambda a:None)
     monkeypatch.setattr("scripts.gpu.v176_actor_bank.read_manifest",lambda *a,**k:None)
     assert v179_post_recovery.recover(args,launch)==0
     summary=json.loads((folder/"post_recovery_result.json").read_text())

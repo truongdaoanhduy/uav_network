@@ -57,9 +57,10 @@ def parse_args(argv=None):
     p.add_argument("--reward-scalar-stride",type=int,default=10)
     a=p.parse_args(argv)
     if (a.validation_episodes!=100 or a.test_episodes!=1000
-        or a.train_episodes!=20000 or a.envs!=1024
-        or a.batch_size!=2048 or a.replay_capacity!=500000):
-        p.error("V176 frozen Train20000/E1024/B2048/Val100/Test1000 contract")
+        or a.train_episodes!=20000
+        or (a.envs,a.batch_size) not in ((1024,2048),(4096,8192))
+        or a.replay_capacity!=500000):
+        p.error("V176/V180 Train20000 paired E1024/B2048 or E4096/B8192, Val100/Test1000")
     a.follow=True
     return a
 

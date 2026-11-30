@@ -14,6 +14,7 @@ def recover(args, supervisor):
     if (old.get("algorithm")!=args.algorithm or old.get("seed")!=args.seed or
         Path(old.get("output_dir","")).resolve()!=folder or
         old.get("scenario_sha256")!=supervisor.canonical.SCENARIO_SHA or
+        old.get("envs")!=args.envs or old.get("batch_size")!=args.batch_size or
         data.get("status")!="V84_ROLLOUT_COMPLETED" or
         data.get("algorithm")!=args.algorithm or
         data.get("seed")!=args.seed or
@@ -25,7 +26,7 @@ def recover(args, supervisor):
     read_manifest(Path(data["deferred_actor_dir"]),required_final_step=int(data["world_steps"]))
     check=argparse.Namespace(**vars(args))
     check.execute=False
-    supervisor.canonical.prior.preflight(check)
+    supervisor.canonical.preflight(check)
     if not all(supervisor.canonical.frozen_pin_checks().values()):
         raise RuntimeError("Frozen code hash mismatch")
     plan=supervisor.plan(args,args.algorithm,folder,old["run_id"])

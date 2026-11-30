@@ -62,6 +62,10 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--episodes", type=int, default=2000)
     p.add_argument("--steps", type=int, default=1000,
                    help="Steps PER episode; must match V157 H1000")
+    p.add_argument("--envs", type=int, default=1024)
+    p.add_argument("--batch-size", type=int, default=2048)
+    p.add_argument("--world-device", default="cuda:0")
+    p.add_argument("--learner-device", default="cuda:0")
     p.add_argument("--seed", type=int, default=44)
     p.add_argument("--validation-every-episodes", type=int, default=1000)
     p.add_argument("--validation-episodes", type=int, default=100)
@@ -100,8 +104,6 @@ def parse_args(argv=None):
         if not args.resume_state.is_file():
             p.error("Missing full-state resume bundle: " + str(args.resume_state))
     # Fixed production pilot budget and baseline choices, matching V157 except masks/LR.
-    args.envs = 1024
-    args.batch_size = 2048
     args.replay_capacity = 500_000
     args.learning_starts = 131_072
     args.updates_per_step = 4
@@ -124,7 +126,9 @@ def training_command(args, alg: str, folder: Path) -> list[str]:
     cmd = prior.command(args, alg, folder)
     assert "--v149-per-agent-alpha" not in cmd and "--v147-inactive-agent-mask" not in cmd
     # This is a runner-only setting; canonical learner code/YAML is not modified.
-    cmd += ["--lr-schedule", "constant"]
+    cmd += ["--lr-schedule", "constant",
+            "--world-device", args.world_device,
+            "--learner-device", args.learner_device]
     ci = cmd.index("--checkpoint-interval")
     cmd[ci + 1] = str(args.checkpoint_interval)
     if args.resume_state is not None:
@@ -145,7 +149,8 @@ def dry_plan(args, alg: str, folder: Path, run_id: str) -> dict:
         replay_action_mode="raw",
         masked_v147_v149_variants=False,
         replay_capacity=500_000, replay_device="cpu",
-        envs=1024, batch_size=2048, learning_starts=131_072,
+        envs=args.envs, batch_size=args.batch_size, learning_starts=131_072,
+        world_device=args.world_device, learner_device=args.learner_device,
         updates_per_vector_step=4,
         full_state_resume_enabled=bool(args.checkpoint_interval),
         checkpoint_interval_vector_steps=args.checkpoint_interval,
@@ -195,16 +200,31 @@ def run_one(args, alg: str) -> int:
                 mirror.wait(timeout=10)
 
 
-def main(argv=None) -> int:
-    args = parse_args(argv)
-    # V157 preflight assumes the output directory already exists on --execute.
-    # Run its PIN, credential, and scenario checks without side effects; validate
-    # the destination filesystem below before any mkdir or billable subprocess.
-    check_only = argparse.Namespace(**vars(args))
-    check_only.execute = False
-    prior.preflight(check_only)
+def preflight(args) -> None:
+    # V157 legacy remains E1024/B2048. V180 extends only the canonical path;
+    # never weaken the legacy V157 launcher or the six frozen byte-level pins.
+    for path in (prior.RUNNER, prior.MIRROR, prior.V157, prior.CANONICAL,
+                 prior.V147, prior.V149, prior.V149_ADAM, prior.LEARNER_CFG):
+        if not path.is_file():
+            raise FileNotFoundError(path)
     if not all(frozen_pin_checks().values()):
         raise RuntimeError("V173 canonical frozen SHA mismatch")
+    if (args.envs, args.batch_size) not in ((1024, 2048), (4096, 8192)):
+        raise ValueError("Canonical budgets limited to E1024/B2048 or E4096/B8192")
+    if args.replay_capacity != 500_000 or args.learning_starts != 131_072:
+        raise ValueError("Canonical CPU replay/learning starts must remain frozen")
+    for name in (args.world_device, args.learner_device):
+        if name not in ("cuda:0", "cuda:1"):
+            raise ValueError("Device must be cuda:0 or cuda:1")
+    if args.require_online and not os.getenv("WANDB_API_KEY"):
+        raise RuntimeError("W&B online requested but WANDB_API_KEY missing")
+    if args.require_online and not os.getenv("HF_TOKEN"):
+        raise RuntimeError("HF online requested but HF_TOKEN missing")
+
+
+def main(argv=None) -> int:
+    args = parse_args(argv)
+    preflight(args)
     if args.execute:
         # Before starting a multi-hour run, guard against atomically replacing
         # a ~13GiB replay checkpoint on a 32GiB ephemeral Vast disk.

@@ -40,8 +40,8 @@ def atomic_manifest(root: Path, data: dict) -> None:
 
 
 class ActorBank:
-    def __init__(self, root: Path, algorithm: str, stride: int):
-        if algorithm not in ("matd3","masac") or stride<1:
+    def __init__(self, root: Path, algorithm: str, stride: int, *, envs:int=1024):
+        if algorithm not in ("matd3","masac") or stride<1 or type(envs) is not int or envs<1:
             raise ValueError("Noncanonical algorithm / snapshot schedule")
         self.root=Path(root)
         if self.root.exists():
@@ -50,7 +50,7 @@ class ActorBank:
         self.manifest=dict(schema="V176_CANONICAL_ACTOR_ONLY",algorithm=algorithm,
                            stride_vector_steps=int(stride),scenario="V157_DS_XY2",
                            comparison_paired=True,validation_split="after_training",
-                           snapshots=[],complete=False,final_step=None)
+                           snapshots=[],complete=False,final_step=None,envs=envs)
         atomic_manifest(self.root,self.manifest)
 
     def capture(self,learner,vector_step:int,*,episodes:int,final:bool=False) -> bool:
@@ -105,7 +105,7 @@ class ActorBank:
             tmp.unlink(missing_ok=True)
         row=dict(file=filename,sha256=digest(target),kind="actor_only",
                  bytes=target.stat().st_size,vector_step=vector_step,
-                 true_transitions=vector_step*1024,
+                 true_transitions=vector_step*self.manifest["envs"],
                  training_episodes_completed=int(episodes),
                  actor_updates=int(learner.updates),final=bool(final))
         self.manifest["snapshots"].append(row)
@@ -126,6 +126,10 @@ def read_manifest(root: Path,*,required_final_step:int|None=None)->dict:
         or data["stride_vector_steps"]<1
         or not data.get("comparison_paired") is True):
         raise ValueError("Invalid frozen deferred Actor bank manifest")
+    # Backwards-compatibility: V179 immutable banks have no envs field.
+    envs=data.get("envs",1024)
+    if type(envs) is not int or envs not in (1024,4096):
+        raise ValueError("Invalid deferred Actor bank environment count")
     rows=data.get("snapshots")
     if not isinstance(rows,list) or not rows:
         raise ValueError("Empty Actor bank")
@@ -147,7 +151,7 @@ def read_manifest(root: Path,*,required_final_step:int|None=None)->dict:
         if not path.is_file() or digest(path)!=row.get("sha256") or path.stat().st_size!=row["bytes"]:
             raise ValueError("Actor snapshot SHA/hash/size mutated or missing")
         if (row.get("kind")!="actor_only" or
-            row.get("true_transitions")!=row["vector_step"]*1024):
+            row.get("true_transitions")!=row["vector_step"]*envs):
             raise ValueError("Actor snapshot metadata mismatch")
     return data
 
@@ -168,7 +172,7 @@ def begin_run(args,learner,result):
     finally:
         temp.unlink(missing_ok=True)
     bank=ActorBank(args.deferred_actor_dir,args.algorithm,
-                   args.deferred_actor_every_vector_steps)
+                   args.deferred_actor_every_vector_steps,envs=getattr(args,"envs",1024))
     bank.capture(learner,0,episodes=0)
     result["deferred_actor_bank_manifest"]=str(bank.root/"manifest.json")
     return bank
