@@ -1,0 +1,141 @@
+{
+ "nbformat": 4,
+ "nbformat_minor": 5,
+ "metadata": {
+  "kernelspec": {
+   "display_name": "Python 3",
+   "language": "python",
+   "name": "python3"
+  },
+  "language_info": {
+   "name": "python"
+  }
+ },
+ "cells": [
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "# UAV Network V179 — Kaggle GPU UI, same frozen canonical code as Vast\n",
+    "This notebook is a **launcher**, not a rewritten learner. Source is cloned from the V179 GitHub branch; frozen V157 scenario, MATD3/MASAC, Warp and DS remain byte-for-byte identical to the Vast runner.\n",
+    "\n",
+    "In Kaggle notebook Settings: enable **GPU** and **Internet**. Set private secrets `WANDB_API_KEY` and `HF_TOKEN` for online logs. Do not paste access tokens into cells. Set `RUN_FULL_FLOW=True` below to perform Train20k → Actor100 → paired Val100 → Best → Test1000 → W&B/HF. The same flow on Vast uses the same launcher without this notebook.\n",
+    "\n",
+    "**IMPORTANT:** Kaggle's session timeout, output quota and available CUDA/RAM may prevent an entire 20,000-episode run from completing in one session. Actor-only checkpoints CANNOT resume training. `POST_ONLY_RUN_DIR` can recover the post-training Val/Test/archive phase only, if you preserve the original complete training output and Actor bank.\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "metadata": {},
+   "source": [
+    "# User settings — choose ONE algorithm (or both sequentially).\n",
+    "RUN_FULL_FLOW = False     # Set True to execute; False prints a no-cost plan.\n",
+    "ALGORITHM = \"matd3\"       # \"matd3\", \"masac\", or \"both\" for fresh training.\n",
+    "ALLOW_OFFLINE = False    # Set True only if local artifacts are sufficient.\n",
+    "POST_ONLY_RUN_DIR = \"\"   # For already-completed Training run after restart, otherwise leave blank.\n",
+    "GIT_REF = \"experiment/v179-fullflow-safety-kaggle-vast-20261130\"\n",
+    "REPO_URL = \"https://github.com/truongdaoanhduy/uav_network.git\"\n",
+    "OUTPUT_ROOT = \"/kaggle/working/uav_v179_runs\"\n"
+   ],
+   "execution_count": null,
+   "outputs": []
+  },
+  {
+   "cell_type": "code",
+   "metadata": {},
+   "source": [
+    "# Fetch exactly the same source tree used by the Vast launcher.\n",
+    "import os, pathlib, subprocess, sys, shutil, json\n",
+    "ROOT = pathlib.Path(\"/kaggle/working/uav_network_v179\")\n",
+    "if not ROOT.exists():\n",
+    "    subprocess.run([\"git\",\"clone\",\"--depth\",\"1\",\"--branch\",GIT_REF,REPO_URL,str(ROOT)],check=True)\n",
+    "else:\n",
+    "    print(\"Existing working tree retained; source SHA:\", subprocess.check_output(\n",
+    "        [\"git\",\"-C\",str(ROOT),\"rev-parse\",\"HEAD\"],text=True).strip())\n",
+    "source_sha=subprocess.check_output([\"git\",\"-C\",str(ROOT),\"rev-parse\",\"HEAD\"],text=True).strip()\n",
+    "print(\"SOURCE_COMMIT\",source_sha)\n",
+    "subprocess.run([sys.executable,\"-m\",\"pip\",\"install\",\"-q\",\"-r\",str(ROOT/\"requirements.txt\")],check=True)\n",
+    "os.environ[\"PYTHONPATH\"]=os.pathsep.join([str(ROOT),str(ROOT/\"research/zhang_xue/src\"),\n",
+    "                                            os.environ.get(\"PYTHONPATH\",\"\")])\n"
+   ],
+   "execution_count": null,
+   "outputs": []
+  },
+  {
+   "cell_type": "code",
+   "metadata": {},
+   "source": [
+    "# Secrets stay in memory (never print values or write them into notebooks/logs).\n",
+    "try:\n",
+    "    from kaggle_secrets import UserSecretsClient\n",
+    "    secrets=UserSecretsClient()\n",
+    "    for name in (\"WANDB_API_KEY\",\"HF_TOKEN\"):\n",
+    "        try:\n",
+    "            token=secrets.get_secret(name)\n",
+    "            if token: os.environ[name]=token\n",
+    "        except Exception:\n",
+    "            pass\n",
+    "except ImportError:\n",
+    "    print(\"Kaggle Secrets API unavailable; use environment variables instead.\")\n",
+    "print(\"W&B online key present:\",bool(os.environ.get(\"WANDB_API_KEY\")))\n",
+    "print(\"HF online token present:\",bool(os.environ.get(\"HF_TOKEN\")))\n"
+   ],
+   "execution_count": null,
+   "outputs": []
+  },
+  {
+   "cell_type": "code",
+   "metadata": {},
+   "source": [
+    "# Fail fast if source/device or disk preconditions are not met.\n",
+    "import torch,warp as wp\n",
+    "assert torch.cuda.is_available(), \"Select a GPU accelerator in Kaggle Settings.\"\n",
+    "wp.init()\n",
+    "assert wp.get_device(\"cuda:0\").is_cuda, \"NVIDIA Warp cannot access CUDA:0\"\n",
+    "print(\"GPU:\",torch.cuda.get_device_name(0))\n",
+    "print(\"CUDA (torch):\",torch.version.cuda,\"Warp:\",wp.__version__)\n",
+    "print(\"RAM GiB:\",round(int(open(\"/proc/meminfo\").read().split(\"MemTotal:\")[1].split()[0])*1024/1024**3,1))\n",
+    "print(\"Disk free GiB:\",round(shutil.disk_usage(\"/kaggle/working\").free/1024**3,2))\n",
+    "assert (ROOT/\"scripts/gpu/v176_deferred_launch.py\").is_file()\n",
+    "subprocess.run([sys.executable,str(ROOT/\"scripts/maintenance/verify_source_manifests.py\"),\"--check\"],\n",
+    "               cwd=ROOT,check=True)\n"
+   ],
+   "execution_count": null,
+   "outputs": []
+  },
+  {
+   "cell_type": "code",
+   "metadata": {},
+   "source": [
+    "# One common production launcher for Kaggle/Vast. Dry-run unless RUN_FULL_FLOW=True.\n",
+    "RUNS=pathlib.Path(OUTPUT_ROOT)\n",
+    "RUNS.mkdir(parents=True,exist_ok=True)\n",
+    "cmd=[sys.executable,str(ROOT/\"scripts/gpu/v176_deferred_launch.py\"),\n",
+    "     \"--algorithm\",ALGORITHM,\"--runs-dir\",str(RUNS),\"--strict-hf\"]\n",
+    "if ALLOW_OFFLINE:cmd.append(\"--offline-ok\")\n",
+    "if POST_ONLY_RUN_DIR:\n",
+    "    assert ALGORITHM!=\"both\", \"Post-only recovery requires one algorithm\"\n",
+    "    cmd+=[\"--resume-post-training\",POST_ONLY_RUN_DIR]\n",
+    "if RUN_FULL_FLOW:\n",
+    "    cmd.append(\"--execute\")\n",
+    "print(\"Command:\", \" \".join(cmd))\n",
+    "if POST_ONLY_RUN_DIR and not RUN_FULL_FLOW:\n",
+    "    print(\"For post-only recovery set RUN_FULL_FLOW=True; this never re-trains.\")\n",
+    "else:\n",
+    "    subprocess.run(cmd,cwd=ROOT,env=os.environ.copy(),check=True)\n"
+   ],
+   "execution_count": null,
+   "outputs": []
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## Run artifacts\n",
+    "One per-run folder is created under `/kaggle/working/uav_v179_runs`, containing `execution_plan.json`, `result.json`, Actor bank, append-only validation journal, once-only heldout Test1000 artifact, mirror status and logs. A `supervisor_result.json` with `fullflow_complete=true` is the final gate, not the presence of `complete.marker` alone.\n",
+    "\n",
+    "To avoid losing data at session timeout, preserve the output directory outside Kaggle. For a post-training-only restart, restore the same directory and set `POST_ONLY_RUN_DIR`. True **training** resume remains unsupported in deferred V179 until full optimizer+replay+Warp state persistence is proven and sufficient storage is provisioned.\n"
+   ]
+  }
+ ]
+}

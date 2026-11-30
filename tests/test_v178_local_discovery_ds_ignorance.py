@@ -197,9 +197,9 @@ def test_warp_gpu_ds_observer_matches_independent_cpu_and_does_not_mutate_networ
 
 def test_deferred_resume_rejects_incomplete_local_metrics_when_contract_requires():
     from scripts.gpu.v176_deferred_eval import validate_eval_result
-    all_six=("return","full15_success","gcs_delivery_pct","team_coverage_pct",
-             "battery_pct","safety_failed")
-    m={k:{"mean":0.0,"count":100} for k in all_six}
+    from scripts.gpu.v176_deferred_eval import CORE_EVAL_METRICS
+    m={k:{"mean":0.0,"iqm":0.0,"median":0.0,"std":0.0,
+          "min":0.0,"max":0.0,"count":100} for k in CORE_EVAL_METRICS}
     r=dict(deterministic=True,eval_seed=100044,completed_episodes=100,
            eval_episodes_requested=100,metrics=m)
     assert validate_eval_result(r,episodes=100,seed=100044)
@@ -207,5 +207,5 @@ def test_deferred_resume_rejects_incomplete_local_metrics_when_contract_requires
         validate_eval_result(r,episodes=100,seed=100044,require_local_ds=True)
     for k in ("local_targets_found","local_target_discovery_pct",
               "ds_uav_ignorance_legal_mean","ds_gcs_ignorance_legal_mean"):
-        m[k]={"mean":1., "count":100}
+        m[k]={"mean":1.,"iqm":1.,"median":1.,"std":0.,"min":1.,"max":1.,"count":100}
     assert validate_eval_result(r,episodes=100,seed=100044,require_local_ds=True)

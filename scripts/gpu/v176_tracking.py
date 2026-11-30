@@ -98,9 +98,75 @@ class ParameterMirror(resources.ResourceMirror):
         super().once(force=force)
         self.publish_model_summary()
 
+    def _sync_hf_pending(self):
+        # A transient HF outage must NOT kill expensive Training20k. Persist
+        # the failed shard in local ZIP + state and retry on the next poll.
+        # The FINAL assert_complete_delivery() remains fail-closed.
+        original=self.a.strict_hf
+        try:
+            self.a.strict_hf=False
+            return super()._sync_hf_pending()
+        finally:
+            self.a.strict_hf=original
+
+    def _sync_checkpoint_snapshots(self):
+        # The Val100 actor bank may contain ~200 checkpoints.  A transient
+        # network error is retained and retried instead of aborting Test1000.
+        # Hash/manifest errors must remain fatal (RuntimeError).
+        try:
+            return super()._sync_checkpoint_snapshots()
+        except (ConnectionError,TimeoutError) as exc:
+            self.state["errors"].append({
+                "stream":"validation_model_snapshots",
+                "error_type":type(exc).__name__})
+            legacy.atomic_json(self.state_path,self.state)
+
+    def assert_complete_delivery(self):
+        """On authenticated HF, NEVER report success with pending ZIP shards."""
+        if self.hf_api is None:
+            # Missing credentials in explicit offline mode is local-only, not
+            # a claim that a remote upload happened.
+            return
+        shards=self.state.get("shards",[])
+        pending=[row.get("name",row.get("stream","unknown")) for row in shards
+                 if not row.get("uploaded")]
+        if pending:
+            raise RuntimeError(
+                f"Hugging Face upload incomplete: {len(pending)} pending shards; "
+                f"first={pending[0]}")
+        if getattr(self.a,"upload_models",False) and self.result.is_file():
+            obj=json.loads(self.result.read_text())
+            if obj.get("deferred_evaluation",{}).get("status")=="COMPLETE":
+                labels={r.get("label") for r in self.state.get("model_uploads",[])}
+                missing=[
+                    name for field,name in (
+                        ("best_validation_checkpoint","best"),
+                        ("saved_checkpoint","final")
+                    ) if obj.get(field) and name not in labels]
+                if missing:
+                    raise RuntimeError("Hugging Face model upload incomplete: "+",".join(missing))
+                # Deferred validation is post-training; every immutable Actor
+                # snapshot in the paired validation journal must be archived.
+                archive=legacy.journal_path(self.result,"validation")
+                if not archive.is_file():
+                    raise RuntimeError("Hugging Face validation checkpoint journal missing")
+                uploaded={r.get("label"):r.get("sha256")
+                          for r in self.state.get("model_uploads",[])}
+                for rowtext in archive.read_text().splitlines():
+                    if not rowtext.strip():
+                        continue
+                    row=json.loads(rowtext)
+                    actor=row.get("model_snapshot_path")
+                    if not actor:
+                        raise RuntimeError("Missing immutable validation Actor artifact")
+                    label="step"+str(int(row["vector_step"])).zfill(8)
+                    if uploaded.get(label)!=row.get("model_snapshot_sha256"):
+                        raise RuntimeError("Hugging Face validation Actor upload incomplete: "+label)
+
     def finish(self):
         self.publish_model_summary()
         super().finish()
+        self.assert_complete_delivery()
 
 
 def main(argv=None)->int:

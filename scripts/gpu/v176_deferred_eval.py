@@ -23,26 +23,52 @@ from scripts.gpu.p02_run_state import validation_rank
 from scripts.gpu import v173_canonical_baseline_launch as frozen
 
 
+# Stable complete-episode metrics produced by CompletedEpisodeTracker.
+# The four DS fields are required for newly captured V178+ Actor banks.
+CORE_EVAL_METRICS=(
+    "return","length","gcs_delivery_pct","false_confirmed_cells",
+    "team_coverage_pct","team_coverage_legal_pct",
+    "gcs_delivered_coverage_pct","gcs_delivered_coverage_legal_pct",
+    "battery_pct","full15_success","safety_failed",
+)
+DS_EVAL_METRICS=(
+    "local_targets_found","local_target_discovery_pct",
+    "ds_uav_ignorance_legal_mean","ds_gcs_ignorance_legal_mean",
+)
+
+
 def validate_eval_result(data:dict,*,episodes:int,seed:int,require_local_ds:bool=False)->bool:
     if data.get("deterministic") is not True or data.get("eval_seed")!=seed:
         raise ValueError("Validation/test deterministic seed mismatch")
     if int(data.get("completed_episodes",-1))!=episodes or int(data.get("eval_episodes_requested",-1))!=episodes:
         raise ValueError("incomplete or overflow evaluation episodes")
-    keys=["return","full15_success","gcs_delivery_pct","team_coverage_pct",
-          "battery_pct","safety_failed"]
-    if require_local_ds:
-        keys.extend(("local_targets_found","local_target_discovery_pct",
-                     "ds_uav_ignorance_legal_mean","ds_gcs_ignorance_legal_mean"))
+    keys=CORE_EVAL_METRICS+(DS_EVAL_METRICS if require_local_ds else ())
+    values=data.get("metrics")
+    if not isinstance(values,dict):
+        raise ValueError("missing evaluation metrics dictionary")
     for key in keys:
-        metric=data.get("metrics",{}).get(key)
-        if not isinstance(metric,dict) or int(metric.get("count",-1))!=episodes:
+        metric=values.get(key)
+        if not isinstance(metric,dict) or type(metric.get("count")) is not int or metric["count"]!=episodes:
             raise ValueError("incomplete per-metric validation: "+key)
-        value=float(metric["mean"])
-        if not math.isfinite(value):
-            raise ValueError("Nonfinite evaluation metric: "+key)
+        for stat in ("mean","iqm","median","std","min","max"):
+            try:
+                value=float(metric[stat])
+            except (KeyError,TypeError,ValueError) as exc:
+                raise ValueError("incomplete per-metric statistic: "+key+"/"+stat) from exc
+            if not math.isfinite(value):
+                raise ValueError("Nonfinite evaluation metric: "+key+"/"+stat)
+        if metric["std"]<0 or metric["min"]>metric["max"]:
+            raise ValueError("Invalid evaluation metric range: "+key)
     records=data.get("episode_records")
-    if records is not None and any(len(v)!=episodes for v in records.values()):
-        raise ValueError("Incomplete per-episode validation rows")
+    if records is not None:
+        if not isinstance(records,dict):
+            raise ValueError("Invalid per-episode records")
+        for key in keys:
+            values_per_episode=records.get(key)
+            if not isinstance(values_per_episode,list) or len(values_per_episode)!=episodes:
+                raise ValueError("Incomplete per-episode records: "+key)
+            if not all(isinstance(v,(int,float)) and math.isfinite(v) for v in values_per_episode):
+                raise ValueError("Nonfinite per-episode records: "+key)
     return True
 
 

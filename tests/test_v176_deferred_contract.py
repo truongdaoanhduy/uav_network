@@ -10,7 +10,7 @@ from uav_network.algorithms.baselines.canonical_continuous import (
 )
 from scripts.gpu.v174_checkpoint_pool_eval import ActorOnlyCheckpoint, policy_actions
 from scripts.gpu.v176_actor_bank import ActorBank, read_manifest, expected_steps
-from scripts.gpu.v176_deferred_eval import select_best, validate_eval_result
+from scripts.gpu.v176_deferred_eval import select_best, validate_eval_result, CORE_EVAL_METRICS, DS_EVAL_METRICS
 from scripts.gpu.v176_deferred_launch import parse_args, plan
 
 
@@ -70,12 +70,12 @@ def test_best_by_validation_only_and_test_is_one_shot():
     def val(ret,success,delivery,coverage,n=100,seed=100044):
         return dict(eval_seed=seed,deterministic=True,
               completed_episodes=n,eval_episodes_requested=n,
-              metrics={"full15_success":{"mean":success,"count":n},
-                       "gcs_delivery_pct":{"mean":delivery,"count":n},
-                       "team_coverage_pct":{"mean":coverage,"count":n},
-                       "return":{"mean":ret,"count":n},
-                       "battery_pct":{"mean":50,"count":n},
-                       "safety_failed":{"mean":0,"count":n}})
+              metrics={key:{"mean":v,"count":n,"median":v,"iqm":v,
+                            "min":v,"max":v,"std":0.0} for key,v in {
+                   **{k:0.0 for k in CORE_EVAL_METRICS},
+                   "full15_success":success,"gcs_delivery_pct":delivery,
+                   "team_coverage_pct":coverage,"return":ret,
+                   "battery_pct":50.0,"safety_failed":0.0}.items()})
     assert validate_eval_result(val(-1,0,25,20),episodes=100,seed=100044)
     with pytest.raises(ValueError,match="incomplete"):
         validate_eval_result(val(-1,0,25,20,n=99),episodes=100,seed=100044)
@@ -157,9 +157,8 @@ def test_val_resume_and_test1000_once_even_if_supervisor_crashes(tmp_path,monkey
         metric={"mean":5.0,"count":episodes,"iqm":5.0,"std":0,"median":5.0}
         return {"deterministic":True,"eval_seed":seed,
                 "completed_episodes":episodes,"eval_episodes_requested":episodes,
-                "metrics":{name:metric for name in (
-                    "return","full15_success","gcs_delivery_pct",
-                    "team_coverage_pct","battery_pct","safety_failed")}}
+                "metrics":{name:{**metric,"min":5.0,"max":5.0}
+                    for name in CORE_EVAL_METRICS}}
     monkeypatch.setattr(flow,"evaluate_one",fake_evaluate)
     out=flow.execute(result=p,algorithm="matd3",validation_seed=100044,
                      test_seed=200044)

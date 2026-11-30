@@ -26,9 +26,20 @@ EVALUATOR=ROOT/"scripts/gpu/v176_deferred_eval.py"
 def parse_args(argv=None):
     p=argparse.ArgumentParser(add_help=False)
     p.add_argument("--resource-poll-sec",type=float,default=2.0)
+    p.add_argument("--resume-post-training",type=Path,default=None,
+                   help="Recover completed Training then Val100/best/Test1000; does not resume Training")
+    p.add_argument("--tracking-ready-timeout-sec",type=float,default=120.0)
+    p.add_argument("--tracking-finish-timeout-sec",type=float,default=900.0)
+    p.add_argument("--strict-hf",action="store_true",default=True,
+                   help="Fail closed on HF upload errors (default for the canonical full flow)")
     f,remain=p.parse_known_args(argv)
     if not 0.2<=f.resource_poll_sec<=60 or not math.isfinite(f.resource_poll_sec):
         p.error("Invalid resource poll interval")
+    if (not math.isfinite(f.tracking_ready_timeout_sec) or
+        not 1<=f.tracking_ready_timeout_sec<=600 or
+        not math.isfinite(f.tracking_finish_timeout_sec) or
+        not 30<=f.tracking_finish_timeout_sec<=7200):
+        p.error("Invalid tracking startup/finalization timeout")
     if not any(x=="--episodes" or x.startswith("--episodes=") for x in remain):
         remain=["--episodes","20000",*remain]
     if not any(x=="--eval-episodes" or x.startswith("--eval-episodes=") for x in remain):
@@ -41,6 +52,12 @@ def parse_args(argv=None):
         or args.seed>2**31-1-200000 or args.resume_state):
         p.error("V176 requires Train20k / log100 / Val100 / Test1000 and fresh run")
     args.resource_poll_sec=f.resource_poll_sec
+    args.tracking_ready_timeout_sec=f.tracking_ready_timeout_sec
+    args.tracking_finish_timeout_sec=f.tracking_finish_timeout_sec
+    args.strict_hf=f.strict_hf
+    args.resume_post_training=f.resume_post_training
+    if args.resume_post_training and (not args.execute or args.algorithm=="both"):
+        p.error("--resume-post-training requires --execute and one algorithm")
     return args
 
 
@@ -60,7 +77,12 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
         "--deferred-actor-dir",str(folder/"actors")])
     track=info["tracking_command"]
     track[1]=str(TRACKER)
+    # The V173 monitor command used "--follow"; V176's own tracker
+    # follows its immutable complete.marker by design and rejects that CLI.
+    track[:]=[v for v in track if v!="--follow"]
     track.extend(["--complete-marker",str(folder/"complete.marker")])
+    if args.strict_hf:
+        track.append("--strict-hf")
     val_cmd=[sys.executable,str(EVALUATOR),
              "--result",str(folder/"result.json"),"--algorithm",algorithm,
              "--validation-seed",str(args.seed+100000),
@@ -81,6 +103,9 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
             test_episodes_best_only=1000,test_seed=args.seed+200000,
             test_never_used_for_checkpoint_selection=True),
         resource_sampling_sec=args.resource_poll_sec,
+        tracking_ready_timeout_sec=args.tracking_ready_timeout_sec,
+        tracking_finish_timeout_sec=args.tracking_finish_timeout_sec,
+        remote_hf_upload_must_succeed=bool(args.strict_hf),
         resource_metrics="all_gpu_peak_observed_vram; process_Linux_peak_RSS",
         fullflow_stages=["training","snapshot_bank_verification",
                          "fixed_seed_val100_all_snapshots",
@@ -113,6 +138,32 @@ def disk_preflight(args):
                 canonical.full_state_min_free_bytes(replay_capacity=500000,obs_dim=553))
 
 
+def wait_for_tracking_ready(process, sink_status:Path, *, timeout_seconds:float,
+                            require_online:bool=False)->dict:
+    """Do not spend GPU cycles until the W&B/HF tracker has connected.
+
+    A tracked sink_status.json is written after mirror.connect() completes.
+    The new run folder has no stale status from any earlier run.
+    """
+    deadline=time.monotonic()+timeout_seconds
+    while time.monotonic()<deadline:
+        code=process.poll()
+        if code is not None:
+            raise RuntimeError(f"Tracking exited before startup (exit={code})")
+        if sink_status.is_file():
+            status=json.loads(sink_status.read_text())
+            if status.get("wandb") not in ("online","offline","disabled"):
+                raise RuntimeError("Invalid Tracking W&B startup status")
+            if status.get("hf") not in ("authenticated_dataset","local_zip_only"):
+                raise RuntimeError("Invalid Tracking HF startup status")
+            if require_online and (status["wandb"]!="online" or
+                                   status["hf"]!="authenticated_dataset"):
+                raise RuntimeError("Tracking failed to establish required online W&B/HF sinks")
+            return status
+        time.sleep(min(0.2,max(0.001,deadline-time.monotonic())))
+    raise RuntimeError(f"Tracking not ready after {timeout_seconds:g}s")
+
+
 def _run_one(args,algorithm:str)->int:
     runid="v176"+uuid.uuid4().hex[:12]
     folder=args.runs_dir/f"v176_{algorithm}_s{args.seed}_{runid}"
@@ -136,11 +187,20 @@ def _run_one(args,algorithm:str)->int:
                                  stdout=mlog,stderr=subprocess.STDOUT)
         trainer=None;monitor=None;evaluator=None
         try:
+            sink=folder/"result.v157_tracking"/"sink_status.json"
+            ready=wait_for_tracking_ready(
+                tracker,sink,timeout_seconds=args.tracking_ready_timeout_sec,
+                require_online=not args.offline_ok)
+            status["tracking_sink_status"]=ready
             trainer=subprocess.Popen(info["training_command"],cwd=ROOT,env=env,
                                      stdout=tlog,stderr=subprocess.STDOUT)
             monitor=ResourceSampler(pid=trainer.pid,result=result,envs=args.envs,
                                     sample_period_sec=args.resource_poll_sec)
             while trainer.poll() is None:
+                if tracker.poll() is not None:
+                    raise RuntimeError(
+                        f"Tracking died while Training was active (exit={tracker.returncode}); "
+                        "stopping Trainer to avoid untracked GPU usage")
                 try:monitor.sample()
                 except (OSError,ValueError,RuntimeError) as exc:
                     (folder/"resource_sampler_errors.log").open("a").write(type(exc).__name__+"\n")
@@ -148,6 +208,9 @@ def _run_one(args,algorithm:str)->int:
             status["training_exit_code"]=int(trainer.wait())
             if status["training_exit_code"]:
                 raise RuntimeError("Training child nonzero exit")
+            if tracker.poll() is not None:
+                raise RuntimeError(
+                    f"Tracking died at training completion (exit={tracker.returncode})")
             # Continue MAX sampling over BOTH training and validation/test.
             evaluator=subprocess.Popen(info["post_training_command"],cwd=ROOT,env=env,
                                       stdout=elog,stderr=subprocess.STDOUT)
@@ -156,6 +219,9 @@ def _run_one(args,algorithm:str)->int:
             monitor.last_proc_ticks=None
             monitor.last_cpu=None
             while evaluator.poll() is None:
+                if tracker.poll() is not None:
+                    raise RuntimeError(
+                        f"Tracking died during Validation/Test (exit={tracker.returncode})")
                 try:monitor.sample()
                 except (OSError,ValueError,RuntimeError) as exc:
                     (folder/"resource_sampler_errors.log").open("a").write(
@@ -169,7 +235,7 @@ def _run_one(args,algorithm:str)->int:
                 or merged["heldout_evaluation"]["completed_episodes"]!=1000):
                 raise RuntimeError("Incomplete held-out Test1000")
             (folder/"complete.marker").write_text("COMPLETE Val100 best Test1000\n")
-            status["fullflow_complete"]=True
+            status["post_training_stage_complete"]=True
         except Exception as exc:
             status["error_type"]=type(exc).__name__
             status["error"]=str(exc)
@@ -182,16 +248,22 @@ def _run_one(args,algorithm:str)->int:
                 try:monitor.sample()
                 except (OSError,ValueError,RuntimeError):pass
                 status["resource_peaks"]=monitor.close()
-            if status["fullflow_complete"]:
-                try:tracker.wait(timeout=120)
+            if status.get("post_training_stage_complete"):
+                try:tracker.wait(timeout=args.tracking_finish_timeout_sec)
                 except subprocess.TimeoutExpired:
-                    tracker.terminate();tracker.wait(timeout=15)
+                    status["tracking_timeout"]=True
+                    tracker.terminate()
+                    try:tracker.wait(timeout=15)
+                    except subprocess.TimeoutExpired:
+                        tracker.kill();tracker.wait(timeout=5)
             else:
                 tracker.terminate()
                 try:tracker.wait(timeout=15)
                 except subprocess.TimeoutExpired:
                     tracker.kill();tracker.wait(timeout=5)
             status["tracking_exit_code"]=tracker.returncode
+            status["fullflow_complete"]=bool(status.get("post_training_stage_complete") and
+               status["tracking_exit_code"]==0 and not status.get("tracking_timeout"))
             (folder/"supervisor_result.json").write_text(
                 json.dumps(status,indent=2,allow_nan=False)+"\n")
             print(json.dumps(status,indent=2,allow_nan=False),flush=True)
@@ -200,6 +272,9 @@ def _run_one(args,algorithm:str)->int:
 
 def main(argv=None):
     args=parse_args(argv)
+    if args.resume_post_training:
+        from scripts.gpu.v179_post_recovery import recover
+        return recover(args,sys.modules[__name__])
     disk_preflight(args)
     if args.execute:args.runs_dir.mkdir(parents=True,exist_ok=True)
     for alg in (("masac","matd3") if args.algorithm=="both" else (args.algorithm,)):
