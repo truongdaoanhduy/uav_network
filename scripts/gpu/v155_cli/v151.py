@@ -96,6 +96,8 @@ def parse_and_validate_args(ROOT: Path, description: str):
     if args.eval_seed is None: args.eval_seed = args.seed + 200_000
     if args.validation_seed == args.eval_seed or args.validation_seed == args.seed or args.eval_seed == args.seed:
         parser.error("V147: training/validation/test seeds must be pairwise distinct")
+    if any(s < 0 or s > 2**31 - 1 for s in (args.seed, args.validation_seed, args.eval_seed)):
+        parser.error("V172: training/validation/test seeds must lie in int32 non-negative range [0, 2147483647]")
     if args.v149_per_agent_alpha:
         if args.algorithm != "masac" or args.baseline_mode != "canonical_continuous" or args.v147_inactive_agent_mask:
             parser.error("V149 alpha masking is opt-in MASAC/canonical only; cannot combine V147 variant")

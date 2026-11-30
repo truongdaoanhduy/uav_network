@@ -92,7 +92,8 @@ def run_upstream_case(upstream: Path, *, num_senders: int, payload_bytes: int,
     from routing.greedy.greedy import Greedy
     from utils import config
 
-    assert config.CHANNEL_MODE in ("online", "a2a")
+    if config.CHANNEL_MODE not in ("online", "a2a"):
+        raise ValueError(f"Unexpected upstream CHANNEL_MODE: {config.CHANNEL_MODE!r}")
     config.CHANNEL_MODE = "a2a"  # real upstream A2A physical model; no SionnaRT
     config.GL_ID_ACK_PACKET = 20000
     env = simpy.Environment()

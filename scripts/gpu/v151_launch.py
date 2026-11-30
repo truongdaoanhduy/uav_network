@@ -9,18 +9,30 @@ RUNNER=BASE/"scripts/gpu/run_v151_episode_rollout.py"
 MIRROR=BASE/"scripts/gpu/v151_tracking.py"
 V103=BASE/"research/zhang_xue/configs/scenario_v103_ds_only_1km.yaml"
 CANONICAL=BASE/"uav_network/algorithms/baselines/canonical_continuous.py"
+V147=BASE/"uav_network/algorithms/baselines/v147_masked_continuous.py"
+V149=BASE/"uav_network/algorithms/baselines/v149_masked_continuous.py"
+V149_ADAM=BASE/"uav_network/algorithms/baselines/v149_per_coordinate_adam.py"
+LEARNER_CFG=BASE/"configs/learners/v145_core_e1024_b2048_cpu_r500k.yaml"
 EXPECTED_V103="3fcfe434b35c29310835c2aa99f982a96c4af58375dc5e916e1e4d017a832fc5"
 EXPECTED_CANONICAL="b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135"
+EXPECTED_V147="6a99bcb8fcccd12b124fc9d3c18c69ac906cd4891de5ded28232dab82b778e6a"
+EXPECTED_V149="a04e0b97eec589801021ac9147509d8f30f55ed9c7d3a5289ddaa491643f4565"
+EXPECTED_V149_ADAM="a763f5e0e122456a0785a468682da682fa3b6e5fcdb5d81b0831ba4bef179458"
+EXPECTED_LEARNER_CFG="81a48670d46867367809c05c1fd3396e68ad7e6784bedb4e408f255335b8889c"
 def hashfile(p):
     h=hashlib.sha256()
     with p.open("rb") as f:
         for block in iter(lambda:f.read(1024*1024),b""):h.update(block)
     return h.hexdigest()
 def preflight(args):
-    for p in (RUNNER,MIRROR,V103,CANONICAL):
+    for p in (RUNNER,MIRROR,V103,CANONICAL,V147,V149,V149_ADAM,LEARNER_CFG):
         if not p.is_file():raise FileNotFoundError(p)
     if hashfile(V103)!=EXPECTED_V103:raise RuntimeError("Frozen V103 scenario SHA changed")
     if hashfile(CANONICAL)!=EXPECTED_CANONICAL:raise RuntimeError("Frozen canonical learner SHA changed")
+    if hashfile(V147)!=EXPECTED_V147:raise RuntimeError("Frozen V147 masked MATD3 learner SHA changed")
+    if hashfile(V149)!=EXPECTED_V149:raise RuntimeError("Frozen V149 per-agent-alpha MASAC learner SHA changed")
+    if hashfile(V149_ADAM)!=EXPECTED_V149_ADAM:raise RuntimeError("Frozen V149 per-coordinate Adam SHA changed")
+    if hashfile(LEARNER_CFG)!=EXPECTED_LEARNER_CFG:raise RuntimeError("Frozen V145 learner config YAML SHA changed")
     if args.execute:
         free=shutil.disk_usage(args.runs_dir).free
         # 3 model snapshots + best + final ~0.9 GiB/algorithm, model has 183MiB.
@@ -63,7 +75,7 @@ def command(args,alg,folder):
         "--output",str(folder/"result.json"),
         "--allow-experimental-physics"]
     if alg=="masac" and args.v149_per_agent_alpha:cmd+=["--v149-per-agent-alpha"]
-    if alg=="matd3":cmd+=["--v147-inactive-agent-mask"]
+    if alg=="matd3" and args.v149_per_agent_alpha:cmd+=["--v147-inactive-agent-mask"]
     if alg=="matd3" and args.matd3_uniform_warmup:
         cmd+=["--uniform-warmup-transitions",str(args.matd3_uniform_warmup)]
     return cmd
@@ -81,6 +93,8 @@ def monitor_command(args,alg,folder,run_id):
        "--hf-repo",args.hf_repo,
        "--archive-interval-sec",str(args.hf_archive_interval),
        "--follow","--poll-sec","5"]
+    if alg=="masac" and args.v149_per_agent_alpha:cmd+=["--v149-per-agent-alpha"]
+    if alg=="matd3" and args.v149_per_agent_alpha:cmd+=["--v147-inactive-agent-mask"]
     return cmd
 def launch_one(args,alg):
     run_id="v151"+uuid.uuid4().hex[:12]
@@ -163,7 +177,8 @@ def main():
         args.episode_steps = resolve_episode_steps(V103, args.episode_steps)
     except (ValueError, OSError) as exc:
         p.error(str(exc))
-    args.runs_dir.mkdir(parents=True,exist_ok=True)
+    if args.execute:
+        args.runs_dir.mkdir(parents=True,exist_ok=True)
     preflight(args)
     seq=["masac","matd3"] if args.algorithm=="both" else [args.algorithm]
     for alg in seq:

@@ -176,8 +176,8 @@ def main():
                     observed.add((when,r["radio"],r["state"]))
         timeline.append(nxt)
     status=timeline[-1]["stats"]
-    assert status["overflow"]==0,status
-    assert not any(x["stats"]["overflow"]!=0 for x in timeline)
+    if status["overflow"] != 0 or any(x["stats"]["overflow"] != 0 for x in timeline):
+        raise ValueError(f"Warp capture probe overflow detected: {status}")
     output={
         "status":"WARP_REAL_GPU_MAC_EVENT_TRACE_PASS",
         "case":args.case,"source_file":"zhang_xue.gpu.kernels.events_v67.step_v67",

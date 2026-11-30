@@ -92,13 +92,15 @@ def run_upstream_case(upstream: Path, *, num_senders: int, payload_bytes: int,
     from routing.greedy.greedy import Greedy
     from utils import config
 
-    assert config.CHANNEL_MODE in ("online", "a2a")
+    if not (config.CHANNEL_MODE in ("online", "a2a")):
+        raise ValueError("Invariant failed: config.CHANNEL_MODE in ('online', 'a2a')")
     config.CHANNEL_MODE = "a2a"  # real upstream A2A physical model; no SionnaRT
     config.GL_ID_ACK_PACKET = 20000
     env = simpy.Environment()
     metrics = ProbeMetrics()
     events = EventBus()
-    assert 0 <= silent_radios <= 27
+    if not (0 <= silent_radios <= 27):
+        raise ValueError("Invariant failed: 0 <= silent_radios <= 27")
     n_radios = num_senders + 1 + silent_radios
     gcs_id = n_radios - 1
     simulator = SimpleNamespace(env=env,seed=seed,metrics=metrics,event_bus=events,

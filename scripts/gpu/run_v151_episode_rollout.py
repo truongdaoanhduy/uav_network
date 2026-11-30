@@ -66,8 +66,7 @@ def main() -> int:
         hp = configure_learner(cfg, args)
         result.update(provenance(ROOT, cfg, args.scenario, args.learner_config, args.seed))
         result["learner_hyperparameters"] = asdict(hp)
-        # Seed all three host-side PRNG families; CUDA RNG is seeded by PyTorch.
-        # This is necessary for full-state parity across independently launched processes.
+        # Seed all three host-side PRNG families; CUDA RNG is seeded by PyTorch.  This is necessary for full-state parity across independently launched processes.
         import random
         import numpy as np
         random.seed(args.seed)
@@ -85,16 +84,21 @@ def main() -> int:
         from v140_training_recipe import (replay_preflight,
             compile_network_forwards, flashsac_cosine_lr, set_optimizer_lr)
         expected_obs_dim = 514 + (35 if params.obs_schema_v2 else 0) + 1 + 3
-        result["v140_replay_budget"] = replay_preflight(capacity=hp.replay_capacity,
-            obs_dim=expected_obs_dim,device=args.replay_device,compact=args.compact_replay)
-        # V167 N004: bind Warp init/reset to active Torch CUDA stream.
+        result["v140_replay_budget"] = replay_preflight(capacity=hp.replay_capacity, obs_dim=expected_obs_dim,device=args.replay_device,compact=args.compact_replay)
+        # V167 N004 + V172 F2: bind Warp init/reset and world.guard() to active Torch CUDA stream.
+        def _guard_world(w_obj, dev_str):
+            s = wp.stream_from_torch(torch.cuda.current_stream(torch.device(dev_str))) if str(dev_str).startswith("cuda") and torch.cuda.is_available() else None
+            if s is None:
+                return w_obj.guard()
+            with wp.ScopedStream(s):
+                return w_obj.guard()
         stream = wp.stream_from_torch(torch.cuda.current_stream(torch.device(args.world_device))) if str(args.world_device).startswith("cuda") and torch.cuda.is_available() else None
         if stream is None:
             world = WarpParallelMissionV80(params)
         else:
             with wp.ScopedStream(stream):
                 world = WarpParallelMissionV80(params)
-        result["initial_world_invariants"] = world.guard()
+        result["initial_world_invariants"] = _guard_world(world, args.world_device)
         obs_dim = int(world.buffers["obs"].shape[-1]) + 1 + int(world.buffers["mask"].shape[-1])
         state_dim = 6 * obs_dim
         if args.baseline_mode == "canonical_continuous":
@@ -117,8 +121,7 @@ def main() -> int:
                 cfg, observation_dim=obs_dim, state_dim=state_dim, device=args.learner_device,
             )
         else:
-            # apply_full_state() constructs and restores the sole learner below.
-            # Avoid allocating an unused optimizer/actor/critic on CUDA first.
+            # apply_full_state() constructs and restores the sole learner below.  Avoid allocating an unused optimizer/actor/critic on CUDA first.
             learner = None
         if expected_obs_dim != obs_dim:raise RuntimeError("Wrong observed dimension")
         replay_cls = CPUOnlyReplay
@@ -190,7 +193,7 @@ def main() -> int:
             best_checkpoint=Path(bundle["best_checkpoint"]) if bundle["best_checkpoint"] else None
             if best_checkpoint is not None and not best_checkpoint.is_file():
                 raise ValueError("P02 resume missing previous best validation checkpoint: "+str(best_checkpoint))
-            world.guard()  # fail closed on malformed restored Warp environment
+            _guard_world(world, args.world_device)  # fail closed on malformed restored Warp environment
         if args.compile_networks:
             result["v140_compiled_forward_count"]=compile_network_forwards(learner,args.compile_mode)
         else:result["v140_compiled_forward_count"]=0
@@ -226,8 +229,7 @@ def main() -> int:
                 action = learner.act_batch(old, deterministic=False, return_tensors=True)
             act_cont = action.continuous.to(args.world_device).contiguous()
             act_dest = action.destination.to(device=args.world_device, dtype=torch.int32).contiguous()
-            # V160: make PyTorch actor output and Warp environment use one CUDA stream.
-            # Do not synchronize the entire device (which would serialize other training).
+            # V160: make PyTorch actor output and Warp environment use one CUDA stream.  Do not synchronize the entire device (which would serialize other training).
             _wp_stream = wp.stream_from_torch(torch.cuda.current_stream(act_cont.device)) if act_cont.is_cuda else None
             if _wp_stream is not None:
                 with wp.ScopedStream(_wp_stream):
@@ -261,7 +263,6 @@ def main() -> int:
                     world.auto_reset_gpu()
             else:
                 world.auto_reset_gpu()
-
             step_vec = torch.stack((
                 (term + trunc).clamp(max=1.0).to(torch.int64).sum(),
                 ((t_reason & 1) != 0).to(torch.int64).sum(),
@@ -294,8 +295,7 @@ def main() -> int:
                     step_updates.append(metrics)
                     result["updates"] += 1
                     if forensic is not None:
-                        # V161 opt-in: expose raw post-backward grad L2 norms
-                        # without touching the canonical learner or its optimizer.
+                        # V161 opt-in: expose raw post-backward grad L2 norms  without touching the canonical learner or its optimizer.
                         from v161_optimizer_forensics import gradient_metrics
                         metrics.update(gradient_metrics(
                             learner, actor_updated=("actor_loss" in metrics)))
@@ -346,8 +346,7 @@ def main() -> int:
                 last_record = step_result
                 with args.output.with_suffix(".progress.jsonl").open("a") as progress:
                     progress.write(json.dumps(step_result, allow_nan=False) + "\n")
-            # Validation uses a distinct fixed seed from the final held-out test.
-            # Its RNG effects are isolated from the training actor/replay sampler.
+            # Validation uses a distinct fixed seed from the final held-out test.  Its RNG effects are isolated from the training actor/replay sampler.
             validation_due = bool(args.validation_every_episodes and
                 (completed_training_episodes >= next_validation_episode or
                  (goal_reached and completed_training_episodes > last_validated_episode)))
@@ -419,7 +418,6 @@ def main() -> int:
                 result["last_full_state_size_bytes"]=info["size_bytes"]
             if goal_reached:
                 break
-
         if len(ep_tracker.records["return"]) < args.episodes:
             raise RuntimeError("Training episode goal unmet by max vector steps: "+
                 str(len(ep_tracker.records["return"]))+"/"+str(args.episodes))
@@ -427,7 +425,7 @@ def main() -> int:
         result["actual_training_world_transitions"]=int(result["world_steps"])*int(args.envs)
         result["completed_episodes_at_target"]=len(ep_tracker.records["return"])
         sync_totals()
-        result["final_world_invariants"] = world.guard()
+        result["final_world_invariants"] = _guard_world(world, args.world_device)
         result["cuda_peak_memory_bytes"] = {
             dev: {
                 "max_allocated": int(torch.cuda.max_memory_allocated(0 if dev == "cuda" else int(dev.split(":")[1]))),
@@ -451,11 +449,14 @@ def main() -> int:
             learner.save(args.save_checkpoint)
             result["saved_checkpoint"] = str(args.save_checkpoint)
         if args.eval_episodes > 0:
-            # BenchMARL-like selection protocol: freeze the best VALIDATION snapshot,
-            # test it ONCE on heldout seeds. Final/last policy stored separately.
-            selected=learner
+            # BenchMARL-like selection protocol: freeze the best VALIDATION snapshot,  test it ONCE on heldout seeds. Final/last policy stored separately.
             if best_checkpoint is not None:
+                del learner
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
                 selected=learner_cls.load(best_checkpoint,device=args.learner_device)
+            else:
+                selected=learner
             result["heldout_test_model_selection"]="best_validation" if best_checkpoint else "final_no_validation"
             result["heldout_test_checkpoint"]=str(best_checkpoint) if best_checkpoint else result.get("saved_checkpoint")
             result["heldout_evaluation"] = evaluate_policy_heldout(
@@ -495,6 +496,5 @@ def main() -> int:
         args.output.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
         print(json.dumps(result, indent=2, allow_nan=False))
     return 0 if result["status"] == "V84_ROLLOUT_COMPLETED" else (3 if result["status"].startswith("BLOCKED") else 1)
-
 if __name__ == "__main__":
     sys.exit(main())
