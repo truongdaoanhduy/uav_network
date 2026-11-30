@@ -55,8 +55,20 @@ def check_upstream_pin(upstream: Path) -> str:
         ["git", "-C", str(upstream), "status", "--porcelain", "--untracked-files=no"],
         capture_output=True, text=True, check=True, timeout=20,
     )
-    if dirty.stdout.strip():
-        raise ValueError("UavNetSim tracked source is modified despite the pinned HEAD")
+    # Original v2 upstream accidentally tracks CPython bytecode under
+    # routing/qmr/__pycache__. Importing the unmodified original source
+    # regenerates those .pyc files, so a strict git-clean check is unsound.
+    # Still fail closed for any change outside generated Python bytecode.
+    changed = [
+        line[3:]
+        for line in dirty.stdout.splitlines()
+        if line[3:] and not (
+            line[3:].endswith((".pyc", ".pyo"))
+            and "/__pycache__/" in "/" + line[3:]
+        )
+    ]
+    if changed:
+        raise ValueError("UavNetSim tracked source is modified despite the pinned HEAD: " + repr(changed))
     return sha
 
 

@@ -93,3 +93,31 @@ def test_artifact_output_cannot_modify_frozen_project_directory(tmp_path):
     with pytest.raises(ValueError, match="outside both frozen source"):
         main(["--upstream", str(tmp_path), "--output-dir", str(ROOT / "outputs/override")])
     assert not (ROOT / "outputs/override").exists()
+
+
+
+def test_upstream_tracked_bytecode_is_ignored_but_source_is_not(monkeypatch, tmp_path):
+    seen = []
+    def fake_run(*args, **kwargs):
+        seen.append(args[0])
+        if len(seen) == 1:
+            stdout = ORIGINAL_SHA + "\n"
+        else:
+            stdout = " M routing/qmr/__pycache__/qmr.cpython-312.pyc\n"
+        return subprocess.CompletedProcess(args[0], 0, stdout=stdout, stderr="")
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    assert check_upstream_pin(tmp_path) == ORIGINAL_SHA
+
+
+def test_bytecode_and_real_source_changed_together_still_fails(monkeypatch, tmp_path):
+    seen = []
+    def fake_run(*args, **kwargs):
+        seen.append(args[0])
+        if len(seen) == 1:
+            stdout = ORIGINAL_SHA + "\n"
+        else:
+            stdout = " M routing/qmr/__pycache__/qmr.cpython-312.pyc\n M mac/csma_ca.py\n"
+        return subprocess.CompletedProcess(args[0], 0, stdout=stdout, stderr="")
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    with pytest.raises(ValueError, match="mac/csma_ca.py"):
+        check_upstream_pin(tmp_path)
