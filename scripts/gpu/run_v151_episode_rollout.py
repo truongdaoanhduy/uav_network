@@ -44,7 +44,7 @@ def main() -> int:
             result["status"] = "BLOCKED_EXPERIMENTAL_PHYSICS_REQUIRES_ACK"
             raise RuntimeError("add --allow-experimental-physics after reviewing V83 scope")
         import torch
-        import warp as wp
+        import warp as wp; wp.init()
         from zhang_xue.gpu.mission_v80 import GPUWorldV80Params, WarpParallelMissionV80
         from uav_network.algorithms.configuration.loader import load_learner_config
         from uav_network.algorithms.matd3.learner import MATD3
