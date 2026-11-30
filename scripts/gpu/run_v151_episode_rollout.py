@@ -336,6 +336,7 @@ def main() -> int:
                     "mean_reward": float(rew.mean().item()), "episodes_ended": sv[0],
                     "termination_reason_counts": step_tr, "safety_failure_type_counts": step_sr,
                 }
+                if args.deferred_actor_every_vector_steps: step_result.update(deferred.completed_episode_metrics(ep_tracker,completed_training_episodes,len(new_returns)))
                 if step_updates:
                     step_result["updates"] = step_updates
                     if args.lr_schedule=="flashsac_cosine":

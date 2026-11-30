@@ -154,6 +154,18 @@ def read_manifest(root: Path,*,required_final_step:int|None=None)->dict:
 def begin_run(args,learner,result):
     if not args.deferred_actor_every_vector_steps:
         return None
+    from scripts.gpu.v177_model_metrics import model_parameter_counts
+    result["model_parameter_summary"]=model_parameter_counts(learner)
+    # Make static model sizing visible on W&B while training is still active.
+    sidecar=args.output.with_suffix(".model_params.json")
+    if sidecar.exists():
+        raise FileExistsError("Refuse overwrite of existing model parameter sidecar")
+    temp=sidecar.with_name(sidecar.name+"."+uuid.uuid4().hex+".tmp")
+    try:
+        temp.write_text(json.dumps(result["model_parameter_summary"],sort_keys=True)+"\n")
+        os.replace(temp,sidecar)
+    finally:
+        temp.unlink(missing_ok=True)
     bank=ActorBank(args.deferred_actor_dir,args.algorithm,
                    args.deferred_actor_every_vector_steps)
     bank.capture(learner,0,episodes=0)
@@ -167,3 +179,8 @@ def verify_run(bank,result):
     verified=read_manifest(bank.root,required_final_step=int(result["world_steps"]))
     result["deferred_actor_snapshot_count"]=len(verified["snapshots"])
     result["deferred_actor_snapshots_complete"]=True
+
+
+def completed_episode_metrics(tracker,completed,new_count):
+    from scripts.gpu.v177_model_metrics import completed_episode_fields
+    return completed_episode_fields(tracker,completed=completed,new_count=new_count)

@@ -30,6 +30,22 @@ def metrics(stream,row,envs):
                 if not 0<=battery<=100:
                     raise ValueError("Invalid completed-episode battery percent")
                 result["train/battery_end_pct_mean"]=battery
+        if stream=="progress":
+            for source,target in (
+                ("train_episode_team_coverage_legal_pct_mean","train/team_coverage_legal_pct_mean"),
+                ("train_episode_gcs_delivered_coverage_pct_mean","train/gcs_delivered_coverage_pct_mean"),
+                ("train_episode_gcs_delivered_coverage_legal_pct_mean","train/gcs_delivered_coverage_legal_pct_mean"),
+                ("train_episode_false_confirmed_cells_mean","train/false_confirmed_cells_mean"),
+                ("train_episode_full15_success_mean","train/full15_success_rate"),
+                ("train_episode_safety_failed_mean","train/safety_failed_rate"),
+            ):
+                point=legacy.value(row.get(source))
+                if point is not None:
+                    if (source.endswith("_pct_mean") and not 0<=point<=100) or (
+                        source in ("train_episode_full15_success_mean",
+                                   "train_episode_safety_failed_mean") and not 0<=point<=1):
+                        raise ValueError("Invalid completed episode metric "+source)
+                    result[target]=point
         return result
     step=int(row["vector_step"])
     count=int(row["true_transition_count"])

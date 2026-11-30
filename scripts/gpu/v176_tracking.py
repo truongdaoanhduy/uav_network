@@ -64,13 +64,52 @@ def parse_args(argv=None):
     return a
 
 
+class ParameterMirror(resources.ResourceMirror):
+    """Publish real torch counts once at run finalization, not per optimizer step."""
+
+    def publish_model_summary(self):
+        if self.wandb is None:
+            return
+        sidecar=self.result.with_suffix(".model_params.json")
+        if sidecar.is_file():
+            counts=json.loads(sidecar.read_text())
+        elif self.result.is_file():
+            counts=json.loads(self.result.read_text()).get("model_parameter_summary")
+        else:
+            return
+        if not isinstance(counts,dict) or counts.get("schema")!="V177_MODEL_PARAMETER_COUNTS":
+            raise ValueError("Model parameter summary missing from real training result")
+        if self.result.is_file():
+            final=json.loads(self.result.read_text()).get("model_parameter_summary")
+            if final is not None and final!=counts:
+                raise ValueError("Model parameter sidecar and final result mismatch")
+        if getattr(self,"_model_summary_published",False):
+            return
+        for name,val in counts.items():
+            if name in ("schema","algorithm"):
+                continue
+            if not isinstance(val,int) or val<0:
+                raise ValueError("Invalid model parameter value "+name)
+            self.wandb.summary["model/"+name]=val
+        self.wandb.summary["model/algorithm"]=counts["algorithm"]
+        self._model_summary_published=True
+
+    def once(self,force=False):
+        super().once(force=force)
+        self.publish_model_summary()
+
+    def finish(self):
+        self.publish_model_summary()
+        super().finish()
+
+
 def main(argv=None)->int:
     a=parse_args(argv)
     # V174 extension uses legacy STREAMS and metrics. Only patch the
     # subprocess-local module, not shared files or import-time global state.
     legacy.STREAMS=resources.STREAMS
     legacy.metrics=resources.metrics
-    mirror=resources.ResourceMirror(a)
+    mirror=ParameterMirror(a)
     mirror.connect()
     try:
         while True:
