@@ -44,6 +44,7 @@ def parse_args(argv=None):
     p.add_argument("--envs",type=int,default=1024)
     p.add_argument("--batch-size",type=int,default=2048)
     p.add_argument("--replay-capacity",type=int,default=500000)
+    p.add_argument("--replay-backend",choices=("cpu_ram","disk_mmap"),default="cpu_ram")
     p.add_argument("--wandb",action=argparse.BooleanOptionalAction,default=True)
     p.add_argument("--wandb-entity",default="truongdaoanhduy-uit")
     p.add_argument("--wandb-project",default="uav_search_target")

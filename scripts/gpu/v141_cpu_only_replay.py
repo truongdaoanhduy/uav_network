@@ -6,7 +6,7 @@ always retained exactly, rather than reconstructed from a neighboring step.
 """
 from __future__ import annotations
 
-from v140_training_recipe import DerivedStateTensorReplay
+from scripts.gpu.v140_training_recipe import DerivedStateTensorReplay
 
 
 class CPUOnlyReplay(DerivedStateTensorReplay):

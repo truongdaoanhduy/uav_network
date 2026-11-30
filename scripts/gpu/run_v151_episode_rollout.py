@@ -78,11 +78,12 @@ def main() -> int:
             scenario_overrides=tuple(args.scenario_set), **overrides,
         )
         result["world_params"] = asdict(params)
-        from v141_cpu_only_replay import CPUOnlyReplay
-        from v140_training_recipe import (replay_preflight,
-            compile_network_forwards, flashsac_cosine_lr, set_optimizer_lr)
+        from scripts.gpu.v183_disk_mmap_replay import replay_budget_for_backend, make_replay_for_backend
+        from v140_training_recipe import (compile_network_forwards,
+            flashsac_cosine_lr, set_optimizer_lr)
         expected_obs_dim = 514 + (35 if params.obs_schema_v2 else 0) + 1 + 3
-        result["v140_replay_budget"] = replay_preflight(capacity=hp.replay_capacity, obs_dim=expected_obs_dim,device=args.replay_device,compact=args.compact_replay)
+        result["v140_replay_budget"] = replay_budget_for_backend(
+            args,hp.replay_capacity,expected_obs_dim)
         # V167 N004 + V172 F2: bind Warp init/reset and world.guard() to active Torch CUDA stream.
         def _guard_world(w_obj, dev_str):
             s = wp.stream_from_torch(torch.cuda.current_stream(torch.device(dev_str))) if str(dev_str).startswith("cuda") and torch.cuda.is_available() else None
@@ -122,14 +123,11 @@ def main() -> int:
             # apply_full_state() constructs and restores the sole learner below.  Avoid allocating an unused optimizer/actor/critic on CUDA first.
             learner = None
         if expected_obs_dim != obs_dim:raise RuntimeError("Wrong observed dimension")
-        replay_cls = CPUOnlyReplay
-        replay = replay_cls(
-            hp.replay_capacity, (6, obs_dim), state_dim,
-            device="cpu", continuous_dim=2, seed=args.seed,
-        )
+        replay = make_replay_for_backend(args,hp.replay_capacity,obs_dim,state_dim)
         if replay.capacity != 500_000 or any(v.device.type!="cpu" for v in replay.data.values()):
             raise RuntimeError("V141 CPU-only replay storage invariant failed")
-        result["v141_replay_location"]="cpu"
+        result["v141_replay_location"]="cpu" if args.replay_backend=="cpu_ram" else "cpu_disk_mmap"
+        result["v183_replay_backend"]=args.replay_backend
         result["v141_replay_capacity"]=replay.capacity
         result["replay_allocated_bytes"] = replay.allocated_bytes
         from zhang_xue.learners.actor_adapter import encode_actor_input_torch

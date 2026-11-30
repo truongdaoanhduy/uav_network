@@ -41,17 +41,51 @@ def replay_bytes(capacity,obs_dim,*,compact=True):
     if not compact:scalar+=2*NUM_AGENTS*obs_dim
     return capacity*(scalar*4+NUM_AGENTS*8)
 
-def available_host():
-    value=None
+def host_memory_diagnostics():
+    """Report process cgroup headroom, not another tenant's global MemAvailable.
+
+    A Kaggle notebook may show a 30-GiB memory limit while /proc/meminfo
+    reports the shared node's global free RAM. Prefer a finite process memory
+    cgroup ceiling. Still leave explicit headroom for minibatches and runtime.
+    """
+    info={}
     for line in Path("/proc/meminfo").read_text().splitlines():
-        if line.startswith("MemAvailable:"):value=int(line.split()[1])*1024;break
-    if value is None:raise RuntimeError("No MemAvailable")
-    try:
-        mx=Path("/sys/fs/cgroup/memory.max").read_text().strip()
-        if mx!="max":
-            value=min(value,max(0,int(mx)-int(Path("/sys/fs/cgroup/memory.current").read_text().strip())))
-    except (OSError,ValueError):pass
-    return value
+        if line.startswith(("MemTotal:","MemAvailable:")):
+            k,val,*_=line.split()
+            info[k[:-1]]=int(val)*1024
+    if "MemAvailable" not in info:
+        raise RuntimeError("No MemAvailable")
+    info["source"]="host_meminfo"
+    info["available_bytes"]=info["MemAvailable"]
+    # Cgroup v2 and v1 default mount points are both used in hosted notebooks.
+    for name,limit_path,used_path in (
+        ("cgroup_v2", Path("/sys/fs/cgroup/memory.max"), Path("/sys/fs/cgroup/memory.current")),
+        ("cgroup_v1", Path("/sys/fs/cgroup/memory/memory.limit_in_bytes"), Path("/sys/fs/cgroup/memory/memory.usage_in_bytes")),
+        ("cgroup_v1_root", Path("/sys/fs/cgroup/memory.limit_in_bytes"), Path("/sys/fs/cgroup/memory.usage_in_bytes")),
+    ):
+        try:
+            raw=limit_path.read_text().strip()
+            if raw=="max":
+                continue
+            limit=int(raw)
+            used=int(used_path.read_text().strip())
+        except (OSError, ValueError):
+            continue
+        # Huge v1 sentinel means unlimited, not a finite quota.
+        if (limit<=0 or limit>=(1<<60) or used<0
+            or ("MemTotal" in info and limit>info["MemTotal"])):
+            # A cgroup ceiling larger than physical memory is not usable RAM.
+            continue
+        # If cgroup is finite, it is the relevant enforceable process limit.
+        # MemAvailable is node-wide on shared clusters and need not match it.
+        info.update(source=name,limit_bytes=limit,used_bytes=used,
+                    available_bytes=max(0,limit-used))
+        break
+    return info
+
+
+def available_host():
+    return host_memory_diagnostics()["available_bytes"]
 
 def replay_preflight(*,capacity,obs_dim,device,compact):
     required=replay_bytes(capacity,obs_dim,compact=compact)

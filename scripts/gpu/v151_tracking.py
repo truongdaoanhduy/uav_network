@@ -137,7 +137,8 @@ class Mirror:
                 name=(f"{self.label}-{self.a.algorithm.upper()}-EP{self.a.train_episodes}"
                       f"-STEP{self.a.episode_steps}-S{self.a.seed}"),
                 group=(f"{self.label}-XY2-E{self.a.envs}-B{self.a.batch_size}"
-                       f"-R{self.a.replay_capacity}"),
+                       f"-R{self.a.replay_capacity}"
+                       +( "-DISKMMAP" if getattr(self.a,"replay_backend","cpu_ram")=="disk_mmap" else "")),
                 tags=[self.label,"XY2",f"seed{self.a.seed}",
                       f"episode_steps{self.a.episode_steps}",
                       f"validation{self.a.validation_episodes}",
@@ -149,7 +150,8 @@ class Mirror:
                         "validation_episodes":self.a.validation_episodes,
                         "test_episodes":self.a.test_episodes,"envs":self.a.envs,
                         "batch_size":self.a.batch_size,"replay_capacity":self.a.replay_capacity,
-                        "replay_device":"cpu","baseline_mode":"canonical_continuous",
+                        "replay_device":"cpu", "replay_storage_backend":getattr(self.a,"replay_backend","cpu_ram"),
+                        "baseline_mode":"canonical_continuous",
                         "v147_inactive_agent_mask":bool(getattr(self.a,"v147_inactive_agent_mask",False)),
                         "v149_per_agent_alpha":bool(getattr(self.a,"v149_per_agent_alpha",False)),
                         "learner_variant":(

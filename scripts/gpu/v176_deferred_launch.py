@@ -30,6 +30,8 @@ EVALUATOR=ROOT/"scripts/gpu/v176_deferred_eval.py"
 
 def parse_args(argv=None):
     p=argparse.ArgumentParser(add_help=False)
+    p.add_argument("--replay-backend",choices=("cpu_ram","disk_mmap"),default="cpu_ram")
+    p.add_argument("--replay-mmap-root",type=Path,default=None)
     p.add_argument("--resource-poll-sec",type=float,default=2.0)
     p.add_argument("--resume-post-training",type=Path,default=None,
                    help="Recover completed Training then Val100/best/Test1000; does not resume Training")
@@ -65,6 +67,15 @@ def parse_args(argv=None):
     args.tracking_ready_timeout_sec=f.tracking_ready_timeout_sec
     args.tracking_finish_timeout_sec=f.tracking_finish_timeout_sec
     args.strict_hf=f.strict_hf
+    args.replay_backend=f.replay_backend
+    args.replay_mmap_root=f.replay_mmap_root
+    if args.replay_backend=="disk_mmap":
+        if args.replay_mmap_root is None or not args.replay_mmap_root.is_dir():
+            p.error("disk_mmap requires an existing --replay-mmap-root folder")
+        if args.checkpoint_interval or args.resume_state:
+            p.error("disk_mmap does not support full-state training resume/checkpoints")
+    elif args.replay_mmap_root is not None:
+        p.error("--replay-mmap-root only valid with --replay-backend disk_mmap")
     args.resume_post_training=f.resume_post_training
     if args.resume_post_training and (not args.execute or args.algorithm=="both"):
         p.error("--resume-post-training requires --execute and one algorithm")
@@ -79,6 +90,9 @@ def _replace_value(cmd:list[str],name:str,value:str)->None:
 def plan(args,algorithm:str,folder:Path,runid:str)->dict:
     info=canonical.dry_plan(args,algorithm,folder,runid)
     cmd=info["training_command"]
+    if args.replay_backend=="disk_mmap":
+        location=args.replay_mmap_root/folder.name
+        cmd.extend(["--replay-backend","disk_mmap","--replay-mmap-dir",str(location)])
     _replace_value(cmd,"--validation-every-episodes","0")
     _replace_value(cmd,"--eval-episodes","0")
     cmd.remove("--save-validation-snapshots")
@@ -91,6 +105,7 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
     # follows its immutable complete.marker by design and rejects that CLI.
     track[:]=[v for v in track if v!="--follow"]
     track.extend(["--complete-marker",str(folder/"complete.marker")])
+    track.extend(["--replay-backend",args.replay_backend])
     if args.strict_hf:
         track.append("--strict-hf")
     val_cmd=[sys.executable,str(EVALUATOR),
@@ -100,6 +115,8 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
              "--validation-episodes","100","--test-episodes","1000",
              "--world-device",args.world_device,"--learner-device",args.learner_device]
     info.update(
+        replay_backend=args.replay_backend,
+        replay_mmap_dir=str(args.replay_mmap_root/folder.name) if args.replay_backend=="disk_mmap" else None,
         training_command=cmd,tracking_command=track,
         post_training_command=val_cmd,
         actor_snapshot_every_vector_steps=100,
@@ -147,6 +164,12 @@ def disk_preflight(args):
         if args.checkpoint_interval:
             canonical.require_checkpoint_disk_budget(free,
                 canonical.full_state_min_free_bytes(replay_capacity=500000,obs_dim=553))
+        if args.replay_backend=="disk_mmap":
+            from scripts.gpu.v183_disk_mmap_replay import mmap_preflight
+            # Reserve 6 GiB for actor snapshots, logs and Kaggle outputs,
+            # especially when the replay scratch directory is on the same mount.
+            mmap_preflight(capacity=500000,obs_dim=553,
+                root=args.replay_mmap_root,other_reserved_bytes=6*1024**3)
 
 
 def wait_for_tracking_ready(process, sink_status:Path, *, timeout_seconds:float,
@@ -173,6 +196,20 @@ def wait_for_tracking_ready(process, sink_status:Path, *, timeout_seconds:float,
             return status
         time.sleep(min(0.2,max(0.001,deadline-time.monotonic())))
     raise RuntimeError(f"Tracking not ready after {timeout_seconds:g}s")
+
+
+def cleanup_disk_replay(root:Path,run_folder:Path)->bool:
+    """Remove only this completed run's non-resumable scratch replay directory."""
+    root=Path(root).resolve()
+    target=root/run_folder.name
+    if target.is_symlink() or target.parent.resolve()!=root:
+        raise ValueError("Unsafe replay scratch cleanup path")
+    if not target.exists():
+        return False
+    if not target.is_dir():
+        raise ValueError("Replay scratch is not a directory")
+    shutil.rmtree(target)
+    return True
 
 
 def _run_one(args,algorithm:str)->int:
@@ -272,6 +309,14 @@ def _run_one(args,algorithm:str)->int:
                 try:tracker.wait(timeout=15)
                 except subprocess.TimeoutExpired:
                     tracker.kill();tracker.wait(timeout=5)
+            if args.replay_backend=="disk_mmap":
+                # Scratch replay is not a resumable checkpoint. Never include
+                # its 12.41 GiB in Kaggle Outputs after trainer exit.
+                try:
+                    status["replay_scratch_deleted"]=cleanup_disk_replay(
+                        args.replay_mmap_root,folder)
+                except (OSError,ValueError) as e:
+                    status["replay_scratch_cleanup_error"]=type(e).__name__
             status["tracking_exit_code"]=tracker.returncode
             status["fullflow_complete"]=bool(status.get("post_training_stage_complete") and
                status["tracking_exit_code"]==0 and not status.get("tracking_timeout"))

@@ -28,6 +28,8 @@ def parse_and_validate_args(ROOT: Path, description: str):
     parser.add_argument("--learning-starts", type=int, default=131072)
     parser.add_argument("--replay-capacity", type=int, default=500_000)
     parser.add_argument("--replay-device", choices=["cpu"], default="cpu", help="V141 replay CPU-only")
+    parser.add_argument("--replay-backend", choices=("cpu_ram","disk_mmap"), default="cpu_ram", help="V183 opt-in exact-FP32 disk mmap replay; default RAM unchanged")
+    parser.add_argument("--replay-mmap-dir", type=Path, default=None, help="Exclusive run-specific scratch dir on a disk with sufficient capacity")
     parser.add_argument("--compact-replay", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--compile-networks", action=argparse.BooleanOptionalAction, default=False)
     parser.add_argument("--compile-mode", choices=["default","reduce-overhead","max-autotune"], default="default")
@@ -119,6 +121,15 @@ def parse_and_validate_args(ROOT: Path, description: str):
         parser.error("V147 inactive-agent masking only applies to canonical_continuous")
     if args.replay_capacity != 500_000:
         parser.error("V145 requires exactly 500,000 CPU replay transitions")
+    if args.replay_backend=="disk_mmap":
+        if args.replay_mmap_dir is None or args.resume or args.checkpoint_interval:
+            parser.error("disk_mmap replay requires --replay-mmap-dir and forbids full-state resume/checkpoint")
+        if args.replay_mmap_dir.exists():
+            parser.error("disk_mmap backing directory already exists (must be fresh)")
+        if not args.replay_mmap_dir.parent.is_dir():
+            parser.error("disk_mmap parent directory is missing")
+    elif args.replay_mmap_dir is not None:
+        parser.error("--replay-mmap-dir requires --replay-backend disk_mmap")
     if not args.compact_replay:
         parser.error("V141 requires exact FP32 derived-state replay")
     if min(args.checkpoint_interval, args.eval_interval, args.uniform_warmup_transitions) < 0:
