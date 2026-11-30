@@ -35,7 +35,7 @@ jobs:
           else
             base="$(git rev-list --max-parents=0 HEAD | tail -1)"
           fi
-          python scripts/check_project_policy.py --scope changed --base "$base"
+          python scripts/maintenance/check_project_policy.py --scope changed --base "$base"
       - name: Shell syntax
         run: |
           bash -n setup.sh

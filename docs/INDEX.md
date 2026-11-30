@@ -1,0 +1,33 @@
+# Documentation index
+
+**Current source of truth:** [V179 branch](https://github.com/truongdaoanhduy/uav_network/tree/experiment/v179-fullflow-safety-kaggle-vast-20261130) · [repository overview](../README.md).
+
+This index separates *active operating instructions* from historical reports. File names beginning V6–V17x are versioned research evidence; earlier reports are not automatically current.
+
+## Use now
+
+| Document | When to read |
+|:--|:--|
+| [V179 full-flow safety, Kaggle and Vast](v179_fullflow_safety_kaggle_vast_vi.md) | Launcher bug fixes, Train20k/Val100/Test1000, HF/W&B, recovery limitations |
+| [V170 Vast environment audit](V170_VAST_NEW_MACHINE_FINAL_REAUDIT_VI.md) | Recorded Vast machine/runtime checks; verify against the actual GPU machine before running |
+| [V175 W&B train/eval/test metrics](v175_wandb_train_eval_test_max_peaks_vi.md) | Experiment plot axes, monitoring and telemetry conventions |
+| [V130 DS-only two-action freeze](V130_FINAL_DS_ONLY_2ACTION_HARDENING_AND_AUDIT_VI.md) | Earlier decision and reasoning for the two-motion-action scenario |
+| [Project engineering contract](PROJECT_ENGINEERING_CONTRACT_20261125.md) | Source and reproducibility constraints, with older historical context |
+
+## Repo entry points
+
+| Goal | Location |
+|:--|:--|
+| Read the complete architecture | [Repository README](../README.md) |
+| Dry-run or launch on Vast | [V179 launcher](../scripts/gpu/v176_deferred_launch.py) |
+| Export a Kaggle notebook | [Notebook exporter](../scripts/maintenance/export_v179_kaggle_notebook.py) |
+| Check source provenance | [Source SHA256 manifest](../SOURCE_SHA256_MANIFEST.json) |
+| Run integrity tests | [Source manifest verifier](../scripts/maintenance/verify_source_manifests.py), [policy checker](../scripts/maintenance/check_project_policy.py) |
+
+## Historical reference — not active configuration
+
+- [Original long README before V179 presentation cleanup](archive/README_HISTORICAL_BEFORE_V179_CLEANUP.md) — unchanged archival copy, older release narratives and command examples.
+- [V128 start-here audit](../README_START_HERE_V128_VI.md), [V119 release notes](../V119_RELEASE_README_VI.md), [V121 release notes](../V121_RELEASE_README_VI.md).
+- [V170 audit report](V170_VAST_NEW_MACHINE_FINAL_REAUDIT_VI.md) and other versioned reports under [`docs/`](./), [`audits/`](../audits/) and [`reports/`](../reports/).
+
+**Research evidence status:** 1,174 tests passed in a V179 Vast regression session on 30 Nov 2026. This does **not** establish completed Train20k/Val100/Test1000 execution or Kaggle GPU compatibility.
