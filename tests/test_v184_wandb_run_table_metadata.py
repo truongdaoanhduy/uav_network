@@ -1,0 +1,99 @@
+"""W&B run table: canonical Kaggle provenance and producer-owned live metadata."""
+from __future__ import annotations
+import json
+from pathlib import Path
+from types import SimpleNamespace
+import pytest
+from scripts.gpu import v184_wandb_metadata as metadata
+from scripts.gpu import v176_tracking as tracker
+from scripts.gpu import v176_deferred_launch as launcher
+from scripts.maintenance.export_v184_kaggle_notebook import export
+
+ACCOUNT='ewklfjala'
+URL='https://www.kaggle.com/code/ewklfjala/notebook098fe7f68b'
+
+
+def test_kaggle_url_provenance_validation():
+    assert metadata.kaggle_identity(ACCOUNT,URL)=={'kaggle_account':ACCOUNT,'kaggle_url':URL}
+    assert metadata.kaggle_identity(None,None)=={}
+    for username,url in [(None,URL),(ACCOUNT,None),('different',URL),
+                          (ACCOUNT,URL+'?scriptVersionId=123'),
+                          (ACCOUNT,'https://evil.example/code/ewklfjala/notebook098fe7f68b')]:
+        with pytest.raises(ValueError):metadata.kaggle_identity(username,url)
+
+
+def test_real_progress_and_runtime_table_snapshots(monkeypatch):
+    wb=SimpleNamespace(summary={},config={})
+    mirror=tracker.ParameterMirror.__new__(tracker.ParameterMirror)
+    mirror.wandb=wb
+    mirror.a=SimpleNamespace(train_episodes=20000)
+    mirror._table_started_at=0.0
+    mirror._table_last_bucket=None
+    mirror._table_last_episodes=None
+    monkeypatch.setattr(tracker.time,'monotonic',lambda: 0.0)
+    mirror.publish_table_metadata(force=True)
+    assert wb.summary['Episodes']=='0 / 20000' and wb.summary['Runtime']=='0s'
+    wb.summary['train/training_episodes_completed']=4096
+    monkeypatch.setattr(tracker.time,'monotonic',lambda: 62.5)
+    mirror.publish_table_metadata()
+    assert wb.summary['Episodes']=='4096 / 20000'
+    assert wb.summary['episodes_completed']==4096
+    assert wb.summary['Runtime']=='1m 2s'
+    wb.summary['train/training_episodes_completed']=20000
+    monkeypatch.setattr(tracker.time,'monotonic',lambda: 3661.0)
+    mirror.publish_table_metadata(force=True)
+    assert wb.summary['Episodes']=='20000 / 20000' and wb.summary['Runtime']=='1h 1m 1s'
+
+
+def test_episodes_rejects_invalid_and_never_fabricates():
+    assert metadata.completed_episodes({},20000)==0
+    assert metadata.completed_episodes({'train/training_episodes_completed':4096},20000)==4096
+    for bad in (-1,1.5,20001,float('nan')):
+        with pytest.raises(ValueError):metadata.completed_episodes({'train/training_episodes_completed':bad},20000)
+
+
+def test_launcher_propagates_identity_only_when_specified(tmp_path):
+    normal=launcher.parse_args(['--algorithm','matd3','--offline-ok'])
+    plan=launcher.plan(normal,'matd3',tmp_path/'run_without','abc123def444')
+    assert '--kaggle-account' not in plan['tracking_command']
+    args=launcher.parse_args(['--algorithm','matd3','--offline-ok',
+                              '--kaggle-account',ACCOUNT,'--kaggle-url',URL])
+    p=launcher.plan(args,'matd3',tmp_path/'run_with','abc123def555')
+    assert p['tracking_command'][p['tracking_command'].index('--kaggle-account')+1]==ACCOUNT
+    assert p['tracking_command'][p['tracking_command'].index('--kaggle-url')+1]==URL
+
+
+def test_export_notebook_and_frozen_scenario(tmp_path):
+    nb=json.loads(export(tmp_path/'V184.ipynb').read_text())
+    a=''.join(nb['cells'][1]['source'])
+    b=''.join(nb['cells'][5]['source'])
+    assert 'RUN_FULL_FLOW = False' in a
+    assert 'REPLAY_MODE = "auto"' in a
+    assert 'experiment/v184-wandb-run-table-metadata-20261201' in a
+    assert 'KAGGLE_ACCOUNT = "ewklfjala"' in a and URL in a
+    assert '--kaggle-account' in b and '--kaggle-url' in b
+    assert '--replay-backend' in b
+    assert 'KAGGLE_API_TOKEN' not in json.dumps(nb)
+    for i,c in enumerate(nb['cells']):
+        if c['cell_type']=='code':compile(''.join(c['source']),str(i),'exec')
+
+
+def test_tracker_connect_writes_correct_config_and_summary(monkeypatch):
+    class MockWandB:
+        def __init__(self):
+            self.summary={}
+            self.config={}
+    mock=MockWandB()
+    monkeypatch.setattr(tracker.resources.ResourceMirror,'connect',
+                        lambda self: setattr(self,'wandb',mock))
+    mirror=tracker.ParameterMirror.__new__(tracker.ParameterMirror)
+    mirror.a=SimpleNamespace(algorithm='matd3',envs=4096,train_episodes=20000,
+                             kaggle_account=ACCOUNT,kaggle_url=URL)
+    mirror.connect()
+    assert mock.config['runtime']=={'algorithm':'matd3','num_envs':4096,
+                                    'target_train_episodes':20000}
+    assert mock.config['kaggle_url']==URL
+    assert mock.config['kaggle_account']==ACCOUNT
+    assert mock.summary['kaggle_url']==URL
+    assert mock.summary['Episodes']=='0 / 20000'
+    assert isinstance(mock.summary['Runtime'],str)

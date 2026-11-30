@@ -8,6 +8,7 @@ This index separates *active operating instructions* from historical reports. Fi
 
 | Document | When to read |
 |:--|:--|
+| [V184 W&B metadata table fix](v184_wandb_run_table_metadata_vi.md) | Điền Kaggle URL, account, episodes và runtime trực tiếp từ tracker mới, không đổi kịch bản |
 | [V183 Kaggle auto replay storage (cgroup RAM/disk fallback)](v183_kaggle_auto_replay_memory_vi.md) | Kaggle T4×2: 30 GiB quota, 500k FP32 replay, fail-closed disk fallback |
 | [V182 Kaggle pip editable cwd fix](v182_kaggle_pip_cwd_debug_vi.md) | Kaggle notebook setup pip CWD, error logs và bản `.ipynb` trong Downloads |
 | [V180 E4096/B8192 dual-GPU Kaggle profile](v180_e4096_b8192_kaggle_dual_gpu_vi.md) | Experimental V180 budget + split GPU0 Warp/GPU1 learner, Kaggle notebook |

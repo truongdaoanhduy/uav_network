@@ -10,6 +10,7 @@ from pathlib import Path
 import time
 from scripts.gpu import v151_tracking as legacy
 from scripts.gpu import v174_tracking as resources
+from scripts.gpu import v184_wandb_metadata as tablemeta
 
 
 def should_finish(result:Path,marker:Path)->bool:
@@ -45,6 +46,8 @@ def parse_args(argv=None):
     p.add_argument("--batch-size",type=int,default=2048)
     p.add_argument("--replay-capacity",type=int,default=500000)
     p.add_argument("--replay-backend",choices=("cpu_ram","disk_mmap"),default="cpu_ram")
+    p.add_argument("--kaggle-account",default=None)
+    p.add_argument("--kaggle-url",default=None)
     p.add_argument("--wandb",action=argparse.BooleanOptionalAction,default=True)
     p.add_argument("--wandb-entity",default="truongdaoanhduy-uit")
     p.add_argument("--wandb-project",default="uav_search_target")
@@ -62,12 +65,45 @@ def parse_args(argv=None):
         or (a.envs,a.batch_size) not in ((1024,2048),(4096,8192))
         or a.replay_capacity!=500000):
         p.error("V176/V180 Train20000 paired E1024/B2048 or E4096/B8192, Val100/Test1000")
+    try:
+        tablemeta.kaggle_identity(a.kaggle_account,a.kaggle_url)
+    except ValueError as exc:
+        p.error(str(exc))
     a.follow=True
     return a
 
 
 class ParameterMirror(resources.ResourceMirror):
     """Publish real torch counts once at run finalization, not per optimizer step."""
+
+    def connect(self):
+        super().connect()
+        self._table_started_at=time.monotonic()
+        self._table_last_bucket=None
+        self._table_last_episodes=None
+        if self.wandb is None:
+            return
+        metadata=tablemeta.kaggle_identity(
+            getattr(self.a,"kaggle_account",None),getattr(self.a,"kaggle_url",None))
+        metadata['runtime']={'algorithm':self.a.algorithm,'num_envs':self.a.envs,
+                             'target_train_episodes':self.a.train_episodes}
+        self.wandb.config.update(metadata)
+        for key,value in metadata.items():
+            if key!='runtime':self.wandb.summary[key]=value
+        self.publish_table_metadata(force=True)
+
+    def publish_table_metadata(self,force=False):
+        if self.wandb is None:return
+        seconds=max(0,time.monotonic()-self._table_started_at)
+        count=tablemeta.completed_episodes(self.wandb.summary,self.a.train_episodes)
+        bucket=int(seconds//30)
+        if force or count!=self._table_last_episodes:
+            self.wandb.summary['Episodes']=f'{count} / {self.a.train_episodes}'
+            self.wandb.summary['episodes_completed']=count
+            self._table_last_episodes=count
+        if force or bucket!=self._table_last_bucket:
+            self.wandb.summary['Runtime']=tablemeta.runtime_label(seconds)
+            self._table_last_bucket=bucket
 
     def publish_model_summary(self):
         if self.wandb is None:
@@ -98,6 +134,7 @@ class ParameterMirror(resources.ResourceMirror):
 
     def once(self,force=False):
         super().once(force=force)
+        self.publish_table_metadata(force=force)
         self.publish_model_summary()
 
     def _sync_hf_pending(self):

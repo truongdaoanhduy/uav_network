@@ -32,6 +32,8 @@ def parse_args(argv=None):
     p=argparse.ArgumentParser(add_help=False)
     p.add_argument("--replay-backend",choices=("cpu_ram","disk_mmap"),default="cpu_ram")
     p.add_argument("--replay-mmap-root",type=Path,default=None)
+    p.add_argument("--kaggle-account",default=None)
+    p.add_argument("--kaggle-url",default=None)
     p.add_argument("--resource-poll-sec",type=float,default=2.0)
     p.add_argument("--resume-post-training",type=Path,default=None,
                    help="Recover completed Training then Val100/best/Test1000; does not resume Training")
@@ -69,6 +71,13 @@ def parse_args(argv=None):
     args.strict_hf=f.strict_hf
     args.replay_backend=f.replay_backend
     args.replay_mmap_root=f.replay_mmap_root
+    from scripts.gpu.v184_wandb_metadata import kaggle_identity
+    try:
+        kaggle_identity(f.kaggle_account,f.kaggle_url)
+    except ValueError as exc:
+        p.error(str(exc))
+    args.kaggle_account=f.kaggle_account
+    args.kaggle_url=f.kaggle_url
     if args.replay_backend=="disk_mmap":
         if args.replay_mmap_root is None or not args.replay_mmap_root.is_dir():
             p.error("disk_mmap requires an existing --replay-mmap-root folder")
@@ -106,6 +115,9 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
     track[:]=[v for v in track if v!="--follow"]
     track.extend(["--complete-marker",str(folder/"complete.marker")])
     track.extend(["--replay-backend",args.replay_backend])
+    if getattr(args,"kaggle_account",None):
+        track.extend(["--kaggle-account",args.kaggle_account,
+                      "--kaggle-url",args.kaggle_url])
     if args.strict_hf:
         track.append("--strict-hf")
     val_cmd=[sys.executable,str(EVALUATOR),
