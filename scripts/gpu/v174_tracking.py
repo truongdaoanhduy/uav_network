@@ -38,12 +38,18 @@ def metrics(stream,row,envs):
                 ("train_episode_false_confirmed_cells_mean","train/false_confirmed_cells_mean"),
                 ("train_episode_full15_success_mean","train/full15_success_rate"),
                 ("train_episode_safety_failed_mean","train/safety_failed_rate"),
+                ("train_episode_local_targets_found_mean","train/local_targets_found_mean"),
+                ("train_episode_local_target_discovery_pct_mean","train/local_target_discovery_pct_mean"),
+                ("train_episode_ds_uav_ignorance_legal_mean","train/ds_uav_ignorance_legal_mean"),
+                ("train_episode_ds_gcs_ignorance_legal_mean","train/ds_gcs_ignorance_legal_mean"),
             ):
                 point=legacy.value(row.get(source))
                 if point is not None:
                     if (source.endswith("_pct_mean") and not 0<=point<=100) or (
                         source in ("train_episode_full15_success_mean",
-                                   "train_episode_safety_failed_mean") and not 0<=point<=1):
+                                   "train_episode_safety_failed_mean") and not 0<=point<=1) or (
+                        source.startswith("train_episode_ds_") and not 0<=point<=1) or (
+                        source=="train_episode_local_targets_found_mean" and not 0<=point<=15):
                         raise ValueError("Invalid completed episode metric "+source)
                     result[target]=point
         return result

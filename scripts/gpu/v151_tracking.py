@@ -64,7 +64,9 @@ def metrics(stream,row,envs):
                      "team_coverage_legal_pct","gcs_delivered_coverage_pct",
                      "gcs_delivered_coverage_legal_pct",
                      "full15_success","false_confirmed_cells","safety_failed",
-                     "battery_pct","length"):
+                     "battery_pct","length",
+                     "local_targets_found","local_target_discovery_pct",
+                     "ds_uav_ignorance_legal_mean","ds_gcs_ignorance_legal_mean"):
             for stat in ("mean","iqm","std","median"):
                 v=value(e["metrics"].get(name,{}).get(stat))
                 if v is not None:metrics[f"{prefix}/{name}/{stat}"]=v

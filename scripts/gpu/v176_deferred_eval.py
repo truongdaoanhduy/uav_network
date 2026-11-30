@@ -23,13 +23,17 @@ from scripts.gpu.p02_run_state import validation_rank
 from scripts.gpu import v173_canonical_baseline_launch as frozen
 
 
-def validate_eval_result(data:dict,*,episodes:int,seed:int)->bool:
+def validate_eval_result(data:dict,*,episodes:int,seed:int,require_local_ds:bool=False)->bool:
     if data.get("deterministic") is not True or data.get("eval_seed")!=seed:
         raise ValueError("Validation/test deterministic seed mismatch")
     if int(data.get("completed_episodes",-1))!=episodes or int(data.get("eval_episodes_requested",-1))!=episodes:
         raise ValueError("incomplete or overflow evaluation episodes")
-    for key in ("return","full15_success","gcs_delivery_pct","team_coverage_pct",
-                "battery_pct","safety_failed"):
+    keys=["return","full15_success","gcs_delivery_pct","team_coverage_pct",
+          "battery_pct","safety_failed"]
+    if require_local_ds:
+        keys.extend(("local_targets_found","local_target_discovery_pct",
+                     "ds_uav_ignorance_legal_mean","ds_gcs_ignorance_legal_mean"))
+    for key in keys:
         metric=data.get("metrics",{}).get(key)
         if not isinstance(metric,dict) or int(metric.get("count",-1))!=episodes:
             raise ValueError("incomplete per-metric validation: "+key)
@@ -83,8 +87,8 @@ def evaluate_one(path:Path,algorithm:str,*,seed:int,episodes:int,
         result=evaluate_policy_heldout(
             adapter,frozen.prior.V157,(),episodes=episodes,eval_seed=seed,
             horizon=1000,world_device=world_device,learner_device=learner_device,
-            strict_braking_terminate=False)
-        validate_eval_result(result,episodes=episodes,seed=seed)
+            strict_braking_terminate=False,include_local_ds_metrics=True)
+        validate_eval_result(result,episodes=episodes,seed=seed,require_local_ds=True)
         return result
     finally:
         del adapter
@@ -136,6 +140,7 @@ def execute(*,result:Path,algorithm:str,validation_seed:int,test_seed:int,
         raise ValueError("Algorithm/schedule mismatch in immutable Actor bank")
     if validation_seed!=int(job["seed"])+100000 or test_seed!=int(job["seed"])+200000:
         raise ValueError("Train/validation/test must use the canonical distinct seed banks")
+    ds_required=bool(job.get("ds_metrics_required",False))
     val_path=result.with_suffix(".validation.jsonl")
     rows=[]
     if val_path.is_file():
@@ -148,7 +153,8 @@ def execute(*,result:Path,algorithm:str,validation_seed:int,test_seed:int,
                 or row.get("model_snapshot_sha256")!=expected["sha256"]
                 or row.get("model_snapshot_path")!=str(bank_dir/expected["file"])):
                 raise ValueError("Invalid/deleted/reordered validation journal")
-            validate_eval_result(row["evaluation"],episodes=100,seed=validation_seed)
+            validate_eval_result(row["evaluation"],episodes=100,seed=validation_seed,
+                                 require_local_ds=ds_required)
             rows.append(row)
     for source in manifest["snapshots"][len(rows):]:
         path=bank_dir/source["file"]
@@ -193,7 +199,8 @@ def execute(*,result:Path,algorithm:str,validation_seed:int,test_seed:int,
             or archived.get("validation_best_vector_step")!=best["vector_step"]):
             raise ValueError("Stale Final Test1000 artifact; refuse reuse")
         test=archived["evaluation"]
-        validate_eval_result(test,episodes=1000,seed=test_seed)
+        validate_eval_result(test,episodes=1000,seed=test_seed,
+                             require_local_ds=ds_required)
     else:
         test=evaluate_one(best_path,algorithm,seed=test_seed,episodes=1000,
                           world_device=world_device,learner_device=learner_device)

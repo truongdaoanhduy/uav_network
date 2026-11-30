@@ -139,7 +139,7 @@ def main() -> int:
             return encode_actor_input_torch(raw, masks)
         min_update_size = max(args.batch_size, int(args.learning_starts))
         from episode_metrics_v87 import CompletedEpisodeTracker, evaluate_policy_heldout
-        ep_tracker = CompletedEpisodeTracker(args.envs, e_max_j=float(params.e_max_j), num_targets=15)
+        ep_tracker = CompletedEpisodeTracker(args.envs, e_max_j=float(params.e_max_j), num_targets=15,include_local_ds=bool(args.deferred_actor_every_vector_steps))
         gpu_totals = torch.zeros(11, dtype=torch.int64, device=args.learner_device)
         last_record = None
         previous_logged_totals = [0] * 11

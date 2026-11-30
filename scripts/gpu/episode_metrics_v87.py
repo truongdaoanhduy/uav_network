@@ -64,7 +64,11 @@ def coverage_percentages(own_observed, gcs_received, legal_indices) -> Dict[str,
 class CompletedEpisodeTracker:
     """Tracks per-env running return/length and snapshots completed worlds BEFORE auto_reset."""
 
-    def __init__(self, num_envs: int, e_max_j: float = 180_000.0, num_targets: int = 15):
+    def __init__(self, num_envs: int, e_max_j: float = 180_000.0,
+                 num_targets: int = 15, include_local_ds: bool = False):
+        if type(include_local_ds) is not bool:
+            raise ValueError("include_local_ds must be opt-in boolean")
+        self.include_local_ds = include_local_ds
         self.num_envs = int(num_envs)
         self.e_max_j = float(e_max_j)
         self.num_targets = int(num_targets)
@@ -83,6 +87,10 @@ class CompletedEpisodeTracker:
             "full15_success": [],
             "safety_failed": [],
         }
+        if self.include_local_ds:
+            for key in ("local_targets_found","local_target_discovery_pct",
+                        "ds_uav_ignorance_legal_mean","ds_gcs_ignorance_legal_mean"):
+                self.records[key] = []
 
     def record_step_np(
         self,
@@ -97,6 +105,9 @@ class CompletedEpisodeTracker:
         team_legal_coverage_pct=None,
         gcs_legal_coverage_pct=None,
         gcs_coverage_pct=None,
+        local_targets_found=None,
+        ds_uav_ignorance_legal_mean=None,
+        ds_gcs_ignorance_legal_mean=None,
     ) -> int:
         """Pure-NumPy update called BEFORE `auto_reset_gpu()`. Returns newly completed count."""
         rew = np.asarray(reward, dtype=np.float64)
@@ -122,6 +133,22 @@ class CompletedEpisodeTracker:
                 if arr.shape!=(self.num_envs,) or not np.isfinite(arr).all() or ((arr<0)|(arr>100)).any():
                     raise ValueError("Invalid episode coverage metric: "+k)
                 add_values[k]=arr
+        local=None
+        if self.include_local_ds:
+            raw=(local_targets_found,ds_uav_ignorance_legal_mean,
+                 ds_gcs_ignorance_legal_mean)
+            if any(v is None for v in raw):
+                raise ValueError("local DS metric arrays missing for completed episode")
+            arrays=[np.asarray(v,dtype=np.float64) for v in raw]
+            if any(a.shape!=(self.num_envs,) or not np.isfinite(a).all() for a in arrays):
+                raise ValueError("invalid local DS metric shapes/values")
+            found,uav_u,gcs_u=arrays
+            if (np.any((found[idxs]<0)|(found[idxs]>self.num_targets))
+                or not np.allclose(found[idxs],np.rint(found[idxs]),atol=1e-5)
+                or np.any((uav_u[idxs]<-1e-5)|(uav_u[idxs]>1+1e-5))
+                or np.any((gcs_u[idxs]<-1e-5)|(gcs_u[idxs]>1+1e-5))):
+                raise ValueError("invalid local targets or DS ignorance at completed episode")
+            local=arrays
         for e in idxs:
             self.records["return"].append(float(self.running_return[e]))
             self.records["length"].append(float(self.running_length[e]))
@@ -134,6 +161,13 @@ class CompletedEpisodeTracker:
             self.records["battery_pct"].append(float(bat[e]))
             self.records["full15_success"].append(1.0 if (tr[e] & 4) != 0 else 0.0)
             self.records["safety_failed"].append(1.0 if (tr[e] & 1) != 0 else 0.0)
+            if local is not None:
+                f,mu_u,mu_g=local
+                self.records["local_targets_found"].append(float(f[e]))
+                self.records["local_target_discovery_pct"].append(
+                    float(f[e]/max(1,self.num_targets)*100.0))
+                self.records["ds_uav_ignorance_legal_mean"].append(float(mu_u[e]))
+                self.records["ds_gcs_ignorance_legal_mean"].append(float(mu_g[e]))
             self.running_return[e] = 0.0
             self.running_length[e] = 0
         return int(idxs.size)
@@ -161,11 +195,20 @@ class CompletedEpisodeTracker:
         areas=coverage_percentages(own_seen.cpu().numpy(),gcs_seen.cpu().numpy(),legal_idx)
         bat = (wp.to_torch(b["battery"]).float().mean(-1) / self.e_max_j * 100.0).cpu().numpy()
         tr_np = t_reason_t.detach().cpu().numpy()
+        extra={}
+        if self.include_local_ds:
+            # One read-only GPU reduction only when episodes end; frozen DS
+            # kernels/actors/reward are left byte-identical.
+            from scripts.gpu.v178_ds_monitor import observe_done_world
+            observed=observe_done_world(world)
+            extra=dict(local_targets_found=observed[:,0],
+                ds_uav_ignorance_legal_mean=observed[:,1],
+                ds_gcs_ignorance_legal_mean=observed[:,2])
         return self.record_step_np(
             rew_np,dn_np,tr_np,tp,fp,cov,bat,
             team_legal_coverage_pct=areas["team_coverage_legal_pct"],
             gcs_legal_coverage_pct=areas["gcs_delivered_coverage_legal_pct"],
-            gcs_coverage_pct=areas["gcs_delivered_coverage_pct"])
+            gcs_coverage_pct=areas["gcs_delivered_coverage_pct"],**extra)
 
     def summary(self) -> Dict[str, object]:
         return {
@@ -185,6 +228,7 @@ def evaluate_policy_heldout(
     world_device: str,
     learner_device: str,
     strict_braking_terminate: bool = False,
+    include_local_ds_metrics: bool = False,
 ) -> Dict[str, object]:
     """Run deterministic policy evaluation on independent held-out worlds (no training updates)."""
     import torch
@@ -209,7 +253,8 @@ def evaluate_policy_heldout(
             world = WarpParallelMissionV80(params)
     else:
         world = WarpParallelMissionV80(params)
-    tracker = CompletedEpisodeTracker(int(episodes), e_max_j=float(params.e_max_j), num_targets=15)
+    tracker = CompletedEpisodeTracker(int(episodes), e_max_j=float(params.e_max_j),
+                                     num_targets=15,include_local_ds=include_local_ds_metrics)
     finished = np.zeros(int(episodes), dtype=bool)
 
     from zhang_xue.learners.actor_adapter import encode_actor_input_torch

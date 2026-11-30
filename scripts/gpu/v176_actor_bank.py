@@ -156,6 +156,7 @@ def begin_run(args,learner,result):
         return None
     from scripts.gpu.v177_model_metrics import model_parameter_counts
     result["model_parameter_summary"]=model_parameter_counts(learner)
+    result["ds_metrics_required"]=True
     # Make static model sizing visible on W&B while training is still active.
     sidecar=args.output.with_suffix(".model_params.json")
     if sidecar.exists():

@@ -16,6 +16,12 @@ _TRAIN_FIELDS={
     "full15_success":"train_episode_full15_success_mean",
     "safety_failed":"train_episode_safety_failed_mean",
 }
+_OPTIONAL_LOCAL_DS_FIELDS={
+    "local_targets_found":"train_episode_local_targets_found_mean",
+    "local_target_discovery_pct":"train_episode_local_target_discovery_pct_mean",
+    "ds_uav_ignorance_legal_mean":"train_episode_ds_uav_ignorance_legal_mean",
+    "ds_gcs_ignorance_legal_mean":"train_episode_ds_gcs_ignorance_legal_mean",
+}
 
 
 def model_parameter_counts(model)->dict:
@@ -72,7 +78,9 @@ def completed_episode_fields(tracker,*,completed:int,new_count:int)->dict:
         return {}
     begin=completed-new_count
     out={}
-    for source,destination in _TRAIN_FIELDS.items():
+    for source,destination in {**_TRAIN_FIELDS,**_OPTIONAL_LOCAL_DS_FIELDS}.items():
+        if source in _OPTIONAL_LOCAL_DS_FIELDS and source not in tracker.records:
+            continue
         seq=tracker.records.get(source)
         if seq is None or len(seq)!=completed:
             raise ValueError("incomplete completed-episode metric records: "+source)
@@ -83,7 +91,11 @@ def completed_episode_fields(tracker,*,completed:int,new_count:int)->dict:
             raise ValueError("Invalid completed episode binary metric: "+source)
         if source.endswith("pct") and not all(0<=v<=100 for v in values):
             raise ValueError("Invalid completed episode coverage percent: "+source)
-        if source=="false_confirmed_cells" and not all(v>=0 for v in values):
-            raise ValueError("Invalid false confirmation counts")
+        if source in ("false_confirmed_cells","local_targets_found") and not all(v>=0 for v in values):
+            raise ValueError("Invalid count")
+        if source=="local_targets_found" and not all(v<=15 and v.is_integer() for v in values):
+            raise ValueError("Invalid unique target count")
+        if source.startswith("ds_") and not all(0<=v<=1 for v in values):
+            raise ValueError("Invalid ignorance mass")
         out[destination]=sum(values)/new_count
     return out
