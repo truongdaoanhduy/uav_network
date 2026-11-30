@@ -78,8 +78,18 @@ def validate_comparison(data: dict) -> None:
     matches = data.get("matched_single_packet_312us")
     if not isinstance(matches, dict) or set(matches) != {
         "single_data_start", "single_MAC_ACK_start", "single_MAC_ACK_complete",
-    } or not all(isinstance(item, dict) and item.get("match") is True for item in matches.values()):
+    }:
         raise ValueError("Controlled packet/ACK timestamps failed parity")
+    for name, result in matches.items():
+        rhs_key = ("warp_first_counter_t_us" if name == "single_MAC_ACK_complete"
+                   else "warp_t_us")
+        lhs = result.get("upstream_t_us") if isinstance(result, dict) else None
+        rhs = result.get(rhs_key) if isinstance(result, dict) else None
+        if (not isinstance(lhs, list) or not isinstance(rhs, list)
+                or len(lhs) != 1 or len(rhs) != 1
+                or type(lhs[0]) is not int or type(rhs[0]) is not int
+                or lhs != rhs or result.get("match") is not True):
+            raise ValueError(f"Controlled packet/ACK timestamps mismatch: {name}")
     if data.get("warp_V157_frozen_full_mission_parity") is not False:
         raise ValueError("Cannot mark full mission parity proven")
     if data.get("canonical_frozen_scenario_unmodified") is not True:

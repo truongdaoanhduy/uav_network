@@ -10,6 +10,12 @@ import argparse,json,math
 from pathlib import Path
 
 
+def require(condition: bool, message: object) -> None:
+    """Reject invalid scientific evidence even under Python -O / PYTHONOPTIMIZE."""
+    if not condition:
+        raise ValueError(f"SimPy/Warp verification invariant failed: {message}")
+
+
 def run_comparison(upstream: dict[str,dict],warp: dict[str,dict]):
     single=upstream["single_312"]
     wsingle=warp["single_312"]
@@ -32,7 +38,7 @@ def run_comparison(upstream: dict[str,dict],warp: dict[str,dict]):
 
     def wstat_at(case,t,key):
         found=[e for e in warp[case]["timeline"] if e["time_us"]==t]
-        assert found,(case,t)
+        require(bool(found), (case, t))
         return found[-1]["stats"][key]
 
     comparisons={}
@@ -48,12 +54,12 @@ def run_comparison(upstream: dict[str,dict],warp: dict[str,dict]):
         "upstream_t_us":ack_us,"warp_first_counter_t_us":[min(ack_w)] if ack_w else [],
         "match":ack_us==([min(ack_w)] if ack_w else [])
     }
-    assert all(d["match"] for d in comparisons.values()),comparisons
-    assert upstream["single_1024"]["data_airtime_us"]==4328
-    assert single["data_airtime_us"]==312
-    assert all([wsingle["matched_design"]["data_airtime_us"]==312,
-                upstream["single_1024"]["frame_bits"]==8656,
-                single["frame_bits"]==624])
+    require(all(d["match"] for d in comparisons.values()), comparisons)
+    require(upstream["single_1024"]["data_airtime_us"] == 4328, "upstream 1024B airtime")
+    require(single["data_airtime_us"] == 312, "matched 312us airtime")
+    require(all([wsingle["matched_design"]["data_airtime_us"] == 312,
+                 upstream["single_1024"]["frame_bits"] == 8656,
+                 single["frame_bits"] == 624]), "packet airtime/frame lengths")
     coll=upstream["collision_312"]
     wc=warp["collision_312"]
     initial_tx=[
@@ -61,33 +67,33 @@ def run_comparison(upstream: dict[str,dict],warp: dict[str,dict]):
        if e["type"]=="packet_tx_started" and e.get("packet_type")=="DataPacket" and e["time_us"]==70
     ]
     warp_initial=[e for e in wc["tx_start_events"] if e["state"]=="TX" and e["time_us"]==70]
-    assert len(initial_tx)==len(warp_initial)==2
+    require(len(initial_tx) == len(warp_initial) == 2, "two synchronized starts")
     succ=[e for e in coll["timeline_packet_events"]
           if e["type"]=="packet_rx_succeeded" and e.get("packet_type")=="DataPacket"
           and e["time_us"]==382]
     failed=[e for e in coll["timeline_packet_events"]
           if e["type"]=="packet_rx_failed" and e.get("packet_type")=="DataPacket"
           and e["time_us"]==382]
-    assert len(succ)==1 and len(failed)==1
-    assert succ[0]["source"]==1 and succ[0]["sinr_db"]>6
-    assert failed[0]["source"]==0 and failed[0]["sinr_db"]<6
-    assert wstat_at("collision_312",382,"stats_gcs")==0
-    assert not [e for e in wc["tx_start_events"] if e["state"]=="TX_ACK" and e["time_us"]==392]
+    require(len(succ) == 1 and len(failed) == 1, "capture successes/failures")
+    require(succ[0]["source"] == 1 and succ[0]["sinr_db"] > 6, "capture success SINR")
+    require(failed[0]["source"] == 0 and failed[0]["sinr_db"] < 6, "capture failure SINR")
+    require(wstat_at("collision_312", 382, "stats_gcs") == 0, "Warp collision delivery")
+    require(not [e for e in wc["tx_start_events"] if e["state"] == "TX_ACK" and e["time_us"] == 392], "unexpected ACK after collision")
     # Distinct RNG preimages after the first slot: alignment preserves
     # first collision at 70us and prevents artificial identical retries.
     seeds=wc["gpu_backoff_rng_initial_seeds"]
-    assert seeds["0"]!=seeds["1"]
-    assert {"time_us":1372,"radio":0,"state":"TX"} in wc["tx_start_events"]
+    require(seeds["0"] != seeds["1"], "backoff RNG preimages must differ")
+    require({"time_us": 1372, "radio": 0, "state": "TX"} in wc["tx_start_events"], "retry event timing")
     ack=upstream["ack_loss_312"]
     wa=warp["ack_loss_312"]
-    assert ack["drop_ack"] is True
-    assert wa["matched_design"]["simulated_ack_loss_by_reverse_path_gain_zero"] is True
+    require(ack["drop_ack"] is True, "original ACK-loss setup")
+    require(wa["matched_design"]["simulated_ack_loss_by_reverse_path_gain_zero"] is True, "Warp ACK-loss setup")
     upstream_acktx=ack["summary"]["mac_ack_tx"]
     warp_acktx=len([e for e in wa["tx_start_events"] if e["state"]=="TX_ACK"])
     ttl_drops=[e for e in ack["timeline_packet_events"] if e["type"]=="packet_dropped" and e.get("reason")=="ttl_exceeded"]
-    assert upstream_acktx==2 and len(ttl_drops)>=1
-    assert warp_acktx>upstream_acktx,warp_acktx
-    assert wa["ending_stats"]["stats_retry"]==5 and wa["ending_stats"]["stats_drop"]==1
+    require(upstream_acktx == 2 and len(ttl_drops) >= 1, "upstream ACK/TTL control")
+    require(warp_acktx > upstream_acktx, ("Warp ACK count", warp_acktx))
+    require(wa["ending_stats"]["stats_retry"] == 5 and wa["ending_stats"]["stats_drop"] == 1, "Warp retry/drop control")
 
     return {
         "status":"REAL_UPSTREAM_SIMPY_PACKET_TRACE_COMPARISON_COMPLETE_WITH_DOCUMENTED_MISMATCHES",

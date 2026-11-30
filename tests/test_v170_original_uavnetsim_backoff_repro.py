@@ -40,8 +40,8 @@ def test_unmatched_rng_fails_closed():
         "status": "REAL_UPSTREAM_SIMPY_PACKET_TRACE_COMPARISON_COMPLETE_WITH_DOCUMENTED_MISMATCHES",
         "matched_single_packet_312us": {
             "single_data_start": {"match": False, "upstream_t_us": [90], "warp_t_us": [50]},
-            "single_MAC_ACK_start": {"match": True},
-            "single_MAC_ACK_complete": {"match": True},
+            "single_MAC_ACK_start": {"match": True, "upstream_t_us": [372], "warp_t_us": [372]},
+            "single_MAC_ACK_complete": {"match": True, "upstream_t_us": [492], "warp_first_counter_t_us": [492]},
         },
         "canonical_frozen_scenario_unmodified": True,
         "warp_V157_frozen_full_mission_parity": False,
@@ -54,8 +54,9 @@ def test_matched_fixture_keeps_full_mission_parity_false():
     receipt = {
         "status": "REAL_UPSTREAM_SIMPY_PACKET_TRACE_COMPARISON_COMPLETE_WITH_DOCUMENTED_MISMATCHES",
         "matched_single_packet_312us": {
-            name: {"match": True} for name in
-            ("single_data_start", "single_MAC_ACK_start", "single_MAC_ACK_complete")
+            "single_data_start": {"match": True, "upstream_t_us": [50], "warp_t_us": [50]},
+            "single_MAC_ACK_start": {"match": True, "upstream_t_us": [372], "warp_t_us": [372]},
+            "single_MAC_ACK_complete": {"match": True, "upstream_t_us": [492], "warp_first_counter_t_us": [492]},
         },
         "canonical_frozen_scenario_unmodified": True,
         "warp_V157_frozen_full_mission_parity": False,
