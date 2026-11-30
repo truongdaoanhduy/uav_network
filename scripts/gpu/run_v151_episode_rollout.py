@@ -19,12 +19,10 @@ import traceback
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "research/zhang_xue/src")]
 from scripts.gpu.v168_overflow_guard import require_no_warp_overflow
-def _store_transitions(replay, old, state, action, rew, nextobs, nextstate, term,
-                       world, params, learner_device, mode, lam, *, return_details=False):
+from scripts.gpu import v176_actor_bank as deferred
+def _store_transitions(*args, **kwargs):
     from replay_v84 import store_transitions
-    return store_transitions(replay, old, state, action, rew, nextobs, nextstate, term,
-                             world, params, learner_device, mode, lam,
-                             return_details=return_details)
+    return store_transitions(*args,**kwargs)
 def main() -> int:
     from scripts.gpu.v155_cli.v151 import parse_and_validate_args, build_initial_result
     args = parse_and_validate_args(ROOT, __doc__)
@@ -194,9 +192,8 @@ def main() -> int:
             if best_checkpoint is not None and not best_checkpoint.is_file():
                 raise ValueError("P02 resume missing previous best validation checkpoint: "+str(best_checkpoint))
             _guard_world(world, args.world_device)  # fail closed on malformed restored Warp environment
-        if args.compile_networks:
-            result["v140_compiled_forward_count"]=compile_network_forwards(learner,args.compile_mode)
-        else:result["v140_compiled_forward_count"]=0
+        result["v140_compiled_forward_count"]=(compile_network_forwards(learner,args.compile_mode) if args.compile_networks else 0)
+        actor_bank=deferred.begin_run(args,learner,result)
         result["v140_lr_schedule"]=args.lr_schedule
         result["v140_training_recipe"]=dict(envs=args.envs,batch_size=args.batch_size,
             replay_capacity=args.replay_capacity,replay_device=args.replay_device,
@@ -321,7 +318,7 @@ def main() -> int:
                 new_lengths=ep_tracker.records["length"][previous_episode_record_count:]
                 new_deliveries=ep_tracker.records["gcs_delivery_pct"][previous_episode_record_count:]
                 new_coverage=ep_tracker.records["team_coverage_pct"][previous_episode_record_count:]
-                previous_episode_record_count=completed_training_episodes
+                new_battery=ep_tracker.records["battery_pct"][previous_episode_record_count:]; previous_episode_record_count=completed_training_episodes
                 step_result = {
                     "training_episodes_completed": completed_training_episodes,
                     "train_episode_target":int(args.episodes),
@@ -329,7 +326,7 @@ def main() -> int:
                     "train_episode_return_mean":sum(new_returns)/len(new_returns) if new_returns else None,
                     "train_episode_length_mean":sum(new_lengths)/len(new_lengths) if new_lengths else None,
                     "train_episode_delivery_pct_mean":sum(new_deliveries)/len(new_deliveries) if new_deliveries else None,
-                    "train_episode_coverage_pct_mean":sum(new_coverage)/len(new_coverage) if new_coverage else None,
+                    "train_episode_coverage_pct_mean":sum(new_coverage)/len(new_coverage) if new_coverage else None, "train_episode_battery_pct_mean":sum(new_battery)/len(new_battery) if new_battery else None,
                     "vector_step": i + 1, "true_transition_count": (i + 1) * args.envs,
                     "counts_scope": "since_previous_progress_record",
                     "window_start_vector_step": window_start,
@@ -416,11 +413,13 @@ def main() -> int:
                     best_rank=best_rank,best_checkpoint=best_checkpoint,
                 )
                 result["last_full_state_size_bytes"]=info["size_bytes"]
+            if actor_bank: actor_bank.capture(learner,i+1,episodes=completed_training_episodes,final=goal_reached)
             if goal_reached:
                 break
         if len(ep_tracker.records["return"]) < args.episodes:
             raise RuntimeError("Training episode goal unmet by max vector steps: "+
                 str(len(ep_tracker.records["return"]))+"/"+str(args.episodes))
+        deferred.verify_run(actor_bank,result)
         result["actual_training_vector_steps"]=int(result["world_steps"])
         result["actual_training_world_transitions"]=int(result["world_steps"])*int(args.envs)
         result["completed_episodes_at_target"]=len(ep_tracker.records["return"])

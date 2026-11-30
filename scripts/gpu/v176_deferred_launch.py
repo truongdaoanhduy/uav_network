@@ -1,0 +1,212 @@
+"""V176 canonical V157 E1024 train20k -> Actor100 -> paired Val100 -> best Test1000.
+
+Dry-run by default; --execute is an explicit billable main-training action.
+Training log is V175 unchanged. All snapshots are immutable Actor-only weights.
+Final Test never scores the final unselected policy.
+"""
+from __future__ import annotations
+import argparse
+import json
+import math
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import time
+import uuid
+from scripts.gpu import v173_canonical_baseline_launch as canonical
+from scripts.gpu.v174_resource_sampler import ResourceSampler
+
+ROOT=Path(__file__).resolve().parents[2]
+TRACKER=ROOT/"scripts/gpu/v176_tracking.py"
+EVALUATOR=ROOT/"scripts/gpu/v176_deferred_eval.py"
+
+
+def parse_args(argv=None):
+    p=argparse.ArgumentParser(add_help=False)
+    p.add_argument("--resource-poll-sec",type=float,default=2.0)
+    f,remain=p.parse_known_args(argv)
+    if not 0.2<=f.resource_poll_sec<=60 or not math.isfinite(f.resource_poll_sec):
+        p.error("Invalid resource poll interval")
+    if not any(x=="--episodes" or x.startswith("--episodes=") for x in remain):
+        remain=["--episodes","20000",*remain]
+    if not any(x=="--eval-episodes" or x.startswith("--eval-episodes=") for x in remain):
+        remain=["--eval-episodes","1000",*remain]
+    if not any(x=="--validation-episodes" or x.startswith("--validation-episodes=") for x in remain):
+        remain=["--validation-episodes","100",*remain]
+    args=canonical.parse_args(remain)
+    if (args.episodes!=20000 or args.eval_episodes!=1000
+        or args.validation_episodes!=100 or args.log_interval!=100
+        or args.seed>2**31-1-200000 or args.resume_state):
+        p.error("V176 requires Train20k / log100 / Val100 / Test1000 and fresh run")
+    args.resource_poll_sec=f.resource_poll_sec
+    return args
+
+
+def _replace_value(cmd:list[str],name:str,value:str)->None:
+    i=cmd.index(name)
+    cmd[i+1]=value
+
+
+def plan(args,algorithm:str,folder:Path,runid:str)->dict:
+    info=canonical.dry_plan(args,algorithm,folder,runid)
+    cmd=info["training_command"]
+    _replace_value(cmd,"--validation-every-episodes","0")
+    _replace_value(cmd,"--eval-episodes","0")
+    cmd.remove("--save-validation-snapshots")
+    cmd.extend(["--no-save-validation-snapshots",
+        "--deferred-actor-every-vector-steps","100",
+        "--deferred-actor-dir",str(folder/"actors")])
+    track=info["tracking_command"]
+    track[1]=str(TRACKER)
+    track.extend(["--complete-marker",str(folder/"complete.marker")])
+    val_cmd=[sys.executable,str(EVALUATOR),
+             "--result",str(folder/"result.json"),"--algorithm",algorithm,
+             "--validation-seed",str(args.seed+100000),
+             "--test-seed",str(args.seed+200000),
+             "--validation-episodes","100","--test-episodes","1000"]
+    info.update(
+        training_command=cmd,tracking_command=track,
+        post_training_command=val_cmd,
+        actor_snapshot_every_vector_steps=100,
+        actor_snapshot_initial_step=0,
+        actor_snapshot_last_step="actual_last_vector_step_even_if_off_grid",
+        actor_snapshot_keep_all=True,
+        actor_snapshot_kind="actor_only_not_resume",
+        training_log_interval_vector_steps=100,
+        post_training=dict(validation_episodes_per_checkpoint=100,
+            validation_seed=args.seed+100000,comparison_paired=True,
+            model_selection="highest_canonical_validation_rank_only",
+            test_episodes_best_only=1000,test_seed=args.seed+200000,
+            test_never_used_for_checkpoint_selection=True),
+        resource_sampling_sec=args.resource_poll_sec,
+        resource_metrics="all_gpu_peak_observed_vram; process_Linux_peak_RSS",
+        fullflow_stages=["training","snapshot_bank_verification",
+                         "fixed_seed_val100_all_snapshots",
+                         "validation_best_selection","heldout_best_only_test1000"],
+        output_dir=str(folder),
+    )
+    return info
+
+
+def disk_preflight(args):
+    check=argparse.Namespace(**vars(args))
+    check.execute=False
+    canonical.prior.preflight(check)
+    if not all(canonical.frozen_pin_checks().values()):
+        raise RuntimeError("Frozen V157 scenario/learners SHA changed")
+    if args.execute:
+        path=args.runs_dir
+        while not path.exists():path=path.parent
+        free=shutil.disk_usage(path).free
+        # Single algorithm, ~200 Actor-only snapshots at <=12 MiB each
+        # plus final model, logs, temporary state, and 4GiB safety reserve.
+        expected_snapshots=((args.episodes+args.envs-1)//args.envs*args.steps+99)//100+2
+        budget=expected_snapshots*12*1024**2+5*1024**3
+        if free<budget:
+            raise RuntimeError(
+                f"V176 Actor bank + margin need >= {budget/1024**3:.1f}GiB free; "
+                f"available {free/1024**3:.1f}GiB")
+        if args.checkpoint_interval:
+            canonical.require_checkpoint_disk_budget(free,
+                canonical.full_state_min_free_bytes(replay_capacity=500000,obs_dim=553))
+
+
+def _run_one(args,algorithm:str)->int:
+    runid="v176"+uuid.uuid4().hex[:12]
+    folder=args.runs_dir/f"v176_{algorithm}_s{args.seed}_{runid}"
+    info=plan(args,algorithm,folder,runid)
+    if not args.execute:
+        print(json.dumps(info,indent=2,allow_nan=False))
+        return 0
+    folder.mkdir(parents=True,exist_ok=False)
+    (folder/"execution_plan.json").write_text(json.dumps(info,indent=2)+"\n")
+    env=os.environ.copy()
+    env["PYTHONPATH"]=os.pathsep.join((str(ROOT),str(ROOT/"research/zhang_xue/src"),
+                                        env.get("PYTHONPATH","")))
+    result=folder/"result.json"
+    status=dict(run_id=runid,algorithm=algorithm,folder=str(folder),
+                training_exit_code=None,post_training_exit_code=None,
+                tracking_exit_code=None,fullflow_complete=False)
+    with (folder/"training.stdout.log").open("a") as tlog,(
+        folder/"tracking.stdout.log").open("a") as mlog,(
+        folder/"post_training.stdout.log").open("a") as elog:
+        tracker=subprocess.Popen(info["tracking_command"],cwd=ROOT,env=env,
+                                 stdout=mlog,stderr=subprocess.STDOUT)
+        trainer=None;monitor=None;evaluator=None
+        try:
+            trainer=subprocess.Popen(info["training_command"],cwd=ROOT,env=env,
+                                     stdout=tlog,stderr=subprocess.STDOUT)
+            monitor=ResourceSampler(pid=trainer.pid,result=result,envs=args.envs,
+                                    sample_period_sec=args.resource_poll_sec)
+            while trainer.poll() is None:
+                try:monitor.sample()
+                except (OSError,ValueError,RuntimeError) as exc:
+                    (folder/"resource_sampler_errors.log").open("a").write(type(exc).__name__+"\n")
+                time.sleep(args.resource_poll_sec)
+            status["training_exit_code"]=int(trainer.wait())
+            if status["training_exit_code"]:
+                raise RuntimeError("Training child nonzero exit")
+            # Continue MAX sampling over BOTH training and validation/test.
+            evaluator=subprocess.Popen(info["post_training_command"],cwd=ROOT,env=env,
+                                      stdout=elog,stderr=subprocess.STDOUT)
+            monitor.pid=evaluator.pid
+            monitor.last_t=None
+            monitor.last_proc_ticks=None
+            monitor.last_cpu=None
+            while evaluator.poll() is None:
+                try:monitor.sample()
+                except (OSError,ValueError,RuntimeError) as exc:
+                    (folder/"resource_sampler_errors.log").open("a").write(
+                        type(exc).__name__+"\n")
+                time.sleep(args.resource_poll_sec)
+            status["post_training_exit_code"]=int(evaluator.wait())
+            if status["post_training_exit_code"]:
+                raise RuntimeError("Deferred paired validation / Test1000 failed")
+            merged=json.loads(result.read_text())
+            if (merged.get("deferred_evaluation",{}).get("status")!="COMPLETE"
+                or merged["heldout_evaluation"]["completed_episodes"]!=1000):
+                raise RuntimeError("Incomplete held-out Test1000")
+            (folder/"complete.marker").write_text("COMPLETE Val100 best Test1000\n")
+            status["fullflow_complete"]=True
+        except Exception as exc:
+            status["error_type"]=type(exc).__name__
+            status["error"]=str(exc)
+        finally:
+            if evaluator is not None and evaluator.poll() is None:
+                evaluator.terminate();evaluator.wait(timeout=10)
+            if trainer is not None and trainer.poll() is None:
+                trainer.terminate();trainer.wait(timeout=10)
+            if monitor is not None:
+                try:monitor.sample()
+                except (OSError,ValueError,RuntimeError):pass
+                status["resource_peaks"]=monitor.close()
+            if status["fullflow_complete"]:
+                try:tracker.wait(timeout=120)
+                except subprocess.TimeoutExpired:
+                    tracker.terminate();tracker.wait(timeout=15)
+            else:
+                tracker.terminate()
+                try:tracker.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    tracker.kill();tracker.wait(timeout=5)
+            status["tracking_exit_code"]=tracker.returncode
+            (folder/"supervisor_result.json").write_text(
+                json.dumps(status,indent=2,allow_nan=False)+"\n")
+            print(json.dumps(status,indent=2,allow_nan=False),flush=True)
+    return 0 if (status["fullflow_complete"] and status["tracking_exit_code"]==0) else 1
+
+
+def main(argv=None):
+    args=parse_args(argv)
+    disk_preflight(args)
+    if args.execute:args.runs_dir.mkdir(parents=True,exist_ok=True)
+    for alg in (("masac","matd3") if args.algorithm=="both" else (args.algorithm,)):
+        rc=_run_one(args,alg)
+        if rc:return rc
+    return 0
+
+
+if __name__=="__main__":
+    raise SystemExit(main())

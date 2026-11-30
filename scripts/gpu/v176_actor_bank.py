@@ -1,0 +1,169 @@
+"""Immutable V176 canonical XY-actor bank. Checkpoints at 0,100,200,...,final.
+
+This module owns ONLY actor inference weights and an auditable SHA manifest.
+It is not a full-state resume checkpoint and does not change the learner.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import uuid
+
+
+def digest(path: Path) -> str:
+    sha=hashlib.sha256()
+    with Path(path).open("rb") as source:
+        for block in iter(lambda:source.read(1024*1024),b""):
+            sha.update(block)
+    return sha.hexdigest()
+
+
+def expected_steps(final_step: int, stride: int) -> list[int]:
+    if type(final_step) is not int or final_step < 0 or type(stride) is not int or stride < 1:
+        raise ValueError("Invalid exact actor snapshot vector-step cadence")
+    grid=list(range(0,final_step+1,stride))
+    if grid[-1] != final_step:
+        grid.append(final_step)
+    return grid
+
+
+def atomic_manifest(root: Path, data: dict) -> None:
+    target=root/"manifest.json"
+    temporary=root/("manifest."+uuid.uuid4().hex+".tmp")
+    try:
+        temporary.write_text(json.dumps(data,indent=2,allow_nan=False)+"\n")
+        os.replace(temporary,target)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+class ActorBank:
+    def __init__(self, root: Path, algorithm: str, stride: int):
+        if algorithm not in ("matd3","masac") or stride<1:
+            raise ValueError("Noncanonical algorithm / snapshot schedule")
+        self.root=Path(root)
+        if self.root.exists():
+            raise FileExistsError("Refuse to reuse an existing actor snapshot bank")
+        self.root.mkdir(parents=True)
+        self.manifest=dict(schema="V176_CANONICAL_ACTOR_ONLY",algorithm=algorithm,
+                           stride_vector_steps=int(stride),scenario="V157_DS_XY2",
+                           comparison_paired=True,validation_split="after_training",
+                           snapshots=[],complete=False,final_step=None)
+        atomic_manifest(self.root,self.manifest)
+
+    def capture(self,learner,vector_step:int,*,episodes:int,final:bool=False) -> bool:
+        if not isinstance(vector_step,int) or vector_step<0 or episodes<0:
+            raise ValueError("Negative/invalid snapshot progress")
+        if learner.algorithm!=self.manifest["algorithm"] or learner.baseline_mode!="canonical_continuous":
+            raise ValueError("Refuse noncanonical Actor checkpoint")
+        if (learner.obs_dim,learner.state_dim,learner.num_uavs,learner.act_dim)!=(553,3318,6,2):
+            raise ValueError("Refuse altered observation/action or swarm size")
+        steps=[r["vector_step"] for r in self.manifest["snapshots"]]
+        if steps and vector_step < steps[-1]:
+            raise ValueError("Nonmonotonic Actor snapshot vector steps")
+        if vector_step == (steps[-1] if steps else -1):
+            if final:
+                self.manifest["complete"]=True
+                self.manifest["final_step"]=vector_step
+                self.manifest["snapshots"][-1]["final"]=True
+                atomic_manifest(self.root,self.manifest)
+            return False
+        if not final and vector_step%self.manifest["stride_vector_steps"]:
+            return False
+        if self.manifest["complete"]:
+            raise ValueError("Cannot append snapshot after final")
+        if vector_step!=0 and not steps:
+            raise ValueError("Actor bank must begin from step zero")
+        if steps and (vector_step not in expected_steps(vector_step,self.manifest["stride_vector_steps"])):
+            raise ValueError("Invalid snapshot cadence")
+        import torch
+        if any(not torch.isfinite(p).all().item() for p in learner.actors.parameters()):
+            raise ValueError("Actor snapshot has nonfinite parameter")
+        filename=f"actor_step{vector_step:08d}.pt"
+        target=self.root/filename
+        if target.exists():
+            raise FileExistsError("Immutable Actor snapshot already exists")
+        tmp=self.root/(filename+"."+uuid.uuid4().hex+".tmp")
+        cfg=learner.config.to_dict()
+        if (cfg["continuous_dim"]!=2 or cfg["world"]["num_uavs"]!=6
+                or cfg[learner.algorithm]["activation"]!="relu"
+                or cfg[learner.algorithm]["actor_layer_norm"]):
+            raise ValueError("Frozen canonical actor architecture mismatch")
+        payload={
+            "format":"v87_canonical_continuous_"+learner.algorithm,
+            "config":cfg,"obs_dim":553,"state_dim":3318,
+            "updates":int(learner.updates),
+            "actors":{k:t.detach().cpu().clone()
+                      for k,t in learner.actors.state_dict().items()},
+        }
+        try:
+            torch.save(payload,tmp)
+            os.replace(tmp,target)
+        finally:
+            tmp.unlink(missing_ok=True)
+        row=dict(file=filename,sha256=digest(target),kind="actor_only",
+                 bytes=target.stat().st_size,vector_step=vector_step,
+                 true_transitions=vector_step*1024,
+                 training_episodes_completed=int(episodes),
+                 actor_updates=int(learner.updates),final=bool(final))
+        self.manifest["snapshots"].append(row)
+        if final:
+            self.manifest["complete"]=True
+            self.manifest["final_step"]=vector_step
+        atomic_manifest(self.root,self.manifest)
+        return True
+
+
+def read_manifest(root: Path,*,required_final_step:int|None=None)->dict:
+    root=Path(root)
+    data=json.loads((root/"manifest.json").read_text())
+    if (data.get("schema")!="V176_CANONICAL_ACTOR_ONLY"
+        or data.get("algorithm") not in ("matd3","masac")
+        or data.get("scenario")!="V157_DS_XY2"
+        or not isinstance(data.get("stride_vector_steps"),int)
+        or data["stride_vector_steps"]<1
+        or not data.get("comparison_paired") is True):
+        raise ValueError("Invalid frozen deferred Actor bank manifest")
+    rows=data.get("snapshots")
+    if not isinstance(rows,list) or not rows:
+        raise ValueError("Empty Actor bank")
+    if [r["vector_step"] for r in rows]!=expected_steps(
+            rows[-1]["vector_step"],data["stride_vector_steps"]):
+        raise ValueError("Missing exact Actor snapshot cadence grid")
+    if required_final_step is not None and rows[-1]["vector_step"]!=required_final_step:
+        raise ValueError("Actor bank missing required final vector step")
+    if not data.get("complete") or data.get("final_step")!=rows[-1]["vector_step"] or not rows[-1]["final"]:
+        raise ValueError("Incomplete deferred Actor snapshot bank")
+    names=set()
+    for row in rows:
+        filename=row["file"]
+        if (not isinstance(filename,str) or filename!=f'actor_step{row["vector_step"]:08d}.pt'
+            or filename in names):
+            raise ValueError("Actor bank path/step mismatch")
+        names.add(filename)
+        path=root/filename
+        if not path.is_file() or digest(path)!=row.get("sha256") or path.stat().st_size!=row["bytes"]:
+            raise ValueError("Actor snapshot SHA/hash/size mutated or missing")
+        if (row.get("kind")!="actor_only" or
+            row.get("true_transitions")!=row["vector_step"]*1024):
+            raise ValueError("Actor snapshot metadata mismatch")
+    return data
+
+def begin_run(args,learner,result):
+    if not args.deferred_actor_every_vector_steps:
+        return None
+    bank=ActorBank(args.deferred_actor_dir,args.algorithm,
+                   args.deferred_actor_every_vector_steps)
+    bank.capture(learner,0,episodes=0)
+    result["deferred_actor_bank_manifest"]=str(bank.root/"manifest.json")
+    return bank
+
+
+def verify_run(bank,result):
+    if bank is None:
+        return
+    verified=read_manifest(bank.root,required_final_step=int(result["world_steps"]))
+    result["deferred_actor_snapshot_count"]=len(verified["snapshots"])
+    result["deferred_actor_snapshots_complete"]=True

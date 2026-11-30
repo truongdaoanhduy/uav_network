@@ -15,6 +15,10 @@ def parse_and_validate_args(ROOT: Path, description: str):
     parser.add_argument("--episodes", type=int, default=20000, help="TARGET actual completed training episodes (not vector steps)")
     parser.add_argument("--episode-steps", type=int, default=None, help="Maximum steps PER episode; default is read from scenario YAML (V103: 900)")
     parser.add_argument("--validation-every-episodes", type=int, default=1000, help="Run held-out validation after each N completed TRAINING episodes")
+    parser.add_argument("--deferred-actor-every-vector-steps", type=int, default=0,
+                        help="V176 opt-in immutable actor-only snapshots; Val happens after training")
+    parser.add_argument("--deferred-actor-dir", type=Path, default=None,
+                        help="New empty actor-only checkpoint bank directory for deferred validation")
     parser.add_argument("--keep-model-snapshots", type=int, default=3, help="BenchMARL-like retention; independent best/latest/final files")
     parser.add_argument("--log-interval", type=int, default=100)
     parser.add_argument("--horizon", type=int, default=None, help=argparse.SUPPRESS)  # deprecated input, never a separate step length
@@ -72,6 +76,16 @@ def parse_and_validate_args(ROOT: Path, description: str):
         parser.error("Invalid validation cadence or snapshot retention")
     if args.eval_interval:
         parser.error("V151 uses --validation-every-episodes (actual completed episodes), not --eval-interval")
+    if args.deferred_actor_every_vector_steps < 0:
+        parser.error("Invalid actor snapshot vector-step interval")
+    if bool(args.deferred_actor_every_vector_steps) != bool(args.deferred_actor_dir):
+        parser.error("Deferred snapshots require BOTH vector-step interval and new bank directory")
+    if args.deferred_actor_every_vector_steps:
+        if (args.baseline_mode != "canonical_continuous" or args.validation_every_episodes
+                or args.eval_episodes or args.save_validation_snapshots or args.resume):
+            parser.error("Deferred mode forbids training-time Val/Test/legacy snapshot and resume")
+        if args.deferred_actor_dir.exists():
+            parser.error("Deferred Actor bank must be new and empty")
     if args.horizon is not None:
         if args.episode_steps is not None and args.horizon != args.episode_steps:
             parser.error("Legacy --horizon disagrees with --episode-steps")
@@ -181,6 +195,8 @@ def build_initial_result(args):
             "episode_steps":int(args.episode_steps),
             "training_target_episodes":int(args.episodes),
         },
+        "deferred_actor_snapshot_every_vector_steps":int(args.deferred_actor_every_vector_steps),
+        "deferred_actor_dir":str(args.deferred_actor_dir) if args.deferred_actor_dir else None,
         "validation_history":[],
         "uniform_random_exploration_rows":0,
         "periodic_model_checkpoint":None,

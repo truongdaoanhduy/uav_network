@@ -24,6 +24,12 @@ def metrics(stream,row,envs):
             if n<0:
                 raise ValueError("Negative completed-training-episode count")
             result["time/train_episodes"]=n
+        if stream=="progress":
+            battery=legacy.value(row.get("train_episode_battery_pct_mean"))
+            if battery is not None:
+                if not 0<=battery<=100:
+                    raise ValueError("Invalid completed-episode battery percent")
+                result["train/battery_end_pct_mean"]=battery
         return result
     step=int(row["vector_step"])
     count=int(row["true_transition_count"])
