@@ -1,0 +1,128 @@
+{
+  "status": "V170_ENGINEERING_FROZEN_GATE_PASS_SCIENTIFIC_ABLATIONS_OPEN",
+  "timestamp_utc": "2026-11-30T07:42:11.199679+00:00",
+  "source_sha": "1b68d2b622e673a8ddd77d956e4b9f716bfbfc3e",
+  "original_upstream_sha": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
+  "frozen_six_sha256": {
+    "research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml": "8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530",
+    "uav_network/algorithms/baselines/canonical_continuous.py": "b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135",
+    "uav_network/algorithms/baselines/v147_masked_continuous.py": "6a99bcb8fcccd12b124fc9d3c18c69ac906cd4891de5ded28232dab82b778e6a",
+    "uav_network/algorithms/baselines/v149_masked_continuous.py": "a04e0b97eec589801021ac9147509d8f30f55ed9c7d3a5289ddaa491643f4565",
+    "uav_network/algorithms/baselines/v149_per_coordinate_adam.py": "a763f5e0e122456a0785a468682da682fa3b6e5fcdb5d81b0831ba4bef179458",
+    "configs/learners/v145_core_e1024_b2048_cpu_r500k.yaml": "81a48670d46867367809c05c1fd3396e68ad7e6784bedb4e408f255335b8889c"
+  },
+  "frozen_six_pass": true,
+  "source_files_tracked": 715,
+  "source_manifest_sha_count": 713,
+  "original_upstream_source_files": 173,
+  "all_repo_pytest": {
+    "passed": 1080,
+    "skipped": 7,
+    "subtests_passed": 207,
+    "seconds": 144.54,
+    "exit_code": 0
+  },
+  "original_prepatch_full_pytest": {
+    "passed": 1054,
+    "skipped": 7,
+    "subtests_passed": 207,
+    "exit_code": 0
+  },
+  "actual_warp_cuda_endurance": {
+    "envs": 4096,
+    "steps": 1000,
+    "world_step_calls": 4096000,
+    "seconds": 53.067,
+    "world_steps_per_sec": 77185.3,
+    "safety_failed_worlds": 0,
+    "queue_overflow_worlds": 0,
+    "nonfinite_rewards": 0,
+    "reward_ledger_max_error": 0.0
+  },
+  "actual_warp_stress": {
+    "boundary_push": {
+      "envs": 1024,
+      "steps": 1000,
+      "status": "PASS_STRESS_RESET_MODE",
+      "world_steps_per_sec": 51844.95
+    },
+    "command_churn": {
+      "envs": 1024,
+      "steps": 1000,
+      "status": "PASS_STRESS_RESET_MODE",
+      "world_steps_per_sec": 41593.97
+    },
+    "random_exploration": {
+      "envs": 1024,
+      "steps": 1000,
+      "status": "PASS_STRESS_RESET_MODE",
+      "world_steps_per_sec": 31525.72
+    }
+  },
+  "real_marl_optimizer": {
+    "status": "PASS",
+    "matd3_updates": 2,
+    "masac_updates": 2,
+    "heldout_episodes_each": 4,
+    "rl_convergence_proven": false
+  },
+  "original_simpy": {
+    "packet_cases": 4,
+    "ttl_controls": 2,
+    "full_original_a2a_seeds": [
+      44,
+      45,
+      46
+    ],
+    "full_original_nodes": 3,
+    "duration_s_each": 2,
+    "scene_is_V157": false,
+    "online_sionna_rt_executed": false
+  },
+  "original_matched_backoff_receipt": "PASS_ISOLATED_PACKET_EVENTS_ONLY",
+  "original_selected_seeds": {
+    "single_1024": 26,
+    "single_312": 26,
+    "collision_312": 1584,
+    "ack_loss_312": 26
+  },
+  "original_vs_warp_timing_matches": {
+    "single_data_start": {
+      "upstream_t_us": [
+        50
+      ],
+      "warp_t_us": [
+        50
+      ],
+      "match": true
+    },
+    "single_MAC_ACK_start": {
+      "upstream_t_us": [
+        372
+      ],
+      "warp_t_us": [
+        372
+      ],
+      "match": true
+    },
+    "single_MAC_ACK_complete": {
+      "upstream_t_us": [
+        492
+      ],
+      "warp_first_counter_t_us": [
+        492
+      ],
+      "match": true
+    }
+  },
+  "original_full_network_parity_proven": false,
+  "historical_54_source_anchor_count": 54,
+  "original_54_historical_not_active_defects": true,
+  "hundred_x_solo_mechanical_self_review": "PASS",
+  "original_failed_forced_seed_44_control_preserved": true,
+  "actual_2000_episode_training_completed": false,
+  "one_command_pip_clean_install_pass": true,
+  "uv_first_index_default_attempt_pass": false,
+  "all_tests_bug_free_proven": false,
+  "engineering_decision": "GO_TO_FROZEN_XY2_RL_PILOT; NEED_STATISTICAL_VALIDATION"
+}
