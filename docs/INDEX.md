@@ -8,6 +8,7 @@ This index separates *active operating instructions* from historical reports. Fi
 
 | Document | When to read |
 |:--|:--|
+| [V187 FASTGRID Episode X axis](v187_wandb_episode_x_axis_vi.md) | TRAINING Return/Discovery/Delivery theo Episode thật, kỹ thuật theo transitions thật |
 | [V186 truthful TRAINING/EVAL/TEST W&B fixes](v186_wandb_truthful_training_eval_test_vi.md) | Adaptive smoothing theo số điểm, EVAL deferred thật, bỏ ScalarChart 0 giả |
 | [V185 FASTGRID native W&B visual style](v185_fastgrid_native_wandb_style_vi.md) | Kế thừa source FASTGRID smoothing average 21/5, 3 phần, mọi metric hiện có |
 | [V184 W&B metadata table fix](v184_wandb_run_table_metadata_vi.md) | Điền Kaggle URL, account, episodes và runtime trực tiếp từ tracker mới, không đổi kịch bản |
