@@ -117,8 +117,8 @@ def parse_and_validate_args(ROOT: Path, description: str):
             parser.error("V149 alpha masking is opt-in MASAC/canonical only; cannot combine V147 variant")
     if args.v147_inactive_agent_mask and args.baseline_mode != "canonical_continuous":
         parser.error("V147 inactive-agent masking only applies to canonical_continuous")
-    if args.replay_capacity != 500_000:
-        parser.error("V145 requires exactly 500,000 CPU replay transitions")
+    if args.replay_capacity not in (500_000,1_000_000):
+        parser.error("V151 CPU replay must be R500k or R1M exact FP32")
     if not args.compact_replay:
         parser.error("V141 requires exact FP32 derived-state replay")
     if min(args.checkpoint_interval, args.eval_interval, args.uniform_warmup_transitions) < 0:

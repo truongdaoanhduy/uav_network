@@ -1,4 +1,4 @@
-"""V180 canonical V157 E4096/B8192 train20k -> Actor100 -> paired Val100 -> best Test1000.
+"""V181 canonical V157 E4096/B8192/R1M train20k -> Actor100 -> paired Val100 -> best Test1000.
 
 Dry-run by default; --execute is an explicit billable main-training action.
 Training log is V175 unchanged. All snapshots are immutable Actor-only weights.
@@ -52,15 +52,15 @@ def parse_args(argv=None):
     if not any(x=="--validation-episodes" or x.startswith("--validation-episodes=") for x in remain):
         remain=["--validation-episodes","100",*remain]
     # Historical V173 keeps its old defaults; V180 deferred full flow uses E4096/B8192.
-    for flag, value in (("--envs", "4096"), ("--batch-size", "8192")):
+    for flag, value in (("--envs", "4096"), ("--batch-size", "8192"), ("--replay-capacity", "1000000")):
         if not any(x == flag or x.startswith(flag + "=") for x in remain):
             remain = [flag, value, *remain]
     args=canonical.parse_args(remain)
     if (args.episodes!=20000 or args.eval_episodes!=1000
         or args.validation_episodes!=100 or args.log_interval!=100
         or args.seed>2**31-1-200000 or args.resume_state
-        or args.envs!=4096 or args.batch_size!=8192):
-        p.error("V180 requires E4096/B8192/Train20k/log100/Val100/Test1000 and fresh run")
+        or args.envs!=4096 or args.batch_size!=8192 or args.replay_capacity!=1_000_000):
+        p.error("V181 requires E4096/B8192/R1M/Train20k/log100/Val100/Test1000 and fresh run")
     args.resource_poll_sec=f.resource_poll_sec
     args.tracking_ready_timeout_sec=f.tracking_ready_timeout_sec
     args.tracking_finish_timeout_sec=f.tracking_finish_timeout_sec
@@ -133,6 +133,12 @@ def disk_preflight(args):
     if not all(canonical.frozen_pin_checks().values()):
         raise RuntimeError("Frozen V157 scenario/learners SHA changed")
     if args.execute:
+        # Fail closed before starting expensive GPU tracking/training processes.
+        # The exact FP32 CPU replay is ~24.82 GiB at R1M; GPU VRAM does not
+        # increase the amount of usable host memory.
+        from scripts.gpu.v140_training_recipe import replay_preflight
+        replay_preflight(capacity=args.replay_capacity,obs_dim=553,
+                         device="cpu",compact=True)
         path=args.runs_dir
         while not path.exists():path=path.parent
         free=shutil.disk_usage(path).free
@@ -146,7 +152,7 @@ def disk_preflight(args):
                 f"available {free/1024**3:.1f}GiB")
         if args.checkpoint_interval:
             canonical.require_checkpoint_disk_budget(free,
-                canonical.full_state_min_free_bytes(replay_capacity=500000,obs_dim=553))
+                canonical.full_state_min_free_bytes(replay_capacity=args.replay_capacity,obs_dim=553))
 
 
 def wait_for_tracking_ready(process, sink_status:Path, *, timeout_seconds:float,

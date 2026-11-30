@@ -127,7 +127,7 @@ def main() -> int:
             hp.replay_capacity, (6, obs_dim), state_dim,
             device="cpu", continuous_dim=2, seed=args.seed,
         )
-        if replay.capacity != 500_000 or any(v.device.type!="cpu" for v in replay.data.values()):
+        if replay.capacity != args.replay_capacity or any(v.device.type!="cpu" for v in replay.data.values()):
             raise RuntimeError("V141 CPU-only replay storage invariant failed")
         result["v141_replay_location"]="cpu"
         result["v141_replay_capacity"]=replay.capacity

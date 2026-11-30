@@ -11,7 +11,7 @@ from scripts.gpu.v176_actor_bank import ActorBank, atomic_manifest, read_manifes
 def test_v180_default_budget_and_split_devices(tmp_path):
     args=launch.parse_args(['--algorithm','matd3','--offline-ok','--runs-dir',str(tmp_path),
                             '--world-device','cuda:0','--learner-device','cuda:1'])
-    assert (args.envs,args.batch_size,args.replay_capacity)==(4096,8192,500000)
+    assert (args.envs,args.batch_size,args.replay_capacity)==(4096,8192,1000000)
     p=launch.plan(args,'matd3',tmp_path/'run','v180check')
     cmd=p['training_command']
     assert cmd[cmd.index('--envs')+1]=='4096'

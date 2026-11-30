@@ -88,7 +88,8 @@ def test_recover_completed_training_only_replays_post_stage(tmp_path,monkeypatch
     runid="v176synthetic"
     original_plan=_fake_plan(args,"matd3",folder,runid)
     original_plan["scenario_sha256"]=launch.canonical.SCENARIO_SHA
-    original_plan.update(envs=args.envs,batch_size=args.batch_size)
+    original_plan.update(envs=args.envs,batch_size=args.batch_size,
+                         replay_capacity=args.replay_capacity)
     (folder/"execution_plan.json").write_text(json.dumps(original_plan))
     names=CORE_EVAL_METRICS+DS_EVAL_METRICS
     metric={k:{"mean":0.0,"std":0.0,"iqm":0.0,"median":0.0,

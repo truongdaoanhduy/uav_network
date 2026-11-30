@@ -15,6 +15,7 @@ def recover(args, supervisor):
         Path(old.get("output_dir","")).resolve()!=folder or
         old.get("scenario_sha256")!=supervisor.canonical.SCENARIO_SHA or
         old.get("envs")!=args.envs or old.get("batch_size")!=args.batch_size or
+        old.get("replay_capacity")!=args.replay_capacity or
         data.get("status")!="V84_ROLLOUT_COMPLETED" or
         data.get("algorithm")!=args.algorithm or
         data.get("seed")!=args.seed or

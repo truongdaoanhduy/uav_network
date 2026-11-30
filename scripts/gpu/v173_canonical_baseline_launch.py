@@ -64,6 +64,7 @@ def parser() -> argparse.ArgumentParser:
                    help="Steps PER episode; must match V157 H1000")
     p.add_argument("--envs", type=int, default=1024)
     p.add_argument("--batch-size", type=int, default=2048)
+    p.add_argument("--replay-capacity", type=int, default=500_000)
     p.add_argument("--world-device", default="cuda:0")
     p.add_argument("--learner-device", default="cuda:0")
     p.add_argument("--seed", type=int, default=44)
@@ -104,7 +105,6 @@ def parse_args(argv=None):
         if not args.resume_state.is_file():
             p.error("Missing full-state resume bundle: " + str(args.resume_state))
     # Fixed production pilot budget and baseline choices, matching V157 except masks/LR.
-    args.replay_capacity = 500_000
     args.learning_starts = 131_072
     args.updates_per_step = 4
     args.matd3_uniform_warmup = 131_072
@@ -148,14 +148,14 @@ def dry_plan(args, alg: str, folder: Path, run_id: str) -> dict:
         canonical_lr_schedule="constant",
         replay_action_mode="raw",
         masked_v147_v149_variants=False,
-        replay_capacity=500_000, replay_device="cpu",
+        replay_capacity=args.replay_capacity, replay_device="cpu",
         envs=args.envs, batch_size=args.batch_size, learning_starts=131_072,
         world_device=args.world_device, learner_device=args.learner_device,
         updates_per_vector_step=4,
         full_state_resume_enabled=bool(args.checkpoint_interval),
         checkpoint_interval_vector_steps=args.checkpoint_interval,
         full_state_min_free_gib=round(full_state_min_free_bytes(
-            replay_capacity=500_000, obs_dim=553)/1024**3, 2),
+            replay_capacity=args.replay_capacity, obs_dim=553)/1024**3, 2),
         checkpoint_warning=("Model-only checkpoints cannot resume all RNG/replay/world state"
                             if not args.checkpoint_interval else None),
         output_dir=str(folder), training_command=training_command(args, alg, folder),
@@ -211,7 +211,7 @@ def preflight(args) -> None:
         raise RuntimeError("V173 canonical frozen SHA mismatch")
     if (args.envs, args.batch_size) not in ((1024, 2048), (4096, 8192)):
         raise ValueError("Canonical budgets limited to E1024/B2048 or E4096/B8192")
-    if args.replay_capacity != 500_000 or args.learning_starts != 131_072:
+    if args.replay_capacity not in (500_000,1_000_000) or args.learning_starts != 131_072:
         raise ValueError("Canonical CPU replay/learning starts must remain frozen")
     for name in (args.world_device, args.learner_device):
         if name not in ("cuda:0", "cuda:1"):

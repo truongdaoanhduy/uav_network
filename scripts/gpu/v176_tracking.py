@@ -59,8 +59,8 @@ def parse_args(argv=None):
     if (a.validation_episodes!=100 or a.test_episodes!=1000
         or a.train_episodes!=20000
         or (a.envs,a.batch_size) not in ((1024,2048),(4096,8192))
-        or a.replay_capacity!=500000):
-        p.error("V176/V180 Train20000 paired E1024/B2048 or E4096/B8192, Val100/Test1000")
+        or a.replay_capacity not in (500000,1000000)):
+        p.error("V176/V181 Train20000 paired E1024/B2048 or E4096/B8192, R500k/R1M, Val100/Test1000")
     a.follow=True
     return a
 
