@@ -32,7 +32,7 @@ def parse_and_validate_args(ROOT: Path, description: str):
     parser.add_argument("--learning-starts", type=int, default=131072)
     parser.add_argument("--replay-capacity", type=int, default=500_000)
     parser.add_argument("--replay-device", choices=["cpu"], default="cpu", help="V141 replay CPU-only")
-    parser.add_argument("--replay-backend", choices=("cpu_ram","disk_mmap","cuda_compact_fp16"), default="cpu_ram", help="V183 opt-in exact-FP32 disk mmap replay; default RAM unchanged")
+    parser.add_argument("--replay-backend", choices=("cpu_ram","disk_mmap","cuda_compact_fp16","cuda_compact_fp32"), default="cpu_ram", help="V183 opt-in exact-FP32 disk mmap replay; default RAM unchanged")
     parser.add_argument("--replay-mmap-dir", type=Path, default=None, help="Exclusive run-specific scratch dir on a disk with sufficient capacity")
     parser.add_argument("--v197-single-gpu-compact",action="store_true",
                         help="V197 opt-in R524288 CUDA0 shared world/learner on 12GiB Vast")
@@ -155,7 +155,7 @@ def parse_and_validate_args(ROOT: Path, description: str):
                 replay_capacity=args.replay_capacity,learning_starts=args.learning_starts,
                 snapshot_stride=args.deferred_actor_every_vector_steps or 100)
         except ValueError as exc:parser.error(str(exc))
-        if (args.replay_backend!='cuda_compact_fp16'
+        if (args.replay_backend not in ('cuda_compact_fp16','cuda_compact_fp32')
             or args.world_device!='cuda:0'
             or args.learner_device not in ('cuda:0','cuda:1')
             or args.resume or args.checkpoint_interval
@@ -166,7 +166,7 @@ def parse_and_validate_args(ROOT: Path, description: str):
             parser.error('V200 fast pilot requires compact CUDA replay, supported GPU routing, fresh run')
     elif fast:
         if (args.replay_capacity!=(524_288 if args.v197_single_gpu_compact else 1_024_000) or args.envs!=1024 or args.batch_size!=2048
-            or args.replay_backend!="cuda_compact_fp16" or args.learner_device not in ("cuda:0","cuda:1")
+            or args.replay_backend not in ('cuda_compact_fp16','cuda_compact_fp32') or args.learner_device not in ("cuda:0","cuda:1")
             or args.world_device!="cuda:0" or not 10000<=args.episodes<=12000
             or args.updates_per_step!=4 or args.resume or args.checkpoint_interval):
             parser.error("V196 fast T4x2 profile requires E1024/B2048/R1024000, 10-12k episodes, U4, GPU0+1, fresh actor-only training")
@@ -190,7 +190,7 @@ def parse_and_validate_args(ROOT: Path, description: str):
         parser.error("V196 AMP requires fast profile + shared actor + batched critics")
     if args.batched_critics and not (fast and (args.share_actor_parameters or args.independent_bmm)):
         parser.error("Batched critics require V196 fast profile and shared actor")
-    if not fast and (args.replay_backend=="cuda_compact_fp16" or args.fused_adam):
+    if not fast and (args.replay_backend in ('cuda_compact_fp16','cuda_compact_fp32') or args.fused_adam):
         parser.error("V196 GPU compact replay and fused Adam require --fast-t4-profile")
     if args.replay_backend=="disk_mmap":
         if args.replay_mmap_dir is None or args.resume or args.checkpoint_interval:

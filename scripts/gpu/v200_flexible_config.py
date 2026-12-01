@@ -5,11 +5,11 @@ R is rows of joint six-UAV transitions, NOT a guaranteed episode-history length.
 """
 from __future__ import annotations
 
-ALLOWED_ENVS=(512,1024,2048)
+ALLOWED_ENVS=(256,512,1024,2048)
 ALLOWED_BATCH=(1024,2048)
-ALLOWED_UPDATES=(2,4)
-ALLOWED_REPLAY=(524288,1024000)
-ALLOWED_SNAPSHOT_STRIDE=(100,250,500,1000)
+ALLOWED_UPDATES=(1,2,4)
+ALLOWED_REPLAY=(262144,524288,1024000)
+ALLOWED_SNAPSHOT_STRIDE=(100,250,500,1000,2000,4000,8000)
 
 
 def validate_budget(*,envs:int,batch_size:int,updates_per_step:int,
@@ -19,8 +19,8 @@ def validate_budget(*,envs:int,batch_size:int,updates_per_step:int,
         or updates_per_step not in ALLOWED_UPDATES or episodes not in (11000,20000)
         or replay_capacity not in ALLOWED_REPLAY
         or snapshot_stride not in ALLOWED_SNAPSHOT_STRIDE):
-        raise ValueError('V200 pilot sweep allows E=512/1024/2048 B=1024/2048 U=2/4 '
-                         'episodes=11000/20000 R=524288/1024000 bank stride=100/250/500/1000')
+        raise ValueError('V200 pilot sweep allows E=256/512/1024/2048 B=1024/2048 U=1/2/4 '
+                         'episodes=11000/20000 R=262144/524288/1024000 bank stride=100/250/500/1000/2000/4000/8000')
     if replay_capacity%envs or replay_capacity<2*envs:
         raise ValueError('GPU replay capacity must align with the number of vector environments')
     if learning_starts < max(batch_size,envs) or learning_starts>replay_capacity:
@@ -51,7 +51,7 @@ def validate_launcher(*,args,f,parser):
     if (args.eval_episodes!=1000 or args.validation_episodes!=100
         or args.log_interval!=100 or args.seed>2**31-1-200000
         or args.resume_state or args.checkpoint_interval
-        or f.replay_backend!='cuda_compact_fp16' or args.world_device!='cuda:0'
+        or f.replay_backend not in ('cuda_compact_fp16','cuda_compact_fp32') or args.world_device!='cuda:0'
         or args.learner_device not in ('cuda:0','cuda:1')
         or f.v196_fused_adam or f.v196_amp_fp16 or f.v197_amp_bf16
         or f.fp32_matmul_precision!='highest'):

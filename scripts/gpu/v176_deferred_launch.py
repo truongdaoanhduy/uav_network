@@ -25,7 +25,7 @@ TRACKER=ROOT/"scripts/gpu/v176_tracking.py"
 EVALUATOR=ROOT/"scripts/gpu/v176_deferred_eval.py"
 def parse_args(argv=None):
     p=argparse.ArgumentParser(add_help=False)
-    p.add_argument("--replay-backend",choices=("cpu_ram","disk_mmap","cuda_compact_fp16"),default="cpu_ram")
+    p.add_argument("--replay-backend",choices=("cpu_ram","disk_mmap","cuda_compact_fp16","cuda_compact_fp32"),default="cpu_ram")
     p.add_argument("--gpu-mode",choices=("dual","single","auto"),default="dual",
                    help="V197 opt-in: dual=cuda0/cuda1 (V196 default), single=cuda0/cuda0, auto=detected")
     p.add_argument("--v197-vast-1gpu",action="store_true",
@@ -39,7 +39,7 @@ def parse_args(argv=None):
     p.add_argument("--v200-flex-baseline",action="store_true",help="Opt-in E/B/U/R/episodes pilot sweep; no algo changes")
     p.add_argument("--v200-updates-per-step",type=int,default=4)
     p.add_argument("--v200-replay-capacity",type=int,default=None)
-    p.add_argument("--v200-snapshot-stride",type=int,choices=(100,250,500,1000),default=100,
+    p.add_argument("--v200-snapshot-stride",type=int,choices=(100,250,500,1000,2000,4000,8000),default=100,
                    help="Actor bank cadence; paired Val100 per snapshot, default V199=100")
     p.add_argument("--fp32-matmul-precision",choices=("highest","high"),default="highest",help="highest=IEEE reference, high=opt-in TF32 numerical ablation")
     p.add_argument("--v196-amp-fp16",action="store_true")
@@ -99,7 +99,7 @@ def parse_args(argv=None):
         if (not 10000<=args.episodes<=12000 or args.envs!=1024 or args.batch_size!=2048
             or args.eval_episodes!=1000 or args.validation_episodes!=100
             or args.log_interval!=100 or args.seed>2**31-1-200000 or args.resume_state
-            or f.replay_backend!="cuda_compact_fp16" or
+            or f.replay_backend not in ('cuda_compact_fp16','cuda_compact_fp32') or
             args.world_device!="cuda:0" or args.learner_device!=("cuda:0" if f.gpu_mode=="single" or (f.gpu_mode=="auto" and selected["gpu_mode"]=="single") else "cuda:1") or
             f.dual_gpu_pooled_eval or args.checkpoint_interval or
             (f.v196_batched_critics and not (f.parameter_sharing or f.v199_independent_bmm)) or
@@ -113,7 +113,7 @@ def parse_args(argv=None):
         or args.seed>2**31-1-200000 or args.resume_state
         or args.envs!=4096 or args.batch_size!=8192):
         p.error("V180 requires E4096/B8192/Train20k/log100/Val100/Test1000 and fresh run")
-    elif f.replay_backend=="cuda_compact_fp16" or f.v196_fused_adam or f.v196_batched_critics or f.v196_amp_fp16 or f.v197_amp_bf16:
+    elif f.replay_backend in ('cuda_compact_fp16','cuda_compact_fp32') or f.v196_fused_adam or f.v196_batched_critics or f.v196_amp_fp16 or f.v197_amp_bf16:
         p.error("V196 CUDA replay and fused Adam require --v196-fast-t4-profile")
     from scripts.gpu.v190_episode_observability import windows_from_string
     try:args.episode_window_sizes=",".join(map(str,windows_from_string(f.episode_window_sizes)))
@@ -174,7 +174,7 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
         cmd.extend(["--replay-backend","disk_mmap","--replay-mmap-dir",str(location)])
     if getattr(args,"v196_fast_t4_profile",False):
         _replace_value(cmd,"--replay-capacity",str(args.replay_capacity))
-        cmd.extend(["--replay-backend","cuda_compact_fp16","--fast-t4-profile"])
+        cmd.extend(["--replay-backend",args.replay_backend,"--fast-t4-profile"])
         if getattr(args,"v197_vast_1gpu",False):cmd.append("--v197-single-gpu-compact")
         if getattr(args,"v200_flex_baseline",False):cmd.append("--v200-flex-baseline")
         if getattr(args,"v196_fused_adam",False):cmd.append("--fused-adam")
@@ -221,7 +221,9 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
         gpu_mode=getattr(args,"gpu_mode","dual"),
         v197_vast_1gpu=bool(getattr(args,"v197_vast_1gpu",False)),
         v196_fast_t4_profile=bool(getattr(args,"v196_fast_t4_profile",False)),
-        v196_storage_dtype="fp16_observation_fp32_training" if getattr(args,"v196_fast_t4_profile",False) else "fp32",
+        v196_storage_dtype=("fp32_observation_fp32_training" if args.replay_backend=='cuda_compact_fp32'
+                            else "fp16_observation_fp32_training" if getattr(args,"v196_fast_t4_profile",False)
+                            else "fp32"),
         v196_replay_capacity=args.replay_capacity,
         v196_optimizer_fused=bool(getattr(args,"v196_fused_adam",False)),
         v196_amp_fp16=bool(getattr(args,"v196_amp_fp16",False)),
@@ -268,7 +270,9 @@ def disk_preflight(args):
         if not torch.cuda.is_available() or torch.cuda.device_count()<required_cards:
             raise RuntimeError("V196 fast T4x2 requires BOTH CUDA GPU0 and GPU1" if required_cards==2 else "V197 single-GPU mode requires CUDA GPU0")
         from scripts.gpu.v196_cuda_compact_replay import compact_bytes
-        required=compact_bytes(args.replay_capacity,1024,553)
+        # V200 can select E512 or E2048; budget uses the ACTUAL world count.
+        dtype='fp32' if args.replay_backend=='cuda_compact_fp32' else 'fp16'
+        required=compact_bytes(args.replay_capacity,args.envs,553,obs_storage_dtype=dtype)
         free,_=torch.cuda.mem_get_info(torch.device(args.learner_device))
         reserve=int((5.5 if required_cards==1 else 4.0)*1024**3)
         if free<required+reserve:

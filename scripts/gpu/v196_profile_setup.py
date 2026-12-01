@@ -8,15 +8,16 @@ def replay_budget(args,capacity:int,obs_dim:int):
         return replay_budget_for_backend(args,capacity,obs_dim)
     import torch
     from scripts.gpu.v196_cuda_compact_replay import compact_bytes
-    required=compact_bytes(capacity,args.envs,obs_dim)
+    dtype='fp32' if args.replay_backend=='cuda_compact_fp32' else 'fp16'
+    required=compact_bytes(capacity,args.envs,obs_dim,obs_storage_dtype=dtype)
     free,total=torch.cuda.mem_get_info(torch.device(args.learner_device))
     reserve=int((5.5 if str(args.learner_device)=="cuda:0" else 4.0)*1024**3)
     if free<required+reserve:
         raise MemoryError(f'V197 {args.learner_device} replay needs {required/2**30:.2f} GiB + {reserve/2**30:.1f} GiB reserve; free {free/2**30:.2f} GiB')
-    return dict(backend='cuda_compact_fp16',capacity=capacity,allocated_bytes=required,
+    return dict(backend=args.replay_backend,capacity=capacity,allocated_bytes=required,
                 gpu_free_before_bytes=free,gpu_total_bytes=total,reserved_bytes=reserve,
-                storage_quantization='FP16_observations; FP32_actions_rewards',
-                terminal_next_obs='sparse_exact_FP16_pre_reset')
+                storage_quantization=('none_full_FP32' if dtype=='fp32' else 'FP16_observations; FP32_actions_rewards'),
+                terminal_next_obs='sparse_exact_'+dtype+'_pre_reset')
 
 
 def select_shared_actor(args):
@@ -40,13 +41,16 @@ def create_replay(args,capacity:int,obs_dim:int,state_dim:int,learner):
     import torch
     if getattr(args,'fast_t4_profile',False):
         from scripts.gpu.v196_cuda_compact_replay import CudaCompactReplay
+        dtype='fp32' if args.replay_backend=='cuda_compact_fp32' else 'fp16'
         replay=CudaCompactReplay(capacity,(6,obs_dim),state_dim,
-                                 seed=args.seed,device=args.learner_device,envs=args.envs)
+                                 seed=args.seed,device=args.learner_device,envs=args.envs,
+                                 obs_storage_dtype=dtype)
         if replay.capacity!=capacity or any(v.device!=torch.device(args.learner_device) for v in replay.data.values()):
             raise RuntimeError('V197 replay not entirely resident on learner device')
         info={'v141_replay_location':str(args.learner_device),
               'v196_fast_t4_profile':True,
-              'v196_replay_dtype':'FP16 observation / FP32 sampled tensor'}
+              'v196_replay_dtype':('FP32 observation / FP32 sampled tensor'
+                                   if dtype=='fp32' else 'FP16 observation / FP32 sampled tensor')}
     else:
         from scripts.gpu.v183_disk_mmap_replay import make_replay_for_backend
         replay=make_replay_for_backend(args,capacity,obs_dim,state_dim)
