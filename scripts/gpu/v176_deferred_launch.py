@@ -35,6 +35,9 @@ def parse_args(argv=None):
     p.add_argument("--kaggle-account",default=None)
     p.add_argument("--kaggle-url",default=None)
     p.add_argument("--resource-poll-sec",type=float,default=2.0)
+    p.add_argument("--episode-observability",action=argparse.BooleanOptionalAction,default=True,
+                   help="V190: future TRAINING runs archive lossless episodes and 32/64/128 W&B windows")
+    p.add_argument("--episode-window-sizes",default="32,64,128")
     p.add_argument("--resume-post-training",type=Path,default=None,
                    help="Recover completed Training then Val100/best/Test1000; does not resume Training")
     p.add_argument("--tracking-ready-timeout-sec",type=float,default=120.0)
@@ -65,6 +68,10 @@ def parse_args(argv=None):
         or args.seed>2**31-1-200000 or args.resume_state
         or args.envs!=4096 or args.batch_size!=8192):
         p.error("V180 requires E4096/B8192/Train20k/log100/Val100/Test1000 and fresh run")
+    from scripts.gpu.v190_episode_observability import windows_from_string
+    try:args.episode_window_sizes=",".join(map(str,windows_from_string(f.episode_window_sizes)))
+    except ValueError as exc:p.error(str(exc))
+    args.episode_observability=f.episode_observability
     args.resource_poll_sec=f.resource_poll_sec
     args.tracking_ready_timeout_sec=f.tracking_ready_timeout_sec
     args.tracking_finish_timeout_sec=f.tracking_finish_timeout_sec
@@ -99,6 +106,8 @@ def _replace_value(cmd:list[str],name:str,value:str)->None:
 def plan(args,algorithm:str,folder:Path,runid:str)->dict:
     info=canonical.dry_plan(args,algorithm,folder,runid)
     cmd=info["training_command"]
+    if getattr(args,"episode_observability",False):
+        cmd.extend(["--episode-raw-logging","--episode-window-sizes",args.episode_window_sizes])
     if args.replay_backend=="disk_mmap":
         location=args.replay_mmap_root/folder.name
         cmd.extend(["--replay-backend","disk_mmap","--replay-mmap-dir",str(location)])

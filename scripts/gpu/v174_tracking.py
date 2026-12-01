@@ -13,10 +13,42 @@ from pathlib import Path
 from scripts.gpu import v151_tracking as legacy
 
 _ORIGINAL_METRICS=legacy.metrics
-STREAMS=(*legacy.STREAMS,"resources")
+STREAMS=(*legacy.STREAMS,"resources","episodes","episode_windows")
 
 
 def metrics(stream,row,envs):
+    if stream=="episodes":
+        from scripts.gpu.v190_episode_observability import METRICS
+        if row.get("schema")!="V190_COMPLETED_EPISODE_V1":raise ValueError("Wrong raw episode schema")
+        if int(row["true_transition_count"])!=int(row["vector_step"])*int(envs):
+            raise ValueError("Raw episode transition axis mismatch")
+        if int(row["episode_index"])<1 or not 0<=int(row["env_id"])<int(envs):
+            raise ValueError("Invalid raw episode index/env_id")
+        for k in METRICS:
+            if k in row and legacy.value(row[k]) is None:raise ValueError("Nonfinite raw metric "+k)
+        return {} # raw JSONL is for lossless HF archives, NOT W&B
+    if stream=="episode_windows":
+        from scripts.gpu.v190_episode_observability import METRICS
+        w=int(row["window"])
+        if row.get("schema")!="V190_EPISODE_WINDOW_V1" or w<1 or w>100000:
+            raise ValueError("Invalid V190 window schema")
+        if int(row["true_transition_count"])!=int(row["vector_step"])*int(envs):
+            raise ValueError("Window transition axis mismatch")
+        if (not 1<=int(row["count"])<=w or int(row["episode_end"])-int(row["episode_start"])+1!=int(row["count"])):
+            raise ValueError("Invalid window episode span")
+        result={"time/train_episodes":int(row["episode_end"]),
+                "time/true_transitions":int(row["true_transition_count"]),
+                "time/vector_step":int(row["vector_step"])}
+        prefix=f"train/window{w}/"
+        result[prefix+"episode_count"]=int(row["count"])
+        for key,stats in row["metrics"].items():
+            if key not in METRICS:raise ValueError("Unknown episode window metric "+key)
+            for stat in ("mean","std"):
+                value=legacy.value(stats.get(stat))
+                if value is None or (stat=="std" and value<0):
+                    raise ValueError("Invalid window statistic "+key+"/"+stat)
+                result[prefix+key+"_"+stat]=value
+        return result
     if stream!="resources":
         result=_ORIGINAL_METRICS(stream,row,envs)
         if stream=="progress" and row.get("training_episodes_completed") is not None:

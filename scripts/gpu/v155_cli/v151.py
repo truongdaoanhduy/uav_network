@@ -21,6 +21,10 @@ def parse_and_validate_args(ROOT: Path, description: str):
                         help="New empty actor-only checkpoint bank directory for deferred validation")
     parser.add_argument("--keep-model-snapshots", type=int, default=3, help="BenchMARL-like retention; independent best/latest/final files")
     parser.add_argument("--log-interval", type=int, default=100)
+    parser.add_argument("--episode-raw-logging", action=argparse.BooleanOptionalAction, default=False,
+                        help="V190: persist every completed-episode row (HF) and true 32/64/128 aggregate windows (W&B)")
+    parser.add_argument("--episode-window-sizes", default="32,64,128",
+                        help="Unique positive episode window sizes; raw logs allow offline reaggregation")
     parser.add_argument("--horizon", type=int, default=None, help=argparse.SUPPRESS)  # deprecated input, never a separate step length
     parser.add_argument("--strict-braking-terminate", action="store_true")
     parser.add_argument("--updates-per-step", type=int, default=1)
@@ -74,6 +78,12 @@ def parse_and_validate_args(ROOT: Path, description: str):
     if (args.episodes < 1 or args.envs < 1 or args.log_interval < 1
             or (args.episode_steps is not None and args.episode_steps < 1)):
         parser.error("Episodes, episode-steps, envs and log-interval must be positive")
+    if args.episode_raw_logging:
+        from scripts.gpu.v190_episode_observability import windows_from_string
+        try:args.episode_window_sizes_parsed=windows_from_string(args.episode_window_sizes)
+        except ValueError as exc:parser.error(str(exc))
+        if args.resume is not None:
+            parser.error("V190 lossless episode logging requires a fresh run (resume not supported)")
     if args.validation_every_episodes < 0 or args.keep_model_snapshots < 1:
         parser.error("Invalid validation cadence or snapshot retention")
     if args.eval_interval:

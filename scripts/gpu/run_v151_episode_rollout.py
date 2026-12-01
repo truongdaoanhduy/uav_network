@@ -1,11 +1,7 @@
 #!/usr/bin/env python3
-"""V84 verified GPU-vectorized Warp worlds -> MATD3/MASAC rollout with shield-aware replay.
-Extends V82 without breaking V80/V82 contracts:
-- Adds `--replay-action-mode {raw,executed,dual}` and `--shield-penalty-lambda` as experimental learning-tuple variants.
-  Raw replay is a valid shielded-environment formulation; variants require ablations.
-- Accumulates episode/termination/safety counters on-device and syncs only on `--log-interval`
-  or final step (Issue #24), while retaining every-step `require_no_warp_overflow` before
-  `world.auto_reset_gpu()` and fail-closed physical commit.
+"""V190 observability for the V84 Warp MATD3/MASAC training runner.
+Preserves shielded replay, step overflow guard and pre-reset episode counters.
+Only adds opt-in lossless episode and W&B window logging.
 """
 from __future__ import annotations
 import argparse
@@ -31,6 +27,7 @@ def main() -> int:
     start = time.time()
     forensic = None
     reward_journal = None
+    episode_journal = None
     if args.forensic_reward_log:
         from v138_forensic_journal import StepRewardJournal
         reward_journal = StepRewardJournal(args.output.with_suffix(".reward.jsonl"))
@@ -138,6 +135,8 @@ def main() -> int:
         min_update_size = max(args.batch_size, int(args.learning_starts))
         from episode_metrics_v87 import CompletedEpisodeTracker, evaluate_policy_heldout
         ep_tracker = CompletedEpisodeTracker(args.envs, e_max_j=float(params.e_max_j), num_targets=15,include_local_ds=bool(args.deferred_actor_every_vector_steps))
+        from scripts.gpu.v190_episode_observability import start_for_training
+        episode_journal=start_for_training(args,result)
         gpu_totals = torch.zeros(11, dtype=torch.int64, device=args.learner_device)
         last_record = None
         previous_logged_totals = [0] * 11
@@ -249,6 +248,7 @@ def main() -> int:
             result["true_transition_count"] = (i + 1) * args.envs
             result["replay_rows_inserted"] = result.get("replay_rows_inserted", 0) + args.envs + stored["extra_rows"]
             ep_tracker.record_step_world(world, rew, (term + trunc).clamp(max=1.0), t_reason)
+            if episode_journal is not None:episode_journal.capture(ep_tracker,vector_step=i+1,policy_version=result["updates"])
             completed_training_episodes=len(ep_tracker.records["return"])
             goal_reached=(completed_training_episodes >= args.episodes)
             result["training_episodes_completed"]=completed_training_episodes
@@ -488,6 +488,7 @@ def main() -> int:
                 result["counts_complete_for_recorded_world_steps"] = False
                 result["counter_readback_error"] = str(counter_error)
     finally:
+        if episode_journal is not None:episode_journal.close()
         if forensic is not None:forensic.close()
         if reward_journal is not None:reward_journal.close()
         result["elapsed_s"] = round(time.time() - start, 3)

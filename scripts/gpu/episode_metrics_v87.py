@@ -116,6 +116,7 @@ class CompletedEpisodeTracker:
         self.running_return += rew
         self.running_length += 1
         idxs = np.nonzero(dn)[0]
+        self.last_completed_env_ids = [int(v) for v in idxs]
         if idxs.size == 0:
             return 0
         tp = np.asarray(gcs_tp_counts, dtype=np.float64)
@@ -180,6 +181,7 @@ class CompletedEpisodeTracker:
         rew_np = rew_t.detach().cpu().numpy()
         dn_np = done_t.detach().cpu().numpy()
         if not np.any(dn_np > 0.5):
+            self.last_completed_env_ids = []
             self.running_return += rew_np
             self.running_length += 1
             return 0

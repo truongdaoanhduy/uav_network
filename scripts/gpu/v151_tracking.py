@@ -198,6 +198,13 @@ class Mirror:
             base=int(self.state["wandb_offset"][stream])
             rows,end,_=read_new(journal_path(self.result,stream),base)
             if not rows:continue
+            if stream=="episodes":
+                # Lossless raw records are archived to HF; avoid 20k W&B steps.
+                # Validate every row before advancing the W&B offset.
+                for row in rows:metrics(stream,row,self.a.envs)
+                self.state["wandb_offset"][stream]=end
+                atomic_json(self.state_path,self.state)
+                continue
             for row in rows:
                 m=metrics(stream,row,self.a.envs)
                 stride=self.a.optimizer_scalar_stride if stream=="optimizer" else (
