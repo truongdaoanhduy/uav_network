@@ -42,6 +42,7 @@ def parse_and_validate_args(ROOT: Path, description: str):
                         help="V196 opt-in CUDA fused Adam (fresh actor/critics only)")
     parser.add_argument("--batched-critics",action="store_true",
                         help="V196 BMM batched six independent centralized critics + alive masking")
+    parser.add_argument("--amp-bf16",action="store_true",help="V197 opt-in BF16 critic GEMMs on supported CUDA; no FP16 GradScaler")
     parser.add_argument("--amp-fp16",action="store_true",
                         help="V196 AMP FP16 critic BMM GEMM with GradScaler, CUDA only")
     parser.add_argument("--compact-replay", action=argparse.BooleanOptionalAction, default=True)
@@ -155,6 +156,10 @@ def parse_and_validate_args(ROOT: Path, description: str):
         parser.error("V145 requires exactly 500,000 CPU replay transitions")
     if args.v197_single_gpu_compact and args.learner_device!="cuda:0":
         parser.error("V197 one-GPU compact profile must use learner cuda:0")
+    if args.amp_fp16 and args.amp_bf16:
+        parser.error("Select only one of FP16 or BF16 AMP")
+    if args.amp_bf16 and not (fast and args.batched_critics and args.share_actor_parameters):
+        parser.error("V197 BF16 AMP requires fast profile + shared actor + batched critics")
     if args.amp_fp16 and not (fast and args.batched_critics and args.share_actor_parameters):
         parser.error("V196 AMP requires fast profile + shared actor + batched critics")
     if args.batched_critics and not (fast and args.share_actor_parameters):

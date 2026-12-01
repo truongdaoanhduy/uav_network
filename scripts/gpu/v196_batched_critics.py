@@ -42,8 +42,9 @@ def polyak_foreach(src:nn.Module,tgt:nn.Module,tau:float)->None:
 def _critics_forward(obj,nets,inputs):
     # Keep all Bellman losses, terminal/entropy arithmetic in FP32.  Only the
     # expensive affine GEMMs execute under FP16 autocast on CUDA/Turing.
-    if getattr(obj,'_v196_amp_fp16',False):
-        with torch.autocast(device_type='cuda',dtype=torch.float16):
+    if getattr(obj,'_v196_amp_fp16',False) or getattr(obj,'_v197_amp_bf16',False):
+        dtype=torch.bfloat16 if getattr(obj,'_v197_amp_bf16',False) else torch.float16
+        with torch.autocast(device_type='cuda',dtype=dtype):
             return batched_ensemble_forward(nets,inputs).float()
     return batched_ensemble_forward(nets,inputs)
 
@@ -94,10 +95,22 @@ def _joint_counterfactuals(actor,obj,obs,act):
 class SharedActorBatchedCriticMATD3(SharedActorMATD3):
     """Shared actor; six independent Q1/Q2 heads; one BMM ensemble call per pass."""
     def enable_amp_fp16(self):
+        if getattr(self,'_v197_amp_bf16',False):
+            raise RuntimeError('FP16 and BF16 modes are mutually exclusive')
         if self.device.type!='cuda':
             raise RuntimeError('FP16 AMP requires CUDA learner; never emulate on CPU')
         self._v196_grad_scaler=torch.amp.GradScaler('cuda',enabled=True)
         self._v196_amp_fp16=True
+        return True
+
+    def enable_amp_bf16(self):
+        # Opt-in, full FP32 Bellman loss / actor / alpha. BF16 avoids FP16
+        # overflow on Ampere/RTX3060, and does not require GradScaler.
+        if self.device.type!='cuda' or not torch.cuda.is_bf16_supported():
+            raise RuntimeError('BF16 autocast requires supported CUDA GPU')
+        if getattr(self,'_v196_amp_fp16',False):
+            raise RuntimeError('FP16 and BF16 modes are mutually exclusive')
+        self._v197_amp_bf16=True
         return True
 
     def update(self,batch):
@@ -152,10 +165,22 @@ class SharedActorBatchedCriticMATD3(SharedActorMATD3):
 class SharedActorBatchedCriticMASAC(SharedActorMASAC):
     """Six independent soft twin critics; mask dead actor and alpha losses."""
     def enable_amp_fp16(self):
+        if getattr(self,'_v197_amp_bf16',False):
+            raise RuntimeError('FP16 and BF16 modes are mutually exclusive')
         if self.device.type!='cuda':
             raise RuntimeError('FP16 AMP requires CUDA learner; never emulate on CPU')
         self._v196_grad_scaler=torch.amp.GradScaler('cuda',enabled=True)
         self._v196_amp_fp16=True
+        return True
+
+    def enable_amp_bf16(self):
+        # Opt-in, full FP32 Bellman loss / actor / alpha. BF16 avoids FP16
+        # overflow on Ampere/RTX3060, and does not require GradScaler.
+        if self.device.type!='cuda' or not torch.cuda.is_bf16_supported():
+            raise RuntimeError('BF16 autocast requires supported CUDA GPU')
+        if getattr(self,'_v196_amp_fp16',False):
+            raise RuntimeError('FP16 and BF16 modes are mutually exclusive')
+        self._v197_amp_bf16=True
         return True
 
     def update(self,batch):

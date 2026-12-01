@@ -53,4 +53,6 @@ def create_replay(args,capacity:int,obs_dim:int,state_dim:int,learner):
         info['v196_fused_adam_optimizers']=enable_fused_adam(learner)
     if getattr(args,'amp_fp16',False):
         info['v196_amp_fp16_enabled']=learner.enable_amp_fp16()
+    if getattr(args,'amp_bf16',False):
+        info['v197_amp_bf16_enabled']=learner.enable_amp_bf16()
     return replay,info

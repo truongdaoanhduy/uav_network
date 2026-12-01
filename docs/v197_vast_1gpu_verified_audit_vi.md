@@ -42,6 +42,16 @@ V197 Vast **có thể chạy với E1024, B2048, R524288**. Lệnh launcher ch�
 
 AMP FP16 **không bật** ở lệnh trên, có chủ đích. Chỉ thêm `--execute` khi đã cấu hình W&B/HF secrets, dung lượng đĩa và muốn thực sự chạy nguyên lịch Train11k/Val100/checkpoint/Test1000. Chế độ 1GPU là V197 ablation, không phải kết quả V196 2 GPU.
 
+## V197 BF16 opt-in đã thử trên Vast RTX 3060 (bổ sung sau phát hiện FP16 overflow)
+
+- Cờ mới `--v197-amp-bf16` ở launcher (truyền qua `--amp-bf16` đến runner): **chỉ bật khi yêu cầu**, yêu cầu `--v196-batched-critics` + shared actor + GPU hỗ trợ BF16. Mặc định và nhánh V196 gốc không bị đổi.
+- GEMM critic dùng CUDA autocast BF16, Bellman MSE / log probability / alpha giữ FP32; **không dùng GradScaler** vì BF16 có dải số mũ lớn hơn FP16. Bật đồng thời FP16 và BF16 bị từ chối cả ở CLI lẫn learner.
+- Đã chạy runner thực cho **cả MATD3 và MASAC** với E1024/B2048/R524288/U4, scenario V157 nguyên gốc, 132 vector steps = 135.168 transitions, **20 lần learner update mỗi thuật toán**; kiểm tra gradient forensics không gặp lỗi nonfinite.
+- Cả hai JSON cuối vẫn báo **`status: FAIL` vì dừng trước khi hoàn thành 11.000 episodes**, không được coi là full training PASS, không thể kết luận tăng throughput/return hay khắc phục NaN sau hàng nghìn cập nhật.
+- Bằng chứng: `reports/v197_gpu_training_smoke/*_bf16.json`, `*.optimizer.jsonl` và `audits/v197_vast_1gpu/10_*.log`, `11_*.log`, `12_*.log`; test BF16 riêng ở `tests/test_v197_bf16_optin.py`.
+
+Nếu chủ động thử BF16 trên RTX3060, thêm `--v196-batched-critics --v197-amp-bf16` vào lệnh launch V197 1GPU phía trên. Không dùng `--v196-amp-fp16` cùng BF16.
+
 ## Full E1024 training probe (135.168 transitions) — có chứng cứ lỗi
 
 Khi chạy runner trực tiếp theo V157, E1024, R524288, B2048, U4, steps=132 (trước khi đủ H1000):
@@ -69,7 +79,7 @@ Nguồn: `reports/v197_gpu_training_smoke/*.json`, `audits/v197_vast_1gpu/03..05
 - Các kernel Warp CUDA thực, bao gồm test mạng: **32 passed**.
 - GPU mini shared critic/FusedAdam/AMP/MATD3/MASAC: PASS, nhưng chỉ E8.
 - CUDA/CPU zero-sync replay parity/wrap/sparse: **4 passed**.
-- Toàn repo được chạy kiểm định lại sau khi cập nhật deps và manifest; xem `audits/v197_vast_1gpu/07_full_regression_except_manifest.log` (1241 PASS, 8 SKIP, 2 deselected) và lệnh suite đầy đủ (bao gồm 2 test manifest) ở dưới để kiểm tra lại.
+- Toàn repo được chạy kiểm định lại sau khi cập nhật deps và manifest; xem `audits/v197_vast_1gpu/07_full_regression_except_manifest.log` (1241 PASS, 8 SKIP, 2 deselected) và log full suite mới nhất trong `audits/v197_vast_1gpu/13_full_regression_with_bf16.log`: **1.249 PASS, 8 SKIP, 0 FAIL**, 125 subtests PASS; sau đóng gói chạy riêng test manifest trên đúng bản được lưu.
 
 **Chưa đo**: training 11k completed episodes, Val100 *toàn bộ* checkpoint, best Test1000, chính sách nhanh hơn 30–100 lần, return tốt hơn 2–5 lần, Q1/Q2 improvements, Kaggle 2GPU end-to-end. Các tuyên bố này **không có số liệu thực nghiệm** từ lần kiểm toán này.
 

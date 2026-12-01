@@ -41,6 +41,7 @@ def parse_args(argv=None):
                    help="Use fresh PyTorch fused Adam for the experimental CUDA learner")
     p.add_argument("--v196-batched-critics",action="store_true")
     p.add_argument("--v196-amp-fp16",action="store_true")
+    p.add_argument("--v197-amp-bf16",action="store_true",help="Experimental BF16 CUDA critic GEMM (RTX3060+, no GradScaler)")
     p.add_argument("--replay-mmap-root",type=Path,default=None)
     p.add_argument("--kaggle-account",default=None)
     p.add_argument("--kaggle-url",default=None)
@@ -99,7 +100,9 @@ def parse_args(argv=None):
             args.world_device!="cuda:0" or args.learner_device!=("cuda:0" if f.gpu_mode=="single" or (f.gpu_mode=="auto" and selected["gpu_mode"]=="single") else "cuda:1") or
             f.dual_gpu_pooled_eval or args.checkpoint_interval or
             (f.v196_batched_critics and not f.parameter_sharing) or
-            (f.v196_amp_fp16 and not f.v196_batched_critics)):
+            (f.v196_amp_fp16 and not f.v196_batched_critics) or
+            (f.v197_amp_bf16 and not f.v196_batched_critics) or
+            (f.v197_amp_bf16 and f.v196_amp_fp16)):
             p.error("V196 fast profile requires Train10-12k/E1024/B2048/U4/Val100/Test1000, cuda0 world/cuda1 learner, compact GPU replay, no pooled eval")
         args.replay_capacity=524_288 if f.v197_vast_1gpu else 1_024_000
     elif (args.episodes!=20000 or args.eval_episodes!=1000
@@ -107,7 +110,7 @@ def parse_args(argv=None):
         or args.seed>2**31-1-200000 or args.resume_state
         or args.envs!=4096 or args.batch_size!=8192):
         p.error("V180 requires E4096/B8192/Train20k/log100/Val100/Test1000 and fresh run")
-    elif f.replay_backend=="cuda_compact_fp16" or f.v196_fused_adam or f.v196_batched_critics or f.v196_amp_fp16:
+    elif f.replay_backend=="cuda_compact_fp16" or f.v196_fused_adam or f.v196_batched_critics or f.v196_amp_fp16 or f.v197_amp_bf16:
         p.error("V196 CUDA replay and fused Adam require --v196-fast-t4-profile")
     from scripts.gpu.v190_episode_observability import windows_from_string
     try:args.episode_window_sizes=",".join(map(str,windows_from_string(f.episode_window_sizes)))
@@ -120,6 +123,7 @@ def parse_args(argv=None):
     args.v196_fused_adam=bool(f.v196_fused_adam)
     args.v196_batched_critics=bool(f.v196_batched_critics)
     args.v196_amp_fp16=bool(f.v196_amp_fp16)
+    args.v197_amp_bf16=bool(f.v197_amp_bf16)
     args.dual_gpu_pooled_eval=bool(f.dual_gpu_pooled_eval)
     if args.parameter_sharing and (f.resume_post_training or args.checkpoint_interval or args.resume_state or getattr(args,"v147_inactive_agent_mask",False) or getattr(args,"v149_per_agent_alpha",False)):
         p.error("V192 shared actor requires fresh training with actor-only checkpoint bank, not full-state resume")
@@ -172,6 +176,7 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
         if getattr(args,"v196_fused_adam",False):cmd.append("--fused-adam")
         if getattr(args,"v196_batched_critics",False):cmd.append("--batched-critics")
         if getattr(args,"v196_amp_fp16",False):cmd.append("--amp-fp16")
+        if getattr(args,"v197_amp_bf16",False):cmd.append("--amp-bf16")
     _replace_value(cmd,"--validation-every-episodes","0")
     _replace_value(cmd,"--eval-episodes","0")
     cmd.remove("--save-validation-snapshots")
@@ -209,6 +214,7 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
         v196_replay_capacity=args.replay_capacity,
         v196_optimizer_fused=bool(getattr(args,"v196_fused_adam",False)),
         v196_amp_fp16=bool(getattr(args,"v196_amp_fp16",False)),
+        v197_amp_bf16=bool(getattr(args,"v197_amp_bf16",False)),
         v196_critic_variant=("six_independent_bmm_twin_critics_alive_masked"
             if getattr(args,"v196_batched_critics",False) else "six_independent_twin_critics_unchanged"),
         replay_backend=args.replay_backend,
@@ -257,6 +263,8 @@ def disk_preflight(args):
     canonical.preflight(check)
     if getattr(args,"v196_fast_t4_profile",False) and args.execute:
         import torch
+        if getattr(args,'v197_amp_bf16',False) and not torch.cuda.is_bf16_supported():
+            raise RuntimeError('V197 BF16 autocast requires BF16-capable CUDA GPU')
         required_cards=2 if args.learner_device=="cuda:1" else 1
         if not torch.cuda.is_available() or torch.cuda.device_count()<required_cards:
             raise RuntimeError("V196 fast T4x2 requires BOTH CUDA GPU0 and GPU1" if required_cards==2 else "V197 single-GPU mode requires CUDA GPU0")
