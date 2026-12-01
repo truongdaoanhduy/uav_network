@@ -1,0 +1,78 @@
+{
+  "device": "cpu arithmetic (real PyTorch dtypes), Vast topology memory arithmetic",
+  "synthetic_samples": "random FP32 values uniform [-1,1], seed 44; not actual UAV observations",
+  "rows": [
+    {
+      "mode": "fp16",
+      "total": 131072,
+      "changed": 130852,
+      "max_absolute_error": 0.000244140625,
+      "mean_absolute_error": 8.152366353897378e-05,
+      "rmse": 0.0001067245175363496
+    },
+    {
+      "mode": "bf16",
+      "total": 131072,
+      "changed": 131039,
+      "max_absolute_error": 0.001953125,
+      "mean_absolute_error": 0.000650893896818161,
+      "rmse": 0.0008516329689882696
+    },
+    {
+      "mode": "fp32",
+      "total": 131072,
+      "changed": 0,
+      "max_absolute_error": 0.0,
+      "mean_absolute_error": 0.0,
+      "rmse": 0.0
+    }
+  ],
+  "wide_roundtrip": {
+    "input": [
+      0.10000000149011612,
+      9.99999993922529e-09,
+      9.999999747378752e-06,
+      65504.0,
+      70000.0,
+      1000000.0
+    ],
+    "fp16": [
+      0.0999755859375,
+      0.0,
+      1.0013580322265625e-05,
+      65504.0,
+      "Infinity",
+      "Infinity"
+    ],
+    "bf16": [
+      0.10009765625,
+      1.0011717677116394e-08,
+      1.0013580322265625e-05,
+      65536.0,
+      70144.0,
+      999424.0
+    ],
+    "fp32": [
+      0.10000000149011612,
+      9.99999993922529e-09,
+      9.999999747378752e-06,
+      65504.0,
+      70000.0,
+      1000000.0
+    ]
+  },
+  "memory_bytes": {
+    "capacity": 524288,
+    "envs": 1024,
+    "obs_dim": 553,
+    "agents": 6,
+    "final_capacity": 65536,
+    "v197_fp16_replay": 3982209024,
+    "fp32_obs_only_replay": 7903076352,
+    "additional_bytes": 3920867328,
+    "fp16_replay_gib": 3.708721160888672,
+    "fp32_obs_only_replay_gib": 7.360313415527344,
+    "fp32_plus_v197_5p5GiB_reserve": 12.860313415527344
+  },
+  "footnote": "BF16 critic autocast is independent from FP16 replay storage. FP32 autocast-off does not recover original observations from FP16 replay."
+}

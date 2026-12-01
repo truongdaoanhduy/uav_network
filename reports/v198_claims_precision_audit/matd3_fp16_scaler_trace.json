@@ -1,0 +1,127 @@
+{
+  "note": "Each reduction is GradScaler reacting to detected nonfinite gradients; not evidence of optimizer corruption",
+  "steps": [
+    {
+      "update_call": 1,
+      "loss_scale_before": 65536.0,
+      "loss_scale_after": 65536.0,
+      "scale_reduced": false
+    },
+    {
+      "update_call": 2,
+      "loss_scale_before": 65536.0,
+      "loss_scale_after": 65536.0,
+      "scale_reduced": false
+    },
+    {
+      "update_call": 3,
+      "loss_scale_before": 65536.0,
+      "loss_scale_after": 65536.0,
+      "scale_reduced": false
+    },
+    {
+      "update_call": 4,
+      "loss_scale_before": 65536.0,
+      "loss_scale_after": 32768.0,
+      "scale_reduced": true
+    },
+    {
+      "update_call": 5,
+      "loss_scale_before": 32768.0,
+      "loss_scale_after": 32768.0,
+      "scale_reduced": false
+    },
+    {
+      "update_call": 6,
+      "loss_scale_before": 32768.0,
+      "loss_scale_after": 32768.0,
+      "scale_reduced": false
+    },
+    {
+      "update_call": 7,
+      "loss_scale_before": 32768.0,
+      "loss_scale_after": 32768.0,
+      "scale_reduced": false
+    },
+    {
+      "update_call": 8,
+      "loss_scale_before": 32768.0,
+      "loss_scale_after": 32768.0,
+      "scale_reduced": false
+    },
+    {
+      "update_call": 9,
+      "loss_scale_before": 32768.0,
+      "loss_scale_after": 32768.0,
+      "scale_reduced": false
+    },
+    {
+      "update_call": 10,
+      "loss_scale_before": 32768.0,
+      "loss_scale_after": 32768.0,
+      "scale_reduced": false
+    },
+    {
+      "update_call": 11,
+      "loss_scale_before": 32768.0,
+      "loss_scale_after": 32768.0,
+      "scale_reduced": false
+    },
+    {
+      "update_call": 12,
+      "loss_scale_before": 32768.0,
+      "loss_scale_after": 32768.0,
+      "scale_reduced": false
+    },
+    {
+      "update_call": 13,
+      "loss_scale_before": 32768.0,
+      "loss_scale_after": 32768.0,
+      "scale_reduced": false
+    },
+    {
+      "update_call": 14,
+      "loss_scale_before": 32768.0,
+      "loss_scale_after": 32768.0,
+      "scale_reduced": false
+    },
+    {
+      "update_call": 15,
+      "loss_scale_before": 32768.0,
+      "loss_scale_after": 32768.0,
+      "scale_reduced": false
+    },
+    {
+      "update_call": 16,
+      "loss_scale_before": 32768.0,
+      "loss_scale_after": 32768.0,
+      "scale_reduced": false
+    },
+    {
+      "update_call": 17,
+      "loss_scale_before": 32768.0,
+      "loss_scale_after": 32768.0,
+      "scale_reduced": false
+    },
+    {
+      "update_call": 18,
+      "loss_scale_before": 32768.0,
+      "loss_scale_after": 32768.0,
+      "scale_reduced": false
+    },
+    {
+      "update_call": 19,
+      "loss_scale_before": 32768.0,
+      "loss_scale_after": 32768.0,
+      "scale_reduced": false
+    },
+    {
+      "update_call": 20,
+      "loss_scale_before": 32768.0,
+      "loss_scale_after": 32768.0,
+      "scale_reduced": false
+    }
+  ],
+  "total_scaler_updates": 20,
+  "scale_reduction_events": 1
+}
