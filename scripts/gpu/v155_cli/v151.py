@@ -46,6 +46,10 @@ def parse_and_validate_args(ROOT: Path, description: str):
                         help="Opt-in V209: adjust MATD3 actor Adam LR only, critic LR untouched")
     parser.add_argument("--v209-matd3-policy-delay",type=int,choices=(2,4),default=None,
                         help="Opt-in V209: textbook TD3 policy delay (2 or 4); no new loss")
+    parser.add_argument("--v210-proposed-pre-tanh-reg",type=float,choices=(0.0001,0.001),default=0.0,
+                        help="V210 PROPOSED METHOD only: changes MATD3 actor loss, NOT a vanilla baseline")
+    parser.add_argument("--v210-proposed-actor-final-init",action="store_true",
+                        help="V210 PROPOSED METHOD only: final Linear actor init uniform +/-0.003 (not frozen vanilla)")
     parser.add_argument("--fp32-matmul-precision",choices=("highest","high"),default="highest",help="highest=IEEE FP32; high=opt-in TF32")
     parser.add_argument("--batched-critics",action="store_true",
                         help="V196 BMM batched six independent centralized critics + alive masking")
@@ -94,6 +98,12 @@ def parse_and_validate_args(ROOT: Path, description: str):
     parser.add_argument("--allow-experimental-physics", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.v210_proposed_pre_tanh_reg or args.v210_proposed_actor_final_init:
+        if (args.algorithm != "matd3" or not args.independent_bmm or args.share_actor_parameters
+                or not args.fast_t4_profile or not args.v200_flex_baseline
+                or args.resume is not None or args.lr_schedule != "constant"
+                or args.amp_fp16 or args.amp_bf16 or args.fused_adam):
+            parser.error("V210 proposed method ONLY accepts fresh V209 independent MATD3 FP32 BMM with constant LR")
     if args.v209_matd3_actor_lr is not None or args.v209_matd3_policy_delay is not None:
         if (args.algorithm != "matd3" or args.baseline_mode != "canonical_continuous"
                 or args.resume is not None or args.lr_schedule != "constant"

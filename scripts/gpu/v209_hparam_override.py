@@ -15,6 +15,23 @@ def apply_config(cfg,args,hp,result):
 
 
 def apply_learner(learner,args,hp,result):
+    # V210 explicit PROPOSED loss: never modify canonical MATD3 or V208/V209 defaults.
+    if args.v210_proposed_pre_tanh_reg:
+        assert args.algorithm=="matd3" and args.independent_bmm
+        learner.v210_proposed_pre_tanh_reg=float(args.v210_proposed_pre_tanh_reg)
+        result["v210_proposed_pre_tanh_reg_effective"]=learner.v210_proposed_pre_tanh_reg
+        result["v210_modified_algorithm_not_vanilla"]=True
+    if args.v210_proposed_actor_final_init:
+        import torch
+        with torch.no_grad():
+            for actor,target in zip(learner.actors,learner.target_actors):
+                layer=actor[-1];target_layer=target[-1]
+                torch.nn.init.uniform_(layer.weight,-0.003,0.003)
+                torch.nn.init.uniform_(layer.bias,-0.003,0.003)
+                target_layer.weight.copy_(layer.weight)
+                target_layer.bias.copy_(layer.bias)
+        result["v210_proposed_final_linear_init"]="uniform(-0.003,+0.003) both actor and target"
+        result["v210_modified_initialization_not_frozen_v157"]=True
     if args.v209_matd3_actor_lr is not None:
         assert learner is not None and args.algorithm=="matd3"
         for opt in learner.actor_opts:

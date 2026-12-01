@@ -129,9 +129,18 @@ class IndependentBMMMATD3(_BatchedActorMixin,_BF16CriticMixin,CanonicalContinuou
         if self.updates%self.policy_delay==0:
             for c in self.critics_q1:c.requires_grad_(False)
             try:
-                predicted=torch.tanh(_fwd(self.actors,obs.transpose(0,1).contiguous()))
+                raw_logits=_fwd(self.actors,obs.transpose(0,1).contiguous())
+                predicted=torch.tanh(raw_logits)
                 inp=_counterfactuals(state,act,predicted)
                 per_actor=-_critic_fwd(self,self.critics_q1,inp).mean(dim=1)
+                lam=float(getattr(self,'v210_proposed_pre_tanh_reg',0.0))
+                if lam:
+                    # V210 proposed loss: direct raw logit penalty, whose gradient
+                    # is nonzero even after tanh is saturated; NOT canonical TD3.
+                    reg_per_actor=raw_logits.square().mean(dim=(1,2))
+                    per_actor=per_actor+lam*reg_per_actor
+                    out['v210_regularization_term']=float(reg_per_actor.detach().mean())
+                    out['v210_regularization_weight']=lam
                 _step(per_actor.sum(),self.actor_opts)
                 out['actor_loss']=float(per_actor.detach().mean())
             finally:
