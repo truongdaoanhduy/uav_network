@@ -7,7 +7,7 @@ from __future__ import annotations
 
 ALLOWED_ENVS=(256,512,1024,2048)
 ALLOWED_BATCH=(1024,2048,4096)
-ALLOWED_UPDATES=(1,2,4)
+ALLOWED_UPDATES=(1,2,4,8)
 ALLOWED_REPLAY=(262144,524288,655360,1024000)
 ALLOWED_SNAPSHOT_STRIDE=(100,250,500,1000,2000,4000,8000)
 
@@ -19,7 +19,7 @@ def validate_budget(*,envs:int,batch_size:int,updates_per_step:int,
         or updates_per_step not in ALLOWED_UPDATES or episodes not in (11000,20000)
         or replay_capacity not in ALLOWED_REPLAY
         or snapshot_stride not in ALLOWED_SNAPSHOT_STRIDE):
-        raise ValueError('V200 pilot sweep allows E=256/512/1024/2048 B=1024/2048/4096 U=1/2/4 '
+        raise ValueError('V200 pilot sweep allows E=256/512/1024/2048 B=1024/2048/4096 U=1/2/4/8 '
                          'episodes=11000/20000 R=262144/524288/655360/1024000 bank stride=100/250/500/1000/2000/4000/8000')
     if replay_capacity%envs or replay_capacity<2*envs:
         raise ValueError('GPU replay capacity must align with the number of vector environments')
