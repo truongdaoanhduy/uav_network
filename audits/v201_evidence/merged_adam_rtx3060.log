@@ -1,0 +1,28 @@
+{
+  "hardware": "NVIDIA GeForce RTX 3060",
+  "fp32_matmul_precision": "highest",
+  "scope": "optimizer.step() only; fixed synthetic gradients, not CTDE update or E2E",
+  "independent_optimizer_count": 12,
+  "merged_fused_optimizer_count": 2,
+  "delayed_actor_schedule": "every 2 updates",
+  "repeats": 30,
+  "warmup": 5,
+  "results": {
+    "separate12": {
+      "median_ms": 2.96594,
+      "mean_ms": 2.96432,
+      "p90_ms": 3.26023
+    },
+    "merged2_fused": {
+      "median_ms": 3.25938,
+      "mean_ms": 3.25816,
+      "p90_ms": 3.48747
+    }
+  },
+  "ratio_separate_over_fused": 0.9099706079070251,
+  "max_param_absolute_delta": 1.6391277313232422e-07,
+  "max_param_relative_delta": 0.0007093119202181697,
+  "bit_exact": false,
+  "merge_compatible_with_canonical_checkpoint": "NOT_VERIFIED",
+  "not_enabled_in_training": true
+}

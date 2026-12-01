@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "gpu": "NVIDIA GeForce RTX 3060",
+  "envs": 8,
+  "replay_capacity": 256,
+  "saved_vector_step": 3,
+  "initial_update_count": 1,
+  "post_restore_optimizer_updates": 1,
+  "checkpoint_bytes": 16295575,
+  "fullstate_save_load_and_next_update_seconds": 0.429,
+  "what_proven": "V157 Warp, compact FP16 replay, MASAC optimizer+alpha and RNG restored",
+  "what_not_proven": "Kaggle 12h 1M, resume through deferred Actor bank & W&B/HF logs"
+}

@@ -7,7 +7,10 @@ Both shared and independent use one identical per-agent loss definition.
 """
 from __future__ import annotations
 import torch
-from scripts.gpu.v199_independent_bmm import _counterfactuals
+import numpy as np
+from uav_network.algorithms.core.action_types import Action
+from uav_network.algorithms.baselines.canonical_continuous import event_driven_comm_action_torch
+from scripts.gpu.v199_independent_bmm import _counterfactuals,_sample_out
 from scripts.gpu.v196_batched_critics import (
  SharedActorBatchedCriticMATD3,SharedActorBatchedCriticMASAC,
  _as_batch,_critics_forward,_gradient_step,
@@ -15,7 +18,35 @@ from scripts.gpu.v196_batched_critics import (
 )
 
 
-class SharedActorBMMVanillaMATD3(SharedActorBatchedCriticMATD3):
+class _SharedBatchedForwardMixin:
+    """Single shared actor forward over [B*N,D], but keep per-UAV RNG ordering."""
+
+    def _shared_raw(self, obs, *,target=False):
+        assert obs.ndim==3 and obs.shape[1]==self.num_uavs
+        net=self.target_actors[0] if target else self.actors[0]
+        b,n,d=obs.shape
+        return net(obs.contiguous().reshape(b*n,d)).reshape(b,n,-1)
+
+    def act_batch(self, observations,deterministic=False,step=0,*,return_tensors=False):
+        with torch.no_grad():
+            obs=torch.as_tensor(observations,device=self.device,dtype=torch.float32)
+            raw=self._shared_raw(obs)
+            if self.algorithm=='matd3':
+                actions=torch.tanh(raw).contiguous()
+                if not deterministic:
+                    actions=(actions+torch.randn_like(actions)*self.exploration_noise_std).clamp(-1.,1.)
+            else:
+                # Stochastic original samples once per UAV in 0..5 order.
+                actions=torch.stack([_sample_out(raw[:,i].contiguous(),self.act_dim,
+                                                 deterministic=deterministic)[0]
+                                     for i in range(self.num_uavs)],dim=1)
+            actions=(actions*(obs[...,9:10]>0.5).to(obs.dtype)).contiguous()
+            destination=event_driven_comm_action_torch(obs)
+            if return_tensors:return Action(actions,destination)
+            return Action(actions.cpu().numpy(),destination.cpu().numpy().astype(np.int64))
+
+
+class SharedActorBMMVanillaMATD3(_SharedBatchedForwardMixin,SharedActorBatchedCriticMATD3):
     """Parameter-sharing ablation: same actor loss as V192 SharedActorMATD3."""
     def update(self,batch):
         self.updates+=1
@@ -23,8 +54,9 @@ class SharedActorBMMVanillaMATD3(SharedActorBatchedCriticMATD3):
         n=self.num_uavs;b=state.shape[0]
         with torch.no_grad():
             nact=[]
+            raw_next=self._shared_raw(nobs,target=True)
             for i in range(n):
-                mu=torch.tanh(self.target_actors[0](nobs[:,i]))
+                mu=torch.tanh(raw_next[:,i]).contiguous()
                 eps=(torch.randn_like(mu)*self.target_noise_std).clamp(-self.target_noise_clip,self.target_noise_clip)
                 alive=(nobs[:,i,9:10]>0.5).to(mu.dtype)
                 nact.append((mu+eps).clamp(-1.,1.)*alive)
@@ -41,7 +73,7 @@ class SharedActorBMMVanillaMATD3(SharedActorBatchedCriticMATD3):
         if self.updates%self.policy_delay==0:
             for critic in self.critics_q1:critic.requires_grad_(False)
             try:
-                predicted=torch.stack([torch.tanh(self.actors[0](obs[:,i])) for i in range(n)])
+                predicted=torch.tanh(self._shared_raw(obs)).transpose(0,1).contiguous()
                 # V192 does NOT mask the counterfactual action for inactive UAVs.
                 ai=_counterfactuals(state,act,predicted)
                 # NO actor alive weighting: source V192 loss is mean over all agents & rows.
@@ -60,7 +92,7 @@ class SharedActorBMMVanillaMATD3(SharedActorBatchedCriticMATD3):
         return result
 
 
-class SharedActorBMMVanillaMASAC(SharedActorBatchedCriticMASAC):
+class SharedActorBMMVanillaMASAC(_SharedBatchedForwardMixin,SharedActorBatchedCriticMASAC):
     """Parameter-sharing ablation: same actor & alpha loss as V192 SharedActorMASAC."""
     def update(self,batch):
         self.updates+=1
@@ -69,8 +101,9 @@ class SharedActorBMMVanillaMASAC(SharedActorBatchedCriticMASAC):
         alpha=self.log_alpha.exp().detach()
         with torch.no_grad():
             ns=[];nlp=[]
+            raw_next=self._shared_raw(nobs)
             for i in range(n):
-                aa,lp=self._sample_agent(i,nobs[:,i])
+                aa,lp=_sample_out(raw_next[:,i].contiguous(),self.act_dim)
                 alive=(nobs[:,i,9]>0.5).to(aa.dtype)
                 ns.append(aa*alive[:,None]);nlp.append(lp*alive)
             ni=torch.cat([nstate,torch.cat(ns,dim=-1)],dim=-1).unsqueeze(0).expand(n,-1,-1)
@@ -87,8 +120,9 @@ class SharedActorBMMVanillaMASAC(SharedActorBatchedCriticMASAC):
         try:
             logps=[]
             acts=[]
+            raw_actor=self._shared_raw(obs)
             for i in range(n):
-                a,lp=self._sample_agent(i,obs[:,i])
+                a,lp=_sample_out(raw_actor[:,i].contiguous(),self.act_dim)
                 acts.append(a);logps.append(lp)
             # Match V192: all counterfactual actions participate in gradient.
             ai=_counterfactuals(state,act,torch.stack(acts))

@@ -1,0 +1,121 @@
+Warp 1.18.0 initialized:
+   CUDA Toolkit 12.9, Driver 13.2
+   Devices:
+     "cpu"      : "x86_64"
+     "cuda:0"   : "NVIDIA GeForce RTX 3060" (12 GiB, sm_86, mempool enabled)
+   Kernel cache:
+     /root/.cache/warp/1.18.0
+Module zhang_xue.gpu.kernels.reset_v67 c4ed11b load on device 'cuda:0' took 0.98 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_reset_obs 4fa0fca load on device 'cuda:0' took 3.08 ms  (cached)
+Module zhang_xue.gpu.kernels.phy_v67 beada3c load on device 'cuda:0' took 0.51 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v89_hello_peer f0be956 load on device 'cuda:0' took 0.73 ms  (cached)
+Module zhang_xue.gpu.kernels.inject_v67 bbfb8de load on device 'cuda:0' took 1.06 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v93_validation 333ff79 load on device 'cuda:0' took 0.53 ms  (cached)
+Module zhang_xue.gpu.kernels.events_v67 ef00ac5 load on device 'cuda:0' took 1.52 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v80_shield 8bf28c4 load on device 'cuda:0' took 2.23 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_kernels 1468c28 load on device 'cuda:0' took 1.38 ms  (cached)
+{
+  "source": "real frozen V157 Warp encoded obs, no replay insertion, conversion identical to CUDA compact observation storage",
+  "quantizer_map_slice": "[14:514] (five pooled 10x10 map channels)",
+  "source_world_steps": 30,
+  "envs": 64,
+  "obs_dim": 553,
+  "real_map_fp16": {
+    "total": 5760000,
+    "changed": 28899,
+    "zeros_lost": 7714,
+    "ones_created": 1024,
+    "max_abs": 0.00023806095123291016,
+    "mae": 2.205789115805601e-07,
+    "rmse": 6.036672402842669e-06
+  },
+  "real_map_uint16_fixed": {
+    "total": 5760000,
+    "changed": 36234,
+    "zeros_lost": 9407,
+    "ones_created": 588,
+    "max_abs": 7.62939453125e-06,
+    "mae": 2.421897704607545e-08,
+    "rmse": 3.833497146388254e-07
+  },
+  "real_telemetry_0_14_fp16": {
+    "total": 161280,
+    "changed": 112443,
+    "zeros_lost": 0,
+    "ones_created": 0,
+    "max_abs": 0.000244140625,
+    "mae": 3.418756750761531e-05,
+    "rmse": 7.076154724927619e-05
+  },
+  "real_map_unique_levels": 903,
+  "real_map_min_nonzero": 1.0737389839715622e-19,
+  "real_map_clamp_1_fraction": 0.3976263999938965,
+  "real_q_abs_error_fp16": {
+    "total": 1920,
+    "changed": 1918,
+    "zeros_lost": 0,
+    "ones_created": 0,
+    "max_abs": 5.412846803665161e-06,
+    "mae": 1.098115149034129e-06,
+    "rmse": 1.3665450069311191e-06
+  },
+  "real_q_abs_error_fixed_map_uint16": {
+    "total": 1920,
+    "changed": 1777,
+    "zeros_lost": 0,
+    "ones_created": 0,
+    "max_abs": 1.2479722499847412e-07,
+    "mae": 3.164459627669203e-08,
+    "rmse": 4.043991808089231e-08
+  },
+  "critic_is_untrained": true,
+  "boundary_f32": [
+    1.0,
+    0.9999899864196777,
+    0.9998999834060669,
+    0.9998000264167786,
+    0.9995999932289124,
+    0.9994999766349792,
+    0.009999999776482582,
+    9.999999747378752e-05,
+    5.999999848427251e-05,
+    9.999999747378752e-06,
+    9.999999974752427e-07,
+    1.0000000116860974e-07,
+    9.99999993922529e-09,
+    0.0
+  ],
+  "boundary_f16_roundtrip": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    0.99951171875,
+    0.99951171875,
+    0.01000213623046875,
+    0.00010001659393310547,
+    6.002187728881836e-05,
+    1.0013580322265625e-05,
+    1.0132789611816406e-06,
+    1.1920928955078125e-07,
+    0.0,
+    0.0
+  ],
+  "boundary_uint16_fixed": [
+    1.0,
+    0.9999847412109375,
+    0.9998931884765625,
+    0.9998016357421875,
+    0.999603271484375,
+    0.9994964599609375,
+    0.009994659572839737,
+    0.00010681315325200558,
+    6.103608757257462e-05,
+    1.5259021893143654e-05,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "conclusion": "Quantization and untrained Q sensitivity only; no return/coverage/delivery inference"
+}

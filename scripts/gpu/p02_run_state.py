@@ -113,12 +113,22 @@ def isolated_rng():
     finally:restore_rng(old)
 
 def capture_replay(b):
+    from scripts.gpu.v196_cuda_compact_replay import CudaCompactReplay
+    if isinstance(b,CudaCompactReplay):
+        from scripts.gpu.v201_compact_replay_state import capture_compact_ring
+        return capture_compact_ring(b)
     return {"capacity":int(b.capacity),"index":int(b.index),"size":int(b.size),
             "rng":b.rng.get_state().detach().cpu().clone(),
             "fields":{k:v[:b.size].detach().cpu().clone() for k,v in b.data.items()}}
 
 def restore_replay(b,record):
     import torch
+    from scripts.gpu.v196_cuda_compact_replay import CudaCompactReplay
+    if isinstance(b,CudaCompactReplay):
+        from scripts.gpu.v201_compact_replay_state import restore_compact_ring
+        return restore_compact_ring(b,record)
+    if record.get('format')=='V201_CUDA_COMPACT_RING_V1':
+        raise ValueError('Compact replay snapshot requires compact replay backend')
     if int(record['capacity'])!=int(b.capacity):
         raise ValueError("P02 replay capacity differs")
     size,index=int(record['size']),int(record['index'])
