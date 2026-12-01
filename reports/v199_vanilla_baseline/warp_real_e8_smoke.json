@@ -1,0 +1,48 @@
+{
+  "status": "PASS",
+  "gpu": "NVIDIA GeForce RTX 3060",
+  "cuda_count": 1,
+  "torch_version": "2.7.1+cu118",
+  "rows": [
+    {
+      "algorithm": "matd3",
+      "device": "cuda:0",
+      "envs": 8,
+      "batch": 16,
+      "replay_capacity": 256,
+      "steps": 5,
+      "updates": 4,
+      "all_losses_finite": true,
+      "last_metrics": {
+        "critic_loss": 170.240478515625,
+        "actor_loss": -1.408193588256836
+      },
+      "fused_optimizer_count": 0,
+      "peak_torch_allocated_bytes": 298093568,
+      "elapsed_s": 1.478,
+      "scenario": "research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml",
+      "frozen_scenario": true
+    },
+    {
+      "algorithm": "masac",
+      "device": "cuda:0",
+      "envs": 8,
+      "batch": 16,
+      "replay_capacity": 256,
+      "steps": 5,
+      "updates": 4,
+      "all_losses_finite": true,
+      "last_metrics": {
+        "critic_loss": 143.857666015625,
+        "actor_loss": -1.6699880361557007,
+        "alpha_mean": 0.1997600793838501
+      },
+      "fused_optimizer_count": 0,
+      "peak_torch_allocated_bytes": 315589120,
+      "elapsed_s": 0.303,
+      "scenario": "research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml",
+      "frozen_scenario": true
+    }
+  ],
+  "caveat": "Component integration smoke: not full V199 11k-episode training, not Val100/Test1000"
+}

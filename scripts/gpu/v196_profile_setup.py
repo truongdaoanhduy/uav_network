@@ -57,3 +57,12 @@ def create_replay(args,capacity:int,obs_dim:int,state_dim:int,learner):
     if getattr(args,'amp_bf16',False):
         info['v197_amp_bf16_enabled']=learner.enable_amp_bf16()
     return replay,info
+
+
+def select_canonical_independent(args):
+    from uav_network.algorithms.baselines.canonical_continuous import (
+        CanonicalContinuousMATD3, CanonicalContinuousMASAC)
+    if getattr(args,'independent_bmm',False):
+        from scripts.gpu.v199_independent_bmm import IndependentBMMMATD3, IndependentBMMMASAC
+        return IndependentBMMMATD3 if args.algorithm=='matd3' else IndependentBMMMASAC
+    return CanonicalContinuousMATD3 if args.algorithm=='matd3' else CanonicalContinuousMASAC

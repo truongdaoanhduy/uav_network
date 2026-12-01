@@ -40,6 +40,8 @@ def parse_and_validate_args(ROOT: Path, description: str):
                         help="V196 opt-in E1024/B2048/R1024000 GPU1 FP16 successor replay")
     parser.add_argument("--fused-adam",action="store_true",
                         help="V196 opt-in CUDA fused Adam (fresh actor/critics only)")
+    parser.add_argument("--independent-bmm",action="store_true",help="V199 independent actors/critics, vectorized GEMM only")
+    parser.add_argument("--fp32-matmul-precision",choices=("highest","high"),default="highest",help="highest=IEEE FP32; high=opt-in TF32")
     parser.add_argument("--batched-critics",action="store_true",
                         help="V196 BMM batched six independent centralized critics + alive masking")
     parser.add_argument("--amp-bf16",action="store_true",help="V197 opt-in BF16 critic GEMMs on supported CUDA; no FP16 GradScaler")
@@ -156,13 +158,19 @@ def parse_and_validate_args(ROOT: Path, description: str):
         parser.error("V145 requires exactly 500,000 CPU replay transitions")
     if args.v197_single_gpu_compact and args.learner_device!="cuda:0":
         parser.error("V197 one-GPU compact profile must use learner cuda:0")
+    if args.independent_bmm and (not fast or not args.batched_critics or args.share_actor_parameters
+                                  or args.baseline_mode!='canonical_continuous'
+                                  or args.v147_inactive_agent_mask or args.v149_per_agent_alpha):
+        parser.error('Independent BMM requires fast canonical baseline + batched critics + six separate actors')
+    if args.independent_bmm and args.amp_fp16:
+        parser.error('Independent BMM supports FP32, TF32 and BF16, but not FP16 GradScaler')
     if args.amp_fp16 and args.amp_bf16:
         parser.error("Select only one of FP16 or BF16 AMP")
-    if args.amp_bf16 and not (fast and args.batched_critics and args.share_actor_parameters):
+    if args.amp_bf16 and not (fast and args.batched_critics and (args.share_actor_parameters or args.independent_bmm)):
         parser.error("V197 BF16 AMP requires fast profile + shared actor + batched critics")
     if args.amp_fp16 and not (fast and args.batched_critics and args.share_actor_parameters):
         parser.error("V196 AMP requires fast profile + shared actor + batched critics")
-    if args.batched_critics and not (fast and args.share_actor_parameters):
+    if args.batched_critics and not (fast and (args.share_actor_parameters or args.independent_bmm)):
         parser.error("Batched critics require V196 fast profile and shared actor")
     if not fast and (args.replay_backend=="cuda_compact_fp16" or args.fused_adam):
         parser.error("V196 GPU compact replay and fused Adam require --fast-t4-profile")
@@ -230,6 +238,8 @@ def build_initial_result(args):
         "replay_capacity_requested": int(args.replay_capacity),
         "replay_action_mode": args.replay_action_mode,
         "baseline_mode": args.baseline_mode,
+        "v199_independent_bmm": bool(getattr(args,"independent_bmm",False)),
+        "fp32_matmul_precision": str(getattr(args,"fp32_matmul_precision","highest")),
         "v147_inactive_agent_mask": bool(args.v147_inactive_agent_mask),
         "v149_per_agent_alpha": bool(args.v149_per_agent_alpha),
         "comm_policy": ("event_driven_zero_oracle" if args.baseline_mode == "canonical_continuous" else "learned_compact_3"),

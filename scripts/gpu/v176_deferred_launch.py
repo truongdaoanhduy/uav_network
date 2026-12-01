@@ -15,7 +15,6 @@ import subprocess
 import sys
 import time
 import uuid
-
 # Allow documented `python scripts/gpu/v176_deferred_launch.py` from repo root
 # without relying on an externally exported PYTHONPATH.
 ROOT=Path(__file__).resolve().parents[2]
@@ -26,7 +25,6 @@ from scripts.gpu.v174_resource_sampler import ResourceSampler
 
 TRACKER=ROOT/"scripts/gpu/v176_tracking.py"
 EVALUATOR=ROOT/"scripts/gpu/v176_deferred_eval.py"
-
 
 def parse_args(argv=None):
     p=argparse.ArgumentParser(add_help=False)
@@ -40,6 +38,8 @@ def parse_args(argv=None):
     p.add_argument("--v196-fused-adam",action="store_true",
                    help="Use fresh PyTorch fused Adam for the experimental CUDA learner")
     p.add_argument("--v196-batched-critics",action="store_true")
+    p.add_argument("--v199-independent-bmm",action="store_true",help="Opt-in original independent actors with BMM, never parameter sharing")
+    p.add_argument("--fp32-matmul-precision",choices=("highest","high"),default="highest",help="highest=IEEE reference, high=opt-in TF32 numerical ablation")
     p.add_argument("--v196-amp-fp16",action="store_true")
     p.add_argument("--v197-amp-bf16",action="store_true",help="Experimental BF16 CUDA critic GEMM (RTX3060+, no GradScaler)")
     p.add_argument("--replay-mmap-root",type=Path,default=None)
@@ -88,6 +88,8 @@ def parse_args(argv=None):
             remain=["--learner-device",selected["learner_device"],*remain]
     args=canonical.parse_args(remain)
     fast=bool(f.v196_fast_t4_profile)
+    if f.v199_independent_bmm and (not fast or not f.v196_batched_critics or f.parameter_sharing or f.v196_amp_fp16):
+        p.error("V199 independent BMM requires fast profile + batched critics, no shared actor or FP16")
     if f.v197_vast_1gpu and (not fast or f.gpu_mode=="dual" or args.learner_device!="cuda:0"):
         p.error("V197 Vast 1GPU requires --v196-fast-t4-profile and --gpu-mode single/auto resolving to cuda:0")
     if f.gpu_mode != "dual" and not fast:
@@ -99,7 +101,7 @@ def parse_args(argv=None):
             or f.replay_backend!="cuda_compact_fp16" or
             args.world_device!="cuda:0" or args.learner_device!=("cuda:0" if f.gpu_mode=="single" or (f.gpu_mode=="auto" and selected["gpu_mode"]=="single") else "cuda:1") or
             f.dual_gpu_pooled_eval or args.checkpoint_interval or
-            (f.v196_batched_critics and not f.parameter_sharing) or
+            (f.v196_batched_critics and not (f.parameter_sharing or f.v199_independent_bmm)) or
             (f.v196_amp_fp16 and not f.v196_batched_critics) or
             (f.v197_amp_bf16 and not f.v196_batched_critics) or
             (f.v197_amp_bf16 and f.v196_amp_fp16)):
@@ -122,6 +124,8 @@ def parse_args(argv=None):
     args.v197_vast_1gpu=bool(f.v197_vast_1gpu)
     args.v196_fused_adam=bool(f.v196_fused_adam)
     args.v196_batched_critics=bool(f.v196_batched_critics)
+    args.v199_independent_bmm=bool(f.v199_independent_bmm)
+    args.fp32_matmul_precision=f.fp32_matmul_precision
     args.v196_amp_fp16=bool(f.v196_amp_fp16)
     args.v197_amp_bf16=bool(f.v197_amp_bf16)
     args.dual_gpu_pooled_eval=bool(f.dual_gpu_pooled_eval)
@@ -152,11 +156,9 @@ def parse_args(argv=None):
         p.error("--resume-post-training requires --execute and one algorithm")
     return args
 
-
 def _replace_value(cmd:list[str],name:str,value:str)->None:
     i=cmd.index(name)
     cmd[i+1]=value
-
 
 def plan(args,algorithm:str,folder:Path,runid:str)->dict:
     info=canonical.dry_plan(args,algorithm,folder,runid)
@@ -175,6 +177,10 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
         if getattr(args,"v197_vast_1gpu",False):cmd.append("--v197-single-gpu-compact")
         if getattr(args,"v196_fused_adam",False):cmd.append("--fused-adam")
         if getattr(args,"v196_batched_critics",False):cmd.append("--batched-critics")
+        if getattr(args,"v199_independent_bmm",False):
+            cmd.append("--independent-bmm")
+            _replace_value(cmd,"--lr-schedule","constant")
+        cmd.extend(["--fp32-matmul-precision",args.fp32_matmul_precision])
         if getattr(args,"v196_amp_fp16",False):cmd.append("--amp-fp16")
         if getattr(args,"v197_amp_bf16",False):cmd.append("--amp-bf16")
     _replace_value(cmd,"--validation-every-episodes","0")
@@ -214,9 +220,12 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
         v196_replay_capacity=args.replay_capacity,
         v196_optimizer_fused=bool(getattr(args,"v196_fused_adam",False)),
         v196_amp_fp16=bool(getattr(args,"v196_amp_fp16",False)),
+        v199_independent_bmm=bool(getattr(args,"v199_independent_bmm",False)),
+        fp32_matmul_precision=getattr(args,"fp32_matmul_precision","highest"),
         v197_amp_bf16=bool(getattr(args,"v197_amp_bf16",False)),
-        v196_critic_variant=("six_independent_bmm_twin_critics_alive_masked"
-            if getattr(args,"v196_batched_critics",False) else "six_independent_twin_critics_unchanged"),
+        v196_critic_variant=("v199_original_independent_actors_6_bmm_twin_critics" if getattr(args,"v199_independent_bmm",False)
+            else "v196_shared_actor_6_bmm_twin_critics" if getattr(args,"v196_batched_critics",False)
+            else "six_independent_twin_critics_unchanged"),
         replay_backend=args.replay_backend,
         replay_mmap_dir=str(args.replay_mmap_root/folder.name) if args.replay_backend=="disk_mmap" else None,
         training_command=cmd,tracking_command=track,
@@ -255,7 +264,6 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
         output_dir=str(folder),
     )
     return info
-
 
 def disk_preflight(args):
     check=argparse.Namespace(**vars(args))
@@ -302,7 +310,6 @@ def disk_preflight(args):
             mmap_preflight(capacity=500000,obs_dim=553,
                 root=args.replay_mmap_root,other_reserved_bytes=6*1024**3)
 
-
 def wait_for_tracking_ready(process, sink_status:Path, *, timeout_seconds:float,
                             require_online:bool=False)->dict:
     """Do not spend GPU cycles until the W&B/HF tracker has connected.
@@ -328,7 +335,6 @@ def wait_for_tracking_ready(process, sink_status:Path, *, timeout_seconds:float,
         time.sleep(min(0.2,max(0.001,deadline-time.monotonic())))
     raise RuntimeError(f"Tracking not ready after {timeout_seconds:g}s")
 
-
 def cleanup_disk_replay(root:Path,run_folder:Path)->bool:
     """Remove only this completed run's non-resumable scratch replay directory."""
     root=Path(root).resolve()
@@ -341,7 +347,6 @@ def cleanup_disk_replay(root:Path,run_folder:Path)->bool:
         raise ValueError("Replay scratch is not a directory")
     shutil.rmtree(target)
     return True
-
 
 def _run_one(args,algorithm:str)->int:
     runid="v176"+uuid.uuid4().hex[:12]
@@ -479,7 +484,6 @@ def _run_one(args,algorithm:str)->int:
             print(json.dumps(status,indent=2,allow_nan=False),flush=True)
     return 0 if (status["fullflow_complete"] and status["tracking_exit_code"]==0) else 1
 
-
 def main(argv=None):
     args=parse_args(argv)
     if args.resume_post_training:
@@ -491,7 +495,6 @@ def main(argv=None):
         rc=_run_one(args,alg)
         if rc:return rc
     return 0
-
 
 if __name__=="__main__":
     raise SystemExit(main())

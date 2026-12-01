@@ -36,6 +36,7 @@ def main() -> int:
             result["status"] = "BLOCKED_EXPERIMENTAL_PHYSICS_REQUIRES_ACK"
             raise RuntimeError("add --allow-experimental-physics after reviewing V83 scope")
         import torch
+        torch.set_float32_matmul_precision(args.fp32_matmul_precision)
         import warp as wp; wp.init()
         from zhang_xue.gpu.mission_v80 import GPUWorldV80Params, WarpParallelMissionV80
         from uav_network.algorithms.configuration.loader import load_learner_config
@@ -107,7 +108,7 @@ def main() -> int:
                     CanonicalContinuousMASAC as MaskedMASAC, CanonicalContinuousMATD3 as MaskedMATD3)
                 learner_cls = MaskedMATD3 if args.algorithm == "matd3" else MaskedMASAC
             else:
-                learner_cls = CanonicalContinuousMATD3 if args.algorithm == "matd3" else CanonicalContinuousMASAC
+                learner_cls = profile.select_canonical_independent(args)
         else:
             learner_cls = MATD3 if args.algorithm == "matd3" else MASAC
         if args.resume is None:

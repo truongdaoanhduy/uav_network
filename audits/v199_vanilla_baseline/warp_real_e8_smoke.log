@@ -1,0 +1,64 @@
+Warp 1.18.0 initialized:
+   CUDA Toolkit 12.9, Driver 13.2
+   Devices:
+     "cpu"      : "x86_64"
+     "cuda:0"   : "NVIDIA GeForce RTX 3060" (12 GiB, sm_86, mempool enabled)
+   Kernel cache:
+     /root/.cache/warp/1.18.0
+Module zhang_xue.gpu.kernels.reset_v67 c4ed11b load on device 'cuda:0' took 0.98 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_reset_obs 4fa0fca load on device 'cuda:0' took 3.07 ms  (cached)
+Module zhang_xue.gpu.kernels.phy_v67 beada3c load on device 'cuda:0' took 0.52 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v89_hello_peer f0be956 load on device 'cuda:0' took 0.72 ms  (cached)
+Module zhang_xue.gpu.kernels.inject_v67 bbfb8de load on device 'cuda:0' took 1.07 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v93_validation 333ff79 load on device 'cuda:0' took 0.52 ms  (cached)
+Module zhang_xue.gpu.kernels.events_v67 ef00ac5 load on device 'cuda:0' took 1.38 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v80_shield 8bf28c4 load on device 'cuda:0' took 1.88 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_kernels 1468c28 load on device 'cuda:0' took 1.35 ms  (cached)
+{
+  "status": "PASS",
+  "gpu": "NVIDIA GeForce RTX 3060",
+  "cuda_count": 1,
+  "torch_version": "2.7.1+cu118",
+  "rows": [
+    {
+      "algorithm": "matd3",
+      "device": "cuda:0",
+      "envs": 8,
+      "batch": 16,
+      "replay_capacity": 256,
+      "steps": 5,
+      "updates": 4,
+      "all_losses_finite": true,
+      "last_metrics": {
+        "critic_loss": 170.240478515625,
+        "actor_loss": -1.408193588256836
+      },
+      "fused_optimizer_count": 0,
+      "peak_torch_allocated_bytes": 298093568,
+      "elapsed_s": 1.478,
+      "scenario": "research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml",
+      "frozen_scenario": true
+    },
+    {
+      "algorithm": "masac",
+      "device": "cuda:0",
+      "envs": 8,
+      "batch": 16,
+      "replay_capacity": 256,
+      "steps": 5,
+      "updates": 4,
+      "all_losses_finite": true,
+      "last_metrics": {
+        "critic_loss": 143.857666015625,
+        "actor_loss": -1.6699880361557007,
+        "alpha_mean": 0.1997600793838501
+      },
+      "fused_optimizer_count": 0,
+      "peak_torch_allocated_bytes": 315589120,
+      "elapsed_s": 0.303,
+      "scenario": "research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml",
+      "frozen_scenario": true
+    }
+  ],
+  "caveat": "Component integration smoke: not full V199 11k-episode training, not Val100/Test1000"
+}

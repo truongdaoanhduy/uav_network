@@ -1,0 +1,9 @@
+ROW matd3 original_fp32 34.816
+ROW matd3 bmm_fp32 31.708
+ROW matd3 bmm_tf32 27.747
+ROW matd3 bmm_bf16 24.725
+ROW masac original_fp32 55.226
+ROW masac bmm_fp32 46.644
+ROW masac bmm_tf32 41.704
+ROW masac bmm_bf16 38.288
+SAVED reports/v199_vanilla_baseline/independent_actor_precision_rtx3060.json
