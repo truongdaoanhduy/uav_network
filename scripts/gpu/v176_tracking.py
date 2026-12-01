@@ -95,7 +95,8 @@ class ParameterMirror(resources.ResourceMirror):
     def publish_table_metadata(self,force=False):
         if self.wandb is None:return
         seconds=max(0,time.monotonic()-self._table_started_at)
-        count=tablemeta.completed_episodes(self.wandb.summary,self.a.train_episodes)
+        count=tablemeta.completed_episodes(self.wandb.summary,self.a.train_episodes,
+                                           envs=getattr(self.a,"envs",1))
         bucket=int(seconds//30)
         if force or count!=self._table_last_episodes:
             self.wandb.summary['Episodes']=f'{count} / {self.a.train_episodes}'

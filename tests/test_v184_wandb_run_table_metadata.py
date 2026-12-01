@@ -97,3 +97,45 @@ def test_tracker_connect_writes_correct_config_and_summary(monkeypatch):
     assert mock.summary['kaggle_url']==URL
     assert mock.summary['Episodes']=='0 / 20000'
     assert isinstance(mock.summary['Runtime'],str)
+
+
+@pytest.mark.parametrize('value', (20000,20001,20030,20418,24095))
+def test_v195_train20k_4096_world_overshoot_valid(value):
+    """The exact failure seen on Kaggle v376600008 was 20,030 > 20,000."""
+    assert metadata.completed_episodes({'train/training_episodes_completed':value},
+                                       20000,envs=4096)==value
+
+
+@pytest.mark.parametrize('value', (24096,-1,1.5,float('nan'),float('inf'),True,'20030'))
+def test_v195_invalid_episode_counts_still_rejected(value):
+    with pytest.raises(ValueError,match='Invalid training episode count'):
+        metadata.completed_episodes({'train/training_episodes_completed':value},
+                                    20000,envs=4096)
+
+
+def test_v195_wandb_table_metadata_real_20030_does_not_crash(monkeypatch):
+    """Regression: V176 tracking must never die after normal 4096-env overshoot."""
+    from scripts.gpu.v176_tracking import ParameterMirror
+    from types import SimpleNamespace
+    import time
+    m=object.__new__(ParameterMirror)
+    m.wandb=SimpleNamespace(summary={'train/training_episodes_completed':20030})
+    m.a=SimpleNamespace(train_episodes=20000,envs=4096)
+    m._table_started_at=time.monotonic()-5
+    m._table_last_bucket=None
+    m._table_last_episodes=None
+    m.publish_table_metadata(force=True)
+    assert m.wandb.summary['episodes_completed']==20030
+    assert m.wandb.summary['Episodes']=='20030 / 20000'
+    assert m.wandb.summary['Runtime']
+
+
+def test_v195_non_vector_legacy_default_fails_over_target():
+    with pytest.raises(ValueError,match='Invalid training episode count'):
+        metadata.completed_episodes({'train/training_episodes_completed':20030},20000)
+
+
+def test_v195_reject_unreasonable_world_count_and_target():
+    for kwargs in ({'envs':0},{'envs':-1},{'envs':1.5}):
+        with pytest.raises(ValueError,match='Invalid training target/environment count'):
+            metadata.completed_episodes({},20000,**kwargs)
