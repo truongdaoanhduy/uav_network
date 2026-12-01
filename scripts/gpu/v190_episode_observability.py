@@ -98,6 +98,9 @@ class EpisodeWindowJournal:
         if self.closed:raise RuntimeError('EpisodeWindowJournal is closed')
         indices=list(getattr(tracker,'last_completed_env_ids',[]))
         if not indices:return 0
+        reasons=getattr(tracker,'last_completed_termination_masks',None)
+        if reasons is not None and len(reasons)!=len(indices):
+            raise RuntimeError('Termination reasons / completed envs length mismatch')
         records=tracker.records
         start=self.next_index-1
         end=len(records['return'])
@@ -116,6 +119,11 @@ class EpisodeWindowJournal:
                  'true_transition_count':int(vector_step)*self.envs,
                  'policy_version':int(policy_version)}
             row.update({key:_finite(records[key][idx]) for key in keys})
+            if reasons is not None:
+                row['termination_reason_mask']=int(reasons[offset])
+                row['episode_start_vector_step']=int(vector_step)-int(row['length'])+1
+                if row['episode_start_vector_step']<1:
+                    raise ValueError('Episode start step inferred before training began')
             self.raw.write(json.dumps(row,allow_nan=False,separators=(',',':'))+'\n')
             for window,pending in self.pending.items():
                 pending.append(row)

@@ -117,6 +117,8 @@ class CompletedEpisodeTracker:
         self.running_length += 1
         idxs = np.nonzero(dn)[0]
         self.last_completed_env_ids = [int(v) for v in idxs]
+        # Observational termination masks, preserved before any world auto-reset.
+        self.last_completed_termination_masks = [int(tr[v]) for v in idxs]
         if idxs.size == 0:
             return 0
         tp = np.asarray(gcs_tp_counts, dtype=np.float64)
@@ -182,6 +184,7 @@ class CompletedEpisodeTracker:
         dn_np = done_t.detach().cpu().numpy()
         if not np.any(dn_np > 0.5):
             self.last_completed_env_ids = []
+            self.last_completed_termination_masks = []
             self.running_return += rew_np
             self.running_length += 1
             return 0

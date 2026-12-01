@@ -28,6 +28,7 @@ This index separates *active operating instructions* from historical reports. Fi
 | Goal | Location |
 |:--|:--|
 | Read the complete architecture | [Repository README](../README.md) |
+| V191 raw-first all training/EVAL plot sources | [V191 raw-first guide](v191_raw_first_train_eval_telemetry_vi.md), [Kaggle V191 notebook](../notebooks/UAV_V191_E4096_B8192_R500K_T4X2_RAW_FIRST_ALL_METRICS.ipynb.json) |
 | V190 lossless TRAINING windows + audited Val100 | [V190 documentation](v190_lossless_episode_logging_eval_audit_vi.md), [Kaggle template](../notebooks/UAV_V190_E4096_B8192_R500K_T4X2_LOSSLESS_EPISODES.ipynb.json) |
 | Dry-run or launch on Vast | [V179 launcher](../scripts/gpu/v176_deferred_launch.py) |
 | Export a Kaggle notebook | [Notebook exporter](../scripts/maintenance/export_v179_kaggle_notebook.py) |

@@ -107,7 +107,9 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
     info=canonical.dry_plan(args,algorithm,folder,runid)
     cmd=info["training_command"]
     if getattr(args,"episode_observability",False):
-        cmd.extend(["--episode-raw-logging","--episode-window-sizes",args.episode_window_sizes])
+        # Explicit raw-first contract, independent of future CLI defaults.
+        cmd.extend(["--episode-raw-logging","--episode-window-sizes",args.episode_window_sizes,
+                    "--forensic-optimizer-log","--forensic-reward-log"])
     if args.replay_backend=="disk_mmap":
         location=args.replay_mmap_root/folder.name
         cmd.extend(["--replay-backend","disk_mmap","--replay-mmap-dir",str(location)])
@@ -146,6 +148,10 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
         actor_snapshot_keep_all=True,
         actor_snapshot_kind="actor_only_not_resume",
         training_log_interval_vector_steps=100,
+        raw_first_observability=bool(getattr(args,"episode_observability",False)),
+        raw_first_streams=["episodes","reward","optimizer","progress","validation","test"],
+        raw_first_rebuild_script="scripts/gpu/v191_rebuild_all_plots.py",
+        raw_first_policy="HF original JSONL ZIPs are primary; W&B and window views are derived",
         post_training=dict(validation_episodes_per_checkpoint=100,
             validation_seed=args.seed+100000,comparison_paired=True,
             model_selection="highest_canonical_validation_rank_only",

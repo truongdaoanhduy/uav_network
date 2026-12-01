@@ -44,7 +44,7 @@ class StepRewardJournal:
         self.count=0
     def capture(self,vector_step,envs,reward):
         import torch
-        if int(vector_step)<=self.count:raise ValueError("non-monotonic step reward")
+        if int(vector_step)!=self.count+1:raise ValueError("non-monotonic or missing/duplicate vector step reward")
         r=reward.detach().float().reshape(-1)
         if r.numel()!=int(envs):raise ValueError("invalid number of reward rows")
         vec=torch.stack((r.sum(),r.square().sum(),r.min(),r.max(),(r<0).sum()))
