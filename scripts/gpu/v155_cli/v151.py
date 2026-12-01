@@ -42,6 +42,10 @@ def parse_and_validate_args(ROOT: Path, description: str):
                         help="V196 opt-in CUDA fused Adam (fresh actor/critics only)")
     parser.add_argument("--independent-bmm",action="store_true",help="V199 independent actors/critics, vectorized GEMM only")
     parser.add_argument("--v200-flex-baseline",action="store_true",help="Opt-in 11k/20k safe experimental GPU budget sweep")
+    parser.add_argument("--v209-matd3-actor-lr",type=float,choices=(0.0003,0.0001,0.00005),default=None,
+                        help="Opt-in V209: adjust MATD3 actor Adam LR only, critic LR untouched")
+    parser.add_argument("--v209-matd3-policy-delay",type=int,choices=(2,4),default=None,
+                        help="Opt-in V209: textbook TD3 policy delay (2 or 4); no new loss")
     parser.add_argument("--fp32-matmul-precision",choices=("highest","high"),default="highest",help="highest=IEEE FP32; high=opt-in TF32")
     parser.add_argument("--batched-critics",action="store_true",
                         help="V196 BMM batched six independent centralized critics + alive masking")
@@ -90,6 +94,12 @@ def parse_and_validate_args(ROOT: Path, description: str):
     parser.add_argument("--allow-experimental-physics", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.v209_matd3_actor_lr is not None or args.v209_matd3_policy_delay is not None:
+        if (args.algorithm != "matd3" or args.baseline_mode != "canonical_continuous"
+                or args.resume is not None or args.lr_schedule != "constant"
+                or not args.fast_t4_profile or not args.v200_flex_baseline
+                or args.fused_adam or args.amp_fp16 or args.amp_bf16):
+            parser.error("V209 MATD3 hparams require a fresh canonical FP32 constant-LR fast baseline run")
     if (args.episodes < 1 or args.envs < 1 or args.log_interval < 1
             or (args.episode_steps is not None and args.episode_steps < 1)):
         parser.error("Episodes, episode-steps, envs and log-interval must be positive")

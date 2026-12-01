@@ -12,7 +12,7 @@ import traceback
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "research/zhang_xue/src")]
 from scripts.gpu.v168_overflow_guard import require_no_warp_overflow
-from scripts.gpu import v176_actor_bank as deferred
+from scripts.gpu import v176_actor_bank as deferred, v209_hparam_override as hp_overrides
 def _store_transitions(*args, **kwargs):
     from replay_v84 import store_transitions
     return store_transitions(*args,**kwargs)
@@ -56,7 +56,7 @@ def main() -> int:
                 torch.cuda.reset_peak_memory_stats(idx)
         cfg = load_learner_config(args.learner_config)
         from rollout_v82_contracts import configure_learner, provenance, mission_snapshot
-        hp = configure_learner(cfg, args)
+        hp = hp_overrides.apply_config(cfg,args,configure_learner(cfg,args),result)
         result.update(provenance(ROOT, cfg, args.scenario, args.learner_config, args.seed))
         result["learner_hyperparameters"] = asdict(hp)
         # Seed all three host-side PRNG families; CUDA RNG is seeded by PyTorch.  This is necessary for full-state parity across independently launched processes.
@@ -118,6 +118,7 @@ def main() -> int:
         else:
             # apply_full_state() constructs and restores the sole learner below.  Avoid allocating an unused optimizer/actor/critic on CUDA first.
             learner = None
+        hp_overrides.apply_learner(learner,args,hp,result)
         if expected_obs_dim != obs_dim:raise RuntimeError("Wrong observed dimension")
         replay,profile_info=profile.create_replay(args,hp.replay_capacity,obs_dim,state_dim,learner)
         result.update(profile_info)
