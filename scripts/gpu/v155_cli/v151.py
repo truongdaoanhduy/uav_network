@@ -46,6 +46,8 @@ def parse_and_validate_args(ROOT: Path, description: str):
                         help="Opt-in V209: adjust MATD3 actor Adam LR only, critic LR untouched")
     parser.add_argument("--v209-matd3-policy-delay",type=int,choices=(2,4),default=None,
                         help="Opt-in V209: textbook TD3 policy delay (2 or 4); no new loss")
+    parser.add_argument("--v211-observation-transform",choices=("raw","map_affine","reference_center"),default="raw",
+                        help="V211 experimental fixed invertible observation wrapper, both MATD3/MASAC and eval")
     parser.add_argument("--fp32-matmul-precision",choices=("highest","high"),default="highest",help="highest=IEEE FP32; high=opt-in TF32")
     parser.add_argument("--batched-critics",action="store_true",
                         help="V196 BMM batched six independent centralized critics + alive masking")
@@ -94,6 +96,11 @@ def parse_and_validate_args(ROOT: Path, description: str):
     parser.add_argument("--allow-experimental-physics", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.v211_observation_transform!='raw':
+        if (args.algorithm not in ('matd3','masac') or args.baseline_mode!='canonical_continuous'
+                or args.resume is not None or not args.v200_flex_baseline
+                or args.amp_fp16 or args.amp_bf16 or args.lr_schedule!='constant'):
+            parser.error('V211 wrapper requires fresh canonical FP32 fixed-LR experimental baseline')
     if args.v209_matd3_actor_lr is not None or args.v209_matd3_policy_delay is not None:
         if (args.algorithm != "matd3" or args.baseline_mode != "canonical_continuous"
                 or args.resume is not None or args.lr_schedule != "constant"

@@ -17,7 +17,7 @@ def main():
  p.add_argument('--checkpoint',required=True,type=Path)
  p.add_argument('--output',required=True,type=Path)
  p.add_argument('--seed',type=int,default=144044)
- p.add_argument('--algorithm',choices=('matd3',),default='matd3')
+ p.add_argument('--algorithm',choices=('matd3','masac'),default='matd3')
  args=p.parse_args()
  if args.output.exists():raise FileExistsError('Refuse override '+str(args.output))
  if args.seed!=144044:raise ValueError('Paired V209 uses exact seed 144044')

@@ -12,7 +12,7 @@ import traceback
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "research/zhang_xue/src")]
 from scripts.gpu.v168_overflow_guard import require_no_warp_overflow
-from scripts.gpu import v176_actor_bank as deferred, v209_hparam_override as hp_overrides
+from scripts.gpu import v176_actor_bank as deferred, v209_hparam_override as hp_overrides, v211_observation_preprocess as obs_pre
 def _store_transitions(*args, **kwargs):
     from replay_v84 import store_transitions
     return store_transitions(*args,**kwargs)
@@ -129,7 +129,7 @@ def main() -> int:
         def encoded_obs():
             raw = wp.to_torch(world.buffers["obs"]).to(args.learner_device)
             masks = wp.to_torch(world.buffers["mask"]).to(args.learner_device, dtype=torch.float32)
-            return encode_actor_input_torch(raw, masks)
+            return obs_pre.transform(encode_actor_input_torch(raw,masks),args.v211_observation_transform)
         min_update_size = max(args.batch_size, int(args.learning_starts))
         from episode_metrics_v87 import CompletedEpisodeTracker, evaluate_policy_heldout
         ep_tracker = CompletedEpisodeTracker(args.envs, e_max_j=float(params.e_max_j), num_targets=15,include_local_ds=bool(args.deferred_actor_every_vector_steps))
@@ -191,7 +191,7 @@ def main() -> int:
                 raise ValueError("P02 resume missing previous best validation checkpoint: "+str(best_checkpoint))
             _guard_world(world, args.world_device)  # fail closed on malformed restored Warp environment
         result["v140_compiled_forward_count"]=(compile_network_forwards(learner,args.compile_mode) if args.compile_networks else 0)
-        actor_bank=deferred.begin_run(args,learner,result)
+        actor_bank=deferred.begin_run(args,obs_pre.bind_learner(learner,args,result),result)
         result["v140_lr_schedule"]=args.lr_schedule
         result["v140_training_recipe"]=dict(envs=args.envs,batch_size=args.batch_size,
             replay_capacity=args.replay_capacity,replay_device=args.replay_device,

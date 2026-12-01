@@ -85,6 +85,12 @@ def select_best(rows:list[dict])->dict:
 class CanonicalActorAdapter:
     def __init__(self,path:Path,algorithm:str,device:str):
         from uav_network.algorithms.baselines.canonical_continuous import event_driven_comm_action_torch
+        import torch
+        from scripts.gpu.v211_observation_preprocess import MODES
+        metadata=torch.load(path,map_location='cpu',weights_only=True)
+        self.v211_observation_transform=metadata.get('v211_observation_transform','raw')
+        if self.v211_observation_transform not in MODES:
+            raise ValueError('Cannot evaluate unknown observation preprocessing')
         self.model=ActorOnlyCheckpoint.load(path,algorithm,device)
         self._event_driven=event_driven_comm_action_torch
         self.device=device
@@ -95,7 +101,9 @@ class CanonicalActorAdapter:
             raise ValueError("Deferred Actor evaluation must be deterministic")
         import torch
         obs=torch.as_tensor(obs,dtype=torch.float32,device=self.device)
-        continuous=policy_actions(self.model,obs)
+        from scripts.gpu.v211_observation_preprocess import transform
+        model_input=transform(obs,self.v211_observation_transform)
+        continuous=policy_actions(self.model,model_input)
         destination=self._event_driven(obs)
         if return_tensors:
             return Action(continuous,destination)

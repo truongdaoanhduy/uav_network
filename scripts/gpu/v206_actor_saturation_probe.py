@@ -29,6 +29,11 @@ def evaluate(*,checkpoint:Path,algorithm:str,world_device='cuda:0',learner_devic
  if tuple(obs.shape)!=(worlds,6,553):raise RuntimeError('V157 observation drift')
  model=ActorOnlyCheckpoint.load(checkpoint,algorithm,learner_device)
  obs=obs.to(learner_device,dtype=torch.float32)
+ from scripts.gpu.v211_observation_preprocess import transform,MODES
+ meta=torch.load(checkpoint,map_location='cpu',weights_only=True)
+ mode=meta.get('v211_observation_transform','raw')
+ if mode not in MODES:raise ValueError('Unrecognized checkpoint observation transform')
+ obs=transform(obs,mode)
  raw=[]
  with torch.no_grad():
   for i in range(6):
@@ -39,7 +44,7 @@ def evaluate(*,checkpoint:Path,algorithm:str,world_device='cuda:0',learner_devic
   actions=torch.tanh(a)
   grad=1-actions.square()
   assert a.shape==(worlds,6,2)
-  result={'checkpoint':str(checkpoint),'algorithm':algorithm,'worlds':worlds,'seed':seed,
+  result={'checkpoint':str(checkpoint),'algorithm':algorithm,'worlds':worlds,'seed':seed,'v211_observation_transform':mode,
           'sampled_coordinates':int(actions.numel()),'source':'frozen V157 first observation per world; NOT Val100',
           'fp32_input':obs.dtype==torch.float32,'fp32_raw':a.dtype==torch.float32,
           'pretanh_abs_mean':float(a.abs().mean()),'pretanh_abs_max':float(a.abs().max()),

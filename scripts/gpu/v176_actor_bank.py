@@ -94,7 +94,12 @@ class ActorBank:
         shared=bool(getattr(learner,"shared_actor",False))
         if shared and len({id(x) for x in learner.actors})!=1:
             raise ValueError("Shared actor identity broken before snapshot")
+        from scripts.gpu.v211_observation_preprocess import MODES
+        observation_transform=getattr(learner,'v211_observation_transform','raw')
+        if observation_transform not in MODES:
+            raise ValueError('Invalid checkpoint observation preprocessing mode')
         payload={
+            "v211_observation_transform":observation_transform,
             "format":("v192_shared_actor_" if shared else "v87_canonical_continuous_")+learner.algorithm,
             "sharing":"actor_all_6" if shared else "independent_6",
             "config":cfg,"obs_dim":553,"state_dim":3318,
