@@ -36,6 +36,8 @@ def parse_args(argv=None):
     p.add_argument("--kaggle-url",default=None)
     p.add_argument("--resource-poll-sec",type=float,default=2.0)
     p.add_argument("--parameter-sharing",action="store_true",help="V192 experimental shared actor (MATD3/MASAC), no change to frozen scenario")
+    p.add_argument("--dual-gpu-pooled-eval",action="store_true",
+                   help="V193 after Val100/Test1000: 2x4096 Warp env, 100 per checkpoint, UNPAIRED diagnostic only")
     p.add_argument("--episode-observability",action=argparse.BooleanOptionalAction,default=True,
                    help="V190: future TRAINING runs archive lossless episodes and 32/64/128 W&B windows")
     p.add_argument("--episode-window-sizes",default="32,64,128")
@@ -74,6 +76,7 @@ def parse_args(argv=None):
     except ValueError as exc:p.error(str(exc))
     args.episode_observability=f.episode_observability
     args.parameter_sharing=bool(f.parameter_sharing)
+    args.dual_gpu_pooled_eval=bool(f.dual_gpu_pooled_eval)
     if args.parameter_sharing and (f.resume_post_training or args.checkpoint_interval or args.resume_state or getattr(args,"v147_inactive_agent_mask",False) or getattr(args,"v149_per_agent_alpha",False)):
         p.error("V192 shared actor requires fresh training with actor-only checkpoint bank, not full-state resume")
     args.resource_poll_sec=f.resource_poll_sec
@@ -136,6 +139,11 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
                       "--kaggle-url",args.kaggle_url])
     if args.strict_hf:
         track.append("--strict-hf")
+    pool_cmd=([sys.executable,str(ROOT/"scripts/gpu/v193_dual_gpu_pool_eval.py"),
+               "--actor-bank",str(folder/"actors"),"--algorithm",algorithm,
+               "--eval-seed",str(args.seed+300000),
+               "--output",str(folder/"result.dual_gpu_pool.json")]
+              if getattr(args,"dual_gpu_pooled_eval",False) else None)
     val_cmd=[sys.executable,str(EVALUATOR),
              "--result",str(folder/"result.json"),"--algorithm",algorithm,
              "--validation-seed",str(args.seed+100000),
@@ -147,6 +155,12 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
         replay_mmap_dir=str(args.replay_mmap_root/folder.name) if args.replay_backend=="disk_mmap" else None,
         training_command=cmd,tracking_command=track,
         post_training_command=val_cmd,
+        post_training_pool_command=pool_cmd,
+        post_training_pool_paired=False if pool_cmd else None,
+        post_training_pool_valid_for_best_selection=False if pool_cmd else None,
+        post_training_pool_total_slots=8192 if pool_cmd else None,
+        post_training_pool_gpu_devices=["cuda:0","cuda:1"] if pool_cmd else None,
+        post_training_pool_group_size=100 if pool_cmd else None,
         actor_snapshot_every_vector_steps=100,
         actor_snapshot_initial_step=0,
         actor_snapshot_last_step="actual_last_vector_step_even_if_off_grid",
@@ -183,6 +197,10 @@ def disk_preflight(args):
     canonical.preflight(check)
     if not all(canonical.frozen_pin_checks().values()):
         raise RuntimeError("Frozen V157 scenario/learners SHA changed")
+    if args.execute and getattr(args,"dual_gpu_pooled_eval",False):
+        import torch
+        if not torch.cuda.is_available() or torch.cuda.device_count()<2:
+            raise RuntimeError("--dual-gpu-pooled-eval requires TWO CUDA GPUs before spending training cycles")
     if args.execute:
         path=args.runs_dir
         while not path.exists():path=path.parent
@@ -316,7 +334,30 @@ def _run_one(args,algorithm:str)->int:
             if (merged.get("deferred_evaluation",{}).get("status")!="COMPLETE"
                 or merged["heldout_evaluation"]["completed_episodes"]!=1000):
                 raise RuntimeError("Incomplete held-out Test1000")
-            (folder/"complete.marker").write_text("COMPLETE Val100 best Test1000\n")
+            if info.get("post_training_pool_command"):
+                pool_path=folder/"result.dual_gpu_pool.json"
+                evaluator=subprocess.Popen(info["post_training_pool_command"],cwd=ROOT,env=env,
+                                           stdout=elog,stderr=subprocess.STDOUT)
+                monitor.pid=evaluator.pid
+                monitor.last_t=None;monitor.last_proc_ticks=None;monitor.last_cpu=None
+                while evaluator.poll() is None:
+                    if tracker.poll() is not None:
+                        raise RuntimeError("Tracking died during 2-GPU checkpoint pool")
+                    try:monitor.sample()
+                    except (OSError,ValueError,RuntimeError) as exc:
+                        (folder/"resource_sampler_errors.log").open("a").write(type(exc).__name__+"\n")
+                    time.sleep(args.resource_poll_sec)
+                if evaluator.wait()!=0:
+                    raise RuntimeError("V193 dual-GPU pool diagnostic failed; paired Val100/Test1000 preserved")
+                pool=json.loads(pool_path.read_text())
+                if (pool.get("status")!="COMPLETE"
+                    or pool.get("valid_for_checkpoint_selection") is not False
+                    or pool.get("checkpoint_count")!=len(merged["validation_history"])
+                    or pool.get("completed_episodes")!=len(merged["validation_history"])*100):
+                    raise RuntimeError("Incomplete/unpaired checkpoint pool audit")
+                status["dual_gpu_pool_complete"]=True
+                status["dual_gpu_pool_checkpoint_count"]=pool["checkpoint_count"]
+            (folder/"complete.marker").write_text("COMPLETE Val100 best Test1000 and optional unpaired GPU pool\n")
             status["post_training_stage_complete"]=True
         except Exception as exc:
             status["error_type"]=type(exc).__name__

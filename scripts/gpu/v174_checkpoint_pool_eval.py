@@ -167,10 +167,13 @@ def evaluate_wave(args,groups,world_seed):
     from uav_network.algorithms.baselines.canonical_continuous import event_driven_comm_action_torch
     from scripts.gpu.episode_metrics_v87 import CompletedEpisodeTracker,summarize_series
 
-    wp.init()
     dev=torch.device(args.device)
     if dev.type!="cuda" or not torch.cuda.is_available():
         raise RuntimeError("GPU checkpoint pool requires CUDA")
+    if dev.index is None or dev.index>=torch.cuda.device_count():
+        raise RuntimeError("Requested checkpoint-pool CUDA device does not exist")
+    torch.cuda.set_device(dev)  # Set device BEFORE initializing Warp or its stream.
+    wp.init()
     stream=wp.stream_from_torch(torch.cuda.current_stream(dev))
     with wp.ScopedStream(stream):
         params=GPUWorldV80Params.from_yaml(SCENARIO,envs=args.capacity,
@@ -185,6 +188,11 @@ def evaluate_wave(args,groups,world_seed):
     for j,g in enumerate(groups):
         labels[g.start:g.end]=j
     score_lists=[{key:[] for key in tracker.records} for _ in groups]
+    # Preserve the exact world-slot provenance of each completed episode;
+    # score_lists append in the same per-step sorted done_ids order.
+    slot_lists=[[] for _ in groups]
+    finish_steps=[[] for _ in groups]
+    finish_reasons=[[] for _ in groups]
     t0=time.monotonic()
     actual_steps=0
     limit=args.smoke_steps or 1000
@@ -222,6 +230,15 @@ def evaluate_wave(args,groups,world_seed):
         recorded=len(tracker.records["return"])-old_count
         if recorded!=len(done_ids):
             raise RuntimeError("Checkpoint per-world result attribution mismatch")
+        reasons=tracker.last_completed_termination_masks
+        if (len(reasons)!=recorded or tracker.last_completed_env_ids!=[int(v) for v in done_ids]):
+            raise RuntimeError("Completed episode slot/reason ordering mismatch")
+        for index,reason in zip(done_ids,reasons):
+            j=int(labels[index])
+            if j<0:raise RuntimeError("Unassigned world completed in GPU pool")
+            slot_lists[j].append(int(index)+1)
+            finish_steps[j].append(step+1)
+            finish_reasons[j].append(int(reason))
         for k,key in enumerate(tracker.records):
             newvals=tracker.records[key][old_count:old_count+recorded]
             if len(newvals)==recorded:
@@ -236,14 +253,19 @@ def evaluate_wave(args,groups,world_seed):
     for j,g in enumerate(groups):
         scores=score_lists[j]
         completed=len(scores["return"])
-        if completed>g.count:
-            raise RuntimeError("Too many assigned episodes")
+        if (completed>g.count or len(slot_lists[j])!=completed
+            or len(finish_steps[j])!=completed or len(finish_reasons[j])!=completed
+            or len(set(slot_lists[j]))!=completed):
+            raise RuntimeError("Invalid per-env episode provenance cardinality")
         output.append(dict(checkpoint=str(g.checkpoint),checkpoint_sha256=_sha_file(g.checkpoint),
             checkpoint_index=g.rank+1,group_size_requested=args.group_size,
             env_slot_first=g.start+1,env_slot_last=g.end,
             completed_episodes=completed,expected_episodes=g.count,
             model_updates=models[j].model_updates,
             metric_summary={k:summarize_series(v) for k,v in scores.items()},
+            episode_env_slot_1based=slot_lists[j],
+            episode_completion_vector_step=finish_steps[j],
+            episode_termination_reason_mask=finish_reasons[j],
             episode_records=scores))
     all_complete=bool(finished.all())
     return dict(status="COMPLETE" if all_complete else "INCOMPLETE_SMOKE",

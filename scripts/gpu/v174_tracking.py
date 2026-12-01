@@ -13,10 +13,31 @@ from pathlib import Path
 from scripts.gpu import v151_tracking as legacy
 
 _ORIGINAL_METRICS=legacy.metrics
-STREAMS=(*legacy.STREAMS,"resources","episodes","episode_windows")
+STREAMS=(*legacy.STREAMS,"resources","episodes","episode_windows","dual_gpu_pool")
 
 
 def metrics(stream,row,envs):
+    if stream=="dual_gpu_pool":
+        from scripts.gpu.v190_episode_observability import METRICS
+        if (row.get("source")!="V193_DUAL_GPU_UNPAIRED" or
+            row.get("comparison_paired") is not False or
+            row.get("eligible_for_best_selection") is not False or
+            int(row["expected_episodes"])!=100 or int(row["actual_episodes"])!=100 or
+            not 1<=int(row["checkpoint_index"]) or
+            int(row["gpu"]) not in (0,1)):
+            raise ValueError("Unpaired dual GPU checkpoint cohort invalid")
+        result={"time/eval_checkpoint_index":int(row["checkpoint_index"]),
+                "diagnostic/unpaired_pool/gpu_index":int(row["gpu"]),
+                "diagnostic/unpaired_pool/episode_count":100}
+        for key,stats in row["metric_summary"].items():
+            if key not in METRICS or int(stats.get("count",-1))!=100:
+                raise ValueError("Invalid dual GPU pool metric: "+key)
+            for kind in ("mean","std"):
+                value=legacy.value(stats.get(kind))
+                if value is None or (kind=="std" and value<0):
+                    raise ValueError("Nonfinite dual GPU pool summary: "+key)
+                result[f"diagnostic/unpaired_pool/{key}_{kind}"]=value
+        return result
     if stream=="episodes":
         from scripts.gpu.v190_episode_observability import METRICS
         if row.get("schema")!="V190_COMPLETED_EPISODE_V1":raise ValueError("Wrong raw episode schema")

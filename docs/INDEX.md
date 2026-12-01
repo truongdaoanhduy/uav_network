@@ -28,6 +28,7 @@ This index separates *active operating instructions* from historical reports. Fi
 | Goal | Location |
 |:--|:--|
 | Read the complete architecture | [Repository README](../README.md) |
+| V193 GPU0+GPU1 8192-env checkpoint pool diagnostic | [V193 dual GPU pool](v193_dual_gpu_8192_eval_pool_vi.md), [Kaggle V193](../notebooks/UAV_V193_E4096_B8192_DUAL_GPU8192_EVAL_POOL.ipynb.json) |
 | V192 shared actor CTDE ablation (MATD3/MASAC) | [V192 shared actor guide](v192_shared_actor_matd3_masac_vi.md), [Kaggle V192 notebook](../notebooks/UAV_V192_E4096_B8192_SHARED_ACTOR_T4X2.ipynb.json) |
 | V191 raw-first all training/EVAL plot sources | [V191 raw-first guide](v191_raw_first_train_eval_telemetry_vi.md), [Kaggle V191 notebook](../notebooks/UAV_V191_E4096_B8192_R500K_T4X2_RAW_FIRST_ALL_METRICS.ipynb.json) |
 | V190 lossless TRAINING windows + audited Val100 | [V190 documentation](v190_lossless_episode_logging_eval_audit_vi.md), [Kaggle template](../notebooks/UAV_V190_E4096_B8192_R500K_T4X2_LOSSLESS_EPISODES.ipynb.json) |
