@@ -142,8 +142,8 @@ def _atomic_json(path:Path,obj:dict)->None:
 def execute(*,result:Path,algorithm:str,validation_seed:int,test_seed:int,
             validation_episodes:int=100,test_episodes:int=1000,
             world_device:str="cuda:0",learner_device:str="cuda:0")->dict:
-    if (validation_episodes!=100 or test_episodes!=1000 or validation_seed==test_seed):
-        raise ValueError("V176 requires EXACT Val100 paired, held-out Test1000")
+    if (validation_episodes not in (50,100) or test_episodes!=1000 or validation_seed==test_seed):
+        raise ValueError("V205 permits paired Val50/Val100, held-out Test1000 remains immutable")
     if not all(frozen.frozen_pin_checks().values()):
         raise RuntimeError("Frozen scenario/algorithm SHA drift")
     result=Path(result)
@@ -181,17 +181,17 @@ def execute(*,result:Path,algorithm:str,validation_seed:int,test_seed:int,
                 or row.get("model_snapshot_sha256")!=expected["sha256"]
                 or row.get("model_snapshot_path")!=str(bank_dir/expected["file"])):
                 raise ValueError("Invalid/deleted/reordered validation journal")
-            validate_eval_result(row["evaluation"],episodes=100,seed=validation_seed,
+            validate_eval_result(row["evaluation"],episodes=validation_episodes,seed=validation_seed,
                                  require_local_ds=ds_required)
             rows.append(row)
     for source in manifest["snapshots"][len(rows):]:
         path=bank_dir/source["file"]
         if digest(path)!=source["sha256"]:
             raise ValueError("Actor snapshot hash changed during validation")
-        evaluation=evaluate_one(path,algorithm,seed=validation_seed,episodes=100,
+        evaluation=evaluate_one(path,algorithm,seed=validation_seed,episodes=validation_episodes,
                                 world_device=world_device,learner_device=learner_device)
         row={"training_episodes_completed":source["training_episodes_completed"],
-             "episode_step_limit":1000,"validation_episodes_requested":100,
+             "episode_step_limit":1000,"validation_episodes_requested":validation_episodes,
              "vector_step":source["vector_step"],
              "true_transition_count":source["true_transitions"],
              "world_seed":int(job["seed"]),"envs":int(job.get("envs",1024)),"algorithm":algorithm,
@@ -246,7 +246,7 @@ def execute(*,result:Path,algorithm:str,validation_seed:int,test_seed:int,
     merged["heldout_evaluation"]=test
     merged["deferred_evaluation"]=dict(status="COMPLETE",
             actor_snapshots=len(rows),paired=True,validation_seed=validation_seed,
-            validation_episodes_per_snapshot=100,test_seed=test_seed,
+            validation_episodes_per_snapshot=validation_episodes,test_seed=test_seed,
             final_test_episodes=1000,final_test_checkpoint_sha256=digest(best_path),
             best_vector_step=best["vector_step"])
     _atomic_json(result,merged)

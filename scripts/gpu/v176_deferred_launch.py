@@ -37,6 +37,8 @@ def parse_args(argv=None):
     p.add_argument("--v196-batched-critics",action="store_true")
     p.add_argument("--v199-independent-bmm",action="store_true",help="Opt-in original independent actors with BMM, never parameter sharing")
     p.add_argument("--v200-flex-baseline",action="store_true",help="Opt-in E/B/U/R/episodes pilot sweep; no algo changes")
+    p.add_argument("--v205-validation-episodes",type=int,choices=(50,100),default=100,
+                   help="V205 opt-in Val50/Val100 paired checkpoint comparison; Test1000 unchanged")
     p.add_argument("--v200-updates-per-step",type=int,default=4)
     p.add_argument("--v200-replay-capacity",type=int,default=None)
     p.add_argument("--v200-snapshot-stride",type=int,choices=(100,250,500,1000,2000,4000,8000),default=100,
@@ -73,7 +75,7 @@ def parse_args(argv=None):
     if not any(x=="--eval-episodes" or x.startswith("--eval-episodes=") for x in remain):
         remain=["--eval-episodes","1000",*remain]
     if not any(x=="--validation-episodes" or x.startswith("--validation-episodes=") for x in remain):
-        remain=["--validation-episodes","100",*remain]
+        remain=["--validation-episodes",str(f.v205_validation_episodes),*remain]
     # Historical V173 keeps its old defaults; V180 deferred full flow uses E4096/B8192.
     for flag, value in (("--envs", "1024" if f.v196_fast_t4_profile else "4096"),
                         ("--batch-size", "2048" if f.v196_fast_t4_profile else "8192")):
@@ -84,6 +86,10 @@ def parse_args(argv=None):
     args=canonical.parse_args(remain)
     fast=bool(f.v196_fast_t4_profile)
     if f.v200_flex_baseline and not fast:p.error('V200 flex requires fast CUDA baseline profile')
+    if f.v205_validation_episodes!=100 and (
+        not f.v200_flex_baseline or args.validation_episodes!=f.v205_validation_episodes
+        or f.dual_gpu_pooled_eval):
+        p.error('V205 Val50 requires V200 flex and consistent --validation-episodes 50; pooled Val100 diagnostic incompatible')
     if not f.v200_flex_baseline and (f.v200_replay_capacity or f.v200_updates_per_step!=4 or f.v200_snapshot_stride!=100):
         p.error('V200 pilot tuning flags require --v200-flex-baseline')
     if f.v199_independent_bmm and (not fast or not f.v196_batched_critics or f.parameter_sharing or f.v196_amp_fp16):
@@ -215,7 +221,7 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
              "--result",str(folder/"result.json"),"--algorithm",algorithm,
              "--validation-seed",str(args.seed+100000),
              "--test-seed",str(args.seed+200000),
-             "--validation-episodes","100","--test-episodes","1000",
+             "--validation-episodes",str(args.validation_episodes),"--test-episodes","1000",
              "--world-device",args.world_device,"--learner-device",args.learner_device]
     info.update(
         gpu_mode=getattr(args,"gpu_mode","dual"),
@@ -251,7 +257,7 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
         remote_hf_upload_must_succeed=bool(args.strict_hf),
         resource_metrics="all_gpu_peak_observed_vram; process_Linux_peak_RSS",
         fullflow_stages=["training","snapshot_bank_verification",
-                         "fixed_seed_val100_all_snapshots",
+                         f"fixed_seed_val{args.validation_episodes}_all_snapshots",
                          "validation_best_selection","heldout_best_only_test1000"],
         output_dir=str(folder),
     )
@@ -438,7 +444,8 @@ def _run_one(args,algorithm:str)->int:
                     raise RuntimeError("Incomplete/unpaired checkpoint pool audit")
                 status["dual_gpu_pool_complete"]=True
                 status["dual_gpu_pool_checkpoint_count"]=pool["checkpoint_count"]
-            (folder/"complete.marker").write_text("COMPLETE Val100 best Test1000 and optional unpaired GPU pool\n")
+            (folder/"complete.marker").write_text(
+                f"COMPLETE Val{args.validation_episodes} best Test1000 and optional unpaired GPU pool\n")
             status["post_training_stage_complete"]=True
         except Exception as exc:
             status["error_type"]=type(exc).__name__

@@ -48,14 +48,14 @@ def validate_launcher(*,args,f,parser):
             replay_capacity=f.v200_replay_capacity or (524288 if f.v197_vast_1gpu else 1024000),
             learning_starts=131072,snapshot_stride=f.v200_snapshot_stride)
     except ValueError as exc:parser.error(str(exc))
-    if (args.eval_episodes!=1000 or args.validation_episodes!=100
+    if (args.eval_episodes!=1000 or args.validation_episodes!=f.v205_validation_episodes
         or args.log_interval!=100 or args.seed>2**31-1-200000
         or args.resume_state or args.checkpoint_interval
         or f.replay_backend not in ('cuda_compact_fp16','cuda_compact_fp32') or args.world_device!='cuda:0'
         or args.learner_device not in ('cuda:0','cuda:1')
         or f.v196_fused_adam or f.v196_amp_fp16 or f.v197_amp_bf16
         or f.fp32_matmul_precision!='highest'):
-        parser.error('V200 pilot preserves Val100/Test1000, CUDA routing and fresh actor-only run')
+        parser.error('V200 pilot preserves explicitly selected paired Val50/Val100 and Test1000, CUDA routing and fresh actor-only run')
     args.replay_capacity=f.v200_replay_capacity or (524288 if f.v197_vast_1gpu else 1024000)
     args.updates_per_step=f.v200_updates_per_step
 
@@ -75,7 +75,7 @@ def actor_plan_metadata(args):
         raw_first_streams=["episodes","reward","optimizer","progress","validation","test"],
         raw_first_rebuild_script="scripts/gpu/v191_rebuild_all_plots.py",
         raw_first_policy="HF original JSONL ZIPs are primary; W&B and window views are derived",
-        post_training=dict(validation_episodes_per_checkpoint=100,
+        post_training=dict(validation_episodes_per_checkpoint=int(args.validation_episodes),
             validation_seed=args.seed+100000,comparison_paired=True,
             model_selection="highest_canonical_validation_rank_only",
             test_episodes_best_only=1000,test_seed=args.seed+200000,
