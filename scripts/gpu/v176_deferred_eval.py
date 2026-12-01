@@ -148,8 +148,10 @@ def execute(*,result:Path,algorithm:str,validation_seed:int,test_seed:int,
         raise RuntimeError("Frozen scenario/algorithm SHA drift")
     result=Path(result)
     job=json.loads(result.read_text())
+    stride=int(job.get("deferred_actor_snapshot_every_vector_steps",-1))
+    from scripts.gpu.v200_flexible_config import ALLOWED_SNAPSHOT_STRIDE
     if (job.get("status")!="V84_ROLLOUT_COMPLETED"
-        or job.get("deferred_actor_snapshot_every_vector_steps")!=100
+        or stride not in ALLOWED_SNAPSHOT_STRIDE
         or not job.get("deferred_actor_snapshots_complete")
         or job.get("algorithm")!=algorithm
         or job.get("validation_history")
@@ -157,12 +159,12 @@ def execute(*,result:Path,algorithm:str,validation_seed:int,test_seed:int,
         or job.get("validation_every_episodes")!=0):
         raise ValueError("Invalid completed training for deferred Val100/Test1000")
     training_total=int(job["world_steps"])
-    if (int(job["train_episode_target"])!=20000 or
-        int(job["training_episodes_completed"])<20000):
-        raise ValueError("Training 20k episode budget incomplete")
+    target=int(job["train_episode_target"])
+    if target not in (11000,20000) or int(job["training_episodes_completed"])<target:
+        raise ValueError(f"Training {target} episode budget incomplete")
     bank_dir=Path(job["deferred_actor_dir"])
     manifest=read_manifest(bank_dir,required_final_step=training_total)
-    if manifest["algorithm"]!=algorithm or manifest["stride_vector_steps"]!=100:
+    if manifest["algorithm"]!=algorithm or manifest["stride_vector_steps"]!=stride:
         raise ValueError("Algorithm/schedule mismatch in immutable Actor bank")
     if validation_seed!=int(job["seed"])+100000 or test_seed!=int(job["seed"])+200000:
         raise ValueError("Train/validation/test must use the canonical distinct seed banks")
@@ -192,7 +194,7 @@ def execute(*,result:Path,algorithm:str,validation_seed:int,test_seed:int,
              "episode_step_limit":1000,"validation_episodes_requested":100,
              "vector_step":source["vector_step"],
              "true_transition_count":source["true_transitions"],
-             "world_seed":int(job["seed"]),"envs":1024,"algorithm":algorithm,
+             "world_seed":int(job["seed"]),"envs":int(job.get("envs",1024)),"algorithm":algorithm,
              "score_rank":list(validation_rank(evaluation)),"evaluation":evaluation,
              "model_snapshot_path":str(path),
              "model_snapshot_sha256":source["sha256"],

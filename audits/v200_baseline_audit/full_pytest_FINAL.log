@@ -1,0 +1,50 @@
+........................................................................ [  5%]
+.................................................. [  9%]
+........................................................ [ 13%]
+........................ [ 15%]
+........................................................................ [ 21%]
+........................................................................ [ 26%]
+........................................................................ [ 32%]
+........................................................................ [ 38%]
+........................................................................ [ 43%]
+........................................................................ [ 49%]
+........................................................................ [ 54%]
+........................................................................ [ 60%]
+...............s................s....................................... [ 66%]
+........................................................................ [ 71%]
+........................................................................ [ 77%]
+............................s........................................... [ 82%]
+..................................................................s.s.s.s....s..................................... [ 91%]
+...................................................................... [ 97%]
+..................................                               [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.10/site-packages/wandb_workspaces/reports/v2/internal.py:258
+  /workspace/v196-audit/.venv/lib/python3.10/site-packages/wandb_workspaces/reports/v2/internal.py:258: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator("panels", pre=True, each_item=True)
+
+.venv/lib/python3.10/site-packages/wandb_workspaces/reports/v2/internal.py:287
+  /workspace/v196-audit/.venv/lib/python3.10/site-packages/wandb_workspaces/reports/v2/internal.py:287: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator("panels", pre=True, each_item=True)
+
+.venv/lib/python3.10/site-packages/wandb_workspaces/reports/v2/internal.py:422
+  /workspace/v196-audit/.venv/lib/python3.10/site-packages/wandb_workspaces/reports/v2/internal.py:422: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator("children", pre=True, each_item=True)
+
+.venv/lib/python3.10/site-packages/wandb_workspaces/reports/v2/internal.py:563
+  /workspace/v196-audit/.venv/lib/python3.10/site-packages/wandb_workspaces/reports/v2/internal.py:563: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator("blocks", pre=True, each_item=True)
+
+.venv/lib/python3.10/site-packages/wandb_workspaces/reports/v2/internal.py:601
+  /workspace/v196-audit/.venv/lib/python3.10/site-packages/wandb_workspaces/reports/v2/internal.py:601: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator("spec", pre=True)
+
+.venv/lib/python3.10/site-packages/wandb_workspaces/reports/v2/interface.py:1423
+  /workspace/v196-audit/.venv/lib/python3.10/site-packages/wandb_workspaces/reports/v2/interface.py:1423: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator("panels")
+
+.venv/lib/python3.10/site-packages/wandb_workspaces/reports/v2/interface.py:1428
+  /workspace/v196-audit/.venv/lib/python3.10/site-packages/wandb_workspaces/reports/v2/interface.py:1428: PydanticDeprecatedSince20: Pydantic V1 style `@validator` validators are deprecated. You should migrate to Pydantic V2 style `@field_validator` validators, see the migration guide for more details. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    @validator("runsets")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1277 passed, 8 skipped, 7 warnings, 125 subtests passed in 73.32s (0:01:13)

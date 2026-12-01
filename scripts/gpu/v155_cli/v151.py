@@ -41,6 +41,7 @@ def parse_and_validate_args(ROOT: Path, description: str):
     parser.add_argument("--fused-adam",action="store_true",
                         help="V196 opt-in CUDA fused Adam (fresh actor/critics only)")
     parser.add_argument("--independent-bmm",action="store_true",help="V199 independent actors/critics, vectorized GEMM only")
+    parser.add_argument("--v200-flex-baseline",action="store_true",help="Opt-in 11k/20k safe experimental GPU budget sweep")
     parser.add_argument("--fp32-matmul-precision",choices=("highest","high"),default="highest",help="highest=IEEE FP32; high=opt-in TF32")
     parser.add_argument("--batched-critics",action="store_true",
                         help="V196 BMM batched six independent centralized critics + alive masking")
@@ -146,7 +147,24 @@ def parse_and_validate_args(ROOT: Path, description: str):
     if args.v147_inactive_agent_mask and args.baseline_mode != "canonical_continuous":
         parser.error("V147 inactive-agent masking only applies to canonical_continuous")
     fast=bool(args.fast_t4_profile)
-    if fast:
+    if fast and args.v200_flex_baseline:
+        from scripts.gpu.v200_flexible_config import validate_budget
+        try:
+            validate_budget(envs=args.envs,batch_size=args.batch_size,
+                updates_per_step=args.updates_per_step,episodes=args.episodes,
+                replay_capacity=args.replay_capacity,learning_starts=args.learning_starts,
+                snapshot_stride=args.deferred_actor_every_vector_steps or 100)
+        except ValueError as exc:parser.error(str(exc))
+        if (args.replay_backend!='cuda_compact_fp16'
+            or args.world_device!='cuda:0'
+            or args.learner_device not in ('cuda:0','cuda:1')
+            or args.resume or args.checkpoint_interval
+            or args.replay_action_mode!='raw' or args.baseline_mode!='canonical_continuous'
+            or args.v147_inactive_agent_mask or args.v149_per_agent_alpha
+            or args.fused_adam or args.amp_bf16 or args.amp_fp16
+            or args.fp32_matmul_precision!='highest' or args.compile_networks):
+            parser.error('V200 fast pilot requires compact CUDA replay, supported GPU routing, fresh run')
+    elif fast:
         if (args.replay_capacity!=(524_288 if args.v197_single_gpu_compact else 1_024_000) or args.envs!=1024 or args.batch_size!=2048
             or args.replay_backend!="cuda_compact_fp16" or args.learner_device not in ("cuda:0","cuda:1")
             or args.world_device!="cuda:0" or not 10000<=args.episodes<=12000

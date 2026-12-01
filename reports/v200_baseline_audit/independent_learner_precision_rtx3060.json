@@ -1,0 +1,102 @@
+{
+  "hardware": "NVIDIA GeForce RTX 3060",
+  "torch": "2.7.1+cu118",
+  "compute_capability": [
+    8,
+    6
+  ],
+  "batch": 2048,
+  "warmup": 3,
+  "repeats": 12,
+  "scope": "CUDA learner.update only, synthetic fixed replay batch, not env FPS or RL return",
+  "rows": [
+    {
+      "algorithm": "matd3",
+      "mode": "original_fp32",
+      "median_ms": 34.761,
+      "mean_ms": 34.799,
+      "p90_ms": 42.38,
+      "updates": 15,
+      "peak_allocated_MiB": 394.59,
+      "critic_loss": 0.00345,
+      "final_actor_loss": 0.0
+    },
+    {
+      "algorithm": "matd3",
+      "mode": "bmm_fp32",
+      "median_ms": 30.912,
+      "mean_ms": 30.983,
+      "p90_ms": 37.342,
+      "updates": 15,
+      "peak_allocated_MiB": 722.31,
+      "critic_loss": 0.00345,
+      "final_actor_loss": 0.0
+    },
+    {
+      "algorithm": "matd3",
+      "mode": "bmm_tf32",
+      "median_ms": 26.683,
+      "mean_ms": 26.929,
+      "p90_ms": 32.691,
+      "updates": 15,
+      "peak_allocated_MiB": 722.31,
+      "critic_loss": 0.00345,
+      "final_actor_loss": 0.0
+    },
+    {
+      "algorithm": "matd3",
+      "mode": "bmm_bf16",
+      "median_ms": 24.105,
+      "mean_ms": 24.138,
+      "p90_ms": 29.674,
+      "updates": 15,
+      "peak_allocated_MiB": 768.42,
+      "critic_loss": 0.00344,
+      "final_actor_loss": 0.0
+    },
+    {
+      "algorithm": "masac",
+      "mode": "original_fp32",
+      "median_ms": 55.233,
+      "mean_ms": 55.269,
+      "p90_ms": 55.337,
+      "updates": 15,
+      "peak_allocated_MiB": 438.35,
+      "critic_loss": 0.00784,
+      "final_actor_loss": -0.54722
+    },
+    {
+      "algorithm": "masac",
+      "mode": "bmm_fp32",
+      "median_ms": 46.793,
+      "mean_ms": 46.811,
+      "p90_ms": 47.159,
+      "updates": 15,
+      "peak_allocated_MiB": 901.11,
+      "critic_loss": 0.00784,
+      "final_actor_loss": -0.54722
+    },
+    {
+      "algorithm": "masac",
+      "mode": "bmm_tf32",
+      "median_ms": 41.466,
+      "mean_ms": 41.483,
+      "p90_ms": 41.824,
+      "updates": 15,
+      "peak_allocated_MiB": 901.11,
+      "critic_loss": 0.00784,
+      "final_actor_loss": -0.54722
+    },
+    {
+      "algorithm": "masac",
+      "mode": "bmm_bf16",
+      "median_ms": 37.53,
+      "mean_ms": 37.622,
+      "p90_ms": 38.04,
+      "updates": 15,
+      "peak_allocated_MiB": 947.58,
+      "critic_loss": 0.00784,
+      "final_actor_loss": -0.54726
+    }
+  ]
+}

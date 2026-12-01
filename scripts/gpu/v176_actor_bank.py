@@ -133,7 +133,7 @@ def read_manifest(root: Path,*,required_final_step:int|None=None)->dict:
         raise ValueError("Invalid frozen deferred Actor bank manifest")
     # Backwards-compatibility: V179 immutable banks have no envs field.
     envs=data.get("envs",1024)
-    if type(envs) is not int or envs not in (1024,4096):
+    if type(envs) is not int or envs not in (512,1024,2048,4096):
         raise ValueError("Invalid deferred Actor bank environment count")
     rows=data.get("snapshots")
     if not isinstance(rows,list) or not rows:

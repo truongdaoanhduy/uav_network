@@ -20,6 +20,9 @@ def replay_budget(args,capacity:int,obs_dim:int):
 
 
 def select_shared_actor(args):
+    if getattr(args,'v200_flex_baseline',False) and getattr(args,'batched_critics',False):
+        from scripts.gpu.v200_shared_bmm_vanilla import SharedActorBMMVanillaMATD3,SharedActorBMMVanillaMASAC
+        return SharedActorBMMVanillaMATD3 if args.algorithm=='matd3' else SharedActorBMMVanillaMASAC
     if getattr(args,'batched_critics',False):
         from scripts.gpu.v196_batched_critics import SharedActorBatchedCriticMATD3,SharedActorBatchedCriticMASAC
         return SharedActorBatchedCriticMATD3 if args.algorithm=='matd3' else SharedActorBatchedCriticMASAC
@@ -28,6 +31,8 @@ def select_shared_actor(args):
 
 
 def source_for_shared_actor(args):
+    if getattr(args,'v200_flex_baseline',False) and getattr(args,'batched_critics',False):
+        return 'scripts/gpu/v200_shared_bmm_vanilla.py'
     return 'scripts/gpu/v196_batched_critics.py' if getattr(args,'batched_critics',False) else 'scripts/gpu/v192_shared_actor.py'
 
 

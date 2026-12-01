@@ -1,5 +1,4 @@
 """V180 canonical V157 E4096/B8192 train20k -> Actor100 -> paired Val100 -> best Test1000.
-
 Dry-run by default; --execute is an explicit billable main-training action.
 Training log is V175 unchanged. All snapshots are immutable Actor-only weights.
 Final Test never scores the final unselected policy.
@@ -22,10 +21,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0,str(ROOT))
 from scripts.gpu import v173_canonical_baseline_launch as canonical
 from scripts.gpu.v174_resource_sampler import ResourceSampler
-
 TRACKER=ROOT/"scripts/gpu/v176_tracking.py"
 EVALUATOR=ROOT/"scripts/gpu/v176_deferred_eval.py"
-
 def parse_args(argv=None):
     p=argparse.ArgumentParser(add_help=False)
     p.add_argument("--replay-backend",choices=("cpu_ram","disk_mmap","cuda_compact_fp16"),default="cpu_ram")
@@ -39,6 +36,11 @@ def parse_args(argv=None):
                    help="Use fresh PyTorch fused Adam for the experimental CUDA learner")
     p.add_argument("--v196-batched-critics",action="store_true")
     p.add_argument("--v199-independent-bmm",action="store_true",help="Opt-in original independent actors with BMM, never parameter sharing")
+    p.add_argument("--v200-flex-baseline",action="store_true",help="Opt-in E/B/U/R/episodes pilot sweep; no algo changes")
+    p.add_argument("--v200-updates-per-step",type=int,default=4)
+    p.add_argument("--v200-replay-capacity",type=int,default=None)
+    p.add_argument("--v200-snapshot-stride",type=int,choices=(100,250,500,1000),default=100,
+                   help="Actor bank cadence; paired Val100 per snapshot, default V199=100")
     p.add_argument("--fp32-matmul-precision",choices=("highest","high"),default="highest",help="highest=IEEE reference, high=opt-in TF32 numerical ablation")
     p.add_argument("--v196-amp-fp16",action="store_true")
     p.add_argument("--v197-amp-bf16",action="store_true",help="Experimental BF16 CUDA critic GEMM (RTX3060+, no GradScaler)")
@@ -56,7 +58,7 @@ def parse_args(argv=None):
                    help="Recover completed Training then Val100/best/Test1000; does not resume Training")
     p.add_argument("--tracking-ready-timeout-sec",type=float,default=120.0)
     p.add_argument("--tracking-finish-timeout-sec",type=float,default=900.0)
-    p.add_argument("--strict-hf",action="store_true",default=True,
+    p.add_argument("--strict-hf",action=argparse.BooleanOptionalAction,default=True,
                    help="Fail closed on HF upload errors (default for the canonical full flow)")
     f,remain=p.parse_known_args(argv)
     if not 0.2<=f.resource_poll_sec<=60 or not math.isfinite(f.resource_poll_sec):
@@ -77,24 +79,23 @@ def parse_args(argv=None):
                         ("--batch-size", "2048" if f.v196_fast_t4_profile else "8192")):
         if not any(x == flag or x.startswith(flag + "=") for x in remain):
             remain = [flag, value, *remain]
-    if f.v196_fast_t4_profile and f.gpu_mode != "dual":
-        from scripts.gpu.v197_device_topology import resolve_gpu_topology
-        selected=resolve_gpu_topology(f.gpu_mode)
-        if any(x=="--learner-device" or x.startswith("--learner-device=") for x in remain):
-            supplied=canonical.parse_args(remain).learner_device
-            if supplied!=selected["learner_device"]:
-                p.error("Explicit --learner-device conflicts with --gpu-mode")
-        else:
-            remain=["--learner-device",selected["learner_device"],*remain]
+    from scripts.gpu.v200_flexible_config import ensure_launcher_gpu_devices
+    remain,selected=ensure_launcher_gpu_devices(f,remain,canonical,p)
     args=canonical.parse_args(remain)
     fast=bool(f.v196_fast_t4_profile)
+    if f.v200_flex_baseline and not fast:p.error('V200 flex requires fast CUDA baseline profile')
+    if not f.v200_flex_baseline and (f.v200_replay_capacity or f.v200_updates_per_step!=4 or f.v200_snapshot_stride!=100):
+        p.error('V200 pilot tuning flags require --v200-flex-baseline')
     if f.v199_independent_bmm and (not fast or not f.v196_batched_critics or f.parameter_sharing or f.v196_amp_fp16):
         p.error("V199 independent BMM requires fast profile + batched critics, no shared actor or FP16")
     if f.v197_vast_1gpu and (not fast or f.gpu_mode=="dual" or args.learner_device!="cuda:0"):
         p.error("V197 Vast 1GPU requires --v196-fast-t4-profile and --gpu-mode single/auto resolving to cuda:0")
     if f.gpu_mode != "dual" and not fast:
         p.error("--gpu-mode single/auto requires --v196-fast-t4-profile")
-    if fast:
+    if fast and f.v200_flex_baseline:
+        from scripts.gpu.v200_flexible_config import validate_launcher
+        validate_launcher(args=args,f=f,parser=p)
+    elif fast:
         if (not 10000<=args.episodes<=12000 or args.envs!=1024 or args.batch_size!=2048
             or args.eval_episodes!=1000 or args.validation_episodes!=100
             or args.log_interval!=100 or args.seed>2**31-1-200000 or args.resume_state
@@ -125,6 +126,8 @@ def parse_args(argv=None):
     args.v196_fused_adam=bool(f.v196_fused_adam)
     args.v196_batched_critics=bool(f.v196_batched_critics)
     args.v199_independent_bmm=bool(f.v199_independent_bmm)
+    args.v200_flex_baseline=bool(f.v200_flex_baseline)
+    args.v200_snapshot_stride=int(f.v200_snapshot_stride)
     args.fp32_matmul_precision=f.fp32_matmul_precision
     args.v196_amp_fp16=bool(f.v196_amp_fp16)
     args.v197_amp_bf16=bool(f.v197_amp_bf16)
@@ -155,11 +158,9 @@ def parse_args(argv=None):
     if args.resume_post_training and (not args.execute or args.algorithm=="both"):
         p.error("--resume-post-training requires --execute and one algorithm")
     return args
-
 def _replace_value(cmd:list[str],name:str,value:str)->None:
     i=cmd.index(name)
     cmd[i+1]=value
-
 def plan(args,algorithm:str,folder:Path,runid:str)->dict:
     info=canonical.dry_plan(args,algorithm,folder,runid)
     cmd=info["training_command"]
@@ -175,6 +176,7 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
         _replace_value(cmd,"--replay-capacity",str(args.replay_capacity))
         cmd.extend(["--replay-backend","cuda_compact_fp16","--fast-t4-profile"])
         if getattr(args,"v197_vast_1gpu",False):cmd.append("--v197-single-gpu-compact")
+        if getattr(args,"v200_flex_baseline",False):cmd.append("--v200-flex-baseline")
         if getattr(args,"v196_fused_adam",False):cmd.append("--fused-adam")
         if getattr(args,"v196_batched_critics",False):cmd.append("--batched-critics")
         if getattr(args,"v199_independent_bmm",False):
@@ -183,11 +185,14 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
         cmd.extend(["--fp32-matmul-precision",args.fp32_matmul_precision])
         if getattr(args,"v196_amp_fp16",False):cmd.append("--amp-fp16")
         if getattr(args,"v197_amp_bf16",False):cmd.append("--amp-bf16")
+    if getattr(args,"v200_flex_baseline",False):
+        _replace_value(cmd,"--lr-schedule","constant")
+        _replace_value(cmd,"--updates-per-step",str(args.updates_per_step))
     _replace_value(cmd,"--validation-every-episodes","0")
     _replace_value(cmd,"--eval-episodes","0")
     cmd.remove("--save-validation-snapshots")
     cmd.extend(["--no-save-validation-snapshots",
-        "--deferred-actor-every-vector-steps","100",
+        "--deferred-actor-every-vector-steps",str(getattr(args,"v200_snapshot_stride",100)),
         "--deferred-actor-dir",str(folder/"actors")])
     track=info["tracking_command"]
     track[1]=str(TRACKER)
@@ -221,6 +226,8 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
         v196_optimizer_fused=bool(getattr(args,"v196_fused_adam",False)),
         v196_amp_fp16=bool(getattr(args,"v196_amp_fp16",False)),
         v199_independent_bmm=bool(getattr(args,"v199_independent_bmm",False)),
+        v200_flex_baseline=bool(getattr(args,"v200_flex_baseline",False)),
+        v200_snapshot_stride=int(getattr(args,"v200_snapshot_stride",100)),
         fp32_matmul_precision=getattr(args,"fp32_matmul_precision","highest"),
         v197_amp_bf16=bool(getattr(args,"v197_amp_bf16",False)),
         v196_critic_variant=("v199_original_independent_actors_6_bmm_twin_critics" if getattr(args,"v199_independent_bmm",False)
@@ -236,23 +243,6 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
         post_training_pool_total_slots=8192 if pool_cmd else None,
         post_training_pool_gpu_devices=["cuda:0","cuda:1"] if pool_cmd else None,
         post_training_pool_group_size=100 if pool_cmd else None,
-        actor_snapshot_every_vector_steps=100,
-        actor_snapshot_initial_step=0,
-        actor_snapshot_last_step="actual_last_vector_step_even_if_off_grid",
-        actor_snapshot_keep_all=True,
-        actor_snapshot_kind="actor_only_not_resume",
-        training_log_interval_vector_steps=100,
-        actor_parameter_sharing="actor_all_6" if getattr(args,"parameter_sharing",False) else "independent_6",
-        shared_parameter_optimizer_steps_per_update=1 if getattr(args,"parameter_sharing",False) else 6,
-        raw_first_observability=bool(getattr(args,"episode_observability",False)),
-        raw_first_streams=["episodes","reward","optimizer","progress","validation","test"],
-        raw_first_rebuild_script="scripts/gpu/v191_rebuild_all_plots.py",
-        raw_first_policy="HF original JSONL ZIPs are primary; W&B and window views are derived",
-        post_training=dict(validation_episodes_per_checkpoint=100,
-            validation_seed=args.seed+100000,comparison_paired=True,
-            model_selection="highest_canonical_validation_rank_only",
-            test_episodes_best_only=1000,test_seed=args.seed+200000,
-            test_never_used_for_checkpoint_selection=True),
         resource_sampling_sec=args.resource_poll_sec,
         tracking_ready_timeout_sec=args.tracking_ready_timeout_sec,
         tracking_finish_timeout_sec=args.tracking_finish_timeout_sec,
@@ -263,8 +253,9 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
                          "validation_best_selection","heldout_best_only_test1000"],
         output_dir=str(folder),
     )
+    from scripts.gpu.v200_flexible_config import actor_plan_metadata
+    info.update(actor_plan_metadata(args))
     return info
-
 def disk_preflight(args):
     check=argparse.Namespace(**vars(args))
     check.execute=False
@@ -294,7 +285,9 @@ def disk_preflight(args):
         free=shutil.disk_usage(path).free
         # Single algorithm, ~200 Actor-only snapshots at <=12 MiB each
         # plus final model, logs, temporary state, and 4GiB safety reserve.
-        expected_snapshots=((args.episodes+args.envs-1)//args.envs*args.steps+99)//100+2
+        from scripts.gpu.v200_flexible_config import actor_snapshot_count_bound
+        expected_snapshots=actor_snapshot_count_bound(int(args.episodes*1000//args.envs+1000),
+                                                      int(getattr(args,"v200_snapshot_stride",100)))
         budget=expected_snapshots*12*1024**2+5*1024**3
         if free<budget:
             raise RuntimeError(

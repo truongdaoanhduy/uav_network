@@ -1,0 +1,9 @@
+ROW matd3 original_fp32 34.761
+ROW matd3 bmm_fp32 30.912
+ROW matd3 bmm_tf32 26.683
+ROW matd3 bmm_bf16 24.105
+ROW masac original_fp32 55.233
+ROW masac bmm_fp32 46.793
+ROW masac bmm_tf32 41.466
+ROW masac bmm_bf16 37.53
+SAVED reports/v200_baseline_audit/independent_learner_precision_rtx3060.json

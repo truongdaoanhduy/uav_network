@@ -8,6 +8,9 @@ from __future__ import annotations
 import math
 from contextlib import nullcontext
 import torch
+import numpy as np
+from uav_network.algorithms.core.action_types import Action
+from uav_network.algorithms.baselines.canonical_continuous import event_driven_comm_action_torch
 from torch.nn import functional as F
 from torch.distributions import Normal
 from uav_network.algorithms.baselines.canonical_continuous import (
@@ -65,8 +68,8 @@ def _polyak(obj, with_actor):
     if with_actor: groups.insert(0,(obj.actors,obj.target_actors))
     with torch.no_grad():
         for src,dst in groups:
-            for ps,pt in zip(src.parameters(),dst.parameters()):
-                pt.mul_(1.-obj.tau).add_(ps,alpha=obj.tau)
+            # Same EMA equation; faster grouped CUDA kernel launches. May differ by FP rounding.
+            torch._foreach_lerp_(list(dst.parameters()),list(src.parameters()),obj.tau)
 
 
 def _sample_out(out, act_dim, deterministic=False):
@@ -78,7 +81,30 @@ def _sample_out(out, act_dim, deterministic=False):
     return action,(dist.log_prob(raw)-log_jac).sum(dim=-1)
 
 
-class IndependentBMMMATD3(_BF16CriticMixin,CanonicalContinuousMATD3):
+class _BatchedActorMixin:
+    """Same independent parameters and action distribution, batched inference GEMMs."""
+    def act_batch(self, observations, deterministic=False, step=0, *, return_tensors=False):
+        with torch.no_grad():
+            obs=torch.as_tensor(observations,device=self.device,dtype=torch.float32)
+            raw=_fwd(self.actors,obs.transpose(0,1).contiguous())
+            if self.algorithm=='matd3':
+                # Exactly one [B,N,A] noise draw, as canonical act_batch().
+                cont=torch.tanh(raw).transpose(0,1).contiguous()
+                if not deterministic:
+                    cont=(cont+torch.randn_like(cont)*self.exploration_noise_std).clamp(-1.,1.)
+            else:
+                # Keep separate policy Normal draws in UAV index order, matching canonical RNG usage.
+                acts=[_sample_out(raw[i],self.act_dim,deterministic)[0]
+                      for i in range(self.num_uavs)]
+                cont=torch.stack(acts,dim=1)
+            cont=(cont*(obs[...,9:10]>0.5).to(obs.dtype)).contiguous()
+            dest=event_driven_comm_action_torch(obs)
+            if return_tensors:
+                return Action(cont,dest)
+            return Action(cont.cpu().numpy(),dest.cpu().numpy().astype(np.int64))
+
+
+class IndependentBMMMATD3(_BatchedActorMixin,_BF16CriticMixin,CanonicalContinuousMATD3):
     """Numerically equivalent to CanonicalContinuousMATD3, no weight sharing."""
     def update(self,batch):
         self.updates+=1
@@ -114,7 +140,7 @@ class IndependentBMMMATD3(_BF16CriticMixin,CanonicalContinuousMATD3):
         return out
 
 
-class IndependentBMMMASAC(_BF16CriticMixin,CanonicalContinuousMASAC):
+class IndependentBMMMASAC(_BatchedActorMixin,_BF16CriticMixin,CanonicalContinuousMASAC):
     """Numerically equivalent to CanonicalContinuousMASAC, no weight sharing."""
     def update(self,batch):
         self.updates+=1
