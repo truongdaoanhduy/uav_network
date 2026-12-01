@@ -211,7 +211,11 @@ def preflight(args) -> None:
         raise RuntimeError("V173 canonical frozen SHA mismatch")
     if (args.envs, args.batch_size) not in ((1024, 2048), (4096, 8192)):
         raise ValueError("Canonical budgets limited to E1024/B2048 or E4096/B8192")
-    if args.replay_capacity != 500_000 or args.learning_starts != 131_072:
+    if getattr(args,"v196_fast_t4_profile",False):
+        if ((args.envs,args.batch_size,args.replay_capacity,args.learning_starts)
+            !=(1024,2048,1_024_000,131_072)):
+            raise ValueError("V196 fast T4x2 experimental replay budget mismatch")
+    elif args.replay_capacity != 500_000 or args.learning_starts != 131_072:
         raise ValueError("Canonical CPU replay/learning starts must remain frozen")
     for name in (args.world_device, args.learner_device):
         if name not in ("cuda:0", "cuda:1"):

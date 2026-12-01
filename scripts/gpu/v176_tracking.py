@@ -45,7 +45,7 @@ def parse_args(argv=None):
     p.add_argument("--envs",type=int,default=1024)
     p.add_argument("--batch-size",type=int,default=2048)
     p.add_argument("--replay-capacity",type=int,default=500000)
-    p.add_argument("--replay-backend",choices=("cpu_ram","disk_mmap"),default="cpu_ram")
+    p.add_argument("--replay-backend",choices=("cpu_ram","disk_mmap","cuda_compact_fp16"),default="cpu_ram")
     p.add_argument("--kaggle-account",default=None)
     p.add_argument("--kaggle-url",default=None)
     p.add_argument("--wandb",action=argparse.BooleanOptionalAction,default=True)

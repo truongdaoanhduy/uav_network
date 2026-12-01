@@ -28,8 +28,9 @@ This index separates *active operating instructions* from historical reports. Fi
 | Goal | Location |
 |:--|:--|
 | Read the complete architecture | [Repository README](../README.md) |
+| V196 experimental T4×2 GPU1 FP16 replay + BMM critics | [V196 fast T4×2 implementation](v196_fast_t4x2_gpu_replay_bmm_amp_vi.md) |
 | V195 Kaggle 376600008 Train20k tracker overshoot fix | [V195 failure diagnosis & recovery](v195_kaggle_376600008_tracking_overshoot_fix_vi.md) |
-| V194 Kaggle UI Run All shared actor + dual-GPU EVAL | [V194 Kaggle UI guide](v194_kaggle_ui_fullflow_shared_actor_dualgpu_vi.md), [V194 uploadable ipynb](../notebooks/UAV_V194_KAGGLE_UI_FULLFLOW_SHARED_MATD3_DUAL_GPU8192.ipynb) |
+| V194 Kaggle UI Run All shared actor + dual-GPU EVAL | [V194 Kaggle UI guide](v194_kaggle_ui_fullflow_shared_actor_dualgpu_vi.md), [V194 uploadable ipynb](../notebooks/UAV_V194_KAGGLE_UI_FULLFLOW_SHARED_MATD3_DUAL_GPU8192.ipynb.json) |
 | V193 GPU0+GPU1 8192-env checkpoint pool diagnostic | [V193 dual GPU pool](v193_dual_gpu_8192_eval_pool_vi.md), [Kaggle V193](../notebooks/UAV_V193_E4096_B8192_DUAL_GPU8192_EVAL_POOL.ipynb.json) |
 | V192 shared actor CTDE ablation (MATD3/MASAC) | [V192 shared actor guide](v192_shared_actor_matd3_masac_vi.md), [Kaggle V192 notebook](../notebooks/UAV_V192_E4096_B8192_SHARED_ACTOR_T4X2.ipynb.json) |
 | V191 raw-first all training/EVAL plot sources | [V191 raw-first guide](v191_raw_first_train_eval_telemetry_vi.md), [Kaggle V191 notebook](../notebooks/UAV_V191_E4096_B8192_R500K_T4X2_RAW_FIRST_ALL_METRICS.ipynb.json) |

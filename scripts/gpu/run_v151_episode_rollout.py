@@ -72,12 +72,11 @@ def main() -> int:
             scenario_overrides=tuple(args.scenario_set), **overrides,
         )
         result["world_params"] = asdict(params)
-        from scripts.gpu.v183_disk_mmap_replay import replay_budget_for_backend, make_replay_for_backend
+        from scripts.gpu import v196_profile_setup as profile
         from v140_training_recipe import (compile_network_forwards,
             flashsac_cosine_lr, set_optimizer_lr)
         expected_obs_dim = 514 + (35 if params.obs_schema_v2 else 0) + 1 + 3
-        result["v140_replay_budget"] = replay_budget_for_backend(
-            args,hp.replay_capacity,expected_obs_dim)
+        result["v140_replay_budget"]=profile.replay_budget(args,hp.replay_capacity,expected_obs_dim)
         # V167 N004 + V172 F2: bind Warp init/reset and world.guard() to active Torch CUDA stream.
         def _guard_world(w_obj, dev_str):
             s = wp.stream_from_torch(torch.cuda.current_stream(torch.device(dev_str))) if str(dev_str).startswith("cuda") and torch.cuda.is_available() else None
@@ -99,8 +98,7 @@ def main() -> int:
                 CanonicalContinuousMASAC, CanonicalContinuousMATD3,
             )
             if args.share_actor_parameters:
-                from scripts.gpu.v192_shared_actor import SharedActorMATD3, SharedActorMASAC
-                learner_cls = SharedActorMATD3 if args.algorithm=="matd3" else SharedActorMASAC
+                learner_cls=profile.select_shared_actor(args)
             elif args.v149_per_agent_alpha:
                 from uav_network.algorithms.baselines.v149_masked_continuous import CanonicalContinuousMASAC as MaskedMASACV149
                 learner_cls = MaskedMASACV149
@@ -120,10 +118,8 @@ def main() -> int:
             # apply_full_state() constructs and restores the sole learner below.  Avoid allocating an unused optimizer/actor/critic on CUDA first.
             learner = None
         if expected_obs_dim != obs_dim:raise RuntimeError("Wrong observed dimension")
-        replay = make_replay_for_backend(args,hp.replay_capacity,obs_dim,state_dim)
-        if replay.capacity != 500_000 or any(v.device.type!="cpu" for v in replay.data.values()):
-            raise RuntimeError("V141 CPU-only replay storage invariant failed")
-        result["v141_replay_location"]="cpu" if args.replay_backend=="cpu_ram" else "cpu_disk_mmap"
+        replay,profile_info=profile.create_replay(args,hp.replay_capacity,obs_dim,state_dim,learner)
+        result.update(profile_info)
         result["v183_replay_backend"]=args.replay_backend
         result["v141_replay_capacity"]=replay.capacity
         result["replay_allocated_bytes"] = replay.allocated_bytes
@@ -147,14 +143,16 @@ def main() -> int:
         identity=run_identity(
             args, runner_path=Path(__file__), scenario_path=args.scenario,
             learner_path=args.learner_config,
-            model_path=((ROOT/"scripts/gpu/v192_shared_actor.py") if args.share_actor_parameters else
+            model_path=((ROOT/profile.source_for_shared_actor(args)) if args.share_actor_parameters else
                         (ROOT/"uav_network/algorithms/baselines"/(
                          "v149_masked_continuous.py" if args.v149_per_agent_alpha else
                          "v147_masked_continuous.py" if args.v147_inactive_agent_mask else "canonical_continuous.py"))
                         if args.baseline_mode=="canonical_continuous" else None),
             device_name=(torch.cuda.get_device_name(0) if args.learner_device.startswith("cuda") or args.learner_device=="cuda" else str(args.learner_device)),
         )
-        identity.update(v192_shared_actor=bool(args.share_actor_parameters),v149_per_agent_alpha=bool(args.v149_per_agent_alpha),
+        identity.update(v192_shared_actor=bool(args.share_actor_parameters),
+                        v196_batched_critics=bool(getattr(args,"batched_critics",False)),
+                        v149_per_agent_alpha=bool(args.v149_per_agent_alpha),
             v151_train_episodes=int(args.episodes),v151_episode_steps=int(args.episode_steps),
             v151_validation_every_episodes=int(args.validation_every_episodes),
             v151_keep_model_snapshots=int(args.keep_model_snapshots))

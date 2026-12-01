@@ -1,0 +1,56 @@
+"""V196 opt-in replay/optimizer plumbing, extracted to preserve 500-line frozen runner."""
+from __future__ import annotations
+
+
+def replay_budget(args,capacity:int,obs_dim:int):
+    if not getattr(args,'fast_t4_profile',False):
+        from scripts.gpu.v183_disk_mmap_replay import replay_budget_for_backend
+        return replay_budget_for_backend(args,capacity,obs_dim)
+    import torch
+    from scripts.gpu.v196_cuda_compact_replay import compact_bytes
+    required=compact_bytes(capacity,args.envs,obs_dim)
+    free,total=torch.cuda.mem_get_info(torch.device(args.learner_device))
+    reserve=4*1024**3
+    if free<required+reserve:
+        raise MemoryError(f'V196 GPU1 replay needs {required/2**30:.2f} GiB + 4 GiB learner reserve; free {free/2**30:.2f} GiB')
+    return dict(backend='cuda_compact_fp16',capacity=capacity,allocated_bytes=required,
+                gpu_free_before_bytes=free,gpu_total_bytes=total,reserved_bytes=reserve,
+                storage_quantization='FP16_observations; FP32_actions_rewards',
+                terminal_next_obs='sparse_exact_FP16_pre_reset')
+
+
+def select_shared_actor(args):
+    if getattr(args,'batched_critics',False):
+        from scripts.gpu.v196_batched_critics import SharedActorBatchedCriticMATD3,SharedActorBatchedCriticMASAC
+        return SharedActorBatchedCriticMATD3 if args.algorithm=='matd3' else SharedActorBatchedCriticMASAC
+    from scripts.gpu.v192_shared_actor import SharedActorMATD3,SharedActorMASAC
+    return SharedActorMATD3 if args.algorithm=='matd3' else SharedActorMASAC
+
+
+def source_for_shared_actor(args):
+    return 'scripts/gpu/v196_batched_critics.py' if getattr(args,'batched_critics',False) else 'scripts/gpu/v192_shared_actor.py'
+
+
+def create_replay(args,capacity:int,obs_dim:int,state_dim:int,learner):
+    import torch
+    if getattr(args,'fast_t4_profile',False):
+        from scripts.gpu.v196_cuda_compact_replay import CudaCompactReplay
+        replay=CudaCompactReplay(capacity,(6,obs_dim),state_dim,
+                                 seed=args.seed,device=args.learner_device,envs=args.envs)
+        if replay.capacity!=1024000 or any(v.device!=torch.device('cuda:1') for v in replay.data.values()):
+            raise RuntimeError('V196 replay not entirely resident on GPU1')
+        info={'v141_replay_location':'cuda:1',
+              'v196_fast_t4_profile':True,
+              'v196_replay_dtype':'FP16 observation / FP32 sampled tensor'}
+    else:
+        from scripts.gpu.v183_disk_mmap_replay import make_replay_for_backend
+        replay=make_replay_for_backend(args,capacity,obs_dim,state_dim)
+        if replay.capacity!=500000 or any(v.device.type!='cpu' for v in replay.data.values()):
+            raise RuntimeError('V141 CPU-only replay storage invariant failed')
+        info={'v141_replay_location': 'cpu' if args.replay_backend=='cpu_ram' else 'cpu_disk_mmap'}
+    if getattr(args,'fused_adam',False):
+        from scripts.gpu.v196_fused_optimizer import enable_fused_adam
+        info['v196_fused_adam_optimizers']=enable_fused_adam(learner)
+    if getattr(args,'amp_fp16',False):
+        info['v196_amp_fp16_enabled']=learner.enable_amp_fp16()
+    return replay,info

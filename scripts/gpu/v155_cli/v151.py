@@ -32,8 +32,16 @@ def parse_and_validate_args(ROOT: Path, description: str):
     parser.add_argument("--learning-starts", type=int, default=131072)
     parser.add_argument("--replay-capacity", type=int, default=500_000)
     parser.add_argument("--replay-device", choices=["cpu"], default="cpu", help="V141 replay CPU-only")
-    parser.add_argument("--replay-backend", choices=("cpu_ram","disk_mmap"), default="cpu_ram", help="V183 opt-in exact-FP32 disk mmap replay; default RAM unchanged")
+    parser.add_argument("--replay-backend", choices=("cpu_ram","disk_mmap","cuda_compact_fp16"), default="cpu_ram", help="V183 opt-in exact-FP32 disk mmap replay; default RAM unchanged")
     parser.add_argument("--replay-mmap-dir", type=Path, default=None, help="Exclusive run-specific scratch dir on a disk with sufficient capacity")
+    parser.add_argument("--fast-t4-profile",action="store_true",
+                        help="V196 opt-in E1024/B2048/R1024000 GPU1 FP16 successor replay")
+    parser.add_argument("--fused-adam",action="store_true",
+                        help="V196 opt-in CUDA fused Adam (fresh actor/critics only)")
+    parser.add_argument("--batched-critics",action="store_true",
+                        help="V196 BMM batched six independent centralized critics + alive masking")
+    parser.add_argument("--amp-fp16",action="store_true",
+                        help="V196 AMP FP16 critic BMM GEMM with GradScaler, CUDA only")
     parser.add_argument("--compact-replay", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--compile-networks", action=argparse.BooleanOptionalAction, default=False)
     parser.add_argument("--compile-mode", choices=["default","reduce-overhead","max-autotune"], default="default")
@@ -132,8 +140,21 @@ def parse_and_validate_args(ROOT: Path, description: str):
             parser.error("V149 alpha masking is opt-in MASAC/canonical only; cannot combine V147 variant")
     if args.v147_inactive_agent_mask and args.baseline_mode != "canonical_continuous":
         parser.error("V147 inactive-agent masking only applies to canonical_continuous")
-    if args.replay_capacity != 500_000:
+    fast=bool(args.fast_t4_profile)
+    if fast:
+        if (args.replay_capacity!=1_024_000 or args.envs!=1024 or args.batch_size!=2048
+            or args.replay_backend!="cuda_compact_fp16" or args.learner_device!="cuda:1"
+            or args.world_device!="cuda:0" or not 10000<=args.episodes<=12000
+            or args.updates_per_step!=4 or args.resume or args.checkpoint_interval):
+            parser.error("V196 fast T4x2 profile requires E1024/B2048/R1024000, 10-12k episodes, U4, GPU0+1, fresh actor-only training")
+    elif args.replay_capacity != 500_000:
         parser.error("V145 requires exactly 500,000 CPU replay transitions")
+    if args.amp_fp16 and not (fast and args.batched_critics and args.share_actor_parameters):
+        parser.error("V196 AMP requires fast profile + shared actor + batched critics")
+    if args.batched_critics and not (fast and args.share_actor_parameters):
+        parser.error("Batched critics require V196 fast profile and shared actor")
+    if not fast and (args.replay_backend=="cuda_compact_fp16" or args.fused_adam):
+        parser.error("V196 GPU compact replay and fused Adam require --fast-t4-profile")
     if args.replay_backend=="disk_mmap":
         if args.replay_mmap_dir is None or args.resume or args.checkpoint_interval:
             parser.error("disk_mmap replay requires --replay-mmap-dir and forbids full-state resume/checkpoint")

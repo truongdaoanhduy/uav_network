@@ -30,7 +30,13 @@ EVALUATOR=ROOT/"scripts/gpu/v176_deferred_eval.py"
 
 def parse_args(argv=None):
     p=argparse.ArgumentParser(add_help=False)
-    p.add_argument("--replay-backend",choices=("cpu_ram","disk_mmap"),default="cpu_ram")
+    p.add_argument("--replay-backend",choices=("cpu_ram","disk_mmap","cuda_compact_fp16"),default="cpu_ram")
+    p.add_argument("--v196-fast-t4-profile",action="store_true",
+                   help="Opt-in E1024/B2048, Train10-12k, replay1.024M FP16 cuda:1")
+    p.add_argument("--v196-fused-adam",action="store_true",
+                   help="Use fresh PyTorch fused Adam for the experimental CUDA learner")
+    p.add_argument("--v196-batched-critics",action="store_true")
+    p.add_argument("--v196-amp-fp16",action="store_true")
     p.add_argument("--replay-mmap-root",type=Path,default=None)
     p.add_argument("--kaggle-account",default=None)
     p.add_argument("--kaggle-url",default=None)
@@ -56,26 +62,45 @@ def parse_args(argv=None):
         not 30<=f.tracking_finish_timeout_sec<=7200):
         p.error("Invalid tracking startup/finalization timeout")
     if not any(x=="--episodes" or x.startswith("--episodes=") for x in remain):
-        remain=["--episodes","20000",*remain]
+        remain=["--episodes","11000" if f.v196_fast_t4_profile else "20000",*remain]
     if not any(x=="--eval-episodes" or x.startswith("--eval-episodes=") for x in remain):
         remain=["--eval-episodes","1000",*remain]
     if not any(x=="--validation-episodes" or x.startswith("--validation-episodes=") for x in remain):
         remain=["--validation-episodes","100",*remain]
     # Historical V173 keeps its old defaults; V180 deferred full flow uses E4096/B8192.
-    for flag, value in (("--envs", "4096"), ("--batch-size", "8192")):
+    for flag, value in (("--envs", "1024" if f.v196_fast_t4_profile else "4096"),
+                        ("--batch-size", "2048" if f.v196_fast_t4_profile else "8192")):
         if not any(x == flag or x.startswith(flag + "=") for x in remain):
             remain = [flag, value, *remain]
     args=canonical.parse_args(remain)
-    if (args.episodes!=20000 or args.eval_episodes!=1000
+    fast=bool(f.v196_fast_t4_profile)
+    if fast:
+        if (not 10000<=args.episodes<=12000 or args.envs!=1024 or args.batch_size!=2048
+            or args.eval_episodes!=1000 or args.validation_episodes!=100
+            or args.log_interval!=100 or args.seed>2**31-1-200000 or args.resume_state
+            or f.replay_backend!="cuda_compact_fp16" or
+            args.world_device!="cuda:0" or args.learner_device!="cuda:1" or
+            f.dual_gpu_pooled_eval or args.checkpoint_interval or
+            (f.v196_batched_critics and not f.parameter_sharing) or
+            (f.v196_amp_fp16 and not f.v196_batched_critics)):
+            p.error("V196 fast profile requires Train10-12k/E1024/B2048/U4/Val100/Test1000, cuda0 world/cuda1 learner, compact GPU replay, no pooled eval")
+        args.replay_capacity=1_024_000
+    elif (args.episodes!=20000 or args.eval_episodes!=1000
         or args.validation_episodes!=100 or args.log_interval!=100
         or args.seed>2**31-1-200000 or args.resume_state
         or args.envs!=4096 or args.batch_size!=8192):
         p.error("V180 requires E4096/B8192/Train20k/log100/Val100/Test1000 and fresh run")
+    elif f.replay_backend=="cuda_compact_fp16" or f.v196_fused_adam or f.v196_batched_critics or f.v196_amp_fp16:
+        p.error("V196 CUDA replay and fused Adam require --v196-fast-t4-profile")
     from scripts.gpu.v190_episode_observability import windows_from_string
     try:args.episode_window_sizes=",".join(map(str,windows_from_string(f.episode_window_sizes)))
     except ValueError as exc:p.error(str(exc))
     args.episode_observability=f.episode_observability
     args.parameter_sharing=bool(f.parameter_sharing)
+    args.v196_fast_t4_profile=fast
+    args.v196_fused_adam=bool(f.v196_fused_adam)
+    args.v196_batched_critics=bool(f.v196_batched_critics)
+    args.v196_amp_fp16=bool(f.v196_amp_fp16)
     args.dual_gpu_pooled_eval=bool(f.dual_gpu_pooled_eval)
     if args.parameter_sharing and (f.resume_post_training or args.checkpoint_interval or args.resume_state or getattr(args,"v147_inactive_agent_mask",False) or getattr(args,"v149_per_agent_alpha",False)):
         p.error("V192 shared actor requires fresh training with actor-only checkpoint bank, not full-state resume")
@@ -121,6 +146,12 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
     if args.replay_backend=="disk_mmap":
         location=args.replay_mmap_root/folder.name
         cmd.extend(["--replay-backend","disk_mmap","--replay-mmap-dir",str(location)])
+    if getattr(args,"v196_fast_t4_profile",False):
+        _replace_value(cmd,"--replay-capacity","1024000")
+        cmd.extend(["--replay-backend","cuda_compact_fp16","--fast-t4-profile"])
+        if getattr(args,"v196_fused_adam",False):cmd.append("--fused-adam")
+        if getattr(args,"v196_batched_critics",False):cmd.append("--batched-critics")
+        if getattr(args,"v196_amp_fp16",False):cmd.append("--amp-fp16")
     _replace_value(cmd,"--validation-every-episodes","0")
     _replace_value(cmd,"--eval-episodes","0")
     cmd.remove("--save-validation-snapshots")
@@ -151,6 +182,13 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
              "--validation-episodes","100","--test-episodes","1000",
              "--world-device",args.world_device,"--learner-device",args.learner_device]
     info.update(
+        v196_fast_t4_profile=bool(getattr(args,"v196_fast_t4_profile",False)),
+        v196_storage_dtype="fp16_observation_fp32_training" if getattr(args,"v196_fast_t4_profile",False) else "fp32",
+        v196_replay_capacity=1024000 if getattr(args,"v196_fast_t4_profile",False) else args.replay_capacity,
+        v196_optimizer_fused=bool(getattr(args,"v196_fused_adam",False)),
+        v196_amp_fp16=bool(getattr(args,"v196_amp_fp16",False)),
+        v196_critic_variant=("six_independent_bmm_twin_critics_alive_masked"
+            if getattr(args,"v196_batched_critics",False) else "six_independent_twin_critics_unchanged"),
         replay_backend=args.replay_backend,
         replay_mmap_dir=str(args.replay_mmap_root/folder.name) if args.replay_backend=="disk_mmap" else None,
         training_command=cmd,tracking_command=track,
@@ -195,6 +233,15 @@ def disk_preflight(args):
     check=argparse.Namespace(**vars(args))
     check.execute=False
     canonical.preflight(check)
+    if getattr(args,"v196_fast_t4_profile",False) and args.execute:
+        import torch
+        if not torch.cuda.is_available() or torch.cuda.device_count()<2:
+            raise RuntimeError("V196 fast T4x2 requires BOTH CUDA GPU0 and GPU1")
+        from scripts.gpu.v196_cuda_compact_replay import compact_bytes
+        required=compact_bytes(1_024_000,1024,553)
+        free,_=torch.cuda.mem_get_info(torch.device('cuda:1'))
+        if free<required+4*1024**3:
+            raise MemoryError("V196 compact GPU1 replay cannot fit along with 4GiB learner reserve")
     if not all(canonical.frozen_pin_checks().values()):
         raise RuntimeError("Frozen V157 scenario/learners SHA changed")
     if args.execute and getattr(args,"dual_gpu_pooled_eval",False):

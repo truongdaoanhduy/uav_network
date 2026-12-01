@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 import pytest
 
-NOTEBOOK = Path(__file__).resolve().parents[1]/'notebooks/UAV_V194_KAGGLE_UI_FULLFLOW_SHARED_MATD3_DUAL_GPU8192.ipynb'
+NOTEBOOK = Path(__file__).resolve().parents[1]/'notebooks/UAV_V194_KAGGLE_UI_FULLFLOW_SHARED_MATD3_DUAL_GPU8192.ipynb.json'
 SHA='0597652170a33df120462c9bb2b7e9def811e615'
 
 
