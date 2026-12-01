@@ -62,8 +62,12 @@ class ActorOnlyCheckpoint:
             raise ValueError("Unsupported canonical algorithm")
         data=torch.load(path,map_location="cpu",weights_only=True,mmap=True)
         expected="v87_canonical_continuous_"+algorithm
-        if data.get("format")!=expected:
+        shared_format="v192_shared_actor_"+algorithm
+        is_shared=data.get("format")==shared_format
+        if data.get("format")!=expected and not is_shared:
             raise ValueError("Checkpoint format/algorithm mismatch: "+str(data.get("format")))
+        if not is_shared and data.get("sharing","independent_6")!="independent_6":
+            raise ValueError("Legacy checkpoint cannot declare shared actor parameters")
         obs_dim=int(data["obs_dim"])
         state_dim=int(data["state_dim"])
         conf=data["config"]
@@ -75,10 +79,13 @@ class ActorOnlyCheckpoint:
         if hp["activation"]!="relu" or hp["actor_layer_norm"] or hp["critic_layer_norm"]:
             raise ValueError("Noncanonical checkpoint architecture")
         hidden=hp["hidden_sizes"]
-        actors=nn.ModuleList([
-            _plain_relu_mlp(obs_dim,hidden,2 if algorithm=="matd3" else 4)
-            for _ in range(6)])
-        actors.load_state_dict(data["actors"],strict=True)
+        if is_shared:
+            if data.get("sharing")!="actor_all_6":raise ValueError("Shared actor metadata missing")
+            shared=_plain_relu_mlp(obs_dim,hidden,2 if algorithm=="matd3" else 4)
+            actors=nn.ModuleList([shared]*6)
+        else:
+            actors=nn.ModuleList([_plain_relu_mlp(obs_dim,hidden,2 if algorithm=="matd3" else 4) for _ in range(6)])
+        (actors[0] if is_shared else actors).load_state_dict(data["actors"],strict=True)
         actors=actors.to(device).eval().requires_grad_(False)
         return cls(actors=actors,algorithm=algorithm,obs_dim=obs_dim,
                    state_dim=state_dim,model_updates=data.get("updates",0),

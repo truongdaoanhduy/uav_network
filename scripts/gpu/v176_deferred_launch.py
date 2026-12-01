@@ -35,6 +35,7 @@ def parse_args(argv=None):
     p.add_argument("--kaggle-account",default=None)
     p.add_argument("--kaggle-url",default=None)
     p.add_argument("--resource-poll-sec",type=float,default=2.0)
+    p.add_argument("--parameter-sharing",action="store_true",help="V192 experimental shared actor (MATD3/MASAC), no change to frozen scenario")
     p.add_argument("--episode-observability",action=argparse.BooleanOptionalAction,default=True,
                    help="V190: future TRAINING runs archive lossless episodes and 32/64/128 W&B windows")
     p.add_argument("--episode-window-sizes",default="32,64,128")
@@ -72,6 +73,9 @@ def parse_args(argv=None):
     try:args.episode_window_sizes=",".join(map(str,windows_from_string(f.episode_window_sizes)))
     except ValueError as exc:p.error(str(exc))
     args.episode_observability=f.episode_observability
+    args.parameter_sharing=bool(f.parameter_sharing)
+    if args.parameter_sharing and (f.resume_post_training or args.checkpoint_interval or args.resume_state or getattr(args,"v147_inactive_agent_mask",False) or getattr(args,"v149_per_agent_alpha",False)):
+        p.error("V192 shared actor requires fresh training with actor-only checkpoint bank, not full-state resume")
     args.resource_poll_sec=f.resource_poll_sec
     args.tracking_ready_timeout_sec=f.tracking_ready_timeout_sec
     args.tracking_finish_timeout_sec=f.tracking_finish_timeout_sec
@@ -106,6 +110,7 @@ def _replace_value(cmd:list[str],name:str,value:str)->None:
 def plan(args,algorithm:str,folder:Path,runid:str)->dict:
     info=canonical.dry_plan(args,algorithm,folder,runid)
     cmd=info["training_command"]
+    if getattr(args,"parameter_sharing",False):cmd.append("--share-actor-parameters")
     if getattr(args,"episode_observability",False):
         # Explicit raw-first contract, independent of future CLI defaults.
         cmd.extend(["--episode-raw-logging","--episode-window-sizes",args.episode_window_sizes,
@@ -148,6 +153,8 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
         actor_snapshot_keep_all=True,
         actor_snapshot_kind="actor_only_not_resume",
         training_log_interval_vector_steps=100,
+        actor_parameter_sharing="actor_all_6" if getattr(args,"parameter_sharing",False) else "independent_6",
+        shared_parameter_optimizer_steps_per_update=1 if getattr(args,"parameter_sharing",False) else 6,
         raw_first_observability=bool(getattr(args,"episode_observability",False)),
         raw_first_streams=["episodes","reward","optimizer","progress","validation","test"],
         raw_first_rebuild_script="scripts/gpu/v191_rebuild_all_plots.py",

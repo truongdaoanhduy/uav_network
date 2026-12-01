@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""V190 observability for the V84 Warp MATD3/MASAC training runner.
-Preserves shielded replay, step overflow guard and pre-reset episode counters.
-Only adds opt-in lossless episode and W&B window logging.
-"""
+"""Frozen V157 Warp train runner plus opt-in V190 telemetry and V192 shared actors."""
 from __future__ import annotations
 import argparse
 from dataclasses import asdict
@@ -101,7 +98,10 @@ def main() -> int:
             from uav_network.algorithms.baselines.canonical_continuous import (
                 CanonicalContinuousMASAC, CanonicalContinuousMATD3,
             )
-            if args.v149_per_agent_alpha:
+            if args.share_actor_parameters:
+                from scripts.gpu.v192_shared_actor import SharedActorMATD3, SharedActorMASAC
+                learner_cls = SharedActorMATD3 if args.algorithm=="matd3" else SharedActorMASAC
+            elif args.v149_per_agent_alpha:
                 from uav_network.algorithms.baselines.v149_masked_continuous import CanonicalContinuousMASAC as MaskedMASACV149
                 learner_cls = MaskedMASACV149
             elif args.v147_inactive_agent_mask:
@@ -147,13 +147,14 @@ def main() -> int:
         identity=run_identity(
             args, runner_path=Path(__file__), scenario_path=args.scenario,
             learner_path=args.learner_config,
-            model_path=(ROOT/"uav_network/algorithms/baselines/"/
-                        ("v149_masked_continuous.py" if args.v149_per_agent_alpha else
-                         "v147_masked_continuous.py" if args.v147_inactive_agent_mask else "canonical_continuous.py")
+            model_path=((ROOT/"scripts/gpu/v192_shared_actor.py") if args.share_actor_parameters else
+                        (ROOT/"uav_network/algorithms/baselines"/(
+                         "v149_masked_continuous.py" if args.v149_per_agent_alpha else
+                         "v147_masked_continuous.py" if args.v147_inactive_agent_mask else "canonical_continuous.py"))
                         if args.baseline_mode=="canonical_continuous" else None),
             device_name=(torch.cuda.get_device_name(0) if args.learner_device.startswith("cuda") or args.learner_device=="cuda" else str(args.learner_device)),
         )
-        identity.update(v149_per_agent_alpha=bool(args.v149_per_agent_alpha),
+        identity.update(v192_shared_actor=bool(args.share_actor_parameters),v149_per_agent_alpha=bool(args.v149_per_agent_alpha),
             v151_train_episodes=int(args.episodes),v151_episode_steps=int(args.episode_steps),
             v151_validation_every_episodes=int(args.validation_every_episodes),
             v151_keep_model_snapshots=int(args.keep_model_snapshots))

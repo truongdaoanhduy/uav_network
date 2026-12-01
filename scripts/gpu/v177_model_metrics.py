@@ -35,7 +35,7 @@ def model_parameter_counts(model)->dict:
     actors=count(model.actors)
     actor_each=[count(actor) for actor in model.actors]
     if len(actor_each)!=6 or len(set(actor_each))!=1:
-        raise ValueError("Expected six unshared identically shaped UAV Actor networks")
+        raise ValueError("Expected six identically shaped UAV actor inputs (shared or independent)")
     critics=count(model.critics_q1)+count(model.critics_q2)
     targets=count(model.target_q1)+count(model.target_q2)
     if model.algorithm=="matd3":
@@ -57,6 +57,8 @@ def model_parameter_counts(model)->dict:
         action_dim=int(model.act_dim),
         actor_parameters_per_uav=int(actor_each[0]),
         actor_parameters_total=int(actors),
+        actor_shared_flag=1 if getattr(model,"shared_actor",False) else 0,
+        actor_unique_networks=1 if getattr(model,"shared_actor",False) else 6,
         online_critic_parameters_total=int(critics),
         entropy_parameters_total=int(alpha),
         target_parameters_total=int(targets),

@@ -91,12 +91,16 @@ class ActorBank:
                 or cfg[learner.algorithm]["activation"]!="relu"
                 or cfg[learner.algorithm]["actor_layer_norm"]):
             raise ValueError("Frozen canonical actor architecture mismatch")
+        shared=bool(getattr(learner,"shared_actor",False))
+        if shared and len({id(x) for x in learner.actors})!=1:
+            raise ValueError("Shared actor identity broken before snapshot")
         payload={
-            "format":"v87_canonical_continuous_"+learner.algorithm,
+            "format":("v192_shared_actor_" if shared else "v87_canonical_continuous_")+learner.algorithm,
+            "sharing":"actor_all_6" if shared else "independent_6",
             "config":cfg,"obs_dim":553,"state_dim":3318,
             "updates":int(learner.updates),
-            "actors":{k:t.detach().cpu().clone()
-                      for k,t in learner.actors.state_dict().items()},
+            "actors":{k:t.detach().cpu().clone() for k,t in learner.actors[0].state_dict().items()}
+                      if shared else {k:t.detach().cpu().clone() for k,t in learner.actors.state_dict().items()},
         }
         try:
             torch.save(payload,tmp)
@@ -107,7 +111,8 @@ class ActorBank:
                  bytes=target.stat().st_size,vector_step=vector_step,
                  true_transitions=vector_step*self.manifest["envs"],
                  training_episodes_completed=int(episodes),
-                 actor_updates=int(learner.updates),final=bool(final))
+                 actor_updates=int(learner.updates),final=bool(final),
+                 parameter_sharing="actor_all_6" if shared else "independent_6")
         self.manifest["snapshots"].append(row)
         if final:
             self.manifest["complete"]=True
@@ -140,6 +145,9 @@ def read_manifest(root: Path,*,required_final_step:int|None=None)->dict:
         raise ValueError("Actor bank missing required final vector step")
     if not data.get("complete") or data.get("final_step")!=rows[-1]["vector_step"] or not rows[-1]["final"]:
         raise ValueError("Incomplete deferred Actor snapshot bank")
+    sharing_modes={row.get("parameter_sharing","independent_6") for row in rows}
+    if len(sharing_modes)!=1 or not sharing_modes.issubset({"independent_6","actor_all_6"}):
+        raise ValueError("Actor bank has mixed or unknown parameter sharing formats")
     names=set()
     for row in rows:
         filename=row["file"]
@@ -150,6 +158,8 @@ def read_manifest(root: Path,*,required_final_step:int|None=None)->dict:
         path=root/filename
         if not path.is_file() or digest(path)!=row.get("sha256") or path.stat().st_size!=row["bytes"]:
             raise ValueError("Actor snapshot SHA/hash/size mutated or missing")
+        if row.get("parameter_sharing","independent_6") not in ("actor_all_6","independent_6"):
+            raise ValueError("Invalid parameter sharing manifest")
         if (row.get("kind")!="actor_only" or
             row.get("true_transitions")!=row["vector_step"]*envs):
             raise ValueError("Actor snapshot metadata mismatch")

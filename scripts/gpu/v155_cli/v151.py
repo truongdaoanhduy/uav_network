@@ -43,6 +43,7 @@ def parse_and_validate_args(ROOT: Path, description: str):
     parser.add_argument("--replay-action-mode", choices=["raw", "raw_penalized", "executed", "dual"], default="raw")
     parser.add_argument("--baseline-mode", choices=["hybrid", "canonical_continuous"], default="canonical_continuous")
     parser.add_argument("--v147-inactive-agent-mask", action="store_true", help="Prior V147 mask variant, for comparison only")
+    parser.add_argument("--share-actor-parameters", action="store_true", help="V192 opt-in one actor/Adam across 6 UAVs (CTDE); separate experiment")
     parser.add_argument("--v149-per-agent-alpha", action="store_true",
                         help="Experimental V149 MASAC variant with true per-UAV Adam bias correction")
     parser.add_argument("--save-checkpoint", type=Path, default=None)
@@ -124,6 +125,8 @@ def parse_and_validate_args(ROOT: Path, description: str):
         parser.error("V147: training/validation/test seeds must be pairwise distinct")
     if any(s < 0 or s > 2**31 - 1 for s in (args.seed, args.validation_seed, args.eval_seed)):
         parser.error("V172: training/validation/test seeds must lie in int32 non-negative range [0, 2147483647]")
+    if args.share_actor_parameters and (args.v147_inactive_agent_mask or args.v149_per_agent_alpha or args.resume is not None or args.checkpoint_interval or args.compile_networks):
+        parser.error("V192 shared actor cannot combine with V147/V149, full-state resume/checkpoints or compile")
     if args.v149_per_agent_alpha:
         if args.algorithm != "masac" or args.baseline_mode != "canonical_continuous" or args.v147_inactive_agent_mask:
             parser.error("V149 alpha masking is opt-in MASAC/canonical only; cannot combine V147 variant")
