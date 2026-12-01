@@ -98,7 +98,10 @@ def main() -> int:
             from uav_network.algorithms.baselines.canonical_continuous import (
                 CanonicalContinuousMASAC, CanonicalContinuousMATD3,
             )
-            if args.share_actor_parameters:
+            if args.v207_actor_batchnorm:
+                from scripts.gpu.v207_actor_batchnorm import select_bn_learner
+                learner_cls=select_bn_learner(args)
+            elif args.share_actor_parameters:
                 learner_cls=profile.select_shared_actor(args)
             elif args.v149_per_agent_alpha:
                 from uav_network.algorithms.baselines.v149_masked_continuous import CanonicalContinuousMASAC as MaskedMASACV149

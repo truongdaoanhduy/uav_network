@@ -37,6 +37,8 @@ def parse_args(argv=None):
     p.add_argument("--v196-batched-critics",action="store_true")
     p.add_argument("--v199-independent-bmm",action="store_true",help="Opt-in original independent actors with BMM, never parameter sharing")
     p.add_argument("--v200-flex-baseline",action="store_true",help="Opt-in E/B/U/R/episodes pilot sweep; no algo changes")
+    p.add_argument("--v207-actor-batchnorm",action="store_true",
+                   help="EXPERIMENTAL actor-only BatchNorm1d; not vanilla baseline; Val100/Test1000 remains")
     p.add_argument("--v200-updates-per-step",type=int,default=4)
     p.add_argument("--v200-replay-capacity",type=int,default=None)
     p.add_argument("--v200-snapshot-stride",type=int,choices=(100,250,500,1000,2000,4000,8000),default=100,
@@ -84,6 +86,12 @@ def parse_args(argv=None):
     args=canonical.parse_args(remain)
     fast=bool(f.v196_fast_t4_profile)
     if f.v200_flex_baseline and not fast:p.error('V200 flex requires fast CUDA baseline profile')
+    if f.v207_actor_batchnorm and not (
+            f.v200_flex_baseline and f.v196_batched_critics
+            and f.replay_backend=='cuda_compact_fp32'
+            and f.fp32_matmul_precision=='highest'
+            and (f.parameter_sharing or f.v199_independent_bmm)):
+        p.error('V207 BN requires explicit FP32 fast BMM flex experiment (not canonical vanilla)')
     if not f.v200_flex_baseline and (f.v200_replay_capacity or f.v200_updates_per_step!=4 or f.v200_snapshot_stride!=100):
         p.error('V200 pilot tuning flags require --v200-flex-baseline')
     if f.v199_independent_bmm and (not fast or not f.v196_batched_critics or f.parameter_sharing or f.v196_amp_fp16):
@@ -127,6 +135,7 @@ def parse_args(argv=None):
     args.v196_batched_critics=bool(f.v196_batched_critics)
     args.v199_independent_bmm=bool(f.v199_independent_bmm)
     args.v200_flex_baseline=bool(f.v200_flex_baseline)
+    args.v207_actor_batchnorm=bool(f.v207_actor_batchnorm)
     args.v200_snapshot_stride=int(f.v200_snapshot_stride)
     args.fp32_matmul_precision=f.fp32_matmul_precision
     args.v196_amp_fp16=bool(f.v196_amp_fp16)
@@ -165,6 +174,7 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
     info=canonical.dry_plan(args,algorithm,folder,runid)
     cmd=info["training_command"]
     if getattr(args,"parameter_sharing",False):cmd.append("--share-actor-parameters")
+    if getattr(args,"v207_actor_batchnorm",False):cmd.append("--v207-actor-batchnorm")
     if getattr(args,"episode_observability",False):
         # Explicit raw-first contract, independent of future CLI defaults.
         cmd.extend(["--episode-raw-logging","--episode-window-sizes",args.episode_window_sizes,
@@ -229,6 +239,7 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
         v196_amp_fp16=bool(getattr(args,"v196_amp_fp16",False)),
         v199_independent_bmm=bool(getattr(args,"v199_independent_bmm",False)),
         v200_flex_baseline=bool(getattr(args,"v200_flex_baseline",False)),
+        v207_actor_batchnorm_experiment=bool(getattr(args,"v207_actor_batchnorm",False)),
         v200_snapshot_stride=int(getattr(args,"v200_snapshot_stride",100)),
         fp32_matmul_precision=getattr(args,"fp32_matmul_precision","highest"),
         v197_amp_bf16=bool(getattr(args,"v197_amp_bf16",False)),

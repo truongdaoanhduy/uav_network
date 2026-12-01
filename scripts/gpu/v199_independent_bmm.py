@@ -25,6 +25,12 @@ def _batch(obj, batch):
 
 
 def _fwd(nets, inputs):
+    # V207 opt-in actor BN cannot be fused by the plain Linear/ReLU BMM kernel.
+    # Preserve exact V199 execution for unchanged vanilla actors and critics.
+    if any(isinstance(layer, torch.nn.BatchNorm1d) for layer in nets[0]):
+        if inputs.ndim != 3 or inputs.shape[0] != len(nets):
+            raise ValueError('V207 BN actors require [agents,batch,obs]')
+        return torch.stack([net(inputs[i]) for i,net in enumerate(nets)],dim=0).squeeze(-1)
     return batched_ensemble_forward(nets,inputs)
 
 

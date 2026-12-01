@@ -42,6 +42,8 @@ def parse_and_validate_args(ROOT: Path, description: str):
                         help="V196 opt-in CUDA fused Adam (fresh actor/critics only)")
     parser.add_argument("--independent-bmm",action="store_true",help="V199 independent actors/critics, vectorized GEMM only")
     parser.add_argument("--v200-flex-baseline",action="store_true",help="Opt-in 11k/20k safe experimental GPU budget sweep")
+    parser.add_argument("--v207-actor-batchnorm",action="store_true",
+                        help="V207 separate EXPERIMENT: actor hidden Linear-BatchNorm1d-ReLU, critics unchanged")
     parser.add_argument("--fp32-matmul-precision",choices=("highest","high"),default="highest",help="highest=IEEE FP32; high=opt-in TF32")
     parser.add_argument("--batched-critics",action="store_true",
                         help="V196 BMM batched six independent centralized critics + alive masking")
@@ -174,6 +176,12 @@ def parse_and_validate_args(ROOT: Path, description: str):
         parser.error("V197 one-GPU compact replay requires --fast-t4-profile")
     elif args.replay_capacity != 500_000:
         parser.error("V145 requires exactly 500,000 CPU replay transitions")
+    if args.v207_actor_batchnorm and not (
+            args.fast_t4_profile and args.v200_flex_baseline and args.batched_critics
+            and (args.share_actor_parameters or args.independent_bmm)
+            and args.replay_backend=='cuda_compact_fp32'
+            and args.fp32_matmul_precision=='highest'):
+        parser.error('V207 actor BatchNorm requires fast FP32 flex BMM profile, explicit sharing mode')
     if args.v197_single_gpu_compact and args.learner_device!="cuda:0":
         parser.error("V197 one-GPU compact profile must use learner cuda:0")
     if args.independent_bmm and (not fast or not args.batched_critics or args.share_actor_parameters

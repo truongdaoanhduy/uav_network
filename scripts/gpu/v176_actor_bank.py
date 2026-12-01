@@ -94,8 +94,11 @@ class ActorBank:
         shared=bool(getattr(learner,"shared_actor",False))
         if shared and len({id(x) for x in learner.actors})!=1:
             raise ValueError("Shared actor identity broken before snapshot")
+        bn_experiment=bool(getattr(learner,'v207_actor_batchnorm',False))
         payload={
-            "format":("v192_shared_actor_" if shared else "v87_canonical_continuous_")+learner.algorithm,
+            "format":("v207_bn_shared_actor_" if shared else "v207_bn_independent_actor_") + learner.algorithm
+                     if bn_experiment else ("v192_shared_actor_" if shared else "v87_canonical_continuous_")+learner.algorithm,
+            "actor_architecture":"linear_bn_relu_actor_only" if bn_experiment else "plain_relu_vanilla",
             "sharing":"actor_all_6" if shared else "independent_6",
             "config":cfg,"obs_dim":553,"state_dim":3318,
             "updates":int(learner.updates),

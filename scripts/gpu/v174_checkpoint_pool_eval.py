@@ -63,9 +63,14 @@ class ActorOnlyCheckpoint:
         data=torch.load(path,map_location="cpu",weights_only=True,mmap=True)
         expected="v87_canonical_continuous_"+algorithm
         shared_format="v192_shared_actor_"+algorithm
-        is_shared=data.get("format")==shared_format
-        if data.get("format")!=expected and not is_shared:
+        bn_shared='v207_bn_shared_actor_'+algorithm
+        bn_independent='v207_bn_independent_actor_'+algorithm
+        is_bn=data.get('format') in (bn_shared,bn_independent)
+        is_shared=data.get('format') in (shared_format,bn_shared)
+        if data.get('format') not in (expected,shared_format,bn_shared,bn_independent):
             raise ValueError("Checkpoint format/algorithm mismatch: "+str(data.get("format")))
+        if is_bn != (data.get('actor_architecture')=='linear_bn_relu_actor_only'):
+            raise ValueError('BN checkpoint architecture tag mismatch')
         if not is_shared and data.get("sharing","independent_6")!="independent_6":
             raise ValueError("Legacy checkpoint cannot declare shared actor parameters")
         obs_dim=int(data["obs_dim"])
@@ -79,12 +84,17 @@ class ActorOnlyCheckpoint:
         if hp["activation"]!="relu" or hp["actor_layer_norm"] or hp["critic_layer_norm"]:
             raise ValueError("Noncanonical checkpoint architecture")
         hidden=hp["hidden_sizes"]
+        if is_bn:
+            from scripts.gpu.v207_actor_batchnorm import bn_actor_mlp
+            constructor=bn_actor_mlp
+        else:
+            constructor=_plain_relu_mlp
         if is_shared:
             if data.get("sharing")!="actor_all_6":raise ValueError("Shared actor metadata missing")
-            shared=_plain_relu_mlp(obs_dim,hidden,2 if algorithm=="matd3" else 4)
+            shared=constructor(obs_dim,hidden,2 if algorithm=="matd3" else 4)
             actors=nn.ModuleList([shared]*6)
         else:
-            actors=nn.ModuleList([_plain_relu_mlp(obs_dim,hidden,2 if algorithm=="matd3" else 4) for _ in range(6)])
+            actors=nn.ModuleList([constructor(obs_dim,hidden,2 if algorithm=="matd3" else 4) for _ in range(6)])
         (actors[0] if is_shared else actors).load_state_dict(data["actors"],strict=True)
         actors=actors.to(device).eval().requires_grad_(False)
         return cls(actors=actors,algorithm=algorithm,obs_dim=obs_dim,
