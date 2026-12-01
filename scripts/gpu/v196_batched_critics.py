@@ -56,6 +56,13 @@ def _gradient_step(obj,loss,optimizers):
     else:
         scaler.scale(loss).backward()
         for opt in optimizers:scaler.step(opt)
+        # Shared GradScaler is updated ONCE per learner iteration, after
+        # every critic/actor optimizer was stepped (PyTorch AMP contract).
+
+
+def _finish_amp_update(obj):
+    scaler=getattr(obj,'_v196_grad_scaler',None)
+    if scaler is not None:
         scaler.update()
 
 
@@ -138,6 +145,7 @@ class SharedActorBatchedCriticMATD3(SharedActorMATD3):
                 for src,tgt in ((self.actors,self.target_actors),
                                 (self.critics_q1,self.target_q1),(self.critics_q2,self.target_q2)):
                     polyak_foreach(src,tgt,self.tau)
+        _finish_amp_update(self)
         return metrics
 
 
@@ -208,4 +216,5 @@ class SharedActorBatchedCriticMASAC(SharedActorMASAC):
         out={'critic_loss':float(per.detach().mean()),'alpha_mean':float(self.log_alpha.exp().mean())}
         if actor_loss is not None:out['actor_loss']=actor_loss
         else:out['actor_skipped_all_dead']=1.0
+        _finish_amp_update(self)
         return out

@@ -24,6 +24,9 @@ tomli==2.5.0 ; python_version < "3.11"
 # Logging/metrics and remote artifacts used by the V151/V157 launcher.
 # Exact versions are from the successful Vast RTX 3060 Python 3.10 installation.
 wandb==0.31.2
+# V185-V190 dashboard integration and V194 Kaggle notebook regression tests.
+wandb-workspaces==0.4.13
+nbformat==5.10.4
 huggingface-hub==1.33.0
 matplotlib==3.10.9
 

@@ -31,6 +31,10 @@ EVALUATOR=ROOT/"scripts/gpu/v176_deferred_eval.py"
 def parse_args(argv=None):
     p=argparse.ArgumentParser(add_help=False)
     p.add_argument("--replay-backend",choices=("cpu_ram","disk_mmap","cuda_compact_fp16"),default="cpu_ram")
+    p.add_argument("--gpu-mode",choices=("dual","single","auto"),default="dual",
+                   help="V197 opt-in: dual=cuda0/cuda1 (V196 default), single=cuda0/cuda0, auto=detected")
+    p.add_argument("--v197-vast-1gpu",action="store_true",
+                   help="Opt-in Vast 12GiB capacity 524288 instead of V196 1024000; requires --gpu-mode single/auto")
     p.add_argument("--v196-fast-t4-profile",action="store_true",
                    help="Opt-in E1024/B2048, Train10-12k, replay1.024M FP16 cuda:1")
     p.add_argument("--v196-fused-adam",action="store_true",
@@ -72,19 +76,32 @@ def parse_args(argv=None):
                         ("--batch-size", "2048" if f.v196_fast_t4_profile else "8192")):
         if not any(x == flag or x.startswith(flag + "=") for x in remain):
             remain = [flag, value, *remain]
+    if f.v196_fast_t4_profile and f.gpu_mode != "dual":
+        from scripts.gpu.v197_device_topology import resolve_gpu_topology
+        selected=resolve_gpu_topology(f.gpu_mode)
+        if any(x=="--learner-device" or x.startswith("--learner-device=") for x in remain):
+            supplied=canonical.parse_args(remain).learner_device
+            if supplied!=selected["learner_device"]:
+                p.error("Explicit --learner-device conflicts with --gpu-mode")
+        else:
+            remain=["--learner-device",selected["learner_device"],*remain]
     args=canonical.parse_args(remain)
     fast=bool(f.v196_fast_t4_profile)
+    if f.v197_vast_1gpu and (not fast or f.gpu_mode=="dual" or args.learner_device!="cuda:0"):
+        p.error("V197 Vast 1GPU requires --v196-fast-t4-profile and --gpu-mode single/auto resolving to cuda:0")
+    if f.gpu_mode != "dual" and not fast:
+        p.error("--gpu-mode single/auto requires --v196-fast-t4-profile")
     if fast:
         if (not 10000<=args.episodes<=12000 or args.envs!=1024 or args.batch_size!=2048
             or args.eval_episodes!=1000 or args.validation_episodes!=100
             or args.log_interval!=100 or args.seed>2**31-1-200000 or args.resume_state
             or f.replay_backend!="cuda_compact_fp16" or
-            args.world_device!="cuda:0" or args.learner_device!="cuda:1" or
+            args.world_device!="cuda:0" or args.learner_device!=("cuda:0" if f.gpu_mode=="single" or (f.gpu_mode=="auto" and selected["gpu_mode"]=="single") else "cuda:1") or
             f.dual_gpu_pooled_eval or args.checkpoint_interval or
             (f.v196_batched_critics and not f.parameter_sharing) or
             (f.v196_amp_fp16 and not f.v196_batched_critics)):
             p.error("V196 fast profile requires Train10-12k/E1024/B2048/U4/Val100/Test1000, cuda0 world/cuda1 learner, compact GPU replay, no pooled eval")
-        args.replay_capacity=1_024_000
+        args.replay_capacity=524_288 if f.v197_vast_1gpu else 1_024_000
     elif (args.episodes!=20000 or args.eval_episodes!=1000
         or args.validation_episodes!=100 or args.log_interval!=100
         or args.seed>2**31-1-200000 or args.resume_state
@@ -98,6 +115,8 @@ def parse_args(argv=None):
     args.episode_observability=f.episode_observability
     args.parameter_sharing=bool(f.parameter_sharing)
     args.v196_fast_t4_profile=fast
+    args.gpu_mode=(selected["gpu_mode"] if fast and f.gpu_mode=="auto" else f.gpu_mode)
+    args.v197_vast_1gpu=bool(f.v197_vast_1gpu)
     args.v196_fused_adam=bool(f.v196_fused_adam)
     args.v196_batched_critics=bool(f.v196_batched_critics)
     args.v196_amp_fp16=bool(f.v196_amp_fp16)
@@ -147,8 +166,9 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
         location=args.replay_mmap_root/folder.name
         cmd.extend(["--replay-backend","disk_mmap","--replay-mmap-dir",str(location)])
     if getattr(args,"v196_fast_t4_profile",False):
-        _replace_value(cmd,"--replay-capacity","1024000")
+        _replace_value(cmd,"--replay-capacity",str(args.replay_capacity))
         cmd.extend(["--replay-backend","cuda_compact_fp16","--fast-t4-profile"])
+        if getattr(args,"v197_vast_1gpu",False):cmd.append("--v197-single-gpu-compact")
         if getattr(args,"v196_fused_adam",False):cmd.append("--fused-adam")
         if getattr(args,"v196_batched_critics",False):cmd.append("--batched-critics")
         if getattr(args,"v196_amp_fp16",False):cmd.append("--amp-fp16")
@@ -182,9 +202,11 @@ def plan(args,algorithm:str,folder:Path,runid:str)->dict:
              "--validation-episodes","100","--test-episodes","1000",
              "--world-device",args.world_device,"--learner-device",args.learner_device]
     info.update(
+        gpu_mode=getattr(args,"gpu_mode","dual"),
+        v197_vast_1gpu=bool(getattr(args,"v197_vast_1gpu",False)),
         v196_fast_t4_profile=bool(getattr(args,"v196_fast_t4_profile",False)),
         v196_storage_dtype="fp16_observation_fp32_training" if getattr(args,"v196_fast_t4_profile",False) else "fp32",
-        v196_replay_capacity=1024000 if getattr(args,"v196_fast_t4_profile",False) else args.replay_capacity,
+        v196_replay_capacity=args.replay_capacity,
         v196_optimizer_fused=bool(getattr(args,"v196_fused_adam",False)),
         v196_amp_fp16=bool(getattr(args,"v196_amp_fp16",False)),
         v196_critic_variant=("six_independent_bmm_twin_critics_alive_masked"
@@ -235,13 +257,15 @@ def disk_preflight(args):
     canonical.preflight(check)
     if getattr(args,"v196_fast_t4_profile",False) and args.execute:
         import torch
-        if not torch.cuda.is_available() or torch.cuda.device_count()<2:
-            raise RuntimeError("V196 fast T4x2 requires BOTH CUDA GPU0 and GPU1")
+        required_cards=2 if args.learner_device=="cuda:1" else 1
+        if not torch.cuda.is_available() or torch.cuda.device_count()<required_cards:
+            raise RuntimeError("V196 fast T4x2 requires BOTH CUDA GPU0 and GPU1" if required_cards==2 else "V197 single-GPU mode requires CUDA GPU0")
         from scripts.gpu.v196_cuda_compact_replay import compact_bytes
-        required=compact_bytes(1_024_000,1024,553)
-        free,_=torch.cuda.mem_get_info(torch.device('cuda:1'))
-        if free<required+4*1024**3:
-            raise MemoryError("V196 compact GPU1 replay cannot fit along with 4GiB learner reserve")
+        required=compact_bytes(args.replay_capacity,1024,553)
+        free,_=torch.cuda.mem_get_info(torch.device(args.learner_device))
+        reserve=int((5.5 if required_cards==1 else 4.0)*1024**3)
+        if free<required+reserve:
+            raise MemoryError(f"V197 replay cannot fit on {args.learner_device}: need {required/2**30:.3f}GiB replay + {reserve/2**30:.1f}GiB reserve, free {free/2**30:.3f}GiB")
     if not all(canonical.frozen_pin_checks().values()):
         raise RuntimeError("Frozen V157 scenario/learners SHA changed")
     if args.execute and getattr(args,"dual_gpu_pooled_eval",False):

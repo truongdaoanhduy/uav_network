@@ -1,0 +1,3 @@
+{"metrics": {"actor_grad_updated": 0.0, "critic_grad_norm_l2": 33.26152420043945, "critic_grad_tensors": 72.0, "critic_loss": 42.06245040893555}, "optimizer_step": 1, "true_transition_count": 131072, "vector_step": 128}
+{"metrics": {"actor_grad_norm_l2": 0.005776257254183292, "actor_grad_tensors": 36.0, "actor_grad_updated": 1.0, "actor_loss": -0.7864046096801758, "critic_grad_norm_l2": 11.009135246276855, "critic_grad_tensors": 72.0, "critic_loss": 43.3096923828125}, "optimizer_step": 2, "true_transition_count": 131072, "vector_step": 128}
+{"metrics": {"actor_grad_updated": 0.0, "critic_grad_norm_l2": 5.096746444702148, "critic_grad_tensors": 72.0, "critic_loss": 42.16453552246094}, "optimizer_step": 3, "true_transition_count": 131072, "vector_step": 128}

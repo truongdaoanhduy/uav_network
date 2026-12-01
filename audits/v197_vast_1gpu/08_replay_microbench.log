@@ -1,0 +1,43 @@
+{
+  "gpu": "NVIDIA GeForce RTX 3060",
+  "E": 1024,
+  "replay_capacity": 131072,
+  "batch_size": 2048,
+  "repetitions": 3,
+  "sample_iterations": 100,
+  "add_iterations": 80,
+  "synchronized_wall_time": true,
+  "results": {
+    "v196": {
+      "sample_ms_median": 1.081,
+      "add_ms_median": 0.6263,
+      "memory_gib": 1.2357,
+      "all_sample_ms": [
+        1.0624,
+        1.0848,
+        1.081
+      ],
+      "all_add_ms": [
+        0.6258,
+        0.6564,
+        0.6263
+      ]
+    },
+    "v197_zero_sync_experimental": {
+      "sample_ms_median": 1.1167,
+      "add_ms_median": 1.1391,
+      "memory_gib": 1.2359,
+      "all_sample_ms": [
+        1.1105,
+        1.1173,
+        1.1167
+      ],
+      "all_add_ms": [
+        1.1391,
+        1.1396,
+        1.1341
+      ]
+    }
+  },
+  "disclaimer": "Microbenchmark only: not environment or end-to-end training throughput"
+}

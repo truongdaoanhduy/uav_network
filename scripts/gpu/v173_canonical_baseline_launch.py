@@ -212,8 +212,9 @@ def preflight(args) -> None:
     if (args.envs, args.batch_size) not in ((1024, 2048), (4096, 8192)):
         raise ValueError("Canonical budgets limited to E1024/B2048 or E4096/B8192")
     if getattr(args,"v196_fast_t4_profile",False):
+        expected_replay=524_288 if getattr(args,"v197_vast_1gpu",False) else 1_024_000
         if ((args.envs,args.batch_size,args.replay_capacity,args.learning_starts)
-            !=(1024,2048,1_024_000,131_072)):
+            !=(1024,2048,expected_replay,131_072)):
             raise ValueError("V196 fast T4x2 experimental replay budget mismatch")
     elif args.replay_capacity != 500_000 or args.learning_starts != 131_072:
         raise ValueError("Canonical CPU replay/learning starts must remain frozen")

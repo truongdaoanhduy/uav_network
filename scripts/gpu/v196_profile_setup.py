@@ -10,9 +10,9 @@ def replay_budget(args,capacity:int,obs_dim:int):
     from scripts.gpu.v196_cuda_compact_replay import compact_bytes
     required=compact_bytes(capacity,args.envs,obs_dim)
     free,total=torch.cuda.mem_get_info(torch.device(args.learner_device))
-    reserve=4*1024**3
+    reserve=int((5.5 if str(args.learner_device)=="cuda:0" else 4.0)*1024**3)
     if free<required+reserve:
-        raise MemoryError(f'V196 GPU1 replay needs {required/2**30:.2f} GiB + 4 GiB learner reserve; free {free/2**30:.2f} GiB')
+        raise MemoryError(f'V197 {args.learner_device} replay needs {required/2**30:.2f} GiB + {reserve/2**30:.1f} GiB reserve; free {free/2**30:.2f} GiB')
     return dict(backend='cuda_compact_fp16',capacity=capacity,allocated_bytes=required,
                 gpu_free_before_bytes=free,gpu_total_bytes=total,reserved_bytes=reserve,
                 storage_quantization='FP16_observations; FP32_actions_rewards',
@@ -37,9 +37,9 @@ def create_replay(args,capacity:int,obs_dim:int,state_dim:int,learner):
         from scripts.gpu.v196_cuda_compact_replay import CudaCompactReplay
         replay=CudaCompactReplay(capacity,(6,obs_dim),state_dim,
                                  seed=args.seed,device=args.learner_device,envs=args.envs)
-        if replay.capacity!=1024000 or any(v.device!=torch.device('cuda:1') for v in replay.data.values()):
-            raise RuntimeError('V196 replay not entirely resident on GPU1')
-        info={'v141_replay_location':'cuda:1',
+        if replay.capacity!=capacity or any(v.device!=torch.device(args.learner_device) for v in replay.data.values()):
+            raise RuntimeError('V197 replay not entirely resident on learner device')
+        info={'v141_replay_location':str(args.learner_device),
               'v196_fast_t4_profile':True,
               'v196_replay_dtype':'FP16 observation / FP32 sampled tensor'}
     else:
