@@ -71,6 +71,9 @@ def create_replay(args,capacity:int,obs_dim:int,state_dim:int,learner):
 def select_canonical_independent(args):
     from uav_network.algorithms.baselines.canonical_continuous import (
         CanonicalContinuousMATD3, CanonicalContinuousMASAC)
+    if getattr(args,"v213_matd3_pre_tanh_reg",False):
+        from scripts.gpu.v213_ackermann_preg_ablation import AckermannPRegMATD3
+        return AckermannPRegMATD3
     if getattr(args,'independent_bmm',False):
         from scripts.gpu.v199_independent_bmm import IndependentBMMMATD3, IndependentBMMMASAC
         return IndependentBMMMATD3 if args.algorithm=='matd3' else IndependentBMMMASAC

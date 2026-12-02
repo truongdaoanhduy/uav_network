@@ -46,6 +46,8 @@ def parse_and_validate_args(ROOT: Path, description: str):
                         help="Opt-in V209: adjust MATD3 actor Adam LR only, critic LR untouched")
     parser.add_argument("--v209-matd3-policy-delay",type=int,choices=(2,4),default=None,
                         help="Opt-in V209: textbook TD3 policy delay (2 or 4); no new loss")
+    parser.add_argument("--v213-matd3-pre-tanh-reg", action="store_true",
+                        help="V213 only: Ackermann MATD3 1e-3 pre-tanh logit L2 actor loss; NOT canonical baseline")
     parser.add_argument("--v211-observation-transform",choices=("raw","map_affine","reference_center"),default="raw",
                         help="V211 experimental fixed invertible observation wrapper, both MATD3/MASAC and eval")
     parser.add_argument("--fp32-matmul-precision",choices=("highest","high"),default="highest",help="highest=IEEE FP32; high=opt-in TF32")
@@ -101,6 +103,12 @@ def parse_and_validate_args(ROOT: Path, description: str):
                 or args.resume is not None or not args.v200_flex_baseline
                 or args.amp_fp16 or args.amp_bf16 or args.lr_schedule!='constant'):
             parser.error('V211 wrapper requires fresh canonical FP32 fixed-LR experimental baseline')
+    if args.v213_matd3_pre_tanh_reg:
+        if (args.algorithm!="matd3" or args.baseline_mode!="canonical_continuous"
+                or not args.independent_bmm or args.share_actor_parameters or args.resume is not None
+                or args.amp_fp16 or args.amp_bf16 or args.v211_observation_transform!="raw"
+                or args.lr_schedule!="constant"):
+            parser.error("V213 MATD3 pre-tanh regularizer requires a fresh independent BMM canonical FP32 raw fixed-LR run")
     if args.v209_matd3_actor_lr is not None or args.v209_matd3_policy_delay is not None:
         if (args.algorithm != "matd3" or args.baseline_mode != "canonical_continuous"
                 or args.resume is not None or args.lr_schedule != "constant"
