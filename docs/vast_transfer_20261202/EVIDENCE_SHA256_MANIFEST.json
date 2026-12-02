@@ -1,0 +1,715 @@
+{
+  "source": "Vast RTX3060 /workspace/v223_evidence",
+  "vast_source_commit": "3d0141ae5857cbdc4df6fdfc2456c2c53e275853",
+  "copy_target": "/home/aduy/Documents/NCKH/UAV_V223_VAST_NATIVE_SNAPSHOT_20261202/gpu_evidence",
+  "file_count": 141,
+  "total_bytes": 244063867,
+  "files": [
+    {
+      "relative_path": "V223_ARCHIVE_VERIFICATION.json",
+      "bytes": 798,
+      "sha256": "32122eed217d3ae1ccfc1f5b039e6696d42dc7df40c50ab612f2e042aa88919a"
+    },
+    {
+      "relative_path": "V223_GIT_DELTA_FROM_V222.patch",
+      "bytes": 54263,
+      "sha256": "acdeec559870ecd14f7f2d47995dcde81823e3926f63775e004674ba027ae608"
+    },
+    {
+      "relative_path": "V223_SOURCE_BRANCH_VERIFIED.bundle",
+      "bytes": 25203563,
+      "sha256": "0ac757af97cf45011e80887e10ab2d310783bf94c7c081ef4afb2afef5884d4d"
+    },
+    {
+      "relative_path": "masac_v157_STRICT_T1000/EXACT_COMMAND_AND_HYPOTHESIS.json",
+      "bytes": 2616,
+      "sha256": "56a97d7137bc425b619d22f7a7c70e5d0c94f6298258dce5aa58aab971d926f6"
+    },
+    {
+      "relative_path": "masac_v157_STRICT_T1000/V223_CAUSAL_RESULT.json",
+      "bytes": 773,
+      "sha256": "e31f90a8a0b65e92331db1c2e6e9496b01e9206a9fc25151d64ae0592c390101"
+    },
+    {
+      "relative_path": "masac_v157_STRICT_T1000/VAL100_T1000.console.log",
+      "bytes": 1126,
+      "sha256": "e8653b6db5af90b21ccf13321406acad9de73f628fb64298893d8d5f98682cf5"
+    },
+    {
+      "relative_path": "masac_v157_STRICT_T1000/actors/actor_step00000000.pt",
+      "bytes": 5022509,
+      "sha256": "ef7b669eefd9f0db50f3697accfccb22a866278277f2e6de25f208be46dccb00"
+    },
+    {
+      "relative_path": "masac_v157_STRICT_T1000/actors/actor_step00000100.pt",
+      "bytes": 5022509,
+      "sha256": "134ea5ae9d530b5cdf7473184ea767d99add3c41e1764470e37bc9234db69817"
+    },
+    {
+      "relative_path": "masac_v157_STRICT_T1000/actors/actor_step00000200.pt",
+      "bytes": 5022509,
+      "sha256": "2110b6fd20a3f924a7dc27caa400953c0c357bac17d2ba91570f4e2091381ac4"
+    },
+    {
+      "relative_path": "masac_v157_STRICT_T1000/actors/actor_step00000300.pt",
+      "bytes": 5022509,
+      "sha256": "344caed84b729ac9db80ceeb73f320122bbdb8c81f8150ee60d6771993ef0ab1"
+    },
+    {
+      "relative_path": "masac_v157_STRICT_T1000/actors/actor_step00000400.pt",
+      "bytes": 5022509,
+      "sha256": "979cae3daaf062a05c04066df8f1235ce50226a71edfd8be10b74a680ab372f3"
+    },
+    {
+      "relative_path": "masac_v157_STRICT_T1000/actors/actor_step00000500.pt",
+      "bytes": 5022509,
+      "sha256": "b0524f01c875d7a816e62259ba675d85671cace608cd4c2bd1bfca646ace957a"
+    },
+    {
+      "relative_path": "masac_v157_STRICT_T1000/actors/actor_step00000600.pt",
+      "bytes": 5022509,
+      "sha256": "5d7664bb575d0d5bf1e4c3b19a16c094e4cb534e3c583deafbc35ba2f74278ed"
+    },
+    {
+      "relative_path": "masac_v157_STRICT_T1000/actors/actor_step00000700.pt",
+      "bytes": 5022509,
+      "sha256": "4dab48198ca68bf2a8c149982f7b3d56661bebb7c1bc2c021b25fa43870935ab"
+    },
+    {
+      "relative_path": "masac_v157_STRICT_T1000/actors/actor_step00000800.pt",
+      "bytes": 5022509,
+      "sha256": "ee4ae24c42c1b74d91cb22b5106783707a9452fef224ffb50d02788a1423730b"
+    },
+    {
+      "relative_path": "masac_v157_STRICT_T1000/actors/actor_step00000900.pt",
+      "bytes": 5022509,
+      "sha256": "b215da62430f54eb436c358563cdbfdb4b37c6bedf07585761469651aecacb9e"
+    },
+    {
+      "relative_path": "masac_v157_STRICT_T1000/actors/actor_step00001000.pt",
+      "bytes": 5022509,
+      "sha256": "cf43733b58979fee52dcaf0828393179cf39b868d2fe6a676bfc697d807f418c"
+    },
+    {
+      "relative_path": "masac_v157_STRICT_T1000/actors/manifest.json",
+      "bytes": 4468,
+      "sha256": "5a2b8a8e08f9ed250f8088c2e0582c1d55178ceab940ba79c70887d832571f50"
+    },
+    {
+      "relative_path": "masac_v157_STRICT_T1000/bounded_result.episode_windows.jsonl",
+      "bytes": 66849,
+      "sha256": "985558ac225b0200785a4e001318a3aa06095b51f169d71a531edf89f9af4961"
+    },
+    {
+      "relative_path": "masac_v157_STRICT_T1000/bounded_result.episodes.jsonl",
+      "bytes": 723756,
+      "sha256": "0c446a224a77f7f2631682fa272b3d55c30b1d105b283194c00f3eb98a3dcaea"
+    },
+    {
+      "relative_path": "masac_v157_STRICT_T1000/bounded_result.json",
+      "bytes": 10635,
+      "sha256": "18578acf15ae85553d72f748760b8bf72e552db3faf4a28689cdb531552aaf0d"
+    },
+    {
+      "relative_path": "masac_v157_STRICT_T1000/bounded_result.model_params.json",
+      "bytes": 462,
+      "sha256": "727fcdd0974cd921644a62a6a976c864b829c2868d6743f37c1e3fb47e1541cf"
+    },
+    {
+      "relative_path": "masac_v157_STRICT_T1000/bounded_result.optimizer.jsonl",
+      "bytes": 1270317,
+      "sha256": "14658cabe2b12d2fcdf92530a56bfed29906b1827cc87ad38f513e31802d780d"
+    },
+    {
+      "relative_path": "masac_v157_STRICT_T1000/bounded_result.progress.jsonl",
+      "bytes": 21066,
+      "sha256": "5b9be375c74cd52c45a7f47d1c84e476c42af05d07664af28dea8d0a6214cccb"
+    },
+    {
+      "relative_path": "masac_v157_STRICT_T1000/bounded_result.reward.jsonl",
+      "bytes": 304834,
+      "sha256": "dce42fd8782f3755da328de6fc8ea730c4c43b5fc69c0ad0bf6e0e36dd68a942"
+    },
+    {
+      "relative_path": "masac_v157_STRICT_T1000/console.log",
+      "bytes": 11850,
+      "sha256": "019f4cde3832147fa779ac37135a011e0bf52aacf02ad9698a84bcf0c41aa6a0"
+    },
+    {
+      "relative_path": "masac_v157_STRICT_T1000/critic_action_gradient.jsonl",
+      "bytes": 64108,
+      "sha256": "de88963876694abc4b4cc15e332f4817dd784016c34dc240ddcfe6f392b52c54"
+    },
+    {
+      "relative_path": "masac_v157_STRICT_T1000/world_shield_layers.jsonl",
+      "bytes": 5344,
+      "sha256": "85246e8bee342e7b930a9b48047e33e25a2d9d80fb59a1916d0989e5a7fdee3f"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T1000/EXACT_COMMAND_AND_HYPOTHESIS.json",
+      "bytes": 2678,
+      "sha256": "974ed9f314034f51fa7cba55e3a689d2a7637c984254510e5dd637578d6fc08d"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T1000/V223_CAUSAL_RESULT.json",
+      "bytes": 764,
+      "sha256": "64afd1435ed6d4a27d18c40c79e9be8dcf736fffbfa043e6c44a01068b0774d9"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T1000/actors/actor_step00000000.pt",
+      "bytes": 5010221,
+      "sha256": "ed856128084deccbddea38eb84a29a9b39877813371d77731d75d8dc08bd896c"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T1000/actors/actor_step00000100.pt",
+      "bytes": 5010221,
+      "sha256": "2207f0f51a044085643a05db83daf170fc6c5f4bec0c2ef5957dba835a5ec53b"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T1000/actors/actor_step00000200.pt",
+      "bytes": 5010221,
+      "sha256": "7aecc4f6fb74e4fe83662678fd25520382ab849e44b91c7d31e82ab30341fc67"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T1000/actors/actor_step00000300.pt",
+      "bytes": 5010221,
+      "sha256": "8cdf36d750d61e68ad34e67eb43aa4e61cef0aac8efa2665d017deaa5b02543d"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T1000/actors/actor_step00000400.pt",
+      "bytes": 5010221,
+      "sha256": "8995065dc97a4d7227ffa761c1ddd21ce3e4ee73a71d18f719f35cc02d692327"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T1000/actors/actor_step00000500.pt",
+      "bytes": 5010221,
+      "sha256": "df562003e877310eede8ccf7492c36f873f4094114ed49a1f77a2d0e52e43531"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T1000/actors/actor_step00000600.pt",
+      "bytes": 5010221,
+      "sha256": "a5e4422d4869d503f209f31ccf27019d22541a01e6962913308c5210bdacf7bc"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T1000/actors/actor_step00000700.pt",
+      "bytes": 5010221,
+      "sha256": "d1326fcae391e228a8044a587f7606629db8d1e50c6f22eb68fbb4f846b39853"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T1000/actors/actor_step00000800.pt",
+      "bytes": 5010221,
+      "sha256": "c97584953157ed72de7f7c8379a0d931b8e556297e2616807a64bb43b01e9993"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T1000/actors/actor_step00000900.pt",
+      "bytes": 5010221,
+      "sha256": "a9ed87af7b2d348a912ecc0bc31007bfe883f056731c972edaf80e52e507dc9c"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T1000/actors/actor_step00001000.pt",
+      "bytes": 5010221,
+      "sha256": "093c45c2ba07fd7f77fd3547f2dde85905184ff35b6eac7f09b086fcd08b119c"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T1000/actors/manifest.json",
+      "bytes": 4471,
+      "sha256": "688d3947b0b726544a645ee03a419e716773b73388408ba9881686c3a54730be"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T1000/bounded_result.episode_windows.jsonl",
+      "bytes": 67079,
+      "sha256": "7dd12ef3313b8459b51b8428e965811f403849d7db61dc2faaa01e294cf5fea3"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T1000/bounded_result.episodes.jsonl",
+      "bytes": 723033,
+      "sha256": "4561868ddd93d2ddc6eb2bade0cbf023c8e2543c02e6836b7fbdc774a26e5a18"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T1000/bounded_result.json",
+      "bytes": 10672,
+      "sha256": "4e07451864d928d54a09450cb1fb65d3bba4a1055c6dc34083dcb4e83b3ea77a"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T1000/bounded_result.model_params.json",
+      "bytes": 462,
+      "sha256": "ab86e5dc0acdacedb8f7822be76454cdc50520f55cbe0d7705a14a7fb6b03037"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T1000/bounded_result.optimizer.jsonl",
+      "bytes": 963910,
+      "sha256": "02fc3e23ceb6f141a919e8b6acf2b2f60cea9b92880e75f4a9134630b06926d7"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T1000/bounded_result.progress.jsonl",
+      "bytes": 20278,
+      "sha256": "ed1973b7195b9369f4d9a57977d203cdc5a4e00642361b0da906d0f3637c142e"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T1000/bounded_result.reward.jsonl",
+      "bytes": 305660,
+      "sha256": "8a23ff7d62abc1b1a65162fa5e0f18efd3b9828bf0311b3895eea1368587647c"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T1000/console.log",
+      "bytes": 11887,
+      "sha256": "e6cb35ba9a68d40cbb254af2a4fc6359997cf9f9dd0c8eae0e60ddf83980afde"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T1000/critic_action_gradient.jsonl",
+      "bytes": 65605,
+      "sha256": "b7a5f0bd1c3c651c0e6af17eb3f84dce8f20b9219bcaba4c6f578e2df0f69cd2"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T1000/v223_cost_exact_trace.jsonl",
+      "bytes": 2375,
+      "sha256": "c1a5fbf45a99ebe041f85f560e7307d7edfa0321a8c43d3bf604ffca668b383f"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T1000/v223_state_action_gradient_geometry.jsonl",
+      "bytes": 47592,
+      "sha256": "afb2bce914cf55fac94e8e89e996e2ddc98814a409249b40c22126da24e5e2bc"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T1000/world_shield_layers.jsonl",
+      "bytes": 5228,
+      "sha256": "e184cce12a08bf753c4f6e9d9e0d3940f40738633ebc22fa2edeecd460745970"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T240/EXACT_COMMAND_AND_HYPOTHESIS.json",
+      "bytes": 2673,
+      "sha256": "31e3aff30c3d5c848ad0e62eda6183a0e572f810d37ea9eb48f19f92511574c0"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T240/V223_CAUSAL_RESULT.json",
+      "bytes": 774,
+      "sha256": "4d9e2916af0f745091681a691ec0eddf7d2c59b13f486134bdc5f2f632adeaba"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T240/actors/actor_step00000000.pt",
+      "bytes": 5010221,
+      "sha256": "e82f750394eda7f6e5e5a626205c53668c058e982cf60edd2cb00b4cf490981e"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T240/actors/actor_step00000100.pt",
+      "bytes": 5010221,
+      "sha256": "f9d47354e15867337ba8c4772977906b48f811491c4f3ae9b059e2fc3bb8007c"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T240/actors/actor_step00000200.pt",
+      "bytes": 5010221,
+      "sha256": "b1338f1150e6f0f74a98843bb4baa22c6a970be718b936bea80fd68272824cc3"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T240/actors/manifest.json",
+      "bytes": 1408,
+      "sha256": "bd5c78e6d11f29896e5000b9ca43ac7694c5d578ba7ffef9eec1d2b5616f7f35"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T240/bounded_result.episode_windows.jsonl",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T240/bounded_result.episodes.jsonl",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T240/bounded_result.json",
+      "bytes": 10646,
+      "sha256": "db7aa0b3feeacde7d0fdc2ae8008e5fb750f61901793039794fcc55f4316a20b"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T240/bounded_result.model_params.json",
+      "bytes": 462,
+      "sha256": "ab86e5dc0acdacedb8f7822be76454cdc50520f55cbe0d7705a14a7fb6b03037"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T240/bounded_result.optimizer.jsonl",
+      "bytes": 123952,
+      "sha256": "58b5dbbd38d18ebe12450e1bed2dd4c0093cac13f8b9090180f7b6fa6fa6affe"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T240/bounded_result.progress.jsonl",
+      "bytes": 4263,
+      "sha256": "97fb0a563e3d91c7ca568da240d2b5f239c970e09f4ccbb9acfbdc27f2dfda83"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T240/bounded_result.reward.jsonl",
+      "bytes": 72162,
+      "sha256": "8531f638ddcdc0b0f90fa49ca9fa149f1610c7c613324dd1046cbb67bd2a635e"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T240/console.log",
+      "bytes": 11771,
+      "sha256": "d1d53b344700e91d0113970371a3f5081984c90d1773d7e08a943a92eba5dee6"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T240/critic_action_gradient.jsonl",
+      "bytes": 65605,
+      "sha256": "b7a5f0bd1c3c651c0e6af17eb3f84dce8f20b9219bcaba4c6f578e2df0f69cd2"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T240/v223_cost_exact_trace.jsonl",
+      "bytes": 1657,
+      "sha256": "038f27c1cd91e361743742fa3c583e4331aca2cc37c64132c177df677891b903"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T240/v223_state_action_gradient_geometry.jsonl",
+      "bytes": 47592,
+      "sha256": "afb2bce914cf55fac94e8e89e996e2ddc98814a409249b40c22126da24e5e2bc"
+    },
+    {
+      "relative_path": "matd3_command_l2_L10_T240/world_shield_layers.jsonl",
+      "bytes": 3924,
+      "sha256": "2d80fe5a645e55b62066d50ea232b674c10e2f177b20c687dda9a26c8c8fcaad"
+    },
+    {
+      "relative_path": "matd3_command_l2_L1_T240/EXACT_COMMAND_AND_HYPOTHESIS.json",
+      "bytes": 2669,
+      "sha256": "3c592fb12df766d5340f4a44f402d88773cf6221f0d765970ef53ec1f94d0dc3"
+    },
+    {
+      "relative_path": "matd3_command_l2_L1_T240/V223_CAUSAL_RESULT.json",
+      "bytes": 774,
+      "sha256": "c6b902a6d6106457936dd71c6913ea233387e7f1c18e1d4f0b3cd73324557b63"
+    },
+    {
+      "relative_path": "matd3_command_l2_L1_T240/actors/actor_step00000000.pt",
+      "bytes": 5010221,
+      "sha256": "f83c9821126af3f4f66964b730410e9cba6faf19642764c608c4e75cf2e640f0"
+    },
+    {
+      "relative_path": "matd3_command_l2_L1_T240/actors/actor_step00000100.pt",
+      "bytes": 5010221,
+      "sha256": "cff74c9c258ca15b6e2e806e0b006c484b10b31a7233f3e457562bad5e1dca35"
+    },
+    {
+      "relative_path": "matd3_command_l2_L1_T240/actors/actor_step00000200.pt",
+      "bytes": 5010221,
+      "sha256": "1f51779cc87061a1989ae16014447ed53e0ee4875ff75cfac837124db7f1d3d5"
+    },
+    {
+      "relative_path": "matd3_command_l2_L1_T240/actors/manifest.json",
+      "bytes": 1408,
+      "sha256": "7c8ea25baa5e9a5cd62abd2d9536a7720b7339ccf955397ddc9279b5c605d646"
+    },
+    {
+      "relative_path": "matd3_command_l2_L1_T240/bounded_result.episode_windows.jsonl",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "relative_path": "matd3_command_l2_L1_T240/bounded_result.episodes.jsonl",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "relative_path": "matd3_command_l2_L1_T240/bounded_result.json",
+      "bytes": 10642,
+      "sha256": "8240bb78962d99f51b0f6322d01befd30619a07fd5c80188e466c2ad263d1d1c"
+    },
+    {
+      "relative_path": "matd3_command_l2_L1_T240/bounded_result.model_params.json",
+      "bytes": 462,
+      "sha256": "ab86e5dc0acdacedb8f7822be76454cdc50520f55cbe0d7705a14a7fb6b03037"
+    },
+    {
+      "relative_path": "matd3_command_l2_L1_T240/bounded_result.optimizer.jsonl",
+      "bytes": 124925,
+      "sha256": "ea8a19e57c7d3425134549c768c060a77c3c07d03516c50a5a7f20552776a873"
+    },
+    {
+      "relative_path": "matd3_command_l2_L1_T240/bounded_result.progress.jsonl",
+      "bytes": 4276,
+      "sha256": "371c5d8a2b851c5e0c2ec74acdf065e03e67ff2c6ac485276162c73e2515326a"
+    },
+    {
+      "relative_path": "matd3_command_l2_L1_T240/bounded_result.reward.jsonl",
+      "bytes": 72416,
+      "sha256": "67433396d745778ac5ed5e26d860ce75067333e8c6ec14d2be4d0e5e44c159c1"
+    },
+    {
+      "relative_path": "matd3_command_l2_L1_T240/console.log",
+      "bytes": 11767,
+      "sha256": "ead10cc2972722b3c9fe540a5b25a4941a547e2245797b77988295077f96b5c0"
+    },
+    {
+      "relative_path": "matd3_command_l2_L1_T240/critic_action_gradient.jsonl",
+      "bytes": 65720,
+      "sha256": "d6171f86a0122c8078d04302c3d610150d65a892d4ad3772ca0bd10727c40489"
+    },
+    {
+      "relative_path": "matd3_command_l2_L1_T240/v223_cost_exact_trace.jsonl",
+      "bytes": 1657,
+      "sha256": "be74765b6653df59c3da9adde8b6a8f616be4ce31b44a4ec678cecc833bd5394"
+    },
+    {
+      "relative_path": "matd3_command_l2_L1_T240/v223_state_action_gradient_geometry.jsonl",
+      "bytes": 48107,
+      "sha256": "4d5a43cda365f3cebc37033259717c189b58dae746304ede988a0f15dfbe24dd"
+    },
+    {
+      "relative_path": "matd3_command_l2_L1_T240/world_shield_layers.jsonl",
+      "bytes": 3902,
+      "sha256": "6c71f34fff49721d0292d984b3626d5932f495324ee70075304d285772819629"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T1000/EXACT_COMMAND_AND_HYPOTHESIS.json",
+      "bytes": 2706,
+      "sha256": "cc6beae324fb68c59e85581d88fd4f5ad9d57d30254c0d2ff7e0397edeeb3c10"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T1000/V223_CAUSAL_RESULT.json",
+      "bytes": 770,
+      "sha256": "f6361e4348c0b02739fa5300f1f2fdf118680ab0750496c8daad336450e1e6bf"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T1000/actors/actor_step00000000.pt",
+      "bytes": 5010221,
+      "sha256": "860a2de9e630b3d14a99445cd0be28be2fbe1f4cc5dbbfcfa00ea751b1b3aa6a"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T1000/actors/actor_step00000100.pt",
+      "bytes": 5010221,
+      "sha256": "d06f79caf2eb1b146780562b5b46c72148612625c8a93394e978dd2f864fcb48"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T1000/actors/actor_step00000200.pt",
+      "bytes": 5010221,
+      "sha256": "d1b4290ff318df53fe3fdae7ff3a241a2c2722009c336307a16882cc18356944"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T1000/actors/actor_step00000300.pt",
+      "bytes": 5010221,
+      "sha256": "eb5e33a5466ae746a0b8390352a19b8e57f4158acded54bc6a95c526913a41e3"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T1000/actors/actor_step00000400.pt",
+      "bytes": 5010221,
+      "sha256": "7da5b46feec12fa0d18ba541a1c96debc2188136f6da4d84948ff5a263b388f3"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T1000/actors/actor_step00000500.pt",
+      "bytes": 5010221,
+      "sha256": "4c166f7d977f047353b71de7d20b729feac215329cd3a6e37248c069c74cc3f3"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T1000/actors/actor_step00000600.pt",
+      "bytes": 5010221,
+      "sha256": "f81624bd3a7c2376632121ff931d048e80d981082fd5203bccec53891845a7aa"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T1000/actors/actor_step00000700.pt",
+      "bytes": 5010221,
+      "sha256": "9c6e24692ad5b071e9e8c41e23dc4da3b96c9ef7feaf7322443db22052976a17"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T1000/actors/actor_step00000800.pt",
+      "bytes": 5010221,
+      "sha256": "fc876e1bd2d65f8323a7510c7cb35efb8deb5bcc7611b99d4e0deb3eb53d9d22"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T1000/actors/actor_step00000900.pt",
+      "bytes": 5010221,
+      "sha256": "b6fb79d33fa96c378c2e442daf325b88696f1c1e6540604d89fc423cff92e181"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T1000/actors/actor_step00001000.pt",
+      "bytes": 5010221,
+      "sha256": "4fb46d8c0b92bd58b83e960c33fa546e90da66b00da0db1e2b799e4eaf420926"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T1000/actors/manifest.json",
+      "bytes": 4468,
+      "sha256": "1408314785452289d5f326787c90f9573753fa3006ad4e938d2deec3ac8a628e"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T1000/bounded_result.episode_windows.jsonl",
+      "bytes": 66836,
+      "sha256": "b879ee110440c847fc961f1d30431c42aca3d24d095984caa0b8f84a408b9aee"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T1000/bounded_result.episodes.jsonl",
+      "bytes": 728693,
+      "sha256": "626c455a7b34c5b908971ddb64452c46bb1a1f718cb67634d06a1dea868e2567"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T1000/bounded_result.json",
+      "bytes": 10699,
+      "sha256": "055bee72936a3c2c986a77614369dc12fb0c0354469984ee04befe6ba350c6fc"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T1000/bounded_result.model_params.json",
+      "bytes": 462,
+      "sha256": "ab86e5dc0acdacedb8f7822be76454cdc50520f55cbe0d7705a14a7fb6b03037"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T1000/bounded_result.optimizer.jsonl",
+      "bytes": 969656,
+      "sha256": "4c539b0d1cd91b23f5936c163d1b26b9a54caa0fd381e4f843aa6973573db3b0"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T1000/bounded_result.progress.jsonl",
+      "bytes": 16744,
+      "sha256": "2873a5a1e34ac8308ce3a023c9da67084c1fcfeb30554ff9df0a1fd48f944312"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T1000/bounded_result.reward.jsonl",
+      "bytes": 300198,
+      "sha256": "b56bf9c9e54def61fa3406be3894e12f8791baf5dd9b96ee5ba6a4a35652e91b"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T1000/console.log",
+      "bytes": 11914,
+      "sha256": "6b2c8c5273b9eb040d539b4240872de0cafbdc941771f97f5c8a35a10cb479f7"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T1000/critic_action_gradient.jsonl",
+      "bytes": 65145,
+      "sha256": "5202f9286a95488c3c88a898ceaae2a1756a65f2184b0bdb8b8657283a707323"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T1000/v223_cost_exact_trace.jsonl",
+      "bytes": 2480,
+      "sha256": "4315b2bbd6ceda1e4a82760409ea2722a950f90187c2d8f73fb8c12080eec6b6"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T1000/v223_state_action_gradient_geometry.jsonl",
+      "bytes": 47577,
+      "sha256": "a5e67fc7c24edf68be4324ffb9caaaf9ee314c61c5d0768224651e1521070b1c"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T1000/world_shield_layers.jsonl",
+      "bytes": 5201,
+      "sha256": "74de91b802948b866666d282e1acdc55b6852512440b591e6aa847b8fc70d6b2"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T240/EXACT_COMMAND_AND_HYPOTHESIS.json",
+      "bytes": 2701,
+      "sha256": "12656bad6bd636d382c87f9ecfe557a49f2482f284bcc46816acdf7e4d356b21"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T240/V223_CAUSAL_RESULT.json",
+      "bytes": 781,
+      "sha256": "f2533cd2be2dd8b93564fc8be3080812de4eedab0bfe4dea662ae930892f0897"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T240/actors/actor_step00000000.pt",
+      "bytes": 5010221,
+      "sha256": "e3eea8adb8551a8309371db649aa55757ea5427da874832efeb59c51b4564233"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T240/actors/actor_step00000100.pt",
+      "bytes": 5010221,
+      "sha256": "41c1700e43063c199ba08b1740d1804f4ef2cae8aa1c94738eb75154008c9bd0"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T240/actors/actor_step00000200.pt",
+      "bytes": 5010221,
+      "sha256": "1b6101f307922a29652de98424b0b894383aa0fb0456a9343f72de8b566b55b6"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T240/actors/manifest.json",
+      "bytes": 1408,
+      "sha256": "ffefaacc72b6c4f25d8f9c53358f45d7a33f295046ddc7e9585bb711249cdd5e"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T240/bounded_result.episode_windows.jsonl",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T240/bounded_result.episodes.jsonl",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T240/bounded_result.json",
+      "bytes": 10674,
+      "sha256": "d7e2535726d5d51a9ca1eb9d07b5537add184d9e8ea55c6713fec98dd00b1035"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T240/bounded_result.model_params.json",
+      "bytes": 462,
+      "sha256": "ab86e5dc0acdacedb8f7822be76454cdc50520f55cbe0d7705a14a7fb6b03037"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T240/bounded_result.optimizer.jsonl",
+      "bytes": 124387,
+      "sha256": "9eaf2140ca6a2bde699d3b7dbe34b37953de09c1326d952f8b8726ad01f7d15c"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T240/bounded_result.progress.jsonl",
+      "bytes": 4274,
+      "sha256": "3f6921005d8e99fcc9f59292ad790e9ae9bc0f97448461a3b7920b9c1d6fe33c"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T240/bounded_result.reward.jsonl",
+      "bytes": 72616,
+      "sha256": "3ea574ac4c294ecada751be4f3a403fea0376d1bfbc3b2bdf07d986e27b8bf5e"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T240/console.log",
+      "bytes": 11799,
+      "sha256": "6f91f3008c1fed836e9707c13e89c8a6b41398b4cd2df21c950fc4710c5d0682"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T240/critic_action_gradient.jsonl",
+      "bytes": 65145,
+      "sha256": "5202f9286a95488c3c88a898ceaae2a1756a65f2184b0bdb8b8657283a707323"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T240/v223_cost_exact_trace.jsonl",
+      "bytes": 1717,
+      "sha256": "89f0cef90b4ba381ff2106876a4af8ce628f4a7df6322b4df95816a521609e71"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T240/v223_state_action_gradient_geometry.jsonl",
+      "bytes": 47577,
+      "sha256": "a5e67fc7c24edf68be4324ffb9caaaf9ee314c61c5d0768224651e1521070b1c"
+    },
+    {
+      "relative_path": "matd3_executed_accel_l2_L10_T240/world_shield_layers.jsonl",
+      "bytes": 3907,
+      "sha256": "f2c5eea5bc5205104328eab5c4afbf2084c76be967bf5a2defe20c3d31b62725"
+    },
+    {
+      "relative_path": "val100_masac_v157_STRICT_T1000.json",
+      "bytes": 36284,
+      "sha256": "50fe3263edef7a33aae9b75ede23a596b687ee644251ac668f3faa7002b23efa"
+    },
+    {
+      "relative_path": "val100_masac_v157_STRICT_T200.json",
+      "bytes": 34469,
+      "sha256": "32bd8e136b21313b5a248d068ec3c7b289aa651ee3dd53e08f4da66889110c1a"
+    },
+    {
+      "relative_path": "val100_matd3_command_l2_L10_T1000.json",
+      "bytes": 34685,
+      "sha256": "556d0936841d3784ddee37f76299cf0dd46e2b0a9149546a9c58b7e163821af0"
+    },
+    {
+      "relative_path": "val100_matd3_command_l2_L10_T240.json",
+      "bytes": 34785,
+      "sha256": "86b3a8f185d742de6b1a50b20be0594ebf1b7f5e1fc2282f6729a899f4c8300a"
+    },
+    {
+      "relative_path": "val100_matd3_command_l2_L1_T240.json",
+      "bytes": 34573,
+      "sha256": "fa17b9c35b0af84d73e9555fba8e792f1add3fdb508873df5f43fda55343e9c6"
+    },
+    {
+      "relative_path": "val100_matd3_executed_accel_l2_L10_T1000.json",
+      "bytes": 34745,
+      "sha256": "f93c228ba01aa93e11cfd07badfecacfc91831f0da2aabb25b567ff327b41f2d"
+    },
+    {
+      "relative_path": "val100_matd3_executed_accel_l2_L10_T240.json",
+      "bytes": 34743,
+      "sha256": "2bb1b1cf4f9ccebbbbfb1f74938987066bcb235bc7213c7f39c9b8d08354a3d8"
+    }
+  ],
+  "raw_artifacts_on_github": false
+}
