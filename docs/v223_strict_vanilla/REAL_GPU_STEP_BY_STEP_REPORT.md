@@ -58,7 +58,7 @@ Cả ba ablation đã **thực sự đổi reward target** trong replay (xem `v2
 
 ## 7. Kiểm định thực thi
 
-- Test biệt lập `source/tests/test_v223_baseline_contract.py`: **9/9 PASS**, unittest trên Ubuntu Sandbox.
+- Test biệt lập `source/tests/test_v223_baseline_contract.py`: **10/10 PASS**, unittest trên Ubuntu Sandbox.
 - 100x Engineer `profile=logic`, target `tests/test_v223_baseline_contract.py`: **PASS** với test + git diff check; **SELF-REVIEW**, không có second reviewer. Các gate ngoài phạm vi là NOT_RUN, không được nói full-suite PASS.
 - Source mới chỉ thêm script V223 và test; byte hashes gốc được khóa, không mutate baseline. V223 reward 240 và MASAC T1000 được xác nhận với báo cáo GPU; các lần chạy dài hơn cần thêm evidence riêng.
 
@@ -112,3 +112,21 @@ Cả hai chính sách thay **reward mà Critic học** nhưng không thay file s
 - GPU stack sau cài: PyTorch **2.7.1+cu118** (CUDA runtime 11.8), NVIDIA Warp **1.18.0**, NumPy **2.2.6**, Pytest **9.2.0**, PyYAML **6.0.4**.
 - Chạy 5 nhóm hồi quy gốc: `test_v212_strict_original_baseline_lock.py`, `test_v218_accel_semantics.py`, `test_v219_speed_accel_ablation.py`, `test_v220_causal_root_evidence.py`, `test_v222_component_reward_observation_causality.py`: **42 tests PASS**, khoảng 1.59 giây. Đây là targeted regression, **không** phải full-suite.
 - Bằng chứng thực nằm trong `gpu_evidence/verification_logs`, `gpu_evidence/matd3_command_l2_L10_T1000`, `gpu_evidence/matd3_executed_accel_l2_L10_T1000`, `gpu_evidence/val100`, và `gpu_evidence/v218_reference`.
+
+## 14. Longitudinal MASAC strict vanilla T200 → T1000 (cùng một training run)
+
+Đã đánh giá bổ sung checkpoint T200 **của chính MASAC V223 T1000**, trên **cùng** 100 held-out worlds, seed 144044; không dựa vào một lần training khác.
+
+| MASAC V223 strict V157 | T200 | T1000 |
+|---|---:|---:|
+| Tanh saturation (initial states) | 0% | 0% |
+| Return Val100 | +54.536 | −98.953 |
+| Discovery | 18.867% | 39.267% |
+| Delivery | 18.867% | 39.20% |
+| Coverage | 19.275% | 40.117% |
+| Episode length mean | 987.81 | 1000.00 |
+| Battery remaining mean | 0.0% | 51.938% |
+
+**Quan trọng:** MASAC không bị tanh saturation tại cả hai checkpoint, và Discovery/Delivery/Coverage **đều tăng mạnh**, trong khi Return giảm. Do đó Return và ba metric nhiệm vụ không đồng nhất; không được quy toàn bộ suy giảm Return cho tanh saturation. Reward V157 tính local exploration + GCS delivery trừ các penalty (false positives / retained false positives, safety, shield intervention, airtime, AoI). Cần một bài toán phân rã *held-out reward_components* để xác định penalty nào gây thay đổi Return, trước khi chỉnh reward (vì chỉnh là đổi MDP). Các số liệu này **không chứng minh** riêng AoI hay shield là thủ phạm.
+
+Nguồn: `gpu_evidence/val100/val100_masac_v157_STRICT_T200.json` và `gpu_evidence/val100/val100_masac_v157_STRICT_T1000.json`; kernel reward gốc ở `research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_kernels.py`.

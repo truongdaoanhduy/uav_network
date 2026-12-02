@@ -104,5 +104,21 @@ class V223IntegrityTests(unittest.TestCase):
                     self.assertEqual(run["probe"]["1000"]["action_abs_gt_099"], 0.0)
 
 
+    def test_masac_longitudinal_val100_same_run_reward_vs_task_metrics(self):
+        folder = RUN / "gpu_evidence" / "val100"
+        p200 = json.loads((folder / "val100_masac_v157_STRICT_T200.json").read_text())
+        p1000 = json.loads((folder / "val100_masac_v157_STRICT_T1000.json").read_text())
+        self.assertEqual(p200["eval_seed"], p1000["eval_seed"])
+        self.assertEqual(p200["episodes"], p1000["episodes"])
+        self.assertNotEqual(p200["checkpoint"], p1000["checkpoint"])
+        a, b = p200["metrics_mean"], p1000["metrics_mean"]
+        self.assertLess(b["return"], a["return"])
+        for key in ("local_target_discovery_pct", "gcs_delivery_pct", "team_coverage_pct"):
+            self.assertGreater(b[key], a[key], key)
+        for key in ("false_confirmed_cells", "safety_failed"):
+            self.assertEqual(a[key], 0.0)
+            self.assertEqual(b[key], 0.0)
+
+
 if __name__ == "__main__":
     unittest.main()
