@@ -88,3 +88,17 @@ python scripts/gpu/v211_gpu_preprocessing_probe.py --algorithm masac --mode raw 
 ```
 
 Các lệnh này chỉ train **240 vector steps** có chủ đích. Không đánh đồng 20k episode được khai báo ở target với 20k hoàn thành; `val100_complete` false vì không chạy Val100 mới. Không có thay đổi thuật toán do V212.
+
+## 6. Kiểm toán checkpoint t=0 / t=100 / t=200 (bổ sung sau GPU smoke)
+
+Đã chạy **read-only** cùng bộ quan sát V157 cố định gồm 64 worlds × 6 UAV × 2 action coordinate (768 tọa độ) qua các checkpoint 0, 100 và 200 trên GPU mới; chính sách không thay đổi, checkpoint gốc không ghi đè:
+
+| Algorithm | Step 0 pre-tanh / saturation | Step 100 pre-tanh / saturation | Step 200 pre-tanh / saturation |
+|---|---:|---:|---:|
+| MATD3 original LR3e-4 delay2 | 0.059041 / 0% | 0.059041 / 0% | 7.033884 / 100% |
+| MASAC original LR3e-4 | 0.057682 / 0% | 0.057682 / 0% | 0.071973 / 0% |
+
+- **Mạnh hơn test observation t=0:** cả hai actor **không saturation trước khi optimizer chạy**. Với 131072 transition của 1024 env, optimizer bắt đầu sau vector step 128. MATD3 chỉ collapse ở bước 200, sau khi learning bắt đầu. Điều này phản bác giả thuyết "tanh saturation xuất hiện ngay từ input hoặc khởi tạo mạng dù chưa học".
+- Tuy nhiên diễn biến **sau khi học** chưa tách được Q-gradient drift, reward plateau, safety shield action mismatch hay critic extrapolation thành nguyên nhân chính. Tuyệt đối không ghi đây là proof cho một cơ chế đơn nhất.
+- MASAC vẫn 0% saturation step200; không suy ra chắc chắn MASAC sẽ hội tụ sau 20k episodes.
+- Số liệu và hash trong `/home/aduy/Documents/NCKH/UAV_V212_STRICT_VANILLA_AUDIT_20261202/V212_REAL_GPU_SUMMARY_20261202.json`. Đây là file *local Sandbox*, không phải artifact source trong GitHub.
