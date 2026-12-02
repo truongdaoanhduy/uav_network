@@ -44,26 +44,77 @@ if HAS_WARP:
             vy = vy * scale_v
         return wp.vec2(vx, vy)
 
+    @wp.func
+    def _decode_disk_v215(ax: float, ay: float, mode: int) -> wp.vec2:
+        # Only experimental env decoding; mode=0 exactly original V80 logic.
+        ax=wp.clamp(ax,-1.0,1.0)
+        ay=wp.clamp(ay,-1.0,1.0)
+        if mode == 1:
+            return wp.vec2(ax * wp.sqrt(wp.max(0.0,1.0-0.5*ay*ay)),
+                           ay * wp.sqrt(wp.max(0.0,1.0-0.5*ax*ax)))
+        if mode == 2:
+            r=wp.sqrt(ax*ax+ay*ay)
+            s=wp.max(wp.abs(ax),wp.abs(ay))
+            if r>1.0e-12:
+                return wp.vec2(ax*(s/r),ay*(s/r))
+            return wp.vec2(0.0,0.0)
+        if mode == 3:
+            if ax == 0.0 and ay == 0.0:
+                return wp.vec2(0.0,0.0)
+            radius = float(0.0)
+            angle = float(0.0)
+            if wp.abs(ax)>wp.abs(ay):
+                radius=ax
+                angle=(3.141592653589793/4.0)*(ay/ax)
+            else:
+                radius=ay
+                angle=(3.141592653589793/2.0)-(3.141592653589793/4.0)*(ax/ay)
+            return wp.vec2(radius*wp.cos(angle),radius*wp.sin(angle))
+        # EXACT source statements from V214.
+        r = wp.sqrt(ax * ax + ay * ay)
+        if r > 1.0:
+            ax = ax / r
+            ay = ay / r
+        return wp.vec2(ax, ay)
+
+    @wp.kernel
+    def _v215_post_reward_disk_excess(
+        act: wp.array3d(dtype=wp.float32),
+        reward: wp.array(dtype=wp.float32),
+        comps: wp.array2d(dtype=wp.float32),
+        per_env_penalty: wp.array(dtype=wp.float32),
+        weight: float, squared: int,
+    ):
+        e=wp.tid()
+        penalty=float(0.0)
+        for i in range(N_UAV):
+            ax=wp.clamp(act[e,i,0],-1.0,1.0)
+            ay=wp.clamp(act[e,i,1],-1.0,1.0)
+            excess=wp.max(0.0,wp.sqrt(ax*ax+ay*ay)-1.0)
+            if squared!=0:
+                penalty=penalty+weight*excess*excess
+            else:
+                penalty=penalty+weight*excess
+        per_env_penalty[e]=penalty
+        reward[e]=reward[e]-penalty
+        # Existing V79 comps index 5 is the SAFETY-PENALTY channel.
+        # In V215 experiment only this value is TOTAL (shield + disk residual).
+        # Keep sum(components)==reward invariant; separate actual disk term
+        # in per_env_penalty for reporting. Do not label #5 shield-only.
+        comps[e,5]=comps[e,5]-penalty
+
     @wp.kernel
     def _candidate_v80(
         act: wp.array3d(dtype=wp.float32),
         vel: wp.array3d(dtype=wp.float32),
         cand: wp.array3d(dtype=wp.float32),
-        dt_s: float, v_max: float, a_max: float,
+        dt_s: float, v_max: float, a_max: float, disk_mode: int,
     ):
         e, u = wp.tid()
-        # V119 C38: CPU actor_adapter normalizes each clipped XY action to
-        # the unit disk BEFORE the acceleration projection. V118 Warp scaled
-        # the axes independently and only capped speed AFTER acceleration;
-        # with nonzero previous velocity the candidate vector could differ.
-        ax = wp.clamp(act[e, u, 0], -1.0, 1.0)
-        ay = wp.clamp(act[e, u, 1], -1.0, 1.0)
-        r = wp.sqrt(ax * ax + ay * ay)
-        if r > 1.0:
-            ax = ax / r
-            ay = ay / r
-        cx = ax * v_max
-        cy = ay * v_max
+        # Opt-in V215 ENVIRONMENT decoder; legacy mode 0 retains raw radial clip.
+        decoded=_decode_disk_v215(act[e,u,0],act[e,u,1],disk_mode)
+        cx = decoded[0] * v_max
+        cy = decoded[1] * v_max
         v_nom = _clamp_vel_v80(vel[e, u, 0], vel[e, u, 1], cx, cy, dt_s, v_max, a_max)
         cand[e, u, 0] = v_nom[0]
         cand[e, u, 1] = v_nom[1]

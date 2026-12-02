@@ -134,7 +134,7 @@ def encode_actor_input_scalable(observation, route_mask):
     return np.concatenate((encoded, saved_gcs_distance, mask.astype(np.float32)), axis=-1)
 
 
-def decode_policy_action_2d(continuous_xy, destination, route_mask, *, v_max_mps: float):
+def decode_policy_action_2d(continuous_xy, destination, route_mask, *, v_max_mps: float, disk_mode: int = 0):
     """v6.3 Q1-Clean 2D velocity decoder (continuous_dim=2, NO redundant RF head) for any N UAVs."""
     controls = np.asarray(continuous_xy, dtype=np.float64)
     dest = np.asarray(destination)
@@ -153,9 +153,8 @@ def decode_policy_action_2d(continuous_xy, destination, route_mask, *, v_max_mps
         raise ValueError("Route mask must be binary and include silent")
     if np.any(mask[np.arange(n_uav), dest] == 0):
         raise ValueError("Policy chose an unavailable destination")
-    xy = np.clip(controls, -1.0, 1.0)
-    speeds = np.linalg.norm(xy, axis=1, keepdims=True)
-    xy = xy / np.maximum(speeds, 1.0)
+    from zhang_xue.gpu.v215_disk_math import square_to_disk
+    xy = square_to_disk(controls, disk_mode)
     return (xy * v_max_mps).astype(np.float64), dest.astype(np.int64, copy=True)
 
 
@@ -180,16 +179,15 @@ def encode_actor_input_torch(raw_obs, route_mask):
     return torch.cat([encoded, dist, route_mask.to(dtype=torch.float32)], dim=-1)
 
 
-def scale_normalized_xy_to_mps(norm_xy, *, v_max_mps: float) -> np.ndarray:
+def scale_normalized_xy_to_mps(norm_xy, *, v_max_mps: float, disk_mode: int = 0) -> np.ndarray:
     """V115 unified C38 ABI: map normalized [-1, 1] XY actions onto unit-disk * v_max_mps (matches Warp)."""
     controls = np.asarray(norm_xy, dtype=np.float64)
     if controls.ndim != 2 or controls.shape[1] != 2:
         raise ValueError("Expected normalized continuous XY controls shape (N, 2)")
     if not np.isfinite(controls).all() or not np.isfinite(v_max_mps) or v_max_mps <= 0.0:
         raise ValueError("Controls and v_max_mps must be finite positive")
-    xy = np.clip(controls, -1.0, 1.0)
-    speeds = np.linalg.norm(xy, axis=1, keepdims=True)
-    xy = xy / np.maximum(speeds, 1.0)
+    from zhang_xue.gpu.v215_disk_math import square_to_disk
+    xy = square_to_disk(controls, disk_mode)
     return (xy * float(v_max_mps)).astype(np.float64)
 
 
