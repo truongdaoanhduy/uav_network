@@ -1,5 +1,5 @@
 {
-  "source_commit": "will be set by Git commit after report creation",
+  "source_commit": "see PACKAGE_PROVENANCE.json or git HEAD of V221 experiment branch",
   "training_seed": 44,
   "baseline_source_sha": "b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135",
   "baseline_V157_sha": "8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530",
