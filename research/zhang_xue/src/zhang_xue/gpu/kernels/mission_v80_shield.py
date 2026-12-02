@@ -108,14 +108,30 @@ if HAS_WARP:
         act: wp.array3d(dtype=wp.float32),
         vel: wp.array3d(dtype=wp.float32),
         cand: wp.array3d(dtype=wp.float32),
-        dt_s: float, v_max: float, a_max: float, disk_mode: int,
+        dt_s: float, v_max: float, a_max: float, disk_mode: int, accel_mode: int,
     ):
         e, u = wp.tid()
-        # Opt-in V215 ENVIRONMENT decoder; legacy mode 0 retains raw radial clip.
-        decoded=_decode_disk_v215(act[e,u,0],act[e,u,1],disk_mode)
-        cx = decoded[0] * v_max
-        cy = decoded[1] * v_max
-        v_nom = _clamp_vel_v80(vel[e, u, 0], vel[e, u, 1], cx, cy, dt_s, v_max, a_max)
+        if accel_mode == 0:
+            # EXACT V217/V157 legacy target-velocity path; default is unchanged.
+            decoded=_decode_disk_v215(act[e,u,0],act[e,u,1],disk_mode)
+            cx = decoded[0] * v_max
+            cy = decoded[1] * v_max
+            v_nom = _clamp_vel_v80(vel[e, u, 0], vel[e, u, 1], cx, cy, dt_s, v_max, a_max)
+        else:
+            # V218 OPT-IN ENV-ONLY CONTROL; not the original MDP.
+            # 1=elliptical, 2=Shirley-Chiu; both keep 2 continuous XY actions.
+            bijection_mode = int(1)
+            if accel_mode == 2:
+                bijection_mode = int(3)
+            direction = _decode_disk_v215(act[e,u,0],act[e,u,1],bijection_mode)
+            vx = vel[e,u,0] + direction[0] * a_max * dt_s
+            vy = vel[e,u,1] + direction[1] * a_max * dt_s
+            speed = wp.sqrt(vx*vx + vy*vy)
+            if speed > v_max and speed > 1.0e-12:
+                velocity_scale = v_max / speed
+                vx = vx * velocity_scale
+                vy = vy * velocity_scale
+            v_nom = wp.vec2(vx,vy)
         cand[e, u, 0] = v_nom[0]
         cand[e, u, 1] = v_nom[1]
 

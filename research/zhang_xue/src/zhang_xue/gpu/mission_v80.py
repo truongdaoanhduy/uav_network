@@ -74,10 +74,16 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
             raise ValueError("Invalid V215 penalty form")
         if disk_mode and disk_weight:
             raise ValueError("V215 do not conflate bijective decoder with radial penalty")
+        accel_mode_text=os.environ.get("UAV_V218_ACCEL_MODE","0")
+        if accel_mode_text not in ("0","1","2"):
+            raise ValueError("UAV_V218_ACCEL_MODE must be 0=V157, 1=elliptical delta-v, 2=Shirley-Chiu delta-v")
+        accel_mode=int(accel_mode_text)
+        if accel_mode and (disk_mode != 0 or disk_weight != 0):
+            raise ValueError("V218 acceleration space cannot combine with V215 projection or reward penalty")
         self._launch(_candidate_v80, (self.envs, 6), [
             continuous, w["velocities"], w["candidates"],
             float(p.dt_s), float(p.v_max_mps), float(p.a_max_mps2),
-            disk_mode,
+            disk_mode, accel_mode,
         ])
         self._launch(_move_v80, self.envs, [
             w["positions"], w["velocities"], w["candidates"], w["v_safe"], w["pos_xy"],
