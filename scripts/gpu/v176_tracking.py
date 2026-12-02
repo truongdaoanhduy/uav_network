@@ -45,7 +45,7 @@ def parse_args(argv=None):
     p.add_argument("--envs",type=int,default=1024)
     p.add_argument("--batch-size",type=int,default=2048)
     p.add_argument("--replay-capacity",type=int,default=500000)
-    p.add_argument("--replay-backend",choices=("cpu_ram","disk_mmap","cuda_compact_fp16"),default="cpu_ram")
+    p.add_argument("--replay-backend",choices=("cpu_ram","disk_mmap","cuda_compact_fp16","cuda_compact_fp32"),default="cpu_ram")
     p.add_argument("--kaggle-account",default=None)
     p.add_argument("--kaggle-url",default=None)
     p.add_argument("--wandb",action=argparse.BooleanOptionalAction,default=True)
@@ -60,11 +60,20 @@ def parse_args(argv=None):
     p.add_argument("--optimizer-scalar-stride",type=int,default=10)
     p.add_argument("--reward-scalar-stride",type=int,default=10)
     a=p.parse_args(argv)
+    # The original V176/V180 tracker expected the legacy 500k replay.
+    # The V200 Kaggle 2xT4 FULL-FP32 experiment instead uses R=524288.
+    # Keep the exact legacy contract; admit only the vetted new configuration.
+    # Training must not be killed by a metadata-only parser mismatch.
+    legacy_replay=(a.replay_capacity==500000 and a.replay_backend in
+                   ("cpu_ram","disk_mmap","cuda_compact_fp16"))
+    kaggle_fp32_replay=(a.replay_capacity==524288
+                       and a.replay_backend=="cuda_compact_fp32"
+                       and (a.envs,a.batch_size)==(1024,2048))
     if (a.validation_episodes!=100 or a.test_episodes!=1000
         or a.train_episodes!=20000
         or (a.envs,a.batch_size) not in ((1024,2048),(4096,8192))
-        or a.replay_capacity!=500000):
-        p.error("V176/V180 Train20000 paired E1024/B2048 or E4096/B8192, Val100/Test1000")
+        or not (legacy_replay or kaggle_fp32_replay)):
+        p.error("V176/V180 legacy R500000 or V225 Kaggle FP32 E1024/B2048/R524288; Train20K/Val100/Test1000")
     try:
         tablemeta.kaggle_identity(a.kaggle_account,a.kaggle_url)
     except ValueError as exc:
