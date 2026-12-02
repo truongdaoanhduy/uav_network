@@ -1,0 +1,12 @@
+{
+  "scope": "PREPARED_ONLY",
+  "not_executed": true,
+  "source": "scripts/gpu/v208_20k_vanilla_plan.py",
+  "jobs": [
+    "matd3_independent",
+    "masac_independent"
+  ],
+  "algorithm_original": true,
+  "scenario_V157_original": true,
+  "fp32_replay": true
+}
