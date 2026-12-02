@@ -1,0 +1,98 @@
+{
+  "record_type": "V226_MATD3_SHARED_VAST_12GB_T240_ACTUAL_GPU",
+  "source_commit": "774bb002dcd9ff4f145a23bd990ef1d2f35880d3",
+  "gpu": "RTX 3060 12GB (one CUDA GPU)",
+  "seed": 44,
+  "envs": 1024,
+  "batch_size": 2048,
+  "updates_per_vector_step": 4,
+  "replay_capacity": 262144,
+  "precision": "full FP32",
+  "dataflow_pass": true,
+  "completed_vector_steps": 240,
+  "updates": 452,
+  "network_overflow_checked_steps": 240,
+  "tanh_saturation_gt_099_at_step200": 1.0,
+  "full_train_completed": false,
+  "kaggle_2xt4_validated": false,
+  "local_artifacts_directory": "/home/aduy/Documents/NCKH/UAV_V223_STRICT_VANILLA_CAUSAL_AUDIT_20261202/evidence_v226_shared_gpu_t240",
+  "file_count": 15,
+  "total_bytes": 2745646,
+  "files": [
+    {
+      "relative_path": "matd3_shared_vast_12gb/actor_step200_saturation.json",
+      "sha256": "3634e8620f49bb86b786878fb19378b3d3bf864aa27090ea809d86bd7bf87e36",
+      "bytes": 661
+    },
+    {
+      "relative_path": "matd3_shared_vast_12gb/actors/actor_step00000000.pt",
+      "sha256": "dea595f8e22a898a75dd98c1ae56188603209fd0a7a03ae48f36b355eef3cc13",
+      "bytes": 838089
+    },
+    {
+      "relative_path": "matd3_shared_vast_12gb/actors/actor_step00000100.pt",
+      "sha256": "59653f49f6b6e841091f013c90f45837e42eaeef7dbacbef6d65f592a35dbe55",
+      "bytes": 838089
+    },
+    {
+      "relative_path": "matd3_shared_vast_12gb/actors/actor_step00000200.pt",
+      "sha256": "93565ef10f0a821bae6101b2fe0dd99b95b4ffa8202899cfbcf88fc672ea1ef6",
+      "bytes": 838089
+    },
+    {
+      "relative_path": "matd3_shared_vast_12gb/actors/manifest.json",
+      "sha256": "982a84c7261e4f5f09314cbf6164080090b89de77af394da3e2c41c73064fc50",
+      "bytes": 1399
+    },
+    {
+      "relative_path": "matd3_shared_vast_12gb/bounded_result.episode_windows.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "relative_path": "matd3_shared_vast_12gb/bounded_result.episodes.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "relative_path": "matd3_shared_vast_12gb/bounded_result.json",
+      "sha256": "8a985bb258d31c67bbe17974e40667b7abb567b8d7270db79c97ad2d753aeabb",
+      "bytes": 10666
+    },
+    {
+      "relative_path": "matd3_shared_vast_12gb/bounded_result.model_params.json",
+      "sha256": "7f0c079071f86d4160f2c4430b4dde6374c7a4de4c751db348d6e2412719a069",
+      "bytes": 461
+    },
+    {
+      "relative_path": "matd3_shared_vast_12gb/bounded_result.optimizer.jsonl",
+      "sha256": "30950e1640f9b89f17b027c398c647eac005ceffefcd046d2876584f419481b8",
+      "bytes": 124811
+    },
+    {
+      "relative_path": "matd3_shared_vast_12gb/bounded_result.progress.jsonl",
+      "sha256": "a337557b829cd7651df46ce41b89e19d41e5ef20744c7ea44f6aff735f8ceb28",
+      "bytes": 4276
+    },
+    {
+      "relative_path": "matd3_shared_vast_12gb/bounded_result.reward.jsonl",
+      "sha256": "fc1068eab5d07ba2ec03d803b777dc7aeded40f9faf200a8d1bf8a67926c01bf",
+      "bytes": 72658
+    },
+    {
+      "relative_path": "matd3_shared_vast_12gb/bounded_smoke_console.log",
+      "sha256": "eb061892f73e5abace8bcc8206b7359ddaecc6cc1c52183555dfb32a74acdf3b",
+      "bytes": 11791
+    },
+    {
+      "relative_path": "matd3_shared_vast_12gb/bounded_worker_command.json",
+      "sha256": "95448b5d5830ee44c5909a5b7f970bc778585ec57ea47e0a72564fce3ceff548",
+      "bytes": 2058
+    },
+    {
+      "relative_path": "matd3_shared_vast_12gb/v208_job_summary.json",
+      "sha256": "44205690dfc4e65fdda4b2f1c724f33b58363d1345b4abc94bc2f100c65a6588",
+      "bytes": 2598
+    }
+  ]
+}
