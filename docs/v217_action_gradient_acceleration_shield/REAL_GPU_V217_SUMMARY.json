@@ -1,0 +1,506 @@
+{
+  "schema": "V217_PHY_Q_GRADIENT_CAUSAL_AUDIT",
+  "date": "2026-12-02",
+  "hardware": "NVIDIA RTX3060 12GiB real CUDA",
+  "baseline_algorithm_SHA256": "b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135",
+  "frozen_V157_scenario_SHA256": "8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530",
+  "FP32_full": true,
+  "actor_critic_LR": 0.0003,
+  "MATD3_delay": 2,
+  "E": 1024,
+  "B": 2048,
+  "U": 4,
+  "seed": 44,
+  "real_gpu_critic_live_replay_updates": 452,
+  "training_episodes_completed": 0,
+  "full_training_20k": false,
+  "new_val100": false,
+  "acceleration_threshold": {
+    "previous_velocity_mps": 0,
+    "vmax_mps": 15,
+    "amax_mps2": 5,
+    "dt_seconds": 1,
+    "normalized_action_radius_plateau_threshold": 0.3333333333333333,
+    "square_fraction_with_radially_saturated_acceleration": 0.9127335374002835,
+    "status": "Analytic geometry at EXACT zero velocity, NOT observed 91.27% action frequency; angles still matter"
+  },
+  "physically_real_paired_16worlds_9pairs_3contexts": {
+    "initial_zero_or_low_velocity": {
+      "unit_disk_outer_radial_alias": {
+        "desired_velocity_delta_mps": 0.0,
+        "candidate_equal_fraction": 1.0,
+        "safe_equal_fraction": 1.0,
+        "shield_additional_alias_fraction": 0.0,
+        "reward_max_abs_delta": 0.0
+      },
+      "acceleration_inside_disk_same_ray": {
+        "desired_velocity_delta_mps": 5.303300858899107,
+        "candidate_equal_fraction": 1.0,
+        "safe_equal_fraction": 1.0,
+        "shield_additional_alias_fraction": 0.0,
+        "reward_max_abs_delta": 0.0
+      },
+      "acceleration_large_inside_disk_same_ray": {
+        "desired_velocity_delta_mps": 4.242641066440921,
+        "candidate_equal_fraction": 1.0,
+        "safe_equal_fraction": 1.0,
+        "shield_additional_alias_fraction": 0.0,
+        "reward_max_abs_delta": 0.0
+      },
+      "small_action_positive_control": {
+        "desired_velocity_delta_mps": 1.4849241677884362,
+        "candidate_equal_fraction": 0.0,
+        "safe_equal_fraction": 0.0,
+        "shield_additional_alias_fraction": 0.0,
+        "reward_max_abs_delta": 0.0
+      },
+      "different_heading_positive_control": {
+        "desired_velocity_delta_mps": 14.849242152036405,
+        "candidate_equal_fraction": 0.0,
+        "safe_equal_fraction": 0.0,
+        "shield_additional_alias_fraction": 0.0,
+        "reward_max_abs_delta": 0.5
+      },
+      "outer_disc_radial_negative": {
+        "desired_velocity_delta_mps": 0.0,
+        "candidate_equal_fraction": 1.0,
+        "safe_equal_fraction": 1.0,
+        "shield_additional_alias_fraction": 0.0,
+        "reward_max_abs_delta": 0.0
+      },
+      "shield_candidate_search_a": {
+        "desired_velocity_delta_mps": 16.970562211104824,
+        "candidate_equal_fraction": 0.0,
+        "safe_equal_fraction": 0.0,
+        "shield_additional_alias_fraction": 0.0,
+        "reward_max_abs_delta": 0.5
+      },
+      "shield_candidate_search_b": {
+        "desired_velocity_delta_mps": 16.970562211104824,
+        "candidate_equal_fraction": 0.0,
+        "safe_equal_fraction": 0.0,
+        "shield_additional_alias_fraction": 0.0,
+        "reward_max_abs_delta": 0.0
+      },
+      "shield_candidate_search_c": {
+        "desired_velocity_delta_mps": 16.970562211104824,
+        "candidate_equal_fraction": 0.0,
+        "safe_equal_fraction": 0.0,
+        "shield_additional_alias_fraction": 0.0,
+        "reward_max_abs_delta": 1.0
+      }
+    },
+    "identical_history_10": {
+      "unit_disk_outer_radial_alias": {
+        "desired_velocity_delta_mps": 0.0,
+        "candidate_equal_fraction": 1.0,
+        "safe_equal_fraction": 1.0,
+        "shield_additional_alias_fraction": 0.0,
+        "reward_max_abs_delta": 0.0
+      },
+      "acceleration_inside_disk_same_ray": {
+        "desired_velocity_delta_mps": 5.303300858899107,
+        "candidate_equal_fraction": 0.0,
+        "safe_equal_fraction": 0.0,
+        "shield_additional_alias_fraction": 0.0,
+        "reward_max_abs_delta": 0.5
+      },
+      "acceleration_large_inside_disk_same_ray": {
+        "desired_velocity_delta_mps": 4.242641066440921,
+        "candidate_equal_fraction": 0.0,
+        "safe_equal_fraction": 0.02083333395421505,
+        "shield_additional_alias_fraction": 0.02083333395421505,
+        "reward_max_abs_delta": 0.04341444373130798
+      },
+      "small_action_positive_control": {
+        "desired_velocity_delta_mps": 1.4849241677884362,
+        "candidate_equal_fraction": 0.0,
+        "safe_equal_fraction": 0.0,
+        "shield_additional_alias_fraction": 0.0,
+        "reward_max_abs_delta": 0.5
+      },
+      "different_heading_positive_control": {
+        "desired_velocity_delta_mps": 14.849242152036405,
+        "candidate_equal_fraction": 0.0,
+        "safe_equal_fraction": 0.0,
+        "shield_additional_alias_fraction": 0.0,
+        "reward_max_abs_delta": 0.5
+      },
+      "outer_disc_radial_negative": {
+        "desired_velocity_delta_mps": 0.0,
+        "candidate_equal_fraction": 1.0,
+        "safe_equal_fraction": 1.0,
+        "shield_additional_alias_fraction": 0.0,
+        "reward_max_abs_delta": 0.0
+      },
+      "shield_candidate_search_a": {
+        "desired_velocity_delta_mps": 16.970562211104824,
+        "candidate_equal_fraction": 0.0,
+        "safe_equal_fraction": 0.0,
+        "shield_additional_alias_fraction": 0.0,
+        "reward_max_abs_delta": 0.5
+      },
+      "shield_candidate_search_b": {
+        "desired_velocity_delta_mps": 16.970562211104824,
+        "candidate_equal_fraction": 0.0,
+        "safe_equal_fraction": 0.0,
+        "shield_additional_alias_fraction": 0.0,
+        "reward_max_abs_delta": 1.028428554534912
+      },
+      "shield_candidate_search_c": {
+        "desired_velocity_delta_mps": 16.970562211104824,
+        "candidate_equal_fraction": 0.0,
+        "safe_equal_fraction": 0.0,
+        "shield_additional_alias_fraction": 0.0,
+        "reward_max_abs_delta": 1.0
+      }
+    },
+    "identical_history_45": {
+      "unit_disk_outer_radial_alias": {
+        "desired_velocity_delta_mps": 0.0,
+        "candidate_equal_fraction": 1.0,
+        "safe_equal_fraction": 1.0,
+        "shield_additional_alias_fraction": 0.0,
+        "reward_max_abs_delta": 0.0
+      },
+      "acceleration_inside_disk_same_ray": {
+        "desired_velocity_delta_mps": 5.303300858899107,
+        "candidate_equal_fraction": 0.0,
+        "safe_equal_fraction": 0.010416666977107525,
+        "shield_additional_alias_fraction": 0.010416666977107525,
+        "reward_max_abs_delta": 0.501121997833252
+      },
+      "acceleration_large_inside_disk_same_ray": {
+        "desired_velocity_delta_mps": 4.242641066440921,
+        "candidate_equal_fraction": 0.0,
+        "safe_equal_fraction": 0.0,
+        "shield_additional_alias_fraction": 0.0,
+        "reward_max_abs_delta": 0.5
+      },
+      "small_action_positive_control": {
+        "desired_velocity_delta_mps": 1.4849241677884362,
+        "candidate_equal_fraction": 0.0,
+        "safe_equal_fraction": 0.0,
+        "shield_additional_alias_fraction": 0.0,
+        "reward_max_abs_delta": 0.01484584715217352
+      },
+      "different_heading_positive_control": {
+        "desired_velocity_delta_mps": 14.849242152036405,
+        "candidate_equal_fraction": 0.0,
+        "safe_equal_fraction": 0.0,
+        "shield_additional_alias_fraction": 0.0,
+        "reward_max_abs_delta": 0.8769271969795227
+      },
+      "outer_disc_radial_negative": {
+        "desired_velocity_delta_mps": 0.0,
+        "candidate_equal_fraction": 1.0,
+        "safe_equal_fraction": 1.0,
+        "shield_additional_alias_fraction": 0.0,
+        "reward_max_abs_delta": 0.0
+      },
+      "shield_candidate_search_a": {
+        "desired_velocity_delta_mps": 16.970562211104824,
+        "candidate_equal_fraction": 0.0,
+        "safe_equal_fraction": 0.0,
+        "shield_additional_alias_fraction": 0.0,
+        "reward_max_abs_delta": 0.9385315179824829
+      },
+      "shield_candidate_search_b": {
+        "desired_velocity_delta_mps": 16.970562211104824,
+        "candidate_equal_fraction": 0.0,
+        "safe_equal_fraction": 0.0,
+        "shield_additional_alias_fraction": 0.0,
+        "reward_max_abs_delta": 0.5
+      },
+      "shield_candidate_search_c": {
+        "desired_velocity_delta_mps": 16.970562211104824,
+        "candidate_equal_fraction": 0.0,
+        "safe_equal_fraction": 0.0,
+        "shield_additional_alias_fraction": 0.0,
+        "reward_max_abs_delta": 0.6730750799179077
+      }
+    }
+  },
+  "actual_12step_matched_returns": {
+    "disk_radial_exact_alias": {
+      "discounted_return_max_delta": 0.0,
+      "position_max_delta": 0.0,
+      "obs_max_delta": 0.0
+    },
+    "acceleration_exact_alias_initial": {
+      "discounted_return_max_delta": 0.0,
+      "position_max_delta": 0.0,
+      "obs_max_delta": 0.0
+    },
+    "small_action_valid_positive": {
+      "discounted_return_max_delta": 1.3559989929199219,
+      "position_max_delta": 7.923797607421875,
+      "obs_max_delta": 1.130821943283081
+    }
+  },
+  "trained_critic": {
+    "MATD3_raw": {
+      "algorithm": "matd3",
+      "input_mode": "raw",
+      "updates": 452,
+      "vector_steps": 240,
+      "final_critic_action_null_probe": {
+        "q1_equiv_abs_mean": 0.013864520684971163,
+        "q2_equiv_abs_mean": 0.013439719836848477,
+        "q1_radial_gradient_abs_mean": 0.04901638765780566,
+        "autograd_vs_central_fd_mae": 6.328159709786026e-05,
+        "onpolicy_null_fraction_mean": 1.0,
+        "onpolicy_q1_noninvariance_abs_mean": 0.011655046294132868
+      },
+      "training_checkpoints_exact_tensor_parity_and_optimization_log_byte_parity": {
+        "0": true,
+        "100": true,
+        "200": true,
+        "bounded_result.optimizer.jsonl": true,
+        "bounded_result.reward.jsonl": true
+      },
+      "update_progression": [
+        {
+          "updates": 1,
+          "q1_equiv_abs_mean": 0.00038374686846509576,
+          "q1_radial_gradient_abs_mean": 0.001356962932428966,
+          "onpolicy_null_fraction_mean": 0.0,
+          "onpolicy_q1_noninvariance_abs_mean": null
+        },
+        {
+          "updates": 2,
+          "q1_equiv_abs_mean": 0.0004017007692406575,
+          "q1_radial_gradient_abs_mean": 0.0014212393822769325,
+          "onpolicy_null_fraction_mean": 0.0,
+          "onpolicy_q1_noninvariance_abs_mean": null
+        },
+        {
+          "updates": 8,
+          "q1_equiv_abs_mean": 0.0003876342670992017,
+          "q1_radial_gradient_abs_mean": 0.0013706651031194876,
+          "onpolicy_null_fraction_mean": 0.0,
+          "onpolicy_q1_noninvariance_abs_mean": null
+        },
+        {
+          "updates": 32,
+          "q1_equiv_abs_mean": 0.0005707419089352092,
+          "q1_radial_gradient_abs_mean": 0.0020174924460055386,
+          "onpolicy_null_fraction_mean": 0.6666666666666666,
+          "onpolicy_q1_noninvariance_abs_mean": 0.00032048672437667847
+        },
+        {
+          "updates": 64,
+          "q1_equiv_abs_mean": 0.0017664840755363305,
+          "q1_radial_gradient_abs_mean": 0.006245719807338901,
+          "onpolicy_null_fraction_mean": 0.6666666666666666,
+          "onpolicy_q1_noninvariance_abs_mean": 0.001359507441520691
+        },
+        {
+          "updates": 128,
+          "q1_equiv_abs_mean": 0.011619033408351243,
+          "q1_radial_gradient_abs_mean": 0.04107842033651347,
+          "onpolicy_null_fraction_mean": 1.0,
+          "onpolicy_q1_noninvariance_abs_mean": 0.008895040800174078
+        },
+        {
+          "updates": 192,
+          "q1_equiv_abs_mean": 0.015464536030776799,
+          "q1_radial_gradient_abs_mean": 0.05467340379012361,
+          "onpolicy_null_fraction_mean": 1.0,
+          "onpolicy_q1_noninvariance_abs_mean": 0.012306395685300231
+        },
+        {
+          "updates": 256,
+          "q1_equiv_abs_mean": 0.013416859020556634,
+          "q1_radial_gradient_abs_mean": 0.0474425394058926,
+          "onpolicy_null_fraction_mean": 1.0,
+          "onpolicy_q1_noninvariance_abs_mean": 0.011150613659992814
+        },
+        {
+          "updates": 448,
+          "q1_equiv_abs_mean": 0.013864520684971163,
+          "q1_radial_gradient_abs_mean": 0.04901638765780566,
+          "onpolicy_null_fraction_mean": 1.0,
+          "onpolicy_q1_noninvariance_abs_mean": 0.011655046294132868
+        }
+      ]
+    },
+    "MASAC_raw": {
+      "algorithm": "masac",
+      "input_mode": "raw",
+      "updates": 452,
+      "vector_steps": 240,
+      "final_critic_action_null_probe": {
+        "q1_equiv_abs_mean": 0.0052370186895132065,
+        "q2_equiv_abs_mean": 0.0053610716325541334,
+        "q1_radial_gradient_abs_mean": 0.018511968873402413,
+        "autograd_vs_central_fd_mae": 7.528775343719947e-05,
+        "onpolicy_null_fraction_mean": 0.0,
+        "onpolicy_q1_noninvariance_abs_mean": null
+      },
+      "training_checkpoints_exact_tensor_parity_and_optimization_log_byte_parity": {
+        "0": true,
+        "100": true,
+        "200": true,
+        "bounded_result.optimizer.jsonl": true,
+        "bounded_result.reward.jsonl": true
+      },
+      "update_progression": [
+        {
+          "updates": 1,
+          "q1_equiv_abs_mean": 0.0002845380222424865,
+          "q1_radial_gradient_abs_mean": 0.0010054809875631083,
+          "onpolicy_null_fraction_mean": 0.0,
+          "onpolicy_q1_noninvariance_abs_mean": null
+        },
+        {
+          "updates": 2,
+          "q1_equiv_abs_mean": 0.00032270812274267274,
+          "q1_radial_gradient_abs_mean": 0.0011413924148655497,
+          "onpolicy_null_fraction_mean": 0.0,
+          "onpolicy_q1_noninvariance_abs_mean": null
+        },
+        {
+          "updates": 8,
+          "q1_equiv_abs_mean": 0.0004089723030726115,
+          "q1_radial_gradient_abs_mean": 0.0014458627350298532,
+          "onpolicy_null_fraction_mean": 0.0,
+          "onpolicy_q1_noninvariance_abs_mean": null
+        },
+        {
+          "updates": 32,
+          "q1_equiv_abs_mean": 0.000778416870161891,
+          "q1_radial_gradient_abs_mean": 0.0027523377090498493,
+          "onpolicy_null_fraction_mean": 0.0,
+          "onpolicy_q1_noninvariance_abs_mean": null
+        },
+        {
+          "updates": 64,
+          "q1_equiv_abs_mean": 0.0015338362815479438,
+          "q1_radial_gradient_abs_mean": 0.005422811553823219,
+          "onpolicy_null_fraction_mean": 0.0,
+          "onpolicy_q1_noninvariance_abs_mean": null
+        },
+        {
+          "updates": 128,
+          "q1_equiv_abs_mean": 0.002742003183811903,
+          "q1_radial_gradient_abs_mean": 0.00969243366853334,
+          "onpolicy_null_fraction_mean": 0.0,
+          "onpolicy_q1_noninvariance_abs_mean": null
+        },
+        {
+          "updates": 192,
+          "q1_equiv_abs_mean": 0.004816632523822288,
+          "q1_radial_gradient_abs_mean": 0.017029978005060304,
+          "onpolicy_null_fraction_mean": 0.0,
+          "onpolicy_q1_noninvariance_abs_mean": null
+        },
+        {
+          "updates": 256,
+          "q1_equiv_abs_mean": 0.005754112421224515,
+          "q1_radial_gradient_abs_mean": 0.020346042952345062,
+          "onpolicy_null_fraction_mean": 0.0,
+          "onpolicy_q1_noninvariance_abs_mean": null
+        },
+        {
+          "updates": 448,
+          "q1_equiv_abs_mean": 0.0052370186895132065,
+          "q1_radial_gradient_abs_mean": 0.018511968873402413,
+          "onpolicy_null_fraction_mean": 0.0,
+          "onpolicy_q1_noninvariance_abs_mean": null
+        }
+      ]
+    },
+    "MATD3_semantic_centered": {
+      "algorithm": "matd3",
+      "input_mode": "semantic_centered",
+      "updates": 452,
+      "vector_steps": 240,
+      "final_critic_action_null_probe": {
+        "q1_equiv_abs_mean": 0.01624519150936976,
+        "q2_equiv_abs_mean": 0.016287622245727107,
+        "q1_radial_gradient_abs_mean": 0.0574405969819054,
+        "autograd_vs_central_fd_mae": 4.805716692620384e-05,
+        "onpolicy_null_fraction_mean": 1.0,
+        "onpolicy_q1_noninvariance_abs_mean": 0.013997116591781378
+      },
+      "training_checkpoints_exact_tensor_parity_and_optimization_log_byte_parity": {
+        "0": true,
+        "100": true,
+        "200": true,
+        "bounded_result.optimizer.jsonl": true,
+        "bounded_result.reward.jsonl": true
+      },
+      "update_progression": [
+        {
+          "updates": 1,
+          "q1_equiv_abs_mean": 0.000380995722177128,
+          "q1_radial_gradient_abs_mean": 0.0013505986474532012,
+          "onpolicy_null_fraction_mean": 0.0,
+          "onpolicy_q1_noninvariance_abs_mean": null
+        },
+        {
+          "updates": 2,
+          "q1_equiv_abs_mean": 0.0003582899031850199,
+          "q1_radial_gradient_abs_mean": 0.001270605932707743,
+          "onpolicy_null_fraction_mean": 0.0,
+          "onpolicy_q1_noninvariance_abs_mean": null
+        },
+        {
+          "updates": 8,
+          "q1_equiv_abs_mean": 0.0005400007163795332,
+          "q1_radial_gradient_abs_mean": 0.0019107044160288449,
+          "onpolicy_null_fraction_mean": 0.0,
+          "onpolicy_q1_noninvariance_abs_mean": null
+        },
+        {
+          "updates": 32,
+          "q1_equiv_abs_mean": 0.001275763187247018,
+          "q1_radial_gradient_abs_mean": 0.004511769162490964,
+          "onpolicy_null_fraction_mean": 0.0,
+          "onpolicy_q1_noninvariance_abs_mean": null
+        },
+        {
+          "updates": 64,
+          "q1_equiv_abs_mean": 0.00285843926637123,
+          "q1_radial_gradient_abs_mean": 0.010108732880325988,
+          "onpolicy_null_fraction_mean": 0.19270833333333334,
+          "onpolicy_q1_noninvariance_abs_mean": 0.0023529265308752656
+        },
+        {
+          "updates": 128,
+          "q1_equiv_abs_mean": 0.012694560563735044,
+          "q1_radial_gradient_abs_mean": 0.044873339240439236,
+          "onpolicy_null_fraction_mean": 0.8333333333333334,
+          "onpolicy_q1_noninvariance_abs_mean": 0.011890435591340065
+        },
+        {
+          "updates": 192,
+          "q1_equiv_abs_mean": 0.015062189447538307,
+          "q1_radial_gradient_abs_mean": 0.053244530087492116,
+          "onpolicy_null_fraction_mean": 1.0,
+          "onpolicy_q1_noninvariance_abs_mean": 0.012931912982215485
+        },
+        {
+          "updates": 256,
+          "q1_equiv_abs_mean": 0.01728403797217955,
+          "q1_radial_gradient_abs_mean": 0.06109752498256663,
+          "onpolicy_null_fraction_mean": 1.0,
+          "onpolicy_q1_noninvariance_abs_mean": 0.014997276167074839
+        },
+        {
+          "updates": 448,
+          "q1_equiv_abs_mean": 0.01624519150936976,
+          "q1_radial_gradient_abs_mean": 0.0574405969819054,
+          "onpolicy_null_fraction_mean": 1.0,
+          "onpolicy_q1_noninvariance_abs_mean": 0.013997116591781378
+        }
+      ]
+    }
+  },
+  "interpretation": {
+    "confirmed": "Many-to-one action-to-physical movement/reward map due to disk projection, acceleration cap, and in isolated cases shield; trained critic violates exact physically equivalent action invariance; autograd agrees with numerical finite difference on that approximator.",
+    "unproven": "This mismatch is unique root cause of saturation or lower policy return; quantitative full-state Q^pi action-gradient ground truth is not computed.",
+    "decision": "No change to original algorithms/scenario; do not promote experimental action mapping without matched seed Val100 or long training."
+  }
+}
