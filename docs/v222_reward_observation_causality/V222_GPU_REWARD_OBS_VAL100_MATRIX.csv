@@ -1,0 +1,9 @@
+mode,vector_step,component_index,saturation,mean_abs_z,return_mean,delivery_pct,coverage_pct,evaluation_correct_input,Val100,train_seed,eval_seed,gpu,FP32,original_source,intervention
+original_vanilla,200,,1.0,7.033884048461914,-159.7374392587063,32.73333333333334,38.25,True,True,44,144044,RTX3060,True,True,False
+original_vanilla,1000,,1.0,9.059157371520996,-159.82222574647517,32.73333333333334,38.25,True,True,44,144044,RTX3060,True,True,False
+drop_firstvisit,200,0,0.9166666865348816,6.539741516113281,,,,False,False,44,,RTX3060,True,True,True
+drop_delivery,200,1,1.0,6.522052764892578,,,,False,False,44,,RTX3060,True,True,True
+drop_shield_penalty,200,5,1.0,7.20712423324585,,,,False,False,44,,RTX3060,True,True,True
+obs_map_zero,200,input[14:514],1.0,5.167206764221191,,,,True,False,44,,RTX3060,True,True,True
+drop_firstvisit,1000,0,1.0,9.21984577178955,-161.52188068270684,31.933333333333334,37.25,True,True,44,144044,RTX3060,True,True,True
+obs_map_zero,1000,input[14:514],1.0,7.323094844818115,-163.99509569950402,31.4,36.0,True,True,44,144044,RTX3060,True,True,True
