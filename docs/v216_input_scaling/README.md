@@ -76,3 +76,14 @@ PYTHONPATH=.:research/zhang_xue/src python scripts/gpu/v216_run_scale_gpu.py --a
 ## ABI audit correction documented
 
 The original V216 experimental scratch run mistakenly scaled encoded index 9, the alive flag, instead of the saved GCS distance in encoded index 549. Its training/logs were moved to `/workspace/v216_excluded_wrong_abi/` and EXCLUDED from performance comparisons. The corrected V216 code keeps 9 unchanged, divides 549 by √2, and preserves action mask 550:553. All final GPU checkpoints use the `_corrected` run directories.
+
+## Kết luận cuối từ 5 Val100 trên GPU RTX3060 thật
+
+Xem `RESULTS_VAL100_AND_TANH.md` và `REAL_GPU_RESULTS_AND_PAIRED_VAL100.json` (đọc raw JSON từ 100 worlds Val seed144044; training seed44):
+
+- **MATD3 `semantic_centered` đúng ABI:** T200 saturation 100% giống raw, nhưng mean |z| giảm từ 7.034 xuống 4.512; Val100 Return −151.117 so với raw −159.737 (+8.620), Discovery/Delivery 33.133% so với 32.733%, Coverage 40.177% so với 38.250%. Khoảng tin cậy paired-world ~95% của ΔReturn [-1.613, +18.853] **bao gồm 0**, nên chưa đủ chứng cứ có cải thiện return tại T200.
+- **T1000 (1,024 episode, cùng 3,492 optimizer updates):** centered saturation trên bộ initial worlds 91.67% (raw 100%), mean |z|5.069 (raw9.059), nhưng Val100 Return **−186.385** (raw −159.822); Coverage 34.322% (raw 38.25%). ΔReturn **−26.563**, paired-world CI [−42.185, −10.940] — tác vụ kém hơn rõ trong bộ validation này.
+- **MATD3 `semantic_minmax`:** T200/T1000 100% saturation; T1000 mean |z|9.667>raw9.059; Val100 Return T1000 −190.495, Delivery 28.933%, Coverage 31.75% — kém hơn raw.
+- **MASAC `semantic_centered` T200:** saturation vẫn 0% như vanilla raw nhưng Val100 Return +35.517 (raw +54.536), Delivery17.60% (raw18.867), Coverage18.662% (raw19.275); không cải thiện.
+
+**Quyết định:** Giữ 100% RAW vanilla baseline, không promote các wrapper scale vào mặc định. V216 đánh dấu `semantic_centered` là *partial numerical mitigation only* ở MATD3 (tanh vẫn 91.67%), không hiệu quả về nhiệm vụ sau T1000; `semantic_minmax` là kết quả âm tính. Dùng để phân tích các giả thuyết và làm ablation trong paper, không làm lời hứa chữa saturation. Chưa có đủ seed, chưa đào sâu 20k training episode, không có Test1000. Các CI trên 100 worlds chỉ conditional trên duy nhất seed training44.
