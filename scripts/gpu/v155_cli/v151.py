@@ -48,7 +48,7 @@ def parse_and_validate_args(ROOT: Path, description: str):
                         help="Opt-in V209: textbook TD3 policy delay (2 or 4); no new loss")
     parser.add_argument("--v213-matd3-pre-tanh-reg", action="store_true",
                         help="V213 only: Ackermann MATD3 1e-3 pre-tanh logit L2 actor loss; NOT canonical baseline")
-    parser.add_argument("--v211-observation-transform",choices=("raw","map_affine","reference_center"),default="raw",
+    parser.add_argument("--v211-observation-transform",choices=("raw","map_affine","reference_center","semantic_minmax","semantic_centered"),default="raw",
                         help="V211 experimental fixed invertible observation wrapper, both MATD3/MASAC and eval")
     parser.add_argument("--fp32-matmul-precision",choices=("highest","high"),default="highest",help="highest=IEEE FP32; high=opt-in TF32")
     parser.add_argument("--batched-critics",action="store_true",

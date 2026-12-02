@@ -86,7 +86,7 @@ class CanonicalActorAdapter:
     def __init__(self,path:Path,algorithm:str,device:str):
         from uav_network.algorithms.baselines.canonical_continuous import event_driven_comm_action_torch
         import torch
-        from scripts.gpu.v211_observation_preprocess import MODES
+        from scripts.gpu.v211_observation_preprocess import SUPPORTED_MODES as MODES
         metadata=torch.load(path,map_location='cpu',weights_only=True)
         self.v211_observation_transform=metadata.get('v211_observation_transform','raw')
         if self.v211_observation_transform not in MODES:

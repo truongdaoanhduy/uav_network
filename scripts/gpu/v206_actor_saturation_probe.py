@@ -29,7 +29,7 @@ def evaluate(*,checkpoint:Path,algorithm:str,world_device='cuda:0',learner_devic
  if tuple(obs.shape)!=(worlds,6,553):raise RuntimeError('V157 observation drift')
  model=ActorOnlyCheckpoint.load(checkpoint,algorithm,learner_device)
  obs=obs.to(learner_device,dtype=torch.float32)
- from scripts.gpu.v211_observation_preprocess import transform,MODES
+ from scripts.gpu.v211_observation_preprocess import transform,SUPPORTED_MODES as MODES
  meta=torch.load(checkpoint,map_location='cpu',weights_only=True)
  mode=meta.get('v211_observation_transform','raw')
  if mode not in MODES:raise ValueError('Unrecognized checkpoint observation transform')
