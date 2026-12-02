@@ -1,0 +1,49 @@
+{
+  "schema": "V176_CANONICAL_ACTOR_ONLY",
+  "algorithm": "matd3",
+  "stride_vector_steps": 100,
+  "scenario": "V157_DS_XY2",
+  "comparison_paired": true,
+  "validation_split": "after_training",
+  "snapshots": [
+    {
+      "file": "actor_step00000000.pt",
+      "sha256": "38f2305fcea143554dbe2119dd544ccdca6d162d897bbd8f440b3723f24b7bfc",
+      "kind": "actor_only",
+      "bytes": 5010221,
+      "vector_step": 0,
+      "true_transitions": 0,
+      "training_episodes_completed": 0,
+      "actor_updates": 0,
+      "final": false,
+      "parameter_sharing": "independent_6"
+    },
+    {
+      "file": "actor_step00000100.pt",
+      "sha256": "b860797f3d319e2c9c0a276261b3ca2f3ca241ad84f47b3ad37364f8dc730844",
+      "kind": "actor_only",
+      "bytes": 5010221,
+      "vector_step": 100,
+      "true_transitions": 25600,
+      "training_episodes_completed": 0,
+      "actor_updates": 0,
+      "final": false,
+      "parameter_sharing": "independent_6"
+    },
+    {
+      "file": "actor_step00000200.pt",
+      "sha256": "6c27472e277f12f8d1cfffd6175911ba1681d3eacfee27c093f16496db595e8a",
+      "kind": "actor_only",
+      "bytes": 5010221,
+      "vector_step": 200,
+      "true_transitions": 51200,
+      "training_episodes_completed": 0,
+      "actor_updates": 292,
+      "final": false,
+      "parameter_sharing": "independent_6"
+    }
+  ],
+  "complete": false,
+  "final_step": null,
+  "envs": 256
+}

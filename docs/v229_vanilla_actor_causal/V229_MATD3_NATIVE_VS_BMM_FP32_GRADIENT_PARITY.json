@@ -1,0 +1,12 @@
+{
+  "algorithm": "MATD3",
+  "state": "actual_V228_saturated_actor_step1000",
+  "method": "PyTorch nn.Sequential independent vs batched_ensemble_forward BMM",
+  "device": "CPU FP32",
+  "seed": 44,
+  "logits_max_abs_difference": 4.76837158203125e-07,
+  "tanh_action_max_abs_difference": 1.1920928955078125e-07,
+  "parameter_grad_max_abs_difference": 6.05359673500061e-09,
+  "modules": "Linear1 ReLU1 Linear2 ReLU2 Linear3 tanh",
+  "status": "PASS"
+}
