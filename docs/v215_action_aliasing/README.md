@@ -29,7 +29,7 @@ MATD3/MASAC actor raw logits z -> tanh(z) in [-1,1]^2
    -> true world transition, DS sensing/network, reward           [stage 4]
 ```
 
-- Uniform square area beyond unit disk is (1-\pi/4≈0.2146\), **not 21.46% empirical actor samples**. For a tanh-saturated actor, fractions near the corners can approach 100%; observed MATD3 actual radius>1 is 100% in V214 step240.
+- Uniform square area beyond unit disk is **1 − π/4 ≈ 0.2146**, **not 21.46% empirical actor samples**. For a tanh-saturated actor, fractions near the corners can approach 100%; observed MATD3 actual radius>1 is 100% in V214 step240.
 - V214 read-only GPU measured action gradients `mean(|∂Q1/∂a|)~0.05842` with almost completely outward component `99.74%`, while tanh `mean(|∂Q1/∂z|)~1e-7`, and a learned `|Q1(a)−Q1(Π_disk a)|~0.0340`. This supports **critic projection non-invariance plus actor boundary drive** but not a unique root cause or the claim true `Q^π` gradient must point inward.
 - The `first_visit` reward and Adam scale invariance in the user's ZIP are hypotheses, not isolated by controlled intervention here. Adam's gradient normalization is approximate and depends on moment initialization and `eps`; an input norm `14.6` alone does not prove causation.
 - GPU **paired 16-world experiment** holds identical V157 state, velocities, traffic seeds, discrete actions. Between raw `(.8,.8)` vs `(1,1)` the candidate velocity / shielded velocity / next position / reward are **identical** with mode=0 *and with each experimental bijective mapping*, because `a_max=5m/s²` clips both desired velocities along the same direction. This **falsifies** the ZIP claim that square→disk bijection solves `100%` of action aliasing in the full environment.
@@ -89,7 +89,7 @@ UAV_V215_DISK_MODE=0 UAV_V215_DISK_PENALTY_WEIGHT=0.1 python scripts/gpu/v214_la
 - **Fujimoto et al., ICML 2018**, TD3 original, https://proceedings.mlr.press/v80/fujimoto18a.html ; primary code https://github.com/sfujim/TD3/blob/master/TD3.py. Delay2, actor/critic LR3e-4.
 - **Haarnoja et al., ICML 2018**, SAC maximum entropy, https://proceedings.mlr.press/v80/haarnoja18b.html . MASAC can behave better in short runs, not guaranteed long-term.
 - **Markgraf et al., *Transactions on Machine Learning Research* (2026)** https://mlanthology.org/tmlr/2026/markgraf2026tmlr-safe/ : SE-RL vs SP-RL, Lemma 2 vs 3 distinctions, SE-RL action penalties Eq(19)/(20). PenaltyCritic specifically **SP-RL** contribution, NOT a drop-in fix for SE-RL. The MDP and constraints differ from V157, so paper does not prove return gain.
-- **Kasaura et al., *IEEE Robotics and Automation Letters* 2023**, https://arxiv.org/abs/2304.08743, official source https://github.com/omron-sinicx/action-constrained-RL-benchmark. DPre+ action penalty is an **ablation technique**; no a priori optimal coefficient in UAV V157.
+- **Kasaura et al., *IEEE Robotics and Automation Letters* 2023**, https://arxiv.org/abs/2304.08743, official source https://github.com/omron-sinicx/action-constrained-RL-benchmark. DPre+ changes critic training to pre-projected actions **and** adds a penalty. Our reward-only mode is NOT a reproduction of full DPre+; there is no a priori optimal coefficient in UAV V157.
 - **Fong 2015**, analytic square↔disk mapping https://arxiv.org/abs/1509.06344; **Shirley & Chiu 1997**, concentric square-to-disk https://www.tandfonline.com/doi/abs/10.1080/10867651.1997.10487479; **Lambers 2016 JCGT** https://jcgt.org/published/0005/02/01/.
 - Conferences ICML/NeurIPS/ICLR are not *journal* Q1 quartile. RA-L and TMLR are journals; **Q1 status depends on exact year and database classification**. Do not label every arXiv paper A*.
 
@@ -99,3 +99,7 @@ UAV_V215_DISK_MODE=0 UAV_V215_DISK_PENALTY_WEIGHT=0.1 python scripts/gpu/v214_la
 - 100-world evaluation after only T200, even paired, cannot prove best long-run return.
 - No experiments so far prove unique root cause, resolve all downstream physics aliasing, eliminate safety shield, or select optimal reward weight.
 - Do not merge an experimental decoder/penalty into vanilla training or overwrite frozen V157 scenario; compare in separate release/branch.
+
+## 9. Actual Val100 comparison and decision
+
+Validated **all nine** real GPU paired 100-world checkpoint evaluations, recorded in RESULTS_ALL_REAL_GPU_VAL100.md. Training to 1,000 vector steps means exactly 1,024 complete episodes, **not** 20,000. None of the studied MATD3 decoder/penalty variants stopped tanh saturation. Report includes paired confidence intervals on worlds conditional on only one training seed. See real raw JSON in evidence folder.
