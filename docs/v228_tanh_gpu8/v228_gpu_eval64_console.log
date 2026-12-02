@@ -1,0 +1,21 @@
+Warp 1.18.0 initialized:
+   CUDA Toolkit 12.9, Driver 13.4
+   Devices:
+     "cpu"      : "x86_64"
+     "cuda:0"   : "NVIDIA GeForce RTX 3060 Ti" (8 GiB, sm_86, mempool enabled)
+   Kernel cache:
+     /root/.cache/warp/1.18.0
+Module zhang_xue.gpu.kernels.reset_v67 c4ed11b load on device 'cuda:0' took 1.25 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_reset_obs 4fa0fca load on device 'cuda:0' took 3.62 ms  (cached)
+Module zhang_xue.gpu.kernels.phy_v67 beada3c load on device 'cuda:0' took 0.66 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v89_hello_peer f0be956 load on device 'cuda:0' took 0.80 ms  (cached)
+Module zhang_xue.gpu.kernels.inject_v67 bbfb8de load on device 'cuda:0' took 0.94 ms  (cached)
+EVAL64 raw raw_sat 1.0 actual_sat 1.0 action_delta_stock_eval 0.0
+EVAL64 reference_center raw_sat 1.0 actual_sat 1.0 action_delta_stock_eval 0.0
+EVAL64 sop_td3_plus raw_sat 0.5833333730697632 actual_sat 0.0 action_delta_stock_eval 0.1578536033630371
+EVAL64 preg raw_sat 0.0 actual_sat 0.0 action_delta_stock_eval 0.0
+EVAL64 actor_sgd raw_sat 0.0 actual_sat 0.0 action_delta_stock_eval 0.0
+EVAL64 raw_t1000 raw_sat 1.0 actual_sat 1.0 action_delta_stock_eval 0.0
+EVAL64 sop_td3_plus_t1000 raw_sat 0.5 actual_sat 0.0 action_delta_stock_eval 0.22007696330547333
+EVAL64 preg_t1000 raw_sat 0.0 actual_sat 0.0 action_delta_stock_eval 0.0
+WROTE /workspace/v228_tanh_gpu_trials/v228_verified_checkpoint_firstobs_gpu.json

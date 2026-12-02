@@ -1,0 +1,134 @@
+{
+  "limitation": "ONE TRAINING SEED. Paired worlds share initial env ids but learned trajectories differ. World bootstrap is NOT confidence over random training seeds. No Val100/Test1000.",
+  "seed": 44,
+  "completed_episodes_each": 256,
+  "worlds": 256,
+  "methods": {
+    "Raw vanilla": {
+      "return": {
+        "mean": -72.28255654261898,
+        "std_world": 68.64433055783937
+      },
+      "gcs_delivery_pct": {
+        "mean": 40.3125,
+        "std_world": 13.58766227031796
+      },
+      "team_coverage_pct": {
+        "mean": 41.233397886157036,
+        "std_world": 4.7623674715487025
+      },
+      "local_target_discovery_pct": {
+        "mean": 40.234375,
+        "std_world": 13.570057378222977
+      },
+      "battery_pct": {
+        "mean": 2.0744474795646966,
+        "std_world": 0.2258962671276545
+      }
+    },
+    "TD3+ output norm": {
+      "return": {
+        "mean": -44.502367188460596,
+        "std_world": 59.178518197016494,
+        "paired_delta_vs_raw": 27.78018935415838,
+        "paired_world_bootstrap_95": [
+          21.639790325103156,
+          33.94095666073085
+        ],
+        "fraction_worlds_improved": 0.7734375
+      },
+      "gcs_delivery_pct": {
+        "mean": 44.0625,
+        "std_world": 12.168789055749686,
+        "paired_delta_vs_raw": 3.7499999999999996,
+        "paired_world_bootstrap_95": [
+          2.6041666666666665,
+          4.947916666666667
+        ],
+        "fraction_worlds_improved": 0.48828125
+      },
+      "team_coverage_pct": {
+        "mean": 45.20605409145355,
+        "std_world": 2.9103250543792574,
+        "paired_delta_vs_raw": 3.9726562052965164,
+        "paired_world_bootstrap_95": [
+          3.5605467837303877,
+          4.39941387064755
+        ],
+        "fraction_worlds_improved": 0.87109375
+      },
+      "local_target_discovery_pct": {
+        "mean": 44.036458333333336,
+        "std_world": 12.255613394637555,
+        "paired_delta_vs_raw": 3.802083333333333,
+        "paired_world_bootstrap_95": [
+          2.65625,
+          5.0
+        ],
+        "fraction_worlds_improved": 0.4921875
+      },
+      "battery_pct": {
+        "mean": 2.1598984114825726,
+        "std_world": 0.3298554594134725,
+        "paired_delta_vs_raw": 0.085450931917876,
+        "paired_world_bootstrap_95": [
+          0.04778036521747708,
+          0.12629683618433774
+        ],
+        "fraction_worlds_improved": 0.5546875
+      }
+    },
+    "Ackermann pre-tanh L2": {
+      "return": {
+        "mean": -35.81573872770399,
+        "std_world": 60.02649011623204,
+        "paired_delta_vs_raw": 36.46681781491499,
+        "paired_world_bootstrap_95": [
+          28.445075428968572,
+          44.3941835181751
+        ],
+        "fraction_worlds_improved": 0.71484375
+      },
+      "gcs_delivery_pct": {
+        "mean": 44.47916666666667,
+        "std_world": 12.736904358551527,
+        "paired_delta_vs_raw": 4.166666666666667,
+        "paired_world_bootstrap_95": [
+          2.6041666666666665,
+          5.729166666666667
+        ],
+        "fraction_worlds_improved": 0.54296875
+      },
+      "team_coverage_pct": {
+        "mean": 47.30371016263962,
+        "std_world": 2.9687161696817745,
+        "paired_delta_vs_raw": 6.070312276482582,
+        "paired_world_bootstrap_95": [
+          5.471069252118468,
+          6.649291696026921
+        ],
+        "fraction_worlds_improved": 0.89453125
+      },
+      "local_target_discovery_pct": {
+        "mean": 44.427083333333336,
+        "std_world": 12.741482551264067,
+        "paired_delta_vs_raw": 4.192708333333334,
+        "paired_world_bootstrap_95": [
+          2.630208333333333,
+          5.755208333333334
+        ],
+        "fraction_worlds_improved": 0.546875
+      },
+      "battery_pct": {
+        "mean": 1.4473164756782353,
+        "std_world": 0.11495023715161563,
+        "paired_delta_vs_raw": -0.6271310038864613,
+        "paired_world_bootstrap_95": [
+          -0.6550257820053957,
+          -0.5973428357974626
+        ],
+        "fraction_worlds_improved": 0.0
+      }
+    }
+  }
+}
