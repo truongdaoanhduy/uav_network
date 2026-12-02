@@ -209,13 +209,32 @@ def preflight(args) -> None:
             raise FileNotFoundError(path)
     if not all(frozen_pin_checks().values()):
         raise RuntimeError("V173 canonical frozen SHA mismatch")
-    if (args.envs, args.batch_size) not in ((1024, 2048), (4096, 8192)):
+    # V200 deliberately permits its own bounded E/B matrix; don't accidentally
+    # apply the earlier V173 E/B restriction before the V200 validator runs.
+    if getattr(args,"v200_flex_baseline",False):
+        if not getattr(args,"v196_fast_t4_profile",False):
+            raise ValueError("V200 flex requires the explicit fast CUDA profile")
+    elif (args.envs, args.batch_size) not in ((1024, 2048), (4096, 8192)):
         raise ValueError("Canonical budgets limited to E1024/B2048 or E4096/B8192")
     if getattr(args,"v196_fast_t4_profile",False):
-        expected_replay=524_288 if getattr(args,"v197_vast_1gpu",False) else 1_024_000
-        if ((args.envs,args.batch_size,args.replay_capacity,args.learning_starts)
-            !=(1024,2048,expected_replay,131_072)):
-            raise ValueError("V196 fast T4x2 experimental replay budget mismatch")
+        if getattr(args,"v200_flex_baseline",False):
+            # V200 explicitly opts into the vetted E/B/U/R pilot matrix.  The
+            # V196 fixed-profile 1,024,000-row check must not reject valid
+            # Kaggle T4x2 **full-FP32** R=524,288 already validated by the
+            # V200 launcher and by the real replay-VRAM budget preflight.
+            # Revalidate here rather than skipping source or GPU checks.
+            from scripts.gpu.v200_flexible_config import validate_budget
+            validate_budget(envs=args.envs,batch_size=args.batch_size,
+                updates_per_step=args.updates_per_step,
+                episodes=args.episodes,replay_capacity=args.replay_capacity,
+                learning_starts=args.learning_starts,
+                snapshot_stride=args.v200_snapshot_stride)
+        else:
+            # Legacy V196/V197 fixed profile remains byte-for-byte strict.
+            expected_replay=524_288 if getattr(args,"v197_vast_1gpu",False) else 1_024_000
+            if ((args.envs,args.batch_size,args.replay_capacity,args.learning_starts)
+                !=(1024,2048,expected_replay,131_072)):
+                raise ValueError("V196 fast T4x2 experimental replay budget mismatch")
     elif args.replay_capacity != 500_000 or args.learning_starts != 131_072:
         raise ValueError("Canonical CPU replay/learning starts must remain frozen")
     for name in (args.world_device, args.learner_device):
