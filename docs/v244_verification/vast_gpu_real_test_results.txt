@@ -1,0 +1,9 @@
+..............x..                                                        [100%]
+16 passed, 1 xfailed in 3.30s
+BROAD
+...............................................x.......                  [100%]
+54 passed, 1 xfailed in 53.46s
+GPU
+NVIDIA GeForce RTX 3060 Ti, 8192 MiB, 615.71.09
+COMMIT
+ec95ac7e5c2191bcef34bf7efa11ccdb408389b0
