@@ -1,0 +1,157 @@
+{
+  "created_at_utc": "2026-12-03T20:11:03.020208+00:00",
+  "source_commit": "5946b53bd769509e1ae2ef3118f13ba82f4ea8ec",
+  "source_branch": "experiment/v244-v242-targeted-corrections-20261204",
+  "environment": {
+    "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+    "gpu": "NVIDIA GeForce RTX 3060 Ti, 8192 MiB, 615.71.09",
+    "torch": "2.7.1+cu118",
+    "torch_cuda": "11.8",
+    "warp": "1.18.0"
+  },
+  "files": [
+    {
+      "source": "/workspace/V241_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/cpu_gpu_same_seed_reset_parity.json",
+      "backup_path": "V241_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/cpu_gpu_same_seed_reset_parity.json",
+      "size": 632,
+      "sha256": "b61bec1aa6cb7a6b709454517c2133c274e5fc5f4f78a3f308f5d35e28389620"
+    },
+    {
+      "source": "/workspace/V241_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/gpu_cuda_5seed_2560_scene_resets.json",
+      "backup_path": "V241_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/gpu_cuda_5seed_2560_scene_resets.json",
+      "size": 897,
+      "sha256": "3fca3ebaabc2dbc9c66d7c240f3056b6999fb1bb3e8a74151d6ef424c420f9b2"
+    },
+    {
+      "source": "/workspace/V241_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/gpu_cuda_sweep_1000_s44_e4.json",
+      "backup_path": "V241_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/gpu_cuda_sweep_1000_s44_e4.json",
+      "size": 10634,
+      "sha256": "5fbbe5e16a5d81d70649dd072beb5407cef6b57d5f00d28059567190aec014f0"
+    },
+    {
+      "source": "/workspace/V241_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/gpu_environment.json",
+      "backup_path": "V241_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/gpu_environment.json",
+      "size": 757,
+      "sha256": "3ea4055d0480e9a0572f9ad56e8e2812bcc58d7e99c0ab2e99beb9289aba2dd0"
+    },
+    {
+      "source": "/workspace/V241_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/masac_gpu_train1000_e8_s44.json",
+      "backup_path": "V241_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/masac_gpu_train1000_e8_s44.json",
+      "size": 11969,
+      "sha256": "ae07bca7913e14338d4ce52fa63c3ce10144ded85555a24b3c974d0c581e7b81"
+    },
+    {
+      "source": "/workspace/V241_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/masac_gpu_train1000_e8_s44.progress.jsonl",
+      "backup_path": "V241_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/masac_gpu_train1000_e8_s44.progress.jsonl",
+      "size": 7470,
+      "sha256": "a767c13d0faec83af0afd3d97ea1b4ffecf91592c26585078094fe887a2f6d35"
+    },
+    {
+      "source": "/workspace/V241_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/matd3_gpu_train1000_e8_s44.json",
+      "backup_path": "V241_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/matd3_gpu_train1000_e8_s44.json",
+      "size": 11919,
+      "sha256": "8c1c64d7baee1f4d137ababfa12ebf09554842ba915e2a32b591aba2187205e3"
+    },
+    {
+      "source": "/workspace/V241_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/matd3_gpu_train1000_e8_s44.progress.jsonl",
+      "backup_path": "V241_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/matd3_gpu_train1000_e8_s44.progress.jsonl",
+      "size": 6758,
+      "sha256": "ab6d681fef3355ca7f88cc7027ed6e46da89416df4ea49cb29c39bfca2976094"
+    },
+    {
+      "source": "/workspace/V242_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/gpu_energy_rf_ablation_s44_e4.json",
+      "backup_path": "V242_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/gpu_energy_rf_ablation_s44_e4.json",
+      "size": 27279,
+      "sha256": "4fad366102b36ce790d93b851ae36d3d2fd5d31b84d03327e7e42b3d5c31718c"
+    },
+    {
+      "source": "/workspace/V242_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/gpu_reset_2560_v242.json",
+      "backup_path": "V242_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/gpu_reset_2560_v242.json",
+      "size": 898,
+      "sha256": "e6e06372edc9d7dc8e1d7566b3de01b991090401eb78397b08c4c2de91549e0e"
+    },
+    {
+      "source": "/workspace/V242_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/gpu_v242_final_sweep_1000_e4.json",
+      "backup_path": "V242_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/gpu_v242_final_sweep_1000_e4.json",
+      "size": 10654,
+      "sha256": "1bf56256c0a23471188577c5f7bc20440174b3e2b86d43b5c7c1a570da3dd80b"
+    },
+    {
+      "source": "/workspace/V242_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/gpu_v242_targeted_regression.log",
+      "backup_path": "V242_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/gpu_v242_targeted_regression.log",
+      "size": 111,
+      "sha256": "c6e97be8e2b28291148b98eedccf2ec2e4be063a4be7a13019283eb4f6fa4e35"
+    },
+    {
+      "source": "/workspace/V242_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/v242_masac_gpu_1000_s44_e8.json",
+      "backup_path": "V242_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/v242_masac_gpu_1000_s44_e8.json",
+      "size": 11962,
+      "sha256": "308306858ae0fdcb3dd4a3b9e3c14f3a078e82c2387eb60d05cb0f168e39d215"
+    },
+    {
+      "source": "/workspace/V242_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/v242_masac_gpu_1000_s44_e8.progress.jsonl",
+      "backup_path": "V242_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/v242_masac_gpu_1000_s44_e8.progress.jsonl",
+      "size": 7470,
+      "sha256": "5eeb8381743aef11e726fb968b64ea29773050f67b8db9c2fc8b64c572bb039a"
+    },
+    {
+      "source": "/workspace/V242_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/v242_matd3_gpu_1000_s44_e8.json",
+      "backup_path": "V242_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/v242_matd3_gpu_1000_s44_e8.json",
+      "size": 11919,
+      "sha256": "bac6c52b3de6b957a38475b585ca7a1567c6a37e2ea4d112635793cf8a427317"
+    },
+    {
+      "source": "/workspace/V242_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/v242_matd3_gpu_1000_s44_e8.progress.jsonl",
+      "backup_path": "V242_GPU_LOGS_BACKUP_BEFORE_FINAL_SYNC/v242_matd3_gpu_1000_s44_e8.progress.jsonl",
+      "size": 6755,
+      "sha256": "e6d32cb3864ad71423a344cf5ae263cf4af459c52cb0143d92a8729bdf74441d"
+    },
+    {
+      "source": "/workspace/v244_broad_regression.log",
+      "backup_path": "V244_TEST_LOGS/v244_broad_regression.log",
+      "size": 111,
+      "sha256": "0c5d68ee286e362a8d9d8a1d4f2663e24c056c0bd74a75fead06ae93e72d8111"
+    },
+    {
+      "source": "/workspace/v244_targeted_cpu_cuda_test.log",
+      "backup_path": "V244_TEST_LOGS/v244_targeted_cpu_cuda_test.log",
+      "size": 110,
+      "sha256": "d1125dcddf0f1adc7a2dddfe9eced0323118e817942559f25ca2e35cd64dbdac"
+    },
+    {
+      "source": "/tmp/v241_masac_gpu_run.log",
+      "backup_path": "TEMP_GPU_TRAIN_LOGS/v241_masac_gpu_run.log",
+      "size": 13198,
+      "sha256": "76759b65dd9bbac2451ed8b743aa07321ab22e0edb37611d41dca4cc032d6ded"
+    },
+    {
+      "source": "/tmp/v241_matd3_gpu_run.log",
+      "backup_path": "TEMP_GPU_TRAIN_LOGS/v241_matd3_gpu_run.log",
+      "size": 13148,
+      "sha256": "7ca4ca05513a9e9e8ba3fd926740d30ca02059fa25c98bb44acb4701815def3b"
+    },
+    {
+      "source": "/tmp/v242_energy_ablation_log.txt",
+      "backup_path": "TEMP_GPU_TRAIN_LOGS/v242_energy_ablation_log.txt",
+      "size": 3865,
+      "sha256": "2f2064f2d45af565ee6c5c6c93ebe272ff8138f2172b7a9f3afb3b96ee4307b3"
+    },
+    {
+      "source": "/tmp/v242_masac.log",
+      "backup_path": "TEMP_GPU_TRAIN_LOGS/v242_masac.log",
+      "size": 13191,
+      "sha256": "e4b18ed68aed4cee98c4481bfec4dedf8e309fa1fe5b1091df942f5a56c4903a"
+    },
+    {
+      "source": "/tmp/v242_matd3.log",
+      "backup_path": "TEMP_GPU_TRAIN_LOGS/v242_matd3.log",
+      "size": 13148,
+      "sha256": "a2de68fddf26fd9f661aa4e6ab715b08cd72e8ed322bfafbd73ffdb375ce0776"
+    }
+  ],
+  "notes": [
+    "External research outputs only: V241/V242 raw backup logs, V244 tests, /tmp training logs.",
+    "Venv and caches intentionally excluded.",
+    "No checkpoint found in /workspace, /tmp, /root outside venv/cache; absence scoped to those paths."
+  ]
+}

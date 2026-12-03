@@ -1,0 +1,31 @@
+{
+  "seed": 44,
+  "envs": 8,
+  "fields": {
+    "UAV": {
+      "exact": true,
+      "max_abs_diff": 0.0
+    },
+    "BUILDING": {
+      "exact": false,
+      "max_abs_diff": 6.103515625e-05
+    },
+    "BLACKOUT": {
+      "exact": true,
+      "max_abs_diff": 0.0
+    },
+    "TARGET": {
+      "exact": true,
+      "max_abs_diff": 0.0
+    },
+    "TARGET_RESERVOIR": {
+      "exact": true,
+      "max_abs_diff": 0.0
+    },
+    "PHY": {
+      "exact": false,
+      "max_abs_diff": 7.105427357601002e-15
+    }
+  },
+  "scope": "Actual same Warp random seed/episode on separate CPU and CUDA worlds; exact comparison, no assumed byte parity"
+}
