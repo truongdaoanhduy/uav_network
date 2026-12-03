@@ -37,6 +37,8 @@ class GPUWorldV79Params:
     # Opt-in V230 scenario, old V157 defaults unchanged.
     num_targets: int = 15
     random_geometry: bool = False
+    scene_v240: bool = False
+    gcs_target_exclusion_m: float = 0.0
     randomize_sizes: bool = False
     rectangular_buildings: bool = False  # V234 explicit opt-in
     blackout_shape_id: int = 0  # 0 Manhattan, 1 circle/radius grid cells, 2 circle/radius metres
@@ -119,15 +121,28 @@ class GPUWorldV79Params:
         if type(self.launch_radius_m) not in (int,float) or not math.isfinite(self.launch_radius_m):
             raise ValueError("launch_radius_m must be finite")
         if self.uav_initialization_id and not (
-            self.random_geometry and self.envs>=1 and self.launch_radius_m==200.0
+            self.random_geometry and self.envs>=1 and self.launch_radius_m==(150.0 if self.scene_v240 else 200.0)
             and self.uav_safe_distance_m==50.0
             and (self.gcs_x_m,self.gcs_y_m,self.gcs_z_m)==(0.0,0.0,0.0)
         ):
             raise ValueError("V232 GCS quarter-disk requires random geometry, 200m radius, 50m spacing, origin GCS")
         if not (1 <= self.num_targets <= 400):
             raise ValueError("V230 num_targets outside 1..400")
-        if self.random_geometry and (self.num_buildings != 10 or self.num_blackouts != 5 or self.num_targets != 25):
-            raise ValueError("V230 currently requires 10 random buildings, 5 blackouts, 25 targets")
+        if type(self.scene_v240) is not bool:
+            raise ValueError("scene_v240 must be bool")
+        if self.scene_v240:
+            if not (self.random_geometry and self.randomize_sizes and self.rectangular_buildings
+                    and self.blackout_shape_id == 2 and self.num_buildings == 15
+                    and self.num_blackouts == 7 and self.num_targets == 30
+                    and self.launch_radius_m == 150.0 and self.gcs_target_exclusion_m == 201.0
+                    and self.blackout_radius_min_m == 100 and self.blackout_radius_max_m == 140
+                    and (self.gcs_x_m,self.gcs_y_m,self.gcs_z_m)==(0.0,0.0,0.0)):
+                raise ValueError("V240 invalid geometry: require U6 R150, 15 buildings, 7 blackouts, 30 targets GCS exclusion 201m")
+        else:
+            if self.gcs_target_exclusion_m != 0.0:
+                raise ValueError("gcs_target_exclusion_m unsupported without scene_v240")
+            if self.random_geometry and (self.num_buildings != 10 or self.num_blackouts != 5 or self.num_targets != 25):
+                raise ValueError("V230 currently requires 10 random buildings, 5 blackouts, 25 targets")
         if any(not math.isfinite(v) for v in (self.gcs_x_m,self.gcs_y_m,self.gcs_z_m)):
             raise ValueError("Invalid GCS position")
         # V161: direct Params construction must obey the same unsupported-feature
@@ -217,9 +232,9 @@ class GPUWorldV79Params:
                 f"V103 Warp runtime is DS-only; got belief_inference_mode={scenario.belief_inference_mode!r}"
             )
         if scenario.randomize_geometry:
-            if (scenario.num_targets != 25 or scenario.num_buildings != 10 or scenario.num_blackouts != 5
-                    or (scenario.gcs_x_m, scenario.gcs_y_m, scenario.gcs_z_m) != (0.0, 0.0, 0.0)):
-                raise ValueError("V230 requires precisely 25 targets, 10 buildings, 5 blackouts, GCS=(0,0,0)")
+            required=(30,15,7) if scenario.scene_v240 else (25,10,5)
+            if (scenario.num_targets,scenario.num_buildings,scenario.num_blackouts)!=required or (scenario.gcs_x_m, scenario.gcs_y_m, scenario.gcs_z_m)!=(0.,0.,0.):
+                raise ValueError(f"V240/V230 geometry requires counts {required} and GCS=(0,0,0)")
         elif (scenario.num_targets != 15 or scenario.num_buildings != 5 or scenario.num_blackouts != 2
               or (scenario.gcs_x_m, scenario.gcs_y_m, scenario.gcs_z_m) != (50.0, 50.0, 15.0)):
             raise ValueError("Non-V230 V157 num_targets/geometry/GCS must remain frozen")
@@ -236,7 +251,7 @@ class GPUWorldV79Params:
             "safety_failure_terminate": True, "w_p2p": 0.0,
             "enable_tp_unlatch": False, "scale_obstacles_with_map": True,
             "peer_reward_mode": "info_gain",
-            "gcs_target_exclusion_m": 0.0, "target_min_separation_m": 0.0,
+            "target_min_separation_m": 0.0,
             "mac_difs_us": 50, "mac_sifs_us": 10, "mac_slot_us": 20,
             "mac_cw_min": 31, "mac_max_retries": 5, "mac_ack_timeout_us": 180,
         }
@@ -248,8 +263,12 @@ class GPUWorldV79Params:
                     f"{field}={expected!r}. Do not label a non-parity run as supported."
                 )
         eta = float(scenario.ds_aoi_eta)
+        if scenario.gcs_target_exclusion_m != (201.0 if scenario.scene_v240 else 0.0):
+            raise ValueError("Unsupported gcs_target_exclusion_m for this Warp build")
         kwargs = dict(
             envs=envs, device=device, seed=seed,
+            scene_v240=bool(scenario.scene_v240),
+            gcs_target_exclusion_m=float(scenario.gcs_target_exclusion_m),
             queue_capacity=int(scenario.mac_queue_capacity),
             num_targets=int(scenario.num_targets),
             random_geometry=bool(scenario.randomize_geometry),
@@ -419,6 +438,7 @@ class WarpParallelMissionV79:
                 int(self.params.uav_initialization_id), float(self.params.launch_radius_m),
                 int(self.params.rectangular_buildings),
                 int(self.params.blackout_radius_min_m), int(self.params.blackout_radius_max_m),
+                int(self.params.scene_v240),
             ])
         u_prev_init = (math.log(3.0) / math.log(5.0)) if self.params.exploration_reward_mode == "deng_entropy" else 1.0
         self._launch(_reset_world_v79, self.envs, [
@@ -429,6 +449,7 @@ class WarpParallelMissionV79:
             w["reward"], w["intervention"], w["pos_xy"], self.legal, int(len(self.legal)),
             int(self.params.num_targets), self.build_wp, len(self.buildings), int(self.b_stride),
             int(self.params.random_geometry), w["target_legal_mask"],
+            float(self.params.gcs_target_exclusion_m), int(self.params.scene_v240),
             float(self.params.gcs_x_m), float(self.params.gcs_y_m), float(self.params.gcs_z_m),
             w["geometry_error"], w["launch_xy"], int(self.params.uav_initialization_id),
             float(self.params.e_max_j), float(self.params.uav_alt_m), int(self.params.seed),

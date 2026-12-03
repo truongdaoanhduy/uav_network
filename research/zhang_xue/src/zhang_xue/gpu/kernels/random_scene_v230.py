@@ -20,6 +20,24 @@ if HAS_WARP:
         hashed = wp.uint32(_mix_seed_v103(wp.int32(key)))
         return float(hashed >> wp.uint32(8)) * (1.0 / 16777216.0)
 
+    @wp.func
+    def _v240_unit_counter(e: int, ep: int, drone: int, restart: int, trial: int, seed_value: int, axis: int) -> float:
+        """Deterministic keyed 64-bit counter; avoids V232 seed XOR world aliasing.
+
+        The 63-bit (seed, world-episode) identifier is injective for legal
+        (seed < 2^31, world < 8192, ep < 524287) values. Extra drone,
+        restart, trial and axis are separately domain-salted then avalanche
+        mixed using SplitMix64 finalizer. No stream merging on rejection.
+        """
+        world_episode=wp.uint32(ep+1)*wp.uint32(8192)+wp.uint32(e)
+        root=(wp.uint64(wp.uint32(seed_value))<<wp.uint64(32)) | wp.uint64(world_episode)
+        domain=wp.uint64(((restart*6+drone)*4096+trial)*2+axis)
+        z=root ^ (domain * wp.uint64(0x9E3779B97F4A7C15))
+        z=(z ^ (z>>wp.uint64(30))) * wp.uint64(0xBF58476D1CE4E5B9)
+        z=(z ^ (z>>wp.uint64(27))) * wp.uint64(0x94D049BB133111EB)
+        z=z ^ (z>>wp.uint64(31))
+        return float((z>>wp.uint64(40)) & wp.uint64(16777215)) * (1.0/16777216.0)
+
     @wp.kernel
     def reset_random_scene_v230(
         done: wp.array(dtype=wp.uint8), ep_id: wp.array(dtype=wp.int32),
@@ -27,7 +45,7 @@ if HAS_WARP:
         launch_xy: wp.array3d(dtype=wp.float32), errors: wp.array(dtype=wp.uint8),
         n_buildings: int, n_blackouts: int, seed: int, randomize_sizes: int, blackout_shape_id: int,
         uav_initialization_id: int, launch_radius_m: float, rectangular_buildings: int,
-        blackout_radius_min_m: int, blackout_radius_max_m: int,
+        blackout_radius_min_m: int, blackout_radius_max_m: int, scene_v240: int,
     ):
         e = wp.tid()
         if done[e] == wp.uint8(0):
@@ -49,49 +67,89 @@ if HAS_WARP:
             rng = wp.rand_init(_mix_seed_v103(seed_key))
         else:
             rng = wp.rand_init(_mix_seed_v103(seed ^ (e * 2654435761) ^ ((ep_id[e] + 1) * 11939) ^ 0x234f5))
-        for u in range(6):
-            if uav_initialization_id == 0:
-                launch_xy[e,u,0] = 90.0 + 120.0 * float(u)
-                launch_xy[e,u,1] = 110.0 + 30.0 * float(u % 2)
-            else:
-                placed = int(0)
-                for _trial in range(4096):
-                    # Counter-based: each (episode, world, UAV, trial) gets
-                    # independent draws. Rejection cannot merge RNG streams.
-                    # V233 direct random XY; no polar angle, sqrt, cos, or sin.
-                    sx = launch_radius_m * _v232_unit_counter(e, ep_id[e], u, _trial, seed, 0)
-                    sy = launch_radius_m * _v232_unit_counter(e, ep_id[e], u, _trial, seed, 1)
-                    # Compare stored FP32 XY at FP64 precision: float32
-                    # squared distance can round a point just OUTSIDE 200m
-                    # back inside at the boundary.
-                    r2_exact = wp.float64(sx) * wp.float64(sx) + wp.float64(sy) * wp.float64(sy)
-                    radius2_exact = wp.float64(launch_radius_m) * wp.float64(launch_radius_m)
-                    if r2_exact > radius2_exact:
-                        continue
-                    # Physical Safety Shield has a 10-m map wall buffer.
-                    if sx < 10.0 or sy < 10.0 or sx > 990.0 or sy > 990.0:
-                        continue
-                    valid = int(1)
-                    for j in range(u):
-                        dx = sx - launch_xy[e,j,0]
-                        dy = sy - launch_xy[e,j,1]
-                        if dx*dx + dy*dy <= 2500.0:
-                            valid = 0
+        if scene_v240 != 0:
+            launch_success=int(0)
+            for _restart in range(100):
+                team_ok=int(1)
+                for u in range(6):
+                    placed=int(0)
+                    for _trial in range(4096):
+                        sx=launch_radius_m*_v240_unit_counter(e,ep_id[e],u,_restart,_trial,seed,0)
+                        sy=launch_radius_m*_v240_unit_counter(e,ep_id[e],u,_restart,_trial,seed,1)
+                        r2=wp.float64(sx)*wp.float64(sx)+wp.float64(sy)*wp.float64(sy)
+                        if r2>wp.float64(launch_radius_m)*wp.float64(launch_radius_m):
+                            continue
+                        if sx<10.0 or sy<10.0 or sx>990.0 or sy>990.0:
+                            continue
+                        valid=int(1)
+                        for j in range(u):
+                            dx=sx-launch_xy[e,j,0]
+                            dy=sy-launch_xy[e,j,1]
+                            if dx*dx+dy*dy<=2500.0:
+                                valid=0
+                                break
+                        if valid != 0:
+                            launch_xy[e,u,0]=sx
+                            launch_xy[e,u,1]=sy
+                            placed=1
                             break
-                    if valid != 0:
-                        launch_xy[e,u,0] = sx
-                        launch_xy[e,u,1] = sy
-                        placed = 1
+                    if placed==0:
+                        team_ok=0
                         break
-                if placed == 0:
-                    errors[e] = wp.uint8(3)
-                    return
+                if team_ok!=0:
+                    launch_success=1
+                    break
+            if launch_success==0:
+                errors[e]=wp.uint8(3)
+                return
+        else:
+            for u in range(6):
+                if uav_initialization_id == 0:
+                    launch_xy[e,u,0] = 90.0 + 120.0 * float(u)
+                    launch_xy[e,u,1] = 110.0 + 30.0 * float(u % 2)
+                else:
+                    placed = int(0)
+                    for _trial in range(4096):
+                        # Counter-based: each (episode, world, UAV, trial) gets
+                        # independent draws. Rejection cannot merge RNG streams.
+                        # V233 direct random XY; no polar angle, sqrt, cos, or sin.
+                        sx = launch_radius_m * _v232_unit_counter(e, ep_id[e], u, _trial, seed, 0)
+                        sy = launch_radius_m * _v232_unit_counter(e, ep_id[e], u, _trial, seed, 1)
+                        # Compare stored FP32 XY at FP64 precision: float32
+                        # squared distance can round a point just OUTSIDE 200m
+                        # back inside at the boundary.
+                        r2_exact = wp.float64(sx) * wp.float64(sx) + wp.float64(sy) * wp.float64(sy)
+                        radius2_exact = wp.float64(launch_radius_m) * wp.float64(launch_radius_m)
+                        if r2_exact > radius2_exact:
+                            continue
+                        # Physical Safety Shield has a 10-m map wall buffer.
+                        if sx < 10.0 or sy < 10.0 or sx > 990.0 or sy > 990.0:
+                            continue
+                        valid = int(1)
+                        for j in range(u):
+                            dx = sx - launch_xy[e,j,0]
+                            dy = sy - launch_xy[e,j,1]
+                            if dx*dx + dy*dy <= 2500.0:
+                                valid = 0
+                                break
+                        if valid != 0:
+                            launch_xy[e,u,0] = sx
+                            launch_xy[e,u,1] = sy
+                            placed = 1
+                            break
+                    if placed == 0:
+                        errors[e] = wp.uint8(3)
+                        return
         for k in range(n_buildings):
             radius = 45.0
             half_len = 0.0
             if rectangular_buildings != 0:
-                radius = float(wp.randi(rng,30,61))   # half-width 30..60 m
-                half_len = float(wp.randi(rng,25,56)) # half-length 25..55 m
+                if scene_v240 != 0:
+                    radius = 0.5 * float(wp.randi(rng,70,121))  # full width 70..120m
+                    half_len = 0.5 * float(wp.randi(rng,80,141)) # full length 80..140m
+                else:
+                    radius = float(wp.randi(rng,30,61))
+                    half_len = float(wp.randi(rng,25,56))
             elif randomize_sizes != 0:
                 radius = float(wp.randi(rng,30,61))
             ok = int(0)
@@ -100,7 +158,16 @@ if HAS_WARP:
                 iy = wp.randi(rng, 2, 18)
                 x = (float(ix) + 0.5) * 50.0
                 y = (float(iy) + 0.5) * 50.0
+                if scene_v240 != 0:
+                    x = wp.randf(rng, radius + 10.0, 990.0 - radius)
+                    y = wp.randf(rng, half_len + 10.0, 990.0 - half_len)
                 valid = int(1)
+                if scene_v240 != 0:
+                    # Keep obstacle footprint >=160m from GCS launch region.
+                    d0x=wp.max(x-radius,0.0)
+                    d0y=wp.max(y-half_len,0.0)
+                    if d0x*d0x+d0y*d0y < 160.0*160.0:
+                        valid=0
                 for u in range(6):
                     sx = launch_xy[e,u,0]
                     sy = launch_xy[e,u,1]
@@ -124,7 +191,8 @@ if HAS_WARP:
                         if rectangular_buildings != 0:
                             prev_hx=buildings[e*n_buildings+j,2]
                             prev_hy=-buildings[e*n_buildings+j,3]
-                            if wp.abs(dx)<radius+prev_hx+35.0 and wp.abs(dy)<half_len+prev_hy+35.0:
+                            margin=20.0 if scene_v240 != 0 else 35.0
+                            if wp.abs(dx)<radius+prev_hx+margin and wp.abs(dy)<half_len+prev_hy+margin:
                                 valid=0
                                 break
                         else:
@@ -150,46 +218,70 @@ if HAS_WARP:
             if ok == 0:
                 errors[e] = wp.uint8(1)
                 return
-        for k in range(n_blackouts):
-            bo_radius = int(3)
-            if blackout_shape_id == 2:
-                # V235: stored 3rd column is radius in integer METRES (60..110).
-                bo_radius = wp.randi(rng, blackout_radius_min_m, blackout_radius_max_m + 1)
-            elif randomize_sizes != 0:
-                bo_radius = wp.randi(rng, 2, 5)  # V231/V234: radius in CELLS
-            ok = int(0)
-            for _try in range(512):
-                cx = wp.randi(rng, 3, 17)
-                cy = wp.randi(rng, 3, 17)
-                valid = int(1)
-                for j in range(k):
-                    if (cx == blackouts[e * n_blackouts + j, 0]
-                            and cy == blackouts[e * n_blackouts + j, 1]):
-                        valid = 0
-                        break
-                if valid != 0:
-                    for u in range(6):
-                        sx_m = launch_xy[e,u,0]
-                        sy_m = launch_xy[e,u,1]
-                        scx = int(sx_m / 50.0)
-                        scy = int(sy_m / 50.0)
-                        if blackout_shape_id == 1 or blackout_shape_id == 2:
-                            # V235 circle_m radius already in metres; legacy circle is in cells.
-                            dx_m = sx_m - (float(cx) + 0.5) * 50.0
-                            dy_m = sy_m - (float(cy) + 0.5) * 50.0
-                            radius_m = float(bo_radius) if blackout_shape_id == 2 else float(bo_radius) * 50.0
-                            if dx_m * dx_m + dy_m * dy_m <= radius_m * radius_m:
+        blackout_layout_success=int(0)
+        for _blackout_restart in range(100 if scene_v240 != 0 else 1):
+            blackouts_ok=int(1)
+            for k in range(n_blackouts):
+                bo_radius = int(3)
+                if blackout_shape_id == 2:
+                    # V235: stored 3rd column is radius in integer METRES (60..110).
+                    bo_radius = wp.randi(rng, blackout_radius_min_m, blackout_radius_max_m + 1)
+                elif randomize_sizes != 0:
+                    bo_radius = wp.randi(rng, 2, 5)  # V231/V234: radius in CELLS
+                ok = int(0)
+                for _try in range(512):
+                    cx = wp.randi(rng, 3, 17)
+                    cy = wp.randi(rng, 3, 17)
+                    valid = int(1)
+                    for j in range(k):
+                        ox = blackouts[e*n_blackouts+j,0]
+                        oy = blackouts[e*n_blackouts+j,1]
+                        if cx==ox and cy==oy:
+                            valid=0
+                            break
+                        if scene_v240 != 0:
+                            oradius = blackouts[e*n_blackouts+j,2]
+                            dx = float(cx-ox)*50.0
+                            dy = float(cy-oy)*50.0
+                            safe_r=float(bo_radius+oradius)
+                            if dx*dx + dy*dy < safe_r*safe_r:
+                                valid=0
+                                break
+                    if scene_v240 != 0:
+                        mx = (float(cx)+0.5)*50.0
+                        my = (float(cy)+0.5)*50.0
+                        required = float(bo_radius)+155.0
+                        if mx*mx+my*my < required*required:
+                            valid=0
+                    if valid != 0:
+                        for u in range(6):
+                            sx_m = launch_xy[e,u,0]
+                            sy_m = launch_xy[e,u,1]
+                            scx = int(sx_m / 50.0)
+                            scy = int(sy_m / 50.0)
+                            if blackout_shape_id == 1 or blackout_shape_id == 2:
+                                # V235 circle_m radius already in metres; legacy circle is in cells.
+                                dx_m = sx_m - (float(cx) + 0.5) * 50.0
+                                dy_m = sy_m - (float(cy) + 0.5) * 50.0
+                                radius_m = float(bo_radius) if blackout_shape_id == 2 else float(bo_radius) * 50.0
+                                if dx_m * dx_m + dy_m * dy_m <= radius_m * radius_m:
+                                    valid = 0
+                                    break
+                            elif wp.abs(scx - cx) + wp.abs(scy - cy) <= bo_radius:
                                 valid = 0
                                 break
-                        elif wp.abs(scx - cx) + wp.abs(scy - cy) <= bo_radius:
-                            valid = 0
-                            break
-                if valid != 0:
-                    blackouts[e * n_blackouts + k, 0] = cx
-                    blackouts[e * n_blackouts + k, 1] = cy
-                    blackouts[e * n_blackouts + k, 2] = bo_radius
-                    ok = 1
+                    if valid != 0:
+                        blackouts[e * n_blackouts + k, 0] = cx
+                        blackouts[e * n_blackouts + k, 1] = cy
+                        blackouts[e * n_blackouts + k, 2] = bo_radius
+                        ok = 1
+                        break
+                if ok == 0:
+                    blackouts_ok=0
                     break
-            if ok == 0:
-                errors[e] = wp.uint8(2)
-                return
+            if blackouts_ok != 0:
+                blackout_layout_success=1
+                break
+        if blackout_layout_success==0:
+            errors[e]=wp.uint8(2)
+            return

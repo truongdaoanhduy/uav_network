@@ -10,6 +10,7 @@ Only GCS is at the exact (0,0,0) boundary, and is a fixed ground radio, not a UA
 """
 from __future__ import annotations
 import numpy as np
+import math
 
 SPAWNS_XY = tuple((90.0 + 120.0 * u, 110.0 + 30.0 * (u % 2)) for u in range(6))
 
@@ -28,7 +29,7 @@ def sample_launch_sector(
     pairwise separation conditioning. Both UAVs share the same flight altitude.
     This is NOT a 141.4m spacing rule and DOES NOT fix an angular formation.
     """
-    if n_uavs != 6 or tuple(gcs_xy) != (0.0, 0.0) or radius_m != 200.0 or min_separation_m != 50.0:
+    if n_uavs != 6 or tuple(gcs_xy) != (0.0, 0.0) or radius_m not in (150.0, 200.0) or min_separation_m != 50.0:
         raise ValueError("V232 supports 6 UAV, GCS=(0,0), radius=200m, separation=50m")
     positions = np.empty((n_uavs, 2), dtype=np.float64)
     for i in range(n_uavs):
@@ -50,7 +51,7 @@ def sample_launch_sector(
             positions[i] = candidate
             break
         else:
-            raise RuntimeError("Could not place all six UAV inside the 200m GCS quarter-disk")
+            raise RuntimeError(f"Could not place all six UAV inside the {radius_m:g}m GCS quarter-disk")
     # Float32 check matches GPU positions used by the shield.
     p32=positions.astype(np.float32)
     for i in range(n_uavs):
@@ -60,7 +61,7 @@ def sample_launch_sector(
     return positions
 
 
-def generate_scene(rng: np.random.Generator, num_buildings: int = 10, num_blackouts: int = 5, *, randomize_sizes: bool = False, blackout_shape: str = "manhattan", spawn_xy: np.ndarray | None = None, obstacle_shape: str = "circle", blackout_radius_min_m: int = 60, blackout_radius_max_m: int = 110):
+def generate_scene(rng: np.random.Generator, num_buildings: int = 10, num_blackouts: int = 5, *, randomize_sizes: bool = False, blackout_shape: str = "manhattan", spawn_xy: np.ndarray | None = None, obstacle_shape: str = "circle", blackout_radius_min_m: int = 60, blackout_radius_max_m: int = 110, scene_v240: bool = False):
     if obstacle_shape not in ("circle", "rectangle"):
         raise ValueError("invalid obstacle_shape")
     if obstacle_shape == "rectangle" and not randomize_sizes:
@@ -78,20 +79,35 @@ def generate_scene(rng: np.random.Generator, num_buildings: int = 10, num_blacko
     buildings: list[tuple[float,float,float,float]] = []
     for _ in range(num_buildings):
         if obstacle_shape == "rectangle":
-            hx,hy=float(rng.integers(30,61)),float(rng.integers(25,56))
+            if scene_v240:
+                hx,hy=float(rng.integers(70,121))*.5,float(rng.integers(80,141))*.5
+            else:
+                hx,hy=float(rng.integers(30,61)),float(rng.integers(25,56))
         else:
             radius=float(rng.integers(30,61)) if randomize_sizes else 45.0
             height=75.0 if randomize_sizes else None
         for _attempt in range(512):
-            ix,iy=rng.integers(2,18,size=2)
-            x,y=(float(ix)+.5)*50.0,(float(iy)+.5)*50.0
+            if scene_v240:
+                x=float(rng.uniform(hx+10.0,990.0-hx))
+                y=float(rng.uniform(hy+10.0,990.0-hy))
+            else:
+                ix,iy=rng.integers(2,18,size=2)
+                x,y=(float(ix)+.5)*50.0,(float(iy)+.5)*50.0
             if obstacle_shape == "rectangle":
+                if scene_v240:
+                    # Mirror preview contract: entire R150 launch region stays
+                    # building-free, including a 10m margin around it.
+                    dx0=max(x-hx,0.0)
+                    dy0=max(y-hy,0.0)
+                    if dx0*dx0+dy0*dy0 < 160.0**2:
+                        continue
                 # Exact closest point to rectangle, plus 70m safe launch gap.
                 if any(max(abs(x-sx)-hx,0.)**2+max(abs(y-sy)-hy,0.)**2 < 70.**2
                        for sx,sy in spawn):
                     continue
                 # Keep a 35-m corridor between rectangular footprints.
-                if any(abs(x-bx)<hx+bxhw+35. and abs(y-by)<hy-bynh+35.
+                gap=20.0 if scene_v240 else 35.0
+                if any(abs(x-bx)<hx+bxhw+gap and abs(y-by)<hy-bynh+gap
                        for bx,by,bxhw,bynh in buildings):
                     continue
                 buildings.append((x,y,hx,-hy))
@@ -115,6 +131,14 @@ def generate_scene(rng: np.random.Generator, num_buildings: int = 10, num_blacko
             cx,cy = (int(q) for q in rng.integers(3,17,size=2))
             if any((cx,cy) == tuple(b[:2]) for b in blackouts):
                 continue
+            if scene_v240:
+                x_m,y_m=(cx+.5)*50.,(cy+.5)*50.
+                r_m=float(radius)
+                if math.hypot(x_m,y_m)<150.0+r_m+5.0:
+                    continue
+                if any((x_m-(ox+.5)*50.)**2 + (y_m-(oy+.5)*50.)**2 < (r_m+float(oradius))**2
+                       for ox,oy,oradius in blackouts):
+                    continue
             if blackout_shape in ("circle", "circle_m"):
                 x_m, y_m = (cx + 0.5) * 50.0, (cy + 0.5) * 50.0
                 radius_m = radius if blackout_shape == "circle_m" else radius * 50.0

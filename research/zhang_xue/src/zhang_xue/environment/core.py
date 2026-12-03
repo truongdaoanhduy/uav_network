@@ -147,20 +147,33 @@ class ZhangXue7NodePacketEnv(_ObservationMixin, _TransitionMixin):
         random_spawn_xy = None
         if self.cfg.uav_initialization == "gcs_quarter_disk":
             from .random_scene_v230 import sample_launch_sector
-            random_spawn_xy = sample_launch_sector(
-                self.rng, gcs_xy=(self.cfg.gcs_x_m,self.cfg.gcs_y_m),
-                radius_m=self.cfg.launch_radius_m,
-                min_separation_m=self.cfg.uav_safe_distance_m,
-            )
+            for _launch_try in range(100 if self.cfg.scene_v240 else 1):
+                try:
+                    random_spawn_xy = sample_launch_sector(
+                        self.rng, gcs_xy=(self.cfg.gcs_x_m,self.cfg.gcs_y_m),
+                        radius_m=self.cfg.launch_radius_m,
+                        min_separation_m=self.cfg.uav_safe_distance_m,
+                    )
+                    break
+                except RuntimeError:
+                    if not self.cfg.scene_v240 or _launch_try == 99:
+                        raise
         if self.cfg.randomize_geometry:
             from .random_scene_v230 import generate_scene
-            self.buildings, self.blackout_centers, self.blackout_r = generate_scene(
-                self.rng, self.cfg.num_buildings, self.cfg.num_blackouts,
-                randomize_sizes=self.cfg.randomize_sizes, blackout_shape=self.cfg.blackout_shape,
-                spawn_xy=random_spawn_xy, obstacle_shape=self.cfg.obstacle_shape,
-                blackout_radius_min_m=self.cfg.blackout_radius_min_m,
-                blackout_radius_max_m=self.cfg.blackout_radius_max_m,
-            )
+            for _geom_try in range(60 if self.cfg.scene_v240 else 1):
+                try:
+                    self.buildings, self.blackout_centers, self.blackout_r = generate_scene(
+                        self.rng, self.cfg.num_buildings, self.cfg.num_blackouts,
+                        randomize_sizes=self.cfg.randomize_sizes, blackout_shape=self.cfg.blackout_shape,
+                        spawn_xy=random_spawn_xy, obstacle_shape=self.cfg.obstacle_shape,
+                        blackout_radius_min_m=self.cfg.blackout_radius_min_m,
+                        blackout_radius_max_m=self.cfg.blackout_radius_max_m,
+                        scene_v240=self.cfg.scene_v240,
+                    )
+                    break
+                except RuntimeError:
+                    if not self.cfg.scene_v240 or _geom_try == 59:
+                        raise
             self.net.buildings = list(self.buildings)
             self.net.blackout_centers = list(self.blackout_centers)
             self.net.blackout_r = int(self.blackout_r)

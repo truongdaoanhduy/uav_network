@@ -1,0 +1,34 @@
+{
+  "seeds": [
+    44,
+    45,
+    46,
+    47,
+    48
+  ],
+  "envs_per_seed": 1024,
+  "resets_after_init": 3,
+  "actual_scene_resets": 20480,
+  "zero_error_contract": true,
+  "violations": {
+    "geometry_error": 0,
+    "failed": 0,
+    "truth_count": 0,
+    "uav_spawn": 0,
+    "uav_pair_distance": 0,
+    "building_size": 0,
+    "building_launch_overlap": 0,
+    "blackout_radius": 0,
+    "blackout_overlap": 0,
+    "blackout_gcs_overlap": 0,
+    "illegal_target": 0
+  },
+  "max_launch_radius_m": 149.99967605516366,
+  "min_uav_pair_m": 50.000025159579636,
+  "min_blackout_pair_gap_m": 0.0,
+  "duplicate_full_uav_launch_layouts": 0,
+  "required_target_exclusion_m": 201.0,
+  "observed_min_target_distance_m": 215.05813167606567,
+  "elapsed_sec": 20.846,
+  "scope": "Actual Warp CPU world resets; not GPU verification, not episode transitions."
+}

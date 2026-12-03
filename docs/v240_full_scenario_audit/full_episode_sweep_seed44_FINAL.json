@@ -1,0 +1,348 @@
+{
+  "mode": "sweep",
+  "seed": 44,
+  "envs": 1,
+  "requested_max_steps": 1000,
+  "actual_steps": 1000,
+  "actual_env_transitions": 1000,
+  "safety_failure_any": false,
+  "overflow_any": false,
+  "terminal_count": 0,
+  "truncated_count": 1,
+  "reached_1000_steps": true,
+  "reward_total_per_world": [
+    679.3071965170093
+  ],
+  "elapsed_sec": 1.22,
+  "initial_state": {
+    "episode_id": 1,
+    "failed": 0,
+    "geometry_error": 0,
+    "targets": 30
+  },
+  "checkpoints": [
+    {
+      "step": 1,
+      "failed": [
+        0
+      ],
+      "overflow": [
+        0
+      ],
+      "truncated": [
+        0
+      ],
+      "terminated": [
+        0
+      ],
+      "safety_reason": [
+        0
+      ],
+      "termination_reason": [
+        0
+      ],
+      "confirmed_gcs_targets": [
+        0
+      ],
+      "mean_battery_j": [
+        179841.390625
+      ],
+      "mean_reward": 5.0,
+      "radio_stats": {
+        "stats_gcs": [
+          0
+        ],
+        "stats_e2e": [
+          0
+        ],
+        "stats_drop": [
+          0
+        ]
+      },
+      "observations_finite": true,
+      "mean_position_xy": [
+        [
+          69.1795425415039,
+          75.38005828857422
+        ]
+      ]
+    },
+    {
+      "step": 10,
+      "failed": [
+        0
+      ],
+      "overflow": [
+        0
+      ],
+      "truncated": [
+        0
+      ],
+      "terminated": [
+        0
+      ],
+      "safety_reason": [
+        0
+      ],
+      "termination_reason": [
+        0
+      ],
+      "confirmed_gcs_targets": [
+        0
+      ],
+      "mean_battery_j": [
+        178410.546875
+      ],
+      "mean_reward": -0.08812636137008667,
+      "radio_stats": {
+        "stats_gcs": [
+          54
+        ],
+        "stats_e2e": [
+          54
+        ],
+        "stats_drop": [
+          0
+        ]
+      },
+      "observations_finite": true,
+      "mean_position_xy": [
+        [
+          94.46501922607422,
+          110.27637481689453
+        ]
+      ]
+    },
+    {
+      "step": 50,
+      "failed": [
+        0
+      ],
+      "overflow": [
+        0
+      ],
+      "truncated": [
+        0
+      ],
+      "terminated": [
+        0
+      ],
+      "safety_reason": [
+        0
+      ],
+      "termination_reason": [
+        0
+      ],
+      "confirmed_gcs_targets": [
+        1
+      ],
+      "mean_battery_j": [
+        172054.546875
+      ],
+      "mean_reward": 0.4588698744773865,
+      "radio_stats": {
+        "stats_gcs": [
+          287
+        ],
+        "stats_e2e": [
+          287
+        ],
+        "stats_drop": [
+          1
+        ]
+      },
+      "observations_finite": true,
+      "mean_position_xy": [
+        [
+          213.0189208984375,
+          254.223388671875
+        ]
+      ]
+    },
+    {
+      "step": 100,
+      "failed": [
+        0
+      ],
+      "overflow": [
+        0
+      ],
+      "truncated": [
+        0
+      ],
+      "terminated": [
+        0
+      ],
+      "safety_reason": [
+        0
+      ],
+      "termination_reason": [
+        0
+      ],
+      "confirmed_gcs_targets": [
+        4
+      ],
+      "mean_battery_j": [
+        164044.03125
+      ],
+      "mean_reward": -0.17629320919513702,
+      "radio_stats": {
+        "stats_gcs": [
+          401
+        ],
+        "stats_e2e": [
+          401
+        ],
+        "stats_drop": [
+          8
+        ]
+      },
+      "observations_finite": true,
+      "mean_position_xy": [
+        [
+          354.63525390625,
+          402.420654296875
+        ]
+      ]
+    },
+    {
+      "step": 200,
+      "failed": [
+        0
+      ],
+      "overflow": [
+        0
+      ],
+      "truncated": [
+        0
+      ],
+      "terminated": [
+        0
+      ],
+      "safety_reason": [
+        0
+      ],
+      "termination_reason": [
+        0
+      ],
+      "confirmed_gcs_targets": [
+        12
+      ],
+      "mean_battery_j": [
+        147603.234375
+      ],
+      "mean_reward": -0.19295823574066162,
+      "radio_stats": {
+        "stats_gcs": [
+          584
+        ],
+        "stats_e2e": [
+          584
+        ],
+        "stats_drop": [
+          22
+        ]
+      },
+      "observations_finite": true,
+      "mean_position_xy": [
+        [
+          339.4847106933594,
+          713.364990234375
+        ]
+      ]
+    },
+    {
+      "step": 500,
+      "failed": [
+        0
+      ],
+      "overflow": [
+        0
+      ],
+      "truncated": [
+        0
+      ],
+      "terminated": [
+        0
+      ],
+      "safety_reason": [
+        0
+      ],
+      "termination_reason": [
+        0
+      ],
+      "confirmed_gcs_targets": [
+        20
+      ],
+      "mean_battery_j": [
+        99432.125
+      ],
+      "mean_reward": -0.06477859616279602,
+      "radio_stats": {
+        "stats_gcs": [
+          1728
+        ],
+        "stats_e2e": [
+          1725
+        ],
+        "stats_drop": [
+          41
+        ]
+      },
+      "observations_finite": true,
+      "mean_position_xy": [
+        [
+          450.6541442871094,
+          370.4520568847656
+        ]
+      ]
+    },
+    {
+      "step": 1000,
+      "failed": [
+        0
+      ],
+      "overflow": [
+        0
+      ],
+      "truncated": [
+        1
+      ],
+      "terminated": [
+        0
+      ],
+      "safety_reason": [
+        0
+      ],
+      "termination_reason": [
+        8
+      ],
+      "confirmed_gcs_targets": [
+        21
+      ],
+      "mean_battery_j": [
+        18862.447265625
+      ],
+      "mean_reward": 0.2651323676109314,
+      "radio_stats": {
+        "stats_gcs": [
+          3347
+        ],
+        "stats_e2e": [
+          3336
+        ],
+        "stats_drop": [
+          95
+        ]
+      },
+      "observations_finite": true,
+      "mean_position_xy": [
+        [
+          455.8721008300781,
+          700.9619750976562
+        ]
+      ]
+    }
+  ],
+  "note": "Real V240 Warp CPU environment, scripted actions (not learned policy); full PHY+MAC+sense+DS+shield+reward+termination. Not a policy performance claim."
+}

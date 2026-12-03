@@ -17,6 +17,7 @@ class EnvConfigV54:
     num_targets: int = 15
     # V230 opt-in randomized urban scenario (V157 defaults are unchanged).
     randomize_geometry: bool = False
+    scene_v240: bool = False  # isolated final-scene 15 rectangular obstacles, 7 disjoint blackout, 30 targets
     randomize_sizes: bool = False  # V231 opt-in: radii per building/blackout, height fixed at 75m
     obstacle_shape: str = "circle"  # V234 opt-in: circle/cylinder legacy or axis-aligned rectangle/cuboid
     blackout_shape: str = "manhattan"  # manhattan, circle (cell radii), circle_m (metric radii)
@@ -135,11 +136,23 @@ class EnvConfigV54:
         if type(self.launch_radius_m) not in (int,float) or not math.isfinite(self.launch_radius_m) or self.launch_radius_m <= 0:
             raise ValueError("launch_radius_m must be positive and finite")
         if self.uav_initialization == "gcs_quarter_disk" and not (
-            self.randomize_geometry and self.num_uavs == 6 and self.launch_radius_m == 200.0
+            self.randomize_geometry and self.num_uavs == 6 and self.launch_radius_m == (150.0 if self.scene_v240 else 200.0)
             and self.uav_safe_distance_m == 50.0 and self.map_size_m == 1000.0
             and (self.gcs_x_m,self.gcs_y_m,self.gcs_z_m)==(0.0,0.0,0.0)
         ):
             raise ValueError("V232 quarter-disk launch requires 6 UAV, R=200, safety=50, 1km map, GCS=origin, random geometry")
+        if type(self.scene_v240) is not bool:
+            raise ValueError("scene_v240 must be bool")
+        if self.scene_v240 and not (
+            self.randomize_geometry and self.randomize_sizes and self.obstacle_shape == "rectangle"
+            and self.blackout_shape == "circle_m" and self.num_targets == 30
+            and self.num_buildings == 15 and self.num_blackouts == 7
+            and self.uav_initialization == "gcs_quarter_disk"
+            and self.launch_radius_m == 150.0 and self.gcs_target_exclusion_m == 201.0
+            and self.blackout_radius_min_m == 100 and self.blackout_radius_max_m == 140
+            and (self.gcs_x_m,self.gcs_y_m,self.gcs_z_m)==(0.0,0.0,0.0)
+        ):
+            raise ValueError("V240 needs 15 rectangles, 7 disjoint 100-140m circles, 30 targets >=201m, UAV spawn R150m")
         if type(self.num_buildings) is not int or not 1 <= self.num_buildings <= 20:
             raise ValueError("num_buildings must be integer [1,20]")
         if type(self.num_blackouts) is not int or not 0 <= self.num_blackouts <= 10:

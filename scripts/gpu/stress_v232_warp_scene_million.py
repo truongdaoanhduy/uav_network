@@ -32,7 +32,7 @@ def run(count=1_048_576,chunk=1024,seed=44):
         episode=start//chunk
         wp.copy(ep,wp.array(np.full(chunk,episode,dtype=np.int32),dtype=wp.int32,device='cpu'))
         wp.launch(reset_random_scene_v230,dim=chunk,inputs=[
-            done,ep,buildings,blackout,spawn,errors,10,5,seed,1,1,1,200.0,0,60,110],device='cpu')
+            done,ep,buildings,blackout,spawn,errors,10,5,seed,1,1,1,200.0,0,60,110,0],device='cpu')
         er=errors.numpy()
         nfails+=int(np.count_nonzero(er))
         if np.any(er):

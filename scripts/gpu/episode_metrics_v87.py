@@ -48,10 +48,16 @@ def coverage_percentages(own_observed, gcs_received, legal_indices) -> Dict[str,
     """
     own=np.asarray(own_observed, dtype=np.bool_)
     gcs=np.asarray(gcs_received, dtype=np.bool_)
-    legal=np.asarray(legal_indices, dtype=np.intp)
+    # V240 fix: preserve a per-world boolean legal mask. Casting bool->intp
+    # before the ndim/type dispatch made this branch unreachable and crashed
+    # the first completed episode in randomized building scenarios.
+    legal=np.asarray(legal_indices)
     if own.ndim != 2 or own.shape != gcs.shape:
         raise ValueError("Coverage masks must be same (envs, cells) shape")
     if legal.ndim == 1:
+        if legal.dtype.kind not in ("i", "u"):
+            raise ValueError("legal_indices as 1D ids must be integer")
+        legal=legal.astype(np.intp,copy=False)
         if legal.size == 0 or np.any((legal<0)|(legal>=own.shape[1])) or len(np.unique(legal))!=len(legal):
             raise ValueError("Illegal or duplicate legal cell indexes")
         team_legal = own[:,legal].mean(1)*100.0

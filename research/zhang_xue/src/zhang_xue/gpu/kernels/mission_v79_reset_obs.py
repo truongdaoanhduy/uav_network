@@ -142,6 +142,7 @@ if HAS_WARP:
         legal: wp.array(dtype=wp.int32), legal_size: int, n_targets: int,
         buildings: wp.array2d(dtype=wp.float32), n_b: int, b_stride: int, random_geometry: int,
         target_legal_mask: wp.array2d(dtype=wp.uint8),
+        target_exclusion_m: float, scene_v240: int,
         gcs_x: float, gcs_y: float, gcs_z: float, geom_error: wp.array(dtype=wp.uint8),
         launch_xy: wp.array3d(dtype=wp.float32), uav_initialization_id: int,
         battery_max: float, uav_alt: float, seed: int, u_prev_init: float,
@@ -173,6 +174,11 @@ if HAS_WARP:
                 elif (cx - bx) * (cx - bx) + (cy - by) * (cy - by) <= br * br:
                     valid = 0
                     break
+            if scene_v240 != 0:
+                dx_g=cx-gcs_x
+                dy_g=cy-gcs_y
+                if dx_g*dx_g+dy_g*dy_g < target_exclusion_m*target_exclusion_m:
+                    valid=0
             target_legal_mask[e, c] = wp.uint8(valid)
             truth[e, c] = wp.uint8(0)
             u_prev[e, c] = u_prev_init
@@ -204,6 +210,8 @@ if HAS_WARP:
             if count >= n_targets:
                 break
             cid = legal[wp.randi(rng, 0, legal_size)]
+            if scene_v240 != 0 and target_legal_mask[e,cid] == wp.uint8(0):
+                continue
             if random_geometry != 0:
                 cx = (float(cid % 20) + 0.5) * 50.0
                 cy = (float(cid // 20) + 0.5) * 50.0

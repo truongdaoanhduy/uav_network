@@ -24,7 +24,7 @@ def run(count=65536, chunk=1024, seed=44):
         episode=start//chunk
         wp.copy(ep,wp.array(np.full(chunk,episode,dtype=np.int32),dtype=wp.int32,device=dev))
         wp.launch(reset_random_scene_v230,dim=chunk,inputs=[
-            done,ep,buildings,blackouts,launches,errors,10,5,seed,1,2,1,200.,1,60,110],device=dev)
+            done,ep,buildings,blackouts,launches,errors,10,5,seed,1,2,1,200.,1,60,110,0],device=dev)
         fail=errors.numpy()
         if np.any(fail):raise AssertionError(f'geometry generator failed at batch {episode}: {np.unique(fail,return_counts=True)}')
         b=buildings.numpy().reshape(chunk,10,4).astype(np.float64)
