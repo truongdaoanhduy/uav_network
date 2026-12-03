@@ -72,7 +72,7 @@ if HAS_WARP:
                     if (ready_mask & (wp.uint32(1) << wp.uint32(r))) == wp.uint32(0):
                         s.state[e, r] = wp.int8(ST_IDLE)
                         s.deadline[e, r] = NEVER_US
-                    elif s.hello_pending[e, r] != wp.uint8(0):
+                    elif s.hello_pending[e, r] != wp.uint8(0) and not (int(s.retries[e, r]) > 0 and int(s.active_slot[e, r]) >= 0):
                         s.hello_pending[e, r] = wp.uint8(0)
                         s.active_slot[e, r] = wp.int8(-1)
                         pid = s.next_pid[e]

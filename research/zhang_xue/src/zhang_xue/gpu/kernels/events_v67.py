@@ -254,8 +254,11 @@ if HAS_WARP:
             if st == ST_SIFS:
                 ready = ready | (wp.uint32(1) << wp.uint32(r))
             elif st == ST_BACKOFF and _busy_v67(s, dims, e, r, tx_p, cca_th) == 0:
+                # Selection may discard a stale retry/expired route. Re-read ownership
+                # afterward so pending HELLO can use the completed backoff.
+                chosen = _select_routable_slot_v67(s, e, r, t)
                 retry_owns_slot = int(s.retries[e, r]) > 0 and int(s.active_slot[e, r]) >= 0
-                if _select_routable_slot_v67(s, e, r, t) >= 0 or (s.hello_pending[e, r] != wp.uint8(0) and not retry_owns_slot):
+                if chosen >= 0 or (s.hello_pending[e, r] != wp.uint8(0) and not retry_owns_slot):
                     ready = ready | (wp.uint32(1) << wp.uint32(r))
         return ready
 

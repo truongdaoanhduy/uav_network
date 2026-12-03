@@ -127,9 +127,10 @@ class ZhangXue7NodePacketEnv(_ObservationMixin, _TransitionMixin):
         for x, y in candidates:
             # Use exactly the tagged rectangle/cylinder footprint, rather
             # than interpreting the rectangle's halfwidth as a circle radius.
-            from .rect_geometry_v234 import rect_point_distance, is_rectangle
-            if any((rect_point_distance(x,y,b) if is_rectangle(b) else
-                    math.hypot(x-b[0],y-b[1])-b[2]) <= 2.0
+            from .rect_geometry_v234 import building_segment_hits
+            # Match trajectory_safety_violations' conservative AABB margin,
+            # including corner cases where Euclidean distance > 2 m.
+            if any(building_segment_hits((x, y), (x, y), b, 2.0)
                    for b in self.buildings):
                 continue
             selected.append((x, y))

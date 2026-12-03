@@ -108,7 +108,15 @@ def normalize_phy_inputs(positions, buildings, blackout_centers, *, envs: int, r
         raise ValueError(f"positions must be finite ({envs}, {radios}, 3)")
     try:
         b = np.asarray(buildings, dtype=np.float32).reshape((-1, 4))
-        bo = np.asarray(blackout_centers, dtype=np.float64).reshape((-1, 2))
+        raw_bo = np.asarray(blackout_centers, dtype=np.float64)
+        if raw_bo.size == 0:
+            bo = np.empty((0, 2), dtype=np.float64)
+        elif raw_bo.ndim == 2 and raw_bo.shape[1] == 2:
+            bo = raw_bo
+        else:
+            # This runtime has ONE global blackout_r, not a radius per circle.
+            # Never silently flatten (M,3) into corrupted (N,2) centers.
+            raise ValueError("blackout centers require shape (M,2); (M,3) per-circle radii are unsupported by this PHY runtime")
     except (TypeError, ValueError) as exc:
         raise ValueError("buildings must be (N,4), blackout centers (M,2)") from exc
     if not np.isfinite(b).all() or not np.isfinite(bo).all():
