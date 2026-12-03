@@ -1,0 +1,117 @@
+{
+  "schema": 2,
+  "mode": "single-agent-risk-based-verification",
+  "project": "/home/aduy/Documents/NCKH/UAV_V242_EVIDENCE_DRIVEN_FIXES_20261204",
+  "created_utc": "2026-12-03T19:27:59.361948+00:00",
+  "python": "/home/aduy/miniconda3/bin/python3.13",
+  "reviewer_called": false,
+  "risk_policy": {
+    "profile": "critical",
+    "critical_area": "warp",
+    "required_errors": [],
+    "selected": [
+      "diff_evidence",
+      "unit",
+      "differential"
+    ],
+    "skipped": [
+      {
+        "check": "property",
+        "status": "NOT_RUN",
+        "reason": "Not selected for this change"
+      },
+      {
+        "check": "smoke",
+        "status": "NOT_RUN",
+        "reason": "Not selected for this change"
+      },
+      {
+        "check": "roundtrip",
+        "status": "NOT_RUN",
+        "reason": "Not selected for this change"
+      },
+      {
+        "check": "ruff",
+        "status": "NOT_RUN",
+        "reason": "Not selected for this change"
+      },
+      {
+        "check": "mutation",
+        "status": "NOT_RUN",
+        "reason": "Not selected for this change"
+      },
+      {
+        "check": "100x_ledger",
+        "status": "NOT_RUN",
+        "reason": "Not selected for this change"
+      },
+      {
+        "check": "100x_checker",
+        "status": "NOT_RUN",
+        "reason": "Not selected for this change"
+      }
+    ],
+    "self_review": "Must be done by the same AI in the chat, over the actual diff; this deterministic tool cannot assess design correctness.",
+    "gpu_parity_claimed": false
+  },
+  "risk_rationale": "Final V242: old retries linked packet, orphan retry liveness HELLO recovery, tagged rectangular geometry and RNG. xfail invalid action remains open; historical source-SHA fixture intentionally red.",
+  "self_review_status": "PENDING_IN_CHAT_NOT_AN_AUTOMATED_GATE",
+  "formal_scope": "Only the properties explicitly recorded in the project ledger",
+  "gpu_parity": "Only validated when explicitly named differential tests actually test CPU-GPU",
+  "steps": [
+    {
+      "stage": "git_diff_check",
+      "status": "PASS",
+      "exit_code": 0,
+      "seconds": 0.003,
+      "command": [
+        "git",
+        "diff",
+        "HEAD",
+        "--check"
+      ],
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "stage": "unit_tests:tests/test_v242_targeted_contracts.py",
+      "status": "PASS",
+      "exit_code": 0,
+      "seconds": 2.875,
+      "command": [
+        "/home/aduy/miniconda3/bin/python3.13",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_v242_targeted_contracts.py"
+      ],
+      "stdout": ".s.s....sx.s                                                             [100%]\n7 passed, 4 skipped, 1 xfailed in 1.45s\n",
+      "stderr": ""
+    },
+    {
+      "stage": "differential_tests:tests/test_v242_targeted_contracts.py",
+      "status": "PASS",
+      "exit_code": 0,
+      "seconds": 2.915,
+      "command": [
+        "/home/aduy/miniconda3/bin/python3.13",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_v242_targeted_contracts.py"
+      ],
+      "stdout": ".s.s....sx.s                                                             [100%]\n7 passed, 4 skipped, 1 xfailed in 1.44s\n",
+      "stderr": ""
+    }
+  ],
+  "git_status_snapshot": "?? docs/v242_evidence_driven_audit/100x_solo_selfreview.json\n?? docs/v242_evidence_driven_audit/README_VI.md\n?? docs/v242_evidence_driven_audit/claims_verdicts.json\n?? docs/v242_evidence_driven_audit/confirmed_invalid_action_network_tick.json\n?? docs/v242_evidence_driven_audit/gpu_energy_rf_ablation_s44_e4.json\n?? docs/v242_evidence_driven_audit/gpu_reset_2560_v242.json\n?? docs/v242_evidence_driven_audit/gpu_v242_final_sweep_1000_e4.json\n?? docs/v242_evidence_driven_audit/gpu_v242_targeted_regression.log\n?? docs/v242_evidence_driven_audit/historical_sha_expected_failure.log\n?? docs/v242_evidence_driven_audit/real_warp_reset_v242_seed44.json\n?? docs/v242_evidence_driven_audit/real_warp_reset_v242_seed44.png\n?? docs/v242_evidence_driven_audit/selected_cpu_regression.log\n?? docs/v242_evidence_driven_audit/v242_masac_gpu_1000_s44_e8.json\n?? docs/v242_evidence_driven_audit/v242_masac_gpu_1000_s44_e8.progress.jsonl\n?? docs/v242_evidence_driven_audit/v242_matd3_gpu_1000_s44_e8.json\n?? docs/v242_evidence_driven_audit/v242_matd3_gpu_1000_s44_e8.progress.jsonl\n?? scripts/gpu/visualize_v242_real_reset.py\n",
+  "git_diff_scope": "Tracked changes only; untracked paths listed but not diff-checked",
+  "summary": {
+    "pass": 3,
+    "fail": 0,
+    "blocked": 0,
+    "timeout": 0
+  },
+  "verdict": "PASS",
+  "verdict_scope": "Only selected mechanical checks passed; same-chat skeptical review and any unselected tests remain unverified"
+}

@@ -1,0 +1,1370 @@
+{
+  "scenario_seed": 44,
+  "device": "cuda:0",
+  "num_parallel_worlds": 4,
+  "parameters_changed_only": [
+    "e_max_j for energy sweep",
+    "rf_per_building_loss_db for separate analytical PHY sweep"
+  ],
+  "results": {
+    "180k_V241": {
+      "mode": "stationary",
+      "seed": 44,
+      "envs": 4,
+      "device": "cuda:0",
+      "requested_max_steps": 1000,
+      "actual_steps": 981,
+      "actual_env_transitions": 3924,
+      "safety_failure_any": false,
+      "overflow_any": false,
+      "terminal_count": 4,
+      "truncated_count": 0,
+      "elapsed_sec": 7.332,
+      "initial_state": {
+        "episode_id": 1,
+        "failed": 0,
+        "geometry_error": 0,
+        "targets": 30
+      },
+      "checkpoints": [
+        {
+          "step": 1,
+          "failed": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "overflow": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "truncated": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "terminated": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "safety_reason": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "termination_reason": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "confirmed_gcs_targets": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "mean_battery_j": [
+            179816.515625,
+            179816.515625,
+            179816.515625,
+            179816.515625
+          ],
+          "mean_reward": 5.25,
+          "radio_stats": {
+            "stats_gcs": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "stats_e2e": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "stats_drop": [
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "observations_finite": true,
+          "mean_position_xy": [
+            [
+              65.92024993896484,
+              72.12077331542969
+            ],
+            [
+              71.05414581298828,
+              56.12864685058594
+            ],
+            [
+              75.70679473876953,
+              64.82366180419922
+            ],
+            [
+              53.32100296020508,
+              74.08963012695312
+            ]
+          ]
+        },
+        {
+          "step": 10,
+          "failed": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "overflow": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "truncated": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "terminated": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "safety_reason": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "termination_reason": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "confirmed_gcs_targets": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "mean_battery_j": [
+            178165.109375,
+            178165.078125,
+            178165.109375,
+            178165.109375
+          ],
+          "mean_reward": 0.0,
+          "radio_stats": {
+            "stats_gcs": [
+              54,
+              54,
+              54,
+              54
+            ],
+            "stats_e2e": [
+              54,
+              54,
+              54,
+              54
+            ],
+            "stats_drop": [
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "observations_finite": true,
+          "mean_position_xy": [
+            [
+              65.92024993896484,
+              72.12077331542969
+            ],
+            [
+              71.05414581298828,
+              56.12864685058594
+            ],
+            [
+              75.70679473876953,
+              64.82366180419922
+            ],
+            [
+              53.32100296020508,
+              74.08963012695312
+            ]
+          ]
+        },
+        {
+          "step": 50,
+          "failed": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "overflow": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "truncated": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "terminated": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "safety_reason": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "termination_reason": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "confirmed_gcs_targets": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "mean_battery_j": [
+            170825.421875,
+            170825.4375,
+            170825.421875,
+            170825.4375
+          ],
+          "mean_reward": 0.0,
+          "radio_stats": {
+            "stats_gcs": [
+              294,
+              294,
+              294,
+              294
+            ],
+            "stats_e2e": [
+              294,
+              294,
+              294,
+              294
+            ],
+            "stats_drop": [
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "observations_finite": true,
+          "mean_position_xy": [
+            [
+              65.92024993896484,
+              72.12077331542969
+            ],
+            [
+              71.05414581298828,
+              56.12864685058594
+            ],
+            [
+              75.70679473876953,
+              64.82366180419922
+            ],
+            [
+              53.32100296020508,
+              74.08963012695312
+            ]
+          ]
+        },
+        {
+          "step": 100,
+          "failed": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "overflow": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "truncated": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "terminated": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "safety_reason": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "termination_reason": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "confirmed_gcs_targets": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "mean_battery_j": [
+            161650.859375,
+            161650.859375,
+            161650.859375,
+            161650.859375
+          ],
+          "mean_reward": 0.0,
+          "radio_stats": {
+            "stats_gcs": [
+              594,
+              594,
+              594,
+              594
+            ],
+            "stats_e2e": [
+              594,
+              594,
+              594,
+              594
+            ],
+            "stats_drop": [
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "observations_finite": true,
+          "mean_position_xy": [
+            [
+              65.92024993896484,
+              72.12077331542969
+            ],
+            [
+              71.05414581298828,
+              56.12864685058594
+            ],
+            [
+              75.70679473876953,
+              64.82366180419922
+            ],
+            [
+              53.32100296020508,
+              74.08963012695312
+            ]
+          ]
+        },
+        {
+          "step": 200,
+          "failed": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "overflow": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "truncated": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "terminated": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "safety_reason": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "termination_reason": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "confirmed_gcs_targets": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "mean_battery_j": [
+            143301.734375,
+            143301.703125,
+            143301.734375,
+            143301.71875
+          ],
+          "mean_reward": 0.0,
+          "radio_stats": {
+            "stats_gcs": [
+              1194,
+              1194,
+              1194,
+              1194
+            ],
+            "stats_e2e": [
+              1194,
+              1194,
+              1194,
+              1194
+            ],
+            "stats_drop": [
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "observations_finite": true,
+          "mean_position_xy": [
+            [
+              65.92024993896484,
+              72.12077331542969
+            ],
+            [
+              71.05414581298828,
+              56.12864685058594
+            ],
+            [
+              75.70679473876953,
+              64.82366180419922
+            ],
+            [
+              53.32100296020508,
+              74.08963012695312
+            ]
+          ]
+        },
+        {
+          "step": 500,
+          "failed": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "overflow": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "truncated": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "terminated": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "safety_reason": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "termination_reason": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "confirmed_gcs_targets": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "mean_battery_j": [
+            88254.2890625,
+            88254.2890625,
+            88254.2890625,
+            88254.28125
+          ],
+          "mean_reward": 0.0,
+          "radio_stats": {
+            "stats_gcs": [
+              2994,
+              2994,
+              2994,
+              2994
+            ],
+            "stats_e2e": [
+              2994,
+              2994,
+              2994,
+              2994
+            ],
+            "stats_drop": [
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "observations_finite": true,
+          "mean_position_xy": [
+            [
+              65.92024993896484,
+              72.12077331542969
+            ],
+            [
+              71.05414581298828,
+              56.12864685058594
+            ],
+            [
+              75.70679473876953,
+              64.82366180419922
+            ],
+            [
+              53.32100296020508,
+              74.08963012695312
+            ]
+          ]
+        },
+        {
+          "step": 981,
+          "failed": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "overflow": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "truncated": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "terminated": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "safety_reason": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "termination_reason": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "confirmed_gcs_targets": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "mean_battery_j": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "mean_reward": 0.0,
+          "radio_stats": {
+            "stats_gcs": [
+              5880,
+              5880,
+              5880,
+              5880
+            ],
+            "stats_e2e": [
+              5880,
+              5880,
+              5880,
+              5880
+            ],
+            "stats_drop": [
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "observations_finite": true,
+          "mean_position_xy": [
+            [
+              65.92024993896484,
+              72.12077331542969
+            ],
+            [
+              71.05414581298828,
+              56.12864685058594
+            ],
+            [
+              75.70679473876953,
+              64.82366180419922
+            ],
+            [
+              53.32100296020508,
+              74.08963012695312
+            ]
+          ]
+        }
+      ]
+    },
+    "220k_V242_candidate": {
+      "mode": "stationary",
+      "seed": 44,
+      "envs": 4,
+      "device": "cuda:0",
+      "requested_max_steps": 1000,
+      "actual_steps": 1000,
+      "actual_env_transitions": 4000,
+      "safety_failure_any": false,
+      "overflow_any": false,
+      "terminal_count": 0,
+      "truncated_count": 4,
+      "elapsed_sec": 7.346,
+      "initial_state": {
+        "episode_id": 1,
+        "failed": 0,
+        "geometry_error": 0,
+        "targets": 30
+      },
+      "checkpoints": [
+        {
+          "step": 1,
+          "failed": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "overflow": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "truncated": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "terminated": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "safety_reason": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "termination_reason": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "confirmed_gcs_targets": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "mean_battery_j": [
+            219816.515625,
+            219816.515625,
+            219816.515625,
+            219816.515625
+          ],
+          "mean_reward": 5.25,
+          "radio_stats": {
+            "stats_gcs": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "stats_e2e": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "stats_drop": [
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "observations_finite": true,
+          "mean_position_xy": [
+            [
+              65.92024993896484,
+              72.12077331542969
+            ],
+            [
+              71.05414581298828,
+              56.12864685058594
+            ],
+            [
+              75.70679473876953,
+              64.82366180419922
+            ],
+            [
+              53.32100296020508,
+              74.08963012695312
+            ]
+          ]
+        },
+        {
+          "step": 10,
+          "failed": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "overflow": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "truncated": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "terminated": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "safety_reason": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "termination_reason": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "confirmed_gcs_targets": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "mean_battery_j": [
+            218165.109375,
+            218165.109375,
+            218165.109375,
+            218165.109375
+          ],
+          "mean_reward": 0.0,
+          "radio_stats": {
+            "stats_gcs": [
+              54,
+              54,
+              54,
+              54
+            ],
+            "stats_e2e": [
+              54,
+              54,
+              54,
+              54
+            ],
+            "stats_drop": [
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "observations_finite": true,
+          "mean_position_xy": [
+            [
+              65.92024993896484,
+              72.12077331542969
+            ],
+            [
+              71.05414581298828,
+              56.12864685058594
+            ],
+            [
+              75.70679473876953,
+              64.82366180419922
+            ],
+            [
+              53.32100296020508,
+              74.08963012695312
+            ]
+          ]
+        },
+        {
+          "step": 50,
+          "failed": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "overflow": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "truncated": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "terminated": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "safety_reason": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "termination_reason": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "confirmed_gcs_targets": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "mean_battery_j": [
+            210825.421875,
+            210825.421875,
+            210825.421875,
+            210825.421875
+          ],
+          "mean_reward": 0.0,
+          "radio_stats": {
+            "stats_gcs": [
+              294,
+              294,
+              294,
+              294
+            ],
+            "stats_e2e": [
+              294,
+              294,
+              294,
+              294
+            ],
+            "stats_drop": [
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "observations_finite": true,
+          "mean_position_xy": [
+            [
+              65.92024993896484,
+              72.12077331542969
+            ],
+            [
+              71.05414581298828,
+              56.12864685058594
+            ],
+            [
+              75.70679473876953,
+              64.82366180419922
+            ],
+            [
+              53.32100296020508,
+              74.08963012695312
+            ]
+          ]
+        },
+        {
+          "step": 100,
+          "failed": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "overflow": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "truncated": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "terminated": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "safety_reason": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "termination_reason": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "confirmed_gcs_targets": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "mean_battery_j": [
+            201650.859375,
+            201650.859375,
+            201650.859375,
+            201650.859375
+          ],
+          "mean_reward": 0.0,
+          "radio_stats": {
+            "stats_gcs": [
+              594,
+              594,
+              594,
+              594
+            ],
+            "stats_e2e": [
+              594,
+              594,
+              594,
+              594
+            ],
+            "stats_drop": [
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "observations_finite": true,
+          "mean_position_xy": [
+            [
+              65.92024993896484,
+              72.12077331542969
+            ],
+            [
+              71.05414581298828,
+              56.12864685058594
+            ],
+            [
+              75.70679473876953,
+              64.82366180419922
+            ],
+            [
+              53.32100296020508,
+              74.08963012695312
+            ]
+          ]
+        },
+        {
+          "step": 200,
+          "failed": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "overflow": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "truncated": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "terminated": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "safety_reason": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "termination_reason": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "confirmed_gcs_targets": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "mean_battery_j": [
+            183301.734375,
+            183301.703125,
+            183301.734375,
+            183301.703125
+          ],
+          "mean_reward": 0.0,
+          "radio_stats": {
+            "stats_gcs": [
+              1194,
+              1194,
+              1194,
+              1194
+            ],
+            "stats_e2e": [
+              1194,
+              1194,
+              1194,
+              1194
+            ],
+            "stats_drop": [
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "observations_finite": true,
+          "mean_position_xy": [
+            [
+              65.92024993896484,
+              72.12077331542969
+            ],
+            [
+              71.05414581298828,
+              56.12864685058594
+            ],
+            [
+              75.70679473876953,
+              64.82366180419922
+            ],
+            [
+              53.32100296020508,
+              74.08963012695312
+            ]
+          ]
+        },
+        {
+          "step": 500,
+          "failed": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "overflow": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "truncated": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "terminated": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "safety_reason": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "termination_reason": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "confirmed_gcs_targets": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "mean_battery_j": [
+            128254.2890625,
+            128254.2890625,
+            128254.2890625,
+            128254.28125
+          ],
+          "mean_reward": 0.0,
+          "radio_stats": {
+            "stats_gcs": [
+              2994,
+              2994,
+              2994,
+              2994
+            ],
+            "stats_e2e": [
+              2994,
+              2994,
+              2994,
+              2994
+            ],
+            "stats_drop": [
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "observations_finite": true,
+          "mean_position_xy": [
+            [
+              65.92024993896484,
+              72.12077331542969
+            ],
+            [
+              71.05414581298828,
+              56.12864685058594
+            ],
+            [
+              75.70679473876953,
+              64.82366180419922
+            ],
+            [
+              53.32100296020508,
+              74.08963012695312
+            ]
+          ]
+        },
+        {
+          "step": 1000,
+          "failed": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "overflow": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "truncated": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "terminated": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "safety_reason": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "termination_reason": [
+            8,
+            8,
+            8,
+            8
+          ],
+          "confirmed_gcs_targets": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "mean_battery_j": [
+            36508.578125,
+            36508.57421875,
+            36508.58203125,
+            36508.57421875
+          ],
+          "mean_reward": 0.0,
+          "radio_stats": {
+            "stats_gcs": [
+              5994,
+              5994,
+              5994,
+              5994
+            ],
+            "stats_e2e": [
+              5994,
+              5994,
+              5994,
+              5994
+            ],
+            "stats_drop": [
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "observations_finite": true,
+          "mean_position_xy": [
+            [
+              65.92024993896484,
+              72.12077331542969
+            ],
+            [
+              71.05414581298828,
+              56.12864685058594
+            ],
+            [
+              75.70679473876953,
+              64.82366180419922
+            ],
+            [
+              53.32100296020508,
+              74.08963012695312
+            ]
+          ]
+        }
+      ]
+    },
+    "hover_physics": {
+      "watts_hover_avionics": 183.49,
+      "battery_lifetime_s_180k": 980.9798899122568,
+      "battery_lifetime_s_220k": 1198.9754210038693,
+      "horizon_s": 1000
+    },
+    "rf_per_obstacle_loss_sensitivity": {
+      "fixed_link_distance_m": 300.0,
+      "altitude_m": 50.0,
+      "experiment": "NumPy reference for EXACT V242 3D AABB PHY equation, NOT a measured channel",
+      "loss_sweep": [
+        {
+          "per_obstacle_db": 0.0,
+          "num_3d_obstacles": 2,
+          "total_loss_db": 0.0,
+          "channel_gain": 1.0978845610409849e-09,
+          "relative_to_0db": 0.9999999837111365
+        },
+        {
+          "per_obstacle_db": 6.0,
+          "num_3d_obstacles": 2,
+          "total_loss_db": 12.0,
+          "channel_gain": 6.927183132665604e-11,
+          "relative_to_0db": 0.06309573215294596
+        },
+        {
+          "per_obstacle_db": 12.0,
+          "num_3d_obstacles": 2,
+          "total_loss_db": 24.0,
+          "channel_gain": 4.370757228366884e-12,
+          "relative_to_0db": 0.003981071701225109
+        },
+        {
+          "per_obstacle_db": 20.0,
+          "num_3d_obstacles": 2,
+          "total_loss_db": 40.0,
+          "channel_gain": 1.0978846006143642e-13,
+          "relative_to_0db": 0.00010000000197562547
+        }
+      ]
+    }
+  }
+}

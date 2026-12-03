@@ -1,0 +1,14 @@
+........F.                                                               [100%]
+=================================== FAILURES ===================================
+_ test_old_original_v163_probe_live_runs_on_capture_modified_kernel_with_flag_implicitly_off _
+tests/test_v165_capture_packet_event_semantics.py:99: in test_old_original_v163_probe_live_runs_on_capture_modified_kernel_with_flag_implicitly_off
+    assert current==expected
+E   AssertionError: assert {'status': 'W...': 'cpu', ...} == {'status': 'W...': 'cpu', ...}
+E
+E     Omitting 13 identical items, use -vv to show
+E     Differing items:
+E     {'source_sha256': '9a6e937e75efa802420ffbfa452a689b984530ca4be8005ca9dfd6fc23f5e7cb'} != {'source_sha256': '0dd1bbbcdb95da92e30a01da143a1f9a727865d95ce116639a179c9ce3017608'}
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED tests/test_v165_capture_packet_event_semantics.py::test_old_original_v163_probe_live_runs_on_capture_modified_kernel_with_flag_implicitly_off
+1 failed, 9 passed in 0.85s

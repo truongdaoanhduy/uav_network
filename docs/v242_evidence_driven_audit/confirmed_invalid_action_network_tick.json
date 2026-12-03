@@ -1,0 +1,18 @@
+{
+  "before_now_us": [
+    600000
+  ],
+  "after_now_us": [
+    1600000
+  ],
+  "network_advanced_on_invalid_action": true,
+  "failed": [
+    1
+  ],
+  "safety_reason": [
+    16
+  ],
+  "reward": [
+    -100.0
+  ]
+}

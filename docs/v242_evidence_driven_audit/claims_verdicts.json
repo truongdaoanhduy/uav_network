@@ -1,0 +1,236 @@
+[
+  {
+    "id": "P0-OBS",
+    "claim": "Observation 549D hoàn toàn thiếu obstacle/blackout nên POMDP không học nổi",
+    "verdict": "PARTIALLY_CONFIRMED_NOT_PROVEN",
+    "code_or_source": "mission_v79_reset_obs.py:_observe_core_v79/_observe_map_v79; environment/observations.py:_local_belief_features",
+    "evidence": "549D gồm 14 telemetry+500 DS map+35 HELLO; chỉ có own_radio, không có static obstacle occupancy hoặc future blackout geometry. Đây là partial observability theo đúng nghĩa, không phải chứng minh bất khả học.",
+    "action": "DEFER",
+    "reason": "Không đưa geometry toàn cục oracle vào actor; chỉ nghiên cứu local depth/LiDAR, radio measurement map và kiểm tra leakage/critic+actor parity; không tự tăng obs dimension trước full ablation."
+  },
+  {
+    "id": "P0-SAFETY",
+    "claim": "GPU bit32 2-step viability chấm terminated nhưng CPU không chạy guard",
+    "verdict": "CONFIRMED_IMPLEMENTATION_MISMATCH",
+    "code_or_source": "gpu/kernels/mission_v80_shield.py:_move_v80; mobility/flight_safety_energy.py:_pair_next_step_viable",
+    "evidence": "GPU set failed|32 khi optimistic 2-step viability sai, bất kể strict_braking_terminate mặc định False; CPU có helper nhưng không gọi. Đây là khác biệt MDP nếu trộn 2 backend.",
+    "action": "DEFER",
+    "reason": "Giữ GPU fail-closed; không hạ tiêu chuẩn an toàn để làm CPU-GPU parity. Cần thống nhất pre/post feasible-set contract rồi parity với các trạng thái sát biên."
+  },
+  {
+    "id": "P0-PENDING",
+    "claim": "GPU Stop-and-Wait chờ E2E_ACK 10s trong khi CPU gate false; pack 62 cells khác thứ tự",
+    "verdict": "CONFIRMED_DEFAULT_POLICY_DIFFERENCE",
+    "code_or_source": "gpu/kernels/inject_v67.py; communication/ledger.py:get_dirty_entries_non_oracle; communication/lifecycle.py",
+    "evidence": "GPU pending riêng; CPU tùy chọn cpu_stop_and_wait_pending_gate=False. GPU quét CID tăng dần còn CPU sắp xếp generation mới trước; đây là producer scheduling/transport policy khác, không phải bằng chứng payload corruption.",
+    "action": "DEFER",
+    "reason": "CPU comparison phải bật matched gate và thay producer ordering ở một ablation có đo fairness/gcs delivery, giữ nguyên baseline mặc định hiện có."
+  },
+  {
+    "id": "P1-RETRY",
+    "claim": "MAC retransmission thay active_slot đang chờ bằng E2E ACK hoặc HELLO mới",
+    "verdict": "CONFIRMED_FIXED",
+    "code_or_source": "gpu/kernels/events_v67.py:_select_routable_slot_v67/_arm_idle_v67/_prepare_starts_v93/step_v67",
+    "evidence": "RED risk: khi retries>0, _select_routable_slot ưu tiên ACK, và BACKOFF ưu tiên HELLO dù DATA đang retry. V242 khóa quyền chọn theo active_slot trước khi hết hạn/retry max. SELF-REVIEW uncovered orphaned retry when active route expired; initial patch blocked HELLO, RED test confirmed; second patch clears orphaned retry and retains queue; test passed both CPU/CUDA.",
+    "action": "FIXED",
+    "reason": "Tests/test_v242_targeted_contracts.py test_retransmission_* and test_hello_cannot_preempt_data_retx_* PASS trên Warp CPU và CUDA; V242 1k step MATD3/MASAC PASS. Test stale_retry_route_does_not_starve_hello_control_traffic confirms route recovery can send HELLO while DATA remains stored."
+  },
+  {
+    "id": "P1-ACTION",
+    "claim": "Action NaN/invalid vẫn làm MAC chạy 1 giây rồi mới trả reward -100",
+    "verdict": "CONFIRMED_OPEN",
+    "code_or_source": "gpu/mission_v80.py:step; gpu/kernels/mission_v93_validation.py:validate_actions_v93",
+    "evidence": "Reproducer CPU thực: network.now 600000->1600000us; failed=1, safety_reason=16, reward=-100. Kernel validation chạy trước net.step nhưng không mask radio theo failed.",
+    "action": "OPEN",
+    "reason": "tests/test_v242_targeted_contracts.py:test_known_invalid_action_must_not_advance_network_clock xfail(strict=True), giữ gate RED cho tới khi có device-only per-world masking và CUDA graph parity; tuyệt đối không .numpy() mỗi step."
+  },
+  {
+    "id": "P1-RNG",
+    "claim": "XOR seed tạo alias cùng building/blackout layout giữa seed/world khác nhau",
+    "verdict": "CONFIRMED_FIXED",
+    "code_or_source": "gpu/kernels/random_scene_v230.py:reset_random_scene_v230/_v242_geometry_seed",
+    "evidence": "V241 UAV launch đã dùng _v240_unit_counter 64 bit không alias, nhưng building+blackout RNG dùng seed ^ unique_world_episode 32bit. V242 64bit pair key trộn trước truncation, phá collision có cấu trúc; vẫn không bảo đảm mọi cặp seed 32bit không collision theo pigeonhole.",
+    "action": "FIXED",
+    "reason": "Actual CUDA _v242_geometry_seed test plus 2560 reset (5 seeds×128 worlds×4 samples), 0 overlap/geometry failure."
+  },
+  {
+    "id": "P1-BUILDING-RETRY",
+    "claim": "GPU 15 buildings chỉ có tối đa 512 proposals mỗi building, thiếu global restart",
+    "verdict": "CONFIRMED_BOUNDED_SEARCH_RISK",
+    "code_or_source": "gpu/kernels/random_scene_v230.py:reset_random_scene_v230",
+    "evidence": "Đúng thiếu restart cho toàn bộ building batch; nhưng 2560 reset V242 +2560 reset V241 đều không gặp lỗi trong phạm vi thử. Không có bằng chứng tần suất thất bại 4096 world nên không thể tuyên bố P0 production crash tất yếu.",
+    "action": "DEFER",
+    "reason": "Giữ fail-closed thay vì tự thay random layout contract; cần stress ≥4096 worlds và >=20 seeds, sau đó mới cân nhắc restart bounded."
+  },
+  {
+    "id": "P1-EDGE",
+    "claim": "Blackout centers [3..16] tạo đường biên sạch sóng 35–75m",
+    "verdict": "PARTIALLY_CONFIRMED",
+    "code_or_source": "gpu/kernels/random_scene_v230.py:cx/cy randi(3,17)",
+    "evidence": "Với centers (i+0.5)50, tâm gần mép nhất 175m, bán kính tối đa140m: dải cách mép dưới35m luôn sạch blackout, không nhất thiết toàn dải 75m. Mô hình hard-outage endpoint local.",
+    "action": "DEFER",
+    "reason": "Nếu nghiên cứu outage ở biên, mở domain tâm và kiểm tra lại xác suất đặt đủ 7 vùng, launch exclusions và phân bố theo diện tích."
+  },
+  {
+    "id": "P1-FIRSTVISIT",
+    "claim": "Thưởng first_visit cả ô trong vùng target-exclusion 201m quanh GCS",
+    "verdict": "CONFIRMED_BY_FORMULA",
+    "code_or_source": "gpu/kernels/mission_v79_kernels.py:_reward_v79",
+    "evidence": "Reward loc tích lũy trên tất cả 400 ô dựa p+n và prev_u; target_legal_mask không được đưa vào kernel reward. Đây là coverage toàn bản đồ, không phải bug nếu metric mục tiêu là exploration.",
+    "action": "DEFER",
+    "reason": "Tách giấy rõ coverage_all vs coverage_legal; ablate mask legal trong reward theo chính sách được định nghĩa trước, tránh đổi reward baseline âm thầm."
+  },
+  {
+    "id": "P1-AOI",
+    "claim": "Dùng gcs_latest khiến delay AoI được reset theo evidence mới hơn",
+    "verdict": "NOT_A_GENERAL_BUG",
+    "code_or_source": "gpu/kernels/mission_v79_kernels.py:_reward_v79",
+    "evidence": "Age of Information đo độ tươi của cập nhật mới nhất tại destination. Lấy timestamp update mới là hợp định nghĩa AoI; nếu muốn đo thời gian từ first_detection tới GCS đó là latency discovery khác, không phải AoI.",
+    "action": "KEEP",
+    "reason": "Không tự thay thành first_detection; log riêng discovery-to-delivery latency nếu paper yêu cầu."
+  },
+  {
+    "id": "P1-FP",
+    "claim": "fp_ever chỉ phạt sai báo động một lần dù unlatch trở lại",
+    "verdict": "CONFIRMED_DESIGN",
+    "code_or_source": "gpu/kernels/mission_v79_kernels.py:_reward_v79",
+    "evidence": "Có fp_ever latch nên sự kiện lặp không nhận lại r_fp nhưng fp_hold bị tính theo các bước FP còn active; design event penalty once per unique cell.",
+    "action": "KEEP",
+    "reason": "Nếu cần penalize repeated FP episodes, phải dùng ablation và nêu thưởng/phạt mới không tương đương baseline."
+  },
+  {
+    "id": "P2-POCS",
+    "claim": "0.5*wsum*a_max lúc một UAV chết pin giảm budget khả dụng",
+    "verdict": "TRUE_EXPRESSION_UNPROVEN_BUG",
+    "code_or_source": "gpu/kernels/mission_v96_backup.py:_pass3_pocs_v96",
+    "evidence": "Công thức wsum=wi+wj cho ra 2.5 khi chỉ 1 UAV alive, dù a_max vật lý của drone đó là5. Đây là giới hạn bảo thủ trong projection, không chứng minh nó cho va chạm hoặc làm xấu kết quả; sửa có thể phá safety proof/fixtures.",
+    "action": "DEFER",
+    "reason": "Ablation isolated one-depleted-one-alive with feasibility oracle and policy simulation, không thay a_rel khi chưa có số liệu."
+  },
+  {
+    "id": "P2-ORDER",
+    "claim": "Pass 2 coordinate descent quét i<j nên có ưu tiên thứ tự UAV",
+    "verdict": "CONFIRMED_ORDER_DEPENDENCE_NOT_DEADLOCK",
+    "code_or_source": "gpu/kernels/mission_v80_shield.py:_move_v80",
+    "evidence": "Code loop i<j ưu tiên project i trước. Đúng tính bất đối xứng theo ID; không thấy bằng chứng deadlock/livelock từ dữ liệu 1k episodes hay 2560 reset.",
+    "action": "DEFER",
+    "reason": "Thử hoán vị nhãn UAV, so safety/fairness; không xáo trộn trong baseline khi chưa có parity."
+  },
+  {
+    "id": "P2-CORNER",
+    "claim": "AABB nở L-infinity 2m ở góc nhưng L2 braking clearance",
+    "verdict": "CONFIRMED_CONSERVATIVE_DIFFERENCE",
+    "code_or_source": "gpu/kernels/rect_geometry_v234.py; gpu/kernels/mission_v80_shield.py",
+    "evidence": "Minkowski sum với L_inf 2m nở góc tối đa2√2m; conservative vs Euclidean circle radius2m; không tự tạo va chạm nhưng có thể ngăn vài đường đi hợp lệ.",
+    "action": "KEEP",
+    "reason": "Giữ safe conservative cho baseline; benchmark exact rounded-AABB nếu muốn tăng efficiency."
+  },
+  {
+    "id": "P2-PHY-ADAPTER",
+    "claim": "normalize_phy_inputs bác building rectangle mã hóa negative-halfY",
+    "verdict": "CONFIRMED_FIXED_LEGACY_ONLY",
+    "code_or_source": "gpu/runtime_v67.py:normalize_phy_inputs",
+    "evidence": "Bản V241 từ chối b[:,3]<0; V242 chấp nhận tagged AABB và vẫn reject dimensions <=0. Lưu ý adapter này dùng trong WarpCompressedRadioNetworkV67.update_phy, main V80 dùng world buffers trực tiếp và đã chạy đúng V241.",
+    "action": "FIXED",
+    "reason": "test_normalize_phy_accepts_tagged_aabb_but_rejects_invalid_dims PASS."
+  },
+  {
+    "id": "P2-SPAWN",
+    "claim": "CPU fallback _ensure_safe_spawn dùng br như bán kính tròn",
+    "verdict": "CONFIRMED_FIXED_FALLBACK_ONLY",
+    "code_or_source": "environment/core.py:_ensure_safe_spawn",
+    "evidence": "V241 fallback kiểm tra math.hypot <= br+2 với b=(cx,cy,halfwidth,-halfheight), sai cho góc chữ nhật. V242 dùng rect_point_distance/is_rectangle cho rect, giữ legacy circle.",
+    "action": "FIXED",
+    "reason": "Synthetic regression dựng obstacle chứa điểm anchor nhưng circle approximation không thấy; safety violations empty sau fallback."
+  },
+  {
+    "id": "P2-LEGACY",
+    "claim": "Hardcoded N6/1000m và mac_functions.py không tương ứng latest",
+    "verdict": "NOT_A_CURRENT_V241_BUG",
+    "code_or_source": "gpu/kernels/mission_v89_hello_peer.py; gpu/kernels/mac_functions.py",
+    "evidence": "V241 config cố định 6 UAV 1000m nên hardcode khớp; mac_functions.py là module legacy, không thuộc V80 active import path. Parameterization desirable but not a V241 logic conflict.",
+    "action": "KEEP",
+    "reason": "Không refactor legacy modules trong audit safety; lập migration riêng nếu thay scenario N hoặc map."
+  },
+  {
+    "id": "P2-BUDGET",
+    "claim": "180kJ không đủ thời lượng 1000s nếu hover liên tục",
+    "verdict": "CONFIRMED_FIX_CANDIDATE",
+    "code_or_source": "configs/scenario_v241_strict_nonoverlap.yaml; mobility/flight_safety_energy.py:uav_step_energy_j",
+    "evidence": "Zeng model+15W avionics hover 183.49W. CPU+CUDA thực 180k stop step981; 220k stop do horizon step1000, remain~36509J. Thay energy thay đổi MDP chứ không sửa lỗi công thức.",
+    "action": "OPTIONAL_220K",
+    "reason": "scenario_v242_energy220k_candidate.yaml opt-in; 220k selected cho thử nghiệm dài nhưng giữ nguyên V241 để benchmark reproducible."
+  },
+  {
+    "id": "P2-RF-12DB",
+    "claim": "12dB per cuboid là tổn hao chuẩn ITU cho ray-through-building",
+    "verdict": "REJECTED_AS_STANDARD",
+    "code_or_source": "gpu/kernels/phy_v67.py:compute_channel_gain_v67; configs/scenario_v241_strict_nonoverlap.yaml",
+    "evidence": "12dB/cuboid là surrogate parametric. ITU P.2109 mô hình building entry terminal inside, không phải phép cộng tổn hao xuyên toàn bộ khối nhà ngoài-trời. Ablation 2 obstacles: gain ratio vs0dB: 6dB=0.0631;12=0.003981;20=0.0001.",
+    "action": "KEEP_SURROGATE_WITH_ABLATION",
+    "reason": "Giữ 12dB với nhãn parameterized, không viện dẫn ITU như ground truth. Cần đo RF/multi seed khi muốn calibrate."
+  },
+  {
+    "id": "P2-BLACKOUT",
+    "claim": "No-network endpoint-only là biểu diễn shadowing thực tế xuyên vùng",
+    "verdict": "REJECTED_AS_SHADOWING",
+    "code_or_source": "gpu/kernels/phy_v67.py:_in_blackout_v67",
+    "evidence": "Endpoint inside => link gain0. Ray xuyên vùng mà cả hai endpoints ngoài thì không bị trừ, nên không mô phỏng vật liệu chặn đường truyền hay 3D shadowing.",
+    "action": "KEEP_AS_RADIO_SILENCE",
+    "reason": "Định nghĩa rõ local radio-disable/jamming service outage zone; không gọi physical diffraction/blockage."
+  },
+  {
+    "id": "P2-ITU-600",
+    "claim": "ITU-R P.1410 bắt buộc mỗi building footprint trung bình 600m²",
+    "verdict": "REFUTED",
+    "code_or_source": "ITU-R P.1410-6 (2023) §2.1.4",
+    "evidence": "ITU định nghĩa alpha tỷ lệ đất xây dựng, beta building/km² và gamma tham số height Rayleigh; alpha/beta×1e6 tạo diện tích footprint trung bình cho MỘT lựa chọn alpha,beta, không phải chuẩn toàn cầu600m².",
+    "action": "KEEP_WITH_DISCLOSURE",
+    "reason": "15 công trình lớn là hypothetical industrial compound, không tự ghi nhãn urban dense theo chuẩn ITU; báo cáo building area fraction đúng."
+  },
+  {
+    "id": "P2-AOI-PAPER",
+    "claim": "Yates JSAC 2021 xuất bản đúng hàm 25+6exp(-delay/60)",
+    "verdict": "REFUTED_AS_EXACT_FORMULA",
+    "code_or_source": "Yates et al. IEEE JSAC 2021, doi:10.1109/JSAC.2021.3065072",
+    "evidence": "Paper định nghĩa AoI và survey nonlinear age metrics; không áp đặt hệ số reward V241 hay first_visit. Những hệ số là engineering hyperparameters.",
+    "action": "KEEP_AS_CUSTOM_REWARD",
+    "reason": "Cite AoI cho Δ=t-u, tự dẫn xuất reward và ablation w_AoI."
+  },
+  {
+    "id": "P2-CCA",
+    "claim": "CCA -82dBm thấp hơn decode threshold -87.58dBm tự động là IEEE bug",
+    "verdict": "NOT_PROVEN",
+    "code_or_source": "gpu/runtime_v65.py; configs/scenario_v241_strict_nonoverlap.yaml",
+    "evidence": "Nhiễu 4.389577e-13W và SNR6dB tạo -87.58dBm decode, energy CCA -82dBm; khác nhau không đương nhiên vi phạm tiêu chuẩn vì preamble detect/energy detect khác nhau. Đây là custom DCF surrogate thiếu PLCP đầy đủ.",
+    "action": "DEFER",
+    "reason": "Định nghĩa rõ PHY/MAC surrogate; sensitivity sweep thresholds, không tự đồng nhất hai ngưỡng."
+  },
+  {
+    "id": "P2-DS",
+    "claim": "DS mass 0.8 vs sensor Pd0.9 Pf0.1 là bug tự chế không dùng Q1",
+    "verdict": "CONFIG_ASSUMPTION",
+    "code_or_source": "gpu/kernels/mission_v79_kernels.py:_ds_v79; configs/scenario_v241_strict_nonoverlap.yaml",
+    "evidence": "Giá trị m_f=m_e=0.8 là evidence reliability riêng sensor confusion rates. Hai positive liên tiếp cho belief mT=0.96, biến cố FP²=0.01 nếu hai Bernoulli độc lập trên ô không target; không được suy ra mọi cell đều 1% FP sau episode nhiều bước.",
+    "action": "DEFER",
+    "reason": "Calibrate BBA qua confusion/lr empirical hoặc sweep 0.8/0.9; không đổi thuật toán DS vanilla trong patch bug."
+  },
+  {
+    "id": "P2-SAFEDIST",
+    "claim": "50m separation và toà nhà lớn sai paper Q1 A*",
+    "verdict": "UNPROVEN_AS_VENUE_REQUIREMENT",
+    "code_or_source": "configs/scenario_v241_strict_nonoverlap.yaml; gpu/kernels/mission_v80_shield.py",
+    "evidence": "50m bảo đảm khoảng cách lớn với braking distance v²/(2a)=22.5m. Đây là design safety margin; không có một hằng số 15-25m áp dụng mọi UAV. Kích thước buildings lớn nhưng không tự động vi phạm standard.",
+    "action": "DEFER",
+    "reason": "Ablate 20/35/50m bằng safety geometry và throughput, đừng hạ để đạt kết quả dễ hơn."
+  },
+  {
+    "id": "P2-PLCP",
+    "claim": "No PLCP preamble chuẩn 802.11b và airtime ACK mô hình surrogate",
+    "verdict": "CONFIRMED_SURROGATE",
+    "code_or_source": "gpu/kernels/events_v67.py; mac_v67.py; runtime_v67.py",
+    "evidence": "V241 dùng DCF-like discrete-event with simplified airtimes and CCA; không phải full IEEE 802.11 PHY stack. Nếu paper viết fully IEEE-compliant là overclaim.",
+    "action": "KEEP_WITH_LIMIT",
+    "reason": "Định nghĩa IEEE 802.11 DCF inspired surrogate; nếu yêu cầu standard fidelity thì implement preamble, PHY headers, timing mode-specific và parity ns-3."
+  }
+]
