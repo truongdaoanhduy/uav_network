@@ -1,0 +1,20 @@
+{
+  "python": "3.12.16",
+  "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+  "torch": "2.7.1+cu118",
+  "warp": "1.18.0",
+  "numpy": "2.2.6",
+  "cuda_available": true,
+  "gpu": "NVIDIA GeForce RTX 3060 Ti",
+  "gpu_total_memory_bytes": 8276869120,
+  "nvidia_driver_info": "NVIDIA GeForce RTX 3060 Ti, 615.71.09, 8192 MiB",
+  "git_commit": "fc8f6bfa07bb16e9c2a525ae8e8780fc73f9ae23",
+  "installed_by": [
+    "pip install -r requirements.txt",
+    "pip install warp-lang==1.18.0 pytest"
+  ],
+  "source_sha256": {
+    "requirements.txt": "b44a639d9e62138cdb85c500a1cb3371ded4ba0cbda0c40e4c842edf266e2910",
+    "research/zhang_xue/configs/scenario_v241_strict_nonoverlap.yaml": "7b97f1afa37653e5010a01772353e46f5470a9fe54e06ded651761b174dd8d3a"
+  }
+}
