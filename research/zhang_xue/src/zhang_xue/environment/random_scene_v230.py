@@ -21,8 +21,11 @@ def sample_launch_sector(
 ) -> np.ndarray:
     """Area-uniform quarter disk around corner GCS; collision candidates are rejected.
 
-    theta in [0, pi/2], r=R*sqrt(U), with pairwise XY distances strictly
-    greater than min_separation_m. Both UAVs share the same flight altitude.
+    Draw X and Y independently in [0,R], reject positions outside the
+    quarter-disk or inside the 10m wall margin, and reject overlapping UAVs.
+    This deliberately uses direct X/Y rejection, not polar/trigonometric draws.
+    Accepted proposals are uniform over the valid launch footprint before
+    pairwise separation conditioning. Both UAVs share the same flight altitude.
     This is NOT a 141.4m spacing rule and DOES NOT fix an angular formation.
     """
     if n_uavs != 6 or tuple(gcs_xy) != (0.0, 0.0) or radius_m != 200.0 or min_separation_m != 50.0:
@@ -30,16 +33,18 @@ def sample_launch_sector(
     positions = np.empty((n_uavs, 2), dtype=np.float64)
     for i in range(n_uavs):
         for attempt in range(4096):
-            rho = radius_m * np.sqrt(rng.random())
-            theta = 0.5 * np.pi * rng.random()
-            x = gcs_xy[0] + rho * np.cos(theta)
-            y = gcs_xy[1] + rho * np.sin(theta)
+            x = gcs_xy[0] + float(rng.uniform(0.0, radius_m))
+            y = gcs_xy[1] + float(rng.uniform(0.0, radius_m))
+            if (x-gcs_xy[0])**2 + (y-gcs_xy[1])**2 > radius_m**2:
+                continue
             # Shield has a 10m wall buffer, even at time zero.
             if x < 10.0 or y < 10.0 or x > 990.0 or y > 990.0:
                 continue
             # Compare quantized physical XY coordinates before accepting;
             # sub-float32 overlaps must ALSO be rejected, not a late failure.
             candidate = np.asarray((x,y),dtype=np.float32).astype(np.float64)
+            if np.sum((candidate - np.asarray(gcs_xy,dtype=np.float64))**2) > radius_m**2:
+                continue
             if i and np.any(np.sum((positions[:i] - candidate)**2, axis=1) <= min_separation_m**2):
                 continue
             positions[i] = candidate

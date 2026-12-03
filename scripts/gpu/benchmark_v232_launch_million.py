@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """>=1,000,001 true launch samples, vectorized independent episodes, no shortcuts.
 
-Vectorized NumPy version of the area-uniform quarter-disk rejection sampler
+Vectorized NumPy version of the direct XY uniform-square rejection sampler
 in random_scene_v230.sample_launch_sector and Warp.reset_random_scene_v230.
 Each sample consists of six individually drawn and vetted UAV coordinates.
 Checks the FINAL accepted samples, not only candidate distributions.
@@ -17,7 +17,7 @@ import numpy as np
 def benchmark(samples: int=1_048_576, batch_size: int=32768, seed: int=44):
     rng=np.random.default_rng(seed)
     n_errors=0; n_failures=0
-    rejected_pair=0; rejected_border=0
+    rejected_pair=0; rejected_border=0; rejected_outside=0
     count_tries=0; max_proposals_per_uav=0
     min_dist=float('inf'); max_radius=0.0; min_wall=float('inf')
     batches=0; start=time.monotonic()
@@ -31,11 +31,12 @@ def benchmark(samples: int=1_048_576, batch_size: int=32768, seed: int=44):
                 if pending.size==0:
                     break
                 local_tries[pending]+=1
-                radii=200.0*np.sqrt(rng.random(pending.size))
-                angles=(np.pi/2)*rng.random(pending.size)
-                c=np.stack([radii*np.cos(angles),radii*np.sin(angles)],axis=1).astype(np.float32)
+                xx=200.0*rng.random(pending.size)
+                yy=200.0*rng.random(pending.size)
+                c=np.stack([xx,yy],axis=1).astype(np.float32)
+                out_of_circle=(c[:,0].astype(np.float64)**2+c[:,1].astype(np.float64)**2>200.0**2)
                 wall=(c[:,0]<10.0)|(c[:,1]<10.0)|(c[:,0]>990.0)|(c[:,1]>990.0)
-                rejected_border+=int(wall.sum())
+                rejected_border+=int((~out_of_circle & wall).sum())
                 if u:
                     # Evaluate pair safety in quantized float32 geometry but
                     # calculate distances in float64 for robust boundary verdict.
@@ -43,8 +44,9 @@ def benchmark(samples: int=1_048_576, batch_size: int=32768, seed: int=44):
                     unsafe=(np.sum(deltas**2,axis=2)<=2500.0).any(axis=1)
                 else:
                     unsafe=np.zeros(pending.size,dtype=bool)
-                rejected_pair+=int((~wall & unsafe).sum())
-                accept=~wall & ~unsafe
+                rejected_pair+=int((~wall & ~out_of_circle & unsafe).sum())
+                rejected_outside+=int(out_of_circle.sum())
+                accept=~wall & ~unsafe & ~out_of_circle
                 placed[pending[accept],u,:]=c[accept]
                 pending=pending[~accept]
             if pending.size:
@@ -66,12 +68,13 @@ def benchmark(samples: int=1_048_576, batch_size: int=32768, seed: int=44):
         batches+=1
     duration=time.monotonic()-start
     return dict(sampled_episodes=samples,seed=seed,n_uavs=6,gcs_xy=[0,0],
-                launch_shape='90_degree_quarter_disk',radius_m=200.0,min_pair_separation_m=50.0,
+                launch_shape='90_degree_quarter_disk_direct_xy',radius_m=200.0,min_pair_separation_m=50.0,
                 min_wall_margin_m=10.0,accepted_uav_positions=samples*6,
                 accepted_pairwise_comparisons=samples*15,
                 collision_or_boundary_violations=n_errors,placement_failures=n_failures,
                 proposals_total=count_tries,rejected_close_uav_proposals=rejected_pair,
                 rejected_wall_proposals=rejected_border,
+                rejected_outside_circle_proposals=rejected_outside,
                 max_proposals_for_one_uav=max_proposals_per_uav,
                 minimum_accepted_pair_distance_m=min_dist,
                 maximum_accepted_gcs_horizontal_distance_m=max_radius,

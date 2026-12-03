@@ -9,13 +9,13 @@ from zhang_xue.gpu.kernels.mission_v79_kernels import _mix_seed_v103
 
 if HAS_WARP:
     @wp.func
-    def _v232_unit_counter(e: int, ep: int, drone: int, trial: int, seed_value: int, angle: int) -> float:
+    def _v232_unit_counter(e: int, ep: int, drone: int, trial: int, seed_value: int, axis: int) -> float:
         # Stateless, domain-separated 32-bit hash. No rejection-stream merge:
-        # each (world, episode, UAV, trial, radius-vs-angle) is keyed afresh.
+        # each (world, episode, UAV, trial, x-vs-y) is keyed afresh.
         world_episode = wp.uint32(ep + 1) * wp.uint32(8192) + wp.uint32(e)
         salt = wp.uint32(drone * 4096 + trial) * wp.uint32(2654435761)
         key = wp.uint32(seed_value) ^ world_episode ^ salt ^ wp.uint32(0x234f5)
-        if angle != 0:
+        if axis != 0:
             key = key ^ wp.uint32(0xC6BC2796)
         hashed = wp.uint32(_mix_seed_v103(wp.int32(key)))
         return float(hashed >> wp.uint32(8)) * (1.0 / 16777216.0)
@@ -57,12 +57,16 @@ if HAS_WARP:
                 for _trial in range(4096):
                     # Counter-based: each (episode, world, UAV, trial) gets
                     # independent draws. Rejection cannot merge RNG streams.
-                    radial_u = _v232_unit_counter(e, ep_id[e], u, _trial, seed, 0)
-                    angular_u = _v232_unit_counter(e, ep_id[e], u, _trial, seed, 1)
-                    radius = launch_radius_m * wp.sqrt(radial_u)
-                    theta = 1.5707963267948966 * angular_u
-                    sx = radius * wp.cos(theta)
-                    sy = radius * wp.sin(theta)
+                    # V233 direct random XY; no polar angle, sqrt, cos, or sin.
+                    sx = launch_radius_m * _v232_unit_counter(e, ep_id[e], u, _trial, seed, 0)
+                    sy = launch_radius_m * _v232_unit_counter(e, ep_id[e], u, _trial, seed, 1)
+                    # Compare stored FP32 XY at FP64 precision: float32
+                    # squared distance can round a point just OUTSIDE 200m
+                    # back inside at the boundary.
+                    r2_exact = wp.float64(sx) * wp.float64(sx) + wp.float64(sy) * wp.float64(sy)
+                    radius2_exact = wp.float64(launch_radius_m) * wp.float64(launch_radius_m)
+                    if r2_exact > radius2_exact:
+                        continue
                     # Physical Safety Shield has a 10-m map wall buffer.
                     if sx < 10.0 or sy < 10.0 or sx > 990.0 or sy > 990.0:
                         continue
