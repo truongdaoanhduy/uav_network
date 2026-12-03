@@ -1,0 +1,43 @@
+"""V230 research-only procedural map; no baseline geometry is mutated.
+
+Generator rules: each building has radius 45m and random height 70-80m.
+Centers are drawn from interior 50m grid cells with rejection to keep:
+- 115m clearance from fixed initial UAV coordinates (safe spawn),
+- 120m between building centers,
+- all footprints away from map borders.
+Blackout centers are independent and can overlap buildings, but cannot cover an initial UAV.
+Only GCS is at the exact (0,0,0) boundary, and is a fixed ground radio, not a UAV.
+"""
+from __future__ import annotations
+import numpy as np
+
+SPAWNS_XY = tuple((90.0 + 120.0 * u, 110.0 + 30.0 * (u % 2)) for u in range(6))
+
+
+def generate_scene(rng: np.random.Generator, num_buildings: int = 10, num_blackouts: int = 5):
+    buildings: list[tuple[float,float,float,float]] = []
+    for _ in range(num_buildings):
+        for _attempt in range(512):
+            ix, iy = rng.integers(2, 18, size=2)
+            x, y = (float(ix) + 0.5) * 50.0, (float(iy) + 0.5) * 50.0
+            if any((x-sx)**2 + (y-sy)**2 < 115.0**2 for sx,sy in SPAWNS_XY):
+                continue
+            if any((x-bx)**2 + (y-by)**2 < 120.0**2 for bx,by,_,_ in buildings):
+                continue
+            buildings.append((x,y,45.0,float(rng.integers(70,81))))
+            break
+        else:
+            raise RuntimeError("Could not place all V230 buildings; do not silently use an invalid geometry")
+    blackouts: list[tuple[int,int]] = []
+    for _ in range(num_blackouts):
+        for _attempt in range(512):
+            cx,cy = (int(q) for q in rng.integers(3,17,size=2))
+            if (cx,cy) in blackouts:
+                continue
+            if any(abs(int(sx//50)-cx)+abs(int(sy//50)-cy) <=3 for sx,sy in SPAWNS_XY):
+                continue
+            blackouts.append((cx,cy))
+            break
+        else:
+            raise RuntimeError("Could not place all V230 blackout centers")
+    return buildings,blackouts,3

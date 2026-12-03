@@ -83,7 +83,7 @@ def mission_snapshot(world):
     gen = wp.to_torch(n["ledger_gen"])
     ids = torch.arange(6, device=gen.device)
     coverage = (gen[:, ids, ids] >= 0).any(1).float().mean(-1)
-    values = torch.stack((tp_active.mean() / 15 * 100, tp.mean() / 15 * 100, fp.mean(), coverage.mean() * 100,
+    values = torch.stack((tp_active.mean() / world.params.num_targets * 100, tp.mean() / world.params.num_targets * 100, fp.mean(), coverage.mean() * 100,
                           wp.to_torch(b["battery"]).float().mean() / world.params.e_max_j * 100)).cpu().tolist()
     return dict(zip(("current_active_gcs_delivery_pct", "current_latched_gcs_delivery_pct",
                      "current_false_confirmed_cells_mean", "current_team_sensed_coverage_pct",

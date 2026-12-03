@@ -87,7 +87,7 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
         ])
         self._launch(_move_v80, self.envs, [
             w["positions"], w["velocities"], w["candidates"], w["v_safe"], w["pos_xy"],
-            w["battery"], w["battery_comp"], self.build_wp, len(self.buildings), n.state, w["failed"],
+            w["battery"], w["battery_comp"], self.build_wp, len(self.buildings), int(self.b_stride), n.state, w["failed"],
             w["safety_reason"], w["unsafe_mask"], w["intervention"],
             float(p.dt_s), float(p.v_max_mps), float(p.a_max_mps2),
             float(p.uav_safe_distance_m), float(self.pa_dc_w),
@@ -96,7 +96,7 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
         self._update_phy()
         self._launch(_sense_visible_v79, (self.envs, 6), [
             n.state, w["positions"], w["truth"], w["episode_step"], w["episode_id"],
-            w["battery"], w["unsafe_mask"], w["failed"], self.build_wp, len(self.buildings),
+            w["battery"], w["unsafe_mask"], w["failed"], self.build_wp, len(self.buildings), int(self.b_stride),
             int(p.seed), float(p.pd), float(p.pf), float(p.ds_aoi_eta),
             int(p.static_raw_count), int(p.sensor_revisit_cooldown_steps),
         ])
@@ -112,6 +112,7 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
             float(p.w_loc_team), float(p.w_blocked_motion), float(p.lambda_b),
             float(p.continuous_aoi_penalty_w), float(p.t_ref_s), int(p.horizon),
             int(p.shared_coverage_reward), {"ds_ignorance": 0, "deng_entropy": 1, "first_visit": 2}[p.exploration_reward_mode],
+            int(p.num_targets),
         ])
         if disk_weight > 0:
             if "v215_disk_penalty" not in w:

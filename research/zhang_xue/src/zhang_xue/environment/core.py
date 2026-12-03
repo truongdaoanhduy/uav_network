@@ -143,6 +143,14 @@ class ZhangXue7NodePacketEnv(_ObservationMixin, _TransitionMixin):
             self.sensor_master_seed = int(seed)
             self.rng = np.random.default_rng(seed)
             self.net.rng = np.random.default_rng(seed + 101)
+        if self.cfg.randomize_geometry:
+            from .random_scene_v230 import generate_scene
+            self.buildings, self.blackout_centers, self.blackout_r = generate_scene(
+                self.rng, self.cfg.num_buildings, self.cfg.num_blackouts,
+            )
+            self.net.buildings = list(self.buildings)
+            self.net.blackout_centers = list(self.blackout_centers)
+            self.net.blackout_r = int(self.blackout_r)
         self.episode_id += 1
         self.t = 0
         self.positions.fill(0.0)
@@ -164,7 +172,7 @@ class ZhangXue7NodePacketEnv(_ObservationMixin, _TransitionMixin):
         # Scale the fixed GCS *and* spawn geometry together with buildings.
         # Otherwise 2/3 km maps silently relocate the GCS in normalized space.
         self.positions[self.gcs_id] = np.array(
-            [GCS_POS_M[0] * spawn_scale, GCS_POS_M[1] * spawn_scale, GCS_POS_M[2]],
+            [self.cfg.gcs_x_m * spawn_scale, self.cfg.gcs_y_m * spawn_scale, self.cfg.gcs_z_m],
             dtype=np.float64,
         )
         self.velocities.fill(0.0)

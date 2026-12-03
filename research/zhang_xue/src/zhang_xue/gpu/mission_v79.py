@@ -34,6 +34,14 @@ class GPUWorldV79Params:
     cca_threshold_dbm: float = -82.0
     snr_threshold_db: float = 6.0
     horizon: int = 900
+    # Opt-in V230 scenario, old V157 defaults unchanged.
+    num_targets: int = 15
+    random_geometry: bool = False
+    num_buildings: int = 5
+    num_blackouts: int = 2
+    gcs_x_m: float = 50.0
+    gcs_y_m: float = 50.0
+    gcs_z_m: float = 15.0
     max_events: int = 4096
     uav_alt_m: float = 50.0
     v_max_mps: float = 15.0
@@ -84,6 +92,14 @@ class GPUWorldV79Params:
         for bname in ("enable_fp_unlatch", "enable_tp_unlatch", "enable_peer", "enable_data_mule", "decentralized_peer_select"):
             if type(getattr(self, bname)) is not bool:
                 raise ValueError(f"{bname} must be boolean")
+        if type(self.random_geometry) is not bool or type(self.num_targets) is not int:
+            raise ValueError("V230 scenario flags/num_targets must be strongly typed")
+        if not (1 <= self.num_targets <= 400):
+            raise ValueError("V230 num_targets outside 1..400")
+        if self.random_geometry and (self.num_buildings != 10 or self.num_blackouts != 5 or self.num_targets != 25):
+            raise ValueError("V230 currently requires 10 random buildings, 5 blackouts, 25 targets")
+        if any(not math.isfinite(v) for v in (self.gcs_x_m,self.gcs_y_m,self.gcs_z_m)):
+            raise ValueError("Invalid GCS position")
         # V161: direct Params construction must obey the same unsupported-feature
         # contract as from_scenario(). TP unlatch is not implemented by GPU kernels.
         if self.enable_tp_unlatch:
@@ -170,10 +186,17 @@ class GPUWorldV79Params:
             raise ValueError(
                 f"V103 Warp runtime is DS-only; got belief_inference_mode={scenario.belief_inference_mode!r}"
             )
+        if scenario.randomize_geometry:
+            if (scenario.num_targets != 25 or scenario.num_buildings != 10 or scenario.num_blackouts != 5
+                    or (scenario.gcs_x_m, scenario.gcs_y_m, scenario.gcs_z_m) != (0.0, 0.0, 0.0)):
+                raise ValueError("V230 requires precisely 25 targets, 10 buildings, 5 blackouts, GCS=(0,0,0)")
+        elif (scenario.num_targets != 15 or scenario.num_buildings != 5 or scenario.num_blackouts != 2
+              or (scenario.gcs_x_m, scenario.gcs_y_m, scenario.gcs_z_m) != (50.0, 50.0, 15.0)):
+            raise ValueError("Non-V230 V157 num_targets/geometry/GCS must remain frozen")
         # Fail closed: the GPU kernels are not general-purpose interpreters of EnvConfigV54.
         # Quietly accepting an unsupported YAML knob silently changes the scientific experiment.
         required_exact = {
-            "num_targets": 15, "dt_s": 1.0, "fov_radius_m": 50.0,
+            "dt_s": 1.0, "fov_radius_m": 50.0,
             "obs_map_side": 10, "obs_pool_mode": "semantic",
             "ds_fusion_mode": "sum", "evidence_calibration": "paper_fixed",
             "safety_mode": "kinematic_shield", "enable_3d_sensing_occlusion": True,
@@ -198,6 +221,13 @@ class GPUWorldV79Params:
         kwargs = dict(
             envs=envs, device=device, seed=seed,
             queue_capacity=int(scenario.mac_queue_capacity),
+            num_targets=int(scenario.num_targets),
+            random_geometry=bool(scenario.randomize_geometry),
+            num_buildings=int(scenario.num_buildings),
+            num_blackouts=int(scenario.num_blackouts),
+            gcs_x_m=float(scenario.gcs_x_m),
+            gcs_y_m=float(scenario.gcs_y_m),
+            gcs_z_m=float(scenario.gcs_z_m),
             obstacle_model=str(scenario.rf_obstacle_model),
             per_building_loss_db=float(scenario.rf_per_building_loss_db),
             noise_power_w=float(scenario.mac_noise_power_w),
@@ -297,6 +327,8 @@ class WarpParallelMissionV79:
             "safety_reason": ((params.envs,), wp.uint8),
             "unsafe_mask": ((params.envs, 6), wp.uint8),
             "reward": ((params.envs,), wp.float32),
+            "geometry_error": ((params.envs,), wp.uint8),
+            "target_legal_mask": ((params.envs, 400), wp.uint8),
             "reward_components": ((params.envs, 8), wp.float32),
             "intervention": ((params.envs,), wp.float32),
             "obs": ((params.envs, 6, 514 + (35 if params.obs_schema_v2 else 0)), wp.float32),
@@ -304,14 +336,24 @@ class WarpParallelMissionV79:
         }
         self.buffers = {k: wp.zeros(sh, dtype=dt, device=params.device) for k, (sh, dt) in specs.items()}
         buildings, blackouts, blackout_r = scale_canonical_geometry(1000.0, 20)
+        if params.random_geometry:
+            buildings = [(0.0, 0.0, 45.0, 75.0)] * params.num_buildings
+            blackouts = [(0, 0)] * params.num_blackouts
         self.buildings, self.blackouts, self.blackout_r = buildings, blackouts, blackout_r
-        self.build_wp = wp.array(np.asarray(buildings, dtype=np.float32), dtype=wp.float32, device=params.device)
-        self.blackout_wp = wp.array(np.asarray(blackouts, dtype=np.int32), dtype=wp.int32, device=params.device)
-        legal = [
+        # Flat world-major geometry; world e uses [e * stride, e * stride + count).
+        self.b_stride = params.num_buildings if params.random_geometry else 0
+        self.bo_stride = params.num_blackouts if params.random_geometry else 0
+        if params.random_geometry:
+            self.build_wp = wp.zeros((self.envs * params.num_buildings, 4), dtype=wp.float32, device=params.device)
+            self.blackout_wp = wp.zeros((self.envs * params.num_blackouts, 2), dtype=wp.int32, device=params.device)
+        else:
+            self.build_wp = wp.array(np.asarray(buildings, dtype=np.float32), dtype=wp.float32, device=params.device)
+            self.blackout_wp = wp.array(np.asarray(blackouts, dtype=np.int32), dtype=wp.int32, device=params.device)
+        legal = ([cid for cid in range(400)] if params.random_geometry else [
             cid for cid in range(400)
             if all((((cid % 20 + 0.5) * 50.0 - b[0]) ** 2 + ((cid // 20 + 0.5) * 50.0 - b[1]) ** 2) > b[2] ** 2
                    for b in buildings)
-        ]
+        ])
         self.legal = wp.array(np.asarray(legal, dtype=np.int32), dtype=wp.int32, device=params.device)
         self.obstacle_model_id = ("binary_nlos", "multi_obstacle", "rf_opaque").index(params.obstacle_model)
         self.logmf = math.log1p(-params.ds_mf)
@@ -330,6 +372,12 @@ class WarpParallelMissionV79:
         n = self.network
         self._launch(reset_world_v67, self.envs, [n.state, n.dims, done_wp, int(self.params.seed)])
         self._launch(reset_cells_v67, (self.envs, 400), [n.state, n.dims, done_wp])
+        if self.params.random_geometry:
+            from zhang_xue.gpu.kernels.random_scene_v230 import reset_random_scene_v230
+            self._launch(reset_random_scene_v230, self.envs, [
+                done_wp, w["episode_id"], self.build_wp, self.blackout_wp,
+                w["geometry_error"], len(self.buildings), len(self.blackouts), int(self.params.seed),
+            ])
         u_prev_init = (math.log(3.0) / math.log(5.0)) if self.params.exploration_reward_mode == "deng_entropy" else 1.0
         self._launch(_reset_world_v79, self.envs, [
             w["positions"], w["velocities"], w["battery"], w["battery_comp"], w["truth"], w["team_u_prev"],
@@ -337,7 +385,11 @@ class WarpParallelMissionV79:
             w["episode_step"], w["episode_id"],
             done_wp, w["terminated"], w["truncated"], w["failed"], w["unsafe_mask"],
             w["reward"], w["intervention"], w["pos_xy"], self.legal, int(len(self.legal)),
-            15, float(self.params.e_max_j), float(self.params.uav_alt_m), int(self.params.seed),
+            int(self.params.num_targets), self.build_wp, len(self.buildings), int(self.b_stride),
+            int(self.params.random_geometry), w["target_legal_mask"],
+            float(self.params.gcs_x_m), float(self.params.gcs_y_m), float(self.params.gcs_z_m),
+            w["geometry_error"],
+            float(self.params.e_max_j), float(self.params.uav_alt_m), int(self.params.seed),
             float(u_prev_init),
         ])
         self._launch(_clear_masked_diagnostics_v79, self.envs, [
@@ -380,7 +432,7 @@ class WarpParallelMissionV79:
         self._launch(compute_channel_gain_v67, (self.envs, 7), [
             self.buffers["positions"], n.data["radio_alive"], self.build_wp, self.blackout_wp,
             n.data["gain"], 7, len(self.buildings), len(self.blackouts), self.blackout_r,
-            20, 50.0, self.obstacle_model_id, float(self.params.per_building_loss_db),
+            20, 50.0, self.obstacle_model_id, float(self.params.per_building_loss_db), int(self.b_stride), int(self.bo_stride),
         ])
 
     def _observe(self):
@@ -392,7 +444,7 @@ class WarpParallelMissionV79:
         self._launch(compute_dirty_dest_v67, (self.envs, 6, 7), [n.state, n.dims])
         self._launch(_observe_core_v79, (self.envs, 6), [
             n.state, n.dims, w["positions"], w["velocities"], w["battery"],
-            self.blackout_wp, len(self.blackouts), self.blackout_r,
+            self.blackout_wp, len(self.blackouts), self.blackout_r, int(self.bo_stride),
             w["obs"], w["mask"], float(p.e_max_j), float(p.queue_capacity), float(p.v_max_mps),
         ])
         self._launch(_observe_map_v79, (self.envs, 6, 100), [
@@ -425,14 +477,14 @@ class WarpParallelMissionV79:
         self._launch(_candidate_v78, (self.envs, 6), [continuous, w["velocities"], w["candidates"]])
         self._launch(_move_v79, self.envs, [
             w["positions"], w["velocities"], w["candidates"], w["v_safe"], w["pos_xy"],
-            w["battery"], w["battery_comp"], self.build_wp, len(self.buildings), n.state, w["failed"], w["safety_reason"],
+            w["battery"], w["battery_comp"], self.build_wp, len(self.buildings), int(self.b_stride), n.state, w["failed"], w["safety_reason"],
             w["unsafe_mask"], w["intervention"], float(p.v_max_mps), float(p.a_max_mps2),
             float(p.uav_safe_distance_m), float(self.pa_dc_w),
         ])
         self._update_phy()
         self._launch(_sense_visible_v79, (self.envs, 6), [
             n.state, w["positions"], w["truth"], w["episode_step"], w["episode_id"],
-            w["battery"], w["unsafe_mask"], w["failed"], self.build_wp, len(self.buildings),
+            w["battery"], w["unsafe_mask"], w["failed"], self.build_wp, len(self.buildings), int(self.b_stride),
             int(p.seed), float(p.pd), float(p.pf), float(p.ds_aoi_eta),
             int(p.static_raw_count), int(p.sensor_revisit_cooldown_steps),
         ])
@@ -447,7 +499,7 @@ class WarpParallelMissionV79:
             float(p.safety_failure_penalty), float(p.w_aoi), float(p.w_loc_team),
             float(p.w_blocked_motion), float(p.lambda_b), float(p.continuous_aoi_penalty_w),
             float(p.t_ref_s), int(p.horizon), int(p.shared_coverage_reward),
-            {"ds_ignorance": 0, "deng_entropy": 1, "first_visit": 2}[p.exploration_reward_mode],
+            {"ds_ignorance": 0, "deng_entropy": 1, "first_visit": 2}[p.exploration_reward_mode], int(p.num_targets),
         ])
         self._observe()
         return w["obs"], w["mask"], w["reward"], w["terminated"], w["truncated"], w["done"]

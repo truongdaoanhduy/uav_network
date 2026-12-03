@@ -17,7 +17,7 @@ METRICS=(
     'return','length','gcs_delivery_pct','false_confirmed_cells',
     'team_coverage_pct','team_coverage_legal_pct',
     'gcs_delivered_coverage_pct','gcs_delivered_coverage_legal_pct',
-    'battery_pct','full15_success','safety_failed',
+    'battery_pct','full15_success','full25_success','safety_failed',
     'local_targets_found','local_target_discovery_pct',
     'ds_uav_ignorance_legal_mean','ds_gcs_ignorance_legal_mean',
 )

@@ -139,6 +139,9 @@ if HAS_WARP:
         unsafe_mask: wp.array2d(dtype=wp.uint8), reward: wp.array(dtype=wp.float32),
         intervention: wp.array(dtype=wp.float32), pos_xy: wp.array3d(dtype=wp.float32),
         legal: wp.array(dtype=wp.int32), legal_size: int, n_targets: int,
+        buildings: wp.array2d(dtype=wp.float32), n_b: int, b_stride: int, random_geometry: int,
+        target_legal_mask: wp.array2d(dtype=wp.uint8),
+        gcs_x: float, gcs_y: float, gcs_z: float, geom_error: wp.array(dtype=wp.uint8),
         battery_max: float, uav_alt: float, seed: int, u_prev_init: float,
     ):
         e = wp.tid()
@@ -153,6 +156,17 @@ if HAS_WARP:
         intervention[e] = 0.0
         gcs_tp_drops[e] = 0
         for c in range(NUM_CELLS):
+            valid = int(1)
+            cx = (float(c % 20) + 0.5) * 50.0
+            cy = (float(c // 20) + 0.5) * 50.0
+            for k in range(n_b):
+                bx = buildings[e * b_stride + k, 0]
+                by = buildings[e * b_stride + k, 1]
+                br = buildings[e * b_stride + k, 2]
+                if (cx - bx) * (cx - bx) + (cy - by) * (cy - by) <= br * br:
+                    valid = 0
+                    break
+            target_legal_mask[e, c] = wp.uint8(valid)
             truth[e, c] = wp.uint8(0)
             u_prev[e, c] = u_prev_init
             gcs_tp[e, c] = wp.uint8(0)
@@ -170,19 +184,32 @@ if HAS_WARP:
             energy[e, u] = battery_max
             energy_comp[e, u] = 0.0
             unsafe_mask[e, u] = wp.uint8(0)
-        pos[e, N_UAV, 0] = 50.0
-        pos[e, N_UAV, 1] = 50.0
-        pos[e, N_UAV, 2] = 15.0
+        pos[e, N_UAV, 0] = gcs_x
+        pos[e, N_UAV, 1] = gcs_y
+        pos[e, N_UAV, 2] = gcs_z
         rng = wp.rand_init(_mix_seed_v103(seed ^ (e * 2654435761) ^ (ep_id[e] * 11939)))
         count = int(0)
         for _ in range(300):
             if count >= n_targets:
                 break
             cid = legal[wp.randi(rng, 0, legal_size)]
+            if random_geometry != 0:
+                cx = (float(cid % 20) + 0.5) * 50.0
+                cy = (float(cid // 20) + 0.5) * 50.0
+                blocked = int(0)
+                for k in range(n_b):
+                    bx = buildings[e * b_stride + k, 0]
+                    by = buildings[e * b_stride + k, 1]
+                    br = buildings[e * b_stride + k, 2]
+                    if (cx - bx) * (cx - bx) + (cy - by) * (cy - by) <= br * br:
+                        blocked = 1
+                        break
+                if blocked != 0:
+                    continue
             if truth[e, cid] == wp.uint8(0):
                 truth[e, cid] = wp.uint8(1)
                 count += 1
-        if count != n_targets:
+        if count != n_targets or geom_error[e] != wp.uint8(0):
             failed[e] = wp.uint8(1)
 
     @wp.kernel
@@ -202,7 +229,7 @@ if HAS_WARP:
     def _observe_core_v79(
         net: NetworkBuffersV67, dims: SimDimsV67, pos: wp.array3d(dtype=wp.float32),
         vel: wp.array3d(dtype=wp.float32), batt: wp.array2d(dtype=wp.float32),
-        blackout_xy: wp.array2d(dtype=wp.int32), n_bo: int, blackout_r: int,
+        blackout_xy: wp.array2d(dtype=wp.int32), n_bo: int, blackout_r: int, bo_stride: int,
         obs: wp.array3d(dtype=wp.float32), mask: wp.array3d(dtype=wp.uint8),
         battery_max: float, qcap: float, v_max: float,
     ):
@@ -214,7 +241,7 @@ if HAS_WARP:
         dx = (gx - x) / 1000.0
         dy = (gy - y) / 1000.0
         soc = wp.clamp(batt[e, u] / battery_max, 0.0, 1.0)
-        in_bo = _in_blackout_v67(x, y, GRID, 50.0, blackout_xy, n_bo, blackout_r)
+        in_bo = _in_blackout_v67(x, y, GRID, 50.0, blackout_xy, n_bo, blackout_r, e * bo_stride)
         own_radio = 1 if (net.radio_alive[e, u] != wp.uint8(0) and in_bo == 0 and soc > 0.0) else 0
         obs[e, u, 0] = x / 1000.0
         obs[e, u, 1] = y / 1000.0

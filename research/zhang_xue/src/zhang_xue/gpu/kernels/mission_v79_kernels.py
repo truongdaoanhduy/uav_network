@@ -106,7 +106,7 @@ if HAS_WARP:
     @wp.func
     def _safe_xy_v79(
         x: float, y: float, vx: float, vy: float,
-        b: wp.array2d(dtype=wp.float32), n_b: int, a_max: float,
+        b: wp.array2d(dtype=wp.float32), n_b: int, a_max: float, b_off: int,
     ) -> int:
         nx = x + vx
         ny = y + vy
@@ -121,9 +121,9 @@ if HAS_WARP:
         if ny + wp.max(0.0, vy) * v_norm * inv2a > 990.0:
             return 0
         for k in range(n_b):
-            bx = b[k, 0]
-            by = b[k, 1]
-            radius = b[k, 2] + 2.0
+            bx = b[b_off + k, 0]
+            by = b[b_off + k, 1]
+            radius = b[b_off + k, 2] + 2.0
             if _segment_dist2_v79(x, y, nx, ny, bx, by) <= radius * radius:
                 return 0
             dx_b = bx - nx
@@ -166,7 +166,7 @@ if HAS_WARP:
         cand: wp.array3d(dtype=wp.float32), v_safe: wp.array3d(dtype=wp.float32),
         pos_xy: wp.array3d(dtype=wp.float32), battery: wp.array2d(dtype=wp.float32),
         battery_comp: wp.array2d(dtype=wp.float32),
-        b: wp.array2d(dtype=wp.float32), n_b: int, net: NetworkBuffersV67,
+        b: wp.array2d(dtype=wp.float32), n_b: int, b_stride: int, net: NetworkBuffersV67,
         failed: wp.array(dtype=wp.uint8), safety_reason: wp.array(dtype=wp.uint8),
         unsafe_mask: wp.array2d(dtype=wp.uint8),
         intervention: wp.array(dtype=wp.float32), v_max: float, a_max: float,
@@ -189,7 +189,7 @@ if HAS_WARP:
             py = pos[e, u, 1]
             vx = cand[e, u, 0]
             vy = cand[e, u, 1]
-            safe = _safe_xy_v79(px, py, vx, vy, b, n_b, a_max)
+            safe = _safe_xy_v79(px, py, vx, vy, b, n_b, a_max, e * b_stride)
             for peer in range(N_UAV):
                 if peer == u:
                     continue
@@ -213,7 +213,7 @@ if HAS_WARP:
         for u in range(N_UAV):
             if battery[e, u] <= 0.0:
                 continue
-            if _safe_xy_v79(pos[e, u, 0], pos[e, u, 1], v_safe[e, u, 0], v_safe[e, u, 1], b, n_b, a_max) == 0:
+            if _safe_xy_v79(pos[e, u, 0], pos[e, u, 1], v_safe[e, u, 0], v_safe[e, u, 1], b, n_b, a_max, e * b_stride) == 0:
                 failed[e] = wp.uint8(1)
                 geometry_bad = 1
                 unsafe_mask[e, u] = wp.uint8(1)
@@ -275,7 +275,7 @@ if HAS_WARP:
         truth: wp.array2d(dtype=wp.uint8), ep_step: wp.array(dtype=wp.int32),
         ep_id: wp.array(dtype=wp.int32), battery: wp.array2d(dtype=wp.float32),
         unsafe_mask: wp.array2d(dtype=wp.uint8), failed: wp.array(dtype=wp.uint8),
-        b: wp.array2d(dtype=wp.float32), n_b: int, seed: int, pd: float, pf: float, eta: float,
+        b: wp.array2d(dtype=wp.float32), n_b: int, b_stride: int, seed: int, pd: float, pf: float, eta: float,
         static_raw_count: int, cooldown_steps: int,
     ):
         e, u = wp.tid()
@@ -303,10 +303,10 @@ if HAS_WARP:
                     continue
                 blocked = int(0)
                 for k in range(n_b):
-                    bx = b[k, 0]
-                    by = b[k, 1]
-                    br = b[k, 2]
-                    bh = b[k, 3]
+                    bx = b[e * b_stride + k, 0]
+                    by = b[e * b_stride + k, 1]
+                    br = b[e * b_stride + k, 2]
+                    bh = b[e * b_stride + k, 3]
                     if (cell_x - bx) * (cell_x - bx) + (cell_y - by) * (cell_y - by) <= br * br:
                         blocked = 1
                         break
@@ -385,7 +385,7 @@ if HAS_WARP:
         r_tp: float, r_fp: float, fp_hold: float, enable_fp_unlatch: int,
         safety_pen: float, w_aoi: float, w_loc: float, w_block: float,
         lambda_b: float, aoi_penalty: float, ref_age: float, horizon: int,
-        shared_coverage_reward: int, explore_mode: int,
+        shared_coverage_reward: int, explore_mode: int, num_targets: int,
     ):
         e = wp.tid()
         t = int(ep_step[e]) + 1
@@ -467,7 +467,7 @@ if HAS_WARP:
             - aoi_penalty * aoi / (float(NUM_CELLS) * ref_age)
         )
         ep_step[e] = t
-        is_term = wp.uint8(1) if (confirmed >= N_TARGETS or energy_alive == 0 or failed[e] != wp.uint8(0)) else wp.uint8(0)
+        is_term = wp.uint8(1) if (confirmed >= num_targets or energy_alive == 0 or failed[e] != wp.uint8(0)) else wp.uint8(0)
         is_trunc = wp.uint8(1) if (is_term == wp.uint8(0) and t >= horizon) else wp.uint8(0)
         terminated[e] = is_term
         truncated[e] = is_trunc
@@ -480,7 +480,7 @@ if HAS_WARP:
             reason = reason + 1
         if energy_alive == 0:
             reason = reason + 2
-        if confirmed >= N_TARGETS:
+        if confirmed >= num_targets:
             reason = reason + 4
         if is_trunc != wp.uint8(0):
             reason = reason + 8

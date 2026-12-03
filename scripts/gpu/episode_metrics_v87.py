@@ -49,15 +49,27 @@ def coverage_percentages(own_observed, gcs_received, legal_indices) -> Dict[str,
     own=np.asarray(own_observed, dtype=np.bool_)
     gcs=np.asarray(gcs_received, dtype=np.bool_)
     legal=np.asarray(legal_indices, dtype=np.intp)
-    if own.ndim!=2 or own.shape!=gcs.shape or legal.ndim!=1 or legal.size==0:
-        raise ValueError("Coverage masks must be same (envs, cells) shape and legal indices nonempty")
-    if np.any((legal<0)|(legal>=own.shape[1])) or len(np.unique(legal))!=len(legal):
-        raise ValueError("Illegal or duplicate legal cell indexes")
+    if own.ndim != 2 or own.shape != gcs.shape:
+        raise ValueError("Coverage masks must be same (envs, cells) shape")
+    if legal.ndim == 1:
+        if legal.size == 0 or np.any((legal<0)|(legal>=own.shape[1])) or len(np.unique(legal))!=len(legal):
+            raise ValueError("Illegal or duplicate legal cell indexes")
+        team_legal = own[:,legal].mean(1)*100.0
+        gcs_legal = gcs[:,legal].mean(1)*100.0
+    elif legal.shape == own.shape and legal.dtype == np.bool_:
+        # V230: no single global legal-area list exists with randomized buildings.
+        denominator = legal.sum(1)
+        if (denominator <= 0).any():
+            raise ValueError("V230 world has no legal target-placement cells")
+        team_legal = (own & legal).sum(1) / denominator * 100.0
+        gcs_legal = (gcs & legal).sum(1) / denominator * 100.0
+    else:
+        raise ValueError("legal_indices must be 1D ids or per-world boolean grid")
     return {
         "team_coverage_pct": own.mean(1)*100.0,
-        "team_coverage_legal_pct": own[:,legal].mean(1)*100.0,
+        "team_coverage_legal_pct": team_legal,
         "gcs_delivered_coverage_pct": gcs.mean(1)*100.0,
-        "gcs_delivered_coverage_legal_pct": gcs[:,legal].mean(1)*100.0,
+        "gcs_delivered_coverage_legal_pct": gcs_legal,
     }
 
 
@@ -84,7 +96,7 @@ class CompletedEpisodeTracker:
             "gcs_delivered_coverage_pct": [],
             "gcs_delivered_coverage_legal_pct": [],
             "battery_pct": [],
-            "full15_success": [],
+            f"full{self.num_targets}_success": [],
             "safety_failed": [],
         }
         if self.include_local_ds:
@@ -162,7 +174,7 @@ class CompletedEpisodeTracker:
                 if values is not None:
                     self.records[metric].append(float(values[e]))
             self.records["battery_pct"].append(float(bat[e]))
-            self.records["full15_success"].append(1.0 if (tr[e] & 4) != 0 else 0.0)
+            self.records[f"full{self.num_targets}_success"].append(1.0 if (tr[e] & 4) != 0 else 0.0)
             self.records["safety_failed"].append(1.0 if (tr[e] & 1) != 0 else 0.0)
             if local is not None:
                 f,mu_u,mu_g=local
@@ -196,7 +208,10 @@ class CompletedEpisodeTracker:
         own_seen=(gen[:, ids, ids] >= 0).any(1)
         cov = (own_seen.float().mean(-1) * 100.0).cpu().numpy()
         gcs_seen=(wp.to_torch(n["gcs_latest"]) >= 0)
-        legal_idx=wp.to_torch(world.legal).cpu().numpy()
+        if bool(world.params.random_geometry):
+            legal_idx=wp.to_torch(b["target_legal_mask"]).cpu().numpy().astype(np.bool_)
+        else:
+            legal_idx=wp.to_torch(world.legal).cpu().numpy()
         areas=coverage_percentages(own_seen.cpu().numpy(),gcs_seen.cpu().numpy(),legal_idx)
         bat = (wp.to_torch(b["battery"]).float().mean(-1) / self.e_max_j * 100.0).cpu().numpy()
         tr_np = t_reason_t.detach().cpu().numpy()
@@ -259,7 +274,7 @@ def evaluate_policy_heldout(
     else:
         world = WarpParallelMissionV80(params)
     tracker = CompletedEpisodeTracker(int(episodes), e_max_j=float(params.e_max_j),
-                                     num_targets=15,include_local_ds=include_local_ds_metrics)
+                                     num_targets=int(params.num_targets),include_local_ds=include_local_ds_metrics)
     finished = np.zeros(int(episodes), dtype=bool)
 
     from zhang_xue.learners.actor_adapter import encode_actor_input_torch

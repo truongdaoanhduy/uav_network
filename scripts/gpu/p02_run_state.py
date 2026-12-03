@@ -61,8 +61,12 @@ def assert_resume_compatible(saved, current):
 
 def validation_rank(out):
     m=out['metrics']
+    # V230 uses full25_success; frozen V157 retains full15_success.
+    successes=[k for k in m if k.startswith('full') and k.endswith('_success')]
+    if len(successes) != 1:
+        raise ValueError('Expected exactly one fullN_success metric for validation')
     return tuple(float(m[k]['mean']) for k in
-        ('full15_success','gcs_delivery_pct','team_coverage_pct','return'))
+        (successes[0],'gcs_delivery_pct','team_coverage_pct','return'))
 
 def uniform_warmup_action(obs):
     import torch

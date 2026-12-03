@@ -138,7 +138,7 @@ if HAS_WARP:
     @wp.func
     def _geom_physical_flags_v80(
         x: float, y: float, vx: float, vy: float,
-        b: wp.array2d(dtype=wp.float32), n_b: int, dt_s: float,
+        b: wp.array2d(dtype=wp.float32), n_b: int, dt_s: float, b_off: int,
     ) -> int:
         """Exact swept physical geometry detector (1=boundary, 2=building)."""
         nx = x + vx * dt_s
@@ -148,8 +148,8 @@ if HAS_WARP:
                 or nx < 10.0 or nx > 990.0 or ny < 10.0 or ny > 990.0):
             flags = flags | 1
         for k in range(n_b):
-            radius = b[k, 2] + 2.0 - 1.0e-6
-            if _segment_dist2_v79(x, y, nx, ny, b[k, 0], b[k, 1]) < radius * radius:
+            radius = b[b_off + k, 2] + 2.0 - 1.0e-6
+            if _segment_dist2_v79(x, y, nx, ny, b[b_off + k, 0], b[b_off + k, 1]) < radius * radius:
                 flags = flags | 2
                 break
         return flags
@@ -243,12 +243,12 @@ if HAS_WARP:
     def _cand_feasible_v80(
         e: int, u: int, vx: float, vy: float, check_peers: int,
         pos: wp.array3d(dtype=wp.float32), v_safe: wp.array3d(dtype=wp.float32),
-        battery: wp.array2d(dtype=wp.float32), b: wp.array2d(dtype=wp.float32), n_b: int,
+        battery: wp.array2d(dtype=wp.float32), b: wp.array2d(dtype=wp.float32), n_b: int, b_stride: int,
         safe_d: float, a_max: float,
     ) -> int:
         px = pos[e, u, 0]
         py = pos[e, u, 1]
-        if _safe_xy_v79(px, py, vx, vy, b, n_b, a_max) == 0:
+        if _safe_xy_v79(px, py, vx, vy, b, n_b, a_max, e * b_stride) == 0:
             return 0
         if check_peers != 0:
             for j in range(N_UAV):
@@ -271,7 +271,7 @@ if HAS_WARP:
         e: int, u: int, check_peers: int,
         pos: wp.array3d(dtype=wp.float32), vel: wp.array3d(dtype=wp.float32),
         cand: wp.array3d(dtype=wp.float32), v_safe: wp.array3d(dtype=wp.float32),
-        battery: wp.array2d(dtype=wp.float32), b: wp.array2d(dtype=wp.float32), n_b: int,
+        battery: wp.array2d(dtype=wp.float32), b: wp.array2d(dtype=wp.float32), n_b: int, b_stride: int,
         dt_s: float, v_max: float, a_max: float, safe_d: float,
     ) -> wp.vec2:
         """Zero-allocation 66-candidate acceleration-disk projection (CPU shield parity)."""
@@ -294,7 +294,7 @@ if HAS_WARP:
         # Candidate 0: current v_safe[e, u]
         c0x = v_safe[e, u, 0]
         c0y = v_safe[e, u, 1]
-        if check_peers != 0 and _safe_xy_v79(px, py, c0x, c0y, b, n_b, a_max) != 0:
+        if check_peers != 0 and _safe_xy_v79(px, py, c0x, c0y, b, n_b, a_max, e * b_stride) != 0:
             gbx = c0x - v_brk[0]
             gby = c0y - v_brk[1]
             gfb_cost = gbx * gbx + gby * gby
@@ -304,14 +304,14 @@ if HAS_WARP:
                 pfb_cost = gfb_cost
                 pfb_vx = c0x
                 pfb_vy = c0y
-        if _cand_feasible_v80(e, u, c0x, c0y, check_peers, pos, v_safe, battery, b, n_b, safe_d, a_max) != 0:
+        if _cand_feasible_v80(e, u, c0x, c0y, check_peers, pos, v_safe, battery, b, n_b, b_stride, safe_d, a_max) != 0:
             dx = c0x - vnx
             dy = c0y - vny
             best_cost = dx * dx + dy * dy
             best_vx = c0x
             best_vy = c0y
         # Candidate 1: maximum kinematic braking
-        if check_peers != 0 and _safe_xy_v79(px, py, v_brk[0], v_brk[1], b, n_b, a_max) != 0:
+        if check_peers != 0 and _safe_xy_v79(px, py, v_brk[0], v_brk[1], b, n_b, a_max, e * b_stride) != 0:
             if _shield_cost_improves_v121(0.0, gfb_cost):
                 gfb_cost = 0.0
                 gfb_vx = v_brk[0]
@@ -321,7 +321,7 @@ if HAS_WARP:
                 pfb_cost = 0.0
                 pfb_vx = v_brk[0]
                 pfb_vy = v_brk[1]
-        if _cand_feasible_v80(e, u, v_brk[0], v_brk[1], check_peers, pos, v_safe, battery, b, n_b, safe_d, a_max) != 0:
+        if _cand_feasible_v80(e, u, v_brk[0], v_brk[1], check_peers, pos, v_safe, battery, b, n_b, b_stride, safe_d, a_max) != 0:
             dx = v_brk[0] - vnx
             dy = v_brk[1] - vny
             cost = dx * dx + dy * dy
@@ -336,7 +336,7 @@ if HAS_WARP:
             for ai in range(16):
                 ang = float(ai) * (6.283185307179586 / 16.0)
                 vc = _clamp_vel_v80(vpx, vpy, vpx + r * wp.cos(ang), vpy + r * wp.sin(ang), dt_s, v_max, a_max)
-                if check_peers != 0 and _safe_xy_v79(px, py, vc[0], vc[1], b, n_b, a_max) != 0:
+                if check_peers != 0 and _safe_xy_v79(px, py, vc[0], vc[1], b, n_b, a_max, e * b_stride) != 0:
                     gbx = vc[0] - v_brk[0]
                     gby = vc[1] - v_brk[1]
                     gc = gbx * gbx + gby * gby
@@ -348,7 +348,7 @@ if HAS_WARP:
                         pfb_cost = gc
                         pfb_vx = vc[0]
                         pfb_vy = vc[1]
-                if _cand_feasible_v80(e, u, vc[0], vc[1], check_peers, pos, v_safe, battery, b, n_b, safe_d, a_max) != 0:
+                if _cand_feasible_v80(e, u, vc[0], vc[1], check_peers, pos, v_safe, battery, b, n_b, b_stride, safe_d, a_max) != 0:
                     dx = vc[0] - vnx
                     dy = vc[1] - vny
                     cost = dx * dx + dy * dy
@@ -369,7 +369,7 @@ if HAS_WARP:
         cand: wp.array3d(dtype=wp.float32), v_safe: wp.array3d(dtype=wp.float32),
         pos_xy: wp.array3d(dtype=wp.float32), battery: wp.array2d(dtype=wp.float32),
         battery_comp: wp.array2d(dtype=wp.float32),
-        b: wp.array2d(dtype=wp.float32), n_b: int, net: NetworkBuffersV67,
+        b: wp.array2d(dtype=wp.float32), n_b: int, b_stride: int, net: NetworkBuffersV67,
         failed: wp.array(dtype=wp.uint8), safety_reason: wp.array(dtype=wp.uint8),
         unsafe_mask: wp.array2d(dtype=wp.uint8), intervention: wp.array(dtype=wp.float32),
         dt_s: float, v_max: float, a_max: float, safe_d: float, pa_dc_w: float,
@@ -392,8 +392,8 @@ if HAS_WARP:
                 v_safe[e, u, 1] = cand[e, u, 1]
         # Pass 1: independent geometry safety projection
         for u in range(N_UAV):
-            if battery[e, u] > 0.0 and _safe_xy_v79(pos[e, u, 0], pos[e, u, 1], v_safe[e, u, 0], v_safe[e, u, 1], b, n_b, a_max) == 0:
-                vp = _project_uav_v80(e, u, 0, pos, vel, cand, v_safe, battery, b, n_b, dt_s, v_max, a_max, safe_d)
+            if battery[e, u] > 0.0 and _safe_xy_v79(pos[e, u, 0], pos[e, u, 1], v_safe[e, u, 0], v_safe[e, u, 1], b, n_b, a_max, e * b_stride) == 0:
+                vp = _project_uav_v80(e, u, 0, pos, vel, cand, v_safe, battery, b, n_b, b_stride, dt_s, v_max, a_max, safe_d)
                 v_safe[e, u, 0] = vp[0]
                 v_safe[e, u, 1] = vp[1]
         # Pass 2: up to 3 coordinate-descent sweeps using v_safe only (eliminates peer cascade)
@@ -405,13 +405,13 @@ if HAS_WARP:
                                       pos[e, j, 0], pos[e, j, 1], v_safe[e, j, 0], v_safe[e, j, 1], safe_d, a_max) == 0:
                         any_conflict = 1
                         if battery[e, i] > 0.0:
-                            vi = _project_uav_v80(e, i, 1, pos, vel, cand, v_safe, battery, b, n_b, dt_s, v_max, a_max, safe_d)
+                            vi = _project_uav_v80(e, i, 1, pos, vel, cand, v_safe, battery, b, n_b, b_stride, dt_s, v_max, a_max, safe_d)
                             v_safe[e, i, 0] = vi[0]
                             v_safe[e, i, 1] = vi[1]
                         if (battery[e, j] > 0.0 and _pair_safe_v79(
                                 pos[e, i, 0], pos[e, i, 1], v_safe[e, i, 0], v_safe[e, i, 1],
                                 pos[e, j, 0], pos[e, j, 1], v_safe[e, j, 0], v_safe[e, j, 1], safe_d, a_max) == 0):
-                            vj = _project_uav_v80(e, j, 1, pos, vel, cand, v_safe, battery, b, n_b, dt_s, v_max, a_max, safe_d)
+                            vj = _project_uav_v80(e, j, 1, pos, vel, cand, v_safe, battery, b, n_b, b_stride, dt_s, v_max, a_max, safe_d)
                             v_safe[e, j, 0] = vj[0]
                             v_safe[e, j, 1] = vj[1]
             if any_conflict == 0:
@@ -430,14 +430,14 @@ if HAS_WARP:
         n_brk = int(wp.ceil(v_max / wp.max(1.0e-6, a_max * dt_s)))
         if n_brk < 3:
             n_brk = 3
-        if _rollout_safe_v96(e, v_p2, n_brk, pos, battery, b, n_b, dt_s, v_max, a_max, safe_d) == 0:
-            v_rec = _pass3_pocs_v96(e, v_p2, pos, vel, battery, b, n_b, dt_s, v_max, a_max, safe_d)
+        if _rollout_safe_v96(e, v_p2, n_brk, pos, battery, b, n_b, b_stride, dt_s, v_max, a_max, safe_d) == 0:
+            v_rec = _pass3_pocs_v96(e, v_p2, pos, vel, battery, b, n_b, b_stride, dt_s, v_max, a_max, safe_d)
             v_out = v_p2
-            if _rollout_safe_v96(e, v_rec, n_brk, pos, battery, b, n_b, dt_s, v_max, a_max, safe_d) != 0:
+            if _rollout_safe_v96(e, v_rec, n_brk, pos, battery, b, n_b, b_stride, dt_s, v_max, a_max, safe_d) != 0:
                 v_out = v_rec
-            elif _rollout_safe_v96(e, v_brk_m, n_brk, pos, battery, b, n_b, dt_s, v_max, a_max, safe_d) != 0:
-                v_c1 = _bisect_to_brk_v96(e, v_brk_m, v_rec, n_brk, pos, battery, b, n_b, dt_s, v_max, a_max, safe_d)
-                v_c2 = _bisect_to_brk_v96(e, v_brk_m, v_p2, n_brk, pos, battery, b, n_b, dt_s, v_max, a_max, safe_d)
+            elif _rollout_safe_v96(e, v_brk_m, n_brk, pos, battery, b, n_b, b_stride, dt_s, v_max, a_max, safe_d) != 0:
+                v_c1 = _bisect_to_brk_v96(e, v_brk_m, v_rec, n_brk, pos, battery, b, n_b, b_stride, dt_s, v_max, a_max, safe_d)
+                v_c2 = _bisect_to_brk_v96(e, v_brk_m, v_p2, n_brk, pos, battery, b, n_b, b_stride, dt_s, v_max, a_max, safe_d)
                 c1 = float(0.0)
                 c2 = float(0.0)
                 for u in range(N_UAV):
@@ -449,8 +449,8 @@ if HAS_WARP:
                         c1 = c1 + d1x * d1x + d1y * d1y
                         c2 = c2 + d2x * d2x + d2y * d2y
                 v_out = v_c1 if c1 <= c2 else v_c2
-            elif (_rollout_safe_v96(e, v_rec, 1, pos, battery, b, n_b, dt_s, v_max, a_max, safe_d) != 0
-                  and _rollout_safe_v96(e, v_p2, 1, pos, battery, b, n_b, dt_s, v_max, a_max, safe_d) == 0):
+            elif (_rollout_safe_v96(e, v_rec, 1, pos, battery, b, n_b, b_stride, dt_s, v_max, a_max, safe_d) != 0
+                  and _rollout_safe_v96(e, v_p2, 1, pos, battery, b, n_b, b_stride, dt_s, v_max, a_max, safe_d) == 0):
                 v_out = v_rec
             for u in range(N_UAV):
                 if battery[e, u] > 0.0:
@@ -462,12 +462,12 @@ if HAS_WARP:
         for u in range(N_UAV):
             if battery[e, u] <= 0.0:
                 continue
-            gf = _geom_physical_flags_v80(pos[e, u, 0], pos[e, u, 1], v_safe[e, u, 0], v_safe[e, u, 1], b, n_b, dt_s)
+            gf = _geom_physical_flags_v80(pos[e, u, 0], pos[e, u, 1], v_safe[e, u, 0], v_safe[e, u, 1], b, n_b, dt_s, e * b_stride)
             if gf != 0:
                 s_flags = s_flags | gf
                 phys_fail = 1
                 unsafe_mask[e, u] = wp.uint8(1)
-            elif _safe_xy_v79(pos[e, u, 0], pos[e, u, 1], v_safe[e, u, 0], v_safe[e, u, 1], b, n_b, a_max) == 0:
+            elif _safe_xy_v79(pos[e, u, 0], pos[e, u, 1], v_safe[e, u, 0], v_safe[e, u, 1], b, n_b, a_max, e * b_stride) == 0:
                 s_flags = s_flags | 8
                 if strict_braking_terminate != 0:
                     phys_fail = 1

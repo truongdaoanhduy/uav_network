@@ -69,7 +69,7 @@ if HAS_WARP:
     def _rollout_safe_v96(
         e: int, v_try: mat62f, n_steps: int,
         pos: wp.array3d(dtype=wp.float32), battery: wp.array2d(dtype=wp.float32),
-        b: wp.array2d(dtype=wp.float32), n_b: int,
+        b: wp.array2d(dtype=wp.float32), n_b: int, b_stride: int,
         dt_s: float, v_max: float, a_max: float, safe_d: float,
     ) -> int:
         """Swept-safe multi-step simultaneous-braking certificate + step-0 bit32 check."""
@@ -106,8 +106,8 @@ if HAS_WARP:
                 if x1 < 10.001 or x1 > 989.999 or y1 < 10.001 or y1 > 989.999:
                     return 0
                 for k in range(n_b):
-                    rad = b[k, 2] + 2.001
-                    if _segment_dist2_v79(x0, y0, x1, y1, b[k, 0], b[k, 1]) < rad * rad:
+                    rad = b[e * b_stride + k, 2] + 2.001
+                    if _segment_dist2_v79(x0, y0, x1, y1, b[e * b_stride + k, 0], b[e * b_stride + k, 1]) < rad * rad:
                         return 0
             for i in range(N_UAV):
                 for j in range(i + 1, N_UAV):
@@ -131,7 +131,7 @@ if HAS_WARP:
     def _pass3_pocs_v96(
         e: int, v_init: mat62f,
         pos: wp.array3d(dtype=wp.float32), vel: wp.array3d(dtype=wp.float32),
-        battery: wp.array2d(dtype=wp.float32), b: wp.array2d(dtype=wp.float32), n_b: int,
+        battery: wp.array2d(dtype=wp.float32), b: wp.array2d(dtype=wp.float32), n_b: int, b_stride: int,
         dt_s: float, v_max: float, a_max: float, safe_d: float,
     ) -> mat62f:
         """24-iteration coupled half-plane POCS on separate register matrix v_rec."""
@@ -169,13 +169,13 @@ if HAS_WARP:
                 vx = wp.clamp(v_rec[u, 0], -_vc_max_disc_v96(px - 10.01, a_max, dt_s), _vc_max_disc_v96(989.99 - px, a_max, dt_s))
                 vy = wp.clamp(v_rec[u, 1], -_vc_max_disc_v96(py - 10.01, a_max, dt_s), _vc_max_disc_v96(989.99 - py, a_max, dt_s))
                 for k in range(n_b):
-                    rbx = px - b[k, 0]
-                    rby = py - b[k, 1]
+                    rbx = px - b[e * b_stride + k, 0]
+                    rby = py - b[e * b_stride + k, 1]
                     db = wp.sqrt(rbx * rbx + rby * rby)
                     if db > 1.0e-6:
                         nbx = rbx / db
                         nby = rby / db
-                        vbl = _vc_max_disc_v96(db - (b[k, 2] + 2.01), a_max, dt_s)
+                        vbl = _vc_max_disc_v96(db - (b[e * b_stride + k, 2] + 2.01), a_max, dt_s)
                         vbv = -vbl - (nbx * vx + nby * vy)
                         if vbv > 0.0:
                             vx = vx + vbv * nbx
@@ -189,7 +189,7 @@ if HAS_WARP:
     def _bisect_to_brk_v96(
         e: int, v_brk: mat62f, v_target: mat62f, n_steps: int,
         pos: wp.array3d(dtype=wp.float32), battery: wp.array2d(dtype=wp.float32),
-        b: wp.array2d(dtype=wp.float32), n_b: int,
+        b: wp.array2d(dtype=wp.float32), n_b: int, b_stride: int,
         dt_s: float, v_max: float, a_max: float, safe_d: float,
     ) -> mat62f:
         """8-step joint convex bisection from certified-safe v_brk toward v_target."""
@@ -198,7 +198,7 @@ if HAS_WARP:
         for _ in range(8):
             mid = 0.5 * (lo + hi)
             v_mid = v_brk + mid * (v_target - v_brk)
-            if _rollout_safe_v96(e, v_mid, n_steps, pos, battery, b, n_b, dt_s, v_max, a_max, safe_d) != 0:
+            if _rollout_safe_v96(e, v_mid, n_steps, pos, battery, b, n_b, b_stride, dt_s, v_max, a_max, safe_d) != 0:
                 lo = mid
             else:
                 hi = mid

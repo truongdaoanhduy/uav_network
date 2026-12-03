@@ -100,12 +100,12 @@ if HAS_WARP:
     @wp.func
     def _in_blackout_v67(
         x: float, y: float, grid_w: int, cell_size_m: float,
-        blackout_xy: wp.array2d(dtype=wp.int32), n_bo: int, blackout_r: int,
+        blackout_xy: wp.array2d(dtype=wp.int32), n_bo: int, blackout_r: int, bo_off: int,
     ) -> int:
         cx = wp.clamp(int(wp.floor(x / cell_size_m)), 0, grid_w - 1)
         cy = wp.clamp(int(wp.floor(y / cell_size_m)), 0, grid_w - 1)
         for m in range(n_bo):
-            if wp.abs(cx - blackout_xy[m, 0]) + wp.abs(cy - blackout_xy[m, 1]) <= blackout_r:
+            if wp.abs(cx - blackout_xy[bo_off + m, 0]) + wp.abs(cy - blackout_xy[bo_off + m, 1]) <= blackout_r:
                 return 1
         return 0
 
@@ -123,7 +123,7 @@ if HAS_WARP:
         grid_w: int,
         cell_size_m: float,
         obstacle_model_id: int,
-        per_building_loss_db: float,
+        per_building_loss_db: float, b_stride: int, bo_stride: int,
     ):
         # Thread (e, i) owns row gain[e, i, :] exclusively to avoid cross-row write races.
         e, i = wp.tid()
@@ -134,13 +134,13 @@ if HAS_WARP:
                 gain[e, i, j] = 0.0
             return
         xi, yi, zi = pos[e, i, 0], pos[e, i, 1], pos[e, i, 2]
-        bo_i = _in_blackout_v67(xi, yi, grid_w, cell_size_m, blackout_xy, n_bo, blackout_r)
+        bo_i = _in_blackout_v67(xi, yi, grid_w, cell_size_m, blackout_xy, n_bo, blackout_r, e * bo_stride)
         for j in range(n_radio):
             if j == i or alive[e, j] == wp.uint8(0) or bo_i == 1:
                 gain[e, i, j] = 0.0
                 continue
             xj, yj, zj = pos[e, j, 0], pos[e, j, 1], pos[e, j, 2]
-            if _in_blackout_v67(xj, yj, grid_w, cell_size_m, blackout_xy, n_bo, blackout_r) == 1:
+            if _in_blackout_v67(xj, yj, grid_w, cell_size_m, blackout_xy, n_bo, blackout_r, e * bo_stride) == 1:
                 gain[e, i, j] = 0.0
                 continue
             dx, dy, dz = xj - xi, yj - yi, zj - zi
@@ -148,7 +148,7 @@ if HAS_WARP:
             n_blocks = int(0)
             a = dx * dx + dy * dy
             for b in range(n_bld):
-                bx, by, br, bh = buildings[b, 0], buildings[b, 1], buildings[b, 2], buildings[b, 3]
+                bx, by, br, bh = buildings[e * b_stride + b, 0], buildings[e * b_stride + b, 1], buildings[e * b_stride + b, 2], buildings[e * b_stride + b, 3]
                 fx, fy = xi - bx, yi - by
                 if a < 1.0e-9:
                     if fx * fx + fy * fy <= br * br and wp.min(zi, zj) <= bh and wp.max(zi, zj) >= 0.0:

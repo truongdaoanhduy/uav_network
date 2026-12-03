@@ -15,6 +15,13 @@ class EnvConfigV54:
     dt_s: float = 1.0
     safety_horizon_s: int = 1500
     num_targets: int = 15
+    # V230 opt-in randomized urban scenario (V157 defaults are unchanged).
+    randomize_geometry: bool = False
+    num_buildings: int = 5
+    num_blackouts: int = 2
+    gcs_x_m: float = 50.0
+    gcs_y_m: float = 50.0
+    gcs_z_m: float = 15.0
     pd: float = 0.85
     pf: float = 0.03
     ds_mf: float = 0.80
@@ -99,6 +106,18 @@ class EnvConfigV54:
     compact3_decentralized_peer_select: bool = True  # False explicitly selects legacy oracle nearest-peer experiment
 
     def __post_init__(self):
+        if type(self.randomize_geometry) is not bool:
+            raise ValueError("randomize_geometry must be bool")
+        if type(self.num_buildings) is not int or not 1 <= self.num_buildings <= 20:
+            raise ValueError("num_buildings must be integer [1,20]")
+        if type(self.num_blackouts) is not int or not 0 <= self.num_blackouts <= 10:
+            raise ValueError("num_blackouts must be integer [0,10]")
+        for name in ("gcs_x_m", "gcs_y_m", "gcs_z_m"):
+            value = getattr(self, name)
+            if type(value) not in (float, int) or not math.isfinite(value):
+                raise ValueError(name + " must be finite")
+        if not (0 <= self.gcs_x_m <= self.map_size_m and 0 <= self.gcs_y_m <= self.map_size_m and self.gcs_z_m >= 0):
+            raise ValueError("GCS outside map or below ground")
         # Scientific knobs must fail closed; otherwise a typo silently picks
         # the obsolete motion/reward branch and corrupts comparison runs.
         modes={

@@ -83,6 +83,7 @@ if HAS_WARP:
         net:NetworkBuffersV67,truth:wp.array2d(dtype=wp.uint8),
         done:wp.array(dtype=wp.uint8),ep_step:wp.array(dtype=wp.int32),
         legal:wp.array(dtype=wp.int32),num_legal:int,
+        legal_mask:wp.array2d(dtype=wp.uint8),random_geometry:int,
         out:wp.array2d(dtype=wp.float32),
         logmf:float,logme:float,eta:float,static_raw_count:int,
         confirm:float,ceiling:float,
@@ -94,8 +95,12 @@ if HAS_WARP:
         found=int(0)
         uav_ignorance=float(0.)
         gcs_ignorance=float(0.)
+        n_actual_legal=int(0)
         for j in range(num_legal):
             cid=int(legal[j])
+            if random_geometry != 0 and legal_mask[e,cid] == wp.uint8(0):
+                continue
+            n_actual_legal += 1
             confirmed_any=int(0)
             for u in range(6):
                 m=_fuse_uq88_v79(net,e,u,cid,t,logmf,logme,eta,static_raw_count)
@@ -107,8 +112,8 @@ if HAS_WARP:
             m_gcs=_fuse_uq88_v79(net,e,6,cid,t,logmf,logme,eta,static_raw_count)
             gcs_ignorance+=m_gcs[2]
         out[e,0]=float(found)
-        out[e,1]=uav_ignorance/(float(num_legal)*6.)
-        out[e,2]=gcs_ignorance/float(num_legal)
+        out[e,1]=uav_ignorance/(float(wp.max(1,n_actual_legal))*6.)
+        out[e,2]=gcs_ignorance/float(wp.max(1,n_actual_legal))
 
 
 def observe_done_world(world)->np.ndarray:
@@ -126,6 +131,7 @@ def observe_done_world(world)->np.ndarray:
     args=[
         world.network.state,world.buffers["truth"],world.buffers["done"],
         world.buffers["episode_step"],world.legal,n_legal,
+        world.buffers["target_legal_mask"],int(p.random_geometry),
         world._v178_monitor_out,float(world.logmf),float(world.logme),
         float(p.ds_aoi_eta),int(p.static_raw_count),
         float(p.confirm_th),float(p.ds_uncertainty_ceiling),
@@ -140,7 +146,7 @@ def observe_done_world(world)->np.ndarray:
     done=wp.to_torch(world.buffers["done"]).cpu().numpy().astype(bool)
     active=result[done]
     if (active.ndim!=2 or active.shape[1]!=3 or not np.isfinite(active).all()
-        or (active[:,0]<0).any() or (active[:,0]>15).any()
+        or (active[:,0]<0).any() or (active[:,0]>p.num_targets).any()
         or not np.allclose(active[:,0],np.rint(active[:,0]),atol=1e-5)
         or (active[:,1:] < -1e-5).any() or (active[:,1:]>1+1e-5).any()):
         raise ValueError("Invalid GPU local target/DS observer output")

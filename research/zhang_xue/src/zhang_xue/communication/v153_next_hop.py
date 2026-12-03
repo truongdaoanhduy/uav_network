@@ -62,7 +62,7 @@ def make_decision(net, node: int, packet: Packet) -> HopDecision:
                 (net.routes[node][nb][3] - net.sim_time_us) / ROUTE_TTL_US, 0.0, 1.0))
         peer_xy = None
         if nb == net.gcs_id:
-            peer_xy = GCS_POS_M[:2]  # fixed known GCS position, never hidden state
+            peer_xy = tuple(float(v) for v in net.positions[net.gcs_id, :2])  # configured fixed GCS, not peer oracle state
         elif nb != node and nb < net.actor_n and net.hello_rx_at_us[node, nb] >= 0:
             peer_xy = net.hello_rx_pose[node, nb, :2]  # locally received HELLO
         if peer_xy is not None:
