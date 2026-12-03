@@ -1,0 +1,27 @@
+STEP0_EQUAL_STATE {'num_common_state_keys': 102, 'initial_common_states_exact_match': True}
+Warp 1.18.0 initialized:
+   CUDA Toolkit 12.9, Driver 13.0
+   Devices:
+     "cpu"      : "x86_64"
+     "cuda:0"   : "NVIDIA GeForce RTX 3060 Ti" (8 GiB, sm_86, mempool enabled)
+   Kernel cache:
+     /root/.cache/warp/1.18.0
+Module zhang_xue.gpu.kernels.reset_v67 c4ed11b load on device 'cuda:0' took 1.10 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_reset_obs 4fa0fca load on device 'cuda:0' took 3.90 ms  (cached)
+Module zhang_xue.gpu.kernels.phy_v67 beada3c load on device 'cuda:0' took 0.57 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v89_hello_peer f0be956 load on device 'cuda:0' took 0.91 ms  (cached)
+Module zhang_xue.gpu.kernels.inject_v67 bbfb8de load on device 'cuda:0' took 1.10 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v93_validation 333ff79 load on device 'cuda:0' took 0.57 ms  (cached)
+Module zhang_xue.gpu.kernels.events_v67 ef00ac5 load on device 'cuda:0' took 1.76 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v80_shield 272bc6d load on device 'cuda:0' took 2.79 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_kernels 1468c28 load on device 'cuda:0' took 1.78 ms  (cached)
+Module scripts.gpu.v178_ds_monitor 6d5bfdc load on device 'cuda:0' took 0.91 ms  (cached)
+VAL100 ln 0 RETURN -141.44549176178873 DELIVERY 31.533333333333335 COVERAGE 32.502499656677244 SAT64 0.0
+VAL100 ln 1000 RETURN -180.82666172291997 DELIVERY 29.466666666666665 COVERAGE 33.8624995803833 SAT64 91.66666865348816
+VAL100 rms 0 RETURN -176.44710678063333 DELIVERY 30.333333333333336 COVERAGE 32.96249950408936 SAT64 0.0
+VAL100 rms 1000 RETURN -153.56579544447402 DELIVERY 33.13333333333333 COVERAGE 39.512497367858884 SAT64 83.33333730697632
+VAL100 bn 0 RETURN 24.38100781928748 DELIVERY 20.333333333333332 COVERAGE 20.78249967575073 SAT64 0.0
+VAL100 bn 1000 RETURN -126.0850687122345 DELIVERY 37.46666666666667 COVERAGE 43.01499629974365 SAT64 100.0
+BEST_TRAINED {'name': 'bn', 'step': 1000, 'sha256': 'ea600051a5f2d04dbe9d71cbcc870e8f74fcca629b6a2f5b68c5e7c6ff290930', 'return': -126.0850687122345, 'delivery_pct': 37.46666666666667, 'coverage_pct': 43.01499629974365, 'discovery_pct': 37.46666666666667, 'success15': 0.0, 'safety_failed': 0.0, 'sat99_pct_initial64': 100.0, 'mean_abs_pre_tanh_initial64': 9.290969848632812, 'tanh_derivative_initial64': 7.060721691232175e-05, 'elapsed_sec': 30.802980804117396}
+BEST_ALL {'name': 'bn', 'step': 1000, 'sha256': 'ea600051a5f2d04dbe9d71cbcc870e8f74fcca629b6a2f5b68c5e7c6ff290930', 'return': -126.0850687122345, 'delivery_pct': 37.46666666666667, 'coverage_pct': 43.01499629974365, 'discovery_pct': 37.46666666666667, 'success15': 0.0, 'safety_failed': 0.0, 'sat99_pct_initial64': 100.0, 'mean_abs_pre_tanh_initial64': 9.290969848632812, 'tanh_derivative_initial64': 7.060721691232175e-05, 'elapsed_sec': 30.802980804117396}
+PAIRED_VAL100_DONE

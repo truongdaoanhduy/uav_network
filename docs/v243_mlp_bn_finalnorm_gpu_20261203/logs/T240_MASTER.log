@@ -1,0 +1,6 @@
+START ln STEPS 240 CUDA
+END ln OK True SECONDS 32.31 U448 {'mean_abs_z': 2.21746289730072, 'saturation_099': 0.265625, 'tanh_jac_mean': 0.26137922269602615, 'dq1_da_abs_mean': 0.05832653772085905, 'dQ1_dz_abs_mean': 0.011800872608243177, 'q1_outward_frac': 0.61328125}
+START rms STEPS 240 CUDA
+END rms OK True SECONDS 33.36 U448 {'mean_abs_z': 3.614329179128011, 'saturation_099': 0.76171875, 'tanh_jac_mean': 0.03871184238232672, 'dq1_da_abs_mean': 0.05154941541453203, 'dQ1_dz_abs_mean': 0.001983212215539728, 'q1_outward_frac': 0.9986979166666666}
+START bn STEPS 240 CUDA
+END bn OK True SECONDS 32.22 U448 {'mean_abs_z': 2.9852048556009927, 'saturation_099': 0.6510416666666666, 'tanh_jac_mean': 0.057451313051084675, 'dq1_da_abs_mean': 0.07501072995364666, 'dQ1_dz_abs_mean': 0.0054605007947733, 'q1_outward_frac': 0.8828125}
