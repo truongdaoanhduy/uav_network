@@ -31,7 +31,7 @@ def compute_channel_gain_v67_np(
         raise ValueError(f"Invalid obstacle_model: {obstacle_model}")
     if not math.isfinite(per_building_loss_db) or per_building_loss_db < 0:
         raise ValueError("per_building_loss_db must be finite and non-negative")
-    if blackout_shape not in ("manhattan", "circle"):
+    if blackout_shape not in ("manhattan", "circle", "circle_m"):
         raise ValueError("unknown blackout_shape")
     p = np.asarray(pos, dtype=np.float32)
     e_n, r_n, _ = p.shape
@@ -44,10 +44,11 @@ def compute_channel_gain_v67_np(
         cy = max(0, min(grid_w - 1, int(math.floor(y / cell_size_m))))
         for m in range(len(bo_arr)):
             radius = int(bo_arr[m, 2]) if bo_arr.shape[1] == 3 else int(blackout_r)
-            if blackout_shape == "circle":
+            if blackout_shape in ("circle", "circle_m"):
                 dx_m = x - (int(bo_arr[m, 0]) + 0.5) * cell_size_m
                 dy_m = y - (int(bo_arr[m, 1]) + 0.5) * cell_size_m
-                if dx_m * dx_m + dy_m * dy_m <= (radius * cell_size_m)**2:
+                r_m = radius if blackout_shape == "circle_m" else radius * cell_size_m
+                if dx_m * dx_m + dy_m * dy_m <= r_m**2:
                     return True
             elif abs(cx - int(bo_arr[m, 0])) + abs(cy - int(bo_arr[m, 1])) <= radius:
                 return True
@@ -122,12 +123,12 @@ if HAS_WARP:
             radius = blackout_r
             if bo_stride > 0:
                 radius = blackout_xy[bo_off + m, 2]
-            if blackout_shape_id == 1:
+            if blackout_shape_id == 1 or blackout_shape_id == 2:
                 cx_m = (float(blackout_xy[bo_off + m, 0]) + 0.5) * cell_size_m
                 cy_m = (float(blackout_xy[bo_off + m, 1]) + 0.5) * cell_size_m
                 dx_m = x - cx_m
                 dy_m = y - cy_m
-                r_m = float(radius) * cell_size_m
+                r_m = float(radius) if blackout_shape_id == 2 else float(radius) * cell_size_m
                 if dx_m * dx_m + dy_m * dy_m <= r_m * r_m:
                     return 1
             elif wp.abs(cx - blackout_xy[bo_off + m, 0]) + wp.abs(cy - blackout_xy[bo_off + m, 1]) <= radius:

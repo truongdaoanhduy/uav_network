@@ -60,15 +60,18 @@ def sample_launch_sector(
     return positions
 
 
-def generate_scene(rng: np.random.Generator, num_buildings: int = 10, num_blackouts: int = 5, *, randomize_sizes: bool = False, blackout_shape: str = "manhattan", spawn_xy: np.ndarray | None = None, obstacle_shape: str = "circle"):
+def generate_scene(rng: np.random.Generator, num_buildings: int = 10, num_blackouts: int = 5, *, randomize_sizes: bool = False, blackout_shape: str = "manhattan", spawn_xy: np.ndarray | None = None, obstacle_shape: str = "circle", blackout_radius_min_m: int = 60, blackout_radius_max_m: int = 110):
     if obstacle_shape not in ("circle", "rectangle"):
         raise ValueError("invalid obstacle_shape")
     if obstacle_shape == "rectangle" and not randomize_sizes:
         raise ValueError("rectangular buildings require randomize_sizes")
-    if blackout_shape not in ("manhattan", "circle"):
+    if blackout_shape not in ("manhattan", "circle", "circle_m"):
         raise ValueError("invalid blackout_shape")
-    if blackout_shape == "circle" and not randomize_sizes:
+    if blackout_shape in ("circle", "circle_m") and not randomize_sizes:
         raise ValueError("circle mode requires randomize_sizes")
+    if blackout_shape == "circle_m" and not (type(blackout_radius_min_m) is int and type(blackout_radius_max_m) is int
+                                           and 1 <= blackout_radius_min_m <= blackout_radius_max_m <= 500):
+        raise ValueError("invalid metric blackout radius bounds")
     spawn = np.asarray(SPAWNS_XY if spawn_xy is None else spawn_xy, dtype=np.float64)
     if spawn.shape != (6,2) or not np.isfinite(spawn).all():
         raise ValueError("spawn_xy must contain six finite XY coordinates")
@@ -105,14 +108,17 @@ def generate_scene(rng: np.random.Generator, num_buildings: int = 10, num_blacko
             raise RuntimeError("Could not place all V234 buildings; do not silently use an invalid geometry")
     blackouts: list[tuple[int,int]] = []
     for _ in range(num_blackouts):
-        radius = int(rng.integers(2, 5)) if randomize_sizes else 3
+        radius = (int(rng.integers(blackout_radius_min_m, blackout_radius_max_m + 1))
+                  if blackout_shape == "circle_m" else
+                  (int(rng.integers(2, 5)) if randomize_sizes else 3))
         for _attempt in range(512):
             cx,cy = (int(q) for q in rng.integers(3,17,size=2))
             if any((cx,cy) == tuple(b[:2]) for b in blackouts):
                 continue
-            if blackout_shape == "circle":
+            if blackout_shape in ("circle", "circle_m"):
                 x_m, y_m = (cx + 0.5) * 50.0, (cy + 0.5) * 50.0
-                if any((sx-x_m)**2 + (sy-y_m)**2 <= (radius*50.0)**2 for sx,sy in spawn):
+                radius_m = radius if blackout_shape == "circle_m" else radius * 50.0
+                if any((sx-x_m)**2 + (sy-y_m)**2 <= radius_m**2 for sx,sy in spawn):
                     continue
             elif any(abs(int(sx//50)-cx)+abs(int(sy//50)-cy) <= radius for sx,sy in spawn):
                 continue

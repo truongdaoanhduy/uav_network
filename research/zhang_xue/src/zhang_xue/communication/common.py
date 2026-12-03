@@ -201,9 +201,9 @@ def is_in_blackout(
     *,
     shape: str = "manhattan",
 ) -> bool:
-    if shape not in ("manhattan", "circle"):
+    if shape not in ("manhattan", "circle", "circle_m"):
         raise ValueError("unsupported blackout geometry: " + repr(shape))
-    if shape == "circle":
+    if shape in ("circle", "circle_m"):
         # Continuous metres: center is the midpoint of a sampled grid cell.
         # Unlike a cell-center rasterization, this is checked at the actual XY position.
         for region in centers:
@@ -211,7 +211,8 @@ def is_in_blackout(
             r_cells = int(region[2]) if len(region) == 3 else manhattan_r
             dx = float(pos[0]) - (ix + 0.5) * cell_size_m
             dy = float(pos[1]) - (iy + 0.5) * cell_size_m
-            if dx * dx + dy * dy <= (r_cells * cell_size_m) ** 2:
+            radius_m = r_cells if shape == "circle_m" else r_cells * cell_size_m
+            if dx * dx + dy * dy <= radius_m ** 2:
                 return True
         return False
     cx = max(0, min(grid_w - 1, int(pos[0] // cell_size_m)))

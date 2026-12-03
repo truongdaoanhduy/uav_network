@@ -27,6 +27,7 @@ if HAS_WARP:
         launch_xy: wp.array3d(dtype=wp.float32), errors: wp.array(dtype=wp.uint8),
         n_buildings: int, n_blackouts: int, seed: int, randomize_sizes: int, blackout_shape_id: int,
         uav_initialization_id: int, launch_radius_m: float, rectangular_buildings: int,
+        blackout_radius_min_m: int, blackout_radius_max_m: int,
     ):
         e = wp.tid()
         if done[e] == wp.uint8(0):
@@ -151,8 +152,11 @@ if HAS_WARP:
                 return
         for k in range(n_blackouts):
             bo_radius = int(3)
-            if randomize_sizes != 0:
-                bo_radius = wp.randi(rng, 2, 5)
+            if blackout_shape_id == 2:
+                # V235: stored 3rd column is radius in integer METRES (60..110).
+                bo_radius = wp.randi(rng, blackout_radius_min_m, blackout_radius_max_m + 1)
+            elif randomize_sizes != 0:
+                bo_radius = wp.randi(rng, 2, 5)  # V231/V234: radius in CELLS
             ok = int(0)
             for _try in range(512):
                 cx = wp.randi(rng, 3, 17)
@@ -169,11 +173,11 @@ if HAS_WARP:
                         sy_m = launch_xy[e,u,1]
                         scx = int(sx_m / 50.0)
                         scy = int(sy_m / 50.0)
-                        if blackout_shape_id == 1:
-                            # Actual sampled launch coordinates, not the frozen V157 layout.
+                        if blackout_shape_id == 1 or blackout_shape_id == 2:
+                            # V235 circle_m radius already in metres; legacy circle is in cells.
                             dx_m = sx_m - (float(cx) + 0.5) * 50.0
                             dy_m = sy_m - (float(cy) + 0.5) * 50.0
-                            radius_m = float(bo_radius) * 50.0
+                            radius_m = float(bo_radius) if blackout_shape_id == 2 else float(bo_radius) * 50.0
                             if dx_m * dx_m + dy_m * dy_m <= radius_m * radius_m:
                                 valid = 0
                                 break

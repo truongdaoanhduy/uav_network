@@ -19,7 +19,9 @@ class EnvConfigV54:
     randomize_geometry: bool = False
     randomize_sizes: bool = False  # V231 opt-in: radii per building/blackout, height fixed at 75m
     obstacle_shape: str = "circle"  # V234 opt-in: circle/cylinder legacy or axis-aligned rectangle/cuboid
-    blackout_shape: str = "manhattan"  # V231: "circle" | "manhattan"; V157/V230 keep old behavior
+    blackout_shape: str = "manhattan"  # manhattan, circle (cell radii), circle_m (metric radii)
+    blackout_radius_min_m: int = 60  # V235 metric-circle only, inclusive
+    blackout_radius_max_m: int = 110 # V235 metric-circle only, inclusive
     uav_initialization: str = "legacy_fixed"  # V232: opt-in "gcs_quarter_disk"
     launch_radius_m: float = 200.0
     num_buildings: int = 5
@@ -119,10 +121,15 @@ class EnvConfigV54:
             raise ValueError("obstacle_shape must be circle or rectangle")
         if self.obstacle_shape == "rectangle" and not (self.randomize_sizes and self.randomize_geometry):
             raise ValueError("V234 rectangle buildings require randomized geometry and sizes")
-        if self.blackout_shape not in ("manhattan", "circle"):
-            raise ValueError("blackout_shape must be 'manhattan' or 'circle'")
-        if self.blackout_shape == "circle" and not self.randomize_sizes:
+        if self.blackout_shape not in ("manhattan", "circle", "circle_m"):
+            raise ValueError("blackout_shape must be 'manhattan', 'circle', or 'circle_m'")
+        if self.blackout_shape in ("circle", "circle_m") and not self.randomize_sizes:
             raise ValueError("circle blackout requires randomize_sizes=true; fixed legacy maps remain Manhattan")
+        if (type(self.blackout_radius_min_m) is not int or type(self.blackout_radius_max_m) is not int
+                or not (1 <= self.blackout_radius_min_m <= self.blackout_radius_max_m <= 500)):
+            raise ValueError("blackout_radius_min_m/max_m must be positive integers, min<=max<=500")
+        if self.blackout_shape == "circle_m" and not self.randomize_geometry:
+            raise ValueError("circle_m requires randomize_geometry=true")
         if self.uav_initialization not in ("legacy_fixed", "gcs_quarter_disk"):
             raise ValueError("uav_initialization must be legacy_fixed or gcs_quarter_disk")
         if type(self.launch_radius_m) not in (int,float) or not math.isfinite(self.launch_radius_m) or self.launch_radius_m <= 0:

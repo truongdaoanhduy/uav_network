@@ -158,6 +158,8 @@ class ZhangXue7NodePacketEnv(_ObservationMixin, _TransitionMixin):
                 self.rng, self.cfg.num_buildings, self.cfg.num_blackouts,
                 randomize_sizes=self.cfg.randomize_sizes, blackout_shape=self.cfg.blackout_shape,
                 spawn_xy=random_spawn_xy, obstacle_shape=self.cfg.obstacle_shape,
+                blackout_radius_min_m=self.cfg.blackout_radius_min_m,
+                blackout_radius_max_m=self.cfg.blackout_radius_max_m,
             )
             self.net.buildings = list(self.buildings)
             self.net.blackout_centers = list(self.blackout_centers)

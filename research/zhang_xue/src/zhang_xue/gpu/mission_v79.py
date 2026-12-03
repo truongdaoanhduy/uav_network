@@ -39,7 +39,9 @@ class GPUWorldV79Params:
     random_geometry: bool = False
     randomize_sizes: bool = False
     rectangular_buildings: bool = False  # V234 explicit opt-in
-    blackout_shape_id: int = 0  # 0 Manhattan / legacy; 1 Euclidean circle
+    blackout_shape_id: int = 0  # 0 Manhattan, 1 circle/radius grid cells, 2 circle/radius metres
+    blackout_radius_min_m: int = 60
+    blackout_radius_max_m: int = 110
     uav_initialization_id: int = 0  # 0 legacy fixed; 1 random quarter-disk around GCS
     launch_radius_m: float = 200.0
     num_buildings: int = 5
@@ -103,8 +105,13 @@ class GPUWorldV79Params:
             raise ValueError("randomize_sizes requires random_geometry")
         if type(self.rectangular_buildings) is not bool or (self.rectangular_buildings and not (self.random_geometry and self.randomize_sizes)):
             raise ValueError("V234 rectangular_buildings requires randomized geometry/sizes")
-        if type(self.blackout_shape_id) is not int or self.blackout_shape_id not in (0,1):
-            raise ValueError("blackout_shape_id must be 0 or 1")
+        if type(self.blackout_shape_id) is not int or self.blackout_shape_id not in (0,1,2):
+            raise ValueError("blackout_shape_id must be 0, 1, or 2")
+        if (type(self.blackout_radius_min_m) is not int or type(self.blackout_radius_max_m) is not int
+                or not 1 <= self.blackout_radius_min_m <= self.blackout_radius_max_m <= 500):
+            raise ValueError("blackout_radius_min_m/max_m must be valid integer bounds")
+        if self.blackout_shape_id == 2 and not self.random_geometry:
+            raise ValueError("metric circle blackout requires random geometry")
         if self.blackout_shape_id and not self.randomize_sizes:
             raise ValueError("circular blackout requires randomize_sizes")
         if type(self.uav_initialization_id) is not int or self.uav_initialization_id not in (0,1):
@@ -248,7 +255,9 @@ class GPUWorldV79Params:
             random_geometry=bool(scenario.randomize_geometry),
             randomize_sizes=bool(scenario.randomize_sizes),
             rectangular_buildings=(scenario.obstacle_shape=="rectangle"),
-            blackout_shape_id=(0 if scenario.blackout_shape == "manhattan" else 1),
+            blackout_shape_id={"manhattan":0,"circle":1,"circle_m":2}[scenario.blackout_shape],
+            blackout_radius_min_m=int(scenario.blackout_radius_min_m),
+            blackout_radius_max_m=int(scenario.blackout_radius_max_m),
             uav_initialization_id=(0 if scenario.uav_initialization == "legacy_fixed" else 1),
             launch_radius_m=float(scenario.launch_radius_m),
             num_buildings=int(scenario.num_buildings),
@@ -409,6 +418,7 @@ class WarpParallelMissionV79:
                 int(self.params.randomize_sizes), int(self.params.blackout_shape_id),
                 int(self.params.uav_initialization_id), float(self.params.launch_radius_m),
                 int(self.params.rectangular_buildings),
+                int(self.params.blackout_radius_min_m), int(self.params.blackout_radius_max_m),
             ])
         u_prev_init = (math.log(3.0) / math.log(5.0)) if self.params.exploration_reward_mode == "deng_entropy" else 1.0
         self._launch(_reset_world_v79, self.envs, [
