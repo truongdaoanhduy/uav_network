@@ -125,8 +125,12 @@ class ZhangXue7NodePacketEnv(_ObservationMixin, _TransitionMixin):
         )
         selected = []
         for x, y in candidates:
-            if any(math.hypot(x - bx, y - by) <= br + 2.0
-                   for bx, by, br, _ in self.buildings):
+            # Use exactly the tagged rectangle/cylinder footprint, rather
+            # than interpreting the rectangle's halfwidth as a circle radius.
+            from .rect_geometry_v234 import rect_point_distance, is_rectangle
+            if any((rect_point_distance(x,y,b) if is_rectangle(b) else
+                    math.hypot(x-b[0],y-b[1])-b[2]) <= 2.0
+                   for b in self.buildings):
                 continue
             selected.append((x, y))
             if len(selected) == self.actor_n:

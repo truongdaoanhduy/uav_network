@@ -38,6 +38,22 @@ if HAS_WARP:
         z=z ^ (z>>wp.uint64(31))
         return float((z>>wp.uint64(40)) & wp.uint64(16777215)) * (1.0/16777216.0)
 
+    @wp.func
+    def _v242_geometry_seed(e: int, ep: int, seed_value: int) -> int:
+        """Mix the full 64-bit (seed, world, episode) key before rand_init.
+
+        V241 seed XOR (world*8192+episode) was not injective across
+        DIFFERENT seeds, even though the V240 UAV launch counter was sound.
+        The resulting 32-bit RNG state can still collide by pigeonhole,
+        but there is no algebraic XOR alias between seed=0,e=1 and seed=1,e=0.
+        """
+        world_episode=wp.uint32(ep+1)*wp.uint32(8192)+wp.uint32(e)
+        z=(wp.uint64(wp.uint32(seed_value))<<wp.uint64(32)) | wp.uint64(world_episode)
+        z=(z ^ (z >> wp.uint64(30))) * wp.uint64(0xBF58476D1CE4E5B9)
+        z=(z ^ (z >> wp.uint64(27))) * wp.uint64(0x94D049BB133111EB)
+        z=z ^ (z >> wp.uint64(31))
+        return wp.int32(wp.uint32(z & wp.uint64(0xFFFFFFFF)))
+
     @wp.kernel
     def reset_random_scene_v230(
         done: wp.array(dtype=wp.uint8), ep_id: wp.array(dtype=wp.int32),
@@ -64,7 +80,7 @@ if HAS_WARP:
             seed_key = wp.int32(wp.uint32(seed) ^ unique_world_episode ^ wp.uint32(0x234f5))
             # Warp RNG handles only buildings/blackouts in V232. Spawn uses
             # stateless counter hashing, not 32-bit rand_init streams.
-            rng = wp.rand_init(_mix_seed_v103(seed_key))
+            rng = wp.rand_init(_v242_geometry_seed(e, int(ep_id[e]), seed) if scene_v240 != 0 else _mix_seed_v103(seed_key))
         else:
             rng = wp.rand_init(_mix_seed_v103(seed ^ (e * 2654435761) ^ ((ep_id[e] + 1) * 11939) ^ 0x234f5))
         if scene_v240 != 0:

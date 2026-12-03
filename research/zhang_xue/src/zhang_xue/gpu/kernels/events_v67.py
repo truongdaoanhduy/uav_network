@@ -53,6 +53,22 @@ if HAS_WARP:
             else:
                 pos = pos + 1
         cnt = int(s.q_count[e, r])
+        # IEEE 802.11 MAC retransmission is of the SAME frame, not a fresh
+        # application queue selection. Until ACK, expiry or retry exhaustion,
+        # active_slot owns the retransmit even if a higher-priority E2E ACK
+        # arrives meanwhile. This also prevents sharing one CW/retry count
+        # across two different packets.
+        active = int(s.active_slot[e, r])
+        if int(s.retries[e, r]) > 0 and active >= 0:
+            for p in range(cnt):
+                phys = int(s.q_order[e, r, p])
+                if phys == active:
+                    dst = int(s.q_dst[e, r, phys])
+                    if s.route_expiry[e, r, dst] > t_min and int(s.route_hop[e, r, dst]) >= 0:
+                        return active
+                    return -1  # store/carry pending retry until route recovery
+            s.active_slot[e, r] = wp.int8(-1)
+            s.retries[e, r] = wp.uint8(0)
         best_pos = int(-1)
         for p in range(cnt):
             phys = int(s.q_order[e, r, p])
@@ -78,7 +94,8 @@ if HAS_WARP:
     ):
         if s.radio_alive[e, r] == wp.uint8(0) or int(s.state[e, r]) != ST_IDLE:
             return
-        has_work = 1 if s.hello_pending[e, r] != wp.uint8(0) else 0
+        retry_owns_slot = int(s.retries[e, r]) > 0 and int(s.active_slot[e, r]) >= 0
+        has_work = 0 if retry_owns_slot else (1 if s.hello_pending[e, r] != wp.uint8(0) else 0)
         if has_work == 0 and int(s.q_count[e, r]) > 0:
             if _select_routable_slot_v67(s, e, r, t) >= 0:
                 has_work = 1
@@ -228,7 +245,8 @@ if HAS_WARP:
             if st == ST_SIFS:
                 ready = ready | (wp.uint32(1) << wp.uint32(r))
             elif st == ST_BACKOFF and _busy_v67(s, dims, e, r, tx_p, cca_th) == 0:
-                if s.hello_pending[e, r] != wp.uint8(0) or _select_routable_slot_v67(s, e, r, t) >= 0:
+                retry_owns_slot = int(s.retries[e, r]) > 0 and int(s.active_slot[e, r]) >= 0
+                if _select_routable_slot_v67(s, e, r, t) >= 0 or (s.hello_pending[e, r] != wp.uint8(0) and not retry_owns_slot):
                     ready = ready | (wp.uint32(1) << wp.uint32(r))
         return ready
 
@@ -298,7 +316,7 @@ if HAS_WARP:
                     if (ready_mask & (wp.uint32(1) << wp.uint32(r))) == wp.uint32(0):
                         s.state[e, r] = wp.int8(ST_IDLE)
                         s.deadline[e, r] = NEVER_US
-                    elif s.hello_pending[e, r] != wp.uint8(0):
+                    elif s.hello_pending[e, r] != wp.uint8(0) and not (int(s.retries[e, r]) > 0 and int(s.active_slot[e, r]) >= 0):
                         s.hello_pending[e, r] = wp.uint8(0)
                         s.active_slot[e, r] = wp.int8(-1)
                         pid = s.next_pid[e]

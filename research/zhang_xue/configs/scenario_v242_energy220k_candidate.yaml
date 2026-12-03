@@ -1,0 +1,79 @@
+# V241 verified-sampling experiment: 15 random rectangular cuboids (width 70-120m; length 80-140m), 7 non-overlapping circular outages radius 100-140m, 30 targets >=201m from GCS, U6 launch R150m
+# V233: directly randomize X and Y in [0,200]m; reject outside 200m quarter-disk, 10m wall buffer and pair distance <=50m
+# V231 EXPERIMENTAL: independently random building radius [30,60]m, blackout radius [2,4] cells, constant building height 75m, fixed GCS at origin; V157 frozen remains untouched
+# Different MDP from V157: never pool baseline results with V230.
+# - Belief estimator: Dempster-Shafer only (no Bayesian log-odds, vacuous init (0,0,1)).
+# - Static targets: raw_u16_count with ds_aoi_eta=0.0 (no global belief amnesia); AoI measured separately.
+# - Observation contract: obs_schema_v2=true -> 549 dims on BOTH CPU and Warp GPU (non-oracle HELLO telemetry).
+# - Action space (Phase 2 canonical MATD3/MASAC): continuous 2D XY + fixed local comm (tx_power_w=0.1W fixed).
+# - Network: PEER dissemination disabled for clean baseline (multi-hop GCS routing via HELLO_DV stays active).
+num_uavs: 6
+# V241 uses the isolated V240 geometry contract with guaranteed distinct GPU targets
+scene_v240: true
+randomize_geometry: true
+randomize_sizes: true
+obstacle_shape: rectangle
+blackout_shape: circle_m
+blackout_radius_min_m: 100
+blackout_radius_max_m: 140
+uav_initialization: gcs_quarter_disk
+launch_radius_m: 150.0
+gcs_target_exclusion_m: 201.0
+num_buildings: 15
+num_blackouts: 7
+gcs_x_m: 0.0
+gcs_y_m: 0.0
+gcs_z_m: 0.0
+grid_w: 20
+comm_action_mode: compact_3
+enable_peer_dissemination: false
+enable_data_mule_forwarding: false
+scale_obstacles_with_map: true
+map_size_m: 1000.0
+uav_alt_m: 50.0
+v_max_mps: 15.0
+a_max_mps2: 5.0
+fov_radius_m: 50.0
+uav_safe_distance_m: 50.0
+safety_horizon_s: 1000
+num_targets: 30
+pd: 0.90
+pf: 0.10
+ds_mf: 0.80
+ds_me: 0.80
+confirm_th: 0.90
+ds_uncertainty_ceiling: 0.20
+ds_fusion_mode: sum
+ds_aoi_eta: 0.0
+static_evidence_mode: raw_u16_count
+obs_schema_v2: true
+aoi_ewma_end_to_end: true
+evidence_calibration: paper_fixed
+tx_power_w: 0.1
+mac_cca_threshold_dbm: -82.0
+mac_noise_power_w: 4.38957709293155e-13
+enable_tx_power_control: false
+enable_3d_sensing_occlusion: true
+enable_accel_energy: false
+enable_fp_unlatch: true
+enable_tp_unlatch: false
+obs_pool_mode: semantic
+peer_reward_mode: info_gain
+aoi_reward_mode: exponential
+# V242 experimental energy-feasible candidate, do not compare its returns to V241 as same MDP.
+# Stationary 180 kJ cannot cover a full 1000-s horizon under the Zeng power model.
+e_max_j: 220000.0
+w_p2p: 0.0
+lambda_b: 0.0
+
+battery_termination_mode: all_depleted
+
+# Parametric urban RF obstacle model (scenario design choice, not material calibration)
+rf_obstacle_model: multi_obstacle
+rf_per_building_loss_db: 12.0
+
+belief_inference_mode: dempster_shafer
+shared_coverage_reward: false
+
+# V107: coverage is a once-per-cell event, not a confidence metric.
+exploration_reward_mode: first_visit

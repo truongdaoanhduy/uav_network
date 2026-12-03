@@ -113,8 +113,11 @@ def normalize_phy_inputs(positions, buildings, blackout_centers, *, envs: int, r
         raise ValueError("buildings must be (N,4), blackout centers (M,2)") from exc
     if not np.isfinite(b).all() or not np.isfinite(bo).all():
         raise ValueError("buildings and blackout centers must be finite")
-    if (b.shape[0] > 0 and np.any(b[:, 2:] <= 0)) or (bo.shape[0] > 0 and not np.all(bo == np.floor(bo))):
-        raise ValueError("building radius/height must be positive; blackout centers integers")
+    # Legacy cylinder: (cx,cy,radius,height>0); V234 rectangle:
+    # (cx,cy,half_width,-half_length). A negative final component is a
+    # tagged rectangle, NOT an invalid negative height.
+    if (b.shape[0] > 0 and (np.any(b[:, 2] <= 0.0) or np.any(b[:, 3] == 0.0))) or (bo.shape[0] > 0 and not np.all(bo == np.floor(bo))):
+        raise ValueError("building radius/halfwidth must be positive and height/negative-halfheight nonzero; blackout centers integers")
     return p, b, bo.astype(np.int32)
 
 
