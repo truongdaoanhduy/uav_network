@@ -8,6 +8,7 @@ See backup-set control literature for stronger inductive claims and assumptions.
 from __future__ import annotations
 
 from zhang_xue.gpu.kernels.mission_v79_kernels import N_UAV, _segment_dist2_v79
+from zhang_xue.gpu.kernels.rect_geometry_v234 import _segment_hits_rect_xy_v234, _rect_nearest_xy_v234
 from zhang_xue.gpu.state_v67 import HAS_WARP, wp
 
 if HAS_WARP:
@@ -107,7 +108,10 @@ if HAS_WARP:
                     return 0
                 for k in range(n_b):
                     rad = b[e * b_stride + k, 2] + 2.001
-                    if _segment_dist2_v79(x0, y0, x1, y1, b[e * b_stride + k, 0], b[e * b_stride + k, 1]) < rad * rad:
+                    if b[e*b_stride+k,3]<0.0:
+                        if _segment_hits_rect_xy_v234(x0,y0,x1,y1,b[e*b_stride+k,0],b[e*b_stride+k,1],rad,-b[e*b_stride+k,3]+2.001)!=0:
+                            return 0
+                    elif _segment_dist2_v79(x0, y0, x1, y1, b[e * b_stride + k, 0], b[e * b_stride + k, 1]) < rad * rad:
                         return 0
             for i in range(N_UAV):
                 for j in range(i + 1, N_UAV):
@@ -169,13 +173,23 @@ if HAS_WARP:
                 vx = wp.clamp(v_rec[u, 0], -_vc_max_disc_v96(px - 10.01, a_max, dt_s), _vc_max_disc_v96(989.99 - px, a_max, dt_s))
                 vy = wp.clamp(v_rec[u, 1], -_vc_max_disc_v96(py - 10.01, a_max, dt_s), _vc_max_disc_v96(989.99 - py, a_max, dt_s))
                 for k in range(n_b):
-                    rbx = px - b[e * b_stride + k, 0]
-                    rby = py - b[e * b_stride + k, 1]
+                    bx=b[e*b_stride+k,0]
+                    by=b[e*b_stride+k,1]
+                    br=b[e*b_stride+k,2]
+                    fourth=b[e*b_stride+k,3]
+                    clearance=br+2.01
+                    rbx=px-bx
+                    rby=py-by
+                    if fourth<0.0:
+                        nearest=_rect_nearest_xy_v234(px,py,bx,by,br,-fourth)
+                        rbx=px-nearest[0]
+                        rby=py-nearest[1]
+                        clearance=2.01
                     db = wp.sqrt(rbx * rbx + rby * rby)
                     if db > 1.0e-6:
                         nbx = rbx / db
                         nby = rby / db
-                        vbl = _vc_max_disc_v96(db - (b[e * b_stride + k, 2] + 2.01), a_max, dt_s)
+                        vbl = _vc_max_disc_v96(db - clearance, a_max, dt_s)
                         vbv = -vbl - (nbx * vx + nby * vy)
                         if vbv > 0.0:
                             vx = vx + vbv * nbx

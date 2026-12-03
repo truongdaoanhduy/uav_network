@@ -26,7 +26,7 @@ if HAS_WARP:
         buildings: wp.array2d(dtype=wp.float32), blackouts: wp.array2d(dtype=wp.int32),
         launch_xy: wp.array3d(dtype=wp.float32), errors: wp.array(dtype=wp.uint8),
         n_buildings: int, n_blackouts: int, seed: int, randomize_sizes: int, blackout_shape_id: int,
-        uav_initialization_id: int, launch_radius_m: float,
+        uav_initialization_id: int, launch_radius_m: float, rectangular_buildings: int,
     ):
         e = wp.tid()
         if done[e] == wp.uint8(0):
@@ -87,8 +87,12 @@ if HAS_WARP:
                     return
         for k in range(n_buildings):
             radius = 45.0
-            if randomize_sizes != 0:
-                radius = float(wp.randi(rng, 30, 61))
+            half_len = 0.0
+            if rectangular_buildings != 0:
+                radius = float(wp.randi(rng,30,61))   # half-width 30..60 m
+                half_len = float(wp.randi(rng,25,56)) # half-length 25..55 m
+            elif randomize_sizes != 0:
+                radius = float(wp.randi(rng,30,61))
             ok = int(0)
             for _try in range(512):
                 ix = wp.randi(rng, 2, 18)
@@ -99,27 +103,44 @@ if HAS_WARP:
                 for u in range(6):
                     sx = launch_xy[e,u,0]
                     sy = launch_xy[e,u,1]
-                    clearance = 115.0
-                    if randomize_sizes != 0:
-                        clearance = radius + 70.0
-                    if (x - sx) * (x - sx) + (y - sy) * (y - sy) < clearance * clearance:
-                        valid = 0
-                        break
+                    if rectangular_buildings != 0:
+                        dx = wp.max(wp.abs(x-sx)-radius,0.0)
+                        dy = wp.max(wp.abs(y-sy)-half_len,0.0)
+                        if dx*dx + dy*dy < 70.0*70.0:
+                            valid = 0
+                            break
+                    else:
+                        clearance = 115.0
+                        if randomize_sizes != 0:
+                            clearance = radius + 70.0
+                        if (x - sx) * (x - sx) + (y - sy) * (y - sy) < clearance * clearance:
+                            valid = 0
+                            break
                 if valid != 0:
                     for j in range(k):
                         dx = x - buildings[e * n_buildings + j, 0]
                         dy = y - buildings[e * n_buildings + j, 1]
-                        spacing = 120.0
-                        if randomize_sizes != 0:
-                            spacing = wp.max(120.0, radius + buildings[e * n_buildings + j, 2] + 50.0)
-                        if dx * dx + dy * dy < spacing * spacing:
-                            valid = 0
-                            break
+                        if rectangular_buildings != 0:
+                            prev_hx=buildings[e*n_buildings+j,2]
+                            prev_hy=-buildings[e*n_buildings+j,3]
+                            if wp.abs(dx)<radius+prev_hx+35.0 and wp.abs(dy)<half_len+prev_hy+35.0:
+                                valid=0
+                                break
+                        else:
+                            spacing = 120.0
+                            if randomize_sizes != 0:
+                                spacing = wp.max(120.0, radius + buildings[e * n_buildings + j, 2] + 50.0)
+                            if dx * dx + dy * dy < spacing * spacing:
+                                valid = 0
+                                break
                 if valid != 0:
                     buildings[e * n_buildings + k, 0] = x
                     buildings[e * n_buildings + k, 1] = y
                     buildings[e * n_buildings + k, 2] = radius
-                    if randomize_sizes != 0:
+                    if rectangular_buildings != 0:
+                        # Negative 4th coordinate tags AABB rather than cylinder.
+                        buildings[e * n_buildings + k, 3] = -half_len
+                    elif randomize_sizes != 0:
                         buildings[e * n_buildings + k, 3] = 75.0
                     else:
                         buildings[e * n_buildings + k, 3] = float(wp.randi(rng, 70, 81))

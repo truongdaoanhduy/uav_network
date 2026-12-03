@@ -157,7 +157,7 @@ class ZhangXue7NodePacketEnv(_ObservationMixin, _TransitionMixin):
             self.buildings, self.blackout_centers, self.blackout_r = generate_scene(
                 self.rng, self.cfg.num_buildings, self.cfg.num_blackouts,
                 randomize_sizes=self.cfg.randomize_sizes, blackout_shape=self.cfg.blackout_shape,
-                spawn_xy=random_spawn_xy,
+                spawn_xy=random_spawn_xy, obstacle_shape=self.cfg.obstacle_shape,
             )
             self.net.buildings = list(self.buildings)
             self.net.blackout_centers = list(self.blackout_centers)
@@ -211,7 +211,8 @@ class ZhangXue7NodePacketEnv(_ObservationMixin, _TransitionMixin):
         for cid in range(self.num_cells):
             cx = (cid % self.grid_w + 0.5) * self.cell_size_m
             cy = (cid // self.grid_w + 0.5) * self.cell_size_m
-            if any(math.hypot(cx - bx, cy - by) <= br for bx, by, br, _ in self.buildings):
+            from .rect_geometry_v234 import contains_building_xy
+            if any(contains_building_xy(cx,cy,b) for b in self.buildings):
                 continue
             if math.hypot(cx - gcs_x, cy - gcs_y) < self.cfg.gcs_target_exclusion_m:
                 continue

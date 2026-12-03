@@ -175,16 +175,21 @@ def kinematic_safety_shield(
         if p1[1] + (brk_y if v_cand[1] > 0.0 else 0.0) > map_size_m - wall_margin_m + 1e-6:
             return False
         # Building segment clearance + FULL physical braking clearance (removes *0.5 bug)
-        for bx, by, br, _ in buildings:
-            c = np.array([bx, by], dtype=np.float64)
-            if _segment_point_distance(p0, p1, c) <= br + building_margin_m:
+        from zhang_xue.environment.rect_geometry_v234 import building_segment_hits, is_rectangle
+        for building in buildings:
+            bx,by,br,bh=building
+            if building_segment_hits(p0,p1,building,building_margin_m):
                 return False
-            rel = p1 - c
-            dist = float(np.linalg.norm(rel))
-            if dist > 1e-6 and a_max_mps2 > 0.0:
-                n_hat = rel / dist
-                v_toward = max(0.0, -float(np.dot(v_cand, n_hat)))
-                if v_toward > 1e-6 and dist - (br + building_margin_m) < (v_toward * v_toward) / (2.0 * a_max_mps2):
+            if is_rectangle(building):
+                nearest=np.array([np.clip(p1[0],bx-br,bx+br),np.clip(p1[1],by+bh,by-bh)])
+                rel=p1-nearest; clearance=0.0
+            else:
+                rel=p1-np.array([bx,by]);clearance=br
+            dist=float(np.linalg.norm(rel))
+            if dist>1e-6 and a_max_mps2>0:
+                n_hat=rel/dist
+                v_toward=max(0.0,-float(np.dot(v_cand,n_hat)))
+                if v_toward>1e-6 and dist-(clearance+building_margin_m) < v_toward*v_toward/(2*a_max_mps2):
                     return False
         return True
 
@@ -324,8 +329,9 @@ def kinematic_safety_shield(
                 p0, p1 = p_sim[u], p_sim[u] + v_sim[u] * dt_s
                 if (p1 < wall_margin_m + 1e-3).any() or (p1 > map_size_m - wall_margin_m - 1e-3).any():
                     return False
-                for bx, by, br, _ in buildings:
-                    if _segment_point_distance(p0, p1, np.array([bx, by], dtype=np.float64)) < br + building_margin_m + 1e-3:
+                from zhang_xue.environment.rect_geometry_v234 import building_segment_hits
+                for building in buildings:
+                    if building_segment_hits(p0,p1,building,building_margin_m+1e-3):
                         return False
             for i in range(n_uav):
                 for j in range(i + 1, n_uav):
@@ -373,14 +379,19 @@ def kinematic_safety_shield(
                 vx = float(np.clip(v_rec[u, 0], -_vc_max_disc(px - (wall_margin_m + 0.01), a_max_mps2), _vc_max_disc(map_size_m - (wall_margin_m + 0.01) - px, a_max_mps2)))
                 vy = float(np.clip(v_rec[u, 1], -_vc_max_disc(py - (wall_margin_m + 0.01), a_max_mps2), _vc_max_disc(map_size_m - (wall_margin_m + 0.01) - py, a_max_mps2)))
                 vu = np.array([vx, vy], dtype=np.float64)
-                for bx, by, br, _ in buildings:
-                    rb = positions_xy[u] - np.array([bx, by], dtype=np.float64)
-                    db = float(np.linalg.norm(rb))
-                    if db > 1e-6:
-                        nb = rb / db
-                        vb_viol = -_vc_max_disc(db - (br + building_margin_m + 0.01), a_max_mps2) - float(np.dot(nb, vu))
-                        if vb_viol > 0.0:
-                            vu = vu + vb_viol * nb
+                from zhang_xue.environment.rect_geometry_v234 import is_rectangle
+                for bx,by,br,bh in buildings:
+                    if bh<0:
+                        near=np.array([np.clip(positions_xy[u,0],bx-br,bx+br),
+                                       np.clip(positions_xy[u,1],by+bh,by-bh)])
+                        rb=positions_xy[u]-near; rb_margin=building_margin_m
+                    else:
+                        rb=positions_xy[u]-np.array([bx,by]);rb_margin=br+building_margin_m
+                    db=float(np.linalg.norm(rb))
+                    if db>1e-6:
+                        nb=rb/db
+                        vb_viol=-_vc_max_disc(db-(rb_margin+0.01),a_max_mps2)-float(np.dot(nb,vu))
+                        if vb_viol>0.0:vu=vu+vb_viol*nb
                 v_rec[u] = clamp_velocity_with_accel(velocities_xy[u], vu, dt_s, v_max_mps, a_max_mps2)
         v_brk_all = np.array([clamp_velocity_with_accel(velocities_xy[u], np.zeros(2), dt_s, v_max_mps, a_max_mps2) if alive_mask[u] else np.zeros(2) for u in range(n_uav)], dtype=np.float64)
         if _rollout_safe_cpu(v_rec, n_brk):
@@ -443,9 +454,10 @@ def trajectory_safety_violations(
         if ((p1 < wall_margin_m).any() or (p1 > map_size_m - wall_margin_m).any()
                 or (p0 < wall_margin_m).any() or (p0 > map_size_m - wall_margin_m).any()):
             violations["boundary"].append(i)
-        for bidx, (bx, by, br, _height) in enumerate(buildings):
-            if _segment_point_distance(p0, p1, np.array([bx, by], dtype=np.float64)) < br + building_margin_m - 1e-6:
-                violations["building"].append((i, bidx))
+        from zhang_xue.environment.rect_geometry_v234 import building_segment_hits
+        for bidx, building in enumerate(buildings):
+            if building_segment_hits(p0,p1,building,max(0.,building_margin_m-1e-6)):
+                violations["building"].append((i,bidx))
     for i in range(len(pos)):
         for j in range(i + 1, len(pos)):
             if not (alive[i] or alive[j]):

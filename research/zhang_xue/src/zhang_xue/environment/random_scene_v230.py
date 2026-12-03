@@ -60,7 +60,11 @@ def sample_launch_sector(
     return positions
 
 
-def generate_scene(rng: np.random.Generator, num_buildings: int = 10, num_blackouts: int = 5, *, randomize_sizes: bool = False, blackout_shape: str = "manhattan", spawn_xy: np.ndarray | None = None):
+def generate_scene(rng: np.random.Generator, num_buildings: int = 10, num_blackouts: int = 5, *, randomize_sizes: bool = False, blackout_shape: str = "manhattan", spawn_xy: np.ndarray | None = None, obstacle_shape: str = "circle"):
+    if obstacle_shape not in ("circle", "rectangle"):
+        raise ValueError("invalid obstacle_shape")
+    if obstacle_shape == "rectangle" and not randomize_sizes:
+        raise ValueError("rectangular buildings require randomize_sizes")
     if blackout_shape not in ("manhattan", "circle"):
         raise ValueError("invalid blackout_shape")
     if blackout_shape == "circle" and not randomize_sizes:
@@ -70,21 +74,35 @@ def generate_scene(rng: np.random.Generator, num_buildings: int = 10, num_blacko
         raise ValueError("spawn_xy must contain six finite XY coordinates")
     buildings: list[tuple[float,float,float,float]] = []
     for _ in range(num_buildings):
-        radius = float(rng.integers(30, 61)) if randomize_sizes else 45.0
-        height = 75.0 if randomize_sizes else None
+        if obstacle_shape == "rectangle":
+            hx,hy=float(rng.integers(30,61)),float(rng.integers(25,56))
+        else:
+            radius=float(rng.integers(30,61)) if randomize_sizes else 45.0
+            height=75.0 if randomize_sizes else None
         for _attempt in range(512):
-            ix, iy = rng.integers(2, 18, size=2)
-            x, y = (float(ix) + 0.5) * 50.0, (float(iy) + 0.5) * 50.0
-            clearance = radius + 70.0 if randomize_sizes else 115.0
-            if any((x-sx)**2 + (y-sy)**2 < clearance**2 for sx,sy in spawn):
-                continue
-            if any((x-bx)**2 + (y-by)**2 < (max(120.0, radius+br+50.0) if randomize_sizes else 120.0)**2
-                   for bx,by,br,_ in buildings):
-                continue
-            buildings.append((x,y,radius,height if randomize_sizes else float(rng.integers(70,81))))
+            ix,iy=rng.integers(2,18,size=2)
+            x,y=(float(ix)+.5)*50.0,(float(iy)+.5)*50.0
+            if obstacle_shape == "rectangle":
+                # Exact closest point to rectangle, plus 70m safe launch gap.
+                if any(max(abs(x-sx)-hx,0.)**2+max(abs(y-sy)-hy,0.)**2 < 70.**2
+                       for sx,sy in spawn):
+                    continue
+                # Keep a 35-m corridor between rectangular footprints.
+                if any(abs(x-bx)<hx+bxhw+35. and abs(y-by)<hy-bynh+35.
+                       for bx,by,bxhw,bynh in buildings):
+                    continue
+                buildings.append((x,y,hx,-hy))
+            else:
+                clearance=radius+70.0 if randomize_sizes else 115.0
+                if any((x-sx)**2+(y-sy)**2<clearance**2 for sx,sy in spawn):
+                    continue
+                if any((x-bx)**2+(y-by)**2 < (max(120.0,radius+br+50.0) if randomize_sizes else 120.0)**2
+                       for bx,by,br,_ in buildings):
+                    continue
+                buildings.append((x,y,radius,height if randomize_sizes else float(rng.integers(70,81))))
             break
         else:
-            raise RuntimeError("Could not place all V230 buildings; do not silently use an invalid geometry")
+            raise RuntimeError("Could not place all V234 buildings; do not silently use an invalid geometry")
     blackouts: list[tuple[int,int]] = []
     for _ in range(num_blackouts):
         radius = int(rng.integers(2, 5)) if randomize_sizes else 3

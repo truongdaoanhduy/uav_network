@@ -1,0 +1,82 @@
+"""Warp 2D AABB and 3D cuboid intersections for V234 tagged building tuples.
+
+A V234 building is (center_x, center_y, half_width, NEGATIVE half_length).
+A legacy cylinder has positive height as its fourth value.  Rectangles are
+always 75m tall, which is > every 50m UAV and 0m ground endpoint in this MDP.
+"""
+from __future__ import annotations
+from zhang_xue.gpu.state_v67 import HAS_WARP, wp
+
+if HAS_WARP:
+    @wp.func
+    def _segment_hits_rect_xy_v234(
+        x0: float, y0: float, x1: float, y1: float,
+        cx: float, cy: float, hw: float, hh: float,
+    ) -> int:
+        # Liang–Barsky slab clipping for swept point versus rectangular AABB.
+        tx0 = 0.0
+        tx1 = 1.0
+        dx = x1 - x0
+        dy = y1 - y0
+        if wp.abs(dx) < 1.0e-9:
+            if x0 < cx-hw or x0 > cx+hw:
+                return 0
+        else:
+            lo = (cx-hw-x0)/dx
+            hi = (cx+hw-x0)/dx
+            tx0 = wp.max(tx0,wp.min(lo,hi))
+            tx1 = wp.min(tx1,wp.max(lo,hi))
+            if tx0 > tx1:
+                return 0
+        if wp.abs(dy) < 1.0e-9:
+            if y0 < cy-hh or y0 > cy+hh:
+                return 0
+        else:
+            lo = (cy-hh-y0)/dy
+            hi = (cy+hh-y0)/dy
+            tx0 = wp.max(tx0,wp.min(lo,hi))
+            tx1 = wp.min(tx1,wp.max(lo,hi))
+            if tx0 > tx1:
+                return 0
+        return 1
+
+    @wp.func
+    def _segment_hits_rect3d_v234(
+        x0: float, y0: float, z0: float,
+        x1: float, y1: float, z1: float,
+        cx: float, cy: float, hw: float, hh: float,
+    ) -> int:
+        # V234 model has fixed building vertical extent 0..75m.
+        # The current simulation has endpoints z=0 or z=50; retain a general
+        # 3D check for future misuse rather than silently counting high rays.
+        if _segment_hits_rect_xy_v234(x0,y0,x1,y1,cx,cy,hw,hh)==0:
+            return 0
+        t0 = 0.0
+        t1 = 1.0
+        dx = x1-x0
+        dy = y1-y0
+        dz = z1-z0
+        if wp.abs(dx) >= 1.0e-9:
+            a=(cx-hw-x0)/dx
+            b=(cx+hw-x0)/dx
+            t0=wp.max(t0,wp.min(a,b))
+            t1=wp.min(t1,wp.max(a,b))
+        if wp.abs(dy) >= 1.0e-9:
+            a=(cy-hh-y0)/dy
+            b=(cy+hh-y0)/dy
+            t0=wp.max(t0,wp.min(a,b))
+            t1=wp.min(t1,wp.max(a,b))
+        if wp.abs(dz) >= 1.0e-9:
+            a=(-z0)/dz
+            b=(75.0-z0)/dz
+            t0=wp.max(t0,wp.min(a,b))
+            t1=wp.min(t1,wp.max(a,b))
+        elif z0<0.0 or z0>75.0:
+            return 0
+        if t0 <= t1:
+            return 1
+        return 0
+
+    @wp.func
+    def _rect_nearest_xy_v234(x:float,y:float,bx:float,by:float,hx:float,hy:float)->wp.vec2:
+        return wp.vec2(wp.clamp(x,bx-hx,bx+hx), wp.clamp(y,by-hy,by+hy))

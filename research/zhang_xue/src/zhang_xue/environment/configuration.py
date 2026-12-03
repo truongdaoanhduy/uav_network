@@ -18,6 +18,7 @@ class EnvConfigV54:
     # V230 opt-in randomized urban scenario (V157 defaults are unchanged).
     randomize_geometry: bool = False
     randomize_sizes: bool = False  # V231 opt-in: radii per building/blackout, height fixed at 75m
+    obstacle_shape: str = "circle"  # V234 opt-in: circle/cylinder legacy or axis-aligned rectangle/cuboid
     blackout_shape: str = "manhattan"  # V231: "circle" | "manhattan"; V157/V230 keep old behavior
     uav_initialization: str = "legacy_fixed"  # V232: opt-in "gcs_quarter_disk"
     launch_radius_m: float = 200.0
@@ -114,6 +115,10 @@ class EnvConfigV54:
             raise ValueError("randomize_geometry must be bool")
         if type(self.randomize_sizes) is not bool or (self.randomize_sizes and not self.randomize_geometry):
             raise ValueError("randomize_sizes requires randomize_geometry=true")
+        if self.obstacle_shape not in ("circle", "rectangle"):
+            raise ValueError("obstacle_shape must be circle or rectangle")
+        if self.obstacle_shape == "rectangle" and not (self.randomize_sizes and self.randomize_geometry):
+            raise ValueError("V234 rectangle buildings require randomized geometry and sizes")
         if self.blackout_shape not in ("manhattan", "circle"):
             raise ValueError("blackout_shape must be 'manhattan' or 'circle'")
         if self.blackout_shape == "circle" and not self.randomize_sizes:

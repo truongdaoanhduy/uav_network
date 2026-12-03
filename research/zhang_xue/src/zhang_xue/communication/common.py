@@ -253,8 +253,9 @@ def link_path_gain(
     d = max(1.0, math.dist(p0, p1))
     g_ref = (SPEED_OF_LIGHT / (4.0 * math.pi * fc_hz)) ** 2
     hits = 0
-    for bx, by, br, bh in buildings:
-        if segment_hits_cylinder_3d_fp32(p0, p1, bx, by, br, bh):
+    from zhang_xue.environment.rect_geometry_v234 import building_segment_hits
+    for building in buildings:
+        if building_segment_hits(p0,p1,building):
             hits += 1
             if obstacle_model != "multi_obstacle":
                 break

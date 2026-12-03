@@ -38,6 +38,7 @@ class GPUWorldV79Params:
     num_targets: int = 15
     random_geometry: bool = False
     randomize_sizes: bool = False
+    rectangular_buildings: bool = False  # V234 explicit opt-in
     blackout_shape_id: int = 0  # 0 Manhattan / legacy; 1 Euclidean circle
     uav_initialization_id: int = 0  # 0 legacy fixed; 1 random quarter-disk around GCS
     launch_radius_m: float = 200.0
@@ -100,6 +101,8 @@ class GPUWorldV79Params:
             raise ValueError("V230/V231 scenario flags/num_targets must be strongly typed")
         if self.randomize_sizes and not self.random_geometry:
             raise ValueError("randomize_sizes requires random_geometry")
+        if type(self.rectangular_buildings) is not bool or (self.rectangular_buildings and not (self.random_geometry and self.randomize_sizes)):
+            raise ValueError("V234 rectangular_buildings requires randomized geometry/sizes")
         if type(self.blackout_shape_id) is not int or self.blackout_shape_id not in (0,1):
             raise ValueError("blackout_shape_id must be 0 or 1")
         if self.blackout_shape_id and not self.randomize_sizes:
@@ -244,6 +247,7 @@ class GPUWorldV79Params:
             num_targets=int(scenario.num_targets),
             random_geometry=bool(scenario.randomize_geometry),
             randomize_sizes=bool(scenario.randomize_sizes),
+            rectangular_buildings=(scenario.obstacle_shape=="rectangle"),
             blackout_shape_id=(0 if scenario.blackout_shape == "manhattan" else 1),
             uav_initialization_id=(0 if scenario.uav_initialization == "legacy_fixed" else 1),
             launch_radius_m=float(scenario.launch_radius_m),
@@ -404,6 +408,7 @@ class WarpParallelMissionV79:
                 w["launch_xy"], w["geometry_error"], len(self.buildings), len(self.blackouts), int(self.params.seed),
                 int(self.params.randomize_sizes), int(self.params.blackout_shape_id),
                 int(self.params.uav_initialization_id), float(self.params.launch_radius_m),
+                int(self.params.rectangular_buildings),
             ])
         u_prev_init = (math.log(3.0) / math.log(5.0)) if self.params.exploration_reward_mode == "deng_entropy" else 1.0
         self._launch(_reset_world_v79, self.envs, [

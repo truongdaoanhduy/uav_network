@@ -11,6 +11,7 @@ from zhang_xue.gpu.kernels.mission_v79_kernels import (
     _segment_dist2_v79,
 )
 from zhang_xue.gpu.state_v67 import HAS_WARP, NetworkBuffersV67, wp
+from zhang_xue.gpu.kernels.rect_geometry_v234 import _segment_hits_rect_xy_v234
 if HAS_WARP:
     from zhang_xue.gpu.kernels.mission_v96_backup import (
         _bisect_to_brk_v96,
@@ -149,7 +150,12 @@ if HAS_WARP:
             flags = flags | 1
         for k in range(n_b):
             radius = b[b_off + k, 2] + 2.0 - 1.0e-6
-            if _segment_dist2_v79(x, y, nx, ny, b[b_off + k, 0], b[b_off + k, 1]) < radius * radius:
+            fourth=b[b_off+k,3]
+            if fourth<0.0:
+                if _segment_hits_rect_xy_v234(x,y,nx,ny,b[b_off+k,0],b[b_off+k,1],radius,-fourth+2.0-1e-6)!=0:
+                    flags=flags|2
+                    break
+            elif _segment_dist2_v79(x, y, nx, ny, b[b_off + k, 0], b[b_off + k, 1]) < radius * radius:
                 flags = flags | 2
                 break
         return flags

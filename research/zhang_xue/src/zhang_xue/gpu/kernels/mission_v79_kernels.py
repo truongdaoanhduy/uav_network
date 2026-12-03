@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from zhang_xue.gpu.state_v67 import HAS_WARP, NetworkBuffersV67, wp
+from zhang_xue.gpu.kernels.rect_geometry_v234 import _segment_hits_rect_xy_v234, _segment_hits_rect3d_v234, _rect_nearest_xy_v234
 
 N_UAV = 6
 GRID = 20
@@ -123,11 +124,21 @@ if HAS_WARP:
         for k in range(n_b):
             bx = b[b_off + k, 0]
             by = b[b_off + k, 1]
+            fourth = b[b_off + k, 3]
             radius = b[b_off + k, 2] + 2.0
-            if _segment_dist2_v79(x, y, nx, ny, bx, by) <= radius * radius:
-                return 0
-            dx_b = bx - nx
-            dy_b = by - ny
+            if fourth < 0.0:
+                hy = -fourth
+                if _segment_hits_rect_xy_v234(x,y,nx,ny,bx,by,radius,hy+2.0)!=0:
+                    return 0
+                nearest=_rect_nearest_xy_v234(nx,ny,bx,by,b[b_off+k,2],hy)
+                dx_b=nearest[0]-nx
+                dy_b=nearest[1]-ny
+                radius=2.0
+            else:
+                if _segment_dist2_v79(x, y, nx, ny, bx, by) <= radius * radius:
+                    return 0
+                dx_b = bx - nx
+                dy_b = by - ny
             dist_b = wp.sqrt(dx_b * dx_b + dy_b * dy_b)
             if dist_b > 1.0e-6:
                 v_toward = wp.max(0.0, (vx * dx_b + vy * dy_b) / dist_b)
@@ -307,12 +318,20 @@ if HAS_WARP:
                     by = b[e * b_stride + k, 1]
                     br = b[e * b_stride + k, 2]
                     bh = b[e * b_stride + k, 3]
-                    if (cell_x - bx) * (cell_x - bx) + (cell_y - by) * (cell_y - by) <= br * br:
-                        blocked = 1
-                        break
-                    if _segment_hits_cylinder_3d_v79(x, y, z, cell_x, cell_y, 0.0, bx, by, br, bh) != 0:
-                        blocked = 1
-                        break
+                    if bh < 0.0:
+                        if _segment_hits_rect_xy_v234(cell_x,cell_y,cell_x,cell_y,bx,by,br,-bh)!=0:
+                            blocked=1
+                            break
+                        if _segment_hits_rect3d_v234(x,y,z,cell_x,cell_y,0.0,bx,by,br,-bh)!=0:
+                            blocked=1
+                            break
+                    else:
+                        if (cell_x - bx) * (cell_x - bx) + (cell_y - by) * (cell_y - by) <= br * br:
+                            blocked = 1
+                            break
+                        if _segment_hits_cylinder_3d_v79(x, y, z, cell_x, cell_y, 0.0, bx, by, br, bh) != 0:
+                            blocked = 1
+                            break
                 if blocked != 0:
                     continue
                 cid = iy * GRID + ix

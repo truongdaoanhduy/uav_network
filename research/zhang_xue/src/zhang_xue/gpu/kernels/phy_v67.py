@@ -7,6 +7,7 @@ from typing import Sequence, Tuple
 import numpy as np
 
 from zhang_xue.gpu.state_v67 import HAS_WARP, wp
+from zhang_xue.gpu.kernels.rect_geometry_v234 import _segment_hits_rect3d_v234
 
 G0_1M: float = (299_792_458.0 / (4.0 * math.pi * 2.4e9)) ** 2
 EXCESS_NLOS_LIN: float = 10.0 ** (-12.0 / 10.0)
@@ -68,32 +69,36 @@ def compute_channel_gain_v67_np(
                 dz = float(p[e, j, 2]) - float(p[e, i, 2])
                 dist = max(1.0, math.sqrt(dx * dx + dy * dy + dz * dz))
                 n_blocks = 0
+                from zhang_xue.environment.rect_geometry_v234 import segment_box_hit
                 for b in range(len(b_arr)):
-                    bx, by, br, bh = float(b_arr[b, 0]), float(b_arr[b, 1]), float(b_arr[b, 2]), float(b_arr[b, 3])
-                    fx = float(p[e, i, 0]) - bx
-                    fy = float(p[e, i, 1]) - by
-                    a = dx * dx + dy * dy
-                    if a < 1e-9:
-                        if fx * fx + fy * fy <= br * br and min(float(p[e, i, 2]), float(p[e, j, 2])) <= bh and max(float(p[e, i, 2]), float(p[e, j, 2])) >= 0.0:
-                            n_blocks += 1
-                            if obstacle_model != "multi_obstacle":
-                                break
-                        continue
-                    bb = 2.0 * (fx * dx + fy * dy)
-                    cc = fx * fx + fy * fy - br * br
-                    disc = bb * bb - 4.0 * a * cc
-                    if disc < 0.0:
-                        continue
-                    sd = math.sqrt(disc)
-                    t_lo = max(0.0, min((-bb - sd) / (2.0 * a), (-bb + sd) / (2.0 * a)))
-                    t_hi = min(1.0, max((-bb - sd) / (2.0 * a), (-bb + sd) / (2.0 * a)))
-                    if t_lo <= t_hi:
-                        z_lo = float(p[e, i, 2]) + t_lo * dz
-                        z_hi = float(p[e, i, 2]) + t_hi * dz
-                        if min(z_lo, z_hi) <= bh and max(z_lo, z_hi) >= 0.0:
-                            n_blocks += 1
-                            if obstacle_model != "multi_obstacle":
-                                break
+                    bx, by, br, bh = (float(v) for v in b_arr[b, :4])
+                    if bh < 0.0:
+                        hit=segment_box_hit(p[e,i],p[e,j],(bx,by,br,bh))
+                    else:
+                        # Preserve exact legacy cylinder ray test.
+                        fx = float(p[e,i,0])-bx
+                        fy = float(p[e,i,1])-by
+                        a = dx*dx+dy*dy
+                        hit=False
+                        if a<1e-9:
+                            hit=(fx*fx+fy*fy<=br*br and min(float(p[e,i,2]),float(p[e,j,2]))<=bh
+                                 and max(float(p[e,i,2]),float(p[e,j,2]))>=0.0)
+                        else:
+                            bb=2.0*(fx*dx+fy*dy)
+                            cc=fx*fx+fy*fy-br*br
+                            disc=bb*bb-4.0*a*cc
+                            if disc>=0.0:
+                                sd=math.sqrt(disc)
+                                t_lo=max(0.0,min((-bb-sd)/(2.0*a),(-bb+sd)/(2.0*a)))
+                                t_hi=min(1.0,max((-bb-sd)/(2.0*a),(-bb+sd)/(2.0*a)))
+                                if t_lo<=t_hi:
+                                    z_lo=float(p[e,i,2])+t_lo*dz
+                                    z_hi=float(p[e,i,2])+t_hi*dz
+                                    hit=min(z_lo,z_hi)<=bh and max(z_lo,z_hi)>=0.0
+                    if hit:
+                        n_blocks+=1
+                        if obstacle_model!="multi_obstacle":
+                            break
                 if obstacle_model == "rf_opaque":
                     g = 0.0 if n_blocks else G0_1M / (dist * dist)
                 elif obstacle_model == "multi_obstacle":
@@ -169,6 +174,12 @@ if HAS_WARP:
             a = dx * dx + dy * dy
             for b in range(n_bld):
                 bx, by, br, bh = buildings[e * b_stride + b, 0], buildings[e * b_stride + b, 1], buildings[e * b_stride + b, 2], buildings[e * b_stride + b, 3]
+                if bh < 0.0:
+                    if _segment_hits_rect3d_v234(xi,yi,zi,xj,yj,zj,bx,by,br,-bh)!=0:
+                        n_blocks += 1
+                        if obstacle_model_id != 1:
+                            break
+                    continue
                 fx, fy = xi - bx, yi - by
                 if a < 1.0e-9:
                     if fx * fx + fy * fy <= br * br and wp.min(zi, zj) <= bh and wp.max(zi, zj) >= 0.0:

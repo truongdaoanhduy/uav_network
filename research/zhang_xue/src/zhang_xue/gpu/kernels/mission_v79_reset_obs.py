@@ -5,6 +5,7 @@ from zhang_xue.gpu.kernels.events_v67 import _arm_idle_v67, _finish_tx_v67, _sel
 from zhang_xue.gpu.kernels.mac_v67 import _busy_v67, _qpop_pos_v67, _rand_slot_v67, _start_v67
 from zhang_xue.gpu.kernels.mission_v79_kernels import GRID, N_UAV, NUM_CELLS, _fuse_uq88_v79, _mix_seed_v103
 from zhang_xue.gpu.kernels.phy_v67 import _in_blackout_v67
+from zhang_xue.gpu.kernels.rect_geometry_v234 import _segment_hits_rect_xy_v234
 from zhang_xue.gpu.state_v67 import (
     HAS_WARP, HELLO_INT_US, HELLO_V89_TX_US, NEVER_US, PKT_E2E_ACK,
     ST_BACKOFF, ST_DIFS, ST_IDLE, ST_SIFS, ST_TX, ST_TX_ACK, ST_WAIT_ACK, TX_MAC_ACK_US,
@@ -164,7 +165,12 @@ if HAS_WARP:
                 bx = buildings[e * b_stride + k, 0]
                 by = buildings[e * b_stride + k, 1]
                 br = buildings[e * b_stride + k, 2]
-                if (cx - bx) * (cx - bx) + (cy - by) * (cy - by) <= br * br:
+                fourth=buildings[e*b_stride+k,3]
+                if fourth < 0.0:
+                    if _segment_hits_rect_xy_v234(cx,cy,cx,cy,bx,by,br,-fourth)!=0:
+                        valid=0
+                        break
+                elif (cx - bx) * (cx - bx) + (cy - by) * (cy - by) <= br * br:
                     valid = 0
                     break
             target_legal_mask[e, c] = wp.uint8(valid)
@@ -206,7 +212,12 @@ if HAS_WARP:
                     bx = buildings[e * b_stride + k, 0]
                     by = buildings[e * b_stride + k, 1]
                     br = buildings[e * b_stride + k, 2]
-                    if (cx - bx) * (cx - bx) + (cy - by) * (cy - by) <= br * br:
+                    fourth=buildings[e*b_stride+k,3]
+                    if fourth<0.0:
+                        if _segment_hits_rect_xy_v234(cx,cy,cx,cy,bx,by,br,-fourth)!=0:
+                            blocked=1
+                            break
+                    elif (cx - bx) * (cx - bx) + (cy - by) * (cy - by) <= br * br:
                         blocked = 1
                         break
                 if blocked != 0:

@@ -308,13 +308,13 @@ class _TransitionMixin:
                         if c.enable_3d_sensing_occlusion:
                             # C2 fix: skip cells inside building footprint or occluded by 70-80m buildings
                             occluded = False
+                            from .rect_geometry_v234 import contains_building_xy, building_segment_hits
                             for bx, by, br, bh in self.buildings:
-                                if math.hypot(cell_x - bx, cell_y - by) <= br:
-                                    occluded = True
+                                building=(bx,by,br,bh)
+                                if contains_building_xy(cell_x,cell_y,building):
+                                    occluded=True
                                     break
-                                if segment_hits_cylinder_3d_fp32(
-                                    self.positions[u], np.array([cell_x, cell_y, 0.0]), bx, by, br, bh
-                                ):
+                                if building_segment_hits(self.positions[u],(cell_x,cell_y,0.0),building):
                                     occluded = True
                                     break
                             if occluded:
