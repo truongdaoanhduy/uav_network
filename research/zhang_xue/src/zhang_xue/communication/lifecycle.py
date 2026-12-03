@@ -245,6 +245,7 @@ class _NetworkLifecycleMixin:
                     grid_w=self.grid_w, cell_size_m=self.cell_size_m, blackout_r=self.blackout_r,
                     obstacle_model=self.rf_obstacle_model,
                     per_building_loss_db=self.rf_per_building_loss_db,
+                    blackout_shape=getattr(self, "blackout_shape", "manhattan"),
                 )
                 self.chan_gain[i, j] = g
                 self.chan_gain[j, i] = g

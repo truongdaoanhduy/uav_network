@@ -84,7 +84,7 @@ class _ObservationMixin:
         mask = np.zeros((self.actor_n, self.disc_dim), dtype=np.uint8)
         mask[:, 0] = 1
         for u in range(self.actor_n):
-            own_radio = not is_in_blackout(self.positions[u], self.blackout_centers, manhattan_r=self.blackout_r, grid_w=self.grid_w, cell_size_m=self.cell_size_m)
+            own_radio = not is_in_blackout(self.positions[u], self.blackout_centers, manhattan_r=self.blackout_r, grid_w=self.grid_w, cell_size_m=self.cell_size_m, shape=self.cfg.blackout_shape)
             own_alive = self.battery_j[u] > 0
             soc = max(0.0, self.battery_j[u] / self.batt_cfg.e_max_j)
             gcs_dx = (self.positions[self.gcs_id, 0] - self.positions[u, 0]) / self.cfg.map_size_m

@@ -311,7 +311,7 @@ class WarpCompressedRadioNetworkV67:
             inputs=[
                 p_gpu, self.data["radio_alive"], b_gpu, bo_gpu, self.data["gain"],
                 self.radio_n, n_bld, n_bo, int(blackout_r),
-                self.grid_w, float(cell_size_m), model_id, float(per_building_loss_db),
+                self.grid_w, float(cell_size_m), model_id, float(per_building_loss_db), 0, 0, 0,
             ],
             device=self.device,
         )

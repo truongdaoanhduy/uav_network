@@ -8,6 +8,7 @@
 num_uavs: 6
 randomize_geometry: true
 randomize_sizes: true
+blackout_shape: circle
 num_buildings: 10
 num_blackouts: 5
 gcs_x_m: 0.0

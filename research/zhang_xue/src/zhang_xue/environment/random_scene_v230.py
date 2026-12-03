@@ -14,7 +14,11 @@ import numpy as np
 SPAWNS_XY = tuple((90.0 + 120.0 * u, 110.0 + 30.0 * (u % 2)) for u in range(6))
 
 
-def generate_scene(rng: np.random.Generator, num_buildings: int = 10, num_blackouts: int = 5, *, randomize_sizes: bool = False):
+def generate_scene(rng: np.random.Generator, num_buildings: int = 10, num_blackouts: int = 5, *, randomize_sizes: bool = False, blackout_shape: str = "manhattan"):
+    if blackout_shape not in ("manhattan", "circle"):
+        raise ValueError("invalid blackout_shape")
+    if blackout_shape == "circle" and not randomize_sizes:
+        raise ValueError("circle mode requires randomize_sizes")
     buildings: list[tuple[float,float,float,float]] = []
     for _ in range(num_buildings):
         radius = float(rng.integers(30, 61)) if randomize_sizes else 45.0
@@ -37,9 +41,13 @@ def generate_scene(rng: np.random.Generator, num_buildings: int = 10, num_blacko
         radius = int(rng.integers(2, 5)) if randomize_sizes else 3
         for _attempt in range(512):
             cx,cy = (int(q) for q in rng.integers(3,17,size=2))
-            if (cx,cy) in blackouts:
+            if any((cx,cy) == tuple(b[:2]) for b in blackouts):
                 continue
-            if any(abs(int(sx//50)-cx)+abs(int(sy//50)-cy) <= radius for sx,sy in SPAWNS_XY):
+            if blackout_shape == "circle":
+                x_m, y_m = (cx + 0.5) * 50.0, (cy + 0.5) * 50.0
+                if any((sx-x_m)**2 + (sy-y_m)**2 <= (radius*50.0)**2 for sx,sy in SPAWNS_XY):
+                    continue
+            elif any(abs(int(sx//50)-cx)+abs(int(sy//50)-cy) <= radius for sx,sy in SPAWNS_XY):
                 continue
             blackouts.append((cx,cy,radius) if randomize_sizes else (cx,cy))
             break

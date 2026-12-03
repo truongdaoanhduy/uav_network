@@ -67,6 +67,7 @@ class ZhangXue7NodePacketEnv(_ObservationMixin, _TransitionMixin):
             obs_schema_v2=self.cfg.obs_schema_v2,
         )
 
+        self.net.blackout_shape = self.cfg.blackout_shape
         self.gimbal_azimuth_rad = np.zeros((self.actor_n,), dtype=np.float64)
         self.positions = np.zeros((self.radio_n, 3), dtype=np.float64)
         self.velocities = np.zeros((self.actor_n, 2), dtype=np.float64)
@@ -147,11 +148,12 @@ class ZhangXue7NodePacketEnv(_ObservationMixin, _TransitionMixin):
             from .random_scene_v230 import generate_scene
             self.buildings, self.blackout_centers, self.blackout_r = generate_scene(
                 self.rng, self.cfg.num_buildings, self.cfg.num_blackouts,
-                randomize_sizes=self.cfg.randomize_sizes,
+                randomize_sizes=self.cfg.randomize_sizes, blackout_shape=self.cfg.blackout_shape,
             )
             self.net.buildings = list(self.buildings)
             self.net.blackout_centers = list(self.blackout_centers)
             self.net.blackout_r = int(self.blackout_r)
+            self.net.blackout_shape = self.cfg.blackout_shape
         self.episode_id += 1
         self.t = 0
         self.positions.fill(0.0)

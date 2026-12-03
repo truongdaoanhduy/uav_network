@@ -38,6 +38,7 @@ class GPUWorldV79Params:
     num_targets: int = 15
     random_geometry: bool = False
     randomize_sizes: bool = False
+    blackout_shape_id: int = 0  # 0 Manhattan / legacy; 1 Euclidean circle
     num_buildings: int = 5
     num_blackouts: int = 2
     gcs_x_m: float = 50.0
@@ -97,6 +98,10 @@ class GPUWorldV79Params:
             raise ValueError("V230/V231 scenario flags/num_targets must be strongly typed")
         if self.randomize_sizes and not self.random_geometry:
             raise ValueError("randomize_sizes requires random_geometry")
+        if type(self.blackout_shape_id) is not int or self.blackout_shape_id not in (0,1):
+            raise ValueError("blackout_shape_id must be 0 or 1")
+        if self.blackout_shape_id and not self.randomize_sizes:
+            raise ValueError("circular blackout requires randomize_sizes")
         if not (1 <= self.num_targets <= 400):
             raise ValueError("V230 num_targets outside 1..400")
         if self.random_geometry and (self.num_buildings != 10 or self.num_blackouts != 5 or self.num_targets != 25):
@@ -227,6 +232,7 @@ class GPUWorldV79Params:
             num_targets=int(scenario.num_targets),
             random_geometry=bool(scenario.randomize_geometry),
             randomize_sizes=bool(scenario.randomize_sizes),
+            blackout_shape_id=(0 if scenario.blackout_shape == "manhattan" else 1),
             num_buildings=int(scenario.num_buildings),
             num_blackouts=int(scenario.num_blackouts),
             gcs_x_m=float(scenario.gcs_x_m),
@@ -381,7 +387,7 @@ class WarpParallelMissionV79:
             self._launch(reset_random_scene_v230, self.envs, [
                 done_wp, w["episode_id"], self.build_wp, self.blackout_wp,
                 w["geometry_error"], len(self.buildings), len(self.blackouts), int(self.params.seed),
-                int(self.params.randomize_sizes),
+                int(self.params.randomize_sizes), int(self.params.blackout_shape_id),
             ])
         u_prev_init = (math.log(3.0) / math.log(5.0)) if self.params.exploration_reward_mode == "deng_entropy" else 1.0
         self._launch(_reset_world_v79, self.envs, [
@@ -437,7 +443,7 @@ class WarpParallelMissionV79:
         self._launch(compute_channel_gain_v67, (self.envs, 7), [
             self.buffers["positions"], n.data["radio_alive"], self.build_wp, self.blackout_wp,
             n.data["gain"], 7, len(self.buildings), len(self.blackouts), self.blackout_r,
-            20, 50.0, self.obstacle_model_id, float(self.params.per_building_loss_db), int(self.b_stride), int(self.bo_stride),
+            20, 50.0, self.obstacle_model_id, float(self.params.per_building_loss_db), int(self.b_stride), int(self.bo_stride), int(self.params.blackout_shape_id),
         ])
 
     def _observe(self):
@@ -449,7 +455,7 @@ class WarpParallelMissionV79:
         self._launch(compute_dirty_dest_v67, (self.envs, 6, 7), [n.state, n.dims])
         self._launch(_observe_core_v79, (self.envs, 6), [
             n.state, n.dims, w["positions"], w["velocities"], w["battery"],
-            self.blackout_wp, len(self.blackouts), self.blackout_r, int(self.bo_stride),
+            self.blackout_wp, len(self.blackouts), self.blackout_r, int(self.bo_stride), int(self.params.blackout_shape_id),
             w["obs"], w["mask"], float(p.e_max_j), float(p.queue_capacity), float(p.v_max_mps),
         ])
         self._launch(_observe_map_v79, (self.envs, 6, 100), [

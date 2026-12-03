@@ -229,7 +229,7 @@ if HAS_WARP:
     def _observe_core_v79(
         net: NetworkBuffersV67, dims: SimDimsV67, pos: wp.array3d(dtype=wp.float32),
         vel: wp.array3d(dtype=wp.float32), batt: wp.array2d(dtype=wp.float32),
-        blackout_xy: wp.array2d(dtype=wp.int32), n_bo: int, blackout_r: int, bo_stride: int,
+        blackout_xy: wp.array2d(dtype=wp.int32), n_bo: int, blackout_r: int, bo_stride: int, blackout_shape_id: int,
         obs: wp.array3d(dtype=wp.float32), mask: wp.array3d(dtype=wp.uint8),
         battery_max: float, qcap: float, v_max: float,
     ):
@@ -241,7 +241,7 @@ if HAS_WARP:
         dx = (gx - x) / 1000.0
         dy = (gy - y) / 1000.0
         soc = wp.clamp(batt[e, u] / battery_max, 0.0, 1.0)
-        in_bo = _in_blackout_v67(x, y, GRID, 50.0, blackout_xy, n_bo, blackout_r, e * bo_stride, bo_stride)
+        in_bo = _in_blackout_v67(x, y, GRID, 50.0, blackout_xy, n_bo, blackout_r, e * bo_stride, bo_stride, blackout_shape_id)
         own_radio = 1 if (net.radio_alive[e, u] != wp.uint8(0) and in_bo == 0 and soc > 0.0) else 0
         obs[e, u, 0] = x / 1000.0
         obs[e, u, 1] = y / 1000.0

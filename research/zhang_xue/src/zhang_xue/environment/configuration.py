@@ -18,6 +18,7 @@ class EnvConfigV54:
     # V230 opt-in randomized urban scenario (V157 defaults are unchanged).
     randomize_geometry: bool = False
     randomize_sizes: bool = False  # V231 opt-in: radii per building/blackout, height fixed at 75m
+    blackout_shape: str = "manhattan"  # V231: "circle" | "manhattan"; V157/V230 keep old behavior
     num_buildings: int = 5
     num_blackouts: int = 2
     gcs_x_m: float = 50.0
@@ -111,6 +112,10 @@ class EnvConfigV54:
             raise ValueError("randomize_geometry must be bool")
         if type(self.randomize_sizes) is not bool or (self.randomize_sizes and not self.randomize_geometry):
             raise ValueError("randomize_sizes requires randomize_geometry=true")
+        if self.blackout_shape not in ("manhattan", "circle"):
+            raise ValueError("blackout_shape must be 'manhattan' or 'circle'")
+        if self.blackout_shape == "circle" and not self.randomize_sizes:
+            raise ValueError("circle blackout requires randomize_sizes=true; fixed legacy maps remain Manhattan")
         if type(self.num_buildings) is not int or not 1 <= self.num_buildings <= 20:
             raise ValueError("num_buildings must be integer [1,20]")
         if type(self.num_blackouts) is not int or not 0 <= self.num_blackouts <= 10:

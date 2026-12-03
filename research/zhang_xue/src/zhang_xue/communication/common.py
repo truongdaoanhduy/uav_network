@@ -198,7 +198,22 @@ def is_in_blackout(
     manhattan_r: int = CANONICAL_BLACKOUT_R,
     grid_w: int = GRID_W,
     cell_size_m: float = CELL_SIZE_M,
+    *,
+    shape: str = "manhattan",
 ) -> bool:
+    if shape not in ("manhattan", "circle"):
+        raise ValueError("unsupported blackout geometry: " + repr(shape))
+    if shape == "circle":
+        # Continuous metres: center is the midpoint of a sampled grid cell.
+        # Unlike a cell-center rasterization, this is checked at the actual XY position.
+        for region in centers:
+            ix, iy = int(region[0]), int(region[1])
+            r_cells = int(region[2]) if len(region) == 3 else manhattan_r
+            dx = float(pos[0]) - (ix + 0.5) * cell_size_m
+            dy = float(pos[1]) - (iy + 0.5) * cell_size_m
+            if dx * dx + dy * dy <= (r_cells * cell_size_m) ** 2:
+                return True
+        return False
     cx = max(0, min(grid_w - 1, int(pos[0] // cell_size_m)))
     cy = max(0, min(grid_w - 1, int(pos[1] // cell_size_m)))
     return any(abs(cx - region[0]) + abs(cy - region[1]) <=
@@ -219,6 +234,7 @@ def link_path_gain(
     *,
     obstacle_model: str = "binary_nlos",
     per_building_loss_db: float = 12.0,
+    blackout_shape: str = "manhattan",
 ) -> float:
     """Three explicit PHY assumptions; legacy binary mode is unchanged.
 
@@ -232,7 +248,7 @@ def link_path_gain(
         raise ValueError(f"Unsupported obstacle_model {obstacle_model!r}")
     if not math.isfinite(per_building_loss_db) or per_building_loss_db < 0.0:
         raise ValueError("per_building_loss_db must be finite and >= 0")
-    if is_in_blackout(p0, blackout_centers, manhattan_r=blackout_r, grid_w=grid_w, cell_size_m=cell_size_m) or is_in_blackout(p1, blackout_centers, manhattan_r=blackout_r, grid_w=grid_w, cell_size_m=cell_size_m):
+    if is_in_blackout(p0, blackout_centers, manhattan_r=blackout_r, grid_w=grid_w, cell_size_m=cell_size_m, shape=blackout_shape) or is_in_blackout(p1, blackout_centers, manhattan_r=blackout_r, grid_w=grid_w, cell_size_m=cell_size_m, shape=blackout_shape):
         return 0.0
     d = max(1.0, math.dist(p0, p1))
     g_ref = (SPEED_OF_LIGHT / (4.0 * math.pi * fc_hz)) ** 2

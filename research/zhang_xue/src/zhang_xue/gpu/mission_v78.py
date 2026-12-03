@@ -433,7 +433,7 @@ class WarpParallelMissionV78:
         self._launch(compute_channel_gain_v67,(self.envs,7),[
              self.buffers['positions'],n.data['radio_alive'],self.build_wp,self.blackout_wp,
              n.data['gain'],7,len(self.buildings),len(self.blackouts),self.blackout_r,
-             20,50.0,self.obstacle_model_id,float(self.params.per_building_loss_db)])
+             20,50.0,self.obstacle_model_id,float(self.params.per_building_loss_db),0,0,0])
 
     def _observe(self):
         from zhang_xue.gpu.kernels.inject_v67 import compute_dirty_dest_v67

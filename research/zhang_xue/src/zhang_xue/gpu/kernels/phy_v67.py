@@ -23,12 +23,15 @@ def compute_channel_gain_v67_np(
     *,
     obstacle_model: str = "binary_nlos",
     per_building_loss_db: float = 12.0,
+    blackout_shape: str = "manhattan",
 ) -> np.ndarray:
     """Parameterized NumPy reference matching `compute_channel_gain_v67` bit-for-bit."""
     if obstacle_model not in ("binary_nlos", "multi_obstacle", "rf_opaque"):
         raise ValueError(f"Invalid obstacle_model: {obstacle_model}")
     if not math.isfinite(per_building_loss_db) or per_building_loss_db < 0:
         raise ValueError("per_building_loss_db must be finite and non-negative")
+    if blackout_shape not in ("manhattan", "circle"):
+        raise ValueError("unknown blackout_shape")
     p = np.asarray(pos, dtype=np.float32)
     e_n, r_n, _ = p.shape
     gain = np.zeros((e_n, r_n, r_n), dtype=np.float32)
@@ -40,7 +43,12 @@ def compute_channel_gain_v67_np(
         cy = max(0, min(grid_w - 1, int(math.floor(y / cell_size_m))))
         for m in range(len(bo_arr)):
             radius = int(bo_arr[m, 2]) if bo_arr.shape[1] == 3 else int(blackout_r)
-            if abs(cx - int(bo_arr[m, 0])) + abs(cy - int(bo_arr[m, 1])) <= radius:
+            if blackout_shape == "circle":
+                dx_m = x - (int(bo_arr[m, 0]) + 0.5) * cell_size_m
+                dy_m = y - (int(bo_arr[m, 1]) + 0.5) * cell_size_m
+                if dx_m * dx_m + dy_m * dy_m <= (radius * cell_size_m)**2:
+                    return True
+            elif abs(cx - int(bo_arr[m, 0])) + abs(cy - int(bo_arr[m, 1])) <= radius:
                 return True
         return False
 
@@ -101,7 +109,7 @@ if HAS_WARP:
     @wp.func
     def _in_blackout_v67(
         x: float, y: float, grid_w: int, cell_size_m: float,
-        blackout_xy: wp.array2d(dtype=wp.int32), n_bo: int, blackout_r: int, bo_off: int, bo_stride: int,
+        blackout_xy: wp.array2d(dtype=wp.int32), n_bo: int, blackout_r: int, bo_off: int, bo_stride: int, blackout_shape_id: int,
     ) -> int:
         cx = wp.clamp(int(wp.floor(x / cell_size_m)), 0, grid_w - 1)
         cy = wp.clamp(int(wp.floor(y / cell_size_m)), 0, grid_w - 1)
@@ -109,7 +117,15 @@ if HAS_WARP:
             radius = blackout_r
             if bo_stride > 0:
                 radius = blackout_xy[bo_off + m, 2]
-            if wp.abs(cx - blackout_xy[bo_off + m, 0]) + wp.abs(cy - blackout_xy[bo_off + m, 1]) <= radius:
+            if blackout_shape_id == 1:
+                cx_m = (float(blackout_xy[bo_off + m, 0]) + 0.5) * cell_size_m
+                cy_m = (float(blackout_xy[bo_off + m, 1]) + 0.5) * cell_size_m
+                dx_m = x - cx_m
+                dy_m = y - cy_m
+                r_m = float(radius) * cell_size_m
+                if dx_m * dx_m + dy_m * dy_m <= r_m * r_m:
+                    return 1
+            elif wp.abs(cx - blackout_xy[bo_off + m, 0]) + wp.abs(cy - blackout_xy[bo_off + m, 1]) <= radius:
                 return 1
         return 0
 
@@ -127,7 +143,7 @@ if HAS_WARP:
         grid_w: int,
         cell_size_m: float,
         obstacle_model_id: int,
-        per_building_loss_db: float, b_stride: int, bo_stride: int,
+        per_building_loss_db: float, b_stride: int, bo_stride: int, blackout_shape_id: int,
     ):
         # Thread (e, i) owns row gain[e, i, :] exclusively to avoid cross-row write races.
         e, i = wp.tid()
@@ -138,13 +154,13 @@ if HAS_WARP:
                 gain[e, i, j] = 0.0
             return
         xi, yi, zi = pos[e, i, 0], pos[e, i, 1], pos[e, i, 2]
-        bo_i = _in_blackout_v67(xi, yi, grid_w, cell_size_m, blackout_xy, n_bo, blackout_r, e * bo_stride, bo_stride)
+        bo_i = _in_blackout_v67(xi, yi, grid_w, cell_size_m, blackout_xy, n_bo, blackout_r, e * bo_stride, bo_stride, blackout_shape_id)
         for j in range(n_radio):
             if j == i or alive[e, j] == wp.uint8(0) or bo_i == 1:
                 gain[e, i, j] = 0.0
                 continue
             xj, yj, zj = pos[e, j, 0], pos[e, j, 1], pos[e, j, 2]
-            if _in_blackout_v67(xj, yj, grid_w, cell_size_m, blackout_xy, n_bo, blackout_r, e * bo_stride, bo_stride) == 1:
+            if _in_blackout_v67(xj, yj, grid_w, cell_size_m, blackout_xy, n_bo, blackout_r, e * bo_stride, bo_stride, blackout_shape_id) == 1:
                 gain[e, i, j] = 0.0
                 continue
             dx, dy, dz = xj - xi, yj - yi, zj - zi
