@@ -101,7 +101,8 @@ def run(out:Path,seed:int=44):
     assert first['target_cells']!=second['target_cells']
     assert first['uav_positions']!=second['uav_positions']
     assert first['gcs_position']==second['gcs_position']==[0.,0.,0.]
-    fig,axs=plt.subplots(1,2,figsize=(15.0,8.0),layout='constrained')
+    fig,axs=plt.subplots(1,2,figsize=(16.0,9.1))
+    fig.subplots_adjust(left=.055,right=.975,bottom=.19,top=.88,wspace=.16)
     fig.suptitle('V235 — REAL Warp reset: rectangular buildings + circular no-network zones',fontsize=16,fontweight='bold')
     for ax,s in zip(axs,[first,second]):render_subplot(ax,s)
     legend=[
@@ -111,7 +112,7 @@ def run(out:Path,seed:int=44):
         Line2D([],[],marker='^',ls='none',color='#119354',label='6 UAV randomized within 200m of GCS'),
         Line2D([],[],marker='*',ls='none',color='#111827',label='GCS fixed at (0,0,0)'),
     ]
-    fig.legend(handles=legend,loc='lower center',bbox_to_anchor=(.5,-.03),ncols=3,fontsize=10,frameon=False)
+    fig.legend(handles=legend,loc='lower center',bbox_to_anchor=(.5,.022),ncols=3,fontsize=10,frameon=False,columnspacing=1.5)
     out.parent.mkdir(parents=True,exist_ok=True)
     fig.savefig(out,dpi=155,bbox_inches='tight',facecolor='white',pad_inches=.2)
     plt.close(fig)
