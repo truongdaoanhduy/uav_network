@@ -8,18 +8,79 @@ from zhang_xue.gpu.state_v67 import HAS_WARP, wp
 from zhang_xue.gpu.kernels.mission_v79_kernels import _mix_seed_v103
 
 if HAS_WARP:
+    @wp.func
+    def _v232_unit_counter(e: int, ep: int, drone: int, trial: int, seed_value: int, angle: int) -> float:
+        # Stateless, domain-separated 32-bit hash. No rejection-stream merge:
+        # each (world, episode, UAV, trial, radius-vs-angle) is keyed afresh.
+        world_episode = wp.uint32(ep + 1) * wp.uint32(8192) + wp.uint32(e)
+        salt = wp.uint32(drone * 4096 + trial) * wp.uint32(2654435761)
+        key = wp.uint32(seed_value) ^ world_episode ^ salt ^ wp.uint32(0x234f5)
+        if angle != 0:
+            key = key ^ wp.uint32(0xC6BC2796)
+        hashed = wp.uint32(_mix_seed_v103(wp.int32(key)))
+        return float(hashed >> wp.uint32(8)) * (1.0 / 16777216.0)
+
     @wp.kernel
     def reset_random_scene_v230(
         done: wp.array(dtype=wp.uint8), ep_id: wp.array(dtype=wp.int32),
         buildings: wp.array2d(dtype=wp.float32), blackouts: wp.array2d(dtype=wp.int32),
-        errors: wp.array(dtype=wp.uint8),
+        launch_xy: wp.array3d(dtype=wp.float32), errors: wp.array(dtype=wp.uint8),
         n_buildings: int, n_blackouts: int, seed: int, randomize_sizes: int, blackout_shape_id: int,
+        uav_initialization_id: int, launch_radius_m: float,
     ):
         e = wp.tid()
         if done[e] == wp.uint8(0):
             return
         errors[e] = wp.uint8(0)
-        rng = wp.rand_init(_mix_seed_v103(seed ^ (e * 2654435761) ^ ((ep_id[e] + 1) * 11939) ^ 0x234f5))
+        # Legacy V230/V231 RNG remains byte-for-byte on the old branch path.
+        # V232 uses unique world/episode index and stateless per-candidate keys;
+        # avoids old XOR-seed collisions and rejection-stream convergence.
+        if uav_initialization_id == 1:
+            # 13-bit world id (E<=8192), remaining 19 bits for episode counter.
+            # The hash in _mix_seed_v103 is a uint32 bijection (odd multiply).
+            if e >= 8192 or ep_id[e] < 0 or ep_id[e] >= 524287:
+                errors[e] = wp.uint8(4)
+                return
+            unique_world_episode = wp.uint32(ep_id[e] + 1) * wp.uint32(8192) + wp.uint32(e)
+            seed_key = wp.int32(wp.uint32(seed) ^ unique_world_episode ^ wp.uint32(0x234f5))
+            # Warp RNG handles only buildings/blackouts in V232. Spawn uses
+            # stateless counter hashing, not 32-bit rand_init streams.
+            rng = wp.rand_init(_mix_seed_v103(seed_key))
+        else:
+            rng = wp.rand_init(_mix_seed_v103(seed ^ (e * 2654435761) ^ ((ep_id[e] + 1) * 11939) ^ 0x234f5))
+        for u in range(6):
+            if uav_initialization_id == 0:
+                launch_xy[e,u,0] = 90.0 + 120.0 * float(u)
+                launch_xy[e,u,1] = 110.0 + 30.0 * float(u % 2)
+            else:
+                placed = int(0)
+                for _trial in range(4096):
+                    # Counter-based: each (episode, world, UAV, trial) gets
+                    # independent draws. Rejection cannot merge RNG streams.
+                    radial_u = _v232_unit_counter(e, ep_id[e], u, _trial, seed, 0)
+                    angular_u = _v232_unit_counter(e, ep_id[e], u, _trial, seed, 1)
+                    radius = launch_radius_m * wp.sqrt(radial_u)
+                    theta = 1.5707963267948966 * angular_u
+                    sx = radius * wp.cos(theta)
+                    sy = radius * wp.sin(theta)
+                    # Physical Safety Shield has a 10-m map wall buffer.
+                    if sx < 10.0 or sy < 10.0 or sx > 990.0 or sy > 990.0:
+                        continue
+                    valid = int(1)
+                    for j in range(u):
+                        dx = sx - launch_xy[e,j,0]
+                        dy = sy - launch_xy[e,j,1]
+                        if dx*dx + dy*dy <= 2500.0:
+                            valid = 0
+                            break
+                    if valid != 0:
+                        launch_xy[e,u,0] = sx
+                        launch_xy[e,u,1] = sy
+                        placed = 1
+                        break
+                if placed == 0:
+                    errors[e] = wp.uint8(3)
+                    return
         for k in range(n_buildings):
             radius = 45.0
             if randomize_sizes != 0:
@@ -32,8 +93,8 @@ if HAS_WARP:
                 y = (float(iy) + 0.5) * 50.0
                 valid = int(1)
                 for u in range(6):
-                    sx = 90.0 + 120.0 * float(u)
-                    sy = 110.0 + 30.0 * float(u % 2)
+                    sx = launch_xy[e,u,0]
+                    sy = launch_xy[e,u,1]
                     clearance = 115.0
                     if randomize_sizes != 0:
                         clearance = radius + 70.0
@@ -79,11 +140,12 @@ if HAS_WARP:
                         break
                 if valid != 0:
                     for u in range(6):
-                        scx = int((90.0 + 120.0 * float(u)) / 50.0)
-                        scy = int((110.0 + 30.0 * float(u % 2)) / 50.0)
+                        sx_m = launch_xy[e,u,0]
+                        sy_m = launch_xy[e,u,1]
+                        scx = int(sx_m / 50.0)
+                        scy = int(sy_m / 50.0)
                         if blackout_shape_id == 1:
-                            sx_m = 90.0 + 120.0 * float(u)
-                            sy_m = 110.0 + 30.0 * float(u % 2)
+                            # Actual sampled launch coordinates, not the frozen V157 layout.
                             dx_m = sx_m - (float(cx) + 0.5) * 50.0
                             dy_m = sy_m - (float(cy) + 0.5) * 50.0
                             radius_m = float(bo_radius) * 50.0

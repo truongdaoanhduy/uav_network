@@ -39,6 +39,8 @@ class GPUWorldV79Params:
     random_geometry: bool = False
     randomize_sizes: bool = False
     blackout_shape_id: int = 0  # 0 Manhattan / legacy; 1 Euclidean circle
+    uav_initialization_id: int = 0  # 0 legacy fixed; 1 random quarter-disk around GCS
+    launch_radius_m: float = 200.0
     num_buildings: int = 5
     num_blackouts: int = 2
     gcs_x_m: float = 50.0
@@ -102,6 +104,16 @@ class GPUWorldV79Params:
             raise ValueError("blackout_shape_id must be 0 or 1")
         if self.blackout_shape_id and not self.randomize_sizes:
             raise ValueError("circular blackout requires randomize_sizes")
+        if type(self.uav_initialization_id) is not int or self.uav_initialization_id not in (0,1):
+            raise ValueError("uav_initialization_id must be 0 or 1")
+        if type(self.launch_radius_m) not in (int,float) or not math.isfinite(self.launch_radius_m):
+            raise ValueError("launch_radius_m must be finite")
+        if self.uav_initialization_id and not (
+            self.random_geometry and self.envs>=1 and self.launch_radius_m==200.0
+            and self.uav_safe_distance_m==50.0
+            and (self.gcs_x_m,self.gcs_y_m,self.gcs_z_m)==(0.0,0.0,0.0)
+        ):
+            raise ValueError("V232 GCS quarter-disk requires random geometry, 200m radius, 50m spacing, origin GCS")
         if not (1 <= self.num_targets <= 400):
             raise ValueError("V230 num_targets outside 1..400")
         if self.random_geometry and (self.num_buildings != 10 or self.num_blackouts != 5 or self.num_targets != 25):
@@ -233,6 +245,8 @@ class GPUWorldV79Params:
             random_geometry=bool(scenario.randomize_geometry),
             randomize_sizes=bool(scenario.randomize_sizes),
             blackout_shape_id=(0 if scenario.blackout_shape == "manhattan" else 1),
+            uav_initialization_id=(0 if scenario.uav_initialization == "legacy_fixed" else 1),
+            launch_radius_m=float(scenario.launch_radius_m),
             num_buildings=int(scenario.num_buildings),
             num_blackouts=int(scenario.num_blackouts),
             gcs_x_m=float(scenario.gcs_x_m),
@@ -338,6 +352,7 @@ class WarpParallelMissionV79:
             "unsafe_mask": ((params.envs, 6), wp.uint8),
             "reward": ((params.envs,), wp.float32),
             "geometry_error": ((params.envs,), wp.uint8),
+            "launch_xy": ((params.envs, 6, 2), wp.float32),
             "target_legal_mask": ((params.envs, 400), wp.uint8),
             "reward_components": ((params.envs, 8), wp.float32),
             "intervention": ((params.envs,), wp.float32),
@@ -386,8 +401,9 @@ class WarpParallelMissionV79:
             from zhang_xue.gpu.kernels.random_scene_v230 import reset_random_scene_v230
             self._launch(reset_random_scene_v230, self.envs, [
                 done_wp, w["episode_id"], self.build_wp, self.blackout_wp,
-                w["geometry_error"], len(self.buildings), len(self.blackouts), int(self.params.seed),
+                w["launch_xy"], w["geometry_error"], len(self.buildings), len(self.blackouts), int(self.params.seed),
                 int(self.params.randomize_sizes), int(self.params.blackout_shape_id),
+                int(self.params.uav_initialization_id), float(self.params.launch_radius_m),
             ])
         u_prev_init = (math.log(3.0) / math.log(5.0)) if self.params.exploration_reward_mode == "deng_entropy" else 1.0
         self._launch(_reset_world_v79, self.envs, [
@@ -399,7 +415,7 @@ class WarpParallelMissionV79:
             int(self.params.num_targets), self.build_wp, len(self.buildings), int(self.b_stride),
             int(self.params.random_geometry), w["target_legal_mask"],
             float(self.params.gcs_x_m), float(self.params.gcs_y_m), float(self.params.gcs_z_m),
-            w["geometry_error"],
+            w["geometry_error"], w["launch_xy"], int(self.params.uav_initialization_id),
             float(self.params.e_max_j), float(self.params.uav_alt_m), int(self.params.seed),
             float(u_prev_init),
         ])

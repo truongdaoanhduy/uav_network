@@ -142,6 +142,7 @@ if HAS_WARP:
         buildings: wp.array2d(dtype=wp.float32), n_b: int, b_stride: int, random_geometry: int,
         target_legal_mask: wp.array2d(dtype=wp.uint8),
         gcs_x: float, gcs_y: float, gcs_z: float, geom_error: wp.array(dtype=wp.uint8),
+        launch_xy: wp.array3d(dtype=wp.float32), uav_initialization_id: int,
         battery_max: float, uav_alt: float, seed: int, u_prev_init: float,
     ):
         e = wp.tid()
@@ -174,8 +175,12 @@ if HAS_WARP:
             gcs_fp[e, c] = wp.uint8(0)
             gcs_fp_ever[e, c] = wp.uint8(0)
         for u in range(N_UAV):
-            pos[e, u, 0] = 90.0 + 120.0 * float(u)
-            pos[e, u, 1] = 110.0 + 30.0 * float(u % 2)
+            if uav_initialization_id == 1:
+                pos[e, u, 0] = launch_xy[e, u, 0]
+                pos[e, u, 1] = launch_xy[e, u, 1]
+            else:
+                pos[e, u, 0] = 90.0 + 120.0 * float(u)
+                pos[e, u, 1] = 110.0 + 30.0 * float(u % 2)
             pos[e, u, 2] = uav_alt
             pos_xy[e, u, 0] = pos[e, u, 0]
             pos_xy[e, u, 1] = pos[e, u, 1]

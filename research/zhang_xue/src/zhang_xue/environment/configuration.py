@@ -19,6 +19,8 @@ class EnvConfigV54:
     randomize_geometry: bool = False
     randomize_sizes: bool = False  # V231 opt-in: radii per building/blackout, height fixed at 75m
     blackout_shape: str = "manhattan"  # V231: "circle" | "manhattan"; V157/V230 keep old behavior
+    uav_initialization: str = "legacy_fixed"  # V232: opt-in "gcs_quarter_disk"
+    launch_radius_m: float = 200.0
     num_buildings: int = 5
     num_blackouts: int = 2
     gcs_x_m: float = 50.0
@@ -116,6 +118,16 @@ class EnvConfigV54:
             raise ValueError("blackout_shape must be 'manhattan' or 'circle'")
         if self.blackout_shape == "circle" and not self.randomize_sizes:
             raise ValueError("circle blackout requires randomize_sizes=true; fixed legacy maps remain Manhattan")
+        if self.uav_initialization not in ("legacy_fixed", "gcs_quarter_disk"):
+            raise ValueError("uav_initialization must be legacy_fixed or gcs_quarter_disk")
+        if type(self.launch_radius_m) not in (int,float) or not math.isfinite(self.launch_radius_m) or self.launch_radius_m <= 0:
+            raise ValueError("launch_radius_m must be positive and finite")
+        if self.uav_initialization == "gcs_quarter_disk" and not (
+            self.randomize_geometry and self.num_uavs == 6 and self.launch_radius_m == 200.0
+            and self.uav_safe_distance_m == 50.0 and self.map_size_m == 1000.0
+            and (self.gcs_x_m,self.gcs_y_m,self.gcs_z_m)==(0.0,0.0,0.0)
+        ):
+            raise ValueError("V232 quarter-disk launch requires 6 UAV, R=200, safety=50, 1km map, GCS=origin, random geometry")
         if type(self.num_buildings) is not int or not 1 <= self.num_buildings <= 20:
             raise ValueError("num_buildings must be integer [1,20]")
         if type(self.num_blackouts) is not int or not 0 <= self.num_blackouts <= 10:

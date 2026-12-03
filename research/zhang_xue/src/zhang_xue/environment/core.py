@@ -144,11 +144,20 @@ class ZhangXue7NodePacketEnv(_ObservationMixin, _TransitionMixin):
             self.sensor_master_seed = int(seed)
             self.rng = np.random.default_rng(seed)
             self.net.rng = np.random.default_rng(seed + 101)
+        random_spawn_xy = None
+        if self.cfg.uav_initialization == "gcs_quarter_disk":
+            from .random_scene_v230 import sample_launch_sector
+            random_spawn_xy = sample_launch_sector(
+                self.rng, gcs_xy=(self.cfg.gcs_x_m,self.cfg.gcs_y_m),
+                radius_m=self.cfg.launch_radius_m,
+                min_separation_m=self.cfg.uav_safe_distance_m,
+            )
         if self.cfg.randomize_geometry:
             from .random_scene_v230 import generate_scene
             self.buildings, self.blackout_centers, self.blackout_r = generate_scene(
                 self.rng, self.cfg.num_buildings, self.cfg.num_blackouts,
                 randomize_sizes=self.cfg.randomize_sizes, blackout_shape=self.cfg.blackout_shape,
+                spawn_xy=random_spawn_xy,
             )
             self.net.buildings = list(self.buildings)
             self.net.blackout_centers = list(self.blackout_centers)
@@ -171,7 +180,20 @@ class ZhangXue7NodePacketEnv(_ObservationMixin, _TransitionMixin):
                 spawn_scale * (110.0 + 30.0 * (col % 2) + 75.0 * row),
                 self.cfg.uav_alt_m,
             ]
-        self._ensure_safe_spawn(spawn_scale)
+        if random_spawn_xy is not None:
+            # V232: never silently switch a random launch into a fixed fallback.
+            self.positions[:self.actor_n, :2] = random_spawn_xy
+            zeros = np.zeros((self.actor_n,2),dtype=np.float64)
+            alive = np.ones(self.actor_n,dtype=bool)
+            violations = trajectory_safety_violations(
+                self.positions[:self.actor_n,:2],zeros,alive,self.buildings,
+                map_size_m=self.cfg.map_size_m,dt_s=self.cfg.dt_s,
+                uav_safe_distance_m=self.cfg.uav_safe_distance_m,
+            )
+            if any(violations.values()):
+                raise RuntimeError("V232 random launch violates safety invariants")
+        else:
+            self._ensure_safe_spawn(spawn_scale)
         # Scale the fixed GCS *and* spawn geometry together with buildings.
         # Otherwise 2/3 km maps silently relocate the GCS in normalized space.
         self.positions[self.gcs_id] = np.array(

@@ -1,0 +1,27 @@
+{
+  "sampled_episodes": 1048576,
+  "seed": 44,
+  "n_uavs": 6,
+  "gcs_xy": [
+    0,
+    0
+  ],
+  "launch_shape": "90_degree_quarter_disk",
+  "radius_m": 200.0,
+  "min_pair_separation_m": 50.0,
+  "min_wall_margin_m": 10.0,
+  "accepted_uav_positions": 6291456,
+  "accepted_pairwise_comparisons": 15728640,
+  "collision_or_boundary_violations": 0,
+  "placement_failures": 0,
+  "proposals_total": 18518093,
+  "rejected_close_uav_proposals": 9929943,
+  "rejected_wall_proposals": 2296694,
+  "max_proposals_for_one_uav": 196,
+  "minimum_accepted_pair_distance_m": 50.00000838966519,
+  "maximum_accepted_gcs_horizontal_distance_m": 199.99998862918653,
+  "minimum_accepted_wall_coordinate_m": 10.000001907348633,
+  "batches": 32,
+  "elapsed_s": 4.007,
+  "notes": "vectorized realization of same six-UAV rejection-sampling rules; not 1M complete Warp PHY episodes or a proof for all seeds"
+}

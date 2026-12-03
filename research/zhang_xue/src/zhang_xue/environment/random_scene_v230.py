@@ -14,11 +14,55 @@ import numpy as np
 SPAWNS_XY = tuple((90.0 + 120.0 * u, 110.0 + 30.0 * (u % 2)) for u in range(6))
 
 
-def generate_scene(rng: np.random.Generator, num_buildings: int = 10, num_blackouts: int = 5, *, randomize_sizes: bool = False, blackout_shape: str = "manhattan"):
+def sample_launch_sector(
+    rng: np.random.Generator, *, n_uavs: int = 6,
+    gcs_xy: tuple[float, float] = (0.0, 0.0),
+    radius_m: float = 200.0, min_separation_m: float = 50.0,
+) -> np.ndarray:
+    """Area-uniform quarter disk around corner GCS; collision candidates are rejected.
+
+    theta in [0, pi/2], r=R*sqrt(U), with pairwise XY distances strictly
+    greater than min_separation_m. Both UAVs share the same flight altitude.
+    This is NOT a 141.4m spacing rule and DOES NOT fix an angular formation.
+    """
+    if n_uavs != 6 or tuple(gcs_xy) != (0.0, 0.0) or radius_m != 200.0 or min_separation_m != 50.0:
+        raise ValueError("V232 supports 6 UAV, GCS=(0,0), radius=200m, separation=50m")
+    positions = np.empty((n_uavs, 2), dtype=np.float64)
+    for i in range(n_uavs):
+        for attempt in range(4096):
+            rho = radius_m * np.sqrt(rng.random())
+            theta = 0.5 * np.pi * rng.random()
+            x = gcs_xy[0] + rho * np.cos(theta)
+            y = gcs_xy[1] + rho * np.sin(theta)
+            # Shield has a 10m wall buffer, even at time zero.
+            if x < 10.0 or y < 10.0 or x > 990.0 or y > 990.0:
+                continue
+            # Compare quantized physical XY coordinates before accepting;
+            # sub-float32 overlaps must ALSO be rejected, not a late failure.
+            candidate = np.asarray((x,y),dtype=np.float32).astype(np.float64)
+            if i and np.any(np.sum((positions[:i] - candidate)**2, axis=1) <= min_separation_m**2):
+                continue
+            positions[i] = candidate
+            break
+        else:
+            raise RuntimeError("Could not place all six UAV inside the 200m GCS quarter-disk")
+    # Float32 check matches GPU positions used by the shield.
+    p32=positions.astype(np.float32)
+    for i in range(n_uavs):
+        for j in range(i):
+            if (float(p32[i,0])-float(p32[j,0]))**2 + (float(p32[i,1])-float(p32[j,1]))**2 <= min_separation_m**2:
+                raise RuntimeError("Launch placement too close after FP32 quantization")
+    return positions
+
+
+def generate_scene(rng: np.random.Generator, num_buildings: int = 10, num_blackouts: int = 5, *, randomize_sizes: bool = False, blackout_shape: str = "manhattan", spawn_xy: np.ndarray | None = None):
     if blackout_shape not in ("manhattan", "circle"):
         raise ValueError("invalid blackout_shape")
     if blackout_shape == "circle" and not randomize_sizes:
         raise ValueError("circle mode requires randomize_sizes")
+    spawn = np.asarray(SPAWNS_XY if spawn_xy is None else spawn_xy, dtype=np.float64)
+    if spawn.shape != (6,2) or not np.isfinite(spawn).all():
+        raise ValueError("spawn_xy must contain six finite XY coordinates")
     buildings: list[tuple[float,float,float,float]] = []
     for _ in range(num_buildings):
         radius = float(rng.integers(30, 61)) if randomize_sizes else 45.0
@@ -27,7 +71,7 @@ def generate_scene(rng: np.random.Generator, num_buildings: int = 10, num_blacko
             ix, iy = rng.integers(2, 18, size=2)
             x, y = (float(ix) + 0.5) * 50.0, (float(iy) + 0.5) * 50.0
             clearance = radius + 70.0 if randomize_sizes else 115.0
-            if any((x-sx)**2 + (y-sy)**2 < clearance**2 for sx,sy in SPAWNS_XY):
+            if any((x-sx)**2 + (y-sy)**2 < clearance**2 for sx,sy in spawn):
                 continue
             if any((x-bx)**2 + (y-by)**2 < (max(120.0, radius+br+50.0) if randomize_sizes else 120.0)**2
                    for bx,by,br,_ in buildings):
@@ -45,9 +89,9 @@ def generate_scene(rng: np.random.Generator, num_buildings: int = 10, num_blacko
                 continue
             if blackout_shape == "circle":
                 x_m, y_m = (cx + 0.5) * 50.0, (cy + 0.5) * 50.0
-                if any((sx-x_m)**2 + (sy-y_m)**2 <= (radius*50.0)**2 for sx,sy in SPAWNS_XY):
+                if any((sx-x_m)**2 + (sy-y_m)**2 <= (radius*50.0)**2 for sx,sy in spawn):
                     continue
-            elif any(abs(int(sx//50)-cx)+abs(int(sy//50)-cy) <= radius for sx,sy in SPAWNS_XY):
+            elif any(abs(int(sx//50)-cx)+abs(int(sy//50)-cy) <= radius for sx,sy in spawn):
                 continue
             blackouts.append((cx,cy,radius) if randomize_sizes else (cx,cy))
             break
