@@ -142,6 +142,7 @@ if HAS_WARP:
         legal: wp.array(dtype=wp.int32), legal_size: int, n_targets: int,
         buildings: wp.array2d(dtype=wp.float32), n_b: int, b_stride: int, random_geometry: int,
         target_legal_mask: wp.array2d(dtype=wp.uint8),
+        target_reservoir: wp.array2d(dtype=wp.int32),
         target_exclusion_m: float, scene_v240: int,
         gcs_x: float, gcs_y: float, gcs_z: float, geom_error: wp.array(dtype=wp.uint8),
         launch_xy: wp.array3d(dtype=wp.float32), uav_initialization_id: int,
@@ -206,33 +207,55 @@ if HAS_WARP:
         pos[e, N_UAV, 2] = gcs_z
         rng = wp.rand_init(_mix_seed_v103(seed ^ (e * 2654435761) ^ (ep_id[e] * 11939)))
         count = int(0)
-        for _ in range(300):
-            if count >= n_targets:
-                break
-            cid = legal[wp.randi(rng, 0, legal_size)]
-            if scene_v240 != 0 and target_legal_mask[e,cid] == wp.uint8(0):
-                continue
-            if random_geometry != 0:
-                cx = (float(cid % 20) + 0.5) * 50.0
-                cy = (float(cid // 20) + 0.5) * 50.0
-                blocked = int(0)
-                for k in range(n_b):
-                    bx = buildings[e * b_stride + k, 0]
-                    by = buildings[e * b_stride + k, 1]
-                    br = buildings[e * b_stride + k, 2]
-                    fourth=buildings[e*b_stride+k,3]
-                    if fourth<0.0:
-                        if _segment_hits_rect_xy_v234(cx,cy,cx,cy,bx,by,br,-fourth)!=0:
-                            blocked=1
-                            break
-                    elif (cx - bx) * (cx - bx) + (cy - by) * (cy - by) <= br * br:
-                        blocked = 1
-                        break
-                if blocked != 0:
+        if scene_v240 != 0:
+            # V241: uniform reservoir sample WITHOUT replacement from the
+            # world-specific legal target cells. No duplicate/invalid cell can
+            # consume the budget, and no 300-draw rejection failure is possible.
+            # Algorithm R: every legal cell has inclusion probability N/L.
+            legal_seen = int(0)
+            for cid in range(NUM_CELLS):
+                if target_legal_mask[e,cid] == wp.uint8(0):
                     continue
-            if truth[e, cid] == wp.uint8(0):
-                truth[e, cid] = wp.uint8(1)
-                count += 1
+                if legal_seen < n_targets:
+                    target_reservoir[e,legal_seen] = cid
+                else:
+                    rank = wp.randi(rng, 0, legal_seen + 1)
+                    if rank < n_targets:
+                        target_reservoir[e,rank] = cid
+                legal_seen += 1
+            if legal_seen >= n_targets:
+                for j in range(n_targets):
+                    selected = target_reservoir[e,j]
+                    truth[e,selected] = wp.uint8(1)
+                    count += 1
+        else:
+            for _ in range(300):
+                if count >= n_targets:
+                    break
+                cid = legal[wp.randi(rng, 0, legal_size)]
+                if scene_v240 != 0 and target_legal_mask[e,cid] == wp.uint8(0):
+                    continue
+                if random_geometry != 0:
+                    cx = (float(cid % 20) + 0.5) * 50.0
+                    cy = (float(cid // 20) + 0.5) * 50.0
+                    blocked = int(0)
+                    for k in range(n_b):
+                        bx = buildings[e * b_stride + k, 0]
+                        by = buildings[e * b_stride + k, 1]
+                        br = buildings[e * b_stride + k, 2]
+                        fourth=buildings[e*b_stride+k,3]
+                        if fourth<0.0:
+                            if _segment_hits_rect_xy_v234(cx,cy,cx,cy,bx,by,br,-fourth)!=0:
+                                blocked=1
+                                break
+                        elif (cx - bx) * (cx - bx) + (cy - by) * (cy - by) <= br * br:
+                            blocked = 1
+                            break
+                    if blocked != 0:
+                        continue
+                if truth[e, cid] == wp.uint8(0):
+                    truth[e, cid] = wp.uint8(1)
+                    count += 1
         if count != n_targets or geom_error[e] != wp.uint8(0):
             failed[e] = wp.uint8(1)
 
