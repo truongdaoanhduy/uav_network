@@ -1,0 +1,36 @@
+{
+  "seeds": [
+    44,
+    45,
+    46,
+    47,
+    48
+  ],
+  "device": "cpu",
+  "envs_per_seed": 32,
+  "resets_after_init": 1,
+  "actual_scene_resets": 320,
+  "zero_error_contract": true,
+  "violations": {
+    "geometry_error": 0,
+    "failed": 0,
+    "truth_count": 0,
+    "uav_spawn": 0,
+    "uav_pair_distance": 0,
+    "building_size": 0,
+    "building_launch_overlap": 0,
+    "blackout_radius": 0,
+    "blackout_overlap": 0,
+    "blackout_gcs_overlap": 0,
+    "illegal_target": 0,
+    "duplicate_target": 0
+  },
+  "max_launch_radius_m": 149.97942473458681,
+  "min_uav_pair_m": 50.00977584744942,
+  "min_blackout_pair_gap_m": 0.0,
+  "duplicate_full_uav_launch_layouts": 0,
+  "required_target_exclusion_m": 201.0,
+  "observed_min_target_distance_m": 215.05813167606567,
+  "elapsed_sec": 0.479,
+  "scope": "Actual Warp world resets on selected device. No episode transitions in this audit."
+}
