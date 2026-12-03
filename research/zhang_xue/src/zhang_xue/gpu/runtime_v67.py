@@ -116,9 +116,11 @@ def normalize_phy_inputs(positions, buildings, blackout_centers, *, envs: int, r
         else:
             # This runtime has ONE global blackout_r, not a radius per circle.
             # Never silently flatten (M,3) into corrupted (N,2) centers.
-            raise ValueError("blackout centers require shape (M,2); (M,3) per-circle radii are unsupported by this PHY runtime")
+            bo = None
     except (TypeError, ValueError) as exc:
         raise ValueError("buildings must be (N,4), blackout centers (M,2)") from exc
+    if bo is None:
+        raise ValueError("blackout centers require shape (M,2); (M,3) per-circle radii are unsupported by this PHY runtime")
     if not np.isfinite(b).all() or not np.isfinite(bo).all():
         raise ValueError("buildings and blackout centers must be finite")
     # Legacy cylinder: (cx,cy,radius,height>0); V234 rectangle:
