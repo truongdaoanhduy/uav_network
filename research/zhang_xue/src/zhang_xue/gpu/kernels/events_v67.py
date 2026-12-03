@@ -66,9 +66,14 @@ if HAS_WARP:
                     dst = int(s.q_dst[e, r, phys])
                     if s.route_expiry[e, r, dst] > t_min and int(s.route_hop[e, r, dst]) >= 0:
                         return active
-                    return -1  # store/carry pending retry until route recovery
+                    # The old route vanished: stop this MAC retry but keep
+                    # the DATA packet in the store-carry-forward queue.
+                    # Otherwise HELLO discovery is starved indefinitely.
+                    break
             s.active_slot[e, r] = wp.int8(-1)
             s.retries[e, r] = wp.uint8(0)
+            s.frozen[e, r] = wp.uint8(0)
+            s.backoff_rem[e, r] = 0
         best_pos = int(-1)
         for p in range(cnt):
             phys = int(s.q_order[e, r, p])
@@ -98,6 +103,10 @@ if HAS_WARP:
         has_work = 0 if retry_owns_slot else (1 if s.hello_pending[e, r] != wp.uint8(0) else 0)
         if has_work == 0 and int(s.q_count[e, r]) > 0:
             if _select_routable_slot_v67(s, e, r, t) >= 0:
+                has_work = 1
+            elif s.hello_pending[e, r] != wp.uint8(0) and int(s.retries[e, r]) == 0:
+                # _select_routable_slot may just have released a stale retry;
+                # schedule the pending HELLO needed to rediscover a route.
                 has_work = 1
         if has_work != 0 and _busy_v67(s, dims, e, r, tx_p, cca_th) == 0:
             s.state[e, r] = wp.int8(ST_DIFS)

@@ -135,3 +135,45 @@ def test_hello_cannot_preempt_data_retx_in_actual_warp_dcf_step(device):
     assert s['hello_pending'][0,0]==1,'HELLO must remain pending, not discarded'
     assert s['active_slot'][0,0]==0
     assert s['retries'][0,0]==1
+
+@pytest.mark.xfail(strict=True,reason='OPEN V242 BUG: invalid action still advances MAC 1 second before terminal failure; device-wide mask needed without host synchronization')
+def test_known_invalid_action_must_not_advance_network_clock():
+    """Keep a real RED reproducer, not a passing test with weakened assertions."""
+    from zhang_xue.gpu.mission_v80 import GPUWorldV80Params,WarpParallelMissionV80
+    from pathlib import Path
+    cfg=Path(__file__).resolve().parents[1]/'research/zhang_xue/configs/scenario_v242_energy220k_candidate.yaml'
+    w=WarpParallelMissionV80(GPUWorldV80Params.from_yaml(cfg,envs=1,device='cpu',seed=44))
+    clock_before=w.network.data['now'].numpy().copy()
+    actions=np.zeros((1,6,2),dtype=np.float32);actions[0,0,0]=float('nan')
+    discrete=np.zeros((1,6),dtype=np.int32)
+    w.step(wp.array(actions,dtype=wp.float32,device='cpu'),wp.array(discrete,dtype=wp.int32,device='cpu'))
+    assert int(w.buffers['failed'].numpy()[0])==1
+    assert int(w.buffers['safety_reason'].numpy()[0])&16
+    np.testing.assert_array_equal(w.network.data['now'].numpy(),clock_before)
+
+@pytest.mark.parametrize('device',['cpu','cuda:0'])
+def test_stale_retry_route_does_not_starve_hello_control_traffic(device):
+    """A vanished next-hop must not leave one radio stuck owning dead retry forever."""
+    if device!='cpu':
+        import torch
+        if not torch.cuda.is_available():pytest.skip('no CUDA')
+    net=WarpCompressedRadioNetworkV67(1,2,2,device=device)
+    _write(net,'radio_alive',[[1,0,0]])
+    _write(net,'hello_due',[[NEVER_US]*3])
+    _write(net,'hello_pending',[[1,0,0]])
+    _write(net,'q_count',[[1,0,0]])
+    order=net.data['q_order'].numpy();order[0,0,0]=0;_write(net,'q_order',order)
+    dst=net.data['q_dst'].numpy();dst[0,0,0]=1;_write(net,'q_dst',dst)
+    typ=net.data['q_type'].numpy();typ[0,0,0]=PKT_DATA;_write(net,'q_type',typ)
+    exp=net.data['q_expiry'].numpy();exp[0,0,0]=10_000_000;_write(net,'q_expiry',exp)
+    _write(net,'active_slot',[[0,-1,-1]])
+    _write(net,'retries',[[1,0,0]])
+    # No active route for the packet; HELLO needed to rediscover one.
+    net.step(duration_us=1000,max_events=128)
+    s=net.snapshot(('hello_pending','q_count','retries','active_slot','event_count','overflow'))
+    assert s['overflow'][0]==0
+    assert s['retries'][0,0]==0,'orphaned retry must relinquish its CW/slot'
+    assert s['active_slot'][0,0]==-1
+    assert s['hello_pending'][0,0]==0,'control plane must be able to transmit HELLO'
+    assert s['q_count'][0,0]==1,'retain unroutable application packet for store-carry-forward'
+    assert s['event_count'][0]>0
