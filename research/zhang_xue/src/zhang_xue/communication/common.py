@@ -201,7 +201,8 @@ def is_in_blackout(
 ) -> bool:
     cx = max(0, min(grid_w - 1, int(pos[0] // cell_size_m)))
     cy = max(0, min(grid_w - 1, int(pos[1] // cell_size_m)))
-    return any(abs(cx - bx) + abs(cy - by) <= manhattan_r for bx, by in centers)
+    return any(abs(cx - region[0]) + abs(cy - region[1]) <=
+               (int(region[2]) if len(region) == 3 else manhattan_r) for region in centers)
 
 
 def link_path_gain(

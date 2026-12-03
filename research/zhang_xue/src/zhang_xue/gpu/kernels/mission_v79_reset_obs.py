@@ -241,7 +241,7 @@ if HAS_WARP:
         dx = (gx - x) / 1000.0
         dy = (gy - y) / 1000.0
         soc = wp.clamp(batt[e, u] / battery_max, 0.0, 1.0)
-        in_bo = _in_blackout_v67(x, y, GRID, 50.0, blackout_xy, n_bo, blackout_r, e * bo_stride)
+        in_bo = _in_blackout_v67(x, y, GRID, 50.0, blackout_xy, n_bo, blackout_r, e * bo_stride, bo_stride)
         own_radio = 1 if (net.radio_alive[e, u] != wp.uint8(0) and in_bo == 0 and soc > 0.0) else 0
         obs[e, u, 0] = x / 1000.0
         obs[e, u, 1] = y / 1000.0

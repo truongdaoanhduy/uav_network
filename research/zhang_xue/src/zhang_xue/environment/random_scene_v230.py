@@ -14,30 +14,35 @@ import numpy as np
 SPAWNS_XY = tuple((90.0 + 120.0 * u, 110.0 + 30.0 * (u % 2)) for u in range(6))
 
 
-def generate_scene(rng: np.random.Generator, num_buildings: int = 10, num_blackouts: int = 5):
+def generate_scene(rng: np.random.Generator, num_buildings: int = 10, num_blackouts: int = 5, *, randomize_sizes: bool = False):
     buildings: list[tuple[float,float,float,float]] = []
     for _ in range(num_buildings):
+        radius = float(rng.integers(30, 61)) if randomize_sizes else 45.0
+        height = 75.0 if randomize_sizes else None
         for _attempt in range(512):
             ix, iy = rng.integers(2, 18, size=2)
             x, y = (float(ix) + 0.5) * 50.0, (float(iy) + 0.5) * 50.0
-            if any((x-sx)**2 + (y-sy)**2 < 115.0**2 for sx,sy in SPAWNS_XY):
+            clearance = radius + 70.0 if randomize_sizes else 115.0
+            if any((x-sx)**2 + (y-sy)**2 < clearance**2 for sx,sy in SPAWNS_XY):
                 continue
-            if any((x-bx)**2 + (y-by)**2 < 120.0**2 for bx,by,_,_ in buildings):
+            if any((x-bx)**2 + (y-by)**2 < (max(120.0, radius+br+50.0) if randomize_sizes else 120.0)**2
+                   for bx,by,br,_ in buildings):
                 continue
-            buildings.append((x,y,45.0,float(rng.integers(70,81))))
+            buildings.append((x,y,radius,height if randomize_sizes else float(rng.integers(70,81))))
             break
         else:
             raise RuntimeError("Could not place all V230 buildings; do not silently use an invalid geometry")
     blackouts: list[tuple[int,int]] = []
     for _ in range(num_blackouts):
+        radius = int(rng.integers(2, 5)) if randomize_sizes else 3
         for _attempt in range(512):
             cx,cy = (int(q) for q in rng.integers(3,17,size=2))
             if (cx,cy) in blackouts:
                 continue
-            if any(abs(int(sx//50)-cx)+abs(int(sy//50)-cy) <=3 for sx,sy in SPAWNS_XY):
+            if any(abs(int(sx//50)-cx)+abs(int(sy//50)-cy) <= radius for sx,sy in SPAWNS_XY):
                 continue
-            blackouts.append((cx,cy))
+            blackouts.append((cx,cy,radius) if randomize_sizes else (cx,cy))
             break
         else:
             raise RuntimeError("Could not place all V230 blackout centers")
-    return buildings,blackouts,3
+    return buildings,blackouts,3  # V157/V230 scalar fallback; V231 centers each carry their own radius

@@ -13,7 +13,7 @@ if HAS_WARP:
         done: wp.array(dtype=wp.uint8), ep_id: wp.array(dtype=wp.int32),
         buildings: wp.array2d(dtype=wp.float32), blackouts: wp.array2d(dtype=wp.int32),
         errors: wp.array(dtype=wp.uint8),
-        n_buildings: int, n_blackouts: int, seed: int,
+        n_buildings: int, n_blackouts: int, seed: int, randomize_sizes: int,
     ):
         e = wp.tid()
         if done[e] == wp.uint8(0):
@@ -21,6 +21,9 @@ if HAS_WARP:
         errors[e] = wp.uint8(0)
         rng = wp.rand_init(_mix_seed_v103(seed ^ (e * 2654435761) ^ ((ep_id[e] + 1) * 11939) ^ 0x234f5))
         for k in range(n_buildings):
+            radius = 45.0
+            if randomize_sizes != 0:
+                radius = float(wp.randi(rng, 30, 61))
             ok = int(0)
             for _try in range(512):
                 ix = wp.randi(rng, 2, 18)
@@ -31,27 +34,39 @@ if HAS_WARP:
                 for u in range(6):
                     sx = 90.0 + 120.0 * float(u)
                     sy = 110.0 + 30.0 * float(u % 2)
-                    if (x - sx) * (x - sx) + (y - sy) * (y - sy) < 115.0 * 115.0:
+                    clearance = 115.0
+                    if randomize_sizes != 0:
+                        clearance = radius + 70.0
+                    if (x - sx) * (x - sx) + (y - sy) * (y - sy) < clearance * clearance:
                         valid = 0
                         break
                 if valid != 0:
                     for j in range(k):
                         dx = x - buildings[e * n_buildings + j, 0]
                         dy = y - buildings[e * n_buildings + j, 1]
-                        if dx * dx + dy * dy < 120.0 * 120.0:
+                        spacing = 120.0
+                        if randomize_sizes != 0:
+                            spacing = wp.max(120.0, radius + buildings[e * n_buildings + j, 2] + 50.0)
+                        if dx * dx + dy * dy < spacing * spacing:
                             valid = 0
                             break
                 if valid != 0:
                     buildings[e * n_buildings + k, 0] = x
                     buildings[e * n_buildings + k, 1] = y
-                    buildings[e * n_buildings + k, 2] = 45.0
-                    buildings[e * n_buildings + k, 3] = float(wp.randi(rng, 70, 81))
+                    buildings[e * n_buildings + k, 2] = radius
+                    if randomize_sizes != 0:
+                        buildings[e * n_buildings + k, 3] = 75.0
+                    else:
+                        buildings[e * n_buildings + k, 3] = float(wp.randi(rng, 70, 81))
                     ok = 1
                     break
             if ok == 0:
                 errors[e] = wp.uint8(1)
                 return
         for k in range(n_blackouts):
+            bo_radius = int(3)
+            if randomize_sizes != 0:
+                bo_radius = wp.randi(rng, 2, 5)
             ok = int(0)
             for _try in range(512):
                 cx = wp.randi(rng, 3, 17)
@@ -66,12 +81,13 @@ if HAS_WARP:
                     for u in range(6):
                         scx = int((90.0 + 120.0 * float(u)) / 50.0)
                         scy = int((110.0 + 30.0 * float(u % 2)) / 50.0)
-                        if wp.abs(scx - cx) + wp.abs(scy - cy) <= 3:
+                        if wp.abs(scx - cx) + wp.abs(scy - cy) <= bo_radius:
                             valid = 0
                             break
                 if valid != 0:
                     blackouts[e * n_blackouts + k, 0] = cx
                     blackouts[e * n_blackouts + k, 1] = cy
+                    blackouts[e * n_blackouts + k, 2] = bo_radius
                     ok = 1
                     break
             if ok == 0:

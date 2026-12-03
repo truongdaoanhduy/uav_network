@@ -147,6 +147,7 @@ class ZhangXue7NodePacketEnv(_ObservationMixin, _TransitionMixin):
             from .random_scene_v230 import generate_scene
             self.buildings, self.blackout_centers, self.blackout_r = generate_scene(
                 self.rng, self.cfg.num_buildings, self.cfg.num_blackouts,
+                randomize_sizes=self.cfg.randomize_sizes,
             )
             self.net.buildings = list(self.buildings)
             self.net.blackout_centers = list(self.blackout_centers)

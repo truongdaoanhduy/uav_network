@@ -37,6 +37,7 @@ class GPUWorldV79Params:
     # Opt-in V230 scenario, old V157 defaults unchanged.
     num_targets: int = 15
     random_geometry: bool = False
+    randomize_sizes: bool = False
     num_buildings: int = 5
     num_blackouts: int = 2
     gcs_x_m: float = 50.0
@@ -92,8 +93,10 @@ class GPUWorldV79Params:
         for bname in ("enable_fp_unlatch", "enable_tp_unlatch", "enable_peer", "enable_data_mule", "decentralized_peer_select"):
             if type(getattr(self, bname)) is not bool:
                 raise ValueError(f"{bname} must be boolean")
-        if type(self.random_geometry) is not bool or type(self.num_targets) is not int:
-            raise ValueError("V230 scenario flags/num_targets must be strongly typed")
+        if type(self.random_geometry) is not bool or type(self.randomize_sizes) is not bool or type(self.num_targets) is not int:
+            raise ValueError("V230/V231 scenario flags/num_targets must be strongly typed")
+        if self.randomize_sizes and not self.random_geometry:
+            raise ValueError("randomize_sizes requires random_geometry")
         if not (1 <= self.num_targets <= 400):
             raise ValueError("V230 num_targets outside 1..400")
         if self.random_geometry and (self.num_buildings != 10 or self.num_blackouts != 5 or self.num_targets != 25):
@@ -223,6 +226,7 @@ class GPUWorldV79Params:
             queue_capacity=int(scenario.mac_queue_capacity),
             num_targets=int(scenario.num_targets),
             random_geometry=bool(scenario.randomize_geometry),
+            randomize_sizes=bool(scenario.randomize_sizes),
             num_buildings=int(scenario.num_buildings),
             num_blackouts=int(scenario.num_blackouts),
             gcs_x_m=float(scenario.gcs_x_m),
@@ -345,7 +349,7 @@ class WarpParallelMissionV79:
         self.bo_stride = params.num_blackouts if params.random_geometry else 0
         if params.random_geometry:
             self.build_wp = wp.zeros((self.envs * params.num_buildings, 4), dtype=wp.float32, device=params.device)
-            self.blackout_wp = wp.zeros((self.envs * params.num_blackouts, 2), dtype=wp.int32, device=params.device)
+            self.blackout_wp = wp.zeros((self.envs * params.num_blackouts, 3), dtype=wp.int32, device=params.device)
         else:
             self.build_wp = wp.array(np.asarray(buildings, dtype=np.float32), dtype=wp.float32, device=params.device)
             self.blackout_wp = wp.array(np.asarray(blackouts, dtype=np.int32), dtype=wp.int32, device=params.device)
@@ -377,6 +381,7 @@ class WarpParallelMissionV79:
             self._launch(reset_random_scene_v230, self.envs, [
                 done_wp, w["episode_id"], self.build_wp, self.blackout_wp,
                 w["geometry_error"], len(self.buildings), len(self.blackouts), int(self.params.seed),
+                int(self.params.randomize_sizes),
             ])
         u_prev_init = (math.log(3.0) / math.log(5.0)) if self.params.exploration_reward_mode == "deng_entropy" else 1.0
         self._launch(_reset_world_v79, self.envs, [

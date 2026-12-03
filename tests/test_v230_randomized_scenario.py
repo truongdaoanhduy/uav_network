@@ -23,7 +23,7 @@ def _check_geometry(buildings, blackouts, truth, legal_mask, positions):
         for j in range(i+1,10):
             assert np.linalg.norm(b[i,:2]-b[j,:2]) >= 120.0-1e-5
     assert len(blackouts)==5 and len(set(map(tuple,blackouts)))==5
-    for cx,cy in blackouts:
+    for cx,cy in np.asarray(blackouts)[:, :2]:
         assert 3 <= cx <= 16 and 3 <= cy <= 16
         for sx,sy in positions[:6,:2]:
             assert abs(cx-int(sx//50))+abs(cy-int(sy//50))>3
