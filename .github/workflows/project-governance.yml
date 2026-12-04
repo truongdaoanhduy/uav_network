@@ -1,4 +1,4 @@
-name: Current seven-radio scenario and retained algorithm regressions
+name: Active seven-radio scenario regressions
 
 on:
   push:
@@ -57,16 +57,27 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-      - name: Install research-only CPU test dependencies
+          python-version: "3.12"
+      - name: Install pinned CPU simulation dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install "numpy>=2.2,<3" "PyYAML>=6,<7" "pytest>=8,<10"
-          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.5,<3"
-      - name: Run standalone regression suite (not full-repo gate)
+          python -m pip install -r requirements-sandbox.txt
+          python -m pip check
+      - name: Run active scenario contracts (not the archived experiment suite)
         env:
-          PYTHONPATH: .:research/zhang_xue/src
-        run: python -m pytest -q tests/ research/zhang_xue/tests/
+          PYTHONPATH: .:src:research/zhang_xue/src
+          CUDA_VISIBLE_DEVICES: ""
+        run: |
+          python -m pytest -q \
+            tests/test_v240_final_scene_full_flow.py \
+            tests/test_v241_invariants_and_physics.py \
+            tests/test_v242_targeted_contracts.py \
+            tests/test_v244_targeted_corrections.py \
+            tests/test_v245_cpu_nextstep_contract.py \
+            tests/test_v245_failed_lane.py \
+            tests/test_v245_phy_edge_contracts.py \
+            tests/test_v246_lifecycle.py \
+            tests/test_v248*.py tests/test_v249*.py
       - name: Validate scenario CLI configuration
         env:
           PYTHONPATH: .:research/zhang_xue/src

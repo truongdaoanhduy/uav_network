@@ -266,6 +266,10 @@ def evaluate_policy_heldout(
         scenario_overrides=tuple(scenario_overrides),
         horizon=int(horizon), strict_braking_terminate=bool(strict_braking_terminate),
     )
+    # The standalone evaluator can run before any Warp world or launcher exists.
+    # Initialize Warp before converting the first Torch CUDA stream.
+    wp.init()
+
     # V162: even initial Warp kernel launches (world reset, buffers and observation)
     # must follow the active Torch stream when the evaluator is entered under a
     # non-default CUDA stream. Same pattern used for world.step() below.
