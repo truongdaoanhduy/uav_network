@@ -77,7 +77,7 @@ jobs:
             tests/test_v245_failed_lane.py \
             tests/test_v245_phy_edge_contracts.py \
             tests/test_v246_lifecycle.py \
-            tests/test_v248*.py tests/test_v249*.py
+            tests/test_v248*.py tests/test_v249*.py tests/test_v250*.py
       - name: Validate scenario CLI configuration
         env:
           PYTHONPATH: .:research/zhang_xue/src
