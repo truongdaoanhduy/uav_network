@@ -356,16 +356,22 @@ class _TransitionMixin(_TransitionCommMixin):
         r_cont_aoi = -c.continuous_aoi_penalty_w * (current_mapwide_aoi_s / float(c.t_ref_s))
         r_blocked_motion = -c.w_blocked_motion * float(shield_intervention.sum())
         r_safety_failure = -c.safety_failure_penalty if safety_violation else 0.0
+        safety_failed = bool(safety_violation and c.safety_failure_terminate)
+        if safety_failed:
+            # Keep already-received GCS evidence for diagnostics, but the
+            # fail-closed terminal tick earns only the failure penalty.
+            r_loc_team = r_gcs_tp = r_gcs_aoi = r_gcs_fp = r_fp_hold = 0.0
+            r_cont_aoi = r_airtime = r_blocked_motion = r_peer_information = 0.0
         reward = (r_loc_team + r_gcs_tp + r_gcs_aoi + r_gcs_fp + r_fp_hold + r_cont_aoi
                   + r_airtime + r_blocked_motion + r_peer_information + r_safety_failure)
         self.t += 1
         battery_mission_done = (bool(np.any(self.battery_j <= 0.0))
                                 if c.battery_termination_mode == 'any_depleted'
                                 else bool(np.all(self.battery_j <= 0.0)))
-        terminated = bool(
-            np.all(self.gcs_tp_active[self.true_targets] == 1) or battery_mission_done
-            or (safety_violation and c.safety_failure_terminate)
-        )
+        # Battery exhaustion can accompany completion since the GCS sees
+        # this tick's network deliveries before batteries are debited.
+        mission_success = bool(not safety_failed and np.all(self.gcs_tp_active[self.true_targets] == 1))
+        terminated = bool(mission_success or battery_mission_done or safety_failed)
         truncated = bool((not terminated) and (self.t >= c.safety_horizon_s))
         obs, state, mask = self._build_obs_state_mask()
         gcs_tp_now = int(self.gcs_tp_latch[self.true_targets].sum())
@@ -376,16 +382,16 @@ class _TransitionMixin(_TransitionCommMixin):
         obs_pct, legal_info = observed_coverage_stats(
             self.net.ledger_gen_ts_s, self.net.gcs_latest_u_s, self._actor_diag, self.legal_cell_ids)
         enq_gcs = self.net.stats["data_enqueued_gcs"]
-        termination_reason = ((1 if (safety_violation and c.safety_failure_terminate) else 0) | (2 if battery_mission_done else 0)
-                              | (4 if bool(np.all(self.gcs_tp_active[self.true_targets] == 1)) else 0) | (8 if truncated else 0))
+        termination_reason = ((1 if safety_failed else 0) | (2 if battery_mission_done else 0)
+                              | (4 if mission_success else 0) | (8 if truncated else 0))
         info = {
             "step": self.t,
             "terminated": terminated,
             "truncated": truncated,
             "termination_reason": int(termination_reason),
             "mission_success_contract": "current_ds_at_gcs",
-            "mission_success_current_ds": bool(np.all(self.gcs_tp_active[self.true_targets] == 1)),
-            "mission_success_ever_confirmed": bool(np.all(self.gcs_tp_latch[self.true_targets] == 1)),
+            "mission_success_current_ds": mission_success,
+            "mission_success_ever_confirmed": bool(not safety_failed and gcs_tp_now == c.num_targets),
             "gcs_tp_confirmed": int(self.gcs_tp_latch[self.true_targets].sum()),
             "gcs_fp_latched": int(self.gcs_fp_latch.sum()),
             "r_loc_team": round(r_loc_team, 4),

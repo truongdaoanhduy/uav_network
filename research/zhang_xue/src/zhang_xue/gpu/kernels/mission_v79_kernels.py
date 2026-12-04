@@ -306,8 +306,6 @@ if HAS_WARP:
                 draw = _sensor_uniform_v249(salt, e, int(ep_id[e]), u, t, cid) if counter_rng != 0 else wp.randf(rng)
                 detected = draw < q
                 if static_raw_count != 0:
-                    # One sample per visible cell per 1s step. 900 < uint16 capacity.
-                    # Do not forget static-target evidence merely due to blackout.
                     np_v = int(net.ledger_pos[e, u, u, cid])
                     nn_v = int(net.ledger_neg[e, u, u, cid])
                     if detected:
@@ -452,7 +450,6 @@ if HAS_WARP:
                     fp[e, cid] = wp.uint8(0)
             if fp[e, cid] != wp.uint8(0):
                 fp_active += 1
-            # C39: terminal success requires current DS, not historical latch.
             if truth[e, cid] != wp.uint8(0) and tp_active[e, cid] != wp.uint8(0):
                 confirmed += 1
             last = int(net.gcs_latest[e, cid])
@@ -463,9 +460,9 @@ if HAS_WARP:
             if battery[e, u] > 0.0:
                 energy_alive += 1
             air += float(net.tx_airtime[e, u]) / 1.0e6
-        fail_pen = safety_pen if failed[e] != wp.uint8(0) else 0.0
-        # V89 evidence ledger: preserve exactly the preexisting scalar reward
-        # while logging each term on-device (no CPU synchronize per step).
+        safety_failed = failed[e] != wp.uint8(0)
+        mission_success = confirmed >= num_targets and not safety_failed
+        fail_pen = safety_pen if safety_failed else 0.0
         components[e, 0] = loc
         components[e, 1] = delivered
         components[e, 2] = -fp_pen
@@ -479,21 +476,24 @@ if HAS_WARP:
             - w_block * intervention[e] - lambda_b * air
             - aoi_penalty * aoi / (float(NUM_CELLS) * ref_age)
         )
+        if safety_failed:  # Keep DS evidence, but pay only the failure penalty.
+            for i in range(8):
+                components[e, i] = 0.0
+            components[e, 4] = -fail_pen
+            reward[e] = -fail_pen
         ep_step[e] = t
-        is_term = wp.uint8(1) if (confirmed >= num_targets or energy_alive == 0 or failed[e] != wp.uint8(0)) else wp.uint8(0)
+        is_term = wp.uint8(1) if (mission_success or energy_alive == 0 or safety_failed) else wp.uint8(0)
         is_trunc = wp.uint8(1) if (is_term == wp.uint8(0) and t >= horizon) else wp.uint8(0)
         terminated[e] = is_term
         truncated[e] = is_trunc
         done[e] = wp.uint8(1) if (is_term != wp.uint8(0) or is_trunc != wp.uint8(0)) else wp.uint8(0)
-        # Bitmask; reasons may coexist. Stable audit schema:
-        # 1=safety_failed, 2=all_uav_batteries_empty,
-        # 4=all_targets_confirmed_at_GCS, 8=time_limit_truncated.
+        # Bitmask: 1=unsafe; 2=all batteries empty; 4=safe DS completion; 8=time limit.
         reason = 0
-        if failed[e] != wp.uint8(0):
+        if safety_failed:
             reason = reason + 1
         if energy_alive == 0:
             reason = reason + 2
-        if confirmed >= num_targets:
+        if mission_success:
             reason = reason + 4
         if is_trunc != wp.uint8(0):
             reason = reason + 8
