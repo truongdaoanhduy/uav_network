@@ -114,15 +114,35 @@ if HAS_WARP:
             s.deadline[e, r] = t + dims.difs_us
 
     @wp.func
+    def _frame_airtime_v67(s: NetworkBuffersV67, dims: SimDimsV67, e: int, tx: int) -> int:
+        if int(s.state[e, tx]) == ST_TX_ACK:
+            return TX_MAC_ACK_US
+        slot = int(s.active_slot[e, tx])
+        if slot < 0:
+            return HELLO_V89_TX_US if dims.enable_peer_telemetry != 0 else 360
+        if int(s.q_type[e, tx, slot]) == PKT_E2E_ACK:
+            return 360
+        return 280 + 32 * int(s.q_entries[e, tx, slot])
+
+    @wp.func
+    def _carry_airtime_v67(s: NetworkBuffersV67, dims: SimDimsV67, e: int, r: int) -> int:
+        if s.radio_alive[e, r] != wp.uint8(0):
+            st = int(s.state[e, r])
+            if st == ST_TX or st == ST_TX_ACK:
+                duration = _frame_airtime_v67(s, dims, e, r)
+                return wp.clamp(duration - (s.deadline[e, r] - s.now[e]), 0, duration)
+        return 0
+
+    @wp.func
     def _finish_tx_v67(
         s: NetworkBuffersV67, dims: SimDimsV67, e: int, tx: int,
         noise_w: float, snr_th: float,
     ):
         st = int(s.state[e, tx])
+        s.tx_airtime[e, tx] = s.tx_airtime[e, tx] + _frame_airtime_v67(s, dims, e, tx)
         s.state[e, tx] = wp.int8(ST_IDLE)
         s.deadline[e, tx] = NEVER_US
         if st == ST_TX_ACK:
-            s.tx_airtime[e, tx] = s.tx_airtime[e, tx] + TX_MAC_ACK_US
             nh = int(s.next_hop[e, tx])
             # ACK preambles lock every listener, including radios other than the
             # destination. Every matching lock must end with the physical frame.
@@ -150,9 +170,6 @@ if HAS_WARP:
         slot = int(s.active_slot[e, tx])
         is_hello = 1 if slot < 0 else 0
         nh = int(s.next_hop[e, tx])
-        dur = (HELLO_V89_TX_US if dims.enable_peer_telemetry != 0 else 360) if is_hello == 1 else (360 if int(s.q_type[e, tx, slot]) == PKT_E2E_ACK else (280 + 32 * int(s.q_entries[e, tx, slot])))
-        s.tx_airtime[e, tx] = s.tx_airtime[e, tx] + dur
-
         for rx in range(dims.n_radio):
             if rx == tx or int(s.rx_lock[e, rx]) != tx:
                 continue
@@ -286,6 +303,10 @@ if HAS_WARP:
         ev = int(0)
         completed = int(0)
         for r in range(dims.n_radio):
+            # Finish credits the full frame. Subtract the carried prefix
+            # already billed in prior windows; add any current prefix left
+            # unfinished at the end of this window.
+            s.tx_airtime[e, r] -= _carry_airtime_v67(s, dims, e, r)
             # Movement can deplete a radio between MAC windows. The event
             # scheduler skips it, so its pending frame cannot release locks.
             tx = int(s.rx_lock[e, r])
@@ -404,6 +425,8 @@ if HAS_WARP:
             s.overflow[e] = wp.uint8(1)
         else:
             s.now[e] = end_t
+        for r in range(dims.n_radio):
+            s.tx_airtime[e, r] += _carry_airtime_v67(s, dims, e, r)
         s.event_count[e] = s.event_count[e] + ev
 
     @wp.kernel

@@ -111,6 +111,10 @@ class _NetworkChannelMixin:
                     rr.rx_max_interf_w = interf
 
 
+    def _frame_airtime_us(self, tx: int) -> int:
+        r = self.radios[tx]
+        return TX_MAC_ACK_US if r.tx_is_ack else (r.active_pkt.tx_duration_us if r.active_pkt is not None else 0)
+
     def _finish_tx(self, tx: int) -> None:
         r = self.radios[tx]
         was_ack = r.tx_is_ack
@@ -118,9 +122,8 @@ class _NetworkChannelMixin:
         ack_dst = r.tx_ack_dst
         ack_pkt_id = r.tx_pkt_id
 
-        # Charge TX airtime to actual transmitting radio (GCS airtime tracked separately, never billed to UAVs)
-        dur = TX_MAC_ACK_US if was_ack else (pkt.tx_duration_us if pkt is not None else 0)
-        self.step_tx_airtime_us[tx] += dur
+        # Scheduler reconciles timing of an emission through window boundaries.
+        self.step_tx_airtime_us[tx] += self._frame_airtime_us(tx)
 
         # Deliver to any radio locked onto tx whose SINR >= threshold
         for rx in range(self.radio_n):

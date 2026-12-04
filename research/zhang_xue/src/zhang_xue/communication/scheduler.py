@@ -153,11 +153,21 @@ class _NetworkSchedulerMixin:
         return ready_mask
 
 
+    def _reconcile_open_tx_airtime(self, direction: int) -> None:
+        for tx, r in enumerate(self.radios):
+            if self.radio_alive[tx] and r.mac_state in (ST_TX_DATA, ST_TX_MAC_ACK):
+                duration = self._frame_airtime_us(tx)
+                prefix = min(duration, max(0, duration - (r.state_end_us - self.sim_time_us)))
+                self.step_tx_airtime_us[tx] += direction * prefix
+
     def run_until_us(self, target_us: int, max_events: int = 2000) -> bool:
         """Advance discrete-event CSMA/CA network to target_us. Returns True if completed cleanly."""
         if target_us < self.sim_time_us:
             raise ValueError(f"Cannot run network clock backward: {target_us} < {self.sim_time_us}")
         self._prune_app_tracking()
+        # Finish credits full frames. Remove the already-billed prefix of any
+        # carried frame and add the prefix of frames still open when we stop.
+        self._reconcile_open_tx_airtime(-1)
         for _ in range(max_events):
             self._try_arm_idle_radios()
             t_next = target_us
@@ -170,6 +180,7 @@ class _NetworkSchedulerMixin:
                     t_next = self.hello_next_us[r_id]
             if t_next >= target_us:
                 self.sim_time_us = target_us
+                self._reconcile_open_tx_airtime(1)
                 self._prune_app_tracking()
                 return True
 
@@ -242,4 +253,5 @@ class _NetworkSchedulerMixin:
                         r.backoff_rem_us = 0
                         r.mac_state = ST_IDLE
                         r.state_end_us = INF_TIME_US
+        self._reconcile_open_tx_airtime(1)
         return False

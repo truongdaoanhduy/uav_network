@@ -146,7 +146,7 @@ def test_continuous_aoi_penalty_uses_current_age_instead_of_running_mean():
     assert info["mean_gcs_aoi_mapwide_censored_s"] == 1.5
 
 
-def test_first_confirmation_uses_latest_novel_reception_even_for_older_support():
+def test_first_confirmation_uses_paired_freshest_reception_even_with_older_support():
     env = _env(num_uavs=2, fov_radius_m=.01, aoi_reward_mode="exponential")
     env.true_targets.fill(False)
     env.true_targets[100] = True
@@ -173,8 +173,9 @@ def test_first_confirmation_uses_latest_novel_reception_even_for_older_support()
     receive_positive(1, 0, 2)  # Older novel support raises fused mass above .9.
     *_, info = env.step(*action)
     assert info["gcs_tp_confirmed"] == 1
-    assert info["mean_first_tp_confirm_latency_s"] == 9.0
-    assert info["r_gcs_aoi"] == pytest.approx(5.1642, abs=5e-5)  # 6 exp(-9/60).
+    # V250: support can change confirmation without refreshing the paired sample.
+    assert info["mean_first_tp_confirm_latency_s"] == 0.0
+    assert info["r_gcs_aoi"] == pytest.approx(6.0)
     assert env.net.gcs_last_rx_us[100] == env.epoch_us + 1_000_000
     assert env.net.gcs_last_novel_rx_us[100] == env.epoch_us + 10_000_000
 

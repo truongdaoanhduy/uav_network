@@ -150,8 +150,10 @@ class _TransitionMixin(_TransitionCommMixin):
                     self.gcs_tp_active[cid] = 1
                     if self.gcs_tp_latch[cid] == 0:
                         self.gcs_tp_latch[cid] = 1
-                        # End-step confirmation freshness at the latest novel receipt.
-                        rx_us = int(self.net.gcs_last_novel_rx_us[cid])
+                        # Match Warp: measure reception age of the freshest cell
+                        # update. A later arrival from an older origin can confirm
+                        # the cell without changing that generation/receipt pair.
+                        rx_us = int(self.net.gcs_last_rx_us[cid])
                         rx_t_s = ((rx_us - self.epoch_us) / 1e6) if rx_us >= 0 else float(t_step_s)
                         lat_s = max(0.0, rx_t_s - float(self.net.gcs_latest_u_s[cid]))
                         self.confirm_latencies_s.append(lat_s)
