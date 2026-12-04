@@ -279,9 +279,12 @@ if HAS_WARP:
                         s.ledger_gen[e, rx, org, cid] = wp.int16(gen)
                         s.ledger_rx_age_s[e, rx, org, cid] = wp.float16(wp.max(0.0, rx_now_s - float(gen)))
                 if rx == dims.gcs_id:
-                    if gen > int(s.gcs_latest[e, cid]):
+                    latest = int(s.gcs_latest[e, cid])
+                    # Keep generation and receive time paired for the freshest
+                    # cell sample. Another origin's older, novel evidence can
+                    # improve DS belief without refreshing this AoI pair.
+                    if gen > latest or (gen == latest and new_info != 0):
                         s.gcs_latest[e, cid] = wp.int16(gen)
-                    if new_info != 0:
                         s.gcs_last_rx_us[e, cid] = s.now[e]
         pid = s.next_pid[e]
         s.next_pid[e] = pid + 1

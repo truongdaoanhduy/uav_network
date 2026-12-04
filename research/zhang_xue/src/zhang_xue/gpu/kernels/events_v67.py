@@ -11,6 +11,7 @@ from zhang_xue.gpu.kernels.mac_v67 import (
     _qpush_v67,
     _rand_slot_v67,
     _start_v67,
+    _sum_interf_v67,
 )
 from zhang_xue.gpu.state_v67 import (
     HAS_WARP,
@@ -294,6 +295,20 @@ if HAS_WARP:
                     s.rx_corrupt[e, r] = wp.uint8(0)
                     s.rx_sig[e, r] = 0.0
                     s.rx_interf[e, r] = 0.0
+                else:
+                    # A frame can span two constant-channel mission ticks.
+                    # Both channel blocks must meet the decode threshold.
+                    # Preserve failures from the previous block, then use
+                    # current received power and peak interference from this
+                    # block only. A corrupt live frame keeps its lock until
+                    # it ends; there is no late capture.
+                    prior_ok = s.rx_sig[e, r] >= (noise_w + s.rx_interf[e, r]) * snr_th
+                    signal = tx_p * s.gain[e, tx, r]
+                    interf = _sum_interf_v67(s, dims, e, r, tx, tx_p)
+                    if not prior_ok or signal <= 0.0 or signal < (noise_w + interf) * snr_th:
+                        s.rx_corrupt[e, r] = wp.uint8(1)
+                    s.rx_sig[e, r] = signal
+                    s.rx_interf[e, r] = interf
             _arm_idle_v67(s, dims, e, r, s.now[e], tx_p, cca_th)
         while ev <= max_ev:
             t_min = end_t + 1
