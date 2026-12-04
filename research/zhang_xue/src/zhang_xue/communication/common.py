@@ -237,7 +237,7 @@ def link_path_gain(
     per_building_loss_db: float = 12.0,
     blackout_shape: str = "manhattan",
 ) -> float:
-    """Three explicit PHY assumptions; legacy binary mode is unchanged.
+    """Explicit PHY assumptions; legacy binary mode is unchanged.
 
     binary_nlos: first intersection triggers original d^-3 + excess NLoS (one label).
     multi_obstacle: LOS d^-2 plus calibrated/swept per-intersection loss; does
@@ -245,7 +245,7 @@ def link_path_gain(
     rf_opaque: idealized hard-block whenever the 3D segment intersects a cylinder.
     A civil no-fly boundary by itself is NOT an RF absorber.
     """
-    if obstacle_model not in ("binary_nlos", "multi_obstacle", "rf_opaque"):
+    if obstacle_model not in ("binary_nlos", "multi_obstacle", "rf_opaque", "rooftop_knife_edge"):
         raise ValueError(f"Unsupported obstacle_model {obstacle_model!r}")
     if not math.isfinite(per_building_loss_db) or per_building_loss_db < 0.0:
         raise ValueError("per_building_loss_db must be finite and >= 0")
@@ -253,6 +253,12 @@ def link_path_gain(
         return 0.0
     d = max(1.0, math.dist(p0, p1))
     g_ref = (SPEED_OF_LIGHT / (4.0 * math.pi * fc_hz)) ** 2
+    if obstacle_model == "rooftop_knife_edge":
+        if float(fc_hz) != 2.4e9:
+            raise ValueError("rooftop_knife_edge is only wired to the 2.4 GHz profile")
+        from zhang_xue.gpu.kernels.roof_diffraction_v250 import roof_loss_rect_db
+        loss = max((roof_loss_rect_db(p0, p1, b) for b in buildings), default=0.0)
+        return g_ref/(d*d)*10.0**(-loss/10.0)
     hits = 0
     from zhang_xue.environment.rect_geometry_v234 import building_segment_hits
     for building in buildings:

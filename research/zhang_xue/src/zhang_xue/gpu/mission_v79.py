@@ -186,7 +186,7 @@ class WarpParallelMissionV79:
                    for b in buildings)
         ])
         self.legal = wp.array(np.asarray(legal, dtype=np.int32), dtype=wp.int32, device=params.device)
-        self.obstacle_model_id = ("binary_nlos", "multi_obstacle", "rf_opaque").index(params.obstacle_model)
+        self.obstacle_model_id = ("binary_nlos", "multi_obstacle", "rf_opaque", "rooftop_knife_edge").index(params.obstacle_model)
         self.logmf = math.log1p(-params.ds_mf)
         self.logme = math.log1p(-params.ds_me)
         self.reset()

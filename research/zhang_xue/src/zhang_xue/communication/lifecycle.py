@@ -64,8 +64,8 @@ class _NetworkLifecycleMixin:
         self.buildings = list(buildings)
         self.blackout_centers = list(blackout_centers)
         self.blackout_r = int(blackout_r)
-        if rf_obstacle_model not in ("binary_nlos", "multi_obstacle", "rf_opaque"):
-            raise ValueError("rf_obstacle_model must be binary_nlos, multi_obstacle, or rf_opaque")
+        if rf_obstacle_model not in ("binary_nlos", "multi_obstacle", "rf_opaque", "rooftop_knife_edge"):
+            raise ValueError("rf_obstacle_model must be binary_nlos, multi_obstacle, rf_opaque, or rooftop_knife_edge")
         if not math.isfinite(rf_per_building_loss_db) or rf_per_building_loss_db < 0:
             raise ValueError("rf_per_building_loss_db must be finite and non-negative")
         self.rf_obstacle_model = rf_obstacle_model

@@ -69,7 +69,9 @@ def validate_v79_params(self) -> None:
         raise ValueError("enable_tp_unlatch=True unsupported by Warp GPU runtime")
     if not self.enable_peer and self.enable_data_mule:
         raise ValueError("enable_data_mule=True requires enable_peer=True")
-    if self.obstacle_model not in ("binary_nlos", "multi_obstacle", "rf_opaque"):
+    if self.obstacle_model == "rooftop_knife_edge" and not (self.scene_v240 and self.rectangular_buildings):
+        raise ValueError("rooftop_knife_edge requires the V240-family rectangular scene")
+    if self.obstacle_model not in ("binary_nlos", "multi_obstacle", "rf_opaque", "rooftop_knife_edge"):
         raise ValueError(f"Unsupported obstacle_model: {self.obstacle_model!r}")
     if type(self.queue_capacity) is not int or not (1 <= self.queue_capacity <= 127):
         raise ValueError("queue_capacity must be int in [1, 127]")

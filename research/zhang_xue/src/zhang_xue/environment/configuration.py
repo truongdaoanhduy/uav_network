@@ -175,7 +175,7 @@ class EnvConfigV54:
             "reward_scale_mode": ("raw", "per_target_norm"),
             "static_evidence_mode": ("ewma_uq88", "raw_u16_count"),
             "belief_inference_mode": ("dempster_shafer",),
-            "rf_obstacle_model": ("binary_nlos", "multi_obstacle", "rf_opaque"),
+            "rf_obstacle_model": ("binary_nlos", "multi_obstacle", "rf_opaque", "rooftop_knife_edge"),
             "exploration_reward_mode": ("ds_ignorance", "deng_entropy", "first_visit"),
         }
         for key, legal in modes.items():
@@ -231,6 +231,8 @@ class EnvConfigV54:
             raise ValueError('sensor_rng_mode must be sequential or counter_keyed')
         if type(self.network_substeps) is not int or self.network_substeps not in (1, 2):
             raise ValueError("network_substeps must be either 1 or 2")
+        if self.rf_obstacle_model == "rooftop_knife_edge" and not (self.scene_v240 and self.obstacle_shape == "rectangle"):
+            raise ValueError("rooftop_knife_edge requires the V240-family rectangular scene")
         if (type(self.rf_per_building_loss_db) not in (int, float)
                 or not math.isfinite(self.rf_per_building_loss_db)
                 or self.rf_per_building_loss_db < 0):

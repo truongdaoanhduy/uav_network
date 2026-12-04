@@ -8,6 +8,10 @@ import numpy as np
 
 from zhang_xue.gpu.state_v67 import HAS_WARP, wp
 from zhang_xue.gpu.kernels.rect_geometry_v234 import _segment_hits_rect3d_v234
+from zhang_xue.gpu.kernels.roof_diffraction_v250 import roof_loss_rect_db
+if HAS_WARP:
+    from zhang_xue.gpu.kernels.roof_diffraction_v250 import _roof_loss_rect_v250
+
 
 G0_1M: float = (299_792_458.0 / (4.0 * math.pi * 2.4e9)) ** 2
 EXCESS_NLOS_LIN: float = 10.0 ** (-12.0 / 10.0)
@@ -27,7 +31,7 @@ def compute_channel_gain_v67_np(
     blackout_shape: str = "manhattan",
 ) -> np.ndarray:
     """Parameterized NumPy reference matching `compute_channel_gain_v67` bit-for-bit."""
-    if obstacle_model not in ("binary_nlos", "multi_obstacle", "rf_opaque"):
+    if obstacle_model not in ("binary_nlos", "multi_obstacle", "rf_opaque", "rooftop_knife_edge"):
         raise ValueError(f"Invalid obstacle_model: {obstacle_model}")
     if not math.isfinite(per_building_loss_db) or per_building_loss_db < 0:
         raise ValueError("per_building_loss_db must be finite and non-negative")
@@ -69,6 +73,10 @@ def compute_channel_gain_v67_np(
                 dy = float(p[e, j, 1]) - float(p[e, i, 1])
                 dz = float(p[e, j, 2]) - float(p[e, i, 2])
                 dist = max(1.0, math.sqrt(dx * dx + dy * dy + dz * dz))
+                if obstacle_model == "rooftop_knife_edge":
+                    loss = max((roof_loss_rect_db(p[e,i], p[e,j], b) for b in b_arr), default=0.0)
+                    gain[e,i,j] = gain[e,j,i] = np.float32(G0_1M/(dist*dist)*10.0**(-loss/10.0))
+                    continue
                 n_blocks = 0
                 from zhang_xue.environment.rect_geometry_v234 import segment_box_hit
                 for b in range(len(b_arr)):
@@ -173,8 +181,14 @@ if HAS_WARP:
             dist = wp.max(1.0, wp.sqrt(dx * dx + dy * dy + dz * dz))
             n_blocks = int(0)
             a = dx * dx + dy * dy
+            roof_db = float(0.0)
+            horizontal = wp.sqrt(a)
             for b in range(n_bld):
                 bx, by, br, bh = buildings[e * b_stride + b, 0], buildings[e * b_stride + b, 1], buildings[e * b_stride + b, 2], buildings[e * b_stride + b, 3]
+                if obstacle_model_id == 3:
+                    if bh < 0.0:
+                        roof_db = wp.max(roof_db, _roof_loss_rect_v250(xi,yi,zi,dx,dy,dz,horizontal,bx,by,br,-bh))
+                    continue
                 if bh < 0.0:
                     if _segment_hits_rect3d_v234(xi,yi,zi,xj,yj,zj,bx,by,br,-bh)!=0:
                         n_blocks += 1
@@ -211,6 +225,8 @@ if HAS_WARP:
                 g = los_gain * wp.exp(-0.2302585092994046 * float(n_blocks) * per_building_loss_db)
             elif obstacle_model_id == 2 and n_blocks > 0:
                 g = 0.0
+            if obstacle_model_id == 3:
+                g = los_gain * wp.exp(-0.2302585092994046 * roof_db)
             gain[e, i, j] = g
 
     @wp.kernel
