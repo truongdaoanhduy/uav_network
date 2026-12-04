@@ -11,7 +11,6 @@ NUM_CELLS = 400
 if HAS_WARP:
     from .mission_rng_v249 import _mission_seed_salt_v249, _sensor_uniform_v249
     from .mission_v79_ds import _deng_norm_v79, _ds_v79, _neg_expm1_v79
-
     @wp.func
     def _mix_seed_v103(x: int) -> int:
         # S10 fix: uint32 logical right shifts preserve bit 31 and bijectivity at 4096 envs
@@ -20,7 +19,6 @@ if HAS_WARP:
         h = h * wp.uint32(73244475)
         h = h ^ (h >> wp.uint32(16))
         return int(h)
-
     @wp.func
     def _segment_dist2_v79(x0: float, y0: float, x1: float, y1: float, cx: float, cy: float) -> float:
         dx = x1 - x0
@@ -30,7 +28,6 @@ if HAS_WARP:
         ax = x0 + t * dx - cx
         ay = y0 + t * dy - cy
         return ax * ax + ay * ay
-
     @wp.func
     def _segment_hits_cylinder_3d_v79(
         x0: float, y0: float, z0: float, x1: float, y1: float, z1: float,
