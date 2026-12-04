@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable
 import numpy as np
-from .common import PKT_DATA, GCS_POS_M, Packet, PACKET_TTL_US, ROUTE_TTL_US
+from .common import PKT_DATA, Packet, PACKET_TTL_US, ROUTE_TTL_US
 
 GLOBAL_FEATURES = 7
 NEIGHBOR_FEATURES = 5

@@ -50,6 +50,7 @@ def main() -> int:
     parser.add_argument("--replay-capacity", type=int, default=65536)
     parser.add_argument("--replay-action-mode", choices=["raw", "raw_penalized", "executed", "dual"], default="raw")
     parser.add_argument("--baseline-mode", choices=["hybrid", "canonical_continuous"], default="hybrid")
+    parser.add_argument("--matd3-actor-bn", action="store_true", help="Opt-in last hidden BatchNorm / sqrt(width); native canonical MATD3 only")
     parser.add_argument("--save-checkpoint", type=Path, default=None)
     parser.add_argument("--checkpoint-interval", type=int, default=0,
                         help="Periodic atomic latest model + full-state resumable snapshot in vector steps; 0=off")
@@ -80,6 +81,10 @@ def main() -> int:
     parser.add_argument("--allow-experimental-physics", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.matd3_actor_bn and (args.algorithm != "matd3" or args.baseline_mode != "canonical_continuous"
+                               or args.batch_size < 2 or args.resume or args.checkpoint_interval
+                               or args.state_checkpoint):
+        parser.error("--matd3-actor-bn requires canonical MATD3, batch >= 2, and no full-state checkpoint/resume")
     if min(args.checkpoint_interval, args.eval_interval, args.uniform_warmup_transitions) < 0:
         parser.error("P02 intervals and uniform warmup transitions must be non-negative")
     if args.checkpoint_interval and args.save_checkpoint is None:
@@ -98,8 +103,6 @@ def main() -> int:
     ):
         parser.error("P02 uniform exploration only supported as opt-in canonical MATD3 collection ablation")
     if args.uniform_warmup_transitions:
-        # All envs enter warmup in whole vector steps; never update while those
-        # uniformly random rows are still being collected.
         required_steps=(args.uniform_warmup_transitions+args.envs-1)//args.envs
         if required_steps*args.envs > args.learning_starts:
             parser.error("--uniform-warmup must finish before --learning-starts (rounded up to whole env vectors)")
@@ -123,6 +126,7 @@ def main() -> int:
         "replay_capacity_requested": int(args.replay_capacity),
         "replay_action_mode": args.replay_action_mode,
         "baseline_mode": args.baseline_mode,
+        "actor_architecture": "penultimate_batchnorm_scaled" if args.matd3_actor_bn else "baseline",
         "comm_policy": ("event_driven_zero_oracle" if args.baseline_mode == "canonical_continuous" else "learned_compact_3"),
         "shield_penalty_lambda": float(args.shield_penalty_lambda),
         "dual_penalty_transitions_added": 0,
@@ -191,8 +195,6 @@ def main() -> int:
         hp = configure_learner(cfg, args)
         result.update(provenance(ROOT, cfg, args.scenario, args.learner_config, args.seed))
         result["learner_hyperparameters"] = asdict(hp)
-        # Seed all three host-side PRNG families; CUDA RNG is seeded by PyTorch.
-        # This is necessary for full-state parity across independently launched processes.
         import random
         import numpy as np
         random.seed(args.seed)
@@ -217,13 +219,14 @@ def main() -> int:
             learner_cls = CanonicalContinuousMATD3 if args.algorithm == "matd3" else CanonicalContinuousMASAC
         else:
             learner_cls = MATD3 if args.algorithm == "matd3" else MASAC
+        if args.matd3_actor_bn:
+            from uav_network.algorithms.baselines.matd3_actor_bn import MATD3ActorBN
+            learner_cls = MATD3ActorBN
         if args.resume is None:
             learner = learner_cls(
                 cfg, observation_dim=obs_dim, state_dim=state_dim, device=args.learner_device,
             )
         else:
-            # apply_full_state() constructs and restores the sole learner below.
-            # Avoid allocating an unused optimizer/actor/critic on CUDA first.
             learner = None
         replay = TensorReplayBuffer(
             hp.replay_capacity, (6, obs_dim), state_dim,
@@ -320,7 +323,6 @@ def main() -> int:
             result["replay_rows_inserted"] = result.get("replay_rows_inserted", 0) + args.envs + stored["extra_rows"]
             ep_tracker.record_step_world(world, rew, (term + trunc).clamp(max=1.0), t_reason)
             world.auto_reset_gpu()
-
             step_vec = torch.stack((
                 (term + trunc).clamp(max=1.0).to(torch.int64).sum(),
                 ((t_reason & 1) != 0).to(torch.int64).sum(),
@@ -380,8 +382,6 @@ def main() -> int:
                 last_record = step_result
                 with args.output.with_suffix(".progress.jsonl").open("a") as progress:
                     progress.write(json.dumps(step_result, allow_nan=False) + "\n")
-            # Validation uses a distinct fixed seed from the final held-out test.
-            # Its RNG effects are isolated from the training actor/replay sampler.
             if args.eval_interval and ((i+1)%args.eval_interval==0 or i+1==args.steps):
                 with isolated_rng():
                     validation=evaluate_policy_heldout(
@@ -428,7 +428,6 @@ def main() -> int:
                 result["periodic_model_checkpoint"]=str(model_path)
                 result["periodic_state_checkpoint"]=str(args.state_checkpoint)
                 result["last_full_state_saved_at_vector_step"]=i+1
-                # Save every mutable subsystem plus Replay and CUDA RNG for full resume.
                 info=save_full_state(
                     args.state_checkpoint,identity=identity,learner=learner,
                     world=world,replay=replay,tracker=ep_tracker,gpu_totals=gpu_totals,
@@ -437,7 +436,6 @@ def main() -> int:
                     best_rank=best_rank,best_checkpoint=best_checkpoint,
                 )
                 result["last_full_state_size_bytes"]=info["size_bytes"]
-
         sync_totals()
         result["final_world_invariants"] = world.guard()
         result["cuda_peak_memory_bytes"] = {
@@ -457,6 +455,7 @@ def main() -> int:
             learner.save(args.save_checkpoint)
             result["saved_checkpoint"] = str(args.save_checkpoint)
         if args.eval_episodes > 0:
+            if args.matd3_actor_bn: learner.start_eval_diagnostics()
             result["heldout_evaluation"] = evaluate_policy_heldout(
                 learner, args.scenario, args.scenario_set,
                 episodes=int(args.eval_episodes), eval_seed=int(args.eval_seed),
@@ -464,6 +463,7 @@ def main() -> int:
                 learner_device=args.learner_device,
                 strict_braking_terminate=bool(args.strict_braking_terminate),
             )
+            if args.matd3_actor_bn: result["actor_eval_diagnostics"] = learner.end_eval_diagnostics()
         result["integration_pass"] = True
         result["safety_gate_pass"] = result["termination_reason_counts"]["safety_failed"] == 0
         result["learning_updates_executed"] = result["updates"] > 0
@@ -494,7 +494,5 @@ def main() -> int:
         args.output.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
         print(json.dumps(result, indent=2, allow_nan=False))
     return 0 if result["status"] == "V84_ROLLOUT_COMPLETED" else (3 if result["status"].startswith("BLOCKED") else 1)
-
-
 if __name__ == "__main__":
     sys.exit(main())

@@ -34,7 +34,7 @@ def test_static_270_visible_samples_and_no_blackout_forgetting(device):
         s[0]=i
         wp.launch(_sense_visible_v79,dim=(1,6),inputs=[
             n.state,w["positions"],w["truth"],w["episode_step"],w["episode_id"],
-            w["battery"],w["unsafe_mask"],w["failed"],world.build_wp,len(world.buildings),
+            w["battery"],w["unsafe_mask"],w["failed"],world.build_wp,len(world.buildings),int(world.b_stride),
             int(params.seed),float(params.pd),float(params.pf),
             float(params.ds_aoi_eta),int(params.static_raw_count), int(params.sensor_revisit_cooldown_steps)],device=device)
     pos=int(n.data["ledger_pos"].numpy()[0,0,0,cid])

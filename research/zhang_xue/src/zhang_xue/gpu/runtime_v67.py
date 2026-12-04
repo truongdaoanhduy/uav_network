@@ -106,21 +106,24 @@ def normalize_phy_inputs(positions, buildings, blackout_centers, *, envs: int, r
     p = np.asarray(positions, dtype=np.float32)
     if p.shape != (envs, radios, 3) or not np.isfinite(p).all():
         raise ValueError(f"positions must be finite ({envs}, {radios}, 3)")
-    try:
-        b = np.asarray(buildings, dtype=np.float32).reshape((-1, 4))
-        raw_bo = np.asarray(blackout_centers, dtype=np.float64)
-        if raw_bo.size == 0:
-            bo = np.empty((0, 2), dtype=np.float64)
-        elif raw_bo.ndim == 2 and raw_bo.shape[1] == 2:
-            bo = raw_bo
-        else:
-            # This runtime has ONE global blackout_r, not a radius per circle.
-            # Never silently flatten (M,3) into corrupted (N,2) centers.
-            bo = None
-    except (TypeError, ValueError) as exc:
-        raise ValueError("buildings must be (N,4), blackout centers (M,2)") from exc
-    if bo is None:
-        raise ValueError("blackout centers require shape (M,2); (M,3) per-circle radii are unsupported by this PHY runtime")
+    def geometry_matrix(values, width, dtype, error):
+        try:
+            array = np.asarray(values, dtype=dtype)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(error) from exc
+        if array.shape == (0,):
+            # Accept the legacy empty sequence, but never flatten malformed arrays.
+            return array.reshape((0, width))
+        if array.ndim != 2 or array.shape[1] != width:
+            raise ValueError(error)
+        return array
+
+    b = geometry_matrix(buildings, 4, np.float32, "buildings require shape (N,4)")
+    # This adapter has one global blackout_r, not a radius per circle.
+    bo = geometry_matrix(
+        blackout_centers, 2, np.float64,
+        "blackout centers require shape (M,2); (M,3) per-circle radii are unsupported by this PHY runtime",
+    )
     if not np.isfinite(b).all() or not np.isfinite(bo).all():
         raise ValueError("buildings and blackout centers must be finite")
     # Legacy cylinder: (cx,cy,radius,height>0); V234 rectangle:
@@ -372,8 +375,9 @@ class WarpCompressedRadioNetworkV67:
         noise_w: float = UAVNETSIM_NOISE_W,
         snr_threshold: float = UAVNETSIM_SNR_TH_LIN,
         check_host_guards: bool = True,
+        failed=None,
     ) -> None:
-        from .kernels.events_v67 import step_v67
+        from .kernels.events_v67 import step_v67, step_v67_unfailed
         if type(duration_us) is not int or duration_us <= 0 or duration_us >= 2_000_000_000:
             raise ValueError("duration_us must be positive int32 microseconds")
         if type(max_events) is not int or max_events <= 0:
@@ -384,14 +388,15 @@ class WarpCompressedRadioNetworkV67:
                 raise ValueError(f"{name} must be finite and positive")
         if check_host_guards and np.any(self.data["now"].numpy().astype(np.int64) + duration_us >= 2_000_000_000):
             raise OverflowError("Network event clock approaching NEVER_US int32 sentinel")
-        self.data["tx_airtime"].zero_()
-        wp.launch(
-            step_v67,
-            dim=self.envs,
-            inputs=[self.state, self.dims, int(duration_us), int(max_events),
-                    float(tx_power_w), float(cca_threshold_w), float(noise_w), float(snr_threshold)],
-            device=self.device,
-        )
+        inputs = [self.state, self.dims, int(duration_us), int(max_events),
+                  float(tx_power_w), float(cca_threshold_w), float(noise_w), float(snr_threshold)]
+        kernel = step_v67
+        if failed is not None:
+            kernel = step_v67_unfailed
+            inputs.append(failed)
+        else:
+            self.data["tx_airtime"].zero_()
+        wp.launch(kernel, dim=self.envs, inputs=inputs, device=self.device)
         if check_host_guards:
             faults = self.data["overflow"].numpy()
             if np.any(faults == FAULT_GENERATION):

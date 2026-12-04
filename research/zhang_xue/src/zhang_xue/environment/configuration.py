@@ -74,6 +74,7 @@ class EnvConfigV54:
     bba_reliability_cap: float | None = None  # v5.7 cap (e.g. 0.80) for sensor_likelihood_ratio
     safety_failure_penalty: float = 100.0  # v5.8: fail-closed terminal collision cost (not a safety proof)
     safety_failure_terminate: bool = True
+    enforce_next_step_viability: bool = False  # CPU parity trial; preserve the historical MDP by default
     battery_termination_mode: str = 'any_depleted'  # legacy | 'all_depleted' team-resilient mission
     aoi_ewma_end_to_end: bool = False       # v6.2: UQ8.8 EWMA effective counts in 8B packet
     # V124 optional observation-only DS temporal-dependence sensitivity, no learned head.
@@ -204,13 +205,16 @@ class EnvConfigV54:
                 raise ValueError(f"{key} must be finite and non-negative")
         for key in (
             "enable_3d_sensing_occlusion", "enable_accel_energy", "enable_fp_unlatch",
-            "enable_tp_unlatch", "safety_failure_terminate", "enable_peer_dissemination",
+            "enable_tp_unlatch", "safety_failure_terminate", "enforce_next_step_viability",
+            "enable_peer_dissemination",
             "enable_data_mule_forwarding", "coalesce_duplicate_queue",
             "scale_obstacles_with_map", "compact3_decentralized_peer_select", "obs_schema_v2",
             "enable_gimbal_azimuth_action",
         ):
             if type(getattr(self,key)) is not bool:
                 raise ValueError(f"{key} must be a boolean")
+        if self.enforce_next_step_viability and not self.safety_failure_terminate:
+            raise ValueError("enforce_next_step_viability requires safety_failure_terminate=true")
         for field in ("gimbal_tilt_deg", "gimbal_half_fov_deg", "gimbal_max_rate_deg_s"):
             x = getattr(self, field)
             if type(x) not in (float, int) or not math.isfinite(x):

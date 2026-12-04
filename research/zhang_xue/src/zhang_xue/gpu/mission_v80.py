@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
+import os
 
 from zhang_xue.gpu.mission_v79 import GPUWorldV79Params, WarpParallelMissionV79
 from zhang_xue.gpu.state_v67 import wp
@@ -35,40 +36,32 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
         super().__init__(params)
 
     def step(self, continuous, discrete):
-        from zhang_xue.gpu.kernels.inject_v67 import compute_dirty_dest_v67, inject_v67, resolve_compact3_v67
+        from zhang_xue.gpu.kernels.inject_v67 import compute_dirty_dest_v67_unfailed, inject_v67_unfailed, resolve_compact3_v67_unfailed
         from zhang_xue.gpu.kernels.mission_v79_kernels import _reward_v79, _sense_visible_v79
         from zhang_xue.gpu.kernels.mission_v80_shield import (
-            _candidate_v80, _move_v80, _v215_post_reward_disk_excess,
+            _candidate_v80_unfailed, _move_v80_open, _v215_post_reward_disk_excess_open,
         )
-        from zhang_xue.gpu.kernels.mission_v93_validation import validate_actions_v93
+        from zhang_xue.gpu.kernels.mission_v93_validation import (
+            finalize_rejected_v248, validate_actions_v246, post_step_mask_v246, reject_mac_overflow_v248,
+        )
 
         w = self.buffers
         n = self.network
         p = self.params
         if tuple(continuous.shape) != (self.envs, 6, 2) or tuple(discrete.shape) != (self.envs, 6):
             raise ValueError("act shape should be (E,6,2) and (E,6)")
-        self._launch(validate_actions_v93, self.envs, [
-            continuous, discrete, w["failed"], w["safety_reason"],
-        ])
-        self._launch(compute_dirty_dest_v67, (self.envs, 6, 7), [n.state, n.dims])
-        self._launch(resolve_compact3_v67, (self.envs, 6), [n.state, n.dims, discrete, w["pos_xy"], n._dest_buf])
-        self._launch(inject_v67, (self.envs, 6), [n.state, n.dims, n._dest_buf])
-        self._capture_hello_offers()
-        n.step(
-            duration_us=1_000_000, max_events=p.max_events, tx_power_w=p.tx_power_w,
-            cca_threshold_w=self.cca_w, noise_w=p.noise_power_w, snr_threshold=self.snr_lin,
-            check_host_guards=False,
-        )
-        # Fail-closed, process-isolated V215 environment ablation.
+        # Reject invalid host-side ablation settings before any device mutation.
         # Raw proposed action stays in replay; algorithm bytes unchanged.
-        import os
         mode_text=os.environ.get("UAV_V215_DISK_MODE","0")
         if mode_text not in ("0","1","2","3"):
             raise ValueError("UAV_V215_DISK_MODE must be 0/1/2/3")
         disk_mode=int(mode_text)
-        disk_weight=float(os.environ.get("UAV_V215_DISK_PENALTY_WEIGHT","0"))
+        try:
+            disk_weight = float(os.environ.get("UAV_V215_DISK_PENALTY_WEIGHT", "0"))
+        except ValueError as exc:
+            raise ValueError("Invalid V215 penalty weight") from exc
         squared_text=os.environ.get("UAV_V215_DISK_PENALTY_SQUARED","0")
-        if not (0.0 <= disk_weight <= 2.0) or not __import__("math").isfinite(disk_weight):
+        if not (0.0 <= disk_weight <= 2.0) or not math.isfinite(disk_weight):
             raise ValueError("Invalid V215 penalty weight")
         if squared_text not in ("0","1"):
             raise ValueError("Invalid V215 penalty form")
@@ -80,25 +73,49 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
         accel_mode=int(accel_mode_text)
         if accel_mode and (disk_mode != 0 or disk_weight != 0):
             raise ValueError("V218 acceleration space cannot combine with V215 projection or reward penalty")
-        self._launch(_candidate_v80, (self.envs, 6), [
+        self._launch(validate_actions_v246, self.envs, [
+            continuous, discrete, w["failed"], w["safety_reason"], w["done"], w["step_blocked"],
+        ])
+        self._launch(compute_dirty_dest_v67_unfailed, (self.envs, 6, 7), [n.state, n.dims, w["step_blocked"]])
+        self._launch(resolve_compact3_v67_unfailed, (self.envs, 6), [n.state, n.dims, discrete, w["pos_xy"], n._dest_buf, w["step_blocked"], w["mask"]])
+        self._launch(inject_v67_unfailed, (self.envs, 6), [n.state, n.dims, n._dest_buf, w["step_blocked"]])
+        self._capture_hello_offers(w["step_blocked"])
+        n.step(
+            duration_us=1_000_000, max_events=p.max_events, tx_power_w=p.tx_power_w,
+            cca_threshold_w=self.cca_w, noise_w=p.noise_power_w, snr_threshold=self.snr_lin,
+            check_host_guards=False, failed=w["step_blocked"],
+        )
+        # A partial MAC window is invalid. Keep the sticky overflow visible to
+        # callers; do not commit physics, sensor samples, or logical time.
+        self._launch(reject_mac_overflow_v248, self.envs, [
+            n.data["overflow"], w["step_blocked"], w["failed"], w["safety_reason"],
+        ])
+        self._launch(_candidate_v80_unfailed, (self.envs, 6), [
             continuous, w["velocities"], w["candidates"],
             float(p.dt_s), float(p.v_max_mps), float(p.a_max_mps2),
-            disk_mode, accel_mode,
+            disk_mode, accel_mode, w["step_blocked"],
         ])
-        self._launch(_move_v80, self.envs, [
+        self._launch(_move_v80_open, self.envs, [
             w["positions"], w["velocities"], w["candidates"], w["v_safe"], w["pos_xy"],
             w["battery"], w["battery_comp"], self.build_wp, len(self.buildings), int(self.b_stride), n.state, w["failed"],
             w["safety_reason"], w["unsafe_mask"], w["intervention"],
             float(p.dt_s), float(p.v_max_mps), float(p.a_max_mps2),
             float(p.uav_safe_distance_m), float(self.pa_dc_w),
-            int(p.strict_braking_terminate),
+            int(p.strict_braking_terminate), w["step_blocked"],
         ])
-        self._update_phy()
+        self._launch(post_step_mask_v246, self.envs, [w["step_blocked"], w["failed"], w["post_step_blocked"]])
+        self._update_phy(w["post_step_blocked"])
         self._launch(_sense_visible_v79, (self.envs, 6), [
             n.state, w["positions"], w["truth"], w["episode_step"], w["episode_id"],
-            w["battery"], w["unsafe_mask"], w["failed"], self.build_wp, len(self.buildings), int(self.b_stride),
+            w["battery"], w["unsafe_mask"], w["post_step_blocked"], self.build_wp, len(self.buildings), int(self.b_stride),
             int(p.seed), float(p.pd), float(p.pf), float(p.ds_aoi_eta),
             int(p.static_raw_count), int(p.sensor_revisit_cooldown_steps),
+        ])
+        self._launch(finalize_rejected_v248, self.envs, [
+            w["safety_reason"], w["reward"], w["reward_components"],
+            w["terminated"], w["truncated"], w["done"], w["termination_reason"],
+            w["v215_disk_penalty"], w["intervention"], w["unsafe_mask"],
+            float(p.safety_failure_penalty),
         ])
         self._launch(_reward_v79, self.envs, [
             n.state, w["truth"], w["team_u_prev"], w["gcs_tp"], w["gcs_tp_active"], w["gcs_tp_drops"],
@@ -115,11 +132,9 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
             int(p.num_targets),
         ])
         if disk_weight > 0:
-            if "v215_disk_penalty" not in w:
-                w["v215_disk_penalty"]=wp.zeros(self.envs,dtype=wp.float32,device=p.device)
-            self._launch(_v215_post_reward_disk_excess,self.envs,[
+            self._launch(_v215_post_reward_disk_excess_open,self.envs,[
                 continuous,w["reward"],w["reward_components"],w["v215_disk_penalty"],
-                disk_weight,int(squared_text),
+                disk_weight,int(squared_text),w["step_blocked"],
             ])
-        self._observe()
+        self._observe(w["post_step_blocked"])
         return w["obs"], w["mask"], w["reward"], w["terminated"], w["truncated"], w["done"]

@@ -1,6 +1,7 @@
 from .shared import *
 from .configuration import EnvConfigV54, make_v57_config
 from .observations import _ObservationMixin
+from .rect_geometry_v234 import building_segment_hits
 from .transition import _TransitionMixin
 
 class ZhangXue7NodePacketEnv(_ObservationMixin, _TransitionMixin):
@@ -127,7 +128,6 @@ class ZhangXue7NodePacketEnv(_ObservationMixin, _TransitionMixin):
         for x, y in candidates:
             # Use exactly the tagged rectangle/cylinder footprint, rather
             # than interpreting the rectangle's halfwidth as a circle radius.
-            from .rect_geometry_v234 import building_segment_hits
             # Match trajectory_safety_violations' conservative AABB margin,
             # including corner cases where Euclidean distance > 2 m.
             if any(building_segment_hits((x, y), (x, y), b, 2.0)

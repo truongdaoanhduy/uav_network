@@ -13,7 +13,7 @@ def _sense(world):
     wp.launch(_sense_visible_v79, dim=(p.envs,6),inputs=[
         n.state,w["positions"],w["truth"],w["episode_step"],w["episode_id"],
         w["battery"],w["unsafe_mask"],w["failed"],world.build_wp,
-        len(world.buildings),int(p.seed),float(p.pd),float(p.pf),
+        len(world.buildings),int(world.b_stride),int(p.seed),float(p.pd),float(p.pf),
         float(p.ds_aoi_eta),int(p.static_raw_count), int(p.sensor_revisit_cooldown_steps)],device=p.device)
 
 @pytest.mark.parametrize("device",["cpu","cuda:0"])

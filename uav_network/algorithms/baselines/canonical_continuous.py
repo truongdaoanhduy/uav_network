@@ -94,6 +94,7 @@ class CanonicalContinuousMATD3:
     """Textbook MATD3 (Fujimoto ICML 2018 + Ackermann 2019) for 2D continuous UAV motion."""
 
     algorithm = "matd3"
+    checkpoint_format = "v87_canonical_continuous_matd3"
     baseline_mode = "canonical_continuous"
 
     def __init__(self, config, observation_dim: int, state_dim: int, device: str = "cpu"):
@@ -141,7 +142,7 @@ class CanonicalContinuousMATD3:
     def save(self, path) -> None:
         import torch
         torch.save({
-            "format": "v87_canonical_continuous_matd3",
+            "format": self.checkpoint_format,
             "config": self.config.to_dict(),
             "obs_dim": self.obs_dim, "state_dim": self.state_dim, "updates": self.updates,
             "actors": self.actors.state_dict(), "target_actors": self.target_actors.state_dict(),
@@ -156,6 +157,8 @@ class CanonicalContinuousMATD3:
         import torch
         from uav_network.algorithms.configuration.schema import LearnerConfig
         ckpt = torch.load(path, map_location=device, weights_only=True)
+        if ckpt.get("format") != cls.checkpoint_format:
+            raise ValueError(f"Expected MATD3 checkpoint format {cls.checkpoint_format!r}")
         obj = cls(LearnerConfig.from_dict(ckpt["config"]), ckpt["obs_dim"], ckpt["state_dim"], device=device)
         obj.updates = int(ckpt["updates"])
         obj.actors.load_state_dict(ckpt["actors"])

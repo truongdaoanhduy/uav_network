@@ -1,0 +1,6 @@
+# Optional, after installing a CPU or CUDA profile. Does not select another PyTorch variant.
+wandb==0.31.2
+wandb-workspaces==0.4.13
+nbformat==5.10.4
+huggingface-hub==1.33.0
+matplotlib==3.10.9

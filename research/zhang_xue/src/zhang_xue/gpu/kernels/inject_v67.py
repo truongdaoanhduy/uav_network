@@ -80,12 +80,12 @@ if HAS_WARP:
                 s.ledger_neg[e, u, u, cid] = wp.uint16(wp.min(65535, int(s.ledger_neg[e, u, u, cid]) + 1))
         s.ledger_gen[e, u, u, cid] = wp.int16(wp.min(32767, wp.max(0, t_s)))
 
-    @wp.kernel
-    def compute_dirty_dest_v67(
+    @wp.func
+    def _compute_dirty_dest_v67_lane(
+        e: int, u: int, dst: int,
         s: NetworkBuffersV67,
         dims: SimDimsV67,
     ):
-        e, u, dst = wp.tid()
         if u >= dims.n_uav or dst >= dims.n_radio:
             return
         if u == dst or s.radio_alive[e, u] == wp.uint8(0):
@@ -114,14 +114,32 @@ if HAS_WARP:
         s.dirty_dest[e, u, dst] = found
 
     @wp.kernel
-    def resolve_compact3_v67(
+    def compute_dirty_dest_v67(
+        s: NetworkBuffersV67,
+        dims: SimDimsV67,
+    ):
+        e, u, dst = wp.tid()
+        _compute_dirty_dest_v67_lane(e, u, dst, s, dims)
+
+    @wp.kernel
+    def compute_dirty_dest_v67_unfailed(
+        s: NetworkBuffersV67,
+        dims: SimDimsV67,
+        failed: wp.array(dtype=wp.uint8),
+    ):
+        e, u, dst = wp.tid()
+        if failed[e] == wp.uint8(0):
+            _compute_dirty_dest_v67_lane(e, u, dst, s, dims)
+
+    @wp.func
+    def _resolve_compact3_v67_lane(
+        e: int, u: int,
         s: NetworkBuffersV67,
         dims: SimDimsV67,
         actions: wp.array2d(dtype=wp.int32),
         pos_xy: wp.array3d(dtype=wp.float32),
         dest_out: wp.array2d(dtype=wp.int32),
     ):
-        e, u = wp.tid()
         if u >= dims.n_uav:
             return
         act = actions[e, u]
@@ -165,12 +183,45 @@ if HAS_WARP:
         dest_out[e, u] = best
 
     @wp.kernel
-    def inject_v67(
+    def resolve_compact3_v67(
+        s: NetworkBuffersV67,
+        dims: SimDimsV67,
+        actions: wp.array2d(dtype=wp.int32),
+        pos_xy: wp.array3d(dtype=wp.float32),
+        dest_out: wp.array2d(dtype=wp.int32),
+    ):
+        e, u = wp.tid()
+        _resolve_compact3_v67_lane(e, u, s, dims, actions, pos_xy, dest_out)
+
+    @wp.kernel
+    def resolve_compact3_v67_unfailed(
+        s: NetworkBuffersV67,
+        dims: SimDimsV67,
+        actions: wp.array2d(dtype=wp.int32),
+        pos_xy: wp.array3d(dtype=wp.float32),
+        dest_out: wp.array2d(dtype=wp.int32),
+        failed: wp.array(dtype=wp.uint8),
+        action_mask: wp.array3d(dtype=wp.uint8),
+    ):
+        e, u = wp.tid()
+        if failed[e] != wp.uint8(0):
+            return
+        a = actions[e, u]
+        # V80 advertises local RF outage through the action mask, while
+        # radio_alive tracks battery and can remain true inside a blackout.
+        # Masked application requests are no-send; transit/HELLO still use MAC.
+        if a <= 0 or a > 2 or action_mask[e, u, a] == wp.uint8(0):
+            dest_out[e, u] = -1
+            return
+        _resolve_compact3_v67_lane(e, u, s, dims, actions, pos_xy, dest_out)
+
+    @wp.func
+    def _inject_v67_lane(
+        e: int, u: int,
         s: NetworkBuffersV67,
         dims: SimDimsV67,
         dest: wp.array2d(dtype=wp.int32),
     ):
-        e, u = wp.tid()
         if u >= dims.n_uav or s.radio_alive[e, u] == wp.uint8(0):
             return
         dst = dest[e, u]
@@ -226,3 +277,23 @@ if HAS_WARP:
             s.pending_valid[e, u, p_idx] = wp.uint8(1)
             s.pending_expiry[e, u, p_idx] = now + PKT_TTL_US
             s.pending_entries[e, u, p_idx] = wp.uint8(cnt)
+
+    @wp.kernel
+    def inject_v67(
+        s: NetworkBuffersV67,
+        dims: SimDimsV67,
+        dest: wp.array2d(dtype=wp.int32),
+    ):
+        e, u = wp.tid()
+        _inject_v67_lane(e, u, s, dims, dest)
+
+    @wp.kernel
+    def inject_v67_unfailed(
+        s: NetworkBuffersV67,
+        dims: SimDimsV67,
+        dest: wp.array2d(dtype=wp.int32),
+        failed: wp.array(dtype=wp.uint8),
+    ):
+        e, u = wp.tid()
+        if failed[e] == wp.uint8(0):
+            _inject_v67_lane(e, u, s, dims, dest)

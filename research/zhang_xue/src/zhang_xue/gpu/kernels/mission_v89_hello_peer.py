@@ -9,13 +9,13 @@ from __future__ import annotations
 from zhang_xue.gpu.state_v67 import HAS_WARP, NetworkBuffersV67, ROUTE_TTL_US, wp
 
 if HAS_WARP:
-    @wp.kernel
-    def capture_hello_offer_v89(
+    @wp.func
+    def _capture_hello_offer_v89_lane(
+        e: int, tx: int,
         state: NetworkBuffersV67,
         positions: wp.array3d(dtype=wp.float32),
         velocities: wp.array3d(dtype=wp.float32),
     ):
-        e, tx = wp.tid()
         state.hello_offer_pose[e, tx, 0] = positions[e, tx, 0]
         state.hello_offer_pose[e, tx, 1] = positions[e, tx, 1]
         if tx < 6:
@@ -24,6 +24,26 @@ if HAS_WARP:
         else:
             state.hello_offer_pose[e, tx, 2] = 0.0
             state.hello_offer_pose[e, tx, 3] = 0.0
+
+    @wp.kernel
+    def capture_hello_offer_v89(
+        state: NetworkBuffersV67,
+        positions: wp.array3d(dtype=wp.float32),
+        velocities: wp.array3d(dtype=wp.float32),
+    ):
+        e, tx = wp.tid()
+        _capture_hello_offer_v89_lane(e, tx, state, positions, velocities)
+
+    @wp.kernel
+    def capture_hello_offer_v89_unfailed(
+        state: NetworkBuffersV67,
+        positions: wp.array3d(dtype=wp.float32),
+        velocities: wp.array3d(dtype=wp.float32),
+        failed: wp.array(dtype=wp.uint8),
+    ):
+        e, tx = wp.tid()
+        if failed[e] == wp.uint8(0):
+            _capture_hello_offer_v89_lane(e, tx, state, positions, velocities)
 
     @wp.kernel
     def observe_hello_peers_v89(

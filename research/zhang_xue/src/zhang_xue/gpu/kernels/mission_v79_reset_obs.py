@@ -1,14 +1,12 @@
 """V79 Warp GPU masked CSMA/CA warmup, selective reset, and observation kernels."""
 from __future__ import annotations
 
-from zhang_xue.gpu.kernels.events_v67 import _arm_idle_v67, _finish_tx_v67, _select_routable_slot_v67, _prepare_starts_v93
-from zhang_xue.gpu.kernels.mac_v67 import _busy_v67, _qpop_pos_v67, _rand_slot_v67, _start_v67
+from zhang_xue.gpu.kernels.events_v67 import _step_v67_lane
 from zhang_xue.gpu.kernels.mission_v79_kernels import GRID, N_UAV, NUM_CELLS, _fuse_uq88_v79, _mix_seed_v103
 from zhang_xue.gpu.kernels.phy_v67 import _in_blackout_v67
 from zhang_xue.gpu.kernels.rect_geometry_v234 import _segment_hits_rect_xy_v234
 from zhang_xue.gpu.state_v67 import (
-    HAS_WARP, HELLO_INT_US, HELLO_V89_TX_US, NEVER_US, PKT_E2E_ACK,
-    ST_BACKOFF, ST_DIFS, ST_IDLE, ST_SIFS, ST_TX, ST_TX_ACK, ST_WAIT_ACK, TX_MAC_ACK_US,
+    HAS_WARP,
     NetworkBuffersV67, SimDimsV67, wp,
 )
 
@@ -20,111 +18,9 @@ if HAS_WARP:
     ):
         """Run CSMA/CA event loop ONLY for worlds where active_mask[e] != 0."""
         e = wp.tid()
-        if active_mask[e] == wp.uint8(0) or s.overflow[e] != wp.uint8(0):
+        if active_mask[e] == wp.uint8(0):
             return
-        if s.now[e] < 0 or s.now[e] >= NEVER_US - dur_us:
-            s.overflow[e] = wp.uint8(1)
-            return
-        end_t = s.now[e] + dur_us
-        ev = int(0)
-        completed = int(0)
-        for r in range(dims.n_radio):
-            _arm_idle_v67(s, dims, e, r, s.now[e], tx_p, cca_th)
-        while ev <= max_ev:
-            t_min = end_t + 1
-            for r in range(dims.n_radio):
-                if s.radio_alive[e, r] == wp.uint8(0):
-                    continue
-                if s.hello_due[e, r] < t_min:
-                    t_min = s.hello_due[e, r]
-                if s.deadline[e, r] < t_min:
-                    t_min = s.deadline[e, r]
-            if t_min > end_t:
-                completed = 1
-                break
-            if ev == max_ev:
-                break
-            s.now[e] = t_min
-            ev = ev + 1
-            for r in range(dims.n_radio):
-                if s.radio_alive[e, r] == wp.uint8(0):
-                    continue
-                if s.hello_due[e, r] <= t_min:
-                    s.hello_pending[e, r] = wp.uint8(1)
-                    for d in range(dims.n_radio):
-                        if s.route_expiry[e, r, d] <= t_min:
-                            s.route_hop[e, r, d] = wp.int8(-1)
-                            s.route_dist[e, r, d] = wp.int8(127)
-                            s.route_mask[e, r, d] = wp.uint32(0)
-                            s.route_expiry[e, r, d] = 0
-                        s.hello_dv_hop[e, r, d] = s.route_hop[e, r, d]
-                        s.hello_dv_dist[e, r, d] = s.route_dist[e, r, d]
-                        s.hello_dv_mask[e, r, d] = s.route_mask[e, r, d]
-                    s.hello_due[e, r] = t_min + HELLO_INT_US
-                if s.deadline[e, r] == t_min and (int(s.state[e, r]) == ST_TX or int(s.state[e, r]) == ST_TX_ACK):
-                    _finish_tx_v67(s, dims, e, r, noise_w, snr_th)
-            ready_mask = _prepare_starts_v93(s, dims, e, t_min, tx_p, cca_th)
-            for r in range(dims.n_radio):
-                if s.radio_alive[e, r] == wp.uint8(0):
-                    continue
-                st = int(s.state[e, r])
-                if st == ST_BACKOFF and s.deadline[e, r] == t_min:
-                    if (ready_mask & (wp.uint32(1) << wp.uint32(r))) == wp.uint32(0):
-                        s.state[e, r] = wp.int8(ST_IDLE)
-                        s.deadline[e, r] = NEVER_US
-                    elif s.hello_pending[e, r] != wp.uint8(0) and not (int(s.retries[e, r]) > 0 and int(s.active_slot[e, r]) >= 0):
-                        s.hello_pending[e, r] = wp.uint8(0)
-                        s.active_slot[e, r] = wp.int8(-1)
-                        pid = s.next_pid[e]
-                        s.next_pid[e] = pid + 1
-                        _start_v67(s, dims, e, r, HELLO_V89_TX_US if dims.enable_peer_telemetry != 0 else 360, -1, 0, pid, tx_p, cca_th, noise_w, snr_th, ready_mask)
-                    elif int(s.q_count[e, r]) > 0:
-                        phys0 = _select_routable_slot_v67(s, e, r, t_min)
-                        if phys0 < 0:
-                            s.state[e, r] = wp.int8(ST_IDLE)
-                            s.deadline[e, r] = NEVER_US
-                        else:
-                            dst = int(s.q_dst[e, r, phys0])
-                            nh = int(s.route_hop[e, r, dst])
-                            s.active_slot[e, r] = wp.int8(phys0)
-                            dur = 360 if int(s.q_type[e, r, phys0]) == PKT_E2E_ACK else (280 + 32 * int(s.q_entries[e, r, phys0]))
-                            _start_v67(s, dims, e, r, dur, nh, 0, int(s.q_pid[e, r, phys0]), tx_p, cca_th, noise_w, snr_th, ready_mask)
-                    else:
-                        s.state[e, r] = wp.int8(ST_IDLE)
-                        s.deadline[e, r] = NEVER_US
-                elif st == ST_SIFS and s.deadline[e, r] == t_min:
-                    _start_v67(s, dims, e, r, TX_MAC_ACK_US, int(s.ack_dst[e, r]), 1, int(s.ack_pid[e, r]), tx_p, cca_th, noise_w, snr_th, ready_mask)
-                elif st == ST_WAIT_ACK and s.deadline[e, r] == t_min:
-                    ret = int(s.retries[e, r]) + 1
-                    s.retries[e, r] = wp.uint8(ret)
-                    wp.atomic_add(s.stats_retry, e, 1)
-                    if ret >= dims.max_retx:
-                        wp.atomic_add(s.stats_drop, e, 1)
-                        bad_nh = int(s.next_hop[e, r])
-                        if bad_nh >= 0:
-                            for d in range(dims.n_radio):
-                                if int(s.route_hop[e, r, d]) == bad_nh:
-                                    s.route_hop[e, r, d] = wp.int8(-1)
-                                    s.route_dist[e, r, d] = wp.int8(127)
-                                    s.route_mask[e, r, d] = wp.uint32(0)
-                                    s.route_expiry[e, r, d] = 0
-                        slot = int(s.active_slot[e, r])
-                        for pos in range(int(s.q_count[e, r])):
-                            if int(s.q_order[e, r, pos]) == slot:
-                                _qpop_pos_v67(s, e, r, pos)
-                                break
-                        s.active_slot[e, r] = wp.int8(-1)
-                        s.retries[e, r] = wp.uint8(0)
-                        s.frozen[e, r] = wp.uint8(0)
-                        s.backoff_rem[e, r] = 0
-                    s.state[e, r] = wp.int8(ST_IDLE)
-                    s.deadline[e, r] = NEVER_US
-                _arm_idle_v67(s, dims, e, r, t_min, tx_p, cca_th)
-        if completed == 0:
-            s.overflow[e] = wp.uint8(1)
-        else:
-            s.now[e] = end_t
-        s.event_count[e] = s.event_count[e] + ev
+        _step_v67_lane(e, s, dims, dur_us, max_ev, tx_p, cca_th, noise_w, snr_th)
 
     @wp.kernel
     def _reset_world_v79(
@@ -233,8 +129,6 @@ if HAS_WARP:
                 if count >= n_targets:
                     break
                 cid = legal[wp.randi(rng, 0, legal_size)]
-                if scene_v240 != 0 and target_legal_mask[e,cid] == wp.uint8(0):
-                    continue
                 if random_geometry != 0:
                     cx = (float(cid % 20) + 0.5) * 50.0
                     cy = (float(cid // 20) + 0.5) * 50.0

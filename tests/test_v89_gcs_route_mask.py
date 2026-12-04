@@ -28,6 +28,7 @@ def test_gcs_mask_does_not_enable_unroutable_destination(device):
         wp.launch(_observe_core_v79, dim=(1,6),
           inputs=[n.state,n.dims,w["positions"],w["velocities"],w["battery"],
                   world.blackout_wp,len(world.blackouts),world.blackout_r,
+                  int(world.bo_stride),int(p.blackout_shape_id),
                   w["obs"],w["mask"],float(p.e_max_j),float(p.queue_capacity),float(p.v_max_mps)],
           device=device)
         return w["obs"].numpy()[0,0,:], w["mask"].numpy()[0,0,:]

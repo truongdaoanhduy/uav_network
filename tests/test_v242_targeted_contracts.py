@@ -13,10 +13,6 @@ from zhang_xue.environment.core import ZhangXue7NodePacketEnv
 from zhang_xue.mobility.flight_safety_energy import ZengBatteryConfig,uav_step_energy_j,trajectory_safety_violations
 
 
-@wp.kernel
-def _probe_packet_selection(s:wp.array(dtype=wp.int32),out:wp.array(dtype=wp.int32)):
-    pass
-
 # An actual V67 SoA kernel; pass same state used by the full radio runtime.
 from zhang_xue.gpu.state_v67 import NetworkBuffersV67
 @wp.kernel
@@ -136,7 +132,6 @@ def test_hello_cannot_preempt_data_retx_in_actual_warp_dcf_step(device):
     assert s['active_slot'][0,0]==0
     assert s['retries'][0,0]==1
 
-@pytest.mark.xfail(strict=True,reason='OPEN V242 BUG: invalid action still advances MAC 1 second before terminal failure; device-wide mask needed without host synchronization')
 def test_known_invalid_action_must_not_advance_network_clock():
     """Keep a real RED reproducer, not a passing test with weakened assertions."""
     from zhang_xue.gpu.mission_v80 import GPUWorldV80Params,WarpParallelMissionV80

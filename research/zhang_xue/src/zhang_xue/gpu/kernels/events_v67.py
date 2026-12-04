@@ -262,8 +262,9 @@ if HAS_WARP:
                     ready = ready | (wp.uint32(1) << wp.uint32(r))
         return ready
 
-    @wp.kernel
-    def step_v67(
+    @wp.func
+    def _step_v67_lane(
+        e: int,
         s: NetworkBuffersV67,
         dims: SimDimsV67,
         dur_us: int,
@@ -273,7 +274,6 @@ if HAS_WARP:
         noise_w: float,
         snr_th: float,
     ):
-        e = wp.tid()
         # Invalid transitions remain unusable until reset, including graph/capture
         # callers that deliberately disable synchronous host guard reads.
         if s.overflow[e] != wp.uint8(0):
@@ -285,6 +285,15 @@ if HAS_WARP:
         ev = int(0)
         completed = int(0)
         for r in range(dims.n_radio):
+            # Movement can deplete a radio between MAC windows. The event
+            # scheduler skips it, so its pending frame cannot release locks.
+            tx = int(s.rx_lock[e, r])
+            if tx >= 0:
+                if s.radio_alive[e, tx] == wp.uint8(0) or s.radio_alive[e, r] == wp.uint8(0):
+                    s.rx_lock[e, r] = wp.int8(-1)
+                    s.rx_corrupt[e, r] = wp.uint8(0)
+                    s.rx_sig[e, r] = 0.0
+                    s.rx_interf[e, r] = 0.0
             _arm_idle_v67(s, dims, e, r, s.now[e], tx_p, cca_th)
         while ev <= max_ev:
             t_min = end_t + 1
@@ -381,3 +390,35 @@ if HAS_WARP:
         else:
             s.now[e] = end_t
         s.event_count[e] = s.event_count[e] + ev
+
+    @wp.kernel
+    def step_v67(
+        s: NetworkBuffersV67,
+        dims: SimDimsV67,
+        dur_us: int,
+        max_ev: int,
+        tx_p: float,
+        cca_th: float,
+        noise_w: float,
+        snr_th: float,
+    ):
+        e = wp.tid()
+        _step_v67_lane(e, s, dims, dur_us, max_ev, tx_p, cca_th, noise_w, snr_th)
+
+    @wp.kernel
+    def step_v67_unfailed(
+        s: NetworkBuffersV67,
+        dims: SimDimsV67,
+        dur_us: int,
+        max_ev: int,
+        tx_p: float,
+        cca_th: float,
+        noise_w: float,
+        snr_th: float,
+        failed: wp.array(dtype=wp.uint8),
+    ):
+        e = wp.tid()
+        if failed[e] == wp.uint8(0):
+            for r in range(dims.n_radio):
+                s.tx_airtime[e, r] = 0
+            _step_v67_lane(e, s, dims, dur_us, max_ev, tx_p, cca_th, noise_w, snr_th)

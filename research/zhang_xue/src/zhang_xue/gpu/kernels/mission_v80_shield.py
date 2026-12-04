@@ -8,11 +8,15 @@ from zhang_xue.gpu.kernels.mission_v79_kernels import (
     N_UAV,
     _pair_safe_v79,
     _safe_xy_v79,
-    _segment_dist2_v79,
 )
 from zhang_xue.gpu.state_v67 import HAS_WARP, NetworkBuffersV67, wp
-from zhang_xue.gpu.kernels.rect_geometry_v234 import _segment_hits_rect_xy_v234
 if HAS_WARP:
+    from zhang_xue.gpu.kernels.mission_v80_shield_math import (
+        _clamp_vel_v80,
+        _decode_disk_v215,
+        _geom_physical_flags_v80,
+        _pair_physical_safe_v80,
+    )
     from zhang_xue.gpu.kernels.mission_v96_backup import (
         _bisect_to_brk_v96,
         _pass3_pocs_v96,
@@ -24,69 +28,13 @@ if HAS_WARP:
     wp.set_module_options({"enable_backward": False, "max_unroll": 2})
 
     @wp.func
-    def _clamp_vel_v80(
-        vx_prev: float, vy_prev: float, vx_cmd: float, vy_cmd: float,
-        dt_s: float, v_max: float, a_max: float,
-    ) -> wp.vec2:
-        dvx = vx_cmd - vx_prev
-        dvy = vy_cmd - vy_prev
-        dv_norm = wp.sqrt(dvx * dvx + dvy * dvy)
-        max_dv = a_max * dt_s
-        if dv_norm > max_dv and dv_norm > 1.0e-12:
-            scale = max_dv / dv_norm
-            dvx = dvx * scale
-            dvy = dvy * scale
-        vx = vx_prev + dvx
-        vy = vy_prev + dvy
-        v_norm = wp.sqrt(vx * vx + vy * vy)
-        if v_norm > v_max and v_norm > 1.0e-12:
-            scale_v = v_max / v_norm
-            vx = vx * scale_v
-            vy = vy * scale_v
-        return wp.vec2(vx, vy)
-
-    @wp.func
-    def _decode_disk_v215(ax: float, ay: float, mode: int) -> wp.vec2:
-        # Only experimental env decoding; mode=0 exactly original V80 logic.
-        ax=wp.clamp(ax,-1.0,1.0)
-        ay=wp.clamp(ay,-1.0,1.0)
-        if mode == 1:
-            return wp.vec2(ax * wp.sqrt(wp.max(0.0,1.0-0.5*ay*ay)),
-                           ay * wp.sqrt(wp.max(0.0,1.0-0.5*ax*ax)))
-        if mode == 2:
-            r=wp.sqrt(ax*ax+ay*ay)
-            s=wp.max(wp.abs(ax),wp.abs(ay))
-            if r>1.0e-12:
-                return wp.vec2(ax*(s/r),ay*(s/r))
-            return wp.vec2(0.0,0.0)
-        if mode == 3:
-            if ax == 0.0 and ay == 0.0:
-                return wp.vec2(0.0,0.0)
-            radius = float(0.0)
-            angle = float(0.0)
-            if wp.abs(ax)>wp.abs(ay):
-                radius=ax
-                angle=(3.141592653589793/4.0)*(ay/ax)
-            else:
-                radius=ay
-                angle=(3.141592653589793/2.0)-(3.141592653589793/4.0)*(ax/ay)
-            return wp.vec2(radius*wp.cos(angle),radius*wp.sin(angle))
-        # EXACT source statements from V214.
-        r = wp.sqrt(ax * ax + ay * ay)
-        if r > 1.0:
-            ax = ax / r
-            ay = ay / r
-        return wp.vec2(ax, ay)
-
-    @wp.kernel
-    def _v215_post_reward_disk_excess(
+    def _apply_disk_penalty_v215(e: int,
         act: wp.array3d(dtype=wp.float32),
         reward: wp.array(dtype=wp.float32),
         comps: wp.array2d(dtype=wp.float32),
         per_env_penalty: wp.array(dtype=wp.float32),
         weight: float, squared: int,
     ):
-        e=wp.tid()
         penalty=float(0.0)
         for i in range(N_UAV):
             ax=wp.clamp(act[e,i,0],-1.0,1.0)
@@ -105,13 +53,40 @@ if HAS_WARP:
         comps[e,5]=comps[e,5]-penalty
 
     @wp.kernel
-    def _candidate_v80(
+    def _v215_post_reward_disk_excess(
+        act: wp.array3d(dtype=wp.float32),
+        reward: wp.array(dtype=wp.float32),
+        comps: wp.array2d(dtype=wp.float32),
+        per_env_penalty: wp.array(dtype=wp.float32),
+        weight: float, squared: int, safety_reason: wp.array(dtype=wp.uint8),
+    ):
+        e=wp.tid()
+        if (safety_reason[e] & wp.uint8(16)) != wp.uint8(0):
+            per_env_penalty[e] = 0.0
+            return
+        _apply_disk_penalty_v215(e, act, reward, comps, per_env_penalty, weight, squared)
+
+    @wp.kernel
+    def _v215_post_reward_disk_excess_open(
+        act: wp.array3d(dtype=wp.float32),
+        reward: wp.array(dtype=wp.float32),
+        comps: wp.array2d(dtype=wp.float32),
+        per_env_penalty: wp.array(dtype=wp.float32),
+        weight: float, squared: int,
+        blocked: wp.array(dtype=wp.uint8),
+    ):
+        e = wp.tid()
+        if blocked[e] == wp.uint8(0):
+            _apply_disk_penalty_v215(e, act, reward, comps, per_env_penalty, weight, squared)
+
+    @wp.func
+    def __candidate_v80_lane(
+        e: int, u: int,
         act: wp.array3d(dtype=wp.float32),
         vel: wp.array3d(dtype=wp.float32),
         cand: wp.array3d(dtype=wp.float32),
         dt_s: float, v_max: float, a_max: float, disk_mode: int, accel_mode: int,
     ):
-        e, u = wp.tid()
         if accel_mode == 0:
             # EXACT V217/V157 legacy target-velocity path; default is unchanged.
             decoded=_decode_disk_v215(act[e,u,0],act[e,u,1],disk_mode)
@@ -136,97 +111,27 @@ if HAS_WARP:
         cand[e, u, 0] = v_nom[0]
         cand[e, u, 1] = v_nom[1]
 
-    @wp.func
-    def _geom_physical_flags_v80(
-        x: float, y: float, vx: float, vy: float,
-        b: wp.array2d(dtype=wp.float32), n_b: int, dt_s: float, b_off: int,
-    ) -> int:
-        """Exact swept physical geometry detector (1=boundary, 2=building)."""
-        nx = x + vx * dt_s
-        ny = y + vy * dt_s
-        flags = int(0)
-        if (x < 10.0 or x > 990.0 or y < 10.0 or y > 990.0
-                or nx < 10.0 or nx > 990.0 or ny < 10.0 or ny > 990.0):
-            flags = flags | 1
-        for k in range(n_b):
-            radius = b[b_off + k, 2] + 2.0 - 1.0e-6
-            fourth=b[b_off+k,3]
-            if fourth<0.0:
-                if _segment_hits_rect_xy_v234(x,y,nx,ny,b[b_off+k,0],b[b_off+k,1],radius,-fourth+2.0-1e-6)!=0:
-                    flags=flags|2
-                    break
-            elif _segment_dist2_v79(x, y, nx, ny, b[b_off + k, 0], b[b_off + k, 1]) < radius * radius:
-                flags = flags | 2
-                break
-        return flags
+    @wp.kernel
+    def _candidate_v80(
+        act: wp.array3d(dtype=wp.float32),
+        vel: wp.array3d(dtype=wp.float32),
+        cand: wp.array3d(dtype=wp.float32),
+        dt_s: float, v_max: float, a_max: float, disk_mode: int, accel_mode: int,
+    ):
+        e, u = wp.tid()
+        __candidate_v80_lane(e, u, act, vel, cand, dt_s, v_max, a_max, disk_mode, accel_mode)
 
-    @wp.func
-    def _pair_min_sep2_v80(
-        px: float, py: float, vx: float, vy: float,
-        qx: float, qy: float, ux: float, uy: float, dt_s: float,
-    ) -> float:
-        rx = px - qx
-        ry = py - qy
-        dx = (vx - ux) * dt_s
-        dy = (vy - uy) * dt_s
-        denom = wp.max(1.0e-12, dx * dx + dy * dy)
-        tau = wp.clamp(-(rx * dx + ry * dy) / denom, 0.0, 1.0)
-        mx = rx + tau * dx
-        my = ry + tau * dy
-        return mx * mx + my * my
-
-    @wp.func
-    def _vc_max_disc_v94(s: float, a_rel: float, dt_s: float) -> float:
-        if s <= 0.0 or dt_s <= 0.0:
-            return 0.0
-        sdv = wp.max(1.0e-6, a_rel * dt_s)
-        d1 = sdv * dt_s
-        if s <= d1:
-            return s / dt_s
-        if s <= 3.0 * d1:
-            return (s / dt_s + sdv) * 0.5
-        if s <= 6.0 * d1:
-            return (s / dt_s + 3.0 * sdv) / 3.0
-        return (s / dt_s + 6.0 * sdv) * 0.25
-
-    @wp.func
-    def _pair_viable_v94(
-        px: float, py: float, vx: float, vy: float,
-        qx: float, qy: float, ux: float, uy: float,
-        safe_d: float, dt_s: float, ax_budget: float,
-    ) -> int:
-        fx = (px - qx) + 2.0 * dt_s * (vx - ux)
-        fy = (py - qy) + 2.0 * dt_s * (vy - uy)
-        return 1 if (wp.sqrt(fx * fx + fy * fy) + ax_budget * dt_s * dt_s + 1.0e-3 >= safe_d) else 0
-
-    @wp.func
-    def _pair_physical_safe_v80(
-        px: float, py: float, vx: float, vy: float,
-        qx: float, qy: float, ux: float, uy: float,
-        safe_d: float, dt_s: float,
-    ) -> int:
-        """Exact swept-segment pairwise separation detector (CPU trajectory_safety_violations)."""
-        thr = safe_d - 1.0e-6
-        return 0 if (_pair_min_sep2_v80(px, py, vx, vy, qx, qy, ux, uy, dt_s) < thr * thr) else 1
-
-    @wp.func
-    def _min_peer_sep2_v80(
-        e: int, u: int, vx: float, vy: float,
-        pos: wp.array3d(dtype=wp.float32), v_safe: wp.array3d(dtype=wp.float32),
-        battery: wp.array2d(dtype=wp.float32), dt_s: float,
-    ) -> float:
-        px = pos[e, u, 0]
-        py = pos[e, u, 1]
-        m2 = float(1.0e30)
-        for j in range(N_UAV):
-            if j == u:
-                continue
-            ux = 0.0 if battery[e, j] <= 0.0 else v_safe[e, j, 0]
-            uy = 0.0 if battery[e, j] <= 0.0 else v_safe[e, j, 1]
-            d2 = _pair_min_sep2_v80(px, py, vx, vy, pos[e, j, 0], pos[e, j, 1], ux, uy, dt_s)
-            if d2 < m2:
-                m2 = d2
-        return m2
+    @wp.kernel
+    def _candidate_v80_unfailed(
+        act: wp.array3d(dtype=wp.float32),
+        vel: wp.array3d(dtype=wp.float32),
+        cand: wp.array3d(dtype=wp.float32),
+        dt_s: float, v_max: float, a_max: float, disk_mode: int, accel_mode: int,
+        failed: wp.array(dtype=wp.uint8),
+    ):
+        e, u = wp.tid()
+        if failed[e] == wp.uint8(0):
+            __candidate_v80_lane(e, u, act, vel, cand, dt_s, v_max, a_max, disk_mode, accel_mode)
 
     @wp.func
     def _cand_phys_peers_v90(
@@ -369,8 +274,8 @@ if HAS_WARP:
                 return wp.vec2(gfb_vx, gfb_vy)
         return wp.vec2(best_vx, best_vy)
 
-    @wp.kernel
-    def _move_v80(
+    @wp.func
+    def _move_one_v80(e: int,
         pos: wp.array3d(dtype=wp.float32), vel: wp.array3d(dtype=wp.float32),
         cand: wp.array3d(dtype=wp.float32), v_safe: wp.array3d(dtype=wp.float32),
         pos_xy: wp.array3d(dtype=wp.float32), battery: wp.array2d(dtype=wp.float32),
@@ -382,7 +287,6 @@ if HAS_WARP:
         strict_braking_terminate: int,
     ):
         """2-pass 66-candidate feasible shield + 3-sweep coordinate descent + physical detector."""
-        e = wp.tid()
         if failed[e] != wp.uint8(0):
             intervention[e] = 0.0
             return
@@ -553,3 +457,34 @@ if HAS_WARP:
             if battery[e, u] <= 0.0:
                 net.radio_alive[e, u] = wp.uint8(0)
         intervention[e] = interventions
+
+    @wp.kernel
+    def _move_v80(
+        pos: wp.array3d(dtype=wp.float32), vel: wp.array3d(dtype=wp.float32),
+        cand: wp.array3d(dtype=wp.float32), v_safe: wp.array3d(dtype=wp.float32),
+        pos_xy: wp.array3d(dtype=wp.float32), battery: wp.array2d(dtype=wp.float32),
+        battery_comp: wp.array2d(dtype=wp.float32),
+        b: wp.array2d(dtype=wp.float32), n_b: int, b_stride: int, net: NetworkBuffersV67,
+        failed: wp.array(dtype=wp.uint8), safety_reason: wp.array(dtype=wp.uint8),
+        unsafe_mask: wp.array2d(dtype=wp.uint8), intervention: wp.array(dtype=wp.float32),
+        dt_s: float, v_max: float, a_max: float, safe_d: float, pa_dc_w: float,
+        strict_braking_terminate: int,
+    ):
+        _move_one_v80(wp.tid(), pos, vel, cand, v_safe, pos_xy, battery, battery_comp, b, n_b, b_stride, net, failed, safety_reason, unsafe_mask, intervention, dt_s, v_max, a_max, safe_d, pa_dc_w, strict_braking_terminate)
+
+    @wp.kernel
+    def _move_v80_open(
+        pos: wp.array3d(dtype=wp.float32), vel: wp.array3d(dtype=wp.float32),
+        cand: wp.array3d(dtype=wp.float32), v_safe: wp.array3d(dtype=wp.float32),
+        pos_xy: wp.array3d(dtype=wp.float32), battery: wp.array2d(dtype=wp.float32),
+        battery_comp: wp.array2d(dtype=wp.float32),
+        b: wp.array2d(dtype=wp.float32), n_b: int, b_stride: int, net: NetworkBuffersV67,
+        failed: wp.array(dtype=wp.uint8), safety_reason: wp.array(dtype=wp.uint8),
+        unsafe_mask: wp.array2d(dtype=wp.uint8), intervention: wp.array(dtype=wp.float32),
+        dt_s: float, v_max: float, a_max: float, safe_d: float, pa_dc_w: float,
+        strict_braking_terminate: int,
+        blocked: wp.array(dtype=wp.uint8),
+    ):
+        e = wp.tid()
+        if blocked[e] == wp.uint8(0):
+            _move_one_v80(e, pos, vel, cand, v_safe, pos_xy, battery, battery_comp, b, n_b, b_stride, net, failed, safety_reason, unsafe_mask, intervention, dt_s, v_max, a_max, safe_d, pa_dc_w, strict_braking_terminate)

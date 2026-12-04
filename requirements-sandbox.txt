@@ -1,0 +1,15 @@
+# Linux x86_64 / Python 3.10-3.12. CPU-only PyTorch; no CUDA runtime from PyTorch.
+# Run pip from the repository root, in its own Sandbox venv.
+--extra-index-url https://download.pytorch.org/whl/cpu
+numpy==2.2.6
+torch==2.7.1+cpu
+PyYAML==6.0.4
+# The Linux Warp wheel includes CUDA capability but runs on device="cpu" without a GPU.
+# Use the same Warp version and wheel as Vast for reproducible Warp CPU regression.
+warp-lang @ https://github.com/NVIDIA/warp/releases/download/v1.18.0/warp_lang-1.18.0%2Bcu12-py3-none-manylinux_2_28_x86_64.whl
+SimPy==4.1.2
+pytest==9.2.0
+setuptools==79.0.1
+tomli==2.5.0 ; python_version < "3.11"
+-e .
+-e ./research/zhang_xue

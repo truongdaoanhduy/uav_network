@@ -135,8 +135,9 @@ if HAS_WARP:
                 return 1
         return 0
 
-    @wp.kernel
-    def compute_channel_gain_v67(
+    @wp.func
+    def _compute_channel_gain_v67_lane(
+        e: int, i: int,
         pos: wp.array3d(dtype=wp.float32),
         alive: wp.array2d(dtype=wp.uint8),
         buildings: wp.array2d(dtype=wp.float32),
@@ -152,7 +153,6 @@ if HAS_WARP:
         per_building_loss_db: float, b_stride: int, bo_stride: int, blackout_shape_id: int,
     ):
         # Thread (e, i) owns row gain[e, i, :] exclusively to avoid cross-row write races.
-        e, i = wp.tid()
         if i >= n_radio:
             return
         if alive[e, i] == wp.uint8(0):
@@ -212,3 +212,43 @@ if HAS_WARP:
             elif obstacle_model_id == 2 and n_blocks > 0:
                 g = 0.0
             gain[e, i, j] = g
+
+    @wp.kernel
+    def compute_channel_gain_v67(
+        pos: wp.array3d(dtype=wp.float32),
+        alive: wp.array2d(dtype=wp.uint8),
+        buildings: wp.array2d(dtype=wp.float32),
+        blackout_xy: wp.array2d(dtype=wp.int32),
+        gain: wp.array3d(dtype=wp.float32),
+        n_radio: int,
+        n_bld: int,
+        n_bo: int,
+        blackout_r: int,
+        grid_w: int,
+        cell_size_m: float,
+        obstacle_model_id: int,
+        per_building_loss_db: float, b_stride: int, bo_stride: int, blackout_shape_id: int,
+    ):
+        e, i = wp.tid()
+        _compute_channel_gain_v67_lane(e, i, pos, alive, buildings, blackout_xy, gain, n_radio, n_bld, n_bo, blackout_r, grid_w, cell_size_m, obstacle_model_id, per_building_loss_db, b_stride, bo_stride, blackout_shape_id)
+
+    @wp.kernel
+    def compute_channel_gain_v67_unfailed(
+        pos: wp.array3d(dtype=wp.float32),
+        alive: wp.array2d(dtype=wp.uint8),
+        buildings: wp.array2d(dtype=wp.float32),
+        blackout_xy: wp.array2d(dtype=wp.int32),
+        gain: wp.array3d(dtype=wp.float32),
+        n_radio: int,
+        n_bld: int,
+        n_bo: int,
+        blackout_r: int,
+        grid_w: int,
+        cell_size_m: float,
+        obstacle_model_id: int,
+        per_building_loss_db: float, b_stride: int, bo_stride: int, blackout_shape_id: int,
+        failed: wp.array(dtype=wp.uint8),
+    ):
+        e, i = wp.tid()
+        if failed[e] == wp.uint8(0):
+            _compute_channel_gain_v67_lane(e, i, pos, alive, buildings, blackout_xy, gain, n_radio, n_bld, n_bo, blackout_r, grid_w, cell_size_m, obstacle_model_id, per_building_loss_db, b_stride, bo_stride, blackout_shape_id)
