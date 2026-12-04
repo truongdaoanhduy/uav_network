@@ -9,6 +9,7 @@ GRID = 20
 NUM_CELLS = 400
 
 if HAS_WARP:
+    from .mission_rng_v249 import _mission_seed_salt_v249, _sensor_uniform_v249
     from .mission_v79_ds import _deng_norm_v79, _ds_v79, _neg_expm1_v79
 
     @wp.func
@@ -236,8 +237,9 @@ if HAS_WARP:
                 net.radio_alive[e, u] = wp.uint8(0)
         intervention[e] = interventions
 
-    @wp.kernel
-    def _sense_visible_v79(
+    @wp.func
+    def _sense_visible_lane_v249(
+        e: int, u: int, counter_rng: int,
         net: NetworkBuffersV67, pos: wp.array3d(dtype=wp.float32),
         truth: wp.array2d(dtype=wp.uint8), ep_step: wp.array(dtype=wp.int32),
         ep_id: wp.array(dtype=wp.int32), battery: wp.array2d(dtype=wp.float32),
@@ -245,7 +247,6 @@ if HAS_WARP:
         b: wp.array2d(dtype=wp.float32), n_b: int, b_stride: int, seed: int, pd: float, pf: float, eta: float,
         static_raw_count: int, cooldown_steps: int,
     ):
-        e, u = wp.tid()
         if (failed[e] != wp.uint8(0) or battery[e, u] <= 0.0
                 or unsafe_mask[e, u] != wp.uint8(0) or net.overflow[e] != wp.uint8(0)):
             return
@@ -255,7 +256,12 @@ if HAS_WARP:
         cx = int(wp.floor(x / 50.0))
         cy = int(wp.floor(y / 50.0))
         t = int(ep_step[e]) + 1
-        rng = wp.rand_init(_mix_seed_v103(seed ^ (e * 2654435761) ^ (ep_id[e] * 11939) ^ (u * 131) ^ (t * 1013)))
+        rng = wp.uint32(0)
+        salt = wp.uint64(0)
+        if counter_rng != 0:
+            salt = _mission_seed_salt_v249(seed)
+        else:
+            rng = wp.rand_init(_mix_seed_v103(seed ^ (e * 2654435761) ^ (ep_id[e] * 11939) ^ (u * 131) ^ (t * 1013)))
         for i in range(3):
             for j in range(3):
                 ix = cx + i - 1
@@ -298,7 +304,10 @@ if HAS_WARP:
                     if last_accept >= 0 and t - last_accept < cooldown_steps:
                         continue
                 q = wp.float32(pd) if truth[e, cid] != wp.uint8(0) else wp.float32(pf)
-                detected = wp.randf(rng) < q
+                # Same visible cell, tick, origin and map seed use the same draw across policies.
+                # Occlusion and cooldown decisions for other cells cannot shift this stream.
+                draw = _sensor_uniform_v249(salt, e, int(ep_id[e]), u, t, cid) if counter_rng != 0 else wp.randf(rng)
+                detected = draw < q
                 if static_raw_count != 0:
                     # One sample per visible cell per 1s step. 900 < uint16 capacity.
                     # Do not forget static-target evidence merely due to blackout.
@@ -326,6 +335,36 @@ if HAS_WARP:
                 net.ledger_pos[e, u, u, cid] = wp.uint16(wp.clamp(int(wp.round(p * 256.0)), 0, 65535))
                 net.ledger_neg[e, u, u, cid] = wp.uint16(wp.clamp(int(wp.round(n * 256.0)), 0, 65535))
                 net.ledger_gen[e, u, u, cid] = wp.int16(t)
+
+    @wp.kernel
+    def _sense_visible_v79(
+        net: NetworkBuffersV67, pos: wp.array3d(dtype=wp.float32),
+        truth: wp.array2d(dtype=wp.uint8), ep_step: wp.array(dtype=wp.int32),
+        ep_id: wp.array(dtype=wp.int32), battery: wp.array2d(dtype=wp.float32),
+        unsafe_mask: wp.array2d(dtype=wp.uint8), failed: wp.array(dtype=wp.uint8),
+        b: wp.array2d(dtype=wp.float32), n_b: int, b_stride: int, seed: int, pd: float, pf: float, eta: float,
+        static_raw_count: int, cooldown_steps: int,
+    ):
+        e, u = wp.tid()
+        _sense_visible_lane_v249(
+            e, u, 0, net, pos, truth, ep_step, ep_id, battery, unsafe_mask, failed,
+            b, n_b, b_stride, seed, pd, pf, eta, static_raw_count, cooldown_steps,
+        )
+
+    @wp.kernel
+    def _sense_visible_v249(
+        net: NetworkBuffersV67, pos: wp.array3d(dtype=wp.float32),
+        truth: wp.array2d(dtype=wp.uint8), ep_step: wp.array(dtype=wp.int32),
+        ep_id: wp.array(dtype=wp.int32), battery: wp.array2d(dtype=wp.float32),
+        unsafe_mask: wp.array2d(dtype=wp.uint8), failed: wp.array(dtype=wp.uint8),
+        b: wp.array2d(dtype=wp.float32), n_b: int, b_stride: int, seed: int, pd: float, pf: float, eta: float,
+        static_raw_count: int, cooldown_steps: int,
+    ):
+        e, u = wp.tid()
+        _sense_visible_lane_v249(
+            e, u, 1, net, pos, truth, ep_step, ep_id, battery, unsafe_mask, failed,
+            b, n_b, b_stride, seed, pd, pf, eta, static_raw_count, cooldown_steps,
+        )
 
     @wp.func
     def _fuse_uq88_v79(

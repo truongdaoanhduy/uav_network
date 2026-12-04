@@ -11,6 +11,8 @@ from zhang_xue.gpu.state_v67 import (
 )
 
 if HAS_WARP:
+    from .mission_rng_v249 import _mission_seed_salt_v249, _target_rank_v249
+
     @wp.kernel
     def step_v67_masked(
         s: NetworkBuffersV67, dims: SimDimsV67, active_mask: wp.array(dtype=wp.uint8),
@@ -101,7 +103,6 @@ if HAS_WARP:
         pos[e, N_UAV, 0] = gcs_x
         pos[e, N_UAV, 1] = gcs_y
         pos[e, N_UAV, 2] = gcs_z
-        rng = wp.rand_init(_mix_seed_v103(seed ^ (e * 2654435761) ^ (ep_id[e] * 11939)))
         count = int(0)
         if scene_v240 != 0:
             # V241: uniform reservoir sample WITHOUT replacement from the
@@ -109,13 +110,14 @@ if HAS_WARP:
             # consume the budget, and no 300-draw rejection failure is possible.
             # Algorithm R: every legal cell has inclusion probability N/L.
             legal_seen = int(0)
+            salt = _mission_seed_salt_v249(seed)
             for cid in range(NUM_CELLS):
                 if target_legal_mask[e,cid] == wp.uint8(0):
                     continue
                 if legal_seen < n_targets:
                     target_reservoir[e,legal_seen] = cid
                 else:
-                    rank = wp.randi(rng, 0, legal_seen + 1)
+                    rank = _target_rank_v249(salt, e, int(ep_id[e]), cid, legal_seen + 1)
                     if rank < n_targets:
                         target_reservoir[e,rank] = cid
                 legal_seen += 1
@@ -125,6 +127,7 @@ if HAS_WARP:
                     truth[e,selected] = wp.uint8(1)
                     count += 1
         else:
+            rng = wp.rand_init(_mix_seed_v103(seed ^ (e * 2654435761) ^ (ep_id[e] * 11939)))
             for _ in range(300):
                 if count >= n_targets:
                     break

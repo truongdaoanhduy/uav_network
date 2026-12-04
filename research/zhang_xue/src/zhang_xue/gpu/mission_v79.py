@@ -325,7 +325,7 @@ class WarpParallelMissionV79:
 
     def step(self, continuous, discrete):
         from zhang_xue.gpu.kernels.inject_v67 import compute_dirty_dest_v67, resolve_compact3_v67, inject_v67
-        from zhang_xue.gpu.kernels.mission_v79_kernels import _move_v79, _reward_v79, _sense_visible_v79
+        from zhang_xue.gpu.kernels.mission_v79_kernels import _move_v79, _reward_v79, _sense_visible_v79, _sense_visible_v249
         from zhang_xue.gpu.mission_v78 import _candidate_v78
         w = self.buffers
         n = self.network
@@ -347,7 +347,7 @@ class WarpParallelMissionV79:
             float(p.uav_safe_distance_m), float(self.pa_dc_w),
         ])
         self._update_phy()
-        self._launch(_sense_visible_v79, (self.envs, 6), [
+        self._launch(_sense_visible_v249 if p.scene_v240 else _sense_visible_v79, (self.envs, 6), [
             n.state, w["positions"], w["truth"], w["episode_step"], w["episode_id"],
             w["battery"], w["unsafe_mask"], w["failed"], self.build_wp, len(self.buildings), int(self.b_stride),
             int(p.seed), float(p.pd), float(p.pf), float(p.ds_aoi_eta),

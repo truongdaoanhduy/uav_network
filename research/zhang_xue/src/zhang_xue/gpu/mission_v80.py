@@ -37,7 +37,7 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
 
     def step(self, continuous, discrete):
         from zhang_xue.gpu.kernels.inject_v67 import compute_dirty_dest_v67_unfailed, inject_v67_unfailed, resolve_compact3_v67_unfailed
-        from zhang_xue.gpu.kernels.mission_v79_kernels import _reward_v79, _sense_visible_v79
+        from zhang_xue.gpu.kernels.mission_v79_kernels import _reward_v79, _sense_visible_v79, _sense_visible_v249
         from zhang_xue.gpu.kernels.mission_v80_shield import (
             _candidate_v80_unfailed, _move_v80_open, _v215_post_reward_disk_excess_open,
         )
@@ -105,7 +105,7 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
         ])
         self._launch(post_step_mask_v246, self.envs, [w["step_blocked"], w["failed"], w["post_step_blocked"]])
         self._update_phy(w["post_step_blocked"])
-        self._launch(_sense_visible_v79, (self.envs, 6), [
+        self._launch(_sense_visible_v249 if p.scene_v240 else _sense_visible_v79, (self.envs, 6), [
             n.state, w["positions"], w["truth"], w["episode_step"], w["episode_id"],
             w["battery"], w["unsafe_mask"], w["post_step_blocked"], self.build_wp, len(self.buildings), int(self.b_stride),
             int(p.seed), float(p.pd), float(p.pf), float(p.ds_aoi_eta),
