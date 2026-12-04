@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -13,6 +14,56 @@ import warp as wp
 from uav_network.algorithms.baselines.canonical_continuous import event_driven_comm_action_torch
 from zhang_xue.gpu.mission_v80 import GPUWorldV80Params, WarpParallelMissionV80
 from zhang_xue.learners.actor_adapter import encode_actor_input_torch
+
+
+MOTION_FLAG_DEFAULTS = {
+    "UAV_V215_DISK_MODE": "0",
+    "UAV_V215_DISK_PENALTY_WEIGHT": "0",
+    "UAV_V215_DISK_PENALTY_SQUARED": "0",
+    "UAV_V218_ACCEL_MODE": "0",
+}
+
+
+def benchmark_motion_flags():
+    flags = {name: os.environ.get(name, default) for name, default in MOTION_FLAG_DEFAULTS.items()}
+    for name, default in MOTION_FLAG_DEFAULTS.items():
+        # Float weight accepts equivalent textual zero; every other flag is a runtime enum.
+        actual = float(flags[name]) if name.endswith("_WEIGHT") else flags[name]
+        expected = 0.0 if name.endswith("_WEIGHT") else default
+        if actual != expected:
+            raise ValueError(f"Benchmark requires {name}={default}; got {flags[name]!r}")
+    return flags
+
+
+def pre_tick_live_exposure(obs, active, dt_s):
+    """Battery-positive UAVs sampled before stepping; completed worlds add no exposure."""
+    live = (obs[..., 4] > 0) & active[:, None]
+    return torch.stack((live.sum(-1),
+                        (live & (obs[..., 5] == 0)).sum(-1),
+                        (live & (obs[..., 10] == 0)).sum(-1)), dim=-1) * dt_s
+
+
+def safe_mission_success(reason):
+    # Full confirmation can coincide with battery exhaustion (bit 2), which
+    # does not invalidate success. Collision/validation and MAC overflow do.
+    return ((reason & 4) != 0) & ((reason & (1 | 16)) == 0)
+
+
+def common_deadline_confirmation_auc(sample_sum, observed_ticks, last_fraction, deadline_tick):
+    """Mean over ticks 1..deadline of post-step fractions; hold frozen last state after done."""
+    return (sample_sum + (deadline_tick - observed_ticks) * last_fraction) / deadline_tick
+
+
+def legal_cell_aoi_s(generation, legal, clock_tick, dt_s):
+    ages = torch.where(generation >= 0,
+                       (clock_tick[:, None] - generation).clamp_min(0),
+                       clock_tick[:, None])
+    return (ages * legal).sum(-1) / legal.sum(-1) * dt_s
+
+
+def exposure_fraction(events, exposure):
+    # Undefined for a zero-exposure world. JSON null is emitted by the caller.
+    return [n / d if d else None for n, d in zip(events.tolist(), exposure.tolist())]
 
 
 class Policy:
@@ -47,6 +98,7 @@ class Policy:
 
 @torch.no_grad()
 def run(cfg, device, seed, envs, policy_name, noise, horizon):
+    motion_flags = benchmark_motion_flags()
     overrides = () if noise == "native" else ("mac_noise_power_w=4.0e-11",)
     p = GPUWorldV80Params.from_yaml(cfg, envs=envs, device=device, seed=seed,
                                     scenario_overrides=overrides, horizon=horizon)
@@ -61,8 +113,9 @@ def run(cfg, device, seed, envs, policy_name, noise, horizon):
         policy = Policy(policy_name, envs, device, seed + 43011)
         own = torch.arange(6, device=device)
         active = torch.ones(envs, dtype=torch.bool, device=device)
-        audit = torch.zeros((envs, 7), device=device, dtype=torch.float32)
+        audit = torch.zeros((envs, 8), device=device, dtype=torch.float32)
         first_full = torch.zeros(envs, dtype=torch.int32, device=device)
+        first_safe = torch.zeros_like(first_full)
         results = {}
         snapshots = {1000, horizon}
         for step in range(1, horizon + 1):
@@ -72,8 +125,7 @@ def run(cfg, device, seed, envs, policy_name, noise, horizon):
             link = event_driven_comm_action_torch(encoded).to(torch.int32).contiguous()
             valid = active.float()
             audit[:, 0] += valid
-            audit[:, 1] += ((obs[..., 5] == 0) & (obs[..., 4] > 0)).float().mean(1) * valid
-            audit[:, 2] += ((obs[..., 10] == 0) & (obs[..., 4] > 0)).float().mean(1) * valid
+            audit[:, [7, 1, 2]] += pre_tick_live_exposure(obs, active, p.dt_s)
             w.step(wp.from_torch(motion, dtype=wp.float32), wp.from_torch(link, dtype=wp.int32))
             audit[:, 3] += wp.to_torch(b["reward"]) * valid
             audit[:, 4] += (wp.to_torch(b["intervention"]) > 1e-7).float() * valid
@@ -82,6 +134,7 @@ def run(cfg, device, seed, envs, policy_name, noise, horizon):
             done = wp.to_torch(b["done"]).bool()
             reason = wp.to_torch(b["termination_reason"]).int()
             first_full = torch.where(active & ((reason & 4) != 0), step, first_full)
+            first_safe = torch.where(active & safe_mission_success(reason), step, first_safe)
             active = active & ~done
             if step not in snapshots:
                 continue
@@ -92,22 +145,40 @@ def run(cfg, device, seed, envs, policy_name, noise, horizon):
             legal = wp.to_torch(b["target_legal_mask"]).bool()
             generation = wp.to_torch(n["gcs_latest"])
             now = wp.to_torch(b["episode_step"]).float()
-            ages = torch.where(generation >= 0, (now[:, None] - generation).clamp_min(0), now[:, None])
+            confirmed = wp.to_torch(b["gcs_tp_active"]).sum(-1)
+            confirmation_fraction = confirmed / p.num_targets
+            disabled = exposure_fraction(audit[:, 1].cpu(), audit[:, 7].cpu())
+            no_route = exposure_fraction(audit[:, 2].cpu(), audit[:, 7].cpu())
             normalizer = audit[:, 0].clamp_min(1)
             results[str(step)] = {
-                "gcs_confirmed": values(wp.to_torch(b["gcs_tp_active"]).sum(-1)),
+                "gcs_confirmed": values(confirmed),
+                "gcs_target_confirmation_fraction": values(confirmation_fraction),
+                "all_targets_confirmed_at_snapshot": values(confirmed == p.num_targets),
+                "safe_mission_success": values(first_safe > 0),
+                "first_safe_success_tick_or_zero": values(first_safe),
                 "gcs_false": values(wp.to_torch(b["gcs_fp"]).sum(-1)),
                 "local_true_observed": values((seen & truth).sum(-1)),
                 "legal_coverage_pct": values(100 * (seen & legal).sum(-1) / legal.sum(-1)),
                 "gcs_legal_coverage_pct": values(100 * ((generation >= 0) & legal).sum(-1) / legal.sum(-1)),
-                "mean_legal_cell_aoi_s": values((ages * legal).sum(-1) / legal.sum(-1)),
-                "aoi_unseen_rule": "episode step for unseen legal cells",
+                "legal_cell_count": values(legal.sum(-1)),
+                "mean_legal_cell_aoi_s": values(legal_cell_aoi_s(generation, legal, now, p.dt_s)),
+                "mean_legal_cell_aoi_common_deadline_s": values(legal_cell_aoi_s(
+                    generation, legal, torch.full_like(now, step), p.dt_s)),
+                "aoi_unseen_rule": "age since tick 0 for unseen legal cells",
                 "average_confirmation_fraction": values(audit[:, 6] / normalizer),
+                "confirmation_auc_observed_tick_mean": values(audit[:, 6] / normalizer),
+                "confirmation_auc_common_deadline_tick_mean": values(common_deadline_confirmation_auc(
+                    audit[:, 6], audit[:, 0], confirmation_fraction, step)),
                 "battery_min_pct": values(100 * wp.to_torch(b["battery"]).amin(-1) / p.e_max_j),
                 "battery_mean_pct": values(100 * wp.to_torch(b["battery"]).mean(-1) / p.e_max_j),
                 "battery_dead_count": values((wp.to_torch(b["battery"]) <= 0).sum(-1)),
-                "disabled_radio_live_fraction": values(audit[:, 1] / normalizer),
-                "no_gcs_route_live_fraction": values(audit[:, 2] / normalizer),
+                "live_uav_seconds": values(audit[:, 7]),
+                "disabled_radio_pre_tick_uav_seconds": values(audit[:, 1]),
+                "no_advertised_gcs_route_pre_tick_uav_seconds": values(audit[:, 2]),
+                "disabled_radio_pre_tick_live_fraction": disabled,
+                "no_advertised_gcs_route_pre_tick_live_fraction": no_route,
+                "disabled_radio_live_fraction": disabled,
+                "no_gcs_route_live_fraction": no_route,
                 "shield_intervention_worldstep_fraction": values(audit[:, 4] / normalizer),
                 "overflow_steps": values(audit[:, 5]),
                 "episode_step": values(wp.to_torch(b["episode_step"])),
@@ -118,7 +189,15 @@ def run(cfg, device, seed, envs, policy_name, noise, horizon):
         if any(results[str(horizon)]["overflow_steps"]):
             raise RuntimeError("MAC overflow: invalid benchmark run")
         return {"seed": seed, "n": envs, "device": device, "policy": policy_name, "noise": noise,
-                "noise_w": p.noise_power_w, "map_fingerprints": dict(fingerprints), "snapshots": results}
+                "noise_w": p.noise_power_w, "map_fingerprints": dict(fingerprints),
+                "motion_env_flags": motion_flags, "dt_s": p.dt_s,
+                "metric_contract": {
+                    "radio": "sampled before each active-world tick; denominator is battery-positive UAV-seconds; null if zero",
+                    "no_route": "no unexpired advertised GCS next hop at tick start, not RF reachability; legacy key is an alias",
+                    "aoi": "mean over all legal cells, using latest GCS generation tick; base key uses episode clock, deadline key ages last known generations to snapshot deadline",
+                    "confirmation_auc": "post-step active true-confirmation count / total true targets; common-deadline key pads with the final observed fraction after early termination",
+                    "packet_pdr": "not measured; target confirmation is not packet delivery. Add unique offered packet IDs and matched unique GCS deliveries within a defined window, with retransmissions deduplicated",
+                }, "snapshots": results}
 
 
 def main():
