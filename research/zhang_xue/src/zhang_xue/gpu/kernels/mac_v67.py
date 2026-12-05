@@ -226,6 +226,11 @@ if HAS_WARP:
                 continue
             ch = int(s.hello_dv_dist[e, tx, dst]) + 1
             if ch > dims.max_hops:
+                # A current next-hop must revoke its now overlong path.
+                # Keeping it until the old expiry would route into a dead end.
+                if int(s.route_hop[e, rx, dst]) == tx:
+                    s.route_hop[e, rx, dst] = wp.int8(-1)
+                    s.route_expiry[e, rx, dst] = 0
                 continue
             rh = int(s.route_hop[e, rx, dst])
             if rh < 0 or s.route_expiry[e, rx, dst] <= s.now[e] or ch < int(s.route_dist[e, rx, dst]) or rh == tx:
@@ -304,7 +309,11 @@ if HAS_WARP:
         if rx >= dims.n_uav:
             return
         for p in range(dims.p_cap):
-            if s.pending_valid[e, rx, p] != wp.uint8(0) and s.pending_seq[e, rx, p] == seq:
+            if (s.pending_valid[e, rx, p] != wp.uint8(0)
+                    and s.pending_seq[e, rx, p] == seq
+                    and int(s.pending_dst[e, rx, p]) == src):
+                # The E2E ACK source must be the DATA's intended destination;
+                # sequence numbers alone are insufficient across destinations.
                 dst = int(s.pending_dst[e, rx, p])
                 ent = int(s.pending_entries[e, rx, p])
                 for k in range(dims.k_entries):

@@ -113,7 +113,7 @@
   "src/zhang_xue/gpu/kernels/inject_v67.py": "1fd7fbca5853bae75d4155ac8cf024ae1863c97b3dbe5636f7f064472de677a0",
   "src/zhang_xue/gpu/kernels/injection.py": "e2220fc4c4a6ea268c302b3d5e10a7f9b32fd44224e16791d861ae8fc5b6fc3c",
   "src/zhang_xue/gpu/kernels/mac_rng_v251.py": "a9ee8a4f0806582bd6712a343eb9cbb57869d1c3a92046cf0292f484a7d6b48e",
-  "src/zhang_xue/gpu/kernels/mac_v67.py": "b03af20edf2bcd25c065a1cd61b0fea88001a148fe74ce035eade478d420457a",
+  "src/zhang_xue/gpu/kernels/mac_v67.py": "23b640523d4a581d8ecc958bcff2690e0b914f9123e9c0168d5eade9f5de2623",
   "src/zhang_xue/gpu/kernels/mission_energy_v252.py": "97deef898ae1cb074b43378d2785fc495597386fc9ba6dc10be0fe07ab6a1550",
   "src/zhang_xue/gpu/kernels/mission_rng_v249.py": "b9a92c3f985cd4c46175a95e0a7af2ed48222a0c30f5e787ce9144c039ff09c4",
   "src/zhang_xue/gpu/kernels/mission_v79_ds.py": "cf0631afe775232d6b0cfff1bcb8c8cca8c8b04e040057e31931266a18418f11",
