@@ -86,7 +86,7 @@ jobs:
             tests/test_v246_lifecycle.py \
             tests/test_v248*.py tests/test_v249*.py tests/test_v250*.py tests/test_v251*.py \
             tests/test_v252*.py tests/test_v253_20_buildings.py tests/test_v254_40_targets.py \
-            tests/test_v255_matd3_actor_hidden_bn.py tests/test_v256_main_active_contract.py tests/test_v266_alt50_fov50_active.py tests/test_v267_sensor_fov_formula.py tests/test_v268_building110_reachability_audit.py tests/test_v269_phy_ds_blackout_pretrain.py tests/test_v270_phy_ablation_summary.py tests/test_v262_v255_longrun.py tests/test_v263_episode_budget.py tests/test_v264_*.py tests/test_v265_kaggle_compact_profile.py tests/test_v260_requirements_layout.py tests/test_v258_repo_hygiene.py
+            tests/test_v255_matd3_actor_hidden_bn.py tests/test_v256_main_active_contract.py tests/test_v266_alt50_fov50_active.py tests/test_v267_sensor_fov_formula.py tests/test_v268_building110_reachability_audit.py tests/test_v269_phy_ds_blackout_pretrain.py tests/test_v270_phy_ablation_summary.py tests/test_v271_sinr_shadow_multipath.py tests/test_v271_sinr_summary.py tests/test_v262_v255_longrun.py tests/test_v263_episode_budget.py tests/test_v264_*.py tests/test_v265_kaggle_compact_profile.py tests/test_v260_requirements_layout.py tests/test_v258_repo_hygiene.py
       - name: Validate active scenario pretraining gate (dry-run; no learner)
         env:
           PYTHONPATH: .:src:research/zhang_xue/src

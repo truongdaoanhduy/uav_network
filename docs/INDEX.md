@@ -11,6 +11,7 @@ This index separates *active operating instructions* from historical reports. Fi
 
 | Document | Why it matters for the current release |
 |:--|:--|
+| [V271 stochastic SINR, shadowing, multipath CUDA ablation](V271_SINR_SHADOW_MULTIPATH_GPU_TRIAL_VI.md) | Rooftop plus optional shadow/Rician/Rayleigh, 16 paired CUDA oracle trials, actual MAC DATA PDR and E1024 timing; production unchanged |
 | [V270 Q1 PHY choice and paired CUDA experiment](V270_PHY_PAPER_GPU_CHOICE_VI.md) | 3 PHY profiles, paired 2-seed GPU trial, same-time GCS delivery and ideal-SNR audit; no learner training |
 | [V269 PHY rooftop / provenance DS / blackout pretraining audit](V269_PRETRAIN_PHY_DS_BLACKOUT_REVIEW_VI.md) | Paper-backed recommendations, CPU+CUDA packet tests, experimental PHY sensitivity and no-training preflight |
 | [V268 target reachability under 110m roofs and live CUDA oracle](V268_BUILDING110_REACHABILITY_GPU_AUDIT_VI.md) | CPU 256-map clearance sweep, GPU 16-map A* oracle, return-to-GCS paired diagnosis, raw evidence |
