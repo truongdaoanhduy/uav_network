@@ -80,9 +80,9 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
             continuous, discrete, w["failed"], w["safety_reason"], w["done"], w["step_blocked"],
         ])
         if p.energy_full_step_preflight:
-            from zhang_xue.gpu.kernels.mission_energy_v252 import retire_unfunded_v252
-            self._launch(retire_unfunded_v252, self.envs, [
-                n.state, w["battery"], w["battery_comp"], w["step_blocked"], self.full_step_reserve_j,
+            from zhang_xue.gpu.kernels.mission_energy_v252 import commit_retirement_v252, mute_unfunded_v252
+            self._launch(mute_unfunded_v252, self.envs, [
+                n.state, w["battery"], w["step_blocked"], self.full_step_reserve_j,
             ])
         self._launch(compute_dirty_dest_v67_unfailed, (self.envs, 6, 7), [n.state, n.dims, w["step_blocked"]])
         self._launch(resolve_compact3_v67_unfailed, (self.envs, 6), [n.state, n.dims, discrete, w["pos_xy"], n._dest_buf, w["step_blocked"], w["mask"]])
@@ -98,6 +98,10 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
         self._launch(reject_mac_overflow_v248, self.envs, [
             n.data["overflow"], w["step_blocked"], w["failed"], w["safety_reason"],
         ])
+        if p.energy_full_step_preflight:
+            self._launch(commit_retirement_v252, (self.envs, 6), [
+                w["battery"], w["battery_comp"], w["step_blocked"], self.full_step_reserve_j,
+            ])
         self._launch(_candidate_v80_unfailed, (self.envs, 6), [
             continuous, w["velocities"], w["candidates"],
             float(p.dt_s), float(p.v_max_mps), float(p.a_max_mps2),

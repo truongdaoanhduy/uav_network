@@ -52,23 +52,25 @@ class _TransitionMixin(_TransitionCommMixin):
             tx_p = None
         if next_gimbal_azimuth is not None:
             self.gimbal_azimuth_rad[:] = next_gimbal_azimuth
-        # Unfunded UAVs cannot start this tick's radio or flight processes.
-        # Retirement precedes shielding so living peers see a stationary UAV.
+        # Mute unfunded UAVs before MAC without committing their energy or pose.
+        # Retirement is committed before shielding only on a complete window.
+        funded = self.battery_j > 0.0
+        retire = None
         if c.energy_full_step_preflight:
             from ..mobility.rotary_energy import steady_full_step_reserve_j
             reserve_j = steady_full_step_reserve_j(c.v_max_mps, c.dt_s, c.tx_power_w, self.batt_cfg)
-            retire = (self.battery_j > 0.0) & (self.battery_j < reserve_j)
-            self.battery_j[retire] = 0.0
+            retire = funded & (self.battery_j < reserve_j)
+            funded &= ~retire
         # Network state changes happen only after action-shape and value checks.
         self.net.step_tx_airtime_us.fill(0)
         self.net.step_new_peer_cells = 0
         self.net.step_peer_info_gain = 0.0
         for u in range(self.actor_n):
-            self.net.set_radio_alive(u, bool(self.battery_j[u] > 0.0))
+            self.net.set_radio_alive(u, bool(funded[u]))
         # 1. Enqueue prior-step dirty evidence per actor comm action (strictly non-oracle)
         for u in range(self.actor_n):
             dst = self._resolve_comm_dest(u, int(act_comm_disc[u]))
-            if dst >= 0 and self.battery_j[u]>0:
+            if dst >= 0 and funded[u]:
                 entries = self.net.get_dirty_entries_non_oracle(u, dst)
                 if entries:
                     self.net.enqueue_app_data(u, dst, entries)
@@ -85,7 +87,7 @@ class _TransitionMixin(_TransitionCommMixin):
                 raise RuntimeError("CSMA/CA first radio substep hit event cap")
             planned_vel, _ = kinematic_safety_shield(
                 initial_positions[:self.actor_n, :2], self.velocities.copy(), act_vel_cmd,
-                self.battery_j > 0.0, self.buildings, c.map_size_m,
+                funded, self.buildings, c.map_size_m,
                 c.dt_s, c.v_max_mps, c.a_max_mps2, c.uav_safe_distance_m,
             )
             try:
@@ -100,6 +102,9 @@ class _TransitionMixin(_TransitionCommMixin):
                 self.net.update_positions(self.positions)
         else:
             raise ValueError("network_substeps must be 1 or 2")
+
+        if retire is not None:
+            self.battery_j[retire] = 0.0
 
         # 3. Compute GCS TP/FP latch, DS conflict/entropy diagnostics & AoI rewards
         from ..belief.dempster_shafer import (

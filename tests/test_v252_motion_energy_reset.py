@@ -101,3 +101,43 @@ def test_warp_host_reset_rejects_nonbinary_before_mutation_and_renderer_reads_re
     assert len(snap["target_cells"])==30
     assert {r["height_m"] for r in snap["building_footprints"]}=={110.0}
     assert {row[2] for row in snap["uav_positions"]}=={100.0}
+
+
+def test_warp_energy_preflight_does_not_commit_battery_on_mac_overflow():
+    wp,w=warp_world(envs=2)
+    b,n=w.buffers,w.network.data
+    a=wp.zeros((2,6,2),dtype=wp.float32,device="cpu")
+    d=wp.zeros((2,6),dtype=wp.int32,device="cpu")
+    w.step(a,d)
+    write(wp,b["battery"],(0,0),10.0)
+    write(wp,b["battery_comp"],(0,0),.125)
+    keys=("positions","pos_xy","velocities","battery","battery_comp","episode_step")
+    before={k:b[k].numpy().copy() for k in keys}
+    clock=n["now"].numpy().copy()
+    w.params.max_events=1
+    w.step(a,d)
+    np.testing.assert_array_equal(n["overflow"].numpy(),[1,1])
+    assert np.all(n["now"].numpy()<clock+1_000_000)
+    np.testing.assert_array_equal(b["termination_reason"].numpy(),[16,16])
+    np.testing.assert_array_equal(b["reward"].numpy(),[-100.,-100.])
+    assert n["radio_alive"].numpy()[0,0]==0
+    for k,v in before.items():
+        np.testing.assert_array_equal(b[k].numpy(),v,err_msg=k)
+
+
+@pytest.mark.parametrize("substeps",[1,2])
+def test_numpy_energy_preflight_does_not_commit_battery_on_mac_overflow(monkeypatch,substeps):
+    cfg=load_scenario(NEW,(f"network_substeps={substeps}",))
+    w=ZhangXue7NodePacketEnv(cfg,seed=44)
+    w.reset(seed=44)
+    w.battery_j[0]=10.0
+    before=(w.battery_j.copy(),w.positions.copy(),w.velocities.copy(),w.t)
+    # Under split MAC ticks, succeed in the first window and then fail at
+    # midpoint. The tentative midpoint and retirement both stay uncommitted.
+    outcomes=iter([False] if substeps==1 else [True,False])
+    monkeypatch.setattr(w.net,"run_until_us",lambda _:next(outcomes))
+    with pytest.raises(RuntimeError,match="event cap"):
+        w.step(np.zeros((6,2)),np.zeros(6,dtype=np.int32))
+    for a,b in zip((w.battery_j,w.positions,w.velocities,w.t),before):
+        np.testing.assert_array_equal(a,b)
+    assert not w.net.radio_alive[0]
