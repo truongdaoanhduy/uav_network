@@ -35,9 +35,11 @@ def benchmark_motion_flags():
     return flags
 
 
-def pre_tick_live_exposure(obs, active, dt_s):
-    """Battery-positive UAVs sampled before stepping; completed worlds add no exposure."""
+def pre_tick_live_exposure(obs, active, dt_s, funded=None):
+    """Pre-tick survey of live units eligible to enter this mission tick."""
     live = (obs[..., 4] > 0) & active[:, None]
+    if funded is not None:
+        live &= funded
     return torch.stack((live.sum(-1),
                         (live & (obs[..., 5] == 0)).sum(-1),
                         (live & (obs[..., 10] == 0)).sum(-1)), dim=-1) * dt_s
@@ -176,7 +178,9 @@ def run(cfg, device, seed, envs, policy_name, noise, horizon):
             link = event_driven_comm_action_torch(encoded).to(torch.int32).contiguous()
             valid = active.float()
             audit[:, 0] += valid
-            audit[:, [7, 1, 2]] += pre_tick_live_exposure(obs, active, p.dt_s)
+            funded = (wp.to_torch(b["battery"]) >= w.full_step_reserve_j
+                      if p.energy_full_step_preflight else None)
+            audit[:, [7, 1, 2]] += pre_tick_live_exposure(obs, active, p.dt_s, funded)
             w.step(wp.from_torch(motion, dtype=wp.float32), wp.from_torch(link, dtype=wp.int32))
             audit[:, 3] += wp.to_torch(b["reward"]) * valid
             audit[:, 4] += (wp.to_torch(b["intervention"]) > 1e-7).float() * valid
@@ -273,7 +277,7 @@ def run(cfg, device, seed, envs, policy_name, noise, horizon):
                     "first_full_tick_or_zero": "first factual all-target confirmation; separate from first safe success",
                     "false_positives": "active count, distinct cells ever active, and inactive-to-active transitions at committed tick observations, including reassertions",
                     "mac_overflow": "at most one rejected call per world; counter excludes subsequent sticky readings, invalidates run",
-                    "radio": "sampled before each active-world tick; denominator is battery-positive UAV-seconds; null if zero",
+                    "radio": "sampled before each active-world tick; denominator is battery-positive UAV-seconds, excluding those retired by an enabled full-step energy preflight; null if zero",
                     "no_route": "no unexpired advertised GCS next hop at tick start, not RF reachability; legacy key is an alias",
                     "aoi": "mean over all legal cells, using latest GCS generation tick; base key uses episode clock, deadline key ages last known generations to snapshot deadline",
                     "confirmation_auc": "post-step active true-confirmation count / total true targets; common-deadline key pads with the final observed fraction after early termination",

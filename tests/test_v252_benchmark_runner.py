@@ -167,3 +167,20 @@ def test_paired_wrapper_can_supply_named_presets_and_horizon(monkeypatch, tmp_pa
     paired.main(profiles, (100, 110, .90, .10, 42))
     assert calls == [("fixture-legacy12.yaml", 42), ("fixture-rooftop.yaml", 42)]
     assert len(list(tmp_path.glob("paired-*.json"))) == 1
+
+
+def test_unfunded_uav_adds_no_live_time_when_retired_before_physics(monkeypatch):
+    from scripts.experiments.v252_compare_rf import PROFILES
+    make_world = bench.WarpParallelMissionV80
+
+    def one_near_empty_uav(params):
+        world = make_world(params)
+        _put(world.buffers, "battery", (0, 0), 10.0, params.device)
+        # Reflect the same battery-positive value in the observation.
+        _put(world.buffers, "obs", (0, 0, 4), 10.0 / params.e_max_j, params.device)
+        return world
+
+    monkeypatch.setattr(bench, "WarpParallelMissionV80", one_near_empty_uav)
+    out = bench.run(PROFILES["legacy12"], "cpu", 11012, 1, "hover", "native", 1)["snapshots"]["1"]
+    assert out["battery_dead_count"] == [1]
+    assert out["live_uav_seconds"] == [5.0]
