@@ -1,21 +1,11 @@
 #!/usr/bin/env python3
-"""V84 verified GPU-vectorized Warp worlds -> MATD3/MASAC rollout with shield-aware replay.
-Extends V82 without breaking V80/V82 contracts:
-- Adds `--replay-action-mode {raw,executed,dual}` and `--shield-penalty-lambda` as experimental learning-tuple variants.
-  Raw replay is a valid shielded-environment formulation; variants require ablations.
-- Accumulates episode/termination/safety counters on-device and syncs only on `--log-interval`
-  or final step (Issue #24), while retaining every-step `require_no_warp_overflow` before
-  `world.auto_reset_gpu()` and fail-closed physical commit.
-"""
+"""Warp MATD3/MASAC runner with fail-closed MAC and completed-episode budget."""
 from __future__ import annotations
-import argparse
 from dataclasses import asdict
-import json
-import math
+import argparse
+import json, math, sys
 from pathlib import Path
-import sys
-import time
-import traceback
+import time, traceback
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "research/zhang_xue/src")]
 def require_no_warp_overflow(world, vector_step: int) -> None:
@@ -41,6 +31,7 @@ def main() -> int:
     parser.add_argument("--scenario-set", action="append", default=[])
     parser.add_argument("--envs", type=int, default=64)
     parser.add_argument("--steps", type=int, default=300)
+    parser.add_argument("--target-episodes", type=int, default=0, help="Stop after N completed episodes; 0=steps only")
     parser.add_argument("--log-interval", type=int, default=1)
     parser.add_argument("--horizon", type=int, default=None)
     parser.add_argument("--strict-braking-terminate", action="store_true")
@@ -83,6 +74,7 @@ def main() -> int:
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if args.matd3_actor_bn and args.matd3_actor_hidden_bn: parser.error("Select only one MATD3 actor BatchNorm variant")
+    if args.target_episodes < 0 or args.target_episodes > args.steps * args.envs: parser.error("invalid episode goal for vector-step cap")
     if (args.matd3_actor_bn or args.matd3_actor_hidden_bn) and (args.algorithm != "matd3" or args.baseline_mode != "canonical_continuous"
                                or args.batch_size < 2 or args.resume or args.checkpoint_interval
                                or args.state_checkpoint):
@@ -134,6 +126,7 @@ def main() -> int:
         "feasible_66cand_shield": True, "l2_corner_braking_fix": True,
         "strict_braking_terminate": bool(args.strict_braking_terminate),
         "updates": 0, "world_steps": 0, "episodes_ended_total": 0,
+        "target_episodes":int(args.target_episodes), "episode_target_met":False,
         "p02_operational_mode": {
             "eval_interval":int(args.eval_interval),
             "checkpoint_interval":int(args.checkpoint_interval),
@@ -208,6 +201,7 @@ def main() -> int:
             scenario_overrides=tuple(args.scenario_set), **overrides,
         )
         result["world_params"] = asdict(params)
+        result["max_episode_steps"] = int(params.horizon)
         world = WarpParallelMissionV80(params)
         result["initial_world_invariants"] = world.guard()
         obs_dim = int(world.buffers["obs"].shape[-1]) + 1 + int(world.buffers["mask"].shape[-1])
@@ -266,6 +260,8 @@ def main() -> int:
                 bundle,learner_cls=learner_cls,device=args.learner_device,
                 world=world,replay=replay,tracker=ep_tracker,gpu_totals=gpu_totals,
             )
+            if args.target_episodes and int(gpu_totals[0].item()) >= args.target_episodes:
+                raise ValueError("Resume state has already reached the episode goal")
             result=dict(bundle["result"])
             result["steps"] = args.steps
             result["p02_operational_mode"] = dict(result["p02_operational_mode"])
@@ -339,8 +335,9 @@ def main() -> int:
                 ((s_reason & 32) != 0).to(torch.int64).sum(),
             ))
             gpu_totals += step_vec
+            episode_goal_reached = bool(args.target_episodes and int(gpu_totals[0].item()) >= args.target_episodes)
             if reward_journal is not None:reward_journal.capture(i + 1, args.envs, rew)
-            should_log = ((i + 1) % args.log_interval == 0 or i + 1 == args.steps)
+            should_log = ((i + 1) % args.log_interval == 0 or i + 1 == args.steps or episode_goal_reached)
             step_updates = []
             result["world_steps"] = i + 1
             if result["true_transition_count"] >= min_update_size and len(replay) >= args.batch_size:
@@ -352,7 +349,6 @@ def main() -> int:
                     result["updates"] += 1
                     if forensic is not None:
                         forensic.capture(i + 1, args.envs, result["updates"], metrics)
-            result["world_steps"] = i + 1
             if should_log:
                 if forensic is not None:forensic.flush()
                 if reward_journal is not None:reward_journal.flush()
@@ -384,7 +380,7 @@ def main() -> int:
                 last_record = step_result
                 with args.output.with_suffix(".progress.jsonl").open("a") as progress:
                     progress.write(json.dumps(step_result, allow_nan=False) + "\n")
-            if args.eval_interval and ((i+1)%args.eval_interval==0 or i+1==args.steps):
+            if args.eval_interval and ((i+1)%args.eval_interval==0 or i+1==args.steps or episode_goal_reached):
                 with isolated_rng():
                     validation=evaluate_policy_heldout(
                         learner,args.scenario,args.scenario_set,
@@ -424,7 +420,7 @@ def main() -> int:
                     result["best_validation_checkpoint"]=str(best_checkpoint)
                     result["best_validation_score_rank"]=list(best_rank)
                     result["best_validation_at_vector_step"]=i+1
-            if args.checkpoint_interval and ((i+1)%args.checkpoint_interval==0 or i+1==args.steps):
+            if args.checkpoint_interval and ((i+1)%args.checkpoint_interval==0 or i+1==args.steps or episode_goal_reached):
                 model_path=args.save_checkpoint.with_name(args.save_checkpoint.stem+".latest.pt")
                 save_model_atomic(learner,model_path)
                 result["periodic_model_checkpoint"]=str(model_path)
@@ -438,7 +434,10 @@ def main() -> int:
                     best_rank=best_rank,best_checkpoint=best_checkpoint,
                 )
                 result["last_full_state_size_bytes"]=info["size_bytes"]
+            if episode_goal_reached: break
         sync_totals()
+        result["episode_target_met"] = not args.target_episodes or result["episodes_ended_total"] >= args.target_episodes
+        if not result["episode_target_met"]: raise RuntimeError("Episode goal not reached within the maximum vector steps")
         result["final_world_invariants"] = world.guard()
         result["cuda_peak_memory_bytes"] = {
             dev: {
@@ -470,6 +469,7 @@ def main() -> int:
         result["safety_gate_pass"] = result["termination_reason_counts"]["safety_failed"] == 0
         result["learning_updates_executed"] = result["updates"] > 0
         result["scientific_status"] = "CONVERGENCE_AND_MISSION_SUCCESS_UNPROVEN"
+        result["stop_reason"] = "episode_target" if args.target_episodes else "vector_step_cap"
         result["replay_formulation"] = (
             "SHIELDED_ENVIRONMENT_MDP" if args.replay_action_mode == "raw" else
             "ADAPTION_PENALTY_OBJECTIVE" if args.replay_action_mode == "raw_penalized" else

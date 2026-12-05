@@ -28,6 +28,7 @@ def run_identity(args, *, runner_path, scenario_path, learner_path, model_path=N
       "updates_per_step":int(args.updates_per_step),
       "learning_starts":int(args.learning_starts),
       "log_interval":int(args.log_interval),
+      "target_episodes":int(getattr(args,"target_episodes",0)),
       "seed":int(args.seed),
       "world_device":str(args.world_device),
       "learner_device":str(args.learner_device),

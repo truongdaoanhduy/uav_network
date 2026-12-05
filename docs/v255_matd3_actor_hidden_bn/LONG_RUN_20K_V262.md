@@ -1,4 +1,9 @@
-# V262 — V255 Actor-BN, 20.000 train steps
+# V262 (LỊCH SỬ) — V255 Actor-BN, 20.000 vector steps
+
+**Đã được thay thế về thiết kế huấn luyện.** V263 sử dụng 20.000
+**completed episodes**, tối đa 1.200 steps/episode:
+[EPISODE_BUDGET_V263.md](EPISODE_BUDGET_V263.md).
+Dữ liệu bên dưới chỉ ghi cấu hình chạy V262 trước đó.
 
 ## Active experiment
 

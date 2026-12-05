@@ -1,4 +1,4 @@
-"""V255 long-run must differ only in schedule/evaluation, not scenario or learner."""
+"""Active V255 20k-episode launcher must preserve V254 and MATD3 actor."""
 from pathlib import Path
 import os
 import shlex
@@ -28,7 +28,7 @@ def test_long_run_keeps_exact_v254_scene_and_v255_actor(tmp_path):
         ("--algorithm", "matd3"), ("--scenario", SCENE),
         ("--learner-config", LEARNER), ("--baseline-mode", "canonical_continuous"),
         ("--replay-action-mode", "raw"), ("--envs", "1024"),
-        ("--batch-size", "2048"), ("--steps", "20000"),
+        ("--batch-size", "2048"), ("--steps", "24000"), ("--target-episodes", "20000"), ("--horizon", "1200"),
         ("--learning-starts", "1024"), ("--updates-per-step", "1"),
         ("--replay-capacity", "16384"), ("--log-interval", "100"),
         ("--eval-interval", "2000"), ("--validation-episodes", "4"),

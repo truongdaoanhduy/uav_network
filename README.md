@@ -69,14 +69,20 @@ PYTHON=/path/to/cuda/python bash scripts/experiments/v255_matd3_actor_hidden_bn/
 
 The **current V255 MATD3 launcher** uses two seeds, **1,024 parallel environments**, 160 vector steps, **batch size 2,048**, and four held-out episodes per seed. It remains a **quick training/integration test**, not a convergence run. A **4-step GPU preflight** at 1,024 envs / batch 2,048 passed integration and safety gates (3 learner updates); the older full smoke/evaluation measurements below were obtained with **512 envs / batch 256**, and have **not** been reproduced at 1,024 / 2,048. The original V254 `random20` benchmark is a separate non-training experiment and is unchanged.
 
-## V255 long-run: 20,000 training steps
+## V255 active long-run: 20,000 completed episodes (V263)
 
-The [V262 long-run launcher](scripts/experiments/v255_matd3_actor_hidden_bn/train_20k.sh)
-keeps V254 and Actor-BN unchanged, with 1,024 envs, batch 2,048 and
-20,000 vector steps. It validates every 2,000 steps with model-only
-snapshots. The original 160-step smoke launcher remains available.
-[Read the long-run protocol and limitations](docs/v255_matd3_actor_hidden_bn/LONG_RUN_20K_V262.md).
-The long-run command does NOT provide full-state BatchNorm resume.
+The [V255 episode-budget launcher](scripts/experiments/v255_matd3_actor_hidden_bn/train_20k.sh)
+keeps the **V254 40-target, 20-building scenario**, MATD3 hidden-BN,
+**1,024 parallel environments**, and **batch size 2,048**. Training
+ends after **at least 20,000 genuinely completed episodes**, with **at
+most 1,200 steps per episode**. A 24,000-vector-step protective ceiling
+is not a training goal; simultaneous completions may overshoot the
+episode target by up to 1,023.
+
+The old V262 20,000-vector-step GPU run and 160-step smoke remain
+historical results, not proof of a 20,000-episode run. See the
+[V263 episode protocol](docs/v255_matd3_actor_hidden_bn/EPISODE_BUDGET_V263.md).
+Actor-BN still uses model-only checkpoints, without full-state resume.
 
 ## Verified results and scientific limitations
 
