@@ -21,6 +21,7 @@ def setup_store(nominal,safe,terminated=0):
         "candidates":wp.array(nom,dtype=wp.float32),
         "v_safe":wp.array(exe,dtype=wp.float32),
         "velocities":wp.array(exe,dtype=wp.float32),
+        "battery":wp.array(np.full((1,6),100.,np.float32),dtype=wp.float32),
         "failed":wp.zeros(1,dtype=wp.uint8),
         "intervention":wp.array([intervention],dtype=wp.float32)})
     params=SimpleNamespace(v_max_mps=15.,w_blocked_motion=.2)
