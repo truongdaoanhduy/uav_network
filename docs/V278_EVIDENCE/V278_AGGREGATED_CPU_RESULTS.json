@@ -1,0 +1,27 @@
+{
+  "seeds": [
+    44,
+    45,
+    46
+  ],
+  "worlds_total": 192,
+  "uav_samples_first_tick": 1152,
+  "fov_visible_first_mean": 2.5572916666666665,
+  "known_native_25step_mean_per_uav": 10.184027777777779,
+  "partial_of_visited_2x2_at_t25_mean": 0.8145876257804162,
+  "multitarget_100m_blocks_per_world_mean": 5.645833333333333,
+  "target_cells_not_unique_in_100m_block_mean": 6.088541666666667,
+  "partially_blocked_100m_blocks_mean": 40.197916666666664,
+  "building_occupied_native_cells_frac_mean": 0.20895833333333333,
+  "direct_paths_intersect_building_count": 192,
+  "Astar_2D_paths_found_total": 148,
+  "paired_native_warp_rollout_n": 148,
+  "Astar_better_by_gt_1m_count": 35,
+  "direct_better_by_gt_1m_count": 48,
+  "direct_reached_within75m_total": 76,
+  "Astar_reached_within75m_total": 78,
+  "paired_Astar_minus_direct_final_distance_mean_m": 61.526686064644444,
+  "paired_direct_interventions_sum_per_world_mean": 25.970132977295844,
+  "paired_Astar_interventions_sum_per_world_mean": 19.894231943478115,
+  "intervention_reduction_fraction": 0.23395725540294812
+}

@@ -1,0 +1,689 @@
+{
+  "status": "V84_ROLLOUT_COMPLETED",
+  "version": "V87",
+  "envs": 32,
+  "steps": 384,
+  "algorithm": "matd3",
+  "batch_size": 256,
+  "seed": 44,
+  "scenario_path": "research/zhang_xue/configs/scenario_v275_energy220k_h1000_h50_a45_b20_t40_rooftop.yaml",
+  "scenario_sha256": "06eedc28fbb625ea1c8161b2c98d311a87f345d5beee609873f907c83658d680",
+  "learner_config": "configs/learners/v85_canonical_matd3_masac_baseline.yaml",
+  "learning_starts": 1024,
+  "log_interval": 64,
+  "replay_capacity_requested": 16384,
+  "replay_backend": "tensor",
+  "replay_storage_dtype": "fp32",
+  "replay_action_mode": "raw",
+  "baseline_mode": "canonical_continuous",
+  "actor_architecture": "two_hidden_batchnorm_relu",
+  "comm_policy": "event_driven_zero_oracle",
+  "shield_penalty_lambda": 1.0,
+  "dual_penalty_transitions_added": 0,
+  "world_device": "cuda:0",
+  "learner_device": "cuda:0",
+  "feasible_66cand_shield": true,
+  "l2_corner_braking_fix": true,
+  "strict_braking_terminate": false,
+  "updates": 353,
+  "world_steps": 384,
+  "episodes_ended_total": 0,
+  "target_episodes": 0,
+  "episode_target_met": true,
+  "p02_operational_mode": {
+    "eval_interval": 0,
+    "checkpoint_interval": 0,
+    "validation_seed": 20044,
+    "validation_episodes": 4,
+    "uniform_warmup_transitions": 0,
+    "resume_requested": false,
+    "save_validation_snapshots": false
+  },
+  "validation_history": [],
+  "uniform_random_exploration_rows": 0,
+  "periodic_model_checkpoint": null,
+  "periodic_state_checkpoint": null,
+  "best_validation_checkpoint": null,
+  "termination_reason_counts": {
+    "safety_failed": 0,
+    "all_uavs_depleted": 0,
+    "all_targets_confirmed_at_gcs": 0,
+    "horizon_truncated": 0
+  },
+  "safety_failure_type_counts": {
+    "boundary_collision": 0,
+    "building_collision": 0,
+    "uav_pair_collision": 0,
+    "braking_margin_warning": 173,
+    "invalid_action": 0,
+    "pair_2step_lookahead": 0
+  },
+  "git_commit": "e5062250e1043d0e95d9f6497483394def892292",
+  "git_dirty": true,
+  "effective_learner_config": {
+    "world": {
+      "num_uavs": 6
+    },
+    "network": {
+      "power_control": "fixed",
+      "destination_mode": "compact_3"
+    },
+    "runtime": {
+      "algorithm": "matd3",
+      "num_envs": 32,
+      "fused_optimizers": false,
+      "vectorize_critics": false,
+      "critic_chunk_size": 0,
+      "amp_mode": "off"
+    },
+    "matd3": {
+      "hidden_sizes": [
+        256,
+        256
+      ],
+      "share_actor_parameters": false,
+      "share_critic_parameters": false,
+      "actor_layer_norm": false,
+      "actor_batch_norm": false,
+      "critic_layer_norm": false,
+      "critic_batch_norm": false,
+      "activation": "relu",
+      "sync_critic_loss_scale": false,
+      "critic_huber_delta": 0.0,
+      "replay_capacity": 16384,
+      "batch_size": 256,
+      "learning_starts": 1024,
+      "updates_per_step": 1,
+      "gamma": 0.99,
+      "tau": 0.005,
+      "learning_rate": 0.0003,
+      "grad_clip_norm": 0.0,
+      "grad_clip_mode": "global",
+      "actor_output_regularization": 0.0,
+      "pre_tanh_reg": 0.0,
+      "initialization": "default",
+      "policy_delay": 2,
+      "target_noise_std": 0.2,
+      "target_noise_clip": 0.5,
+      "exploration_noise_std": 0.1,
+      "output_normalization": false,
+      "initial_epsilon": 1.0,
+      "final_epsilon": 0.05,
+      "epsilon_decay_steps": 100000
+    },
+    "masac": {
+      "hidden_sizes": [
+        256,
+        256
+      ],
+      "share_actor_parameters": false,
+      "share_critic_parameters": false,
+      "actor_layer_norm": false,
+      "actor_batch_norm": false,
+      "critic_layer_norm": false,
+      "critic_batch_norm": false,
+      "activation": "relu",
+      "sync_critic_loss_scale": false,
+      "critic_huber_delta": 0.0,
+      "replay_capacity": 65536,
+      "batch_size": 256,
+      "learning_starts": 4096,
+      "updates_per_step": 1,
+      "gamma": 0.99,
+      "tau": 0.005,
+      "learning_rate": 0.0003,
+      "grad_clip_norm": 0.0,
+      "grad_clip_mode": "global",
+      "shared_critic_mode": "dense",
+      "temperature_loss": "log_alpha",
+      "initial_alpha": 0.2,
+      "target_continuous_entropy": -2.0,
+      "target_discrete_entropy_ratio": 0.9,
+      "target_discrete_entropy_final_ratio": 0.9,
+      "target_discrete_entropy_anneal_updates": 0,
+      "mask_aware_discrete_entropy_target": true
+    },
+    "motion_dim": 2,
+    "continuous_dim": 2,
+    "scenario_id": "zhang-xue-7radio-v60"
+  },
+  "input_sha256": {
+    "research/zhang_xue/configs/scenario_v275_energy220k_h1000_h50_a45_b20_t40_rooftop.yaml": "06eedc28fbb625ea1c8161b2c98d311a87f345d5beee609873f907c83658d680",
+    "configs/learners/v85_canonical_matd3_masac_baseline.yaml": "f75ab58ad939ae829225ca65f623ed4d289d52bc89c7b9f03745d84482138e94"
+  },
+  "learner_hyperparameters": {
+    "hidden_sizes": [
+      256,
+      256
+    ],
+    "share_actor_parameters": false,
+    "share_critic_parameters": false,
+    "actor_layer_norm": false,
+    "actor_batch_norm": false,
+    "critic_layer_norm": false,
+    "critic_batch_norm": false,
+    "activation": "relu",
+    "sync_critic_loss_scale": false,
+    "critic_huber_delta": 0.0,
+    "replay_capacity": 16384,
+    "batch_size": 256,
+    "learning_starts": 1024,
+    "updates_per_step": 1,
+    "gamma": 0.99,
+    "tau": 0.005,
+    "learning_rate": 0.0003,
+    "grad_clip_norm": 0.0,
+    "grad_clip_mode": "global",
+    "actor_output_regularization": 0.0,
+    "pre_tanh_reg": 0.0,
+    "initialization": "default",
+    "policy_delay": 2,
+    "target_noise_std": 0.2,
+    "target_noise_clip": 0.5,
+    "exploration_noise_std": 0.1,
+    "output_normalization": false,
+    "initial_epsilon": 1.0,
+    "final_epsilon": 0.05,
+    "epsilon_decay_steps": 100000
+  },
+  "world_params": {
+    "envs": 32,
+    "device": "cuda:0",
+    "seed": 44,
+    "queue_capacity": 64,
+    "obstacle_model": "rooftop_knife_edge",
+    "per_building_loss_db": 12.0,
+    "noise_power_w": 4.38957709293155e-13,
+    "tx_power_w": 0.1,
+    "cca_threshold_dbm": -82.0,
+    "snr_threshold_db": 6.0,
+    "horizon": 1000,
+    "num_targets": 40,
+    "random_geometry": true,
+    "scene_v240": true,
+    "gcs_target_exclusion_m": 201.0,
+    "randomize_sizes": true,
+    "rectangular_buildings": true,
+    "rect_building_height_m": 110.0,
+    "blackout_shape_id": 2,
+    "blackout_radius_min_m": 100,
+    "blackout_radius_max_m": 140,
+    "uav_initialization_id": 1,
+    "launch_radius_m": 150.0,
+    "num_buildings": 20,
+    "num_blackouts": 7,
+    "gcs_x_m": 0.0,
+    "gcs_y_m": 0.0,
+    "gcs_z_m": 0.0,
+    "max_events": 4096,
+    "uav_alt_m": 50.0,
+    "fov_radius_m": 50.0,
+    "v_max_mps": 15.0,
+    "a_max_mps2": 5.0,
+    "uav_safe_distance_m": 50.0,
+    "energy_full_step_preflight": true,
+    "e_max_j": 220000.0,
+    "pd": 0.9,
+    "pf": 0.1,
+    "ds_mf": 0.8,
+    "ds_me": 0.8,
+    "ds_aoi_eta": 0.0,
+    "static_raw_count": true,
+    "sensor_revisit_cooldown_steps": 0,
+    "obs_schema_v2": true,
+    "shared_coverage_reward": false,
+    "exploration_reward_mode": "first_visit",
+    "confirm_th": 0.9,
+    "ds_uncertainty_ceiling": 0.2,
+    "r_tp": 25.0,
+    "r_fp": 12.5,
+    "fp_hold": 0.1,
+    "enable_fp_unlatch": true,
+    "enable_tp_unlatch": false,
+    "safety_failure_penalty": 100.0,
+    "w_aoi": 6.0,
+    "w_loc_team": 0.5,
+    "w_blocked_motion": 0.2,
+    "lambda_b": 0.0,
+    "continuous_aoi_penalty_w": 0.0,
+    "t_ref_s": 60.0,
+    "enable_peer": false,
+    "enable_data_mule": false,
+    "decentralized_peer_select": true,
+    "enable_strongest_capture": false,
+    "dt_s": 1.0,
+    "strict_braking_terminate": false
+  },
+  "max_episode_steps": 1000,
+  "initial_world_invariants": {
+    "environments": 32,
+    "episode_steps": 0,
+    "active_truth_per_world_min": 40,
+    "active_truth_per_world_max": 40,
+    "distinct_target_layouts": 32
+  },
+  "actor_observation_mode": "full553",
+  "actor_observation_dim": 553,
+  "replay_allocated_bytes": 871497728,
+  "overflow_checked_steps": 384,
+  "true_transition_count": 12288,
+  "replay_rows_inserted": 12288,
+  "counts_complete_for_recorded_world_steps": true,
+  "final_world_invariants": {
+    "environments": 32,
+    "episode_steps": 384,
+    "active_truth_per_world_min": 40,
+    "active_truth_per_world_max": 40,
+    "distinct_target_layouts": 32
+  },
+  "cuda_peak_memory_bytes": {
+    "cuda:0": {
+      "max_allocated": 1170697728,
+      "max_reserved": 1195376640
+    }
+  },
+  "mission_snapshot": {
+    "current_active_gcs_delivery_pct": 30.781251907348633,
+    "current_latched_gcs_delivery_pct": 30.859375,
+    "current_false_confirmed_cells_mean": 0.0625,
+    "current_team_sensed_coverage_pct": 28.531248092651367,
+    "current_battery_pct": 70.23158264160156
+  },
+  "completed_episodes_summary": {
+    "completed_episodes": 0,
+    "metrics": {
+      "return": {
+        "count": 0,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "length": {
+        "count": 0,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "gcs_delivery_pct": {
+        "count": 0,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "false_confirmed_cells": {
+        "count": 0,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "team_coverage_pct": {
+        "count": 0,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "team_coverage_legal_pct": {
+        "count": 0,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "gcs_delivered_coverage_pct": {
+        "count": 0,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "gcs_delivered_coverage_legal_pct": {
+        "count": 0,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "battery_pct": {
+        "count": 0,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "full40_success": {
+        "count": 0,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "safety_failed": {
+        "count": 0,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    }
+  },
+  "heldout_evaluation": {
+    "completed_episodes": 8,
+    "metrics": {
+      "return": {
+        "count": 8,
+        "mean": -123.51818912036248,
+        "std": 84.9833472861846,
+        "iqm": -123.28251557797194,
+        "median": -123.6261074654758,
+        "min": -271.4691001717001,
+        "max": 42.947192339971934
+      },
+      "length": {
+        "count": 8,
+        "mean": 1000.0,
+        "std": 0.0,
+        "iqm": 1000.0,
+        "median": 1000.0,
+        "min": 1000.0,
+        "max": 1000.0
+      },
+      "gcs_delivery_pct": {
+        "count": 8,
+        "mean": 20.3125,
+        "std": 4.749588797990833,
+        "iqm": 20.0,
+        "median": 20.0,
+        "min": 15.0,
+        "max": 30.0
+      },
+      "false_confirmed_cells": {
+        "count": 8,
+        "mean": 0.125,
+        "std": 0.33071891388307384,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 1.0
+      },
+      "team_coverage_pct": {
+        "count": 8,
+        "mean": 21.031249523162842,
+        "std": 0.9473442910165151,
+        "iqm": 20.8125,
+        "median": 20.875,
+        "min": 19.999998092651367,
+        "max": 23.25
+      },
+      "team_coverage_legal_pct": {
+        "count": 8,
+        "mean": 23.7839170447521,
+        "std": 0.9225904391496142,
+        "iqm": 23.703821653109127,
+        "median": 23.79343950032116,
+        "min": 22.516556291390728,
+        "max": 25.88996763754045
+      },
+      "gcs_delivered_coverage_pct": {
+        "count": 8,
+        "mean": 21.03125,
+        "std": 0.9473441494515074,
+        "iqm": 20.8125,
+        "median": 20.875,
+        "min": 20.0,
+        "max": 23.25
+      },
+      "gcs_delivered_coverage_legal_pct": {
+        "count": 8,
+        "mean": 23.7839170447521,
+        "std": 0.9225904391496142,
+        "iqm": 23.703821653109127,
+        "median": 23.79343950032116,
+        "min": 22.516556291390728,
+        "max": 25.88996763754045
+      },
+      "battery_pct": {
+        "count": 8,
+        "mean": 18.08881378173828,
+        "std": 0.10598004846463413,
+        "iqm": 18.076550006866455,
+        "median": 18.057680130004883,
+        "min": 17.94970703125,
+        "max": 18.235557556152344
+      },
+      "full40_success": {
+        "count": 8,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "safety_failed": {
+        "count": 8,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    },
+    "episode_records": {
+      "return": [
+        -185.38803545758128,
+        -271.4691001717001,
+        -141.7824633307755,
+        -92.19445381313562,
+        -81.10550736170262,
+        -153.68339356780052,
+        -105.4697516001761,
+        42.947192339971934
+      ],
+      "length": [
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0
+      ],
+      "gcs_delivery_pct": [
+        15.0,
+        15.0,
+        17.5,
+        22.5,
+        22.5,
+        17.5,
+        22.5,
+        30.0
+      ],
+      "false_confirmed_cells": [
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "team_coverage_pct": [
+        20.25,
+        23.25,
+        19.999998092651367,
+        21.0,
+        20.75,
+        21.0,
+        20.5,
+        21.499998092651367
+      ],
+      "team_coverage_legal_pct": [
+        23.076923076923077,
+        25.88996763754045,
+        22.516556291390728,
+        23.841059602649008,
+        23.905723905723907,
+        23.745819397993312,
+        23.972602739726025,
+        23.322683706070286
+      ],
+      "gcs_delivered_coverage_pct": [
+        20.25,
+        23.25,
+        20.0,
+        21.0,
+        20.75,
+        21.0,
+        20.5,
+        21.5
+      ],
+      "gcs_delivered_coverage_legal_pct": [
+        23.076923076923077,
+        25.88996763754045,
+        22.516556291390728,
+        23.841059602649008,
+        23.905723905723907,
+        23.745819397993312,
+        23.972602739726025,
+        23.322683706070286
+      ],
+      "battery_pct": [
+        18.235557556152344,
+        18.233625411987305,
+        17.94970703125,
+        18.091995239257812,
+        18.023365020751953,
+        18.0150203704834,
+        17.98542022705078,
+        18.175819396972656
+      ],
+      "full40_success": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "safety_failed": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "eval_seed": 10044,
+    "eval_episodes_requested": 8,
+    "deterministic": true,
+    "overflow_checked_steps": 1000
+  },
+  "actor_eval_diagnostics": {
+    "sat_pct": 97.83125,
+    "live_axes": 96000,
+    "abs_z": 3.4508483072916665,
+    "outside_unit_disk_pct": 100.0,
+    "raw_action_norm_mean": 1.4103209635416667,
+    "nonfinite": 0,
+    "bn_num_batches": [
+      [
+        176,
+        176
+      ],
+      [
+        176,
+        176
+      ],
+      [
+        176,
+        176
+      ],
+      [
+        176,
+        176
+      ],
+      [
+        176,
+        176
+      ],
+      [
+        176,
+        176
+      ]
+    ],
+    "target_buffers_equal": true
+  },
+  "integration_pass": true,
+  "safety_gate_pass": true,
+  "learning_updates_executed": true,
+  "scientific_status": "CONVERGENCE_AND_MISSION_SUCCESS_UNPROVEN",
+  "stop_reason": "vector_step_cap",
+  "replay_formulation": "SHIELDED_ENVIRONMENT_MDP",
+  "safe_action_relabelling_idempotence_certified": false,
+  "final_record": {
+    "vector_step": 384,
+    "true_transition_count": 12288,
+    "counts_scope": "since_previous_progress_record",
+    "window_start_vector_step": 321,
+    "cumulative_episode_count": 0,
+    "training_reward_mean": -0.4066896140575409,
+    "shield_cost_mean": 0.6682549118995667,
+    "mean_reward": -0.4066896140575409,
+    "episodes_ended": 0,
+    "termination_reason_counts": {
+      "safety_failed": 0,
+      "all_uavs_depleted": 0,
+      "all_targets_confirmed_at_gcs": 0,
+      "horizon_truncated": 0
+    },
+    "safety_failure_type_counts": {
+      "boundary_collision": 0,
+      "building_collision": 0,
+      "uav_pair_collision": 0,
+      "braking_margin_warning": 0,
+      "invalid_action": 0,
+      "pair_2step_lookahead": 0
+    },
+    "updates": [
+      {
+        "critic_loss": 74.73923238118489
+      }
+    ]
+  },
+  "elapsed_s": 66.688
+}

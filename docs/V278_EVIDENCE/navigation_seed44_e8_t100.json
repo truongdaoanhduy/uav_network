@@ -1,0 +1,75 @@
+{
+  "seed": 44,
+  "envs": 8,
+  "ticks": 100,
+  "goal": [
+    925.0,
+    925.0
+  ],
+  "assessment": "PRESURVEYED_BUILDING_MAP_UPPER_BOUND_NOT_RL",
+  "direct": {
+    "n_valid_scenarios": 6,
+    "final_distance_m": {
+      "count": 6,
+      "mean": 632.3424525838415,
+      "median": 667.0076949704961,
+      "min": 2.059879593578196,
+      "max": 1232.9508696822618
+    },
+    "progress_m": {
+      "count": 6,
+      "mean": 589.3624782960359,
+      "median": 551.9812018770232,
+      "min": 11.282127533630955,
+      "max": 1209.9836474466783
+    },
+    "intervention_sum_all_uavs": {
+      "count": 6,
+      "mean": 21.922674046829343,
+      "median": 23.96532150544226,
+      "min": 5.072025872766972,
+      "max": 33.41831490397453
+    },
+    "reached_within_75m": 2,
+    "simulation_failed_count": 0
+  },
+  "map_prior_Astar": {
+    "n_valid_scenarios": 6,
+    "final_distance_m": {
+      "count": 6,
+      "mean": 608.4566688193672,
+      "median": 601.5413056537079,
+      "min": 0.9272936306098231,
+      "max": 1232.1236490694657
+    },
+    "progress_m": {
+      "count": 6,
+      "mean": 613.2482620605102,
+      "median": 613.8187073248203,
+      "min": 12.10934814642701,
+      "max": 1210.7491765609382
+    },
+    "intervention_sum_all_uavs": {
+      "count": 6,
+      "mean": 16.86776725947857,
+      "median": 17.284509781748056,
+      "min": 0.0,
+      "max": 33.38039629906416
+    },
+    "reached_within_75m": 3,
+    "simulation_failed_count": 0
+  },
+  "paired": {
+    "n": 6,
+    "Astar_minus_direct_final_distance_m": {
+      "count": 6,
+      "mean": -23.88578376447433,
+      "median": -0.7963748635279813,
+      "min": -132.87358466594168,
+      "max": 1.4617339496703607
+    },
+    "Astar_strictly_closer_count": 2,
+    "direct_strictly_closer_count": 1,
+    "Astar_missing_paths": 2
+  }
+}

@@ -1,0 +1,112 @@
+{
+  "algorithm": "masac",
+  "eval_seed": 10045,
+  "training_seed": 45,
+  "source": "Exploratory matched 8 heldout worlds after only 353 learner updates; bootstrap describes evaluation-scene variability, NOT training-seed variability",
+  "metrics": {
+    "gcs_delivery_pct": {
+      "n": 8,
+      "full553_mean": 10.3125,
+      "lean353_mean": 6.875,
+      "lean_minus_full_mean": -3.4375,
+      "boot95_paired_difference": [
+        -7.1875,
+        0.625
+      ],
+      "lean_higher_count": 1,
+      "full_higher_count": 5,
+      "tie_count": 2
+    },
+    "team_coverage_pct": {
+      "n": 8,
+      "full553_mean": 12.781249582767487,
+      "lean353_mean": 8.874999940395355,
+      "lean_minus_full_mean": -3.9062496423721313,
+      "boot95_paired_difference": [
+        -8.031249761581421,
+        0.2500005677342415
+      ],
+      "lean_higher_count": 2,
+      "full_higher_count": 6,
+      "tie_count": 0
+    },
+    "gcs_delivered_coverage_pct": {
+      "n": 8,
+      "full553_mean": 11.84375,
+      "lean353_mean": 8.875,
+      "lean_minus_full_mean": -2.96875,
+      "boot95_paired_difference": [
+        -7.25,
+        1.25
+      ],
+      "lean_higher_count": 2,
+      "full_higher_count": 6,
+      "tie_count": 0
+    },
+    "return": {
+      "n": 8,
+      "full553_mean": 68.05121377744945,
+      "lean353_mean": -22.10481740278192,
+      "lean_minus_full_mean": -90.15603118023137,
+      "boot95_paired_difference": [
+        -146.4992360858276,
+        -28.833591264798006
+      ],
+      "lean_higher_count": 1,
+      "full_higher_count": 7,
+      "tie_count": 0
+    },
+    "battery_pct": {
+      "n": 8,
+      "full553_mean": 16.840121030807495,
+      "lean353_mean": 16.88013768196106,
+      "lean_minus_full_mean": 0.04001665115356445,
+      "boot95_paired_difference": [
+        -0.05671882629394531,
+        0.1362776756286621
+      ],
+      "lean_higher_count": 5,
+      "full_higher_count": 3,
+      "tie_count": 0
+    },
+    "false_confirmed_cells": {
+      "n": 8,
+      "full553_mean": 0.0,
+      "lean353_mean": 0.0,
+      "lean_minus_full_mean": 0.0,
+      "boot95_paired_difference": [
+        0.0,
+        0.0
+      ],
+      "lean_higher_count": 0,
+      "full_higher_count": 0,
+      "tie_count": 8
+    },
+    "safety_failed": {
+      "n": 8,
+      "full553_mean": 0.0,
+      "lean353_mean": 0.0,
+      "lean_minus_full_mean": 0.0,
+      "boot95_paired_difference": [
+        0.0,
+        0.0
+      ],
+      "lean_higher_count": 0,
+      "full_higher_count": 0,
+      "tie_count": 8
+    },
+    "full40_success": {
+      "n": 8,
+      "full553_mean": 0.0,
+      "lean353_mean": 0.0,
+      "lean_minus_full_mean": 0.0,
+      "boot95_paired_difference": [
+        0.0,
+        0.0
+      ],
+      "lean_higher_count": 0,
+      "full_higher_count": 0,
+      "tie_count": 8
+    }
+  }
+}
