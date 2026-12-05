@@ -197,3 +197,53 @@ def step_normalized_xy_2d(env, norm_xy, destination, route_mask):
         norm_xy, destination, route_mask, v_max_mps=float(env.cfg.v_max_mps)
     )
     return env.step(vel_mps, dest)
+
+
+# V277 observation ablation. The simulated sensor, DS ledger, FoV, PHY/MAC,
+# routing and GCS confirmation retain their original, uncompressed state.
+# This changes only which *derived features* the neural policy consumes.
+def actor_observation_dim_v277(raw_dim: int, mode: str = 'full553', route_mask_dim: int = 3) -> int:
+    """Return learner input size; never silently coerce an unknown schema."""
+    if mode not in ('full553', 'ds_lean353'):
+        raise ValueError(f'Unknown actor observation mode: {mode!r}')
+    if mode == 'ds_lean353':
+        if raw_dim != 549 or route_mask_dim != 3:
+            raise ValueError('ds_lean353 requires 549 raw features and three route-mask flags')
+        return 353
+    if raw_dim not in SUPPORTED_RAW_DIMS:
+        raise ValueError(f'Unsupported raw observation dimension: {raw_dim}')
+    if route_mask_dim < 2:
+        raise ValueError('Expected at least 2 route-mask actions')
+    return raw_dim + 1 + route_mask_dim
+
+
+def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full553'):
+    """Encode full or lean actor features without changing local information provenance.
+
+    ds_lean353 retains telemetry[0:14], the three DS spatial channels
+    [14:314], five HELLO peers [514:549], saved GCS distance[549], and
+    communication legality mask[550:553]. It excludes the per-cell evidence-age
+    channel and the 100-dim own-position one-hot map. For the configured static
+    targets, age is not evidence decay (ds_aoi_eta=0). X/Y telemetry already
+    gives own location; dropping the spatial one-hot is a testable ablation.
+    No position/target oracle or privileged simulator state is introduced.
+    """
+    if mode not in ('full553', 'ds_lean353'):
+        raise ValueError(f'Unknown actor observation mode: {mode!r}')
+    if mode == 'ds_lean353':
+        if raw_observation.shape[-1] != 549 or route_mask.shape[-1] != 3:
+            raise ValueError('ds_lean353 only supports 549 raw observation and compact 3-way route mask')
+    try:
+        import torch
+        is_torch = isinstance(raw_observation, torch.Tensor)
+    except ImportError:
+        is_torch = False
+    if is_torch:
+        encoded = encode_actor_input_torch(raw_observation, route_mask)
+        if mode == 'full553':
+            return encoded
+        return torch.cat((encoded[..., :314], encoded[..., 514:]), dim=-1)
+    encoded = encode_actor_input_scalable(raw_observation, route_mask)
+    if mode == 'full553':
+        return encoded
+    return np.concatenate((encoded[..., :314], encoded[..., 514:]), axis=-1)

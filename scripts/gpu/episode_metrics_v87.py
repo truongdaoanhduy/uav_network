@@ -255,6 +255,7 @@ def evaluate_policy_heldout(
     learner_device: str,
     strict_braking_terminate: bool = False,
     include_local_ds_metrics: bool = False,
+    actor_observation_mode: str = "full553",
 ) -> Dict[str, object]:
     """Run deterministic policy evaluation on independent held-out worlds (no training updates)."""
     import torch
@@ -287,12 +288,12 @@ def evaluate_policy_heldout(
                                      num_targets=int(params.num_targets),include_local_ds=include_local_ds_metrics)
     finished = np.zeros(int(episodes), dtype=bool)
 
-    from zhang_xue.learners.actor_adapter import encode_actor_input_torch
+    from zhang_xue.learners.actor_adapter import encode_actor_observation_v277
 
     def _obs():
         raw = wp.to_torch(world.buffers["obs"]).to(learner_device)
         masks = wp.to_torch(world.buffers["mask"]).to(learner_device, dtype=torch.float32)
-        return encode_actor_input_torch(raw, masks)
+        return encode_actor_observation_v277(raw, masks, actor_observation_mode)
 
     overflow_checked_steps = 0
     for step_idx in range(int(horizon)):
