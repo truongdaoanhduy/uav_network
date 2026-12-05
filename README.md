@@ -69,6 +69,15 @@ PYTHON=/path/to/cuda/python bash scripts/experiments/v255_matd3_actor_hidden_bn/
 
 The **current V255 MATD3 launcher** uses two seeds, **1,024 parallel environments**, 160 vector steps, **batch size 2,048**, and four held-out episodes per seed. It remains a **quick training/integration test**, not a convergence run. A **4-step GPU preflight** at 1,024 envs / batch 2,048 passed integration and safety gates (3 learner updates); the older full smoke/evaluation measurements below were obtained with **512 envs / batch 256**, and have **not** been reproduced at 1,024 / 2,048. The original V254 `random20` benchmark is a separate non-training experiment and is unchanged.
 
+## V255 long-run: 20,000 training steps
+
+The [V262 long-run launcher](scripts/experiments/v255_matd3_actor_hidden_bn/train_20k.sh)
+keeps V254 and Actor-BN unchanged, with 1,024 envs, batch 2,048 and
+20,000 vector steps. It validates every 2,000 steps with model-only
+snapshots. The original 160-step smoke launcher remains available.
+[Read the long-run protocol and limitations](docs/v255_matd3_actor_hidden_bn/LONG_RUN_20K_V262.md).
+The long-run command does NOT provide full-state BatchNorm resume.
+
 ## Verified results and scientific limitations
 
 On Vast RTX 3060, both V255 smoke runs completed with 159 critic updates, 79 actor updates and no recorded safety failure. The last active regression recorded **242 GPU tests passed** and the corresponding Sandbox CPU suite **183 passed, 59 skipped**. These counts refer to **specific selected test suites**, not the entire repository.
