@@ -11,6 +11,7 @@ This index separates *active operating instructions* from historical reports. Fi
 
 | Document | Why it matters for the current release |
 |:--|:--|
+| [V269 PHY rooftop / provenance DS / blackout pretraining audit](V269_PRETRAIN_PHY_DS_BLACKOUT_REVIEW_VI.md) | Paper-backed recommendations, CPU+CUDA packet tests, experimental PHY sensitivity and no-training preflight |
 | [V268 target reachability under 110m roofs and live CUDA oracle](V268_BUILDING110_REACHABILITY_GPU_AUDIT_VI.md) | CPU 256-map clearance sweep, GPU 16-map A* oracle, return-to-GCS paired diagnosis, raw evidence |
 | [V267 formula-derived FoV and GPU science audit](V267_FOV_FORMULA_GPU_SCIENCE_AUDIT_VI.md) | Active optical configuration and quantitative geometry/RF evidence |
 | [V266 historical altitude-50m / FoV-50m scenario](V266_ALT50_FOV50_SENSOR_SOURCE_AUDIT_VI.md) | Frozen predecessor to V267, static FoV science limits |

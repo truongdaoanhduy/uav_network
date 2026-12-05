@@ -36,7 +36,7 @@
   "configs/scenario_v254_energy220k_h1200_h100_b20_t40_legacy12.yaml": "7a7d401a09811ea9e0485c0cb00eb975e68eda6c4f08fe1841bde0eadd4b6b27",
   "configs/scenario_v254_energy220k_h1200_h100_b20_t40_rooftop.yaml": "86c5afdf742f0c5598dd1dccb4faa4493e73eb78fbca9ceea4abbdfa353180ee",
   "configs/scenario_v266_energy220k_h1200_h50_r50_b20_t40_rooftop.yaml": "7d3147ec8cb1c94edff704657e4adc7b61a9ca147b89e87ba91cab8f1207bfba",
-  "configs/scenario_v267_energy220k_h1200_h50_a45_b20_t40_rooftop.yaml": "a0331dbf7602ec511a59eb6fb214e08adcedabd89b1726884f4dade10d4fab21",
+  "configs/scenario_v267_energy220k_h1200_h50_a45_b20_t40_rooftop.yaml": "9193d9ee4e0c491f01e8f8ed7591c469df6e7297fcb537282c4deee82787dd1e",
   "configs/scenario_v63_learned_tx_aoi.yaml": "ae10b9aa4740a71dedfd294e3ea9edf964bdc4e9235d2822bceb897b5ea46054",
   "configs/scenario_v65_datamule.yaml": "561f59f534ddacc2cf7affd63704e28176202bdf4b2df4ecb5fe5a5fd99aea09",
   "configs/scenario_v66_datamule_1km.yaml": "3c08b0d8b8d93c30e6b2bb9eb93ce6d2055d5ccea746aab0530bd2559852996e",

@@ -76,7 +76,7 @@ The **V267 MATD3 smoke launcher (untested learner on GPU)** uses two seeds, **1,
 The V265 Kaggle profile restores exact FP32 compact replay with
 524288 capacity, four learner updates per step and 131072
 learning-start transitions, world on cuda:0 and learner/replay on cuda:1.
-See [V267 FoV formula, GPU checks and paper audit](docs/V267_FOV_FORMULA_GPU_SCIENCE_AUDIT_VI.md) · [V268 110m roof target reachability and GCS delivery audit](docs/V268_BUILDING110_REACHABILITY_GPU_AUDIT_VI.md) · [historical V266 scene](docs/V266_ALT50_FOV50_SENSOR_SOURCE_AUDIT_VI.md) and [historical V265 T4 budget details](docs/v255_matd3_actor_hidden_bn/KAGGLE_T4_500K_V265.md).
+See [V267 FoV formula, GPU checks and paper audit](docs/V267_FOV_FORMULA_GPU_SCIENCE_AUDIT_VI.md) · [V268 110m roof target reachability and GCS delivery audit](docs/V268_BUILDING110_REACHABILITY_GPU_AUDIT_VI.md) · [V269 PHY/DS/blackout pretraining audit](docs/V269_PRETRAIN_PHY_DS_BLACKOUT_REVIEW_VI.md) · [historical V266 scene](docs/V266_ALT50_FOV50_SENSOR_SOURCE_AUDIT_VI.md) and [historical V265 T4 budget details](docs/v255_matd3_actor_hidden_bn/KAGGLE_T4_500K_V265.md).
 
 The [V267 fixed-altitude, formula-FoV episode-budget launcher](scripts/experiments/v267_formula_fov/train_20k.sh)
 keeps the **V267 40-target, 20-building scenario**, MATD3 hidden-BN,

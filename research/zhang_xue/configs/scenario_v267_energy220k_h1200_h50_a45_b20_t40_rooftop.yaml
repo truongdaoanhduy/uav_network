@@ -7,7 +7,7 @@
 # Different MDP from V157: never pool baseline results with V230.
 # - Belief estimator: Dempster-Shafer only (no Bayesian log-odds, vacuous init (0,0,1)).
 # - Static targets: raw_u16_count with ds_aoi_eta=0.0 (no global belief amnesia); AoI measured separately.
-# - Observation contract: obs_schema_v2=true -> 549 dims on BOTH CPU and Warp GPU (non-oracle HELLO telemetry).
+# - Observation contract: world emits 549 raw features; actor encoder adds GCS distance + 3 action-mask bits -> 553 input dims.
 # - Action space (Phase 2 canonical MATD3/MASAC): continuous 2D XY + fixed local comm (tx_power_w=0.1W fixed).
 # - Network: PEER dissemination disabled for clean baseline (multi-hop GCS routing via HELLO_DV stays active).
 num_uavs: 6
@@ -75,7 +75,7 @@ battery_termination_mode: all_depleted
 
 # Parametric urban RF obstacle model (scenario design choice, not material calibration)
 rf_obstacle_model: rooftop_knife_edge
-rf_per_building_loss_db: 12.0
+rf_per_building_loss_db: 12.0  # INACTIVE for rooftop_knife_edge; only multi_obstacle uses this scalar
 
 belief_inference_mode: dempster_shafer
 shared_coverage_reward: false
