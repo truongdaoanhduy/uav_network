@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Real V242 Warp reset -> JSON -> matplotlib 2D map, no external/generative imagery.
-
-The actual packed V242 building buffer has columns [cx,cy,half_width,-half_length]
-(height fixed at 75 m); cyan circles are independent blackouts.
-"""
+"""Render real Warp resets as JSON and 2D geometry, including explicit roofs."""
 from __future__ import annotations
 import argparse
 import json
@@ -26,7 +22,7 @@ def snapshot(w) -> dict:
     bo=w.blackout_wp.numpy()[:7].copy()
     pos=w.buffers['positions'].numpy()[0]
     legal=w.buffers['target_legal_mask'].numpy()[0]
-    assert len(targets)==30 and b.shape==(15,4) and (b[:,3]<0).all()
+    assert len(targets)==30 and b.shape in ((15,4), (15,5)) and (b[:,3]<0).all()
     assert len(bo)==7 and (pos[6]==0).all()
     assert not w.buffers['failed'].numpy().any()
     for c in targets:
@@ -39,16 +35,17 @@ def snapshot(w) -> dict:
     for ix,iy,r in bo:
         affected |= (grid_x-((ix+.5)*50))**2+(grid_y-((iy+.5)*50))**2 <= float(r)**2
     blackout_area_pct=float(affected.mean()*100.)
+    from zhang_xue.environment.rect_geometry_v234 import rectangle_height_m
     return dict(episode_id=int(w.buffers['episode_id'].numpy()[0]),
-                buildings_tagged=b.tolist(),building_footprints=[dict(cx_m=float(cx),cy_m=float(cy),
-                width_m=float(2*hx),length_m=float(-2*nh),height_m=75.0) for cx,cy,hx,nh in b],
+                buildings_tagged=b.tolist(),building_footprints=[dict(cx_m=float(row[0]),cy_m=float(row[1]),
+                width_m=float(2*row[2]),length_m=float(-2*row[3]),height_m=rectangle_height_m(row)) for row in b],
                 blackout_regions=[dict(cx_m=float((ix+.5)*50),cy_m=float((iy+.5)*50),radius_m=float(r)) for ix,iy,r in bo],
                 blackout_encoded=bo.tolist(),target_cells=targets.astype(int).tolist(),
                 uav_positions=pos[:6].tolist(),gcs_position=pos[6].tolist(),
                 number_legal_target_cells=int(legal.sum()),
                 blackout_area_fraction_estimate_pct=blackout_area_pct,
                 building_area_sum_m2=float(np.sum(4*b[:,2]*(-b[:,3]))),
-                source='WarpParallelMissionV80.reset actual state buffers on CPU, seed=44')
+                source=f'WarpParallelMissionV80.reset actual state buffers on CPU, seed={w.params.seed}')
 
 
 def render_subplot(ax,s):
@@ -73,8 +70,8 @@ def render_subplot(ax,s):
     ids=np.asarray(s['target_cells'],dtype=np.int32)
     ax.scatter((ids%20+.5)*50,(ids//20+.5)*50,marker='x',s=31,c='#C02842',
                lw=1.7,zorder=6)
-    ax.add_patch(Wedge((0,0),200,0,90,facecolor='#ED6479',edgecolor='none',alpha=.08,zorder=.5))
-    ax.add_patch(Wedge((0,0),200,0,90,facecolor='none',edgecolor='#A22444',lw=1.7,ls=':',zorder=7))
+    ax.add_patch(Wedge((0,0),201,0,90,facecolor='#ED6479',edgecolor='none',alpha=.08,zorder=.5))
+    ax.add_patch(Wedge((0,0),201,0,90,facecolor='none',edgecolor='#A22444',lw=1.7,ls=':',zorder=7))
     ax.add_patch(Wedge((0,0),150,0,90,facecolor='#50CB89',edgecolor='none',alpha=.09,zorder=.5))
     ax.add_patch(Wedge((0,0),150,0,90,facecolor='none',edgecolor='#078B48',lw=1.7,ls='--',zorder=7))
     u=np.asarray(s['uav_positions'])
@@ -91,9 +88,9 @@ def render_subplot(ax,s):
             bbox=dict(facecolor='white',alpha=.8,edgecolor='none',pad=3))
 
 
-def run(out:Path,seed:int=44):
+def run(out:Path,seed:int=44,scenario:Path=YAML):
     from zhang_xue.gpu.mission_v80 import WarpParallelMissionV80,GPUWorldV80Params
-    w=WarpParallelMissionV80(GPUWorldV80Params.from_yaml(YAML,envs=1,device='cpu',seed=seed))
+    w=WarpParallelMissionV80(GPUWorldV80Params.from_yaml(scenario,envs=1,device='cpu',seed=seed))
     first=snapshot(w)
     w.reset(done=np.array([1],np.uint8))
     second=snapshot(w)
@@ -105,7 +102,9 @@ def run(out:Path,seed:int=44):
     assert first['gcs_position']==second['gcs_position']==[0.,0.,0.]
     fig,axs=plt.subplots(1,2,figsize=(16.6,9.0))
     fig.subplots_adjust(left=.06,right=.975,bottom=.20,top=.88,wspace=.16)
-    fig.suptitle('V242 — Real Warp reset: 30 distinct targets, 15 AABB obstacles, 7 disjoint radio blackouts',fontsize=16,fontweight='bold')
+    flight_h=first['uav_positions'][0][2]
+    roof_h=first['building_footprints'][0]['height_m']
+    fig.suptitle(f'Real Warp resets | UAV altitude {flight_h:g} m | roof height {roof_h:g} m',fontsize=16,fontweight='bold')
     for ax,s in zip(axs,[first,second]):render_subplot(ax,s)
     legend=[
         Patch(facecolor='#F3A25F',edgecolor='#B75C1D',label='Obstacle: 15 rectangles (70–120 × 80–140 m)'),
@@ -113,13 +112,13 @@ def run(out:Path,seed:int=44):
         Line2D([],[],marker='x',ls='none',color='#C02842',label='30 random targets ≥201m from GCS'),
         Line2D([],[],marker='^',ls='none',color='#119354',label='6 UAV launch within 150m of GCS'),
         Line2D([],[],marker='*',ls='none',color='#111827',label='GCS fixed at (0,0,0)'),
-        Line2D([],[],ls=':',color='#A22444',label='GCS target exclusion R=200m'),
+        Line2D([],[],ls=':',color='#A22444',label='GCS target exclusion R=201m'),
     ]
     fig.legend(handles=legend,loc='lower center',bbox_to_anchor=(.5,.022),ncols=3,fontsize=9,frameon=False,columnspacing=1.5)
     out.parent.mkdir(parents=True,exist_ok=True)
     fig.savefig(out,dpi=155,bbox_inches='tight',facecolor='white',pad_inches=.2)
     plt.close(fig)
-    payload=dict(seed=seed,scenario=str(YAML.relative_to(ROOT)),
+    payload=dict(seed=seed,scenario=str(scenario.resolve().relative_to(ROOT) if scenario.resolve().is_relative_to(ROOT) else scenario.resolve()),
                  geometry='actual Warp CPU reset, no rendered model guesses',
                  episode_snapshots=[first,second])
     out.with_suffix('.json').write_text(json.dumps(payload,indent=2))
@@ -133,5 +132,9 @@ def run(out:Path,seed:int=44):
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--seed',type=int,default=44)
-    parser.add_argument('--output',type=Path,default=ROOT/'docs/v242_evidence_driven_audit/real_warp_reset_v242_seed44.png')
-    args=parser.parse_args();run(args.output,args.seed)
+    parser.add_argument('--scenario',type=Path,default=YAML)
+    parser.add_argument('--output',type=Path)
+    args=parser.parse_args()
+    default_output = (ROOT/'docs/v242_evidence_driven_audit/real_warp_reset_v242_seed44.png'
+                      if args.scenario.resolve() == YAML else Path(f"{args.scenario.stem}_seed{args.seed}.png"))
+    run(args.output or default_output,args.seed,args.scenario)

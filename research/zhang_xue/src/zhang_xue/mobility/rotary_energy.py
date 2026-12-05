@@ -42,6 +42,17 @@ def zeng_propulsion_power_w(v_mps: float, cfg: ZengBatteryConfig = ZengBatteryCo
     return p_blade + p_ind + p_par
 
 
+def steady_full_step_reserve_j(
+    v_max_mps: float, dt_s: float, tx_power_w: float,
+    cfg: ZengBatteryConfig = ZengBatteryConfig(),
+) -> float:
+    """Upper bound for steady level flight + at most one tick of own airtime."""
+    v = float(v_max_mps)
+    p_blade_max = cfg.p0_w * (1.0 + 3.0 * (v / cfg.u_tip_mps) ** 2)
+    p_parasite_max = 0.5 * cfg.d0 * cfg.rho * cfg.s * cfg.area_m2 * v ** 3
+    return dt_s * (p_blade_max + cfg.pi_w + p_parasite_max + cfg.avionics_w + rf_pa_dc_power_w(tx_power_w))
+
+
 def zeng_propulsion_power_with_accel_w(
     v_prev_xy: Sequence[float],
     v_new_xy: Sequence[float],

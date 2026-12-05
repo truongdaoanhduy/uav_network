@@ -65,6 +65,7 @@ class EnvConfigV54:
     # v5.7 scientific & physics upgrades (backward-compatible flags)
     safety_mode: str = 'kinematic_shield'  # only physically constrained policy supported
     enable_3d_sensing_occlusion: bool = True  # C2 fix: block ground sensing through 70-80m buildings
+    energy_full_step_preflight: bool = False  # opt-in conservative one-tick energy funding
     enable_accel_energy: bool = False       # v5.7 Zeng 2019 acceleration thrust-tilt + kinetic delta
     enable_fp_unlatch: bool = False         # v5.7 allow FP correction when negative evidence lowers m_T < confirm_th
     enable_tp_unlatch: bool = False         # v103 track active TP unlatch separately from one-time TP reward latch
@@ -129,6 +130,10 @@ class EnvConfigV54:
             raise ValueError("rect_building_height_m must be finite in (0, 1000]")
         if roof != 75.0 and not (self.scene_v240 and self.obstacle_shape == "rectangle" and self.uav_alt_m < roof):
             raise ValueError("custom rectangle roofs require a V240 scene and flight altitude below the roof")
+        if type(self.energy_full_step_preflight) is not bool:
+            raise ValueError("energy_full_step_preflight must be bool")
+        if self.energy_full_step_preflight and (self.enable_accel_energy or self.enable_tx_power_control):
+            raise ValueError("full-step preflight requires steady flight energy and fixed TX power")
         if self.blackout_shape not in ("manhattan", "circle", "circle_m"):
             raise ValueError("blackout_shape must be 'manhattan', 'circle', or 'circle_m'")
         if self.blackout_shape in ("circle", "circle_m") and not self.randomize_sizes:

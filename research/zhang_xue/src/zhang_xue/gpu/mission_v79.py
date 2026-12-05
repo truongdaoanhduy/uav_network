@@ -57,6 +57,7 @@ class GPUWorldV79Params:
     v_max_mps: float = 15.0
     a_max_mps2: float = 5.0
     uav_safe_distance_m: float = 50.0
+    energy_full_step_preflight: bool = False
     e_max_j: float = 180000.0
     pd: float = 0.85
     pf: float = 0.03
@@ -273,9 +274,12 @@ class WarpParallelMissionV79:
         return w["obs"], w["mask"]
 
     def reset(self, done: Optional[np.ndarray] = None):
-        a = np.ones(self.envs, dtype=np.uint8) if done is None else np.asarray(done, dtype=np.uint8)
+        a = np.ones(self.envs, dtype=np.uint8) if done is None else np.asarray(done)
         if a.shape != (self.envs,):
             raise ValueError("done mask shape mismatch")
+        if a.dtype.kind not in "biu" or np.any((a != 0) & (a != 1)):
+            raise ValueError("done mask must contain only boolean or integer 0/1 values")
+        a = a.astype(np.uint8, copy=False)
         reset_mask = wp.array(a, dtype=wp.uint8, device=self.device)
         return self._reset_with_device_mask(reset_mask)
 

@@ -52,6 +52,13 @@ class _TransitionMixin(_TransitionCommMixin):
             tx_p = None
         if next_gimbal_azimuth is not None:
             self.gimbal_azimuth_rad[:] = next_gimbal_azimuth
+        # Unfunded UAVs cannot start this tick's radio or flight processes.
+        # Retirement precedes shielding so living peers see a stationary UAV.
+        if c.energy_full_step_preflight:
+            from ..mobility.rotary_energy import steady_full_step_reserve_j
+            reserve_j = steady_full_step_reserve_j(c.v_max_mps, c.dt_s, c.tx_power_w, self.batt_cfg)
+            retire = (self.battery_j > 0.0) & (self.battery_j < reserve_j)
+            self.battery_j[retire] = 0.0
         # Network state changes happen only after action-shape and value checks.
         self.net.step_tx_airtime_us.fill(0)
         self.net.step_new_peer_cells = 0

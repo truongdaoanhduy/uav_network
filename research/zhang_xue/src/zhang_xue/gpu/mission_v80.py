@@ -34,6 +34,9 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
 
     def __init__(self, params: GPUWorldV80Params):
         super().__init__(params)
+        if params.energy_full_step_preflight:
+            from zhang_xue.mobility.rotary_energy import steady_full_step_reserve_j
+            self.full_step_reserve_j = steady_full_step_reserve_j(params.v_max_mps, params.dt_s, params.tx_power_w)
 
     def step(self, continuous, discrete):
         from zhang_xue.gpu.kernels.inject_v67 import compute_dirty_dest_v67_unfailed, inject_v67_unfailed, resolve_compact3_v67_unfailed
@@ -76,6 +79,11 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
         self._launch(validate_actions_v246, self.envs, [
             continuous, discrete, w["failed"], w["safety_reason"], w["done"], w["step_blocked"],
         ])
+        if p.energy_full_step_preflight:
+            from zhang_xue.gpu.kernels.mission_energy_v252 import retire_unfunded_v252
+            self._launch(retire_unfunded_v252, self.envs, [
+                n.state, w["battery"], w["battery_comp"], w["step_blocked"], self.full_step_reserve_j,
+            ])
         self._launch(compute_dirty_dest_v67_unfailed, (self.envs, 6, 7), [n.state, n.dims, w["step_blocked"]])
         self._launch(resolve_compact3_v67_unfailed, (self.envs, 6), [n.state, n.dims, discrete, w["pos_xy"], n._dest_buf, w["step_blocked"], w["mask"]])
         self._launch(inject_v67_unfailed, (self.envs, 6), [n.state, n.dims, n._dest_buf, w["step_blocked"]])

@@ -127,6 +127,10 @@ def validate_v79_params(self) -> None:
         raise ValueError("Cannot combine shared_coverage_reward with non-default exploration_reward_mode")
     if type(self.obs_schema_v2) is not bool:
         raise ValueError("obs_schema_v2 must be boolean")
+    if type(self.energy_full_step_preflight) is not bool:
+        raise ValueError("energy_full_step_preflight must be bool")
+    if self.energy_full_step_preflight and not hasattr(self, "strict_braking_terminate"):
+        raise ValueError("full-step energy preflight requires the Warp V80 runtime")
     if type(self.static_raw_count) is not bool:
         raise ValueError("static_raw_count must be boolean")
     if (type(self.sensor_revisit_cooldown_steps) is not int or
@@ -222,6 +226,7 @@ def from_scenario_v79(cls, scenario, *, envs: int = 4, device: str = "cpu", seed
         v_max_mps=float(scenario.v_max_mps),
         a_max_mps2=float(scenario.a_max_mps2),
         uav_safe_distance_m=float(scenario.uav_safe_distance_m),
+        energy_full_step_preflight=bool(scenario.energy_full_step_preflight),
         e_max_j=float(scenario.e_max_j),
         pd=float(scenario.pd), pf=float(scenario.pf),
         ds_mf=float(scenario.ds_mf), ds_me=float(scenario.ds_me),
