@@ -105,3 +105,14 @@ def test_cpu_network_event_budget_can_finish_exactly_at_deadline():
     assert not limited.run_until_us(1_000_000, max_events=1)
     assert limited.sim_time_us == 999_560
     assert not limited.routes[2]
+
+
+def test_standalone_radio_reset_rejects_malformed_masks_before_mutating():
+    net = WarpCompressedRadioNetworkV67(3, num_uavs=2, grid_w=2, device="cpu", seed=44)
+    episode = net.data["episode"].numpy().copy()
+    for mask in ([2, 0, 0], [.9, 0, 0], [-1, 0, 0], [256, 0, 0], [1, 0]):
+        with pytest.raises(ValueError, match="mask"):
+            net.reset(mask)
+        np.testing.assert_array_equal(net.data["episode"].numpy(), episode)
+    net.reset([False, True, False])
+    np.testing.assert_array_equal(net.data["episode"].numpy(), episode + [0, 1, 0])

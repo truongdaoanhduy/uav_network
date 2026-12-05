@@ -274,12 +274,8 @@ class WarpParallelMissionV79:
         return w["obs"], w["mask"]
 
     def reset(self, done: Optional[np.ndarray] = None):
-        a = np.ones(self.envs, dtype=np.uint8) if done is None else np.asarray(done)
-        if a.shape != (self.envs,):
-            raise ValueError("done mask shape mismatch")
-        if a.dtype.kind not in "biu" or np.any((a != 0) & (a != 1)):
-            raise ValueError("done mask must contain only boolean or integer 0/1 values")
-        a = a.astype(np.uint8, copy=False)
+        from .host_masks import checked_reset_mask
+        a = checked_reset_mask(done, self.envs)
         reset_mask = wp.array(a, dtype=wp.uint8, device=self.device)
         return self._reset_with_device_mask(reset_mask)
 

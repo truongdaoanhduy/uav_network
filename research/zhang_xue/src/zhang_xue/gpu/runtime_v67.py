@@ -6,6 +6,7 @@ from typing import Dict, Sequence, Tuple
 import numpy as np
 
 from ..communication.common import CsmaProtocolConfig
+from .host_masks import checked_reset_mask
 from .layout_v67 import (
     ENV_SCALAR_FIELDS_V67,
     LAYOUT_ID_V251,
@@ -283,9 +284,7 @@ class WarpCompressedRadioNetworkV67:
 
     def reset(self, done: np.ndarray | None = None) -> None:
         from .kernels.reset_v67 import reset_all_v67
-        mask = np.ones(self.envs, dtype=np.uint8) if done is None else np.asarray(done, dtype=np.uint8)
-        if mask.shape != (self.envs,):
-            raise ValueError(f"done mask must have shape ({self.envs},), got {mask.shape}")
+        mask = checked_reset_mask(done, self.envs)
         reset_all_v67(self.state, self.dims, mask, self.envs, self.seed, self.device)
 
     def set_channel_gain(self, gain: np.ndarray) -> None:
