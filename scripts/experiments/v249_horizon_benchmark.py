@@ -66,10 +66,41 @@ def exposure_fraction(events, exposure):
     return [n / d if d else None for n, d in zip(events.tolist(), exposure.tolist())]
 
 
+class TickMetrics:
+    """World-level outcomes; sticky state is not an event count."""
+
+    def __init__(self, envs, device, cells=400):
+        self.first_factual_full = torch.zeros(envs, dtype=torch.int32, device=device)
+        self.first_safe = torch.zeros_like(self.first_factual_full)
+        self.first_overflow = torch.zeros_like(self.first_factual_full)
+        self.false_rising_events = torch.zeros_like(self.first_factual_full)
+        self.false_prev = torch.zeros((envs, cells), dtype=torch.bool, device=device)
+
+    @property
+    def overflow_worlds(self):
+        return self.first_overflow > 0
+
+    def observe(self, step, confirmed, targets, reason, overflow, false_active, active=None):
+        if active is None:
+            active = torch.ones_like(overflow)
+        self.first_factual_full = torch.where(
+            active & (confirmed == targets) & (self.first_factual_full == 0), step, self.first_factual_full)
+        self.first_safe = torch.where(
+            active & safe_mission_success(reason) & (self.first_safe == 0), step, self.first_safe)
+        self.first_overflow = torch.where(
+            active & overflow & (self.first_overflow == 0), step, self.first_overflow)
+        self.false_rising_events += (active[:, None] & false_active & ~self.false_prev).sum(-1)
+        self.false_prev = torch.where(active[:, None], false_active, self.false_prev)
+
+
 class Policy:
-    def __init__(self, name, envs, device, seed):
+    def __init__(self, name, envs, device, seed, *, world_ids=None):
         self.name, self.device = name, device
-        self.rng = np.random.default_rng(seed)
+        self.seed = seed
+        self.world_ids = tuple(range(envs) if world_ids is None else world_ids)
+        if len(self.world_ids) != envs or len(set(self.world_ids)) != envs or any(i < 0 for i in self.world_ids):
+            raise ValueError("world_ids must contain one distinct nonnegative ID per world")
+        self.random_block = -1
         self.a = torch.zeros((envs, 6, 2), device=device)
         self.i = torch.zeros((envs, 6), dtype=torch.int64, device=device)
         self.last = torch.zeros_like(self.i)
@@ -84,8 +115,14 @@ class Policy:
         self.u = torch.arange(6, device=device)[None, :]
 
     def action(self, obs, t):
-        if self.name == "random20" and t % 20 == 0:
-            self.a = torch.from_numpy(self.rng.uniform(-1, 1, self.a.shape).astype(np.float32)).to(self.device)
+        if self.name == "random20" and t // 20 != self.random_block:
+            self.random_block = t // 20
+            samples = np.stack([
+                np.random.Generator(np.random.PCG64(np.random.SeedSequence((self.seed, world, self.random_block))))
+                .uniform(-1, 1, (6, 2)).astype(np.float32)
+                for world in self.world_ids
+            ])
+            self.a = torch.from_numpy(samples).to(self.device)
         elif self.name == "sweep":
             delta = self.waypoints[self.u, self.i] - obs[..., :2]
             advance = (delta.norm(dim=-1) < .024) | ((t - self.last) >= 145)
@@ -114,8 +151,7 @@ def run(cfg, device, seed, envs, policy_name, noise, horizon):
         own = torch.arange(6, device=device)
         active = torch.ones(envs, dtype=torch.bool, device=device)
         audit = torch.zeros((envs, 8), device=device, dtype=torch.float32)
-        first_full = torch.zeros(envs, dtype=torch.int32, device=device)
-        first_safe = torch.zeros_like(first_full)
+        events = TickMetrics(envs, device)
         results = {}
         snapshots = {1000, horizon}
         for step in range(1, horizon + 1):
@@ -129,12 +165,13 @@ def run(cfg, device, seed, envs, policy_name, noise, horizon):
             w.step(wp.from_torch(motion, dtype=wp.float32), wp.from_torch(link, dtype=wp.int32))
             audit[:, 3] += wp.to_torch(b["reward"]) * valid
             audit[:, 4] += (wp.to_torch(b["intervention"]) > 1e-7).float() * valid
-            audit[:, 5] += (wp.to_torch(n["overflow"]) > 0).float()
-            audit[:, 6] += (wp.to_torch(b["gcs_tp_active"]).sum(-1) / p.num_targets) * valid
+            confirmed = wp.to_torch(b["gcs_tp_active"]).sum(-1)
+            audit[:, 6] += (confirmed / p.num_targets) * valid
             done = wp.to_torch(b["done"]).bool()
             reason = wp.to_torch(b["termination_reason"]).int()
-            first_full = torch.where(active & ((reason & 4) != 0), step, first_full)
-            first_safe = torch.where(active & safe_mission_success(reason), step, first_safe)
+            false_active = wp.to_torch(b["gcs_fp"]).bool()
+            events.observe(step, confirmed, p.num_targets, reason, wp.to_torch(n["overflow"]).bool(),
+                           false_active, active)
             active = active & ~done
             if step not in snapshots:
                 continue
@@ -145,7 +182,6 @@ def run(cfg, device, seed, envs, policy_name, noise, horizon):
             legal = wp.to_torch(b["target_legal_mask"]).bool()
             generation = wp.to_torch(n["gcs_latest"])
             now = wp.to_torch(b["episode_step"]).float()
-            confirmed = wp.to_torch(b["gcs_tp_active"]).sum(-1)
             confirmation_fraction = confirmed / p.num_targets
             disabled = exposure_fraction(audit[:, 1].cpu(), audit[:, 7].cpu())
             no_route = exposure_fraction(audit[:, 2].cpu(), audit[:, 7].cpu())
@@ -154,9 +190,13 @@ def run(cfg, device, seed, envs, policy_name, noise, horizon):
                 "gcs_confirmed": values(confirmed),
                 "gcs_target_confirmation_fraction": values(confirmation_fraction),
                 "all_targets_confirmed_at_snapshot": values(confirmed == p.num_targets),
-                "safe_mission_success": values(first_safe > 0),
-                "first_safe_success_tick_or_zero": values(first_safe),
-                "gcs_false": values(wp.to_torch(b["gcs_fp"]).sum(-1)),
+                "safe_mission_success": values(events.first_safe > 0),
+                "first_safe_success_tick_or_zero": values(events.first_safe),
+                "gcs_false": values(false_active.sum(-1)),
+                "gcs_false_active_at_snapshot": values(false_active.sum(-1)),
+                "gcs_false_distinct_cells_ever": values(wp.to_torch(b["gcs_fp_ever"]).sum(-1)),
+                "gcs_false_rising_events": values(events.false_rising_events),
+                "gcs_true_confirmation_drops": values(wp.to_torch(b["gcs_tp_drops"])),
                 "local_true_observed": values((seen & truth).sum(-1)),
                 "legal_coverage_pct": values(100 * (seen & legal).sum(-1) / legal.sum(-1)),
                 "gcs_legal_coverage_pct": values(100 * ((generation >= 0) & legal).sum(-1) / legal.sum(-1)),
@@ -180,18 +220,27 @@ def run(cfg, device, seed, envs, policy_name, noise, horizon):
                 "disabled_radio_live_fraction": disabled,
                 "no_gcs_route_live_fraction": no_route,
                 "shield_intervention_worldstep_fraction": values(audit[:, 4] / normalizer),
-                "overflow_steps": values(audit[:, 5]),
+                "overflow_steps": values(events.overflow_worlds.int()),
+                "mac_overflow_rejected_step_count": values(events.overflow_worlds.int()),
+                "first_mac_overflow_call_or_zero": values(events.first_overflow),
                 "episode_step": values(wp.to_torch(b["episode_step"])),
                 "termination_bitmask": values(reason),
-                "first_full_tick_or_zero": values(first_full),
+                "first_full_tick_or_zero": values(events.first_factual_full),
+                "first_factual_full_confirmation_tick_or_zero": values(events.first_factual_full),
                 "return": values(audit[:, 3]),
             }
         if any(results[str(horizon)]["overflow_steps"]):
-            raise RuntimeError("MAC overflow: invalid benchmark run")
+            raise RuntimeError("MAC overflow: invalid benchmark run; first overflowing call per world: "
+                               + str(results[str(horizon)]["first_mac_overflow_call_or_zero"]))
         return {"seed": seed, "n": envs, "device": device, "policy": policy_name, "noise": noise,
                 "noise_w": p.noise_power_w, "map_fingerprints": dict(fingerprints),
                 "motion_env_flags": motion_flags, "dt_s": p.dt_s,
+                "policy_rng": "PCG64 SeedSequence(policy_seed, world_id, 20-tick block)" if policy_name == "random20" else None,
+                "policy_seed": policy.seed, "policy_world_ids": policy.world_ids,
                 "metric_contract": {
+                    "first_full_tick_or_zero": "first factual all-target confirmation; separate from first safe success",
+                    "false_positives": "active count, distinct cells ever active, and inactive-to-active transitions at committed tick observations, including reassertions",
+                    "mac_overflow": "at most one rejected call per world; counter excludes subsequent sticky readings, invalidates run",
                     "radio": "sampled before each active-world tick; denominator is battery-positive UAV-seconds; null if zero",
                     "no_route": "no unexpired advertised GCS next hop at tick start, not RF reachability; legacy key is an alias",
                     "aoi": "mean over all legal cells, using latest GCS generation tick; base key uses episode clock, deadline key ages last known generations to snapshot deadline",
