@@ -10,6 +10,8 @@ def validate_v79_params(self) -> None:
     # V167 N001: strict type & finiteness checks (reject bool-as-int, float-as-int, NaN, invalid str)
     if type(self.envs) is not int or type(self.horizon) is not int or not (1 <= self.envs <= 8192 and 1 <= self.horizon <= 1999):
         raise ValueError("envs must be int in [1, 8192] and horizon must be int in [1, 1999] (int32 NEVER_US=2e9 us ceiling)")
+    if type(self.fov_radius_m) not in (float, int) or not math.isfinite(self.fov_radius_m) or not 0 < self.fov_radius_m <= 250.0:
+        raise ValueError("fov_radius_m must be finite in (0,250] for bounded Warp sensing")
     # V168 N007: Warp int32 seed wraps modulo 2**32; reject colliding seeds.
     if type(self.seed) is not int or not 0 <= self.seed <= 2**31-1:
         raise ValueError("seed must be an int in [0, 2147483647]")
@@ -172,7 +174,7 @@ def from_scenario_v79(cls, scenario, *, envs: int = 4, device: str = "cpu", seed
     # Fail closed: the GPU kernels are not general-purpose interpreters of EnvConfigV54.
     # Quietly accepting an unsupported YAML knob silently changes the scientific experiment.
     required_exact = {
-        "dt_s": 1.0, "fov_radius_m": 50.0,
+        "dt_s": 1.0,
         "obs_map_side": 10, "obs_pool_mode": "semantic",
         "ds_fusion_mode": "sum", "evidence_calibration": "paper_fixed",
         "safety_mode": "kinematic_shield", "enable_3d_sensing_occlusion": True,
@@ -186,6 +188,10 @@ def from_scenario_v79(cls, scenario, *, envs: int = 4, device: str = "cpu", seed
         "mac_difs_us": 50, "mac_sifs_us": 10, "mac_slot_us": 20,
         "mac_cw_min": 31, "mac_max_retries": 5, "mac_ack_timeout_us": 180,
     }
+    if scenario.sensor_fov_half_angle_deg is None:
+        required_exact["fov_radius_m"] = 50.0  # preserve legacy GPU fixed-radius contract
+    elif not scenario.scene_v240 or scenario.fov_radius_m > 250.0:
+        raise ValueError("Formula-derived FoV requires V240 scene and radius <=250m")
     for field, expected in required_exact.items():
         actual = getattr(scenario, field)
         if actual != expected:
@@ -224,6 +230,7 @@ def from_scenario_v79(cls, scenario, *, envs: int = 4, device: str = "cpu", seed
         snr_threshold_db=float(scenario.mac_snr_threshold_db),
         horizon=int(scenario.safety_horizon_s),
         uav_alt_m=float(scenario.uav_alt_m),
+        fov_radius_m=float(scenario.fov_radius_m),
         v_max_mps=float(scenario.v_max_mps),
         a_max_mps2=float(scenario.a_max_mps2),
         uav_safe_distance_m=float(scenario.uav_safe_distance_m),

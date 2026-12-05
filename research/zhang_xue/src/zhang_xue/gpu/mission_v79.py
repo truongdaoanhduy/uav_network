@@ -54,6 +54,7 @@ class GPUWorldV79Params:
     gcs_z_m: float = 15.0
     max_events: int = 4096
     uav_alt_m: float = 50.0
+    fov_radius_m: float = 50.0  # derived once from nadir angle for V267; old kernels use 50m
     v_max_mps: float = 15.0
     a_max_mps2: float = 5.0
     uav_safe_distance_m: float = 50.0
@@ -356,12 +357,19 @@ class WarpParallelMissionV79:
             float(p.uav_safe_distance_m), float(self.pa_dc_w),
         ])
         self._update_phy()
-        self._launch(_sense_visible_v249 if p.scene_v240 else _sense_visible_v79, (self.envs, 6), [
+        sense_kernel = _sense_visible_v249 if p.scene_v240 else _sense_visible_v79
+        if p.fov_radius_m != 50.0:
+            from zhang_xue.gpu.kernels.sensing_v267 import _sense_visible_radius_v267
+            sense_kernel = _sense_visible_radius_v267
+        sense_args = [
             n.state, w["positions"], w["truth"], w["episode_step"], w["episode_id"],
             w["battery"], w["unsafe_mask"], w["failed"], self.build_wp, len(self.buildings), int(self.b_stride),
             int(p.seed), float(p.pd), float(p.pf), float(p.ds_aoi_eta),
             int(p.static_raw_count), int(p.sensor_revisit_cooldown_steps),
-        ])
+        ]
+        if p.fov_radius_m != 50.0:
+            sense_args.append(float(p.fov_radius_m))
+        self._launch(sense_kernel, (self.envs, 6), sense_args)
         self._launch(_reward_v79, self.envs, [
             n.state, w["truth"], w["team_u_prev"], w["gcs_tp"], w["gcs_tp_active"], w["gcs_tp_drops"],
             w["gcs_fp"], w["gcs_fp_ever"],

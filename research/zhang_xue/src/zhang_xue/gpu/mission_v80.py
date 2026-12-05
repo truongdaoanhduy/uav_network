@@ -117,12 +117,19 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
         ])
         self._launch(post_step_mask_v246, self.envs, [w["step_blocked"], w["failed"], w["post_step_blocked"]])
         self._update_phy(w["post_step_blocked"])
-        self._launch(_sense_visible_v249 if p.scene_v240 else _sense_visible_v79, (self.envs, 6), [
+        sense_kernel = _sense_visible_v249 if p.scene_v240 else _sense_visible_v79
+        if p.fov_radius_m != 50.0:
+            from zhang_xue.gpu.kernels.sensing_v267 import _sense_visible_radius_v267
+            sense_kernel = _sense_visible_radius_v267
+        sense_args = [
             n.state, w["positions"], w["truth"], w["episode_step"], w["episode_id"],
             w["battery"], w["unsafe_mask"], w["post_step_blocked"], self.build_wp, len(self.buildings), int(self.b_stride),
             int(p.seed), float(p.pd), float(p.pf), float(p.ds_aoi_eta),
             int(p.static_raw_count), int(p.sensor_revisit_cooldown_steps),
-        ])
+        ]
+        if p.fov_radius_m != 50.0:
+            sense_args.append(float(p.fov_radius_m))
+        self._launch(sense_kernel, (self.envs, 6), sense_args)
         self._launch(finalize_rejected_v248, self.envs, [
             w["safety_reason"], w["reward"], w["reward_components"],
             w["terminated"], w["truncated"], w["done"], w["termination_reason"],

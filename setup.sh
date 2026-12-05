@@ -63,9 +63,12 @@ from uav_network.algorithms.baselines.canonical_continuous import CanonicalConti
 from uav_network.algorithms.configuration import load_learner_config
 from zhang_xue.configuration.loader import load_scenario
 from zhang_xue.gpu.mission_v80 import GPUWorldV80Params
-scenario = load_scenario(Path("research/zhang_xue/configs/scenario_v254_energy220k_h1200_h100_b20_t40_rooftop.yaml"))
+scenario = load_scenario(Path("research/zhang_xue/configs/scenario_v267_energy220k_h1200_h50_a45_b20_t40_rooftop.yaml"))
 assert (scenario.num_targets, scenario.num_buildings, scenario.num_blackouts) == (40, 20, 7)
-print("V254 scenario + V255 MATD3 Actor-BN imports and config: PASS (not a GPU test)")
+import math
+assert scenario.sensor_fov_half_angle_deg is not None
+assert abs(scenario.fov_radius_m - scenario.uav_alt_m * math.tan(math.radians(scenario.sensor_fov_half_angle_deg))) <= 1e-6
+print(f"V267 fixed-altitude h={scenario.uav_alt_m:g}m, derived FoV R={scenario.fov_radius_m:g}m + V255 MATD3 Actor-BN imports: PASS (not a GPU test)")
 PY
   "$python_bin" scripts/maintenance/check_project_policy.py --scope full
 fi

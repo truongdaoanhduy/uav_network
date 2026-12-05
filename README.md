@@ -1,10 +1,10 @@
 # UAV Network — Multi-UAV Search & Evidence Delivery
 
-**Active research setup (05 Dec 2026): V266 SAR altitude-50m scenario + V255 MATD3 Actor with two hidden BatchNorm layers.**
+**Active research setup (05 Dec 2026): V267 formula-FoV altitude-50m scenario + V255 MATD3 Actor with two hidden BatchNorm layers.**
 
 The repository models cooperative target search by six UAVs, Dempster–Shafer belief updates, and delivery of discovered evidence to a ground control station over a simulated wireless network. [Full documentation index](docs/INDEX.md) · [V255 GPU evidence and limitations](docs/v255_matd3_actor_hidden_bn/GPU_TEST_REPORT_VI.md).
 
-## Current mission: V266 (selected preset)
+## Current mission: V267 (selected preset)
 
 | Component | Active setting |
 |:--|:--|
@@ -16,7 +16,7 @@ The repository models cooperative target search by six UAVs, Dempster–Shafer b
 | Networking | HELLO-DV routing and DCF-inspired MAC; fixed 0.1 W TX power and event-driven local communication selection |
 | Time / precision | 1,200 simulation steps/episode; FP32 learner (`amp_mode: off`) |
 
-The **active GPU test preset** is [`scenario_v266_energy220k_h1200_h50_r50_b20_t40_rooftop.yaml`](research/zhang_xue/configs/scenario_v266_energy220k_h1200_h50_r50_b20_t40_rooftop.yaml). The [frozen V254 rooftop profile](research/zhang_xue/configs/scenario_v254_energy220k_h1200_h100_b20_t40_rooftop.yaml) and its [`legacy12` RF ablation](research/zhang_xue/configs/scenario_v254_energy220k_h1200_h100_b20_t40_legacy12.yaml) are historical references, not V266 defaults.
+The **active scenario preset** is [`scenario_v267_energy220k_h1200_h50_a45_b20_t40_rooftop.yaml`](research/zhang_xue/configs/scenario_v267_energy220k_h1200_h50_a45_b20_t40_rooftop.yaml). The [frozen V266 50m static-FoV profile](research/zhang_xue/configs/scenario_v266_energy220k_h1200_h50_r50_b20_t40_rooftop.yaml) and [frozen V254 rooftop profile](research/zhang_xue/configs/scenario_v254_energy220k_h1200_h100_b20_t40_rooftop.yaml) and its [`legacy12` RF ablation](research/zhang_xue/configs/scenario_v254_energy220k_h1200_h100_b20_t40_legacy12.yaml) are historical references, not V266 defaults.
 
 Blackouts and obstacles represent different effects and may overlap; do not treat them as interchangeable objects. The obstacle-dependent RF parameters are **experimental scenario choices**, not claims of site-calibrated propagation. See the [V266 altitude/FoV decision](docs/V266_ALT50_FOV50_SENSOR_SOURCE_AUDIT_VI.md) and [historical V254 geometry and RF audit](docs/v254_40_targets/ACTUAL_GPU_AUDIT_VI.md). This setup differs from the older V157 and V179 missions; **do not pool their results as a single MDP**.
 
@@ -35,7 +35,8 @@ The centralized twin critics, TD3 target-policy smoothing, delayed policy update
 
 - [V255 actor implementation](uav_network/algorithms/baselines/matd3_actor_hidden_bn.py)
 - [CUDA experiment runner](scripts/gpu/run_v81_real_rollout.py)
-- [V266 altitude-50m smoke reproduction (new results)](scripts/experiments/v266_alt50_fov50/reproduce.sh)
+- [V267 formula-derived FoV smoke reproduction](scripts/experiments/v267_formula_fov/reproduce.sh)
+- [Historical V266 fixed-radius smoke launcher](scripts/experiments/v266_alt50_fov50/reproduce.sh)
 - [Historical V255 100m smoke launcher (unchanged)](scripts/experiments/v255_matd3_actor_hidden_bn/reproduce.sh)
 - [BN behavior, checkpoint restrictions and test contracts](docs/v255_matd3_actor_hidden_bn/README_VI.md)
 
@@ -62,23 +63,23 @@ PYTHONPATH=.:src:research/zhang_xue/src python -m pytest -q \
   tests/test_v256_main_active_contract.py
 ```
 
-**V266 GPU smoke command** (requires CUDA; not yet run on this new scenario):
+**V267 GPU smoke command** (requires CUDA; not yet run on this new scenario):
 
 ```bash
-PYTHON=/path/to/cuda/python bash scripts/experiments/v266_alt50_fov50/reproduce.sh outputs/v266_smoke
+PYTHON=/path/to/cuda/python bash scripts/experiments/v267_formula_fov/reproduce.sh outputs/v266_smoke
 ```
 
-The **current V266 MATD3 smoke launcher** uses two seeds, **1,024 parallel environments**, 160 vector steps, **batch size 2,048**, and four held-out episodes per seed. It remains a **quick training/integration test**, not a convergence run. A **4-step GPU preflight** at 1,024 envs / batch 2,048 passed integration and safety gates (3 learner updates); the older full smoke/evaluation measurements below were obtained with **512 envs / batch 256**, and have **not** been reproduced at 1,024 / 2,048. The original V254 `random20` benchmark is a separate non-training experiment and is unchanged.
+The **V267 MATD3 smoke launcher (untested learner on GPU)** uses two seeds, **1,024 parallel environments**, 160 vector steps, **batch size 2,048**, and four held-out episodes per seed. It remains a **quick training/integration test**, not a convergence run. A **historical V255 (100m-altitude) 4-step GPU preflight** at 1,024 envs / batch 2,048 passed integration and safety gates (3 learner updates); the older full smoke/evaluation measurements below were obtained with **512 envs / batch 256**, and have **not** been reproduced at 1,024 / 2,048. The original V254 `random20` benchmark is a separate non-training experiment and is unchanged.
 
 ## V255 active long-run: 20,000 completed episodes (V263)
 
 The V265 Kaggle profile restores exact FP32 compact replay with
 524288 capacity, four learner updates per step and 131072
 learning-start transitions, world on cuda:0 and learner/replay on cuda:1.
-See [V266 scenario change](docs/V266_ALT50_FOV50_SENSOR_SOURCE_AUDIT_VI.md) and [historical V265 T4 budget details](docs/v255_matd3_actor_hidden_bn/KAGGLE_T4_500K_V265.md).
+See [V267 FoV formula, GPU checks and paper audit](docs/V267_FOV_FORMULA_GPU_SCIENCE_AUDIT_VI.md), [historical V266 scene](docs/V266_ALT50_FOV50_SENSOR_SOURCE_AUDIT_VI.md) and [historical V265 T4 budget details](docs/v255_matd3_actor_hidden_bn/KAGGLE_T4_500K_V265.md).
 
-The [V266 altitude-50m episode-budget launcher](scripts/experiments/v266_alt50_fov50/train_20k.sh)
-keeps the **V266 40-target, 20-building scenario**, MATD3 hidden-BN,
+The [V267 fixed-altitude, formula-FoV episode-budget launcher](scripts/experiments/v267_formula_fov/train_20k.sh)
+keeps the **V267 40-target, 20-building scenario**, MATD3 hidden-BN,
 **1,024 parallel environments**, and **batch size 2,048**. Training
 ends after **at least 20,000 genuinely completed episodes**, with **at
 most 1,200 steps per episode**. A 24,000-vector-step protective ceiling

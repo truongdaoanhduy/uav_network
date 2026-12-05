@@ -10,6 +10,7 @@ class EnvConfigV54:
     v_max_mps: float = 25.0
     a_max_mps2: float = 5.0
     fov_radius_m: float = 50.0
+    sensor_fov_half_angle_deg: float | None = None  # opt-in nadir cone; derive radius from fixed altitude
     uav_safe_distance_m: float = 50.0
     w_blocked_motion: float = 0.2
     dt_s: float = 1.0
@@ -117,6 +118,14 @@ class EnvConfigV54:
     compact3_decentralized_peer_select: bool = True  # False explicitly selects legacy oracle nearest-peer experiment
 
     def __post_init__(self):
+        angle = self.sensor_fov_half_angle_deg
+        if angle is not None:
+            if type(angle) not in (float, int) or not math.isfinite(angle) or not 0.0 < angle < 80.0:
+                raise ValueError("sensor_fov_half_angle_deg must be finite in (0,80) degrees")
+            if type(self.uav_alt_m) not in (float, int) or not math.isfinite(self.uav_alt_m) or self.uav_alt_m <= 0.0:
+                raise ValueError("uav_alt_m must be positive before deriving camera FoV")
+            # One-time setup; no altitude/gimbal action. Round to micrometre to avoid 45deg FP jitter.
+            self.fov_radius_m = round(self.uav_alt_m * math.tan(math.radians(angle)), 6)
         if type(self.randomize_geometry) is not bool:
             raise ValueError("randomize_geometry must be bool")
         if type(self.randomize_sizes) is not bool or (self.randomize_sizes and not self.randomize_geometry):

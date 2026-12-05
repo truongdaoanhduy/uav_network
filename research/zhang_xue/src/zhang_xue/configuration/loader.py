@@ -65,6 +65,8 @@ def load_scenario(
         if not sep:
             raise ValueError(f"Expected --set key=value, got {setting!r}")
         data[key] = yaml.safe_load(raw)
+    if data.get("sensor_fov_half_angle_deg") is not None and "fov_radius_m" in data:
+        raise ValueError("Specify sensor_fov_half_angle_deg OR fov_radius_m, not both")
     unknown = set(data) - set(values)
     if unknown:
         raise ValueError(f"Unsupported scenario fields: {', '.join(sorted(unknown))}")

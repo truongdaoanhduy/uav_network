@@ -242,7 +242,7 @@ if HAS_WARP:
         ep_id: wp.array(dtype=wp.int32), battery: wp.array2d(dtype=wp.float32),
         unsafe_mask: wp.array2d(dtype=wp.uint8), failed: wp.array(dtype=wp.uint8),
         b: wp.array2d(dtype=wp.float32), n_b: int, b_stride: int, seed: int, pd: float, pf: float, eta: float,
-        static_raw_count: int, cooldown_steps: int,
+        static_raw_count: int, cooldown_steps: int, fov_radius_m: float,
     ):
         if (failed[e] != wp.uint8(0) or battery[e, u] <= 0.0
                 or unsafe_mask[e, u] != wp.uint8(0) or net.overflow[e] != wp.uint8(0)):
@@ -259,17 +259,18 @@ if HAS_WARP:
             salt = _mission_seed_salt_v249(seed)
         else:
             rng = wp.rand_init(_mix_seed_v103(seed ^ (e * 2654435761) ^ (ep_id[e] * 11939) ^ (u * 131) ^ (t * 1013)))
-        for i in range(3):
-            for j in range(3):
-                ix = cx + i - 1
-                iy = cy + j - 1
+        span = int(wp.ceil(fov_radius_m / 50.0))
+        for i in range(2 * span + 1):
+            for j in range(2 * span + 1):
+                ix = cx + i - span
+                iy = cy + j - span
                 if ix < 0 or iy < 0 or ix >= GRID or iy >= GRID:
                     continue
                 cell_x = (float(ix) + 0.5) * 50.0
                 cell_y = (float(iy) + 0.5) * 50.0
                 ddx = cell_x - x
                 ddy = cell_y - y
-                if ddx * ddx + ddy * ddy > 2500.0:
+                if ddx * ddx + ddy * ddy > fov_radius_m * fov_radius_m:
                     continue
                 blocked = int(0)
                 for k in range(n_b):
@@ -343,9 +344,8 @@ if HAS_WARP:
         e, u = wp.tid()
         _sense_visible_lane_v249(
             e, u, 0, net, pos, truth, ep_step, ep_id, battery, unsafe_mask, failed,
-            b, n_b, b_stride, seed, pd, pf, eta, static_raw_count, cooldown_steps,
+            b, n_b, b_stride, seed, pd, pf, eta, static_raw_count, cooldown_steps, 50.0,
         )
-
     @wp.kernel
     def _sense_visible_v249(
         net: NetworkBuffersV67, pos: wp.array3d(dtype=wp.float32),
@@ -358,7 +358,7 @@ if HAS_WARP:
         e, u = wp.tid()
         _sense_visible_lane_v249(
             e, u, 1, net, pos, truth, ep_step, ep_id, battery, unsafe_mask, failed,
-            b, n_b, b_stride, seed, pd, pf, eta, static_raw_count, cooldown_steps,
+            b, n_b, b_stride, seed, pd, pf, eta, static_raw_count, cooldown_steps, 50.0,
         )
 
     @wp.func
