@@ -17,7 +17,7 @@ class EnvConfigV54:
     num_targets: int = 15
     # V230 opt-in randomized urban scenario (V157 defaults are unchanged).
     randomize_geometry: bool = False
-    scene_v240: bool = False  # isolated final-scene 15 rectangular obstacles, 7 disjoint blackout, 30 targets
+    scene_v240: bool = False  # V240-family geometry; frozen variants (15/30), (20/30), (20/40) buildings/targets
     randomize_sizes: bool = False  # V231 opt-in: radii per building/blackout, height fixed at 75m
     rect_building_height_m: float = 75.0  # fixed roof for tagged rectangular prisms
     obstacle_shape: str = "circle"  # V234 opt-in: circle/cylinder legacy or axis-aligned rectangle/cuboid
@@ -157,14 +157,14 @@ class EnvConfigV54:
             raise ValueError("scene_v240 must be bool")
         if self.scene_v240 and not (
             self.randomize_geometry and self.randomize_sizes and self.obstacle_shape == "rectangle"
-            and self.blackout_shape == "circle_m" and self.num_targets == 30
-            and self.num_buildings in (15, 20) and self.num_blackouts == 7
+            and self.blackout_shape == "circle_m" and self.num_targets in (30, 40)
+            and (self.num_buildings, self.num_targets) in ((15, 30), (20, 30), (20, 40)) and self.num_blackouts == 7
             and self.uav_initialization == "gcs_quarter_disk"
             and self.launch_radius_m == 150.0 and self.gcs_target_exclusion_m == 201.0
             and self.blackout_radius_min_m == 100 and self.blackout_radius_max_m == 140
             and (self.gcs_x_m,self.gcs_y_m,self.gcs_z_m)==(0.0,0.0,0.0)
         ):
-            raise ValueError("V240-family needs 15 or 20 rectangles, 7 disjoint 100-140m circles, 30 targets >=201m, UAV spawn R150m")
+            raise ValueError("V240-family needs 15 or 20 rectangles, 7 disjoint 100-140m circles, 30 or 40 targets >=201m, UAV spawn R150m")
         if type(self.num_buildings) is not int or not 1 <= self.num_buildings <= 20:
             raise ValueError("num_buildings must be integer [1,20]")
         if type(self.num_blackouts) is not int or not 0 <= self.num_blackouts <= 10:

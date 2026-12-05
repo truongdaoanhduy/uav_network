@@ -56,11 +56,11 @@ def validate_v79_params(self) -> None:
         if not (self.random_geometry and self.randomize_sizes and self.rectangular_buildings
                 and self.uav_initialization_id == 1
                 and self.blackout_shape_id == 2 and self.num_buildings in (15, 20)
-                and self.num_blackouts == 7 and self.num_targets == 30
+                and self.num_blackouts == 7 and (self.num_buildings, self.num_targets) in ((15, 30), (20, 30), (20, 40))
                 and self.launch_radius_m == 150.0 and self.gcs_target_exclusion_m == 201.0
                 and self.blackout_radius_min_m == 100 and self.blackout_radius_max_m == 140
                 and (self.gcs_x_m,self.gcs_y_m,self.gcs_z_m)==(0.0,0.0,0.0)):
-            raise ValueError("V240 invalid geometry: require U6 quarter-disk R150 launch, 15 or 20 buildings, 7 blackouts, 30 targets GCS exclusion 201m")
+            raise ValueError("V240 invalid geometry: require U6 quarter-disk R150 launch, 15 or 20 buildings, 7 blackouts, 30 or 40 targets GCS exclusion 201m")
     else:
         if self.gcs_target_exclusion_m != 0.0:
             raise ValueError("gcs_target_exclusion_m unsupported without scene_v240")
@@ -162,7 +162,7 @@ def from_scenario_v79(cls, scenario, *, envs: int = 4, device: str = "cpu", seed
             f"V103 Warp runtime is DS-only; got belief_inference_mode={scenario.belief_inference_mode!r}"
         )
     if scenario.randomize_geometry:
-        allowed_counts = ((30, 15, 7), (30, 20, 7)) if scenario.scene_v240 else ((25, 10, 5),)
+        allowed_counts = ((30, 15, 7), (30, 20, 7), (40, 20, 7)) if scenario.scene_v240 else ((25, 10, 5),)
         if ((scenario.num_targets, scenario.num_buildings, scenario.num_blackouts) not in allowed_counts
                 or (scenario.gcs_x_m, scenario.gcs_y_m, scenario.gcs_z_m) != (0., 0., 0.)):
             raise ValueError(f"V240/V230 geometry requires counts in {allowed_counts} and GCS=(0,0,0)")
