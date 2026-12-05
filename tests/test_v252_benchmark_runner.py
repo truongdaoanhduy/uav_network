@@ -141,3 +141,29 @@ def test_positive_true_cell_counts_once_and_uses_unsigned_evidence(monkeypatch):
     monkeypatch.setattr(bench, "WarpParallelMissionV80", sampled_targets)
     s = bench.run(paired.PROFILES["legacy12"], "cpu", 11012, 1, "hover", "native", 1)["snapshots"]["1"]
     assert s["local_true_locations_sampled"] == s["local_true_locations_with_positive_evidence_at_snapshot"] == [1]
+
+
+def test_paired_wrapper_can_supply_named_presets_and_horizon(monkeypatch, tmp_path):
+    import yaml
+
+    _paired_args(monkeypatch, tmp_path)
+    profiles = {}
+    for name, old in reversed(tuple(paired.PROFILES.items())):
+        path = tmp_path / f"fixture-{name}.yaml"
+        cfg = yaml.safe_load(old.read_text())
+        cfg["safety_horizon_s"] = 42
+        path.write_text(yaml.safe_dump(cfg))
+        profiles[name] = path
+
+    calls = []
+
+    def runner(cfg, *args):
+        calls.append((cfg.name, args[-1]))
+        result = _metric_fixture()
+        result["snapshots"]["42"] = result["snapshots"].pop("1200")
+        return result
+
+    monkeypatch.setattr(paired, "run", runner)
+    paired.main(profiles, (100, 110, .90, .10, 42))
+    assert calls == [("fixture-legacy12.yaml", 42), ("fixture-rooftop.yaml", 42)]
+    assert len(list(tmp_path.glob("paired-*.json"))) == 1
