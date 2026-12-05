@@ -146,6 +146,18 @@ def run(cfg, device, seed, envs, policy_name, noise, horizon):
         # Other consumers retain the default disabled monitor.
         w.network.dims.enable_pdr_audit = 1
         b, n = w.buffers, w.network.data
+        # An invalid reset is not a flown episode. Fail before collecting
+        # exposure, reward or PDR instead of counting a frozen first call.
+        reset_done = b["done"].numpy().astype(bool)
+        if reset_done.any():
+            bad = np.flatnonzero(reset_done)
+            sample = bad[:16]
+            reason = b["termination_reason"].numpy()[sample].tolist()
+            safety = b["safety_reason"].numpy()[sample].tolist()
+            raise RuntimeError(
+                f"Benchmark reset rejected {len(bad)}/{envs} worlds before flight; "
+                f"worlds={sample.tolist()} termination_reason={reason} safety_reason={safety}"
+            )
         fingerprints = []
         for k, arr in [("truth", b["truth"]), ("position", b["positions"]),
                        ("buildings", w.build_wp), ("blackouts", w.blackout_wp)]:
@@ -182,6 +194,10 @@ def run(cfg, device, seed, envs, policy_name, noise, horizon):
                 return t.detach().cpu().tolist()
             truth = wp.to_torch(b["truth"]).bool()
             seen = (wp.to_torch(n["ledger_gen"])[:, own, own] >= 0).any(1)
+            # Torch does not support every uint16 indexing operation. Bit-
+            # cast to int16 before the nonzero test, preserving all bit patterns.
+            local_positive = (wp.to_torch(n["ledger_pos"]).view(torch.int16)[:, own, own] != 0).any(1)
+            local_true_sampled = values((seen & truth).sum(-1))
             legal = wp.to_torch(b["target_legal_mask"]).bool()
             generation = wp.to_torch(n["gcs_latest"])
             now = wp.to_torch(b["episode_step"]).float()
@@ -209,7 +225,9 @@ def run(cfg, device, seed, envs, policy_name, noise, horizon):
                 "gcs_false_distinct_cells_ever": values(wp.to_torch(b["gcs_fp_ever"]).sum(-1)),
                 "gcs_false_rising_events": values(events.false_rising_events),
                 "gcs_true_confirmation_drops": values(wp.to_torch(b["gcs_tp_drops"])),
-                "local_true_observed": values((seen & truth).sum(-1)),
+                "local_true_observed": local_true_sampled,
+                "local_true_locations_sampled": local_true_sampled,
+                "local_true_locations_with_positive_evidence_at_snapshot": values((local_positive & truth).sum(-1)),
                 "legal_coverage_pct": values(100 * (seen & legal).sum(-1) / legal.sum(-1)),
                 "gcs_legal_coverage_pct": values(100 * ((generation >= 0) & legal).sum(-1) / legal.sum(-1)),
                 "legal_cell_count": values(legal.sum(-1)),
@@ -250,6 +268,8 @@ def run(cfg, device, seed, envs, policy_name, noise, horizon):
                 "policy_rng": "PCG64 SeedSequence(policy_seed, world_id, 20-tick block)" if policy_name == "random20" else None,
                 "policy_seed": policy.seed, "policy_world_ids": policy.world_ids,
                 "metric_contract": {
+                    "reset_rejection": "any initially terminal world aborts the benchmark before flight and reports reset reasons; no exposure or metrics published",
+                    "local_observation": "local_true_observed aliases local_true_locations_sampled, which counts sampled true cells regardless of sign; positive evidence at snapshot is not local DS confirmation",
                     "first_full_tick_or_zero": "first factual all-target confirmation; separate from first safe success",
                     "false_positives": "active count, distinct cells ever active, and inactive-to-active transitions at committed tick observations, including reassertions",
                     "mac_overflow": "at most one rejected call per world; counter excludes subsequent sticky readings, invalidates run",
