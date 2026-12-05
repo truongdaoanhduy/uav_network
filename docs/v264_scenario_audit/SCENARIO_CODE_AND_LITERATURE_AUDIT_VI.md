@@ -40,13 +40,13 @@ Vì blackout là **mất liên lạc theo vùng**, target bên trong blackout v�
 
 ## 2. Root causes thực sự được tái hiện (test RED trước khi FIX)
 
-NET-1: mac_v67.py HELLO routing giữ một route cũ qua cùng next-hop khi HELLO mới báo path có hop count vượt max_hops. Bài test tái hiện route 2-hop cũ, peer quảng bá 6 hops, receiver cần 7 hops > max6; code giữ route đến khi hết TTL (RED). Vá: route qua chính peer đang quảng bá tuyến không hợp lệ phải bị thu hồi lập tức; route qua peer khác giữ nguyên. Kịch bản V254 thực sự dùng HELLO_DV.
+NET-1: mac_v67.py Warp / communication/delivery.py CPU HELLO routing giữ một route cũ qua cùng next-hop khi HELLO mới báo path có hop count vượt max_hops. Bài test tái hiện route 2-hop cũ, peer quảng bá 6 hops, receiver cần 7 hops > max6; code giữ route đến khi hết TTL (RED). Vá: route qua chính peer đang quảng bá tuyến không hợp lệ phải bị thu hồi lập tức; route qua peer khác giữ nguyên. Kịch bản V254 thực sự dùng HELLO_DV.
 
-NET-2: mac_v67.py nhận E2E ACK với sequence trùng pending DATA nhưng ACK src khác DATA dst; mã cũ xóa pending và cập nhật ack_origin_gen (RED). Vá: ngoài sequence còn phải so khớp ACK source với pending destination để giải phóng custody.
+NET-2: mac_v67.py Warp / communication/delivery.py CPU nhận E2E ACK với sequence trùng pending DATA nhưng ACK src khác DATA dst; mã cũ xóa pending và cập nhật ack_origin_gen (RED). Vá: ngoài sequence còn phải so khớp ACK source với pending destination để giải phóng custody.
 
-REPLAY-1: V252 energy preflight có thể nghỉ UAV bằng battery=0 giữa observation trước và lệnh motor; replay_v84.py dùng old observation alive=1 để đếm khác biệt nominal-safe thành shield_cost. Trường hợp test giả lập xe có nominal (5,0)m/s, safe (0,0), battery=0 bị tính sai 1/9. Vá: loại UAV battery cuối step <=0 khỏi geometric correction; UAV còn pin vẫn bị tính đúng. Mode raw đang dùng ở V255 không bị trừ reward, nhưng shield_cost_mean bị sai; các mode raw_penalized/dual cũng bị ảnh hưởng reward hoặc extra tuple.
+REPLAY-1: V252 energy preflight có thể nghỉ UAV bằng battery=0 giữa observation trước và lệnh motor; replay_v84.py dùng old observation alive=1 để đếm khác biệt nominal-safe thành shield_cost. Trường hợp test giả lập xe có nominal (5,0)m/s, safe (0,0), battery=0 bị tính sai 1/9. Vá: chỉ khi bật full-step energy preflight, loại UAV battery cuối step <=0 khỏi geometric correction; khi preflight tắt, giữ cost cho trường hợp UAV thực sự di chuyển rồi hết pin. Đã kiểm tra reserve full step ~219.427J, max thực tế theo steady-energy+1s RF ~184.49J (margin ~34.94J). UAV còn pin vẫn bị tính đúng. Mode raw đang dùng ở V255 không bị trừ reward, nhưng shield_cost_mean bị sai; các mode raw_penalized/dual cũng bị ảnh hưởng reward hoặc extra tuple.
 
-Test có thể tái lập: tests/test_v264_hello_dv_route_and_ack.py, tests/test_v264_retired_uav_replay.py. Kiểm tra kịch bản rooftop mới: tests/test_v264_rooftop_scene_invariants.py. Old replay unit-test fixture được bổ sung battery hợp lệ.
+Test có thể tái lập: tests/test_v264_hello_dv_route_and_ack.py, tests/test_v264_cpu_network_parity.py, tests/test_v264_retired_uav_replay.py. Kiểm tra kịch bản rooftop mới: tests/test_v264_rooftop_scene_invariants.py. Old replay unit-test fixture được bổ sung battery hợp lệ.
 
 ## 3. Kiểm tra execution thực tế
 
@@ -56,8 +56,9 @@ GPU Vast RTX 3060 12GB, NVIDIA Warp 1.18, code V254/V263:
 - 512 env, seed45, 1200 steps: 614400 transitions, 512 episodes hoàn thành, 0 failed/overflow.
 - 512 env, seed11224, 1220 steps: 624640 transitions, 512 episodes hoàn thành ở 1200 rồi auto-reset chạy 20 steps mới, 0 failed/overflow.
 - GPU patch NET-1/NET-2: 4/4 targeted tests PASS trên commit 7eae7eef088bc732f38aa534ea5600e30d9543fa; GPU 512 x 1200 hai seed cũng PASS trên cùng commit.
-- CPU regression active + MAC: 242 passed, 62 skipped, 7 subtests passed khi chỉ áp dụng NET-1/NET-2. Sau sửa replay, regression rộng hơn: 255 passed, 62 skipped, 7 subtests passed.
-- Replay + energy targeted CPU: 27 passed, 1 skipped sau vá và cập nhật fixture.
+- CPU regression active + MAC: 242 passed, 62 skipped, 7 subtests passed khi mới áp dụng NET-1/NET-2. Sau bổ sung CPU parity, replay preflight guard và kiểm tra rooftop, regression cuối: 259 passed, 62 skipped, 7 subtests passed.
+- Replay + energy targeted CPU: 27 passed, 1 skipped sau vá và cập nhật fixture. Review phản biện phát hiện phải phân biệt preflight on/off; thêm test RED→GREEN cho profile legacy không bật preflight.
+- CPU network reference được kiểm tra độc lập sau GPU patch: 2 tests RED trên cả stale-route và cross-destination ACK, sau khi vá 9 passed/3 skipped ở nhóm CPU/Warp.
 
 GPU logs ngoài Git ở /workspace/v264_stress_512_s44_h1200.log, /workspace/v264_stress_512_s45_h1200.log, /workspace/v264_stress_512_seed11224_reset.log và /workspace/v264_PATCHED_seed44_512_h1200.log, /workspace/v264_PATCHED_seed45_512_h1200.log. Những log sau cùng chỉ được coi là bằng chứng code đã vá khi đối chiếu commit và kết quả thực.
 
@@ -100,3 +101,7 @@ Các hằng số 6 UAV, 40 targets, 20 buildings, 7 blackouts, Pd/Pf fixed, pin2
 6. Archived tests có các test khóa checksum/API lịch sử không còn tương thích: phân biệt với active regression chứ không xóa test để làm bộ kiểm thử có vẻ xanh.
 
 Quy trình release: RED test -> tiny patch -> GPU 512 world -> active regression -> source checksum/provenance -> CI -> chỉ cập nhật main nếu tất cả đạt và thống nhất đổi phiên bản khoa học. Không ghi đè checkpoint V255/V263 cũ.
+
+## 6. Trạng thái phát hành
+
+Đã push riêng nhánh audit V264. Trước khi merge phải xác minh trên đúng commit cuối: CI source-policy+cpu-regression, GPU regression có CUDA, 512 env x 1200 steps và MATD3 GPU preflight. Main không bị sửa bởi thao tác audit. Bằng chứng chỉ xác nhận đường thực thi đã kiểm tra, không chứng nhận mọi logic và mọi paper parameter.

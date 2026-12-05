@@ -20,7 +20,9 @@ class _NetworkDeliveryMixin:
             stale_dsts = [
                 dst for dst, cur in self.routes[rx].items()
                 if dst != prev_hop and cur[0] == prev_hop and (
-                    dst not in advertised or (advertised[dst][1] & (1 << rx)) != 0
+                    dst not in advertised
+                    or (advertised[dst][1] & (1 << rx)) != 0
+                    or advertised[dst][0] + 1 > self.radio_n - 1
                 )
             ]
             for dst in stale_dsts:
@@ -151,7 +153,11 @@ class _NetworkDeliveryMixin:
             elif pkt.pkt_type == PKT_E2E_ACK:
                 # Advance sender's non-oracle E2E ACK watermark!
                 self.stats["e2e_ack_rx"] += 1
-                pend = self.e2e_pending.pop((rx, pkt.app_seq), None)
+                pending = self.e2e_pending.get((rx, pkt.app_seq))
+                # A receipt cannot acknowledge custody intended for a different peer.
+                if pending is None or pending[0] != pkt.app_src:
+                    return
+                pend = self.e2e_pending.pop((rx, pkt.app_seq))
                 self.e2e_pending_expires_us.pop((rx, pkt.app_seq), None)
                 if pend is not None:
                     dst_acked, entries = pend

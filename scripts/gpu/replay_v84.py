@@ -12,10 +12,13 @@ def store_transitions(replay, old, state, action, rew, nextobs, nextstate, term,
     nominal=wp.to_torch(world.buffers["candidates"]).to(learner_device,dtype=torch.float32)
     safe=wp.to_torch(world.buffers["v_safe"]).to(learner_device,dtype=torch.float32)
     failed=wp.to_torch(world.buffers["failed"]).to(learner_device).bool()
-    # Energy-preflight retirement sets battery=0 before movement (V252).
-    # This is not a geometric Safety Shield edit and must not create a penalty.
-    live_after=(wp.to_torch(world.buffers["battery"]).to(learner_device)>0.0)
-    alive=((old[...,9]>.5)&live_after).unsqueeze(-1)
+    alive_before=(old[...,9]>.5)
+    if getattr(params,"energy_full_step_preflight",False):
+        # Only preflight scenes have a strict worst-case debit reserve.
+        # In those scenes, post-step battery=0 means retirement before motion.
+        live_after=wp.to_torch(world.buffers["battery"]).to(learner_device)>0.0
+        alive_before=alive_before & live_after
+    alive=alive_before.unsqueeze(-1)
     delta=(nominal-safe)/float(params.v_max_mps)
     cost=torch.where(failed,torch.zeros_like(rew),(delta.square()*alive).sum((-1,-2)))
     if mode=="raw":

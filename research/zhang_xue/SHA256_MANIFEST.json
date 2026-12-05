@@ -80,7 +80,7 @@
   "src/zhang_xue/communication/__init__.py": "1845611a069ffa077a64fb3016b802722c4ae66b5de8a9d7aab0b5bf8512962b",
   "src/zhang_xue/communication/channel.py": "79d58ec5624df9d77f6f3053b1bac955ce51b4432c2fa4a40710d9b7899bfc7b",
   "src/zhang_xue/communication/common.py": "1a5792a9f87cd461c00723e420c4fd53fc26f34e682558cfba4ccaa70494886a",
-  "src/zhang_xue/communication/delivery.py": "c033fc1c3cc5166b680c365f6a8748ab942be71c64962a62bb8be3490a3bcc18",
+  "src/zhang_xue/communication/delivery.py": "428199988c410485e2f0b2f7bfb9b2c6035a226b2ee0fa423036b51f3beefa3b",
   "src/zhang_xue/communication/ledger.py": "db41ca5ce30bbea81c58f877162c88f7c8d54154ce5820ca29d556ac44add1a9",
   "src/zhang_xue/communication/lifecycle.py": "e00c92ea48b3254da9b958d3bbb4d03e217d2e9f8fdcc1249da1e398b01fe194",
   "src/zhang_xue/communication/network.py": "024b37ac8d1e5efddd0af848db228627e23226bf4c0c88a004f40805e4423e70",
