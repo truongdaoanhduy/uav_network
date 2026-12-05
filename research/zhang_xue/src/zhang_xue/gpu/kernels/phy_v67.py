@@ -7,7 +7,7 @@ from typing import Sequence, Tuple
 import numpy as np
 
 from zhang_xue.gpu.state_v67 import HAS_WARP, wp
-from zhang_xue.gpu.kernels.rect_geometry_v234 import _segment_hits_rect3d_v234
+from zhang_xue.gpu.kernels.rect_geometry_v234 import _rectangle_height_v251, _segment_hits_rect3d_height_v251
 from zhang_xue.gpu.kernels.roof_diffraction_v250 import roof_loss_rect_db
 if HAS_WARP:
     from zhang_xue.gpu.kernels.roof_diffraction_v250 import _roof_loss_rect_v250
@@ -19,7 +19,7 @@ EXCESS_NLOS_LIN: float = 10.0 ** (-12.0 / 10.0)
 
 def compute_channel_gain_v67_np(
     pos: np.ndarray,
-    buildings: Sequence[Tuple[float, float, float, float]],
+    buildings: Sequence[tuple[float, ...]],
     blackout_centers: Sequence[Tuple[int, int]],
     blackout_r: int,
     grid_w: int,
@@ -82,7 +82,7 @@ def compute_channel_gain_v67_np(
                 for b in range(len(b_arr)):
                     bx, by, br, bh = (float(v) for v in b_arr[b, :4])
                     if bh < 0.0:
-                        hit=segment_box_hit(p[e,i],p[e,j],(bx,by,br,bh))
+                        hit=segment_box_hit(p[e,i],p[e,j],b_arr[b])
                     else:
                         # Preserve exact legacy cylinder ray test.
                         fx = float(p[e,i,0])-bx
@@ -187,10 +187,10 @@ if HAS_WARP:
                 bx, by, br, bh = buildings[e * b_stride + b, 0], buildings[e * b_stride + b, 1], buildings[e * b_stride + b, 2], buildings[e * b_stride + b, 3]
                 if obstacle_model_id == 3:
                     if bh < 0.0:
-                        roof_db = wp.max(roof_db, _roof_loss_rect_v250(xi,yi,zi,dx,dy,dz,horizontal,bx,by,br,-bh))
+                        roof_db = wp.max(roof_db, _roof_loss_rect_v250(xi,yi,zi,dx,dy,dz,horizontal,bx,by,br,-bh,_rectangle_height_v251(buildings,e*b_stride+b)))
                     continue
                 if bh < 0.0:
-                    if _segment_hits_rect3d_v234(xi,yi,zi,xj,yj,zj,bx,by,br,-bh)!=0:
+                    if _segment_hits_rect3d_height_v251(xi,yi,zi,xj,yj,zj,bx,by,br,-bh,_rectangle_height_v251(buildings,e*b_stride+b))!=0:
                         n_blocks += 1
                         if obstacle_model_id != 1:
                             break

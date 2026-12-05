@@ -19,6 +19,7 @@ class EnvConfigV54:
     randomize_geometry: bool = False
     scene_v240: bool = False  # isolated final-scene 15 rectangular obstacles, 7 disjoint blackout, 30 targets
     randomize_sizes: bool = False  # V231 opt-in: radii per building/blackout, height fixed at 75m
+    rect_building_height_m: float = 75.0  # fixed roof for tagged rectangular prisms
     obstacle_shape: str = "circle"  # V234 opt-in: circle/cylinder legacy or axis-aligned rectangle/cuboid
     blackout_shape: str = "manhattan"  # manhattan, circle (cell radii), circle_m (metric radii)
     blackout_radius_min_m: int = 60  # V235 metric-circle only, inclusive
@@ -123,6 +124,11 @@ class EnvConfigV54:
             raise ValueError("obstacle_shape must be circle or rectangle")
         if self.obstacle_shape == "rectangle" and not (self.randomize_sizes and self.randomize_geometry):
             raise ValueError("V234 rectangle buildings require randomized geometry and sizes")
+        roof = self.rect_building_height_m
+        if type(roof) not in (int, float) or not math.isfinite(roof) or not 0.0 < roof <= 1000.0:
+            raise ValueError("rect_building_height_m must be finite in (0, 1000]")
+        if roof != 75.0 and not (self.scene_v240 and self.obstacle_shape == "rectangle" and self.uav_alt_m < roof):
+            raise ValueError("custom rectangle roofs require a V240 scene and flight altitude below the roof")
         if self.blackout_shape not in ("manhattan", "circle", "circle_m"):
             raise ValueError("blackout_shape must be 'manhattan', 'circle', or 'circle_m'")
         if self.blackout_shape in ("circle", "circle_m") and not self.randomize_sizes:

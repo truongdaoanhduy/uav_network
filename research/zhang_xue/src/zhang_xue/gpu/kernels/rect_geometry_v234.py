@@ -2,7 +2,7 @@
 
 A V234 building is (center_x, center_y, half_width, NEGATIVE half_length).
 A legacy cylinder has positive height as its fourth value.  Rectangles are
-always 75m tall, which is > every 50m UAV and 0m ground endpoint in this MDP.
+75m tall by default; explicit-height rows can supply a fifth value.
 """
 from __future__ import annotations
 from zhang_xue.gpu.state_v67 import HAS_WARP, wp
@@ -41,14 +41,11 @@ if HAS_WARP:
         return 1
 
     @wp.func
-    def _segment_hits_rect3d_v234(
+    def _segment_hits_rect3d_height_v251(
         x0: float, y0: float, z0: float,
         x1: float, y1: float, z1: float,
-        cx: float, cy: float, hw: float, hh: float,
+        cx: float, cy: float, hw: float, hh: float, height: float,
     ) -> int:
-        # V234 model has fixed building vertical extent 0..75m.
-        # The current simulation has endpoints z=0 or z=50; retain a general
-        # 3D check for future misuse rather than silently counting high rays.
         if _segment_hits_rect_xy_v234(x0,y0,x1,y1,cx,cy,hw,hh)==0:
             return 0
         t0 = 0.0
@@ -68,14 +65,27 @@ if HAS_WARP:
             t1=wp.min(t1,wp.max(a,b))
         if wp.abs(dz) >= 1.0e-9:
             a=(-z0)/dz
-            b=(75.0-z0)/dz
+            b=(height-z0)/dz
             t0=wp.max(t0,wp.min(a,b))
             t1=wp.min(t1,wp.max(a,b))
-        elif z0<0.0 or z0>75.0:
+        elif z0<0.0 or z0>height:
             return 0
         if t0 <= t1:
             return 1
         return 0
+
+    @wp.func
+    def _segment_hits_rect3d_v234(
+        x0: float, y0: float, z0: float, x1: float, y1: float, z1: float,
+        cx: float, cy: float, hw: float, hh: float,
+    ) -> int:
+        return _segment_hits_rect3d_height_v251(x0,y0,z0,x1,y1,z1,cx,cy,hw,hh,75.0)
+
+    @wp.func
+    def _rectangle_height_v251(buildings: wp.array2d(dtype=wp.float32), row: int) -> float:
+        if buildings.shape[1] == 5:
+            return buildings[row,4]
+        return 75.0
 
     @wp.func
     def _rect_nearest_xy_v234(x:float,y:float,bx:float,by:float,hx:float,hy:float)->wp.vec2:

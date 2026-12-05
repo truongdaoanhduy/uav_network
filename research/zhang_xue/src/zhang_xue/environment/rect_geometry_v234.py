@@ -2,7 +2,8 @@
 
 Cylinder legacy: (cx, cy, radius > 0, height > 0).
 Rectangular prism V234: (cx, cy, half_width > 0, -half_length < 0);
-its vertical interval is always [0,75] m. The sign discriminator prevents
+its default vertical interval is [0,75] m; optional column five is roof height.
+The sign discriminator prevents
 hidden changes to V157-V233 kernels/tuple dimensions. Code must decode before
 using raw building columns; negative fourth component is NOT a negative height.
 """
@@ -14,15 +15,20 @@ def is_rectangle(b) -> bool:
     return float(b[3]) < 0.0
 
 
+def rectangle_height_m(b) -> float:
+    """Read optional explicit roof height, preserving legacy 4-column rows."""
+    return float(b[4]) if len(b) >= 5 else 75.0
+
+
 def contains_building_xy(x:float,y:float,b) -> bool:
-    cx,cy,a,v=(float(z) for z in b)
+    cx,cy,a,v=(float(z) for z in b[:4])
     if v < 0:
         return abs(x-cx)<=a and abs(y-cy)<=-v
     return (x-cx)**2+(y-cy)**2<=a*a
 
 
 def rect_point_distance(x:float,y:float,b) -> float:
-    cx,cy,hx,neg_hy=(float(z) for z in b)
+    cx,cy,hx,neg_hy=(float(z) for z in b[:4])
     if neg_hy >= 0:
         raise ValueError('not a V234 rectangle')
     return math.hypot(max(abs(x-cx)-hx,0.0),max(abs(y-cy)+neg_hy,0.0))
@@ -30,13 +36,13 @@ def rect_point_distance(x:float,y:float,b) -> float:
 
 def segment_box_hit(p0,p1,b,margin:float=0.0) -> bool:
     """3D slab intersection against upright AABB; supports 2D endpoints too."""
-    cx,cy,hx,neg_hy=(float(z) for z in b)
+    cx,cy,hx,neg_hy=(float(z) for z in b[:4])
     if neg_hy >= 0:raise ValueError('not V234 rectangle')
     a,b0=list(p0),list(p1)
     dimensions=[(cx-hx-margin,cx+hx+margin),
                 (cy+neg_hy-margin,cy-neg_hy+margin)]
     if len(a)>2 and len(b0)>2:
-        dimensions.append((0.0,75.0))
+        dimensions.append((0.0, rectangle_height_m(b)))
     t0,t1=0.0,1.0
     for axis,(lo,hi) in enumerate(dimensions):
         delta=float(b0[axis])-float(a[axis])

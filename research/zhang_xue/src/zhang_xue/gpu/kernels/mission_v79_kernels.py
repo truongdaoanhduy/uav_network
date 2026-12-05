@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from zhang_xue.gpu.state_v67 import HAS_WARP, NetworkBuffersV67, wp
-from zhang_xue.gpu.kernels.rect_geometry_v234 import _segment_hits_rect_xy_v234, _segment_hits_rect3d_v234, _rect_nearest_xy_v234
+from zhang_xue.gpu.kernels.rect_geometry_v234 import _segment_hits_rect_xy_v234, _segment_hits_rect3d_height_v251, _rectangle_height_v251, _rect_nearest_xy_v234
 
 N_UAV = 6
 GRID = 20
@@ -281,7 +281,7 @@ if HAS_WARP:
                         if _segment_hits_rect_xy_v234(cell_x,cell_y,cell_x,cell_y,bx,by,br,-bh)!=0:
                             blocked=1
                             break
-                        if _segment_hits_rect3d_v234(x,y,z,cell_x,cell_y,0.0,bx,by,br,-bh)!=0:
+                        if _segment_hits_rect3d_height_v251(x,y,z,cell_x,cell_y,0.0,bx,by,br,-bh,_rectangle_height_v251(b,e*b_stride+k))!=0:
                             blocked=1
                             break
                     else:

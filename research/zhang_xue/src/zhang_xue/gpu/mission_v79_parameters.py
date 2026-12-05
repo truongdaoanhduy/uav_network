@@ -24,6 +24,11 @@ def validate_v79_params(self) -> None:
         raise ValueError("randomize_sizes requires random_geometry")
     if type(self.rectangular_buildings) is not bool or (self.rectangular_buildings and not (self.random_geometry and self.randomize_sizes)):
         raise ValueError("V234 rectangular_buildings requires randomized geometry/sizes")
+    roof = self.rect_building_height_m
+    if type(roof) not in (int, float) or not math.isfinite(roof) or not 0.0 < roof <= 1000.0:
+        raise ValueError("rect_building_height_m must be finite in (0, 1000]")
+    if roof != 75.0 and not (self.scene_v240 and self.rectangular_buildings and self.uav_alt_m < roof):
+        raise ValueError("custom rectangle roofs require a V240 scene and flight altitude below the roof")
     if type(self.blackout_shape_id) is not int or self.blackout_shape_id not in (0,1,2):
         raise ValueError("blackout_shape_id must be 0, 1, or 2")
     if (type(self.blackout_radius_min_m) is not int or type(self.blackout_radius_max_m) is not int
@@ -195,6 +200,7 @@ def from_scenario_v79(cls, scenario, *, envs: int = 4, device: str = "cpu", seed
         random_geometry=bool(scenario.randomize_geometry),
         randomize_sizes=bool(scenario.randomize_sizes),
         rectangular_buildings=(scenario.obstacle_shape=="rectangle"),
+        rect_building_height_m=float(scenario.rect_building_height_m),
         blackout_shape_id={"manhattan":0,"circle":1,"circle_m":2}[scenario.blackout_shape],
         blackout_radius_min_m=int(scenario.blackout_radius_min_m),
         blackout_radius_max_m=int(scenario.blackout_radius_max_m),

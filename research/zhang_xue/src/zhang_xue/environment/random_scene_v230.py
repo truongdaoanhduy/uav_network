@@ -61,7 +61,7 @@ def sample_launch_sector(
     return positions
 
 
-def generate_scene(rng: np.random.Generator, num_buildings: int = 10, num_blackouts: int = 5, *, randomize_sizes: bool = False, blackout_shape: str = "manhattan", spawn_xy: np.ndarray | None = None, obstacle_shape: str = "circle", blackout_radius_min_m: int = 60, blackout_radius_max_m: int = 110, scene_v240: bool = False):
+def generate_scene(rng: np.random.Generator, num_buildings: int = 10, num_blackouts: int = 5, *, randomize_sizes: bool = False, blackout_shape: str = "manhattan", spawn_xy: np.ndarray | None = None, obstacle_shape: str = "circle", blackout_radius_min_m: int = 60, blackout_radius_max_m: int = 110, scene_v240: bool = False, rect_building_height_m: float = 75.0):
     if obstacle_shape not in ("circle", "rectangle"):
         raise ValueError("invalid obstacle_shape")
     if obstacle_shape == "rectangle" and not randomize_sizes:
@@ -76,7 +76,7 @@ def generate_scene(rng: np.random.Generator, num_buildings: int = 10, num_blacko
     spawn = np.asarray(SPAWNS_XY if spawn_xy is None else spawn_xy, dtype=np.float64)
     if spawn.shape != (6,2) or not np.isfinite(spawn).all():
         raise ValueError("spawn_xy must contain six finite XY coordinates")
-    buildings: list[tuple[float,float,float,float]] = []
+    buildings: list[tuple[float, ...]] = []
     for _ in range(num_buildings):
         if obstacle_shape == "rectangle":
             if scene_v240:
@@ -108,9 +108,10 @@ def generate_scene(rng: np.random.Generator, num_buildings: int = 10, num_blacko
                 # Keep a 35-m corridor between rectangular footprints.
                 gap=20.0 if scene_v240 else 35.0
                 if any(abs(x-bx)<hx+bxhw+gap and abs(y-by)<hy-bynh+gap
-                       for bx,by,bxhw,bynh in buildings):
+                       for bx,by,bxhw,bynh,*_ in buildings):
                     continue
-                buildings.append((x,y,hx,-hy))
+                rect = (x,y,hx,-hy)
+                buildings.append(rect if rect_building_height_m == 75.0 else (*rect, rect_building_height_m))
             else:
                 clearance=radius+70.0 if randomize_sizes else 115.0
                 if any((x-sx)**2+(y-sy)**2<clearance**2 for sx,sy in spawn):

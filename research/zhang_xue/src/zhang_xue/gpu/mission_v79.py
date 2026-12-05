@@ -41,6 +41,7 @@ class GPUWorldV79Params:
     gcs_target_exclusion_m: float = 0.0
     randomize_sizes: bool = False
     rectangular_buildings: bool = False  # V234 explicit opt-in
+    rect_building_height_m: float = 75.0
     blackout_shape_id: int = 0  # 0 Manhattan, 1 circle/radius grid cells, 2 circle/radius metres
     blackout_radius_min_m: int = 60
     blackout_radius_max_m: int = 110
@@ -175,7 +176,15 @@ class WarpParallelMissionV79:
         self.b_stride = params.num_buildings if params.random_geometry else 0
         self.bo_stride = params.num_blackouts if params.random_geometry else 0
         if params.random_geometry:
-            self.build_wp = wp.zeros((self.envs * params.num_buildings, 4), dtype=wp.float32, device=params.device)
+            shape = (self.envs * params.num_buildings, 4)
+            if params.rect_building_height_m != 75.0:
+                # The procedural generator writes only XY dimensions; the
+                # fixed fifth (roof-height) column persists through every reset.
+                flat = np.zeros((shape[0], 5), dtype=np.float32)
+                flat[:, 4] = params.rect_building_height_m
+                self.build_wp = wp.array(flat, dtype=wp.float32, device=params.device)
+            else:
+                self.build_wp = wp.zeros(shape, dtype=wp.float32, device=params.device)
             self.blackout_wp = wp.zeros((self.envs * params.num_blackouts, 3), dtype=wp.int32, device=params.device)
         else:
             self.build_wp = wp.array(np.asarray(buildings, dtype=np.float32), dtype=wp.float32, device=params.device)

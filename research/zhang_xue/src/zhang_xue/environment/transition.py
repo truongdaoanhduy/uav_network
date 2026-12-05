@@ -268,8 +268,7 @@ class _TransitionMixin(_TransitionCommMixin):
                             # C2 fix: skip cells inside building footprint or occluded by 70-80m buildings
                             occluded = False
                             from .rect_geometry_v234 import contains_building_xy, building_segment_hits
-                            for bx, by, br, bh in self.buildings:
-                                building=(bx,by,br,bh)
+                            for building in self.buildings:
                                 if contains_building_xy(cell_x,cell_y,building):
                                     occluded=True
                                     break

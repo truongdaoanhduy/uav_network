@@ -124,7 +124,7 @@ def kinematic_safety_shield(
         # Building segment clearance + FULL physical braking clearance (removes *0.5 bug)
         from zhang_xue.environment.rect_geometry_v234 import building_segment_hits, is_rectangle
         for building in buildings:
-            bx,by,br,bh=building
+            bx,by,br,bh=building[:4]
             if building_segment_hits(p0,p1,building,building_margin_m):
                 return False
             if is_rectangle(building):
@@ -322,7 +322,7 @@ def kinematic_safety_shield(
                 vy = float(np.clip(v_rec[u, 1], -_vc_max_disc(py - (wall_margin_m + 0.01), a_max_mps2), _vc_max_disc(map_size_m - (wall_margin_m + 0.01) - py, a_max_mps2)))
                 vu = np.array([vx, vy], dtype=np.float64)
                 from zhang_xue.environment.rect_geometry_v234 import is_rectangle
-                for bx,by,br,bh in buildings:
+                for bx,by,br,bh,*_ in buildings:
                     if bh<0:
                         near=np.array([np.clip(positions_xy[u,0],bx-br,bx+br),
                                        np.clip(positions_xy[u,1],by+bh,by-bh)])

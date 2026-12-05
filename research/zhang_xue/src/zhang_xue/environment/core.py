@@ -173,7 +173,7 @@ class ZhangXue7NodePacketEnv(_ObservationMixin, _TransitionMixin):
                         spawn_xy=random_spawn_xy, obstacle_shape=self.cfg.obstacle_shape,
                         blackout_radius_min_m=self.cfg.blackout_radius_min_m,
                         blackout_radius_max_m=self.cfg.blackout_radius_max_m,
-                        scene_v240=self.cfg.scene_v240,
+                        scene_v240=self.cfg.scene_v240, rect_building_height_m=self.cfg.rect_building_height_m,
                     )
                     break
                 except RuntimeError:
