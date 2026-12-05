@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from zhang_xue.gpu.kernels.mac_v67 import _qpush_v67
+from .pdr_v251 import pdr_offer_v251
+
 from zhang_xue.gpu.state_v67 import (
     FAULT_GENERATION,
     HAS_WARP,
@@ -264,6 +266,8 @@ if HAS_WARP:
             return
         pid = wp.atomic_add(s.next_pid, e, 1)
         seq = wp.atomic_add(s.next_seq, e, 1)
+        if dims.enable_pdr_audit != 0 and dst == dims.gcs_id:
+            pdr_offer_v251(s, e, u, seq, now + PKT_TTL_US)
         slot = _qpush_v67(
             s, dims, e, u, PKT_DATA, pid, u, dst, seq,
             now + PKT_TTL_US, wp.uint32(1) << wp.uint32(u), 0, cnt,

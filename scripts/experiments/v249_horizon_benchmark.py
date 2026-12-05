@@ -142,6 +142,9 @@ def run(cfg, device, seed, envs, policy_name, noise, horizon):
     stream = wp.stream_from_torch(torch.cuda.current_stream(device)) if device.startswith("cuda") else None
     with wp.ScopedStream(stream) if stream is not None else wp.ScopedDevice(device):
         w = WarpParallelMissionV80(p)
+        # The V80 runtime injects at most one DATA offer per UAV per 1 s.
+        # Other consumers retain the default disabled monitor.
+        w.network.dims.enable_pdr_audit = 1
         b, n = w.buffers, w.network.data
         fingerprints = []
         for k, arr in [("truth", b["truth"]), ("position", b["positions"]),
@@ -186,9 +189,18 @@ def run(cfg, device, seed, envs, policy_name, noise, horizon):
             disabled = exposure_fraction(audit[:, 1].cpu(), audit[:, 7].cpu())
             no_route = exposure_fraction(audit[:, 2].cpu(), audit[:, 7].cpu())
             normalizer = audit[:, 0].clamp_min(1)
+            pdr_offered = values(wp.to_torch(n["pdr_gcs_offered"]))
+            pdr_received = values(wp.to_torch(n["pdr_gcs_received"]))
+            pdr_invalid = values(wp.to_torch(n["pdr_invalid"]).bool().any(-1))
+            pdr = [received / offered if offered and not invalid and received <= offered else None
+                   for offered, received, invalid in zip(pdr_offered, pdr_received, pdr_invalid)]
             results[str(step)] = {
                 "gcs_confirmed": values(confirmed),
                 "gcs_target_confirmation_fraction": values(confirmation_fraction),
+                "gcs_data_packets_offered_before_queue": pdr_offered,
+                "gcs_data_packets_from_cohort_received": pdr_received,
+                "gcs_data_packet_pdr_by_snapshot": pdr,
+                "gcs_data_packet_pdr_invalid": pdr_invalid,
                 "all_targets_confirmed_at_snapshot": values(confirmed == p.num_targets),
                 "safe_mission_success": values(events.first_safe > 0),
                 "first_safe_success_tick_or_zero": values(events.first_safe),
@@ -245,7 +257,7 @@ def run(cfg, device, seed, envs, policy_name, noise, horizon):
                     "no_route": "no unexpired advertised GCS next hop at tick start, not RF reachability; legacy key is an alias",
                     "aoi": "mean over all legal cells, using latest GCS generation tick; base key uses episode clock, deadline key ages last known generations to snapshot deadline",
                     "confirmation_auc": "post-step active true-confirmation count / total true targets; common-deadline key pads with the final observed fraction after early termination",
-                    "packet_pdr": "not measured; target confirmation is not packet delivery. Add unique offered packet IDs and matched unique GCS deliveries within a defined window, with retransmissions deduplicated",
+                    "packet_pdr": "Warp simulated DATA destined to GCS only; unique offered (source, sequence) before queue admission vs same-cohort packets received at GCS before TTL and by snapshot or terminal cutoff. Includes queue drops and outstanding at cutoff in denominator; no drain. Retries/relays retain identity; excludes peer-destined DATA and control. Null for zero offers or invalid registry.",
                 }, "snapshots": results}
 
 

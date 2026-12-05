@@ -39,6 +39,8 @@ ACK_TIMEOUT_US: int = 180
 CW_MIN: int = 31
 MAX_RETX: int = 5
 PKT_TTL_US: int = 10_000_000
+PDR_BUCKET_US: int = 1_000_000  # V80 mission injection period
+PDR_RING_V67: int = PKT_TTL_US // PDR_BUCKET_US + 1
 HELLO_INT_US: int = 500_000
 HELLO_V89_TX_US: int = 440  # 360us legacy + 20B telemetry at 2Mbps = 80us
 ROUTE_TTL_US: int = 2_000_000
@@ -64,6 +66,7 @@ if HAS_WARP:
         decentralized_peer_select: wp.int32
         aoi_ewma: wp.int32
         aoi_eta: wp.float32
+        enable_pdr_audit: wp.int32
         rx_lock_on_cca: wp.int32
         node_mask_all: wp.uint32
         difs_us: wp.int32
@@ -152,6 +155,11 @@ if HAS_WARP:
         gcs_latest: wp.array2d(dtype=wp.int16)
         gcs_last_rx_us: wp.array2d(dtype=wp.int32)
         stats_gcs: wp.array(dtype=wp.int32)
+        pdr_gcs_offered: wp.array(dtype=wp.int32)
+        pdr_gcs_received: wp.array(dtype=wp.int32)
+        pdr_invalid: wp.array2d(dtype=wp.uint8)
+        pdr_seq: wp.array3d(dtype=wp.int32)
+        pdr_expiry: wp.array3d(dtype=wp.int32)
         stats_peer: wp.array(dtype=wp.int32)
         stats_mac_ack: wp.array(dtype=wp.int32)
         stats_e2e: wp.array(dtype=wp.int32)

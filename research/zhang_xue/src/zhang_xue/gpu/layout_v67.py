@@ -14,7 +14,9 @@ from typing import Dict
 
 import numpy as np
 
-LAYOUT_ID_V251 = "v67_datamule_splitmix64_v251"
+from .state_v67 import PDR_RING_V67
+
+LAYOUT_ID_V251 = "v67_datamule_splitmix64_pdr_v251"
 
 Q_V67: int = 32
 Q_V67_MAX: int = 127  # active_slot is int8 (-1 sentinel -> valid slots 0..126)
@@ -23,7 +25,7 @@ DEDUP_RING_V67: int = 16
 ENV_SCALAR_FIELDS_V67 = frozenset((
     "now", "mission_epoch_us", "episode", "overflow", "event_count", "next_pid", "next_seq",
     "stats_gcs", "stats_peer", "stats_mac_ack", "stats_e2e", "stats_retry", "stats_drop",
-    "stats_ttl", "stats_loop",
+    "stats_ttl", "stats_loop", "pdr_gcs_offered", "pdr_gcs_received",
 ))
 
 
@@ -116,6 +118,11 @@ def make_shapes_v67(
         "gcs_latest": ((cells,), np.int16),
         "gcs_last_rx_us": ((cells,), np.int32),
         "stats_gcs": ((1,), np.int32),
+        "pdr_gcs_offered": ((1,), np.int32),
+        "pdr_gcs_received": ((1,), np.int32),
+        "pdr_invalid": ((u_n,), np.uint8),
+        "pdr_seq": ((u_n, PDR_RING_V67), np.int32),
+        "pdr_expiry": ((u_n, PDR_RING_V67), np.int32),
         "stats_peer": ((1,), np.int32),
         "stats_mac_ack": ((1,), np.int32),
         "stats_e2e": ((1,), np.int32),

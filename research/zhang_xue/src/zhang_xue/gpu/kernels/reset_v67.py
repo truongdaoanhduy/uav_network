@@ -6,6 +6,7 @@ import numpy as np
 from zhang_xue.gpu.state_v67 import (
     HAS_WARP,
     NEVER_US,
+    PDR_RING_V67,
     ST_IDLE,
     NetworkBuffersV67,
     SimDimsV67,
@@ -33,6 +34,13 @@ if HAS_WARP:
         s.next_pid[e] = 1
         s.next_seq[e] = 1
         s.stats_gcs[e] = 0
+        s.pdr_gcs_offered[e] = 0
+        s.pdr_gcs_received[e] = 0
+        for u in range(dims.n_uav):
+            s.pdr_invalid[e, u] = wp.uint8(0)
+            for bucket in range(PDR_RING_V67):
+                s.pdr_seq[e, u, bucket] = 0
+                s.pdr_expiry[e, u, bucket] = 0
         s.stats_peer[e] = 0
         s.stats_mac_ack[e] = 0
         s.stats_e2e[e] = 0

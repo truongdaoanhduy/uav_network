@@ -1,6 +1,8 @@
 """v6.7/v7.1 Parameterized Warp MAC Device Functions (Zero-Copy FIFO, Data-Mule, UavNetSim PHY)."""
 from __future__ import annotations
 
+from .pdr_v251 import pdr_receive_v251
+
 from zhang_xue.gpu.state_v67 import (
     HAS_WARP,
     HELLO_V89_TX_US,
@@ -234,6 +236,8 @@ if HAS_WARP:
 
     @wp.func
     def _deliver_data_v67(s: NetworkBuffersV67, dims: SimDimsV67, e: int, rx: int, tx_node: int, slot: int, src: int, seq: int):
+        if dims.enable_pdr_audit != 0 and rx == dims.gcs_id and 0 <= src and src < dims.n_uav:
+            pdr_receive_v251(s, e, src, seq, s.q_expiry[e, tx_node, slot])
         if _dedup_seen_v67(s.delivered_seq, s.delivered_ptr, e, rx, src, seq) == 0:
             if rx == dims.gcs_id:
                 wp.atomic_add(s.stats_gcs, e, 1)
