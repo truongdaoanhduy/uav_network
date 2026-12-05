@@ -1,10 +1,18 @@
 # Documentation index
 
-**Current source of truth:** [V179 branch](https://github.com/truongdaoanhduy/uav_network/tree/experiment/v179-fullflow-safety-kaggle-vast-20261130) · [repository overview](../README.md).
+**Current source of truth:** [main repository overview](../README.md) (V254 scenario + V255 MATD3 hidden-BN) · [V255 GPU audit](v255_matd3_actor_hidden_bn/GPU_TEST_REPORT_VI.md).
 
 This index separates *active operating instructions* from historical reports. File names beginning V6–V17x are versioned research evidence; earlier reports are not automatically current.
 
 ## Use now
+
+| Document | Why it matters for the current release |
+|:--|:--|
+| [V254 40-target scenario and GPU verification](v254_40_targets/ACTUAL_GPU_AUDIT_VI.md) | Current 20-building, 40-target, 7-blackout scenario, RF and geometry evidence |
+| [V255 two-hidden-BN architecture](v255_matd3_actor_hidden_bn/README_VI.md) | Exact Actor network, training/inference BN behavior and reproduction |
+| [V255 GPU results](v255_matd3_actor_hidden_bn/GPU_TEST_REPORT_VI.md) | Seed 44/45 smoke, saturation and scientific limitations |
+
+### Earlier experiments (historical, not active defaults)
 
 | Document | When to read |
 |:--|:--|
@@ -46,4 +54,4 @@ This index separates *active operating instructions* from historical reports. Fi
 - [V128 start-here audit](../README_START_HERE_V128_VI.md), [V119 release notes](../V119_RELEASE_README_VI.md), [V121 release notes](../V121_RELEASE_README_VI.md).
 - [V170 audit report](V170_VAST_NEW_MACHINE_FINAL_REAUDIT_VI.md) and other versioned reports under [`docs/`](./), [`audits/`](../audits/) and [`reports/`](../reports/).
 
-**Research evidence status:** 1,174 tests passed in a V179 Vast regression session on 30 Nov 2026. This does **not** establish completed Train20k/Val100/Test1000 execution or Kaggle GPU compatibility.
+**Historical V179 evidence only:** 1,174 tests passed in a V179 Vast regression session on 30 Nov 2026. For the current V254/V255 status see the V255 GPU audit above; no complete Train20k/Val100/Test1000 or learner convergence has been established.

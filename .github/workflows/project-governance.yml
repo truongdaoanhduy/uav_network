@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "experiment/**"
+      - "integration/**"
       - main
   pull_request:
 
@@ -36,6 +37,8 @@ jobs:
             base="$(git rev-list --max-parents=0 HEAD | tail -1)"
           fi
           python scripts/maintenance/check_project_policy.py --scope changed --base "$base"
+      - name: Verify tracked source SHA256 manifests
+        run: python scripts/maintenance/verify_source_manifests.py --check
       - name: Shell syntax
         run: |
           bash -n setup.sh
@@ -77,7 +80,9 @@ jobs:
             tests/test_v245_failed_lane.py \
             tests/test_v245_phy_edge_contracts.py \
             tests/test_v246_lifecycle.py \
-            tests/test_v248*.py tests/test_v249*.py tests/test_v250*.py tests/test_v251*.py tests/test_v252*.py
+            tests/test_v248*.py tests/test_v249*.py tests/test_v250*.py tests/test_v251*.py \
+            tests/test_v252*.py tests/test_v253_20_buildings.py tests/test_v254_40_targets.py \
+            tests/test_v255_matd3_actor_hidden_bn.py tests/test_v256_main_active_contract.py
       - name: Validate scenario CLI configuration
         env:
           PYTHONPATH: .:research/zhang_xue/src
