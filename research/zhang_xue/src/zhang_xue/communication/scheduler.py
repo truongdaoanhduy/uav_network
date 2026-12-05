@@ -168,6 +168,8 @@ class _NetworkSchedulerMixin:
         # Finish credits full frames. Remove the already-billed prefix of any
         # carried frame and add the prefix of frames still open when we stop.
         self._reconcile_open_tx_airtime(-1)
+        if target_us > self.sim_time_us:
+            self._refresh_carried_rx_locks()
         for _ in range(max_events):
             self._try_arm_idle_radios()
             t_next = target_us

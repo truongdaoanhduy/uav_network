@@ -111,6 +111,29 @@ class _NetworkChannelMixin:
                     rr.rx_max_interf_w = interf
 
 
+    def _refresh_carried_rx_locks(self) -> None:
+        for rx, lock in enumerate(self.radios):
+            tx = lock.rx_locked_tx
+            if tx < 0:
+                continue
+            if not self.radio_alive[rx] or not self.radio_alive[tx]:
+                lock.rx_locked_tx = -1
+                lock.rx_locked_pkt = None
+                lock.rx_corrupted = False
+                lock.rx_sig_w = 0.0
+                lock.rx_max_interf_w = 0.0
+                continue
+            # Match Warp block-fading at a window boundary: validate the old
+            # block with its own peak interference, then sample the new block.
+            prior_ok = lock.rx_sig_w >= (self.noise_power_w + lock.rx_max_interf_w) * self.snr_th_lin
+            signal = self.tx_power_per_radio[tx] * self.chan_gain[tx, rx]
+            interference = self._compute_interference_at(rx, exclude_tx=tx)
+            if not prior_ok or signal <= 0.0 or signal < (self.noise_power_w + interference) * self.snr_th_lin:
+                # Leave a live lock in place until frame completion; no late capture.
+                lock.rx_corrupted = True
+            lock.rx_sig_w = signal
+            lock.rx_max_interf_w = interference
+
     def _frame_airtime_us(self, tx: int) -> int:
         r = self.radios[tx]
         return TX_MAC_ACK_US if r.tx_is_ack else (r.active_pkt.tx_duration_us if r.active_pkt is not None else 0)

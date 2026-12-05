@@ -84,7 +84,7 @@ if HAS_WARP:
         event_count: wp.array(dtype=wp.int32)
         next_pid: wp.array(dtype=wp.int32)
         next_seq: wp.array(dtype=wp.int32)
-        rng: wp.array2d(dtype=wp.uint32)
+        rng: wp.array2d(dtype=wp.uint64)
         radio_alive: wp.array2d(dtype=wp.uint8)
         gain: wp.array3d(dtype=wp.float32)
         state: wp.array2d(dtype=wp.int8)

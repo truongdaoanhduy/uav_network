@@ -13,6 +13,8 @@ from zhang_xue.gpu.state_v67 import (
 )
 
 if HAS_WARP:
+    from zhang_xue.gpu.kernels.mac_rng_v251 import mac_draw_v251, mac_reset_key_v251
+
     @wp.kernel
     def reset_world_v67(
         s: NetworkBuffersV67,
@@ -39,13 +41,12 @@ if HAS_WARP:
         s.stats_ttl[e] = 0
         s.stats_loop[e] = 0
         for r in range(dims.n_radio):
-            rng = wp.uint32(seed + e * 131 + r * 17 + s.episode[e] * 997)
-            rng = wp.uint32(rng * wp.uint32(1664525) + wp.uint32(1013904223))
+            rng = mac_reset_key_v251(seed, e, r, s.episode[e])
             s.rng[e, r] = rng
             s.radio_alive[e, r] = wp.uint8(1)
             s.state[e, r] = wp.int8(ST_IDLE)
             s.deadline[e, r] = NEVER_US
-            s.hello_due[e, r] = int((rng >> wp.uint32(16)) % wp.uint32(20000))
+            s.hello_due[e, r] = int(mac_draw_v251(rng) % wp.uint32(20000))
             s.hello_pending[e, r] = wp.uint8(0)
             s.hello_active_at_us[e, r] = -1
             for k in range(4):

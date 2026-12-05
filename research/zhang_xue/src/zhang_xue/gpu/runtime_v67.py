@@ -8,6 +8,7 @@ import numpy as np
 from ..communication.common import CsmaProtocolConfig
 from .layout_v67 import (
     ENV_SCALAR_FIELDS_V67,
+    LAYOUT_ID_V251,
     K_V67,
     Q_V67,
     Q_V67_MAX,
@@ -106,22 +107,22 @@ def normalize_phy_inputs(positions, buildings, blackout_centers, *, envs: int, r
     p = np.asarray(positions, dtype=np.float32)
     if p.shape != (envs, radios, 3) or not np.isfinite(p).all():
         raise ValueError(f"positions must be finite ({envs}, {radios}, 3)")
-    def geometry_matrix(values, width, dtype, error):
+    def geometry_matrix(values, widths, dtype, error):
         try:
             array = np.asarray(values, dtype=dtype)
         except (TypeError, ValueError) as exc:
             raise ValueError(error) from exc
         if array.shape == (0,):
             # Accept the legacy empty sequence, but never flatten malformed arrays.
-            return array.reshape((0, width))
-        if array.ndim != 2 or array.shape[1] != width:
+            return array.reshape((0, widths[0]))
+        if array.ndim != 2 or array.shape[1] not in widths:
             raise ValueError(error)
         return array
 
-    b = geometry_matrix(buildings, 4, np.float32, "buildings require shape (N,4)")
+    b = geometry_matrix(buildings, (4, 5), np.float32, "buildings require shape (N,4) or tagged rectangles (N,5)")
     # This adapter has one global blackout_r, not a radius per circle.
     bo = geometry_matrix(
-        blackout_centers, 2, np.float64,
+        blackout_centers, (2,), np.float64,
         "blackout centers require shape (M,2); (M,3) per-circle radii are unsupported by this PHY runtime",
     )
     if not np.isfinite(b).all() or not np.isfinite(bo).all():
@@ -131,6 +132,8 @@ def normalize_phy_inputs(positions, buildings, blackout_centers, *, envs: int, r
     # tagged rectangle, NOT an invalid negative height.
     if (b.shape[0] > 0 and (np.any(b[:, 2] <= 0.0) or np.any(b[:, 3] == 0.0))) or (bo.shape[0] > 0 and not np.all(bo == np.floor(bo))):
         raise ValueError("building radius/halfwidth must be positive and height/negative-halfheight nonzero; blackout centers integers")
+    if b.shape[1] == 5 and (np.any(b[:, 3] >= 0.0) or np.any(b[:, 4] <= 0.0)):
+        raise ValueError("five-column buildings require tagged rectangles with positive roof heights")
     return p, b, bo.astype(np.int32)
 
 
@@ -143,7 +146,7 @@ class WarpCompressedRadioNetworkV67:
 
     @staticmethod
     def active_layout_id() -> str:
-        return "v67_datamule_compressed"
+        return LAYOUT_ID_V251
 
     @staticmethod
     def active_soa_bytes_per_environment(
@@ -184,6 +187,8 @@ class WarpCompressedRadioNetworkV67:
         for name, value in (("num_envs", num_envs), ("num_uavs", num_uavs), ("grid_w", grid_w)):
             if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
                 raise ValueError(f"{name} must be an integer")
+        if int(num_envs) >= 1 << 27:
+            raise ValueError("MAC RNG key supports fewer than 2**27 environments")
         if not aoi_ewma:
             raise NotImplementedError("generation-only ACK watermarks support only EWMA mode")
         if not np.isfinite(aoi_eta) or aoi_eta < 0:
@@ -262,6 +267,7 @@ class WarpCompressedRadioNetworkV67:
             np.dtype(np.uint16): wp.uint16,
             np.dtype(np.int32): wp.int32,
             np.dtype(np.uint32): wp.uint32,
+            np.dtype(np.uint64): wp.uint64,
             np.dtype(np.float16): wp.float16,
             np.dtype(np.float32): wp.float32,
         }
@@ -305,14 +311,17 @@ class WarpCompressedRadioNetworkV67:
         obstacle_model: str = "binary_nlos",
         per_building_loss_db: float = 12.0,
     ) -> None:
-        if obstacle_model not in ("binary_nlos", "multi_obstacle", "rf_opaque"):
-            raise ValueError("obstacle_model must be binary_nlos, multi_obstacle, or rf_opaque")
+        models = ("binary_nlos", "multi_obstacle", "rf_opaque", "rooftop_knife_edge")
+        if obstacle_model not in models:
+            raise ValueError("unknown RF obstacle model")
         if not np.isfinite(per_building_loss_db) or per_building_loss_db < 0:
             raise ValueError("per_building_loss_db must be finite and >= 0")
-        model_id = ("binary_nlos", "multi_obstacle", "rf_opaque").index(obstacle_model)
+        model_id = models.index(obstacle_model)
         from .kernels.phy_v67 import compute_channel_gain_v67
         p, b, bo = normalize_phy_inputs(positions, buildings, blackout_centers,
                                         envs=self.envs, radios=self.radio_n)
+        if model_id == 3 and np.any(b[:, 3] >= 0.0):
+            raise ValueError("rooftop model requires rectangular buildings")
         if not (np.isfinite(cell_size_m) and cell_size_m > 0) or blackout_r < 0:
             raise ValueError("cell_size_m > 0 and blackout_r >= 0 required")
         n_bld, n_bo = b.shape[0], bo.shape[0]

@@ -23,16 +23,18 @@ from zhang_xue.gpu.state_v67 import (
 )
 
 if HAS_WARP:
+    from zhang_xue.gpu.kernels.mac_rng_v251 import mac_draw_v251, mac_next_state_v251
+
     @wp.func
     def _rand_slot_v67(
         s: NetworkBuffersV67, dims: SimDimsV67, e: int, r: int, retries: int
     ) -> int:
-        x = wp.uint32(s.rng[e, r] * wp.uint32(1664525) + wp.uint32(1013904223))
-        s.rng[e, r] = x
+        state = mac_next_state_v251(s.rng[e, r])
+        s.rng[e, r] = state
         ret_clamped = wp.clamp(retries, 0, dims.max_retx)
         cw = wp.min(1023, ((dims.cw_min + 1) << ret_clamped) - 1)
         span = (cw + 1) if dims.cw_inclusive_upper != 0 else wp.max(1, cw)
-        return int((x >> wp.uint32(16)) % wp.uint32(span))
+        return int(mac_draw_v251(state) % wp.uint32(span))
 
     @wp.func
     def _qpush_v67(

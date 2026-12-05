@@ -14,6 +14,8 @@ from typing import Dict
 
 import numpy as np
 
+LAYOUT_ID_V251 = "v67_datamule_splitmix64_v251"
+
 Q_V67: int = 32
 Q_V67_MAX: int = 127  # active_slot is int8 (-1 sentinel -> valid slots 0..126)
 K_V67: int = 62
@@ -44,7 +46,7 @@ def make_shapes_v67(
         "event_count": ((1,), np.int32),
         "next_pid": ((1,), np.int32),
         "next_seq": ((1,), np.int32),
-        "rng": ((r_n,), np.uint32),
+        "rng": ((r_n,), np.uint64),
         "radio_alive": ((r_n,), np.uint8),
         "gain": ((r_n, r_n), np.float32),
         "state": ((r_n,), np.int8),
@@ -179,7 +181,7 @@ def v67_gpu_memory_budget(
     pytorch_cuda_reserve_gib = 3.0
     total_gib = network_gib + replay_gib + pytorch_cuda_reserve_gib
     return {
-        "layout_id": "v67_datamule_compressed",
+        "layout_id": LAYOUT_ID_V251,
         "num_envs_per_gpu": float(num_envs_per_gpu),
         "num_uavs": float(num_uavs),
         "grid_w": float(grid_w),
