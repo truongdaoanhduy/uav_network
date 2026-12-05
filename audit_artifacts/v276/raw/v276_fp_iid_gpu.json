@@ -1,0 +1,67 @@
+{
+  "experiment": "iid Pfalse=0.10 per sample, independent 360 non-target cells x512 worlds; DS m_f=m_e=.8 confirm=.9 ceiling=.2; cumulative EVER false positives",
+  "IMPORTANT": "isolated math stress test, not V275 actual UAV mission, no geometry/routing, no actual FPs claimed",
+  "seed": 44,
+  "device": "cuda:0",
+  "n_worlds": 512,
+  "n_negative_cells_per_world": 360,
+  "eventual_upper_expected": 4.444444444444445,
+  "results": [
+    {
+      "visits_per_non_target_cell": 2,
+      "mean_FP_ever_per_world": 3.57421875,
+      "std_FP_per_world": 1.9631267348667119,
+      "min": 0,
+      "max": 11,
+      "fraction_worlds_any_FP": 0.97265625
+    },
+    {
+      "visits_per_non_target_cell": 4,
+      "mean_FP_ever_per_world": 4.26171875,
+      "std_FP_per_world": 2.122668614244446,
+      "min": 0,
+      "max": 13,
+      "fraction_worlds_any_FP": 0.986328125
+    },
+    {
+      "visits_per_non_target_cell": 8,
+      "mean_FP_ever_per_world": 4.41015625,
+      "std_FP_per_world": 2.1322794377346366,
+      "min": 0,
+      "max": 13,
+      "fraction_worlds_any_FP": 0.9921875
+    },
+    {
+      "visits_per_non_target_cell": 16,
+      "mean_FP_ever_per_world": 4.423828125,
+      "std_FP_per_world": 2.1300625801743442,
+      "min": 0,
+      "max": 13,
+      "fraction_worlds_any_FP": 0.994140625
+    },
+    {
+      "visits_per_non_target_cell": 32,
+      "mean_FP_ever_per_world": 4.423828125,
+      "std_FP_per_world": 2.1300625801743442,
+      "min": 0,
+      "max": 13,
+      "fraction_worlds_any_FP": 0.994140625
+    },
+    {
+      "visits_per_non_target_cell": 64,
+      "mean_FP_ever_per_world": 4.423828125,
+      "std_FP_per_world": 2.1300625801743442,
+      "min": 0,
+      "max": 13,
+      "fraction_worlds_any_FP": 0.994140625
+    },
+    {
+      "visits_per_non_target_cell": 128,
+      "mean_FP_ever_per_world": 4.423828125,
+      "std_FP_per_world": 2.1300625801743442,
+      "min": 0,
+      "max": 13,
+      "fraction_worlds_any_FP": 0.994140625
+    }
+  ]
+}

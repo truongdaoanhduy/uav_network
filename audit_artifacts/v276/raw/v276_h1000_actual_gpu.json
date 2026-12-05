@@ -1,0 +1,205 @@
+{
+  "experiment": "V275 actual GPU H1000 stationary UAV benchmark, zero XY action; only cooldown varied",
+  "run": [
+    {
+      "seed": 44,
+      "cooldown": 0,
+      "envs": 32,
+      "steps": 1000,
+      "elapsed_s": 28.971208062954247,
+      "snapshots": [
+        {
+          "step": 100,
+          "mean_gcs_ever_fp": 0.09375,
+          "max_fp": 1,
+          "worlds_with_fp": 3,
+          "mean_gcs_tp": 0.0,
+          "mean_team_seen_cells": 10.5,
+          "min_battery_j": 201650.84375,
+          "finished": 0,
+          "fail": 0,
+          "overflow": 0,
+          "finite": true
+        },
+        {
+          "step": 500,
+          "mean_gcs_ever_fp": 0.09375,
+          "max_fp": 1,
+          "worlds_with_fp": 3,
+          "mean_gcs_tp": 0.0,
+          "mean_team_seen_cells": 10.5,
+          "min_battery_j": 128254.2578125,
+          "finished": 0,
+          "fail": 0,
+          "overflow": 0,
+          "finite": true
+        },
+        {
+          "step": 1000,
+          "mean_gcs_ever_fp": 0.09375,
+          "max_fp": 1,
+          "worlds_with_fp": 3,
+          "mean_gcs_tp": 0.0,
+          "mean_team_seen_cells": 10.5,
+          "min_battery_j": 36508.51171875,
+          "finished": 32,
+          "fail": 0,
+          "overflow": 0,
+          "finite": true
+        }
+      ],
+      "initial_truth_checksum": 1280,
+      "initial_positions_checksum": 35665.953125
+    },
+    {
+      "seed": 44,
+      "cooldown": 5,
+      "envs": 32,
+      "steps": 1000,
+      "elapsed_s": 15.000782971037552,
+      "snapshots": [
+        {
+          "step": 100,
+          "mean_gcs_ever_fp": 0.125,
+          "max_fp": 1,
+          "worlds_with_fp": 4,
+          "mean_gcs_tp": 0.0,
+          "mean_team_seen_cells": 10.5,
+          "min_battery_j": 201650.890625,
+          "finished": 0,
+          "fail": 0,
+          "overflow": 0,
+          "finite": true
+        },
+        {
+          "step": 500,
+          "mean_gcs_ever_fp": 0.125,
+          "max_fp": 1,
+          "worlds_with_fp": 4,
+          "mean_gcs_tp": 0.0,
+          "mean_team_seen_cells": 10.5,
+          "min_battery_j": 128254.5,
+          "finished": 0,
+          "fail": 0,
+          "overflow": 0,
+          "finite": true
+        },
+        {
+          "step": 1000,
+          "mean_gcs_ever_fp": 0.125,
+          "max_fp": 1,
+          "worlds_with_fp": 4,
+          "mean_gcs_tp": 0.0,
+          "mean_team_seen_cells": 10.5,
+          "min_battery_j": 36508.99609375,
+          "finished": 32,
+          "fail": 0,
+          "overflow": 0,
+          "finite": true
+        }
+      ],
+      "initial_truth_checksum": 1280,
+      "initial_positions_checksum": 35665.953125
+    },
+    {
+      "seed": 45,
+      "cooldown": 0,
+      "envs": 32,
+      "steps": 1000,
+      "elapsed_s": 29.01200983999297,
+      "snapshots": [
+        {
+          "step": 100,
+          "mean_gcs_ever_fp": 0.09375,
+          "max_fp": 1,
+          "worlds_with_fp": 3,
+          "mean_gcs_tp": 0.0,
+          "mean_team_seen_cells": 9.90625,
+          "min_battery_j": 201650.84375,
+          "finished": 0,
+          "fail": 0,
+          "overflow": 0,
+          "finite": true
+        },
+        {
+          "step": 500,
+          "mean_gcs_ever_fp": 0.09375,
+          "max_fp": 1,
+          "worlds_with_fp": 3,
+          "mean_gcs_tp": 0.0,
+          "mean_team_seen_cells": 9.90625,
+          "min_battery_j": 128254.2578125,
+          "finished": 0,
+          "fail": 0,
+          "overflow": 0,
+          "finite": true
+        },
+        {
+          "step": 1000,
+          "mean_gcs_ever_fp": 0.09375,
+          "max_fp": 1,
+          "worlds_with_fp": 3,
+          "mean_gcs_tp": 0.0,
+          "mean_team_seen_cells": 9.90625,
+          "min_battery_j": 36508.51953125,
+          "finished": 32,
+          "fail": 0,
+          "overflow": 0,
+          "finite": true
+        }
+      ],
+      "initial_truth_checksum": 1280,
+      "initial_positions_checksum": 34795.78125
+    },
+    {
+      "seed": 45,
+      "cooldown": 5,
+      "envs": 32,
+      "steps": 1000,
+      "elapsed_s": 14.925459707854316,
+      "snapshots": [
+        {
+          "step": 100,
+          "mean_gcs_ever_fp": 0.1875,
+          "max_fp": 1,
+          "worlds_with_fp": 6,
+          "mean_gcs_tp": 0.0,
+          "mean_team_seen_cells": 9.90625,
+          "min_battery_j": 201650.90625,
+          "finished": 0,
+          "fail": 0,
+          "overflow": 0,
+          "finite": true
+        },
+        {
+          "step": 500,
+          "mean_gcs_ever_fp": 0.1875,
+          "max_fp": 1,
+          "worlds_with_fp": 6,
+          "mean_gcs_tp": 0.0,
+          "mean_team_seen_cells": 9.90625,
+          "min_battery_j": 128254.5,
+          "finished": 0,
+          "fail": 0,
+          "overflow": 0,
+          "finite": true
+        },
+        {
+          "step": 1000,
+          "mean_gcs_ever_fp": 0.1875,
+          "max_fp": 1,
+          "worlds_with_fp": 6,
+          "mean_gcs_tp": 0.0,
+          "mean_team_seen_cells": 9.90625,
+          "min_battery_j": 36509.0,
+          "finished": 32,
+          "fail": 0,
+          "overflow": 0,
+          "finite": true
+        }
+      ],
+      "initial_truth_checksum": 1280,
+      "initial_positions_checksum": 34795.78125
+    }
+  ]
+}

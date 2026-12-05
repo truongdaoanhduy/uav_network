@@ -218,6 +218,23 @@ if HAS_WARP:
         _resolve_compact3_v67_lane(e, u, s, dims, actions, pos_xy, dest_out)
 
     @wp.func
+    def _pack_pending_entry_v276(
+        s: NetworkBuffersV67, dims: SimDimsV67,
+        e: int, u: int, dst: int, p_idx: int, org: int, cid: int, cnt: int,
+    ) -> int:
+        if cnt >= dims.k_entries:
+            return cnt
+        gen = int(s.ledger_gen[e, u, org, cid])
+        if gen < 0 or gen <= int(s.ack_origin_gen[e, u, dst, org * dims.num_cells + cid]):
+            return cnt
+        s.pending_word0[e, u, p_idx, cnt] = _pack_w0_v67(dims.scalable_wire, org, cid, gen)
+        s.pending_word1[e, u, p_idx, cnt] = (
+            wp.uint32(s.ledger_pos[e, u, org, cid])
+            | (wp.uint32(s.ledger_neg[e, u, org, cid]) << wp.uint32(16))
+        )
+        return cnt + 1
+
+    @wp.func
     def _inject_v67_lane(
         e: int, u: int,
         s: NetworkBuffersV67,
@@ -239,29 +256,72 @@ if HAS_WARP:
                 return
             s.pending_valid[e, u, p_idx] = wp.uint8(0)
         cnt = int(0)
-        for pass_id in range(2):
-            if pass_id == 1 and dims.enable_data_mule == 0:
-                break
-            for org in range(dims.n_uav):
-                if pass_id == 0 and org != u:
+        if dims.enable_data_mule == 0:
+            # V276: If a DATA packet would exceed K=62, send the K freshest
+            # own-origin entries; CPU ledger.py selects this same K-set.
+            # Fast path leaves normal small packets byte-for-byte unchanged.
+            # One-pass fast path: identical V275 entries for <=K dirty.
+            # Only enter the high-cost recency selector if a (K+1)th
+            # independent own-origin entry actually exists.
+            over_limit = int(0)
+            for cid in range(dims.num_cells):
+                g = int(s.ledger_gen[e, u, u, cid])
+                if g < 0 or g <= int(s.ack_origin_gen[e, u, dst, u * dims.num_cells + cid]):
                     continue
-                if pass_id == 1 and (org == u or org == dst):
-                    continue
-                base = org * dims.num_cells
-                for cid in range(dims.num_cells):
-                    g = int(s.ledger_gen[e, u, org, cid])
-                    if g >= 0 and g > int(s.ack_origin_gen[e, u, dst, base + cid]):
-                        w0 = _pack_w0_v67(dims.scalable_wire, org, cid, g)
-                        w1 = wp.uint32(s.ledger_pos[e, u, org, cid]) | (wp.uint32(s.ledger_neg[e, u, org, cid]) << wp.uint32(16))
-                        s.pending_word0[e, u, p_idx, cnt] = w0
-                        s.pending_word1[e, u, p_idx, cnt] = w1
-                        cnt = cnt + 1
+                if cnt >= dims.k_entries:
+                    over_limit = 1
+                    break
+                cnt = _pack_pending_entry_v276(s, dims, e, u, dst, p_idx, u, cid, cnt)
+            if over_limit != 0:
+                cnt = int(0)  # discard first-K candidate; pick top-K by generation
+                # Select the largest generation threshold for which at least K
+                # dirty records survive. Binary search [0,32767] (int16 wire).
+                low = int(0)
+                high = int(32768)
+                for _ in range(16):
+                    if high <= low + 1:
+                        break
+                    mid = (low + high) // 2
+                    rank = int(0)
+                    for cid in range(dims.num_cells):
+                        g = int(s.ledger_gen[e, u, u, cid])
+                        if g >= mid and g > int(s.ack_origin_gen[e, u, dst, u * dims.num_cells + cid]):
+                            rank += 1
+                    if rank >= dims.k_entries:
+                        low = mid
+                    else:
+                        high = mid
+                # All generations above threshold, then threshold ties by cid.
+                # Packet entry order is immaterial to per-packet E2E ACK.
+                for priority_pass in range(2):
+                    for cid in range(dims.num_cells):
+                        g = int(s.ledger_gen[e, u, u, cid])
+                        if priority_pass == 0 and g <= low:
+                            continue
+                        if priority_pass == 1 and g != low:
+                            continue
+                        cnt = _pack_pending_entry_v276(s, dims, e, u, dst, p_idx, u, cid, cnt)
                         if cnt >= dims.k_entries:
                             break
+                    if cnt >= dims.k_entries:
+                        break
+        else:
+            # Preserve historical multi-origin priority for the optional
+            # data-mule experiment; V275 canonical disables this feature.
+            for pass_id in range(2):
+                for org in range(dims.n_uav):
+                    if pass_id == 0 and org != u:
+                        continue
+                    if pass_id == 1 and (org == u or org == dst):
+                        continue
+                    for cid in range(dims.num_cells):
+                        cnt = _pack_pending_entry_v276(s, dims, e, u, dst, p_idx, org, cid, cnt)
+                        if cnt >= dims.k_entries:
+                            break
+                    if cnt >= dims.k_entries:
+                        break
                 if cnt >= dims.k_entries:
                     break
-            if cnt >= dims.k_entries:
-                break
         if cnt == 0:
             return
         pid = wp.atomic_add(s.next_pid, e, 1)

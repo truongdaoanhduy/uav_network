@@ -1,0 +1,25 @@
+Warp 1.18.0 initialized:
+   CUDA Toolkit 12.9, Driver 13.2
+   Devices:
+     "cpu"      : "x86_64"
+     "cuda:0"   : "NVIDIA GeForce RTX 3060" (12 GiB, sm_86, mempool enabled)
+   Kernel cache:
+     /root/.cache/warp/1.18.0
+Module zhang_xue.gpu.kernels.reset_v67 94d1e59 load on device 'cuda:0' took 1.67 ms  (cached)
+Module zhang_xue.gpu.kernels.random_scene_v230 8528a91 load on device 'cuda:0' took 1.00 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_reset_obs a2af65d load on device 'cuda:0' took 7.02 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v93_validation cd07af8 load on device 'cuda:0' took 1.20 ms  (cached)
+Module zhang_xue.gpu.kernels.phy_v67 78bcfd0 load on device 'cuda:0' took 1.33 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v89_hello_peer 0aa75f6 load on device 'cuda:0' took 1.21 ms  (cached)
+Module zhang_xue.gpu.kernels.inject_v67 7657785 load on device 'cuda:0' took 3.46 ms  (cached)
+ORACLE_PLAN {'envs': 16, 'targets': 640, 'return_home': True, 'planned_targets': 638, 'planning_failures': 2, 'route_length_mean_per_uav_m': 2075.9, 'route_length_max_uav_m': 3614.8, 'route_length_max_world_uav_m': 13456.7}
+Module zhang_xue.gpu.kernels.mission_energy_v252 8c1dd65 load on device 'cuda:0' took 0.97 ms  (cached)
+Module zhang_xue.gpu.kernels.events_v67 471da10 load on device 'cuda:0' took 8.58 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v80_shield 4ae9186 load on device 'cuda:0' took 7.07 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_kernels c984950 load on device 'cuda:0' took 5.71 ms  (cached)
+ROUTE_PROGRESS {'tick': 150, 'mean_target_cells_sensed': 18.25, 'mean_gcs_confirmed': 12.5625, 'all40_sensed_worlds': 0, 'all40_gcs_worlds': 0, 'failed': 0, 'geometry': 0, 'overflow': 0, 'route_done_agents': 3, 'mean_local_confirmable': 18.0, 'mean_gcs_confirmable': 12.5, 'mean_gcs_evidence_seen': 12.8125, 'mean_uav_distance_from_gcs_m': 673.3163452148438, 'target_route_done_agents': 7}
+ROUTE_PROGRESS {'tick': 300, 'mean_target_cells_sensed': 37.125, 'mean_gcs_confirmed': 25.875, 'all40_sensed_worlds': 1, 'all40_gcs_worlds': 0, 'failed': 0, 'geometry': 0, 'overflow': 0, 'route_done_agents': 24, 'mean_local_confirmable': 37.0625, 'mean_gcs_confirmable': 25.8125, 'mean_gcs_evidence_seen': 26.0, 'mean_uav_distance_from_gcs_m': 600.1167602539062, 'target_route_done_agents': 64}
+ROUTE_PROGRESS {'tick': 450, 'mean_target_cells_sensed': 39.9375, 'mean_gcs_confirmed': 37.0625, 'all40_sensed_worlds': 15, 'all40_gcs_worlds': 7, 'failed': 0, 'geometry': 0, 'overflow': 0, 'route_done_agents': 52, 'mean_local_confirmable': 39.8125, 'mean_gcs_confirmable': 37.0, 'mean_gcs_evidence_seen': 37.0625, 'mean_uav_distance_from_gcs_m': 269.7063293457031, 'target_route_done_agents': 95}
+ROUTE_PROGRESS {'tick': 600, 'mean_target_cells_sensed': 39.9375, 'mean_gcs_confirmed': 39.9375, 'all40_sensed_worlds': 15, 'all40_gcs_worlds': 15, 'failed': 0, 'geometry': 0, 'overflow': 0, 'route_done_agents': 58, 'mean_local_confirmable': 39.8125, 'mean_gcs_confirmable': 39.875, 'mean_gcs_evidence_seen': 39.9375, 'mean_uav_distance_from_gcs_m': 220.4241180419922, 'target_route_done_agents': 96}
+ORACLE_UNOBSERVED_TARGETS [[], [], [], [], [], [], [230], [], [], [], [], [], [], [], [], []]
+ORACLE_UNFINISHED_TARGET_ROUTES []

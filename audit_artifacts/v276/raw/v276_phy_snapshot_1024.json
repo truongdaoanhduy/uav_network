@@ -1,0 +1,506 @@
+[
+  {
+    "mode": "base",
+    "seed": 44,
+    "envs": 512,
+    "map_hash": [
+      "17de75212cf02a92ae6b1dc7",
+      "01a33a45077e12384795d616",
+      "d4eaaa8753f1be480165ed6f",
+      "e8f29566c80e1a7d5458bc04"
+    ],
+    "positions_hash": "bc114f66fb5d07ef64f1d28b",
+    "gain_variation_vs_rooftop": {
+      "q05_q50_q95_db": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "links_changed_by_over_1db_pct": 0.0,
+      "positive_link_count": 11650
+    },
+    "ideal_a2a": {
+      "pairs": 7680,
+      "endpoints_communicable": 3688,
+      "fraction_zero": 0.5197916666666667,
+      "ideal_snr_above_6db_total": 0.096875,
+      "ideal_snr_above_6db_nonzero": 0.2017353579175705,
+      "gain_db_q10_q50_q90": [
+        -143.70475158691406,
+        -137.1355438232422,
+        -89.07602157592774
+      ]
+    },
+    "ideal_uav_gcs": {
+      "pairs": 3072,
+      "endpoints_communicable": 2137,
+      "fraction_zero": 0.3043619791666667,
+      "ideal_snr_above_6db_total": 0.2216796875,
+      "ideal_snr_above_6db_nonzero": 0.31867103416003745,
+      "gain_db_q10_q50_q90": [
+        -144.7522216796875,
+        -139.66146850585938,
+        -89.32477111816407
+      ]
+    },
+    "two_tx_stress": {
+      "uav_gcs": {
+        "pairs": 512,
+        "wanted_nonzero_pct": 68.9453125,
+        "solo_6db_pct": 21.484375,
+        "with_one_concurrent_interferer_6db_pct": 18.5546875,
+        "with_one_concurrent_interferer_given_signal_pct": 26.912181303116146,
+        "mean_receiver_interference_to_noise_ratio": 81.70474196524876
+      },
+      "a2a": {
+        "pairs": 512,
+        "wanted_nonzero_pct": 47.265625,
+        "solo_6db_pct": 9.1796875,
+        "with_one_concurrent_interferer_6db_pct": 7.6171875,
+        "with_one_concurrent_interferer_given_signal_pct": 16.115702479338843,
+        "mean_receiver_interference_to_noise_ratio": 70.07964811769011
+      }
+    }
+  },
+  {
+    "mode": "shadow",
+    "seed": 44,
+    "envs": 512,
+    "map_hash": [
+      "17de75212cf02a92ae6b1dc7",
+      "01a33a45077e12384795d616",
+      "d4eaaa8753f1be480165ed6f",
+      "e8f29566c80e1a7d5458bc04"
+    ],
+    "positions_hash": "bc114f66fb5d07ef64f1d28b",
+    "gain_variation_vs_rooftop": {
+      "q05_q50_q95_db": [
+        -9.34302880254416,
+        -0.04999065605243601,
+        9.162855520588211
+      ],
+      "links_changed_by_over_1db_pct": 80.49785407725322,
+      "positive_link_count": 11650
+    },
+    "ideal_a2a": {
+      "pairs": 7680,
+      "endpoints_communicable": 3688,
+      "fraction_zero": 0.5197916666666667,
+      "ideal_snr_above_6db_total": 0.096875,
+      "ideal_snr_above_6db_nonzero": 0.2017353579175705,
+      "gain_db_q10_q50_q90": [
+        -147.32345123291014,
+        -136.5000228881836,
+        -89.11673202514648
+      ]
+    },
+    "ideal_uav_gcs": {
+      "pairs": 3072,
+      "endpoints_communicable": 2137,
+      "fraction_zero": 0.3043619791666667,
+      "ideal_snr_above_6db_total": 0.2216796875,
+      "ideal_snr_above_6db_nonzero": 0.31867103416003745,
+      "gain_db_q10_q50_q90": [
+        -148.91966857910157,
+        -137.69595336914062,
+        -89.45476837158203
+      ]
+    },
+    "two_tx_stress": {
+      "uav_gcs": {
+        "pairs": 512,
+        "wanted_nonzero_pct": 68.9453125,
+        "solo_6db_pct": 21.484375,
+        "with_one_concurrent_interferer_6db_pct": 18.75,
+        "with_one_concurrent_interferer_given_signal_pct": 27.19546742209632,
+        "mean_receiver_interference_to_noise_ratio": 95.39695440373427
+      },
+      "a2a": {
+        "pairs": 512,
+        "wanted_nonzero_pct": 47.265625,
+        "solo_6db_pct": 9.1796875,
+        "with_one_concurrent_interferer_6db_pct": 8.0078125,
+        "with_one_concurrent_interferer_given_signal_pct": 16.94214876033058,
+        "mean_receiver_interference_to_noise_ratio": 75.666667273472
+      }
+    }
+  },
+  {
+    "mode": "multipath",
+    "seed": 44,
+    "envs": 512,
+    "map_hash": [
+      "17de75212cf02a92ae6b1dc7",
+      "01a33a45077e12384795d616",
+      "d4eaaa8753f1be480165ed6f",
+      "e8f29566c80e1a7d5458bc04"
+    ],
+    "positions_hash": "bc114f66fb5d07ef64f1d28b",
+    "gain_variation_vs_rooftop": {
+      "q05_q50_q95_db": [
+        -11.51779343174012,
+        -1.015311203500521,
+        4.271571933642862
+      ],
+      "links_changed_by_over_1db_pct": 77.11587982832619,
+      "positive_link_count": 11650
+    },
+    "ideal_a2a": {
+      "pairs": 7680,
+      "endpoints_communicable": 3688,
+      "fraction_zero": 0.5197916666666667,
+      "ideal_snr_above_6db_total": 0.096875,
+      "ideal_snr_above_6db_nonzero": 0.2017353579175705,
+      "gain_db_q10_q50_q90": [
+        -149.2529754638672,
+        -138.60124969482422,
+        -89.2870880126953
+      ]
+    },
+    "ideal_uav_gcs": {
+      "pairs": 3072,
+      "endpoints_communicable": 2137,
+      "fraction_zero": 0.3043619791666667,
+      "ideal_snr_above_6db_total": 0.2216796875,
+      "ideal_snr_above_6db_nonzero": 0.31867103416003745,
+      "gain_db_q10_q50_q90": [
+        -151.0696258544922,
+        -140.1600799560547,
+        -89.85135498046876
+      ]
+    },
+    "two_tx_stress": {
+      "uav_gcs": {
+        "pairs": 512,
+        "wanted_nonzero_pct": 68.9453125,
+        "solo_6db_pct": 21.484375,
+        "with_one_concurrent_interferer_6db_pct": 17.96875,
+        "with_one_concurrent_interferer_given_signal_pct": 26.062322946175637,
+        "mean_receiver_interference_to_noise_ratio": 91.87442853655824
+      },
+      "a2a": {
+        "pairs": 512,
+        "wanted_nonzero_pct": 47.265625,
+        "solo_6db_pct": 9.1796875,
+        "with_one_concurrent_interferer_6db_pct": 8.0078125,
+        "with_one_concurrent_interferer_given_signal_pct": 16.94214876033058,
+        "mean_receiver_interference_to_noise_ratio": 61.81440366014907
+      }
+    }
+  },
+  {
+    "mode": "full",
+    "seed": 44,
+    "envs": 512,
+    "map_hash": [
+      "17de75212cf02a92ae6b1dc7",
+      "01a33a45077e12384795d616",
+      "d4eaaa8753f1be480165ed6f",
+      "e8f29566c80e1a7d5458bc04"
+    ],
+    "positions_hash": "bc114f66fb5d07ef64f1d28b",
+    "gain_variation_vs_rooftop": {
+      "q05_q50_q95_db": [
+        -15.352111550661832,
+        -1.3541645701408385,
+        9.342969289542983
+      ],
+      "links_changed_by_over_1db_pct": 86.2489270386266,
+      "positive_link_count": 11650
+    },
+    "ideal_a2a": {
+      "pairs": 7680,
+      "endpoints_communicable": 3688,
+      "fraction_zero": 0.5197916666666667,
+      "ideal_snr_above_6db_total": 0.096875,
+      "ideal_snr_above_6db_nonzero": 0.2017353579175705,
+      "gain_db_q10_q50_q90": [
+        -152.2271255493164,
+        -138.1761245727539,
+        -89.233056640625
+      ]
+    },
+    "ideal_uav_gcs": {
+      "pairs": 3072,
+      "endpoints_communicable": 2137,
+      "fraction_zero": 0.3043619791666667,
+      "ideal_snr_above_6db_total": 0.2216796875,
+      "ideal_snr_above_6db_nonzero": 0.31867103416003745,
+      "gain_db_q10_q50_q90": [
+        -153.53453674316407,
+        -138.447509765625,
+        -89.77406158447265
+      ]
+    },
+    "two_tx_stress": {
+      "uav_gcs": {
+        "pairs": 512,
+        "wanted_nonzero_pct": 68.9453125,
+        "solo_6db_pct": 21.484375,
+        "with_one_concurrent_interferer_6db_pct": 17.96875,
+        "with_one_concurrent_interferer_given_signal_pct": 26.062322946175637,
+        "mean_receiver_interference_to_noise_ratio": 102.67253223601233
+      },
+      "a2a": {
+        "pairs": 512,
+        "wanted_nonzero_pct": 47.265625,
+        "solo_6db_pct": 9.1796875,
+        "with_one_concurrent_interferer_6db_pct": 7.8125,
+        "with_one_concurrent_interferer_given_signal_pct": 16.528925619834713,
+        "mean_receiver_interference_to_noise_ratio": 68.80254604668707
+      }
+    }
+  },
+  {
+    "mode": "base",
+    "seed": 45,
+    "envs": 512,
+    "map_hash": [
+      "acc619ccb65058cd28b24769",
+      "a9fbbee907aaccd95b03e46a",
+      "1fa9b4bf78f35da70a6fd3c9",
+      "169c36185ae7356f0c3fe054"
+    ],
+    "positions_hash": "44670648de7b3a8b417005b3",
+    "gain_variation_vs_rooftop": {
+      "q05_q50_q95_db": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "links_changed_by_over_1db_pct": 0.0,
+      "positive_link_count": 11406
+    },
+    "ideal_a2a": {
+      "pairs": 7680,
+      "endpoints_communicable": 3595,
+      "fraction_zero": 0.5319010416666666,
+      "ideal_snr_above_6db_total": 0.10091145833333333,
+      "ideal_snr_above_6db_nonzero": 0.21557719054242003,
+      "gain_db_q10_q50_q90": [
+        -143.93825988769532,
+        -136.7694091796875,
+        -88.16847076416016
+      ]
+    },
+    "ideal_uav_gcs": {
+      "pairs": 3072,
+      "endpoints_communicable": 2108,
+      "fraction_zero": 0.3138020833333333,
+      "ideal_snr_above_6db_total": 0.22200520833333334,
+      "ideal_snr_above_6db_nonzero": 0.3235294117647059,
+      "gain_db_q10_q50_q90": [
+        -144.6064697265625,
+        -139.51374053955078,
+        -89.53304061889648
+      ]
+    },
+    "two_tx_stress": {
+      "uav_gcs": {
+        "pairs": 512,
+        "wanted_nonzero_pct": 68.9453125,
+        "solo_6db_pct": 24.21875,
+        "with_one_concurrent_interferer_6db_pct": 20.1171875,
+        "with_one_concurrent_interferer_given_signal_pct": 29.178470254957507,
+        "mean_receiver_interference_to_noise_ratio": 67.4724843918265
+      },
+      "a2a": {
+        "pairs": 512,
+        "wanted_nonzero_pct": 44.140625,
+        "solo_6db_pct": 8.203125,
+        "with_one_concurrent_interferer_6db_pct": 7.421875,
+        "with_one_concurrent_interferer_given_signal_pct": 16.8141592920354,
+        "mean_receiver_interference_to_noise_ratio": 55.367912878809975
+      }
+    }
+  },
+  {
+    "mode": "shadow",
+    "seed": 45,
+    "envs": 512,
+    "map_hash": [
+      "acc619ccb65058cd28b24769",
+      "a9fbbee907aaccd95b03e46a",
+      "1fa9b4bf78f35da70a6fd3c9",
+      "169c36185ae7356f0c3fe054"
+    ],
+    "positions_hash": "44670648de7b3a8b417005b3",
+    "gain_variation_vs_rooftop": {
+      "q05_q50_q95_db": [
+        -9.033963306659423,
+        0.0325462010720532,
+        9.065244296200676
+      ],
+      "links_changed_by_over_1db_pct": 80.83464843065053,
+      "positive_link_count": 11406
+    },
+    "ideal_a2a": {
+      "pairs": 7680,
+      "endpoints_communicable": 3595,
+      "fraction_zero": 0.5319010416666666,
+      "ideal_snr_above_6db_total": 0.10091145833333333,
+      "ideal_snr_above_6db_nonzero": 0.21557719054242003,
+      "gain_db_q10_q50_q90": [
+        -147.06532287597656,
+        -136.15371704101562,
+        -88.04973449707032
+      ]
+    },
+    "ideal_uav_gcs": {
+      "pairs": 3072,
+      "endpoints_communicable": 2108,
+      "fraction_zero": 0.3138020833333333,
+      "ideal_snr_above_6db_total": 0.22200520833333334,
+      "ideal_snr_above_6db_nonzero": 0.3235294117647059,
+      "gain_db_q10_q50_q90": [
+        -148.6579162597656,
+        -137.01702117919922,
+        -89.34579772949219
+      ]
+    },
+    "two_tx_stress": {
+      "uav_gcs": {
+        "pairs": 512,
+        "wanted_nonzero_pct": 68.9453125,
+        "solo_6db_pct": 24.21875,
+        "with_one_concurrent_interferer_6db_pct": 20.1171875,
+        "with_one_concurrent_interferer_given_signal_pct": 29.178470254957507,
+        "mean_receiver_interference_to_noise_ratio": 74.1419799534535
+      },
+      "a2a": {
+        "pairs": 512,
+        "wanted_nonzero_pct": 44.140625,
+        "solo_6db_pct": 8.203125,
+        "with_one_concurrent_interferer_6db_pct": 7.421875,
+        "with_one_concurrent_interferer_given_signal_pct": 16.8141592920354,
+        "mean_receiver_interference_to_noise_ratio": 59.15562151291576
+      }
+    }
+  },
+  {
+    "mode": "multipath",
+    "seed": 45,
+    "envs": 512,
+    "map_hash": [
+      "acc619ccb65058cd28b24769",
+      "a9fbbee907aaccd95b03e46a",
+      "1fa9b4bf78f35da70a6fd3c9",
+      "169c36185ae7356f0c3fe054"
+    ],
+    "positions_hash": "44670648de7b3a8b417005b3",
+    "gain_variation_vs_rooftop": {
+      "q05_q50_q95_db": [
+        -11.513430324894994,
+        -0.9016742757531131,
+        4.227046104640416
+      ],
+      "links_changed_by_over_1db_pct": 76.20550587410135,
+      "positive_link_count": 11406
+    },
+    "ideal_a2a": {
+      "pairs": 7680,
+      "endpoints_communicable": 3595,
+      "fraction_zero": 0.5319010416666666,
+      "ideal_snr_above_6db_total": 0.10091145833333333,
+      "ideal_snr_above_6db_nonzero": 0.21557719054242003,
+      "gain_db_q10_q50_q90": [
+        -149.28199462890626,
+        -138.17584228515625,
+        -88.36100769042969
+      ]
+    },
+    "ideal_uav_gcs": {
+      "pairs": 3072,
+      "endpoints_communicable": 2108,
+      "fraction_zero": 0.3138020833333333,
+      "ideal_snr_above_6db_total": 0.22200520833333334,
+      "ideal_snr_above_6db_nonzero": 0.3235294117647059,
+      "gain_db_q10_q50_q90": [
+        -150.52908020019532,
+        -139.6204376220703,
+        -89.62261199951172
+      ]
+    },
+    "two_tx_stress": {
+      "uav_gcs": {
+        "pairs": 512,
+        "wanted_nonzero_pct": 68.9453125,
+        "solo_6db_pct": 24.21875,
+        "with_one_concurrent_interferer_6db_pct": 19.921875,
+        "with_one_concurrent_interferer_given_signal_pct": 28.89518413597734,
+        "mean_receiver_interference_to_noise_ratio": 68.67302597888786
+      },
+      "a2a": {
+        "pairs": 512,
+        "wanted_nonzero_pct": 44.140625,
+        "solo_6db_pct": 8.203125,
+        "with_one_concurrent_interferer_6db_pct": 7.421875,
+        "with_one_concurrent_interferer_given_signal_pct": 16.8141592920354,
+        "mean_receiver_interference_to_noise_ratio": 59.58905260185409
+      }
+    }
+  },
+  {
+    "mode": "full",
+    "seed": 45,
+    "envs": 512,
+    "map_hash": [
+      "acc619ccb65058cd28b24769",
+      "a9fbbee907aaccd95b03e46a",
+      "1fa9b4bf78f35da70a6fd3c9",
+      "169c36185ae7356f0c3fe054"
+    ],
+    "positions_hash": "44670648de7b3a8b417005b3",
+    "gain_variation_vs_rooftop": {
+      "q05_q50_q95_db": [
+        -15.083824103235468,
+        -1.1889878764482587,
+        9.456044402114788
+      ],
+      "links_changed_by_over_1db_pct": 85.65667192705594,
+      "positive_link_count": 11406
+    },
+    "ideal_a2a": {
+      "pairs": 7680,
+      "endpoints_communicable": 3595,
+      "fraction_zero": 0.5319010416666666,
+      "ideal_snr_above_6db_total": 0.10104166666666667,
+      "ideal_snr_above_6db_nonzero": 0.21585535465924896,
+      "gain_db_q10_q50_q90": [
+        -151.7419860839844,
+        -137.7688751220703,
+        -88.10593872070312
+      ]
+    },
+    "ideal_uav_gcs": {
+      "pairs": 3072,
+      "endpoints_communicable": 2108,
+      "fraction_zero": 0.3138020833333333,
+      "ideal_snr_above_6db_total": 0.22200520833333334,
+      "ideal_snr_above_6db_nonzero": 0.3235294117647059,
+      "gain_db_q10_q50_q90": [
+        -152.69310150146484,
+        -138.08798217773438,
+        -89.35327606201172
+      ]
+    },
+    "two_tx_stress": {
+      "uav_gcs": {
+        "pairs": 512,
+        "wanted_nonzero_pct": 68.9453125,
+        "solo_6db_pct": 24.21875,
+        "with_one_concurrent_interferer_6db_pct": 20.1171875,
+        "with_one_concurrent_interferer_given_signal_pct": 29.178470254957507,
+        "mean_receiver_interference_to_noise_ratio": 73.75335631404951
+      },
+      "a2a": {
+        "pairs": 512,
+        "wanted_nonzero_pct": 44.140625,
+        "solo_6db_pct": 8.203125,
+        "with_one_concurrent_interferer_6db_pct": 7.421875,
+        "with_one_concurrent_interferer_given_signal_pct": 16.8141592920354,
+        "mean_receiver_interference_to_noise_ratio": 62.047536963900555
+      }
+    }
+  }
+]
