@@ -28,7 +28,9 @@ def validate_profiles():
     roof.pop("rf_per_building_loss_db", None)  # never read by the rooftop PHY
     if fixed != roof:
         raise ValueError("Profiles may differ only in their RF obstacle model")
-    assert (fixed["uav_alt_m"], fixed["pd"], fixed["pf"], fixed["safety_horizon_s"]) == (100, .90, .10, 1200)
+    actual = tuple(fixed[k] for k in ("uav_alt_m", "rect_building_height_m", "pd", "pf", "safety_horizon_s"))
+    if actual != (100, 110, .90, .10, 1200):
+        raise ValueError(f"Unexpected V251 flight, roof, sensing or horizon: {actual!r}")
 
 
 def main():
@@ -61,6 +63,9 @@ def main():
             tmp = path.with_suffix(".tmp")
             tmp.write_text(json.dumps(out[name], allow_nan=False) + "\n")
             tmp.replace(path)
+            pdr = out[name]["snapshots"]["1200"]
+            if any(pdr["gcs_data_packet_pdr_invalid"]):
+                raise RuntimeError(f"{name}: invalid PDR cohort; evidence saved to {path}")
             print(f"COMPLETE {name} elapsed_sec={time.monotonic()-t0:.2f}", flush=True)
         if out["legacy12"]["map_fingerprints"] != out["rooftop"]["map_fingerprints"]:
             raise RuntimeError("The RF profiles changed initial map, target, or spawn state")
