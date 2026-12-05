@@ -55,12 +55,12 @@ def validate_v79_params(self) -> None:
     if self.scene_v240:
         if not (self.random_geometry and self.randomize_sizes and self.rectangular_buildings
                 and self.uav_initialization_id == 1
-                and self.blackout_shape_id == 2 and self.num_buildings == 15
+                and self.blackout_shape_id == 2 and self.num_buildings in (15, 20)
                 and self.num_blackouts == 7 and self.num_targets == 30
                 and self.launch_radius_m == 150.0 and self.gcs_target_exclusion_m == 201.0
                 and self.blackout_radius_min_m == 100 and self.blackout_radius_max_m == 140
                 and (self.gcs_x_m,self.gcs_y_m,self.gcs_z_m)==(0.0,0.0,0.0)):
-            raise ValueError("V240 invalid geometry: require U6 quarter-disk R150 launch, 15 buildings, 7 blackouts, 30 targets GCS exclusion 201m")
+            raise ValueError("V240 invalid geometry: require U6 quarter-disk R150 launch, 15 or 20 buildings, 7 blackouts, 30 targets GCS exclusion 201m")
     else:
         if self.gcs_target_exclusion_m != 0.0:
             raise ValueError("gcs_target_exclusion_m unsupported without scene_v240")
@@ -162,9 +162,10 @@ def from_scenario_v79(cls, scenario, *, envs: int = 4, device: str = "cpu", seed
             f"V103 Warp runtime is DS-only; got belief_inference_mode={scenario.belief_inference_mode!r}"
         )
     if scenario.randomize_geometry:
-        required=(30,15,7) if scenario.scene_v240 else (25,10,5)
-        if (scenario.num_targets,scenario.num_buildings,scenario.num_blackouts)!=required or (scenario.gcs_x_m, scenario.gcs_y_m, scenario.gcs_z_m)!=(0.,0.,0.):
-            raise ValueError(f"V240/V230 geometry requires counts {required} and GCS=(0,0,0)")
+        allowed_counts = ((30, 15, 7), (30, 20, 7)) if scenario.scene_v240 else ((25, 10, 5),)
+        if ((scenario.num_targets, scenario.num_buildings, scenario.num_blackouts) not in allowed_counts
+                or (scenario.gcs_x_m, scenario.gcs_y_m, scenario.gcs_z_m) != (0., 0., 0.)):
+            raise ValueError(f"V240/V230 geometry requires counts in {allowed_counts} and GCS=(0,0,0)")
     elif (scenario.num_targets != 15 or scenario.num_buildings != 5 or scenario.num_blackouts != 2
           or (scenario.gcs_x_m, scenario.gcs_y_m, scenario.gcs_z_m) != (50.0, 50.0, 15.0)):
         raise ValueError("Non-V230 V157 num_targets/geometry/GCS must remain frozen")
