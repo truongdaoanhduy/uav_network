@@ -161,7 +161,7 @@ class _NetworkSchedulerMixin:
                 self.step_tx_airtime_us[tx] += direction * prefix
 
     def run_until_us(self, target_us: int, max_events: int = 2000) -> bool:
-        """Advance discrete-event CSMA/CA network to target_us. Returns True if completed cleanly."""
+        """Advance through target_us, including events at the channel-window boundary."""
         if target_us < self.sim_time_us:
             raise ValueError(f"Cannot run network clock backward: {target_us} < {self.sim_time_us}")
         self._prune_app_tracking()
@@ -170,9 +170,9 @@ class _NetworkSchedulerMixin:
         self._reconcile_open_tx_airtime(-1)
         if target_us > self.sim_time_us:
             self._refresh_carried_rx_locks()
-        for _ in range(max_events):
+        for processed in range(max_events + 1):
             self._try_arm_idle_radios()
-            t_next = target_us
+            t_next = min(target_us + 1, INF_TIME_US)
             for r_id in range(self.radio_n):
                 if not self.radio_alive[r_id]:
                     continue
@@ -180,11 +180,15 @@ class _NetworkSchedulerMixin:
                     t_next = self.radios[r_id].state_end_us
                 if self.hello_next_us[r_id] < t_next:
                     t_next = self.hello_next_us[r_id]
-            if t_next >= target_us:
+            if t_next > target_us or t_next == INF_TIME_US:
                 self.sim_time_us = target_us
                 self._reconcile_open_tx_airtime(1)
                 self._prune_app_tracking()
                 return True
+            # The last allowed event may be exactly sufficient. Check for
+            # remaining work before rejecting an exhausted budget (as in Warp).
+            if processed == max_events:
+                break
 
             self.sim_time_us = t_next
             self.stats["events_processed"] += 1

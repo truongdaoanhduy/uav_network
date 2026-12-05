@@ -17,9 +17,11 @@ if HAS_WARP:
     @wp.func
     def mac_reset_key_v251(seed: int, e: int, r: int, episode: int) -> wp.uint64:
         # Injective within one run: 32 episode bits, 27 world bits, 5 radio bits.
-        # XOR domain/seed and the bijective SplitMix64 finalizer preserve distinct keys.
         key = (wp.uint64(wp.uint32(episode)) << wp.uint64(32)) | (wp.uint64(e) << wp.uint64(5)) | wp.uint64(r)
-        return _mac_mix_v251(key ^ wp.uint64(wp.uint32(seed)) ^ _DOMAIN)
+        # Diffuse seed bits across the full state before XORing the packed key.
+        # XORing the raw seed permutes radio/world keys for nearby seeds.
+        seed_domain = _mac_mix_v251(wp.uint64(wp.uint32(seed)) ^ _DOMAIN)
+        return _mac_mix_v251(key ^ seed_domain)
 
     @wp.func
     def mac_next_state_v251(state: wp.uint64) -> wp.uint64:
