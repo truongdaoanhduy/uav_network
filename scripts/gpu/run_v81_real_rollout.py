@@ -51,6 +51,7 @@ def main() -> int:
     parser.add_argument("--replay-action-mode", choices=["raw", "raw_penalized", "executed", "dual"], default="raw")
     parser.add_argument("--baseline-mode", choices=["hybrid", "canonical_continuous"], default="hybrid")
     parser.add_argument("--matd3-actor-bn", action="store_true", help="Opt-in last hidden BatchNorm / sqrt(width); native canonical MATD3 only")
+    parser.add_argument("--matd3-actor-hidden-bn", action="store_true", help="V255: Linear-BN-ReLU-Linear-BN-ReLU-Linear-tanh MATD3 actor; canonical CTDE only")
     parser.add_argument("--save-checkpoint", type=Path, default=None)
     parser.add_argument("--checkpoint-interval", type=int, default=0,
                         help="Periodic atomic latest model + full-state resumable snapshot in vector steps; 0=off")
@@ -81,18 +82,17 @@ def main() -> int:
     parser.add_argument("--allow-experimental-physics", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    if args.matd3_actor_bn and (args.algorithm != "matd3" or args.baseline_mode != "canonical_continuous"
+    if args.matd3_actor_bn and args.matd3_actor_hidden_bn: parser.error("Select only one MATD3 actor BatchNorm variant")
+    if (args.matd3_actor_bn or args.matd3_actor_hidden_bn) and (args.algorithm != "matd3" or args.baseline_mode != "canonical_continuous"
                                or args.batch_size < 2 or args.resume or args.checkpoint_interval
                                or args.state_checkpoint):
-        parser.error("--matd3-actor-bn requires canonical MATD3, batch >= 2, and no full-state checkpoint/resume")
+        parser.error("MATD3 Actor BN requires canonical MATD3, batch >= 2, and no full-state checkpoint/resume")
     if min(args.checkpoint_interval, args.eval_interval, args.uniform_warmup_transitions) < 0:
         parser.error("P02 intervals and uniform warmup transitions must be non-negative")
     if args.checkpoint_interval and args.save_checkpoint is None:
         parser.error("P02 periodic checkpointing requires --save-checkpoint for model and full state")
-    if args.resume and not args.checkpoint_interval:
-        parser.error("P02 resume requires --checkpoint-interval to continue saving full state")
-    if args.save_validation_snapshots and not args.eval_interval:
-        parser.error("--save-validation-snapshots requires --eval-interval > 0")
+    if args.resume and not args.checkpoint_interval: parser.error("P02 resume requires --checkpoint-interval to continue saving full state")
+    if args.save_validation_snapshots and not args.eval_interval: parser.error("--save-validation-snapshots requires --eval-interval > 0")
     if args.eval_interval:
         if args.validation_episodes < 1 or args.validation_seed in (args.seed,args.eval_seed):
             parser.error("P02 validation must use positive episodes and a distinct seed from training and heldout")
@@ -126,7 +126,7 @@ def main() -> int:
         "replay_capacity_requested": int(args.replay_capacity),
         "replay_action_mode": args.replay_action_mode,
         "baseline_mode": args.baseline_mode,
-        "actor_architecture": "penultimate_batchnorm_scaled" if args.matd3_actor_bn else "baseline",
+        "actor_architecture": ("two_hidden_batchnorm_relu" if args.matd3_actor_hidden_bn else "penultimate_batchnorm_scaled" if args.matd3_actor_bn else "baseline"),
         "comm_policy": ("event_driven_zero_oracle" if args.baseline_mode == "canonical_continuous" else "learned_compact_3"),
         "shield_penalty_lambda": float(args.shield_penalty_lambda),
         "dual_penalty_transitions_added": 0,
@@ -222,6 +222,8 @@ def main() -> int:
         if args.matd3_actor_bn:
             from uav_network.algorithms.baselines.matd3_actor_bn import MATD3ActorBN
             learner_cls = MATD3ActorBN
+        elif args.matd3_actor_hidden_bn:
+            from uav_network.algorithms.baselines.matd3_actor_hidden_bn import MATD3ActorHiddenBN as learner_cls
         if args.resume is None:
             learner = learner_cls(
                 cfg, observation_dim=obs_dim, state_dim=state_dim, device=args.learner_device,
@@ -455,7 +457,7 @@ def main() -> int:
             learner.save(args.save_checkpoint)
             result["saved_checkpoint"] = str(args.save_checkpoint)
         if args.eval_episodes > 0:
-            if args.matd3_actor_bn: learner.start_eval_diagnostics()
+            if args.matd3_actor_bn or args.matd3_actor_hidden_bn: learner.start_eval_diagnostics()
             result["heldout_evaluation"] = evaluate_policy_heldout(
                 learner, args.scenario, args.scenario_set,
                 episodes=int(args.eval_episodes), eval_seed=int(args.eval_seed),
@@ -463,7 +465,7 @@ def main() -> int:
                 learner_device=args.learner_device,
                 strict_braking_terminate=bool(args.strict_braking_terminate),
             )
-            if args.matd3_actor_bn: result["actor_eval_diagnostics"] = learner.end_eval_diagnostics()
+            if args.matd3_actor_bn or args.matd3_actor_hidden_bn: result["actor_eval_diagnostics"] = learner.end_eval_diagnostics()
         result["integration_pass"] = True
         result["safety_gate_pass"] = result["termination_reason_counts"]["safety_failed"] == 0
         result["learning_updates_executed"] = result["updates"] > 0
