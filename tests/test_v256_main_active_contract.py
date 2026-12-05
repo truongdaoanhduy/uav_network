@@ -55,7 +55,7 @@ def test_v256_main_active_launcher_uses_correct_experiment_without_mutating_vani
     assert "--replay-action-mode raw" in shell
     assert "--world-device cuda:0 --learner-device cuda:0" in shell
     assert f"--scenario {SCENE}" in shell
-    assert "--envs 512" in shell and "--steps 160" in shell
+    assert "--envs 1024" in shell and "--batch-size 2048" in shell and "--steps 160" in shell
     assert 'for seed in 44 45; do' in shell
     assert "--matd3-actor-bn " not in shell
     source = (ROOT / ACTOR).read_text()

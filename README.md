@@ -67,7 +67,7 @@ PYTHONPATH=.:src:research/zhang_xue/src python -m pytest -q \
 PYTHON=/path/to/cuda/python bash scripts/experiments/v255_matd3_actor_hidden_bn/reproduce.sh outputs/v255_smoke
 ```
 
-The script uses two seeds, 512 parallel environments, 160 vector steps, 256 batch size, and four held-out episodes per seed. It is a **quick training/integration test**, not a convergence run. For full arguments and reproduction conditions see the V255 report.
+The **current V255 MATD3 launcher** uses two seeds, **1,024 parallel environments**, 160 vector steps, **batch size 2,048**, and four held-out episodes per seed. It remains a **quick training/integration test**, not a convergence run. A **4-step GPU preflight** at 1,024 envs / batch 2,048 passed integration and safety gates (3 learner updates); the older full smoke/evaluation measurements below were obtained with **512 envs / batch 256**, and have **not** been reproduced at 1,024 / 2,048. The original V254 `random20` benchmark is a separate non-training experiment and is unchanged.
 
 ## Verified results and scientific limitations
 

@@ -17,6 +17,10 @@ tanh()  # áp ngoài actor, ở hàm act_batch/update của MATD3 canonical
 
 Không có BatchNorm ở linear cuối, **không có ×1/16** như V248. Critics Q1/Q2 giữ nguyên Linear/ReLU/Linear/ReLU/Linear scalar. Actor BN chỉ dùng batch statistics khi trễ TD3 actor-update (d=2, batch≥2). Khi rollout/eval và target bootstrap, dùng running statistics bằng `eval()`; chỉ sau mỗi delayed actor update sao chép BN buffers sang target actor, còn trọng số/affine dùng Polyak tau=0.005 như canonical. Đầu ra tanh trong [-1,1]. Bởi dùng BatchNorm, đây là **MATD3 + Actor hidden-BN** (ablation), không gọi mạng vanilla nguyên gốc. Định dạng checkpoint riêng: `v255_matd3_actor_hidden_bn_v1`; `MATD3ActorHiddenBN.load(path, device=...)` nạp model-only.
 
+## Cấu hình chạy hiện tại trên `main` (V261: 1.024 env / batch 2.048)
+
+Script `scripts/experiments/v255_matd3_actor_hidden_bn/reproduce.sh` hiện dùng `--envs 1024 --batch-size 2048`, giữ `--steps 160`, scenario V254 (40 targets, 20 buildings), `--learning-starts 1024` và các tham số khác. Runner thực tế chỉ update sau khi replay đủ batch, nên batch 2.048 bắt đầu cập nhật **sớm nhất sau 2 vector steps**. Đã chạy kiểm tra GPU **4 vector steps** (RTX 3060, seed 44, 1.024 env / batch 2.048): 4.096 transitions, 3 updates, `integration_pass=true`, `safety_gate_pass=true`, không có lỗi runtime; kết quả `/workspace/v261_smoke_e1024_batch2048_4steps.json`, SHA256 `a2b629aee66e233f144748ff082e1400595df1af5ea50a23e4f62bc0fed882bd`. Đây chỉ là preflight 4 bước; **chưa chạy đủ 160 bước hoặc đánh giá held-out**. Kết quả V255 gốc bên dưới (512 env / batch 256) là lịch sử và không được hiểu là kết quả của 1.024 / 2.048. Benchmark V254 `random20` vẫn dùng cấu hình độc lập, không có batch learner.
+
 ## Chạy thử V254 rooftop trên Vast
 
 ```bash
@@ -29,7 +33,7 @@ python -u scripts/gpu/run_v81_real_rollout.py \
   --learner-config configs/learners/v85_canonical_matd3_masac_baseline.yaml \
   --baseline-mode canonical_continuous --replay-action-mode raw --allow-experimental-physics \
   --world-device cuda:0 --learner-device cuda:0 \
-  --seed 44 --envs 512 --steps 160 --batch-size 256 \
+  --seed 44 --envs 1024 --steps 160 --batch-size 2048 \
   --learning-starts 1024 --updates-per-step 1 --replay-capacity 16384 \
   --log-interval 32 --eval-episodes 4 --eval-seed 10044 \
   --save-checkpoint /workspace/v255_matd3_two_hidden_bn_rooftop_s44.pt \

@@ -15,7 +15,7 @@ for seed in 44 45; do
     --learner-config configs/learners/v85_canonical_matd3_masac_baseline.yaml \
     --baseline-mode canonical_continuous --replay-action-mode raw \
     --allow-experimental-physics --world-device cuda:0 --learner-device cuda:0 \
-    --seed "$seed" --envs 512 --steps 160 --batch-size 256 \
+    --seed "$seed" --envs 1024 --steps 160 --batch-size 2048 \
     --learning-starts 1024 --updates-per-step 1 --replay-capacity 16384 \
     --log-interval 32 --eval-episodes 4 --eval-seed "$((10000+seed))" \
     --save-checkpoint "$prefix.pt" --output "$prefix.json" > "$prefix.log" 2>&1
