@@ -1,3 +1,2 @@
-# Optional: plotting papers, convergence figures. Not needed for GPU training.
-# This package was not installed during the 644-test RTX 3060 validation.
-matplotlib==3.10.7
+# Optional plotting only; pin shared by tracking.
+matplotlib==3.10.9

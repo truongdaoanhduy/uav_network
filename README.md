@@ -40,7 +40,16 @@ The centralized twin critics, TD3 target-policy smoothing, delayed policy update
 
 ## Setup and verify
 
-Use the Python/CUDA environment specified in [`requirements-vast.txt`](requirements-vast.txt) on an NVIDIA GPU; use [`requirements-sandbox.txt`](requirements-sandbox.txt) for CPU-only regression checks. From the repository root:
+Install **one** runtime profile from the repository root, in separate virtual environments:
+
+| Profile | Install command |
+|:--|:--|
+| [Vast GPU](requirements-vast.txt) (PyTorch +cu118) | `python -m pip install -r requirements-vast.txt` |
+| [Sandbox CPU](requirements-sandbox.txt) (PyTorch +cpu) | `python -m pip install -r requirements-sandbox.txt` |
+
+Optional: [tracking](requirements-tracking.txt) or [plotting only](requirements-plots.txt). `requirements.txt` stays as a compact **legacy Kaggle all-in-one entrypoint**, not the default GPU runtime. [Setup details](SETUP_REQUIREMENTS_V245_VI.md).
+
+Verify source and tests:
 
 ```bash
 python scripts/maintenance/verify_source_manifests.py --check

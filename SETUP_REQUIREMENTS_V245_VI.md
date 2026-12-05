@@ -1,43 +1,47 @@
-# Chọn môi trường cho V245 (Linux x86_64)
+# Requirements V257 — profile gọn cho V254/V255 (Linux x86_64)
 
-| Bạn muốn làm gì? | Profile | Môi trường |
+Chọn duy nhất một profile nền; không trộn Torch CPU và CUDA vào cùng một venv.
+Các pin Torch 2.7.1, Warp 1.18.0+cu12, NumPy 2.2.6 và PyYAML 6.0.4 được giữ nguyên để bảo toàn môi trường V255 đã chạy trên Vast.
+
+| Mục đích | File cài | Nội dung |
 |---|---|---|
-| Vast: chạy CUDA, CUDA Graph hoặc train trên GPU | `requirements-vast.txt` | Python 3.10, PyTorch 2.7.1+cu118, Warp 1.18.0 +cu12 |
-| Sandbox/laptop: kiểm tra mã, smoke và Warp CPU | `requirements-sandbox.txt` | Python 3.10 tới 3.12, PyTorch 2.7.1+cpu, Warp 1.18.0 +cu12 |
-| Thêm W&B, Hugging Face, matplotlib và notebook tools | `requirements-tracking.txt` | Tùy chọn sau khi đã cài một profile; đã có sẵn trên Vast |
+| **Vast GPU / MATD3 Actor-BN** | requirements-vast.txt | Torch +cu118, Warp +cu12, thư viện kịch bản và hai source package |
+| **Sandbox/CI CPU** | requirements-sandbox.txt | Giống GPU, nhưng Torch +cpu |
+| W&B/Hugging Face, notebook và biểu đồ | requirements-tracking.txt | **Tùy chọn**, cài sau profile chính |
+| Chỉ vẽ biểu đồ | requirements-plots.txt | **Tùy chọn**, matplotlib |
+| Notebook/Kaggle cũ cần một lệnh cài toàn bộ | requirements.txt | File tương thích: Vast + tracking |
 
-Cài từ thư mục gốc có `pyproject.toml`. **Mỗi profile một venv, không trộn hai bản Torch.** `requirements.txt` giữ nguyên cho launcher/Kaggle cũ và vẫn đồng nghĩa cấu hình Vast.
+requirements.txt được rút còn hai lệnh -r tham chiếu, **không phải profile tối thiểu**. Các script lịch sử V206/V208/V226 vẫn cần toàn bộ observability stack từ entrypoint này. Đừng thay phiên bản pin hay dùng lẫn PyTorch +cu118 và +cpu.
 
-## Sandbox / máy yếu
+## Vast GPU — Python 3.10, RTX CUDA
 
-```bash
-python3 -m venv .venv-sandbox
-source .venv-sandbox/bin/activate
-python -m pip install --no-cache-dir -r requirements-sandbox.txt
-python -m pip check
-```
+Từ thư mục gốc repository:
 
-Nếu còn ít dung lượng, đặt venv trên phân vùng còn trống (truyền đường dẫn tuyệt đối vào `python3 -m venv` rồi source đúng `bin/activate`). `--no-cache-dir` tránh giữ bản sao wheel ở cache, nhưng vẫn cần chỗ cho file tạm và môi trường đã cài. Sandbox nhận Torch `+cpu`, không kéo các gói `nvidia-*-cu*` từ Torch. Wheel Warp chung vẫn chứa thành phần CUDA nhưng không yêu cầu thấy GPU khi chạy CPU. Tắt W&B/HF bằng cách chưa cài phần tùy chọn, và dùng các test không yêu cầu tracker.
+    python3.10 -m venv .venv
+    source .venv/bin/activate
+    python -m pip install -r requirements-vast.txt
+    python -m pip check
+    python -c "import torch, warp; assert torch.cuda.is_available() and warp.is_cuda_available()"
 
-Chạy smoke nhẹ trước, không dùng cấu hình train lớn:
+Để chạy thêm tracking:
 
-```bash
-OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-  python -m pytest -q tests/test_v245_failed_lane.py -k cpu
-```
+    python -m pip install -r requirements-tracking.txt
 
-Test này chạy với 1–2 world. Nếu host thiếu AVX và Warp CPU báo `Illegal instruction`, đừng dùng đường Warp CPU trên host đó. Môi trường CPU không tự chuyển `cuda:0` thành `cpu`; hãy chọn CPU rõ ràng trong runner nào có hỗ trợ. Nếu tự thử train trên CPU, bắt đầu từ 1–2 env và replay nhỏ; không bê cấu hình E1024/replay 1M qua máy yếu. Giới hạn luồng không phải giới hạn cứng RAM. Nếu từng dùng GPU, dung lượng replay và batch phải chọn theo VRAM; venv không tự chỉnh các thông số này.
+Sau đó có thể chạy bài kiểm tra V255:
 
-## Vast GPU
+    PYTHONPATH=.:src:research/zhang_xue/src python -m pytest -q tests/test_v255_matd3_actor_hidden_bn.py
 
-```bash
-uv venv --python 3.10 --seed .venv-vast
-source .venv-vast/bin/activate
-python -m pip install --no-cache-dir -r requirements-vast.txt
-python -m pip check
-python -m pytest -q tests/test_v245_failed_lane.py -k cuda
-```
+## Sandbox/CI CPU — Python 3.10–3.12
 
-Chọn `cuda:0` trên máy Vast mới. Pentium G5420 của host không có AVX: nếu chạy test hỗn hợp CPU/CUDA sẽ gặp lỗi ở Warp CPU dù GPU vẫn chạy. Có thể dùng venv Vast đã cài, không cần tạo thêm nếu máy hiện tại đã sẵn sàng. Không chuyển venv/cache sang máy khác; cài lại từ profile.
+Tạo **venv khác**, không dùng lại venv GPU:
 
-Thêm tracker/plot trên Sandbox khi cần: `python -m pip install --no-cache-dir -r requirements-tracking.txt`. Cài thư viện không thực hiện login hoặc upload.
+    python3 -m venv .venv
+    source .venv/bin/activate
+    python -m pip install -r requirements-sandbox.txt
+    python -m pip check
+    PYTHONPATH=.:src:research/zhang_xue/src python -m pytest -q tests/test_v254_40_targets.py tests/test_v255_matd3_actor_hidden_bn.py
+
+Các lệnh phải được chạy từ root Git vì -e . và -e ./research/zhang_xue.
+Warp Linux x86_64 +cu12 có thể chạy trên CPU với device=cpu, nhưng không tự chuyển các lời gọi cuda:0 sang cpu. Các máy GPU/driver khác cần preflight và test riêng.
+
+Dọn danh sách dependency không thay đổi MATD3, DS, PHY/MAC, safety shield, kịch bản 40 targets hay giới hạn replay. Kết quả train ngắn V255 không phải bằng chứng hội tụ.

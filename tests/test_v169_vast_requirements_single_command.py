@@ -5,12 +5,23 @@ ROOT = Path(__file__).resolve().parents[1]
 REQUIREMENTS = ROOT / "requirements.txt"
 
 
-def dependency_lines() -> set[str]:
-    return {
-        line.strip()
-        for line in REQUIREMENTS.read_text().splitlines()
-        if line.strip() and not line.lstrip().startswith("#")
-    }
+def dependency_lines(path: Path = REQUIREMENTS, seen: set[Path] | None = None) -> set[str]:
+    """Resolve nested pin files while keeping the V169 all-in-one contract."""
+    seen = set() if seen is None else seen
+    path = path.resolve()
+    if path in seen:
+        raise AssertionError(f"Recursive requirements include: {path}")
+    seen.add(path)
+    result = set()
+    for raw in path.read_text().splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("-r "):
+            result.update(dependency_lines(path.parent / line[3:].strip(), seen.copy()))
+        else:
+            result.add(line)
+    return result
 
 
 def test_pip_requirements_installs_both_local_python_packages():

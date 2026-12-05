@@ -1,3 +1,12 @@
-# Linux x86_64 / Python 3.10. Use this profile for Vast (NVIDIA CUDA).
-# Keep the original file self-contained for existing launchers and notebooks.
--r requirements.txt
+# V254/V255: NVIDIA Vast, Linux x86_64, Python 3.10, FP32 learner.
+--extra-index-url https://download.pytorch.org/whl/cu118
+numpy==2.2.6
+torch==2.7.1+cu118
+PyYAML==6.0.4
+warp-lang @ https://github.com/NVIDIA/warp/releases/download/v1.18.0/warp_lang-1.18.0%2Bcu12-py3-none-manylinux_2_28_x86_64.whl
+SimPy==4.1.2
+pytest==9.2.0
+setuptools==79.0.1
+tomli==2.5.0 ; python_version < "3.11"
+-e .
+-e ./research/zhang_xue
