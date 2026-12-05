@@ -17,7 +17,7 @@ def test_v258_generated_artifacts_are_not_allowed_in_new_commits():
         assert path_issues(path), path
     for path in ('docs/README.md', 'docs/archive/V119_RELEASE_README_VI.md',
                  'scripts/maintenance/another_audit.py', 'tests/test_example.py',
-                 'research/zhang_xue/configs/example.yaml','requirements-vast.txt',
+                 'research/zhang_xue/configs/example.yaml','requirements/cpu.txt',
                  'LICENSE', 'CITATION.cff'):
         assert not path_issues(path), path
 
@@ -54,7 +54,7 @@ def test_v258_root_has_one_active_readme_and_legacy_docs_archived():
 
 def test_v258_setup_respects_gpu_cpu_pins_and_old_readonly_flags(tmp_path):
     script=(ROOT/'setup.sh').read_text()
-    assert 'requirements-sandbox.txt' in script and 'requirements-vast.txt' in script
+    assert 'requirements/cpu.txt' in script and 'requirements.txt' in script
     assert 'pip install -e' not in script
     assert 'pip install -r "$root/$requirements_profile"' in script
     assert 'install_warp_compat.py' not in script
@@ -64,10 +64,10 @@ def test_v258_setup_respects_gpu_cpu_pins_and_old_readonly_flags(tmp_path):
     assert 'from zhang_xue.environment.core import ZhangXue7NodePacketEnv' not in script
     p=subprocess.run(['bash','setup.sh','--gpu','--dry-run'],cwd=ROOT,
                      text=True,capture_output=True,timeout=10,check=True)
-    assert 'requirements-vast.txt' in p.stdout
+    assert 'requirements.txt' in p.stdout
     p=subprocess.run(['bash','setup.sh','--install','--dry-run'],cwd=ROOT,
                      text=True,capture_output=True,timeout=10,check=True)
-    assert 'requirements-sandbox.txt' in p.stdout
+    assert 'requirements/cpu.txt' in p.stdout
     p=subprocess.run(['bash','setup.sh','--cpu-gate-v67','--dry-run'],cwd=ROOT,
                      text=True,capture_output=True,timeout=10,check=True)
     assert 'cpu_gate_v67=true' in p.stdout

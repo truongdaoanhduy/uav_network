@@ -18,9 +18,8 @@ def cell(i):
 
 def test_editable_paths_exist_only_when_root_is_cwd():
     req=(ROOT/'requirements.txt').read_text()
-    assert '-r requirements-vast.txt' in req
-    vast=(ROOT/'requirements-vast.txt').read_text()
-    assert '-e .' in vast and '-e ./research/zhang_xue' in vast
+    assert '-e .' in req and '-e ./research/zhang_xue' in req
+    assert (ROOT/'requirements/extras.txt').is_file()
     assert (ROOT/'pyproject.toml').exists()
     assert (ROOT/'research/zhang_xue/pyproject.toml').exists()
 

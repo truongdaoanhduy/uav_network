@@ -44,10 +44,10 @@ Install **one** runtime profile from the repository root, in separate virtual en
 
 | Profile | Install command |
 |:--|:--|
-| [Vast GPU](requirements-vast.txt) (PyTorch +cu118) | `python -m pip install -r requirements-vast.txt` |
-| [Sandbox CPU](requirements-sandbox.txt) (PyTorch +cpu) | `python -m pip install -r requirements-sandbox.txt` |
+| [Vast GPU](requirements.txt) (PyTorch +cu118) | `python -m pip install -r requirements.txt` |
+| [Sandbox CPU](requirements/cpu.txt) (PyTorch +cpu) | `python -m pip install -r requirements/cpu.txt` |
 
-Optional: [tracking](requirements-tracking.txt) or [plotting only](requirements-plots.txt). `requirements.txt` stays as a compact **legacy Kaggle all-in-one entrypoint**, not the default GPU runtime. [Installation](docs/INSTALL.md).
+Only **one requirements file at the repository root**. Optional [W&B/Hugging Face/plotting](requirements/extras.txt) uses `python -m pip install -r requirements/extras.txt` after either runtime install. Older Kaggle notebooks built for the former all-in-one requirements may need this extra install before running. Historical logs are unchanged. [Installation](docs/INSTALL.md).
 
 Verify source and tests:
 

@@ -32,8 +32,8 @@ done
 if ! "$install" && ! "$check_only" && ! "$prepare_data" && ! "$test_all" && ! "$cpu_gate" && ! "$cpu_gate_datamule" && ! "$cpu_gate_v67" && ! "$gpu_gate" && ! "$gpu_packet_gate" && ! "$qa"; then
   install=true; check_only=true; prepare_data=true
 fi
-requirements_profile=requirements-sandbox.txt
-if "$gpu"; then requirements_profile=requirements-vast.txt; fi
+requirements_profile=requirements/cpu.txt
+if "$gpu"; then requirements_profile=requirements.txt; fi
 if "$dry_run"; then
   echo "PLAN: pinned requirements profile: $requirements_profile (no installs in dry-run)."
   echo 'PLAN: algorithm core + seven-radio package install (only when requested), local synthetic data, optional tests and CPU gates.'
