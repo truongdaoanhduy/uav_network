@@ -1,5 +1,0 @@
-NVIDIA GeForce RTX 3060, 12288 MiB, 550.120
-No broken requirements found.
-overlay          32G   12G   21G  37% /
-               total        used        free      shared  buff/cache   available
-Mem:            31Gi        17Gi       2.2Gi        81Mi        11Gi        13Gi

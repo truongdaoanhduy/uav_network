@@ -1,101 +1,85 @@
-# UAV Network — Multi-UAV Search & Evidence Delivery
+# UAV Network — V254 / V255
 
-**Active research setup (05 Dec 2026): V254 SAR scenario + V255 MATD3 Actor with two hidden BatchNorm layers.**
+**Clean, runnable research snapshot.** This branch contains the active UAV
+simulation, the MATD3/MASAC learner code, the V255 hidden-BatchNorm Actor
+variant, the configuration files needed to test it, and focused regressions.
 
-The repository models cooperative target search by six UAVs, Dempster–Shafer belief updates, and delivery of discovered evidence to a ground control station over a simulated wireless network. [Full documentation index](docs/INDEX.md) · [V255 GPU evidence and limitations](docs/v255_matd3_actor_hidden_bn/GPU_TEST_REPORT_VI.md).
+This is the **cleanup branch only**: no changes are made to `main` or
+`experiment/*`. All previous code, reports, plots and logs remain available
+at the [preserved V258 commit](https://github.com/truongdaoanhduy/uav_network/tree/e8270a7e5fff0656b19155c1033a182f4c65220f).
 
-## Current mission: V254 (selected preset)
+## Scenario
 
-| Component | Active setting |
-|:--|:--|
-| Scenario | 1,000 × 1,000 m, 6 UAVs, **40 static targets** |
-| Environment | **20 randomized rectangular buildings**, **7 blackout zones**, no separate no-fly zone |
-| Geometry | 100 m fixed UAV altitude, 110 m building height; GCS at origin, launch radius 150 m |
-| Sensing | 20 × 20 DS map, Pd = 0.90, Pf = 0.10, target confirmation ≥ 0.90 |
-| Motion | 2 continuous XY actions/UAV, constrained to [-1, 1] before the safety shield |
-| Networking | HELLO-DV routing and DCF-inspired MAC; fixed 0.1 W TX power and event-driven local communication selection |
-| Time / precision | 1,200 simulation steps/episode; FP32 learner (`amp_mode: off`) |
+| Field | Active setting |
+| --- | --- |
+| World | 1,000 × 1,000 m, 6 UAVs and a fixed GCS |
+| Mission | **40 static targets**, 20 buildings and 7 blackout zones |
+| Sensing | DS grid 20 × 20; Pd=0.90, Pf=0.10 |
+| Flight | UAV altitude 100 m; buildings 110 m; 1,200 steps/episode |
+| Network | DCF-inspired MAC, routing, fixed 0.1 W TX power |
+| Control | Two continuous XY actions per UAV; safety shield |
+| Learner | FP32; decentralized Actors, centralized twin Critics |
 
-The **active GPU test preset** is [`scenario_v254_energy220k_h1200_h100_b20_t40_rooftop.yaml`](research/zhang_xue/configs/scenario_v254_energy220k_h1200_h100_b20_t40_rooftop.yaml). The [`legacy12` configuration](research/zhang_xue/configs/scenario_v254_energy220k_h1200_h100_b20_t40_legacy12.yaml) is a **separate RF ablation**, not another default.
+[Active rooftop YAML](research/zhang_xue/configs/scenario_v254_energy220k_h1200_h100_b20_t40_rooftop.yaml) ·
+[legacy12 RF comparison YAML](research/zhang_xue/configs/scenario_v254_energy220k_h1200_h100_b20_t40_legacy12.yaml)
 
-Blackouts and obstacles represent different effects and may overlap; do not treat them as interchangeable objects. The obstacle-dependent RF parameters are **experimental scenario choices**, not claims of site-calibrated propagation. See the [V254 geometry and RF audit](docs/v254_40_targets/ACTUAL_GPU_AUDIT_VI.md). This setup differs from the older V157 and V179 missions; **do not pool their results as a single MDP**.
+## Learner architecture
 
-## Current learner: V255 MATD3 + Actor hidden-BN
-
-The **selected MATD3 variant** has six independent actors with the following network per UAV:
+**V255 MATD3 + hidden BatchNorm**, six independent Actors, uses:
 
 ```text
-Observation(553)
- → Linear(553,256) → BatchNorm1d(256) → ReLU
- → Linear(256,256) → BatchNorm1d(256) → ReLU
- → Linear(256,2) → Tanh → XY motion action
+Observation 553D
+  → Linear(553,256) → BatchNorm1d(256) → ReLU
+  → Linear(256,256) → BatchNorm1d(256) → ReLU
+  → Linear(256,2) → Tanh → XY action
 ```
 
-The centralized twin critics, TD3 target-policy smoothing, delayed policy updates, and replay semantics remain unchanged. The canonical **vanilla MATD3 and MASAC are preserved** for reference; BatchNorm is enabled only with `--matd3-actor-hidden-bn`. It is an **architectural ablation, not the strict vanilla baseline**. The V248 one-hidden-BN/scale experiment remains separate.
+The vanilla MATD3 and MASAC algorithms remain available; hidden-BN is
+**opt-in**, not the strict vanilla MATD3 baseline. The environment and
+scientific source were not modified for this cleanup.
 
-- [V255 actor implementation](uav_network/algorithms/baselines/matd3_actor_hidden_bn.py)
-- [CUDA experiment runner](scripts/gpu/run_v81_real_rollout.py)
-- [Exact V255 reproduction commands, seeds 44 and 45](scripts/experiments/v255_matd3_actor_hidden_bn/reproduce.sh)
-- [BN behavior, checkpoint restrictions and test contracts](docs/v255_matd3_actor_hidden_bn/README_VI.md)
+[Actor code](uav_network/algorithms/baselines/matd3_actor_hidden_bn.py) ·
+[GPU runner](scripts/gpu/run_v81_real_rollout.py) ·
+[Reproduce two GPU smoke seeds](scripts/experiments/v255_matd3_actor_hidden_bn/reproduce.sh)
 
-## Setup and verify
+## Install and test
 
-Install **one** runtime profile from the repository root, in separate virtual environments:
-
-| Profile | Install command |
-|:--|:--|
-| [Vast GPU](requirements-vast.txt) (PyTorch +cu118) | `python -m pip install -r requirements-vast.txt` |
-| [Sandbox CPU](requirements-sandbox.txt) (PyTorch +cpu) | `python -m pip install -r requirements-sandbox.txt` |
-
-Optional: [tracking](requirements-tracking.txt) or [plotting only](requirements-plots.txt). `requirements.txt` stays as a compact **legacy Kaggle all-in-one entrypoint**, not the default GPU runtime. [Installation](docs/INSTALL.md).
-
-Verify source and tests:
+Use two **separate** environments. Follow [installation](docs/INSTALL.md).
 
 ```bash
-python scripts/maintenance/verify_source_manifests.py --check
-python scripts/maintenance/check_project_policy.py --scope full
-PYTHONPATH=.:src:research/zhang_xue/src python -m pytest -q \
-  tests/test_v253_20_buildings.py \
-  tests/test_v254_40_targets.py \
-  tests/test_v255_matd3_actor_hidden_bn.py \
-  tests/test_v256_main_active_contract.py
-```
+# Sandbox/CPU
+python -m pip install -r requirements-sandbox.txt
+PYTHONPATH=.:src:research/zhang_xue/src python -m pytest -q tests
 
-**Actual GPU smoke run** (requires CUDA; training may incur rental charges):
-
-```bash
+# Vast/NVIDIA GPU (from a different virtual environment)
+python -m pip install -r requirements-vast.txt
 PYTHON=/path/to/cuda/python bash scripts/experiments/v255_matd3_actor_hidden_bn/reproduce.sh outputs/v255_smoke
 ```
 
-The script uses two seeds, 512 parallel environments, 160 vector steps, 256 batch size, and four held-out episodes per seed. It is a **quick training/integration test**, not a convergence run. For full arguments and reproduction conditions see the V255 report.
+The V255 smoke script runs **512 parallel environments × 160 steps**
+per seed. It is *not* a long-run convergence experiment. Held-out tanh
+saturation was **60.34%** for seed 44 and **22.97%** for seed 45
+(|action| > 0.99 on live axes), and neither seed completed all 40 targets
+in its four held-out episodes. See the
+[V255 GPU test report](docs/v255_matd3_actor_hidden_bn/GPU_TEST_REPORT_VI.md).
+These measurements came from the experiment branch; they have not been
+re-run on this clean branch.
 
-## Verified results and scientific limitations
+## Directory map
 
-On Vast RTX 3060, both V255 smoke runs completed with 159 critic updates, 79 actor updates and no recorded safety failure. The last active regression recorded **242 GPU tests passed** and the corresponding Sandbox CPU suite **183 passed, 59 skipped**. These counts refer to **specific selected test suites**, not the entire repository.
+| Folder | Current role |
+| --- | --- |
+| `research/zhang_xue/src/` | World dynamics, sensing, PHY/MAC and GPU environment |
+| `research/zhang_xue/configs/` | Scenario YAMLs required by active tests |
+| `uav_network/algorithms/` | MATD3/MASAC, Actor-BN, replay and Critics |
+| `configs/learners/` | Algorithm parameters |
+| `scripts/gpu/` | Training runner and its import dependencies |
+| `scripts/experiments/` | Reproducible V254/V255 smoke and RF comparisons |
+| `tests/` | Selected V240–V255 science/algorithm regression suite |
+| `docs/` | Current installation, scenario and model documentation |
 
-**Tanh saturation is still present** in held-out inference (about **60.34%** of live action axes for seed 44, **22.97%** for seed 45, threshold `|a| > 0.99`). Neither seed achieved full 40-target mission success in its four held-out episodes. **Convergence, long-run comparison with vanilla, full-state BN resume, and production deployment are not established.** Model-only checkpoints and GPU logs are kept outside Git. [Raw numerical evidence](docs/v255_matd3_actor_hidden_bn/GPU_TEST_REPORT_VI.md).
+[Documentation index](docs/INDEX.md) ·
+[How to access excluded historical files](docs/ARCHIVE.md)
 
-## Repository hygiene
-
-The active scenario and Actor are listed above; versioned GPU logs, plots,
-earlier runners and old evidence are **historical**, not alternative
-current entrypoints. [V258 whole-tree audit](docs/v258_repository_hygiene/MAIN_HYGIENE_AUDIT_VI.md)
-records 392 historical artifacts still tracked by Git; all new generated outputs
-must go under gitignored outputs/, not docs/ or scripts/.
-
-## Repository organization
-
-| Path | Responsibility |
-|:--|:--|
-| [`research/zhang_xue/`](research/zhang_xue/) | Active DS, scene geometry, RF/MAC, shield and Warp runtime |
-| [`research/zhang_xue/configs/`](research/zhang_xue/configs/) | Active V254 and historical scenario presets |
-| [`uav_network/algorithms/`](uav_network/algorithms/) | MATD3/MASAC learners, exact V255 Actor-BN variant, critics, replay |
-| [`scripts/gpu/`](scripts/gpu/) | Actual GPU training and evaluation runner |
-| [`scripts/experiments/v255_matd3_actor_hidden_bn/`](scripts/experiments/v255_matd3_actor_hidden_bn/) | Reproducible selected smoke setup |
-| [`tests/`](tests/) · [`.github/workflows/`](.github/workflows/) | Automated tests and CI governance |
-| [`docs/`](docs/) · [`audits/`](audits/) · [`reports/`](reports/) | Historical evidence and scoped findings; **not** active settings by default |
-| `outputs/` | Local training/checkpoints/artifacts; deliberately Git-ignored |
-
-[Main promotion and cleanup scope](docs/v256_main_release/RELEASE_CHECKLIST_VI.md).
-
-Previous V179 workflows and earlier experiments remain accessible in [historical documentation](docs/INDEX.md) and Git history. They must not silently override the selected V254/V255 settings. **Protected `main` is maintained by the repository owner; development and release checks are performed on separate branches before fast-forward updates.**
+No checkpoints, plots, raw GPU logs or experiment datasets are committed
+to this cleaned tree. Generate artifacts under ignored `outputs/`.

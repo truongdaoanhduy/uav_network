@@ -1,18 +1,17 @@
-# Active repository engineering rules
+# Cleanup branch contract
 
-- Active scenario selection: V254 40 targets / 20 buildings / 7 blackouts, with V255 MATD3 hidden-BN as an opt-in learner architecture. Keep older presets for reproducibility only.
-- Old world and radio simulation configs must not be imported or reintroduced.
-- Maintain MATD3 and MASAC loss, actor, critic and optimizer semantics.
-- Keep every owned source file within 500 lines; organize by module/folder.
-- Scientific settings must be validated through YAML, dataclasses and CLI.
-- Apply RED -> GREEN -> regression before changing scientific logic.
-- Keep environment truth private from decentralized Actor execution.
-- Check packet custody, TTL, ACK deduplication, radio energy and physical safety.
-- Store model weights, maps, plots, W&B and secrets outside Git; reject **new** generated artifacts and keep existing historical evidence under an explicitly audited legacy-debt inventory.
-- Keep the repository root restricted to entrypoints and metadata; archive versioned release READMEs under docs/archive.
-- Use pinned requirements-vast.txt or requirements-sandbox.txt for setup, not unpinned pyproject extras.
-- Do not claim full GPU training or live tracking when not implemented.
-- Develop and verify in a dedicated branch first; the authorized repository owner may fast-forward protected main only after pass gates and remote-SHA verification.
-- Preserve prior experiment history in Git, not duplicated active files.
-
-Repository contract: docs/PROJECT_ENGINEERING_CONTRACT_20261125.md.
+- Scope: **cleanup/v259-minimal-readable-20261205 only**. Never update or
+  merge to `main` or the `experiment/*` branches without a separate request.
+- Active mission: V254 rooftop (6 UAVs, 40 targets, 20 buildings,
+  7 blackout zones); V255 MATD3 hidden-BN is opt-in.
+- Preserve scientific algorithms, physics, DS belief, RF/MAC, routing,
+  reward, trajectory and safety semantics. Do not modify source merely
+  to make a cleanup test pass.
+- Keep the active GPU runner and import dependencies, as well as
+  focused tests of the actual V254/V255 behavior.
+- Historical files remain on the immutable V258 commit and the original
+  research branches. Do not invent or copy unverified GPU results.
+- Pinned runtime dependencies only. Do not track checkpoints, images,
+  logs or raw experiment outputs; write to ignored `outputs/`.
+- Keep source under 500 lines/file and check source manifests, tests,
+  CLI and YAML before publishing this branch.

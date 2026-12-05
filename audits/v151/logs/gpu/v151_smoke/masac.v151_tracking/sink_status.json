@@ -1,8 +1,0 @@
-{
-  "hf": "local_zip_only",
-  "hf_dataset": "duy95/uav-search-diagnostics",
-  "note": "offline W&B requires later wandb sync; local ZIP HF shards do not imply remote upload",
-  "wandb": "disabled",
-  "wandb_entity": "truongdaoanhduy-uit",
-  "wandb_project": "uav_search_target"
-}
