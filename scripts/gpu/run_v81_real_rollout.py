@@ -2,10 +2,8 @@
 """Warp MATD3/MASAC runner with fail-closed MAC and completed-episode budget."""
 from __future__ import annotations
 from dataclasses import asdict
-import argparse
-import json, math, sys
+import argparse, json, math, sys, time, traceback
 from pathlib import Path
-import time, traceback
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "research/zhang_xue/src")]
 def require_no_warp_overflow(world, vector_step: int) -> None:
@@ -39,6 +37,8 @@ def main() -> int:
     parser.add_argument("--batch-size", type=int, default=128)
     parser.add_argument("--learning-starts", type=int, default=4096)
     parser.add_argument("--replay-capacity", type=int, default=65536)
+    parser.add_argument("--replay-backend", choices=("tensor","cuda_compact_fp32"), default="tensor")
+    parser.add_argument("--compact-final-capacity", type=int, default=65536)
     parser.add_argument("--replay-action-mode", choices=["raw", "raw_penalized", "executed", "dual"], default="raw")
     parser.add_argument("--baseline-mode", choices=["hybrid", "canonical_continuous"], default="hybrid")
     parser.add_argument("--matd3-actor-bn", action="store_true", help="Opt-in last hidden BatchNorm / sqrt(width); native canonical MATD3 only")
@@ -75,6 +75,8 @@ def main() -> int:
     args = parser.parse_args()
     if args.matd3_actor_bn and args.matd3_actor_hidden_bn: parser.error("Select only one MATD3 actor BatchNorm variant")
     if args.target_episodes < 0 or args.target_episodes > args.steps * args.envs: parser.error("invalid episode goal for vector-step cap")
+    from v265_replay_backend import validate_compact_backend, make_replay
+    validate_compact_backend(args, parser)
     if (args.matd3_actor_bn or args.matd3_actor_hidden_bn) and (args.algorithm != "matd3" or args.baseline_mode != "canonical_continuous"
                                or args.batch_size < 2 or args.resume or args.checkpoint_interval
                                or args.state_checkpoint):
@@ -116,6 +118,7 @@ def main() -> int:
         "learner_config": str(args.learner_config),
         "learning_starts": int(args.learning_starts), "log_interval": args.log_interval,
         "replay_capacity_requested": int(args.replay_capacity),
+        "replay_backend":args.replay_backend, "replay_storage_dtype":"fp32",
         "replay_action_mode": args.replay_action_mode,
         "baseline_mode": args.baseline_mode,
         "actor_architecture": ("two_hidden_batchnorm_relu" if args.matd3_actor_hidden_bn else "penultimate_batchnorm_scaled" if args.matd3_actor_bn else "baseline"),
@@ -224,10 +227,7 @@ def main() -> int:
             )
         else:
             learner = None
-        replay = TensorReplayBuffer(
-            hp.replay_capacity, (6, obs_dim), state_dim,
-            device=args.learner_device, continuous_dim=2, seed=args.seed,
-        )
+        replay = make_replay(args, hp, obs_dim, state_dim)
         result["replay_allocated_bytes"] = replay.allocated_bytes
         from zhang_xue.learners.actor_adapter import encode_actor_input_torch
         def encoded_obs():

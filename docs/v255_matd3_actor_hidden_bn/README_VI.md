@@ -21,7 +21,7 @@ Không có BatchNorm ở linear cuối, **không có ×1/16** như V248. Critics
 
 Script `scripts/experiments/v255_matd3_actor_hidden_bn/reproduce.sh` hiện dùng `--envs 1024 --batch-size 2048`, giữ `--steps 160`, scenario V254 (40 targets, 20 buildings), `--learning-starts 1024` và các tham số khác. Runner thực tế chỉ update sau khi replay đủ batch, nên batch 2.048 bắt đầu cập nhật **sớm nhất sau 2 vector steps**. Đã chạy kiểm tra GPU **4 vector steps** (RTX 3060, seed 44, 1.024 env / batch 2.048): 4.096 transitions, 3 updates, `integration_pass=true`, `safety_gate_pass=true`, không có lỗi runtime; kết quả `/workspace/v261_smoke_e1024_batch2048_4steps.json`, SHA256 `a2b629aee66e233f144748ff082e1400595df1af5ea50a23e4f62bc0fed882bd`. Đây chỉ là preflight 4 bước; **chưa chạy đủ 160 bước hoặc đánh giá held-out**. Kết quả V255 gốc bên dưới (512 env / batch 256) là lịch sử và không được hiểu là kết quả của 1.024 / 2.048. Benchmark V254 `random20` vẫn dùng cấu hình độc lập, không có batch learner.
 
-## V263: 20.000 completed episodes, mỗi episode tối đa 1.200 bước
+## V265: Kaggle T4 ×2, 500K compact FP32, U4, 20.000 episodes
 
 [train_20k.sh](../../scripts/experiments/v255_matd3_actor_hidden_bn/train_20k.sh)
 dùng **20.000 completed episodes** làm điều kiện dừng, **không phải
@@ -30,6 +30,10 @@ dùng **20.000 completed episodes** làm điều kiện dừng, **không phải
 steps để kiểm tra fail-closed. Đọc
 [EPISODE_BUDGET_V263.md](EPISODE_BUDGET_V263.md) để phân biệt episode
 thực tế, cận trên và giới hạn checkpoint.
+
+V265 cập nhật Replay=524288, storage=compact FP32, U=4,
+learning_starts=131072, world GPU0, learner+replay GPU1.
+Chi tiết: [KAGGLE_T4_500K_V265.md](KAGGLE_T4_500K_V265.md).
 
 Lượt V262 20.000 vector steps và smoke 160 steps là **lịch sử**.
 

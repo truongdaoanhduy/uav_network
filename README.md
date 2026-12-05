@@ -71,6 +71,11 @@ The **current V255 MATD3 launcher** uses two seeds, **1,024 parallel environment
 
 ## V255 active long-run: 20,000 completed episodes (V263)
 
+The V265 Kaggle profile restores exact FP32 compact replay with
+524288 capacity, four learner updates per step and 131072
+learning-start transitions, world on cuda:0 and learner/replay on cuda:1.
+See [V265 T4 profile](docs/v255_matd3_actor_hidden_bn/KAGGLE_T4_500K_V265.md).
+
 The [V255 episode-budget launcher](scripts/experiments/v255_matd3_actor_hidden_bn/train_20k.sh)
 keeps the **V254 40-target, 20-building scenario**, MATD3 hidden-BN,
 **1,024 parallel environments**, and **batch size 2,048**. Training

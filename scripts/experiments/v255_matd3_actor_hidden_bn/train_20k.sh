@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
-# V255 20,000 completed-episode run; each episode has a maximum of 1,200 steps.
+# Kaggle dual T4 V265: MATD3 Actor-BN 20,000 completed episodes, H=1,200.
+# V208 budget: compact exact FP32 replay 524288, B2048, U4, warmup 131072.
+
 # Experimental: model-only validation snapshots; full-state BN resume is NOT supported.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 
-out="${1:-$PWD/outputs/v255_actor_bn_20k_episodes}"
+out="${1:-$PWD/outputs/v265_kaggle_t4_20k_episodes}"
+world_device="${V255_WORLD_DEVICE:-cuda:0}"
+learner_device="${V255_LEARNER_DEVICE:-cuda:1}"
 seeds="${V255_SEEDS:-44}"
 mkdir -p "$out"
 export PYTHONPATH=".:src:research/zhang_xue/src"
@@ -17,7 +21,7 @@ for seed in $seeds; do
     44|45) ;;
     *) echo "Unsupported seed: $seed (use 44 or 45)" >&2; exit 2 ;;
   esac
-  prefix="$out/v255_20kepisodes_s${seed}_rooftop"
+  prefix="$out/v265_20kepisodes_s${seed}_rooftop"
   if [[ -e "$prefix.json" || -e "$prefix.progress.jsonl" || -e "$prefix.stdout.log" ]]; then
     echo "Refusing to overwrite an existing V255 run: $prefix" >&2
     exit 2
@@ -28,9 +32,9 @@ for seed in $seeds; do
     --scenario research/zhang_xue/configs/scenario_v254_energy220k_h1200_h100_b20_t40_rooftop.yaml
     --learner-config configs/learners/v85_canonical_matd3_masac_baseline.yaml
     --baseline-mode canonical_continuous --replay-action-mode raw
-    --allow-experimental-physics --world-device cuda:0 --learner-device cuda:0
+    --allow-experimental-physics --world-device "$world_device" --learner-device "$learner_device"
     --seed "$seed" --envs 1024 --steps 24000 --target-episodes 20000 --horizon 1200 --batch-size 2048
-    --learning-starts 1024 --updates-per-step 1 --replay-capacity 16384
+    --learning-starts 131072 --updates-per-step 4 --replay-capacity 524288 --replay-backend cuda_compact_fp32
     --log-interval 100 --eval-interval 2000
     --validation-episodes 4 --validation-seed "$((20000+seed))"
     --save-validation-snapshots
@@ -42,7 +46,7 @@ for seed in $seeds; do
     printf '\n'
     continue
   fi
-  echo "RUNNING seed=$seed target_episodes=20000 horizon=1200 max_vector_steps=24000 envs=1024 batch=2048" >&2
+  echo "RUNNING seed=$seed 20K episodes H1200 E1024 B2048 R524288 FP32 compact U4 warmup131072 $world_device -> $learner_device" >&2
   "${cmd[@]}" >"$prefix.stdout.log" 2>&1
   echo "COMPLETED seed=$seed result=$prefix.json" >&2
 done

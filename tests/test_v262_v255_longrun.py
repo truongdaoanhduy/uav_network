@@ -29,8 +29,8 @@ def test_long_run_keeps_exact_v254_scene_and_v255_actor(tmp_path):
         ("--learner-config", LEARNER), ("--baseline-mode", "canonical_continuous"),
         ("--replay-action-mode", "raw"), ("--envs", "1024"),
         ("--batch-size", "2048"), ("--steps", "24000"), ("--target-episodes", "20000"), ("--horizon", "1200"),
-        ("--learning-starts", "1024"), ("--updates-per-step", "1"),
-        ("--replay-capacity", "16384"), ("--log-interval", "100"),
+        ("--learning-starts", "131072"), ("--updates-per-step", "4"),
+        ("--replay-capacity", "524288"), ("--replay-backend", "cuda_compact_fp32"), ("--log-interval", "100"),
         ("--eval-interval", "2000"), ("--validation-episodes", "4"),
         ("--eval-episodes", "4"), ("--seed", "44"),
     ):
@@ -44,6 +44,8 @@ def test_long_run_keeps_exact_v254_scene_and_v255_actor(tmp_path):
         assert unsafe not in args
     assert args[args.index("--validation-seed")+1] == "20044"
     assert args[args.index("--eval-seed")+1] == "10044"
+    assert args[args.index("--world-device")+1]=="cuda:0"
+    assert args[args.index("--learner-device")+1]=="cuda:1"
     assert args[args.index("--output")+1].endswith(".json")
     assert "20000" not in SMOKE.read_text()
     assert "--steps 160" in SMOKE.read_text()

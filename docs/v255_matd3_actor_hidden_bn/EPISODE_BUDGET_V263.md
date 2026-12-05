@@ -1,6 +1,6 @@
 # V263 — V255 MATD3 Actor-BN: 20.000 episodes, tối đa 1.200 bước mỗi episode
 
-Đây là **thiết kế huấn luyện hiện hành**, thay thế điều kiện dừng theo
+Đây là thiết kế lịch sử V263 về điều kiện dừng; xem [V265 Kaggle T4 500K](KAGGLE_T4_500K_V265.md). V263 thay thế điều kiện dừng theo
 20.000 **vector steps** của V262. Giữ nguyên MATD3 Actor hidden-BN
 và YAML V254: 6 UAV, 40 targets, 20 obstacles, 7 blackout,
 1.000 x 1.000 m, độ cao UAV 100 m, công trình 110 m, Pd 0,9 / Pf 0,1.
@@ -11,8 +11,8 @@ và YAML V254: 6 UAV, 40 targets, 20 obstacles, 7 blackout,
 | Mỗi episode | Tối đa **1.200 steps**, có thể kết thúc sớm |
 | Environments / Batch | **1.024 / 2.048** |
 | Giới hạn bảo vệ vector steps | **24.000** (không phải mục tiêu huấn luyện) |
-| Replay capacity | 16.384 transitions, FP32 |
-| Learning starts / updates per step | 1.024 transitions / 1 |
+| Replay capacity | 16.384 transitions, FP32 (V263 lịch sử; V265=524288 compact FP32) |
+| Learning starts / updates per step | 1.024 / 1 (V263 lịch sử; V265=131072 / 4) |
 | Validation | Mỗi 2.000 vector steps, và tại lần kết thúc |
 | Seed train | 44, tùy chọn seed 45 chạy tuần tự |
 | Checkpoint | Model-only snapshots và best/final; chưa full-state resume |
@@ -53,7 +53,7 @@ Nếu hết trần vector steps khi chưa đủ episodes, runner trả FAIL.
 - reproduce.sh vẫn là smoke test 160 vector steps, giữ nguyên.
 - Actor-BN chưa hỗ trợ full-state resume; snapshot chỉ lưu trọng số/
   optimizer, không lưu replay, Warp, RNG và episode tracker cùng nhau.
-- Replay 16.384 và updates_per_step=1 giữ như V262, không phải U4/1M.
+- V263 replay 16384, U1; V265 Kaggle T4 đã chuyển sang replay 524288 compact FP32 và U4.
 - Mã runner thay đổi SHA; full-state resume lịch sử cần kiểm chứng riêng.
 - Tanh saturation / policy collapse chưa sửa bằng việc đổi stop condition.
 - Training 20.000 episodes cần GPU thêm; đừng destroy Vast trước khi
