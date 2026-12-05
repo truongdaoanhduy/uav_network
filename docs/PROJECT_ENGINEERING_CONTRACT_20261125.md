@@ -1,5 +1,14 @@
 # Engineering contract — standalone seven-radio UAV study
 
+> **Scope note (05 Dec 2026):** This is the original seven-radio design
+> contract. Its statement about removed pre-v5.9 experiments describes the
+> original standalone branch, **not** the present V258 repository tree.
+> The current main retains historical reports and scripts for traceability;
+> see the V258 repository hygiene audit and README for the active V254/V255
+> scenario and learner. New generated data are blocked in CI; existing
+> Git-tracked research evidence remains identified as historical debt
+> until an externally verified archive migration is approved.
+
 This is a new environment with 6 learning UAVs and one independent GCS. The previous environment, root configs, runner collection and other learning schedules are NOT part of the current experimental specification.
 
 ## Architecture and reproducibility

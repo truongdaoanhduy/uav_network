@@ -47,7 +47,7 @@ Install **one** runtime profile from the repository root, in separate virtual en
 | [Vast GPU](requirements-vast.txt) (PyTorch +cu118) | `python -m pip install -r requirements-vast.txt` |
 | [Sandbox CPU](requirements-sandbox.txt) (PyTorch +cpu) | `python -m pip install -r requirements-sandbox.txt` |
 
-Optional: [tracking](requirements-tracking.txt) or [plotting only](requirements-plots.txt). `requirements.txt` stays as a compact **legacy Kaggle all-in-one entrypoint**, not the default GPU runtime. [Setup details](SETUP_REQUIREMENTS_V245_VI.md).
+Optional: [tracking](requirements-tracking.txt) or [plotting only](requirements-plots.txt). `requirements.txt` stays as a compact **legacy Kaggle all-in-one entrypoint**, not the default GPU runtime. [Installation](docs/INSTALL.md).
 
 Verify source and tests:
 
@@ -74,6 +74,14 @@ The script uses two seeds, 512 parallel environments, 160 vector steps, 256 batc
 On Vast RTX 3060, both V255 smoke runs completed with 159 critic updates, 79 actor updates and no recorded safety failure. The last active regression recorded **242 GPU tests passed** and the corresponding Sandbox CPU suite **183 passed, 59 skipped**. These counts refer to **specific selected test suites**, not the entire repository.
 
 **Tanh saturation is still present** in held-out inference (about **60.34%** of live action axes for seed 44, **22.97%** for seed 45, threshold `|a| > 0.99`). Neither seed achieved full 40-target mission success in its four held-out episodes. **Convergence, long-run comparison with vanilla, full-state BN resume, and production deployment are not established.** Model-only checkpoints and GPU logs are kept outside Git. [Raw numerical evidence](docs/v255_matd3_actor_hidden_bn/GPU_TEST_REPORT_VI.md).
+
+## Repository hygiene
+
+The active scenario and Actor are listed above; versioned GPU logs, plots,
+earlier runners and old evidence are **historical**, not alternative
+current entrypoints. [V258 whole-tree audit](docs/v258_repository_hygiene/MAIN_HYGIENE_AUDIT_VI.md)
+records 392 historical artifacts still tracked by Git; all new generated outputs
+must go under gitignored outputs/, not docs/ or scripts/.
 
 ## Repository organization
 

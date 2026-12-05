@@ -32,7 +32,10 @@ done
 if ! "$install" && ! "$check_only" && ! "$prepare_data" && ! "$test_all" && ! "$cpu_gate" && ! "$cpu_gate_datamule" && ! "$cpu_gate_v67" && ! "$gpu_gate" && ! "$gpu_packet_gate" && ! "$qa"; then
   install=true; check_only=true; prepare_data=true
 fi
+requirements_profile=requirements-sandbox.txt
+if "$gpu"; then requirements_profile=requirements-vast.txt; fi
 if "$dry_run"; then
+  echo "PLAN: pinned requirements profile: $requirements_profile (no installs in dry-run)."
   echo 'PLAN: algorithm core + seven-radio package install (only when requested), local synthetic data, optional tests and CPU gates.'
   echo 'PLAN: no external dataset required; optional HTTPS sources require SHA-256; outputs ignored by Git.'
   echo "PLAN: install=$install gpu=$gpu check=$check_only data=$prepare_data tests=$test_all cpu_gate=$cpu_gate cpu_gate_datamule=$cpu_gate_datamule cpu_gate_v67=$cpu_gate_v67 gpu_gate=$gpu_gate gpu_packet_gate=$gpu_packet_gate qa=$qa seed=$seed episodes=$episodes"
@@ -40,23 +43,29 @@ if "$dry_run"; then
 fi
 python_bin="${PYTHON:-python3}"
 if "$install"; then
+  # Check before creating/overwriting a venv. Vast CUDA pins were verified on Python 3.10.
+  if ! "$python_bin" -c 'import sys; v=sys.version_info[:2]; gpu=sys.argv[1]=="gpu"; ok=(v==(3,10)) if gpu else ((3,10)<=v<=(3,12)); sys.exit(0 if ok else 1)' "$(if "$gpu"; then echo gpu; else echo cpu; fi)"; then
+    echo "Python version unsupported for $requirements_profile: use Python 3.10 for Vast, or 3.10–3.12 for CPU." >&2
+    exit 2
+  fi
   "$python_bin" -m venv "$root/.venv"
   python_bin="$root/.venv/bin/python"
-  "$python_bin" -m pip install -e '.[dev]'
-  "$python_bin" -m pip install -e './research/zhang_xue'
-  if "$gpu"; then "$python_bin" scripts/maintenance/install_warp_compat.py; fi
+  "$python_bin" -m pip install -r "$root/$requirements_profile"
 elif [[ -x "$root/.venv/bin/python" ]] && [[ -z "${PYTHON:-}" ]]; then
   python_bin="$root/.venv/bin/python"
 fi
 export PYTHONPATH="$root:$root/research/zhang_xue/src"
 if "$check_only"; then
   "$python_bin" - <<'PY'
-from uav_network.algorithms.matd3 import MATD3
-from uav_network.algorithms.masac import MASAC
+from pathlib import Path
+from uav_network.algorithms.baselines.matd3_actor_hidden_bn import MATD3ActorHiddenBN
+from uav_network.algorithms.baselines.canonical_continuous import CanonicalContinuousMATD3
 from uav_network.algorithms.configuration import load_learner_config
-from zhang_xue.environment.core import ZhangXue7NodePacketEnv
-from scripts.data.prepare_data import validate_manifest
-print('Repository imports and setup manifest tools: PASS (not a GPU test)')
+from zhang_xue.configuration.loader import load_scenario
+from zhang_xue.gpu.mission_v80 import GPUWorldV80Params
+scenario = load_scenario(Path("research/zhang_xue/configs/scenario_v254_energy220k_h1200_h100_b20_t40_rooftop.yaml"))
+assert (scenario.num_targets, scenario.num_buildings, scenario.num_blackouts) == (40, 20, 7)
+print("V254 scenario + V255 MATD3 Actor-BN imports and config: PASS (not a GPU test)")
 PY
   "$python_bin" scripts/maintenance/check_project_policy.py --scope full
 fi

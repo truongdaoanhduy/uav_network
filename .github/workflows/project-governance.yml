@@ -34,9 +34,12 @@ jobs:
           elif [[ -n "$PUSH_BEFORE" && ! "$PUSH_BEFORE" =~ ^0+$ ]] && git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then
             base="$PUSH_BEFORE"
           else
-            base="$(git rev-list --max-parents=0 HEAD | tail -1)"
+            # On first branch push, compare to main rather than the root commit:
+            # otherwise historical evidence would look like newly added files.
+            base="$(git merge-base HEAD origin/main || git rev-parse HEAD^ || git rev-list --max-parents=0 HEAD | tail -1)"
           fi
           python scripts/maintenance/check_project_policy.py --scope changed --base "$base"
+          python scripts/maintenance/check_repo_hygiene.py --enforce-new --base "$base"
       - name: Verify tracked source SHA256 manifests
         run: python scripts/maintenance/verify_source_manifests.py --check
       - name: Shell syntax
@@ -82,7 +85,7 @@ jobs:
             tests/test_v246_lifecycle.py \
             tests/test_v248*.py tests/test_v249*.py tests/test_v250*.py tests/test_v251*.py \
             tests/test_v252*.py tests/test_v253_20_buildings.py tests/test_v254_40_targets.py \
-            tests/test_v255_matd3_actor_hidden_bn.py tests/test_v256_main_active_contract.py tests/test_v257_requirements_profiles.py
+            tests/test_v255_matd3_actor_hidden_bn.py tests/test_v256_main_active_contract.py tests/test_v257_requirements_profiles.py tests/test_v258_repo_hygiene.py
       - name: Validate scenario CLI configuration
         env:
           PYTHONPATH: .:research/zhang_xue/src

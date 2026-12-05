@@ -6,6 +6,9 @@ This index separates *active operating instructions* from historical reports. Fi
 
 ## Use now
 
+[Repository hygiene / V258 audit](v258_repository_hygiene/MAIN_HYGIENE_AUDIT_VI.md) ·
+[Current installation](INSTALL.md) · [Current README](../README.md).
+
 | Document | Why it matters for the current release |
 |:--|:--|
 | [V254 40-target scenario and GPU verification](v254_40_targets/ACTUAL_GPU_AUDIT_VI.md) | Current 20-building, 40-target, 7-blackout scenario, RF and geometry evidence |
@@ -51,7 +54,7 @@ This index separates *active operating instructions* from historical reports. Fi
 ## Historical reference — not active configuration
 
 - [Original long README before V179 presentation cleanup](archive/README_HISTORICAL_BEFORE_V179_CLEANUP.md) — unchanged archival copy, older release narratives and command examples.
-- [V128 start-here audit](../README_START_HERE_V128_VI.md), [V119 release notes](../V119_RELEASE_README_VI.md), [V121 release notes](../V121_RELEASE_README_VI.md).
+- [V128 start-here audit](archive/README_START_HERE_V128_VI.md), [V119 release notes](archive/V119_RELEASE_README_VI.md), [V121 release notes](archive/V121_RELEASE_README_VI.md).
 - [V170 audit report](V170_VAST_NEW_MACHINE_FINAL_REAUDIT_VI.md) and other versioned reports under [`docs/`](./), [`audits/`](../audits/) and [`reports/`](../reports/).
 
 **Historical V179 evidence only:** 1,174 tests passed in a V179 Vast regression session on 30 Nov 2026. For the current V254/V255 status see the V255 GPU audit above; no complete Train20k/Val100/Test1000 or learner convergence has been established.

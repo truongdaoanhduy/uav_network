@@ -8,7 +8,9 @@
 - Apply RED -> GREEN -> regression before changing scientific logic.
 - Keep environment truth private from decentralized Actor execution.
 - Check packet custody, TTL, ACK deduplication, radio energy and physical safety.
-- Store model weights, maps, plots, W&B and secrets outside Git.
+- Store model weights, maps, plots, W&B and secrets outside Git; reject **new** generated artifacts and keep existing historical evidence under an explicitly audited legacy-debt inventory.
+- Keep the repository root restricted to entrypoints and metadata; archive versioned release READMEs under docs/archive.
+- Use pinned requirements-vast.txt or requirements-sandbox.txt for setup, not unpinned pyproject extras.
 - Do not claim full GPU training or live tracking when not implemented.
 - Develop and verify in a dedicated branch first; the authorized repository owner may fast-forward protected main only after pass gates and remote-SHA verification.
 - Preserve prior experiment history in Git, not duplicated active files.
