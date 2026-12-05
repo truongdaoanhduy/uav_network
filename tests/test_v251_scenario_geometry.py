@@ -122,6 +122,7 @@ def test_production_tick_senses_legal_target_in_blackout_without_delivering_it()
     b, n = w.buffers, w.network
     buildings = w.build_wp.numpy()
     c = next(int(c) for c in np.flatnonzero(b["truth"].numpy()[0]) if
+             np.hypot((c % 20 + .5) * 50., (c // 20 + .5) * 50.) > 300.0 and
              min(rect_point_distance((c % 20 + .5) * 50., (c // 20 + .5) * 50., row)
                  for row in buildings) > 5.0)
     assert b["target_legal_mask"].numpy()[0,c] == 1
@@ -133,6 +134,7 @@ def test_production_tick_senses_legal_target_in_blackout_without_delivering_it()
         host[index] = value
         wp.copy(a, wp.array(host, dtype=a.dtype, device="cpu"))
 
+    original_launch = b["pos_xy"].numpy()[0,0].copy()
     put(w.blackout_wp, 0, (ix, iy, 100))
     put(b["positions"], (0,0,slice(0,2)), xy)
     put(b["pos_xy"], (0,0), xy)
@@ -147,3 +149,17 @@ def test_production_tick_senses_legal_target_in_blackout_without_delivering_it()
         assert b["failed"].numpy()[0] == 0
         assert n.data["ledger_gen"].numpy()[0,0,0,c] == tick
         assert n.data["gcs_latest"].numpy()[0,c] == -1
+
+    # Reposition to the original clean launch site to isolate the
+    # leave-zone protocol from policy navigation or building avoidance.
+    put(b["positions"], (0,0,slice(0,2)), original_launch)
+    put(b["pos_xy"], (0,0), original_launch)
+    w._update_phy()
+    w._observe()
+    assert b["obs"].numpy()[0,0,5] == 1.0
+    for _ in range(20):
+        w.step(a,d)
+        if n.data["gcs_latest"].numpy()[0,c] >= 0:
+            break
+    # The delivered sample was generated inside the outage, not at launch.
+    assert n.data["gcs_latest"].numpy()[0,c] == 2
