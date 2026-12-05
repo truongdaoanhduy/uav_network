@@ -11,8 +11,9 @@ This index separates *active operating instructions* from historical reports. Fi
 
 | Document | Why it matters for the current release |
 |:--|:--|
+| [V268 target reachability under 110m roofs and live CUDA oracle](V268_BUILDING110_REACHABILITY_GPU_AUDIT_VI.md) | CPU 256-map clearance sweep, GPU 16-map A* oracle, return-to-GCS paired diagnosis, raw evidence |
 | [V267 formula-derived FoV and GPU science audit](V267_FOV_FORMULA_GPU_SCIENCE_AUDIT_VI.md) | Active optical configuration and quantitative geometry/RF evidence |
-| [V266 historical altitude-50m / FoV-50m scenario](V266_ALT50_FOV50_SENSOR_SOURCE_AUDIT_VI.md) | Active scenario, new geometric assumption and science limits |
+| [V266 historical altitude-50m / FoV-50m scenario](V266_ALT50_FOV50_SENSOR_SOURCE_AUDIT_VI.md) | Frozen predecessor to V267, static FoV science limits |
 | [Historical V254 40-target scenario and GPU verification](v254_40_targets/ACTUAL_GPU_AUDIT_VI.md) | Previous 100m-altitude evidence; not V266 validation |
 | [V255 two-hidden-BN architecture](v255_matd3_actor_hidden_bn/README_VI.md) | Exact Actor network, training/inference BN behavior and reproduction |
 | [V255 GPU results](v255_matd3_actor_hidden_bn/GPU_TEST_REPORT_VI.md) | Seed 44/45 smoke, saturation and scientific limitations |
