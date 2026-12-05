@@ -27,8 +27,8 @@ HELP
   shift
 done
 if ! "$install" && ! "$check" && ! "$test_suite"; then check=true; fi
-requirements_profile=requirements-sandbox.txt
-if "$gpu"; then requirements_profile=requirements-vast.txt; fi
+requirements_profile=requirements/cpu.txt
+if "$gpu"; then requirements_profile=requirements.txt; fi
 if "$dry_run"; then
   echo "PLAN: profile=$requirements_profile install=$install check=$check test=$test_suite"
   exit 0

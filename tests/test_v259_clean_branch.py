@@ -45,8 +45,10 @@ def test_v259_active_gpu_dependencies_retained_without_old_launchers():
 
 def test_v259_simple_branch_setup_and_ci():
     setup = (ROOT / "setup.sh").read_text()
-    assert "requirements-vast.txt" in setup
-    assert "requirements-sandbox.txt" in setup
+    assert "requirements.txt" in setup
+    assert "requirements/cpu.txt" in setup
+    assert sorted(p.name for p in ROOT.glob("requirements*.txt")) == ["requirements.txt"]
+    assert sorted(p.name for p in (ROOT / "requirements").glob("*.txt")) == ["cpu.txt", "extras.txt"]
     assert "pip install -e" not in setup
     assert "--check-only" in setup
     workflow = (ROOT / ".github/workflows/project-governance.yml").read_text()

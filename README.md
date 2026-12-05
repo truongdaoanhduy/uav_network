@@ -44,15 +44,15 @@ scientific source were not modified for this cleanup.
 
 ## Install and test
 
-Use two **separate** environments. Follow [installation](docs/INSTALL.md).
+Use **one `requirements.txt` at the root** for Vast GPU; CPU and optional tracking profiles live in `requirements/`. Keep GPU and CPU in separate environments. Optional W&B/Hugging Face/plots: `python -m pip install -r requirements/extras.txt` after installing a runtime. See [installation](docs/INSTALL.md).
 
 ```bash
 # Sandbox/CPU
-python -m pip install -r requirements-sandbox.txt
+python -m pip install -r requirements/cpu.txt
 PYTHONPATH=.:src:research/zhang_xue/src python -m pytest -q tests
 
 # Vast/NVIDIA GPU (from a different virtual environment)
-python -m pip install -r requirements-vast.txt
+python -m pip install -r requirements.txt
 PYTHON=/path/to/cuda/python bash scripts/experiments/v255_matd3_actor_hidden_bn/reproduce.sh outputs/v255_smoke
 ```
 

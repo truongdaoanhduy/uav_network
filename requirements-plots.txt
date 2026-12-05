@@ -1,2 +1,0 @@
-# Optional plotting only; pin shared by tracking.
-matplotlib==3.10.9

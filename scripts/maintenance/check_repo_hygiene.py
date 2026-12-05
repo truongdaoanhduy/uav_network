@@ -25,8 +25,7 @@ ROOT_ALLOWED = {
     "AGENTS.md", "README.md", "setup.sh", "pyproject.toml",
     ".gitignore", ".editorconfig", "LICENSE", "LICENSE.md", "CITATION.cff",
     "SOURCE_SHA256_MANIFEST.json",
-    "requirements.txt", "requirements-vast.txt", "requirements-sandbox.txt",
-    "requirements-tracking.txt", "requirements-plots.txt",
+    "requirements.txt",
 }
 
 

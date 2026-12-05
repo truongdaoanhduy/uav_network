@@ -6,12 +6,12 @@ The delayed actor update is the only training-mode BatchNorm pass. Behavior and 
 
 ## Reproduce
 
-Vast: create a venv and install `requirements-vast.txt`, then run:
+Vast: create a venv and install `requirements.txt`, then run:
 ```bash
 bash scripts/experiments/v248_actor_bn/reproduce.sh /absolute/output/path
 ```
 
-Sandbox: install `requirements-sandbox.txt`; run:
+Sandbox: install `requirements/cpu.txt`; run:
 ```bash
 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH="$PWD:$PWD/research/zhang_xue/src" \
   python -m pytest -q tests/test_v248_matd3_actor_bn.py
