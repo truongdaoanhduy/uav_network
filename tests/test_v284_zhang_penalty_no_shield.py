@@ -86,3 +86,26 @@ def test_zhang_local_ds_does_not_fake_edge_cell_evidence_when_outside_aoi():
     pos[0,0,0]=1001.
     actual=local_ds_from_world_v280(w,learner_device='cpu')[0,0].tolist()
     assert actual==pytest.approx([0.,1.],abs=1e-6)
+
+def test_no_shield_kernel_dispatch_and_reward_component_conservation():
+    wp.init()
+    p=GPUWorldV80Params.from_yaml(SCENARIO,envs=2,device='cpu',seed=44,
+        zhang_force_action=True,zhang_reward_no_shield=True,emit_pooled_observation=False)
+    class World(WarpParallelMissionV80):
+        def _launch(self,kernel,dim,inputs):
+            self.kernel_names.append(kernel.__name__)
+            return super()._launch(kernel,dim,inputs)
+        def __init__(self,params):
+            self.kernel_names=[]
+            super().__init__(params)
+    w=World(p)
+    world_action=wp.zeros((2,6,2),dtype=wp.float32,device='cpu')
+    world_dest=wp.zeros((2,6),dtype=wp.int32,device='cpu')
+    w.step(world_action,world_dest)
+    assert '_move_v80_open' not in w.kernel_names
+    assert '_move_nominal_force_v284' in w.kernel_names
+    assert '_zhang_penalty_v284' in w.kernel_names
+    assert '_observe_map_v79' not in w.kernel_names
+    r=wp.to_torch(w.buffers['reward'])
+    components=wp.to_torch(w.buffers['reward_components'])
+    torch.testing.assert_close(components.sum(-1),r,rtol=5e-5,atol=2e-4)
