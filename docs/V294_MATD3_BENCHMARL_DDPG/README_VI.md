@@ -49,3 +49,16 @@ PYTHONPATH=research/zhang_xue/src:. python -m scripts.gpu.run_v294_matd3_ddpg_sm
 ```
 
 **Critical interpretation:** MATD3 paper ≠ BenchMARL MADDPG's `DDPGLoss`, but V294 deliberately keeps correct MATD3 mechanics and changes ONLY DDPG'16 initialization. This is a named ablation, not 'official MATD3 hyperparameters' and cannot prove solver correctness/convergence from limited tests.
+
+## Bằng chứng bổ sung từ source MATD3 **chính tác giả** (đã clone/đọc)
+
+TF1 source `matd3/matd3/trainer/matd3.py` (https://github.com/JohannesAck/MATD3implementation/blob/master/matd3/matd3/trainer/matd3.py) cho thấy:
+
+- `p_train` tạo `q_func1` và actor loss `-mean(Q1) + 1e-3 * mean(flatparam²)` (regularization động học policy), trong khi V293/V294 chỉ dùng `-mean(Q1)`. **Đây là khác biệt giữa code tham chiếu và implementation V293, không phải yêu cầu bắt buộc của pseudocode MATD3.**
+- `q_train` tạo 2 Q riêng; target `np.min([target_q_next1,target_q_next2])`; trong `update()` critic training cả 2, delayed policy/target update `train_step % (args.update_rate * args.policy_update_rate)==0`.
+- User code V293 dùng continuous XY `tanh`, **đi kèm** đầu ra Gumbel ST cho discrete communication. TF1 tham chiếu hỗ trợ MPE action distribution, không dùng network MAC V293. Không được gộp hai phần vào claim “exact MATD3 reproduction”.
+- Để tách nhân quả, V294 **không** tự thêm regularizer `1e-3` cùng lúc với output head init. Một ablation kế tiếp nên chỉ thêm regularizer trên XY pre-tanh, giữ toàn bộ cấu hình V293 nếu mục tiêu là phân biệt nguyên nhân tanh saturation.
+
+`compare_v294_with_v293.py` kiểm tra exact-parity world params, seed, số env/steps, learner params, số updates, episode eval, rồi mới cho phép so kết quả GPU. Không dùng raw return của hai episode có độ dài khác nhau làm thước đo duy nhất.
+
+**Giới hạn kiểm soát RNG:** V294 khởi tạo lại các head nên tiêu thụ thêm số ngẫu nhiên PyTorch so với V293. Hai run cùng `seed=44` và cùng ngân sách/scene nhưng không nhất thiết cùng *chuỗi nhiễu Gaussian* trong collector/learner. Kết quả vẫn là ablation hợp lệ, nhưng không phải paired common-random-number Monte Carlo; cần nhiều seed hoặc RNG stream độc lập nếu muốn chứng minh cải thiện chắc chắn.

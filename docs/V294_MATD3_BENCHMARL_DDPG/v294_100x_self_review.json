@@ -2,7 +2,7 @@
   "schema": 2,
   "mode": "single-agent-risk-based-verification",
   "project": "/home/aduy/Documents/NCKH/UAV_V278_OBS_ABLATION_20261206",
-  "created_utc": "2026-12-06T14:35:54.725435+00:00",
+  "created_utc": "2026-12-06T14:43:54.531680+00:00",
   "python": "/home/aduy/miniconda3/bin/python3.13",
   "reviewer_called": false,
   "risk_policy": {
@@ -54,7 +54,7 @@
     "self_review": "Must be done by the same AI in the chat, over the actual diff; this deterministic tool cannot assess design correctness.",
     "gpu_parity_claimed": false
   },
-  "risk_rationale": "V294 isolated TD3/DDPG final layer initialization, target hard sync including BatchNorm buffers, discrete head unchanged, policy_delay2, cloned critic and actor time, clipped double Q min, trial 15/10/3 env without safety shield; risk of impossible recovery after training remains.",
+  "risk_rationale": "Source-authored MATD3 validation against BenchMARL MADDPG, TD3 and Ackermann original; head-only actor XY and Q1/Q2 initialization; must not conflate init scale with pre-tanh clamp; same seed, no CRN, matched scene and learner, actual 1024x1000 GPU evidence; check target min Q/terminal/actor delay/BN and separate checkpoint; review if low-saturation output harms mission",
   "self_review_status": "PENDING_IN_CHAT_NOT_AN_AUTOMATED_GATE",
   "formal_scope": "Only the properties explicitly recorded in the project ledger",
   "gpu_parity": "Only validated when explicitly named differential tests actually test CPU-GPU",
@@ -63,7 +63,7 @@
       "stage": "git_diff_check",
       "status": "PASS",
       "exit_code": 0,
-      "seconds": 0.004,
+      "seconds": 0.005,
       "command": [
         "git",
         "diff",
@@ -77,7 +77,7 @@
       "stage": "unit_tests:tests/test_v294_matd3_benchmarl_ddpg_head.py",
       "status": "PASS",
       "exit_code": 0,
-      "seconds": 7.242,
+      "seconds": 9.694,
       "command": [
         "/home/aduy/miniconda3/bin/python3.13",
         "-m",
@@ -85,26 +85,26 @@
         "-q",
         "tests/test_v294_matd3_benchmarl_ddpg_head.py"
       ],
-      "stdout": ".......                                                                  [100%]\n7 passed in 5.77s\n",
+      "stdout": "........                                                                 [100%]\n8 passed in 7.71s\n",
       "stderr": ""
     },
     {
-      "stage": "smoke_tests:tests/test_v289_zhang_actor_hidden_bn.py",
+      "stage": "smoke_tests:tests/test_v293_smaller_scenario.py",
       "status": "PASS",
       "exit_code": 0,
-      "seconds": 7.53,
+      "seconds": 8.475,
       "command": [
         "/home/aduy/miniconda3/bin/python3.13",
         "-m",
         "pytest",
         "-q",
-        "tests/test_v289_zhang_actor_hidden_bn.py"
+        "tests/test_v293_smaller_scenario.py"
       ],
-      "stdout": ".s.s.s.....                                                              [100%]\n8 passed, 3 skipped in 6.00s\n",
+      "stdout": "....s.s.                                                                 [100%]\n6 passed, 2 skipped in 6.58s\n",
       "stderr": ""
     }
   ],
-  "git_status_snapshot": " M scripts/gpu/run_v81_real_rollout.py\n M uav_network/algorithms/baselines/zhang55_learned_comm_matd3.py\n?? docs/V283_FULLFLOW_MATD3_EVIDENCE/\n?? docs/V294_MATD3_BENCHMARL_DDPG/\n?? scripts/gpu/probe_v294_ddpg_head_at_reset.py\n?? scripts/gpu/run_v294_matd3_ddpg_small_head.py\n?? tests/test_v294_matd3_benchmarl_ddpg_head.py\n",
+  "git_status_snapshot": " M docs/V294_MATD3_BENCHMARL_DDPG/README_VI.md\n M tests/test_v294_matd3_benchmarl_ddpg_head.py\n?? docs/V283_FULLFLOW_MATD3_EVIDENCE/\n?? docs/V294_MATD3_BENCHMARL_DDPG/V294_GPU_1000_STEP_MATD3_DDPG_VERIFIED_REPORT_VI.md\n?? docs/V294_MATD3_BENCHMARL_DDPG/v294_gpu_e1024s100.json\n?? docs/V294_MATD3_BENCHMARL_DDPG/v294_gpu_e1024s100.log\n?? docs/V294_MATD3_BENCHMARL_DDPG/v294_gpu_e1024s1000.json\n?? docs/V294_MATD3_BENCHMARL_DDPG/v294_gpu_e1024s1000.log\n?? docs/V294_MATD3_BENCHMARL_DDPG/v294_gpu_e1024s1000.progress.jsonl\n?? docs/V294_MATD3_BENCHMARL_DDPG/v294_gpu_regression.log\n?? docs/V294_MATD3_BENCHMARL_DDPG/v294_gpu_sha_manifest.json\n?? docs/V294_MATD3_BENCHMARL_DDPG/v294_proof_gpu_1000_steps.tar.gz\n?? docs/V294_MATD3_BENCHMARL_DDPG/v294_vs_v293_e1024s1000_verified.json\n?? docs/V294_MATD3_BENCHMARL_DDPG/v294_vs_v293_e1024s100_verified.json\n?? scripts/gpu/compare_v294_with_v293.py\n",
   "git_diff_scope": "Tracked changes only; untracked paths listed but not diff-checked",
   "summary": {
     "pass": 3,

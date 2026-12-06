@@ -185,3 +185,22 @@ def test_v294_cpu_full_flow_and_heldout(tmp_path):
     assert j['world_params']['num_buildings']==10 and j['world_params']['num_blackouts']==3
     assert j['updates']>0 and j['heldout_evaluation']['completed_episodes']==2
     assert j['zhang_reward_no_shield'] and j['zhang_reward_align_v288']
+
+
+def test_ab_comparator_rejects_mismatched_scene_or_seed():
+    from scripts.gpu.compare_v294_with_v293 import compare
+    p=ROOT/'docs/V293_SMALLER_SCENARIO/v293_gpu_e1024s100.json'
+    d=json.loads(p.read_text())
+    v=dict(d)
+    v['ddpg_small_head_v294']=True
+    v['ddpg_small_head_init_range']=.003
+    result=compare(d,v)
+    assert result['reward_and_scene_match'] and result['same_seed']==44
+    broken=dict(v)
+    broken['seed']=45
+    with pytest.raises(ValueError,match='seed'):
+        compare(d,broken)
+    broken=dict(v)
+    broken['world_params']=dict(v['world_params'],num_targets=99)
+    with pytest.raises(ValueError,match='world_params'):
+        compare(d,broken)
