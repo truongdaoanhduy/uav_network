@@ -324,3 +324,9 @@ class ZhangV291ZhangConfirm95MATD3(ZhangV290Vmax50HiddenBNMATD3):
     """V291: Zhang m(F)>=.95 without uncertainty filter; isolated checkpoint."""
     checkpoint_format='v291_zhang_tau095_mF_only_vmax50_hidden_bn_matd3_fp32'
     baseline_mode='v291_zhang_confirm95_hidden_bn_matd3'
+
+
+class ZhangV292Acceleration10MATD3(ZhangV291ZhangConfirm95MATD3):
+    """Acceleration changes transition dynamics; keep checkpoints independent."""
+    checkpoint_format='v292_zhang_tau095_vmax50_amax10_hidden_bn_matd3_fp32'
+    baseline_mode='v292_zhang_amax10_hidden_bn_matd3'
