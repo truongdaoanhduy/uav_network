@@ -47,7 +47,7 @@ def main() -> int:
                         help="V283 opt-in Zhang Eq.(1) force XY, m=1 and Fmax=m*a_max (not V282 target velocity)")
     parser.add_argument("--zhang-reward-no-shield", action="store_true",
                         help="V284 opt-in Zhang penalty Eq29-32 with no 66-candidate safety shield")
-    parser.add_argument("--actor-observation-mode", choices=["full553", "ds_lean353", "zhang_local55"], default="full553",
+    parser.add_argument("--actor-observation-mode", choices=["full553", "ds_lean353", "zhang_local55", "zhang_local55_building_fov"], default="full553",
                         help="V277 opt-in actor input ablation; default preserves original 553-dimensional baseline")
     parser.add_argument("--matd3-actor-bn", action="store_true", help="Opt-in last hidden BatchNorm / sqrt(width); native canonical MATD3 only")
     parser.add_argument("--matd3-actor-hidden-bn", action="store_true", help="V255: Linear-BN-ReLU-Linear-BN-ReLU-Linear-tanh MATD3 actor; canonical CTDE only")
@@ -81,15 +81,17 @@ def main() -> int:
     parser.add_argument("--allow-experimental-physics", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    if args.actor_observation_mode in ("ds_lean353", "zhang_local55") and args.baseline_mode != "canonical_continuous":
+    if args.actor_observation_mode in ("ds_lean353", "zhang_local55", "zhang_local55_building_fov") and args.baseline_mode != "canonical_continuous":
         parser.error("V277 lean observation is a canonical continuous MATD3/MASAC ablation only")
     if args.learned_communication and (
-        args.algorithm != "matd3" or args.actor_observation_mode != "zhang_local55"
+        args.algorithm != "matd3" or args.actor_observation_mode not in ("zhang_local55", "zhang_local55_building_fov")
         or args.baseline_mode != "canonical_continuous" or args.replay_action_mode != "raw"
         or args.matd3_actor_bn or args.matd3_actor_hidden_bn or args.resume
         or args.checkpoint_interval or args.state_checkpoint
     ):
         parser.error("V282 learned communication is a separate Zhang55 hybrid MATD3 experiment; no BN/resume")
+    if args.actor_observation_mode == 'zhang_local55_building_fov' and not args.zhang_reward_no_shield:
+        parser.error('V285 building-FOV actor requires V284 no-shield mode')
     if args.zhang_force_action and not args.learned_communication:
         parser.error("V283 Zhang force requires separately identified Zhang55 learned-communication variant")
     if args.zhang_force_action and args.resume:
@@ -147,7 +149,8 @@ def main() -> int:
         "replay_capacity_requested": int(args.replay_capacity),
         "replay_backend":args.replay_backend, "replay_storage_dtype":"fp32",
         "replay_action_mode": args.replay_action_mode,
-        "baseline_mode": ("zhang55_force_reward_no_shield_learned_comm" if args.zhang_reward_no_shield else
+        "baseline_mode": ("zhang155_fov_force_reward_no_shield_learned_comm" if args.actor_observation_mode == "zhang_local55_building_fov" else
+                          "zhang55_force_reward_no_shield_learned_comm" if args.zhang_reward_no_shield else
                           "zhang55_force_hybrid_learned_comm" if args.zhang_force_action else
                           "zhang55_hybrid_learned_comm" if args.learned_communication else args.baseline_mode),
         "underlying_config_mode": args.baseline_mode,
@@ -160,7 +163,8 @@ def main() -> int:
                         "event_driven_zero_oracle" if args.baseline_mode == "canonical_continuous"
                         else "learned_compact_3"),
         "learned_communication": bool(args.learned_communication),
-        "algorithm_variant": ("zhang55_hybrid_matd3_learned_comm" if args.learned_communication
+        "algorithm_variant": ("zhang155_building_fov_matd3_learned_comm" if args.actor_observation_mode == "zhang_local55_building_fov" else
+                              "zhang55_hybrid_matd3_learned_comm" if args.learned_communication
                               else "standard_"+str(args.algorithm)),
         "shield_penalty_lambda": float(args.shield_penalty_lambda),
         "dual_penalty_transitions_added": 0,
@@ -170,6 +174,8 @@ def main() -> int:
         "shield_mode": ("DISABLED_ZHANG_REWARD_PENALTY" if args.zhang_reward_no_shield else
                         "ENABLED_66_CANDIDATE"),
         "zhang_reward_no_shield": bool(args.zhang_reward_no_shield),
+        "local_building_fov": bool(args.actor_observation_mode == "zhang_local55_building_fov"),
+        "local_building_fov_schema": "20x(center_dx,center_dy,half_width,half_length,visible)" if args.actor_observation_mode == "zhang_local55_building_fov" else None,
         "zhang_penalty_omega3": 30.0 if args.zhang_reward_no_shield else None,
         "zhang_penalty_omega4": 20.0 if args.zhang_reward_no_shield else None,
         "strict_braking_terminate": bool(args.strict_braking_terminate),
@@ -242,7 +248,7 @@ def main() -> int:
         np.random.seed(args.seed)
         torch.manual_seed(args.seed)
         overrides = {"strict_braking_terminate": bool(args.strict_braking_terminate),
-                     "emit_pooled_observation": args.actor_observation_mode != "zhang_local55",
+                     "emit_pooled_observation": args.actor_observation_mode not in ("zhang_local55", "zhang_local55_building_fov"),
                      "zhang_force_action": bool(args.zhang_force_action),
                      "zhang_reward_no_shield": bool(args.zhang_reward_no_shield)}
         if args.horizon is not None:
@@ -258,7 +264,7 @@ def main() -> int:
         from zhang_xue.learners.actor_adapter import actor_observation_dim_v277
         raw_dim = int(world.buffers["obs"].shape[-1])
         obs_dim = actor_observation_dim_v277(raw_dim, args.actor_observation_mode, int(world.buffers["mask"].shape[-1]))
-        if args.actor_observation_mode in ("ds_lean353", "zhang_local55") and int(world.buffers["mask"].shape[-1]) != 3:
+        if args.actor_observation_mode in ("ds_lean353", "zhang_local55", "zhang_local55_building_fov") and int(world.buffers["mask"].shape[-1]) != 3:
             raise ValueError("Lean observations require 3-way compact communication mode")
         result["actor_observation_mode"] = args.actor_observation_mode
         result["actor_observation_dim"] = obs_dim
@@ -290,9 +296,14 @@ def main() -> int:
         def encoded_obs():
             raw = wp.to_torch(world.buffers["obs"]).to(args.learner_device)
             masks = wp.to_torch(world.buffers["mask"]).to(args.learner_device, dtype=torch.float32)
-            if args.actor_observation_mode == "zhang_local55":
+            if args.actor_observation_mode in ("zhang_local55", "zhang_local55_building_fov"):
                 from zhang_xue.gpu.zhang_local_ds_v280 import local_ds_from_world_v280
                 local = local_ds_from_world_v280(world, learner_device=args.learner_device)
+                if args.actor_observation_mode == "zhang_local55_building_fov":
+                    from zhang_xue.gpu.zhang_building_fov_v285 import building_fov_from_world_v285
+                    local_buildings = building_fov_from_world_v285(world, learner_device=args.learner_device)
+                    return encode_actor_observation_v277(raw, masks, args.actor_observation_mode,
+                                                        local_ds=local, building_fov=local_buildings)
                 return encode_actor_observation_v277(raw, masks, args.actor_observation_mode, local_ds=local)
             return encode_actor_observation_v277(raw, masks, args.actor_observation_mode)
         min_update_size = max(args.batch_size, int(args.learning_starts))

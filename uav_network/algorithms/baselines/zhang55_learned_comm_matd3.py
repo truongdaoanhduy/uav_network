@@ -28,8 +28,8 @@ class Zhang55LearnedCommMATD3(CanonicalContinuousMATD3):
     def __init__(self, config, observation_dim: int, state_dim: int, device="cpu"):
         import torch
         from torch import nn
-        if observation_dim != 55 or state_dim != 6 * 55:
-            raise ValueError("Zhang55 learned communication requires 55D per UAV and 330D joint observation")
+        if observation_dim not in (55,155) or state_dim != 6 * observation_dim:
+            raise ValueError('V282/V285 require 55D or 155D per UAV and matching joint observation')
         if int(config.world.num_uavs) != 6:
             raise ValueError("Zhang55 learned communication requires six UAV agents")
         # Base asserts canonical MATD3 hyperparameters, before replacing only
@@ -37,10 +37,13 @@ class Zhang55LearnedCommMATD3(CanonicalContinuousMATD3):
         super().__init__(config, observation_dim, state_dim, device=device)
         hp = config.matd3
         self.comm_disc_dim = 3
+        if observation_dim == 155:
+            self.checkpoint_format = 'v285_zhang_building_fov_155_hybrid_matd3_comm3_fp32'
+            self.baseline_mode = 'v285_zhang_building_fov'
         self.actors = nn.ModuleList(
-            _plain_relu_mlp(55, hp.hidden_sizes, 5) for _ in range(6)
+            _plain_relu_mlp(observation_dim, hp.hidden_sizes, 5) for _ in range(6)
         ).to(self.device)  # [raw XY logits(2), SILENT/GCS/PEER logits(3)]
-        q_in = 330 + 6 * (2 + self.comm_disc_dim)
+        q_in = state_dim + 6 * (2 + self.comm_disc_dim)
         self.critics_q1 = nn.ModuleList(
             _plain_relu_mlp(q_in, hp.hidden_sizes, 1) for _ in range(6)
         ).to(self.device)
@@ -82,8 +85,8 @@ class Zhang55LearnedCommMATD3(CanonicalContinuousMATD3):
         import torch
         with torch.no_grad():
             obs = torch.as_tensor(observations, dtype=torch.float32, device=self.device)
-            if obs.ndim != 3 or obs.shape[1:] != (6, 55):
-                raise ValueError("Expected (batch,6,55) Zhang-local observation")
+            if obs.ndim != 3 or obs.shape[1:] != (6, self.obs_dim):
+                raise ValueError(f"Expected (batch,6,{self.obs_dim}) Zhang-local observation")
             mask = self._legal_mask(obs)
             active = obs[...,9] > 0.5
             predictions = torch.stack([self.actors[i](obs[:,i]) for i in range(6)], dim=1)
@@ -115,8 +118,8 @@ class Zhang55LearnedCommMATD3(CanonicalContinuousMATD3):
         rew = torch.as_tensor(batch["reward"],dtype=torch.float32,device=self.device).reshape(-1)
         terminal = torch.as_tensor(batch["terminated"],dtype=torch.float32,device=self.device).reshape(-1)
         b = obs.shape[0]
-        if obs.shape != (b,6,55) or nextobs.shape != obs.shape or state.shape != (b,330):
-            raise ValueError("V282 joint observation shape mismatch")
+        if obs.shape != (b,6,self.obs_dim) or nextobs.shape != obs.shape or state.shape != (b,self.state_dim):
+            raise ValueError("V282/V285 joint observation shape mismatch")
         if dest.shape != (b,6) or bool(((dest<0)|(dest>2)).any()):
             raise ValueError("Invalid stored communication destination")
         mask = self._legal_mask(obs)

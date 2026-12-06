@@ -204,12 +204,12 @@ def step_normalized_xy_2d(env, norm_xy, destination, route_mask):
 # This changes only which *derived features* the neural policy consumes.
 def actor_observation_dim_v277(raw_dim: int, mode: str = 'full553', route_mask_dim: int = 3) -> int:
     """Return learner input size; reject unknown sensor or action schemas."""
-    if mode not in ('full553', 'ds_lean353', 'zhang_local55'):
+    if mode not in ('full553', 'ds_lean353', 'zhang_local55', 'zhang_local55_building_fov'):
         raise ValueError(f'Unknown actor observation mode: {mode!r}')
-    if mode in ('ds_lean353', 'zhang_local55'):
+    if mode in ('ds_lean353', 'zhang_local55', 'zhang_local55_building_fov'):
         if raw_dim != 549 or route_mask_dim != 3:
             raise ValueError(f'{mode} requires 549 raw features and three route-mask flags')
-        return 55 if mode == 'zhang_local55' else 353
+        return 155 if mode == 'zhang_local55_building_fov' else 55 if mode == 'zhang_local55' else 353
     if raw_dim not in SUPPORTED_RAW_DIMS:
         raise ValueError(f'Unsupported raw observation dimension: {raw_dim}')
     if route_mask_dim < 2:
@@ -217,7 +217,7 @@ def actor_observation_dim_v277(raw_dim: int, mode: str = 'full553', route_mask_d
     return raw_dim + 1 + route_mask_dim
 
 
-def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full553', *, local_ds=None):
+def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full553', *, local_ds=None, building_fov=None):
     """Serialize policy features without introducing simulator truth or GCS oracle.
 
     full553: all five 10x10 maps.
@@ -225,17 +225,24 @@ def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full
     zhang_local55: exactly F/U of the UAV's *native 20x20 cell*, supplied
       independently from its own receiver ledger (never a pooled 10x10 cell);
       retains same telemetry/HELLO/GCS/mask features as V279.
+    zhang_local55_building_fov: append 20x5 locally visible rectangular
+      building records before the final 3 communication-mask bits (155D).
     """
-    if mode not in ('full553', 'ds_lean353', 'zhang_local55'):
+    if mode not in ('full553', 'ds_lean353', 'zhang_local55', 'zhang_local55_building_fov'):
         raise ValueError(f'Unknown actor observation mode: {mode!r}')
     if mode != 'full553':
         if raw_observation.shape[-1] != 549 or route_mask.shape[-1] != 3:
             raise ValueError(f'{mode} requires raw549 and a compact 3-way route mask')
-    if mode == 'zhang_local55':
+    if mode in ('zhang_local55', 'zhang_local55_building_fov'):
         if local_ds is None or local_ds.shape != raw_observation.shape[:-1] + (2,):
             raise ValueError('zhang_local55 requires private native-cell [F,U] for each UAV')
     elif local_ds is not None:
         raise ValueError('Do not pass local_ds to non-local observation modes')
+    if mode == 'zhang_local55_building_fov':
+        if building_fov is None or building_fov.shape != raw_observation.shape[:-1] + (100,):
+            raise ValueError('V285 needs 20x5 locally visible building features')
+    elif building_fov is not None:
+        raise ValueError('Building features only belong in V285 observation mode')
     try:
         import torch
         is_torch = isinstance(raw_observation, torch.Tensor)
@@ -253,6 +260,17 @@ def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full
             raise ValueError('local DS F/U masses must be finite in [0,1]')
         if not bool((local_ds.sum(dim=-1) <= 1.0001).all()):
             raise ValueError('F+U may not exceed one for a native DS cell')
+        if mode == 'zhang_local55_building_fov':
+            if not isinstance(building_fov, torch.Tensor) or building_fov.device != encoded.device:
+                raise ValueError('V285 building sensor must be on actor device')
+            rec = building_fov.reshape(*building_fov.shape[:-1],20,5)
+            unseen = rec[...,4] == 0.0
+            sentinel = torch.tensor([1.,1.,0.,0.,0.], device=rec.device, dtype=rec.dtype)
+            if (not bool(torch.isfinite(rec).all()) or not bool(((rec[...,4]==0.) | (rec[...,4]==1.)).all())
+                    or not bool(((~unseen) | (rec==sentinel).all(dim=-1)).all())):
+                raise ValueError('V285 building FOV must mask every unseen record')
+            return torch.cat((encoded[..., :14], local_ds.to(torch.float32), encoded[..., 514:-3],
+                              building_fov.to(torch.float32), encoded[..., -3:]), dim=-1)
         return torch.cat((encoded[..., :14], local_ds.to(torch.float32), encoded[..., 514:]), dim=-1)
     encoded = encode_actor_input_scalable(raw_observation, route_mask)
     if mode == 'full553':
@@ -263,4 +281,12 @@ def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full
     if (not np.isfinite(masses).all() or (masses < 0.).any() or (masses > 1.).any()
             or (masses.sum(axis=-1)>1.0001).any()):
         raise ValueError('local DS F/U masses must be a valid native-cell BPA subset')
+    if mode == 'zhang_local55_building_fov':
+        rec=np.asarray(building_fov, dtype=np.float32).reshape(*building_fov.shape[:-1],20,5)
+        unseen=rec[...,4]==0.0
+        if (not np.isfinite(rec).all() or not np.isin(rec[...,4],[0.,1.]).all()
+                or not np.all((~unseen)|np.all(rec==[1.,1.,0.,0.,0.],axis=-1))):
+            raise ValueError('V285 building FOV must mask every unseen record')
+        return np.concatenate((encoded[..., :14], masses, encoded[..., 514:-3],
+                               rec.reshape(*rec.shape[:-2],100), encoded[..., -3:]), axis=-1)
     return np.concatenate((encoded[..., :14], masses, encoded[..., 514:]), axis=-1)
