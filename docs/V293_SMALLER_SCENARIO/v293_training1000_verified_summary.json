@@ -1,0 +1,74 @@
+{
+  "v293_revision": "c444b7d971e74ce2c05f42a3095f2e6ca26fc1c7",
+  "settings": {
+    "target": 15,
+    "buildings": 10,
+    "no_network": 3,
+    "UAVs": 6,
+    "vmax_mps": 50,
+    "amax_mps2": 10,
+    "FOV_m": 50
+  },
+  "GPU": "RTX 3060",
+  "training": {
+    "envs": 1024,
+    "vector_steps": 1000,
+    "learner_updates": 3988,
+    "episodes_completed": 5120,
+    "mean_episode_length": 183.125390625,
+    "ended_battery": 5120,
+    "ended_success": 0,
+    "finished_horizon": 0,
+    "mean_episode_delivery_percent": 2.6106770833333335,
+    "mean_episode_coverage_percent": 19.57036093394272
+  },
+  "GPU_penalties": {
+    "building_occupancy_uav_steps": 47082,
+    "outside_AoI_uav_steps": 5339719,
+    "pair_proximity_uav_steps": 673062,
+    "total_uav_step_slots": 6144000,
+    "outside_fraction_uav_step_slots": 0.8690948893229167,
+    "building_fraction_uav_step_slots": 0.0076630859375
+  },
+  "heldout": {
+    "count": 32,
+    "success_15_targets": 0.0,
+    "gcs_delivery_mean_percent": 11.041666666666666,
+    "coverage_mean_percent": 25.789062023162842,
+    "all_heldout_lengths_equal_176": false,
+    "end_tanh_saturation": 0.9447835683822632
+  },
+  "first_8_matched_eval_seeds": {
+    "return": {
+      "after_100_mean": -18220.918166160583,
+      "after_1000_mean": -15930.602708912455,
+      "delta": 2290.315457248129
+    },
+    "gcs_delivery_pct": {
+      "after_100_mean": 0.0,
+      "after_1000_mean": 5.833333333333334,
+      "delta": 5.833333333333334
+    },
+    "team_coverage_pct": {
+      "after_100_mean": 17.25,
+      "after_1000_mean": 25.812499523162842,
+      "delta": 8.562499523162842
+    }
+  },
+  "ablation_100_step": {
+    "V292_b20": 14773,
+    "V293_b10": 7942,
+    "V292_outside": 457022,
+    "V293_outside": 452170,
+    "V292_tanh": 0.8330892324447632,
+    "V293_tanh": 0.9157308340072632
+  },
+  "limit": [
+    "Only one training seed, cannot demonstrate training convergence",
+    "Building occupancy measured at post-step endpoints, not swept-segment physical collisions",
+    "Safety shield disabled and no explicit collision termination",
+    "No matched V292 1000-step run, so cannot attribute all 1000-step changes solely to building counts",
+    "V292 and V293 change three counts at once"
+  ],
+  "original_json_sha256": "00b00793d36e405ce805fd04ee1a78ed3a95c48dbb8e5e077464f9a74af99232"
+}
