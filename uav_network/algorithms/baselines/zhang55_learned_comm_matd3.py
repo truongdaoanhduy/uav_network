@@ -205,3 +205,16 @@ class Zhang55LearnedCommMATD3(CanonicalContinuousMATD3):
                     for ps,pt in zip(source.parameters(),target.parameters()):
                         pt.mul_(1.0-self.tau).add_(ps,alpha=self.tau)
         return metrics
+
+
+class ZhangV287FootprintLearnedCommMATD3(Zhang55LearnedCommMATD3):
+    """V287: same 95D NN but new sensor; unique incompatible checkpoint ABI."""
+    checkpoint_format = 'v287_zhang_eq26_footprint95_hybrid_matd3_comm3_fp32'
+    baseline_mode = 'v287_zhang_eq26_footprint95'
+
+    def __init__(self, config, observation_dim: int, state_dim: int, device='cpu'):
+        if observation_dim != 95 or state_dim != 570:
+            raise ValueError('V287 requires exactly six 95D local observations')
+        super().__init__(config, observation_dim=observation_dim, state_dim=state_dim, device=device)
+        self.checkpoint_format = type(self).checkpoint_format
+        self.baseline_mode = type(self).baseline_mode
