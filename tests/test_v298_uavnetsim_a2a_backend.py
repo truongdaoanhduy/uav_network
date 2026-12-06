@@ -103,3 +103,58 @@ def test_no_upstream_false_blackout_when_no_blackout_and_physics_is_symmetric():
     assert np.all(g[0] >= 0)
     np.testing.assert_array_equal(g, g.transpose(0, 2, 1))
     assert np.all(np.diag(g[0]) == 0)
+
+def test_real_cuda_a2a_kernel_matches_upstream_path_gain_and_cpu_reference():
+    import warp as wp
+    if not wp.is_cuda_available():
+        pytest.skip("CUDA unavailable; run this parity gate on GPU")
+    from zhang_xue.gpu.kernels.phy_v67 import compute_channel_gain_v67
+    from zhang_xue.environment.rect_geometry_v234 import segment_box_hit
+    p = os.environ.get("UAVNETSIM_UPSTREAM_SOURCE")
+    if not p:
+        pytest.fail("Missing pinned upstream source for CUDA differential")
+    assert subprocess.check_output(["git", "-C", p, "rev-parse", "HEAD"],
+                                   text=True).strip() == PIN
+    import importlib.util
+    # Import actual original function through a child interpreter to avoid 'utils' collisions.
+    src = (
+        "import json,sys;sys.path.insert(0,sys.argv[1]);"
+        "from phy.a2a import path_gain;"
+        "from utils.config import CARRIER_FREQUENCY;"
+        "print(json.dumps([path_gain(float(d),CARRIER_FREQUENCY,m,bool(l)) "
+        "for (d,m,l) in json.loads(sys.argv[2])]))"
+    )
+    rng = np.random.default_rng(44)
+    n = 32
+    positions = np.zeros((n, 2, 3), np.float32)
+    positions[:, :, 2] = 50.
+    # Deterministic distance and blocked/unblocked geometry, orthogonal to blackout.
+    distances = rng.uniform(20., 900., size=n)
+    blocked = [i % 2 == 1 for i in range(n)]
+    positions[:, 1, 0] = distances
+    building = np.zeros((n, 5), np.float32)
+    for i in range(n):
+        building[i] = (float(distances[i] / 2), 0., 5., -5.,
+                       110. if blocked[i] else 20.)
+    assert all(segment_box_hit(positions[i,0], positions[i,1], building[i]) == blocked[i]
+               for i in range(n))
+    truth = json.loads(subprocess.check_output([
+        sys.executable, "-c", src, p,
+        json.dumps([(float(d), "urban" if b else "free_space", 0 if b else 1)
+                    for d,b in zip(distances,blocked)]),
+    ], text=True))
+    device = "cuda:0"
+    gain = wp.zeros((n,2,2),dtype=wp.float32,device=device)
+    wp.launch(
+        compute_channel_gain_v67,dim=(n,2),device=device,
+        inputs=[
+            wp.array(positions,dtype=wp.float32,device=device),
+            wp.array(np.ones((n,2),np.uint8),dtype=wp.uint8,device=device),
+            wp.array(building,dtype=wp.float32,device=device),
+            wp.array(np.zeros((n,3),np.int32),dtype=wp.int32,device=device),
+            gain, 2, 1, 0, 0, 20, 50., 4, 999., 1, 0, 2,
+        ],
+    )
+    actual = gain.numpy()[:,0,1]
+    np.testing.assert_allclose(actual, np.asarray(truth), rtol=4e-5, atol=0.)
+    np.testing.assert_array_equal(gain.numpy()[:,0,1],gain.numpy()[:,1,0])

@@ -26,6 +26,7 @@ def main():
     from zhang_xue.learners.actor_adapter import encode_actor_observation_v277
     from zhang_xue.gpu.zhang_local_ds_v280 import local_ds_from_world_v280
     from zhang_xue.gpu.zhang_eq26_footprint_v287 import eq26_footprint_from_world_v287
+    from uav_network.algorithms.baselines.canonical_continuous import event_driven_comm_action_torch
 
     params = GPUWorldV80Params.from_yaml(
         ROOT / 'research/zhang_xue/configs/scenario_v298_uavnetsim_warp_a2a_t15_b10_no_network3.yaml',
@@ -57,10 +58,14 @@ def main():
     assert torch.isfinite(obs).all()
     sample_gain_before = w.network.data['gain'].numpy()[0].tolist()
     action_xy = torch.zeros((args.envs,6,2),device=args.device,dtype=torch.float32)
-    comm_silent = torch.zeros((args.envs,6),device=args.device,dtype=torch.int32)
+    comm_action_count = 0
     for _ in range(args.steps):
+        # SAME non-learned event-driven GCS-first routing choice as V295/V296.
+        # Only PHY A2A and CW/capture flags differ; do not silently suppress DATA.
+        comm_action = event_driven_comm_action_torch(obs).to(torch.int32)
+        comm_action_count += int((comm_action != 0).sum().item())
         w.step(wp.from_torch(action_xy, dtype=wp.float32),
-               wp.from_torch(comm_silent, dtype=wp.int32))
+               wp.from_torch(comm_action, dtype=wp.int32))
         w.auto_reset_gpu()
         obs = observe()
         assert torch.isfinite(obs).all(), 'nonfinite 95D actor observation'
@@ -78,6 +83,8 @@ def main():
         'gpu_device':args.device,'envs':args.envs,'steps':args.steps,
         'obs_dim':int(obs.shape[-1]),
         'finite_obs':True,
+        'comm_policy':'V295_EVENT_DRIVEN_GCS_FIRST',
+        'non_silent_comm_actions':comm_action_count,
         'observed_peer_slots_mean':float(obs[...,16:51].reshape(args.envs,6,5,7)[...,4].float().sum(-1).mean().item()),
         'sample_gain_row0':sample_gain_before[0],
         'mac_stats':{k:int(np.asarray(net.data[k].numpy()).ravel().sum())
