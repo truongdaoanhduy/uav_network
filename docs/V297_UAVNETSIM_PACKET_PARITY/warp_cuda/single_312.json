@@ -1,0 +1,272 @@
+{
+  "status": "WARP_REAL_GPU_MAC_EVENT_TRACE_PASS",
+  "case": "single_312",
+  "source_file": "zhang_xue.gpu.kernels.events_v67.step_v67",
+  "device": "cuda:0",
+  "cw_mode": "upstream",
+  "strongest_capture_ablation": false,
+  "cw_inclusive_upper": 0,
+  "trace_method": "Real Warp-v67 GPU/CPU MAC event kernel. Sample next scheduled deadline; no cleanroom DES or modified MAC kernel.",
+  "matched_design": {
+    "num_senders": 1,
+    "first_slot": 0,
+    "data_airtime_us": 312,
+    "mac_ack_airtime_us": 120,
+    "shared_a2a_los_gain": true,
+    "hello_disabled": true,
+    "upstream_mac_first_backoff_rng_overridden": true,
+    "upstream_payload_byte_count_if_matched": 20,
+    "simulated_ack_loss_by_reverse_path_gain_zero": false
+  },
+  "gpu_backoff_rng_initial_seeds": {
+    "0": 82
+  },
+  "timeline": [
+    {
+      "time_us": 0,
+      "radios": [
+        {
+          "radio": 0,
+          "state": "IDLE",
+          "deadline_us": 2000000000,
+          "retry": 0,
+          "q_count": 1,
+          "active_slot": -1,
+          "tx_pkt_id": -1,
+          "next_hop": -1,
+          "rx_lock": -1
+        },
+        {
+          "radio": 1,
+          "state": "IDLE",
+          "deadline_us": 2000000000,
+          "retry": 0,
+          "q_count": 0,
+          "active_slot": -1,
+          "tx_pkt_id": -1,
+          "next_hop": -1,
+          "rx_lock": -1
+        }
+      ],
+      "stats": {
+        "stats_mac_ack": 0,
+        "stats_retry": 0,
+        "stats_drop": 0,
+        "stats_gcs": 0,
+        "stats_e2e": 0,
+        "stats_ttl": 0,
+        "stats_loop": 0,
+        "overflow": 0
+      }
+    },
+    {
+      "time_us": 1,
+      "radios": [
+        {
+          "radio": 0,
+          "state": "DIFS",
+          "deadline_us": 50,
+          "retry": 0,
+          "q_count": 1,
+          "active_slot": -1,
+          "tx_pkt_id": -1,
+          "next_hop": -1,
+          "rx_lock": -1
+        },
+        {
+          "radio": 1,
+          "state": "IDLE",
+          "deadline_us": 2000000000,
+          "retry": 0,
+          "q_count": 0,
+          "active_slot": -1,
+          "tx_pkt_id": -1,
+          "next_hop": -1,
+          "rx_lock": -1
+        }
+      ],
+      "stats": {
+        "stats_mac_ack": 0,
+        "stats_retry": 0,
+        "stats_drop": 0,
+        "stats_gcs": 0,
+        "stats_e2e": 0,
+        "stats_ttl": 0,
+        "stats_loop": 0,
+        "overflow": 0
+      }
+    },
+    {
+      "time_us": 50,
+      "radios": [
+        {
+          "radio": 0,
+          "state": "TX",
+          "deadline_us": 362,
+          "retry": 0,
+          "q_count": 1,
+          "active_slot": 0,
+          "tx_pkt_id": 1,
+          "next_hop": 1,
+          "rx_lock": -1
+        },
+        {
+          "radio": 1,
+          "state": "IDLE",
+          "deadline_us": 2000000000,
+          "retry": 0,
+          "q_count": 0,
+          "active_slot": -1,
+          "tx_pkt_id": -1,
+          "next_hop": -1,
+          "rx_lock": 0
+        }
+      ],
+      "stats": {
+        "stats_mac_ack": 0,
+        "stats_retry": 0,
+        "stats_drop": 0,
+        "stats_gcs": 0,
+        "stats_e2e": 0,
+        "stats_ttl": 0,
+        "stats_loop": 0,
+        "overflow": 0
+      }
+    },
+    {
+      "time_us": 362,
+      "radios": [
+        {
+          "radio": 0,
+          "state": "WAIT_ACK",
+          "deadline_us": 542,
+          "retry": 0,
+          "q_count": 1,
+          "active_slot": 0,
+          "tx_pkt_id": 1,
+          "next_hop": 1,
+          "rx_lock": -1
+        },
+        {
+          "radio": 1,
+          "state": "SIFS",
+          "deadline_us": 372,
+          "retry": 0,
+          "q_count": 1,
+          "active_slot": -1,
+          "tx_pkt_id": -1,
+          "next_hop": -1,
+          "rx_lock": -1
+        }
+      ],
+      "stats": {
+        "stats_mac_ack": 0,
+        "stats_retry": 0,
+        "stats_drop": 0,
+        "stats_gcs": 1,
+        "stats_e2e": 0,
+        "stats_ttl": 0,
+        "stats_loop": 0,
+        "overflow": 0
+      }
+    },
+    {
+      "time_us": 372,
+      "radios": [
+        {
+          "radio": 0,
+          "state": "WAIT_ACK",
+          "deadline_us": 542,
+          "retry": 0,
+          "q_count": 1,
+          "active_slot": 0,
+          "tx_pkt_id": 1,
+          "next_hop": 1,
+          "rx_lock": 1
+        },
+        {
+          "radio": 1,
+          "state": "TX_ACK",
+          "deadline_us": 492,
+          "retry": 0,
+          "q_count": 1,
+          "active_slot": -1,
+          "tx_pkt_id": 1,
+          "next_hop": 0,
+          "rx_lock": -1
+        }
+      ],
+      "stats": {
+        "stats_mac_ack": 0,
+        "stats_retry": 0,
+        "stats_drop": 0,
+        "stats_gcs": 1,
+        "stats_e2e": 0,
+        "stats_ttl": 0,
+        "stats_loop": 0,
+        "overflow": 0
+      }
+    },
+    {
+      "time_us": 492,
+      "radios": [
+        {
+          "radio": 0,
+          "state": "IDLE",
+          "deadline_us": 2000000000,
+          "retry": 0,
+          "q_count": 0,
+          "active_slot": -1,
+          "tx_pkt_id": 1,
+          "next_hop": 1,
+          "rx_lock": -1
+        },
+        {
+          "radio": 1,
+          "state": "IDLE",
+          "deadline_us": 2000000000,
+          "retry": 0,
+          "q_count": 1,
+          "active_slot": -1,
+          "tx_pkt_id": 1,
+          "next_hop": 0,
+          "rx_lock": -1
+        }
+      ],
+      "stats": {
+        "stats_mac_ack": 1,
+        "stats_retry": 0,
+        "stats_drop": 0,
+        "stats_gcs": 1,
+        "stats_e2e": 0,
+        "stats_ttl": 0,
+        "stats_loop": 0,
+        "overflow": 0
+      }
+    }
+  ],
+  "tx_start_events": [
+    {
+      "time_us": 50,
+      "radio": 0,
+      "state": "TX"
+    },
+    {
+      "time_us": 372,
+      "radio": 1,
+      "state": "TX_ACK"
+    }
+  ],
+  "ending_stats": {
+    "stats_mac_ack": 1,
+    "stats_retry": 0,
+    "stats_drop": 0,
+    "stats_gcs": 1,
+    "stats_e2e": 0,
+    "stats_ttl": 0,
+    "stats_loop": 0,
+    "overflow": 0
+  },
+  "source_sha256": "4cfa23c6f52477f46e997470b0d8ef01cff734478988a7b99946f4aa2761e9da",
+  "caveat": "Frozen scenario uses different RF/buildings, payloads, HELLO and queue scheduling; controlled probe is NOT full V157 E2E packet parity."
+}

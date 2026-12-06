@@ -1,0 +1,44 @@
+{
+  "status": "VERIFIED_EXACT_MATCH_IN_CONTROLLED_SINGLE_PACKET_BUT_STRICT_UAVNETSIM_PARITY_DISPROVEN",
+  "parity_proven": false,
+  "controlled_single_packet_match": true,
+  "collision_capture_same": false,
+  "ack_loss_ttl_same": false,
+  "capture_optin_recovers_one_stronger_frame_at_t382": true,
+  "upstream_pin": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
+  "device": "cuda:0",
+  "capture_used_in_V296": false,
+  "frame_bytes_comparable": false,
+  "native_upstream_1024B_us": 4328,
+  "warp_packed_1_entry_us": 312,
+  "target_scenarios_tested": [
+    "single_1024",
+    "single_312",
+    "collision_312",
+    "ack_loss_312"
+  ],
+  "warp_kernel_sha256": {
+    "events_v67.py": "4cfa23c6f52477f46e997470b0d8ef01cff734478988a7b99946f4aa2761e9da",
+    "mac_v67.py": "23b640523d4a581d8ecc958bcff2690e0b914f9123e9c0168d5eade9f5de2623",
+    "mac_rng_v251.py": "a9ee8a4f0806582bd6712a343eb9cbb57869d1c3a92046cf0292f484a7d6b48e"
+  },
+  "results_sha256": {
+    "REAL_UPSTREAM_VS_FRESH_CUDA_COMPARISON.json": "abe16fdacae58a6e652d86170e99cfabd745022ee8c13264b202d8c6cfc7c589",
+    "ablation_capture/collision_capture.json": "79c1d1d8b143aee59b0f64777126c8263c877e0d30dcb4b8234f89dacb52d249",
+    "production_cw/single_312.json": "29eb6e98b200024bc4d26fc6e739d1230cd20b367f3551d3ac235f43667f0ae0",
+    "upstream_simpy/ack_loss_312.json": "332ed5d36e655534eebbd12cd00dcc67ac6fad7733e2e5fef1cfa093eefcd0d5",
+    "upstream_simpy/collision_312.json": "20c347a5f52f93662d3779d89a91c6f827ae08ee76d8a6f208c5f224083a0321",
+    "upstream_simpy/single_1024.json": "11059afd76fe67064941609051310617b96550eb4b56f109544fd91eb258fe46",
+    "upstream_simpy/single_312.json": "105e8cba88c60199a8ed9cebdc3db2277da33546362aa8d434891600614fb3f5",
+    "warp_cuda/ack_loss_312.json": "aa88aa8bf0427dc41be3a50639beda68856f31f984a0296a6bb57a78013e3da5",
+    "warp_cuda/collision_312.json": "5789449d379c6da91fab445de5f72b341823f274a4a4f5a5349c4786d1e5febb",
+    "warp_cuda/single_312.json": "ff60d0d86bcee4f07335669cb9393514e55aa1e358ac313869603ea8b9666b9d"
+  },
+  "scope_limitations": [
+    "A2A LoS and manually matched first-backoff RNG; not SionnaRT",
+    "Tiny 1–2 sender test, not six UAV + GCS mobility/DS/blackouts",
+    "UavNetSim and Warp on-wire evidence payload layouts not byte-identical",
+    "No DSDV vs project HELLO-DV entire routing trace parity",
+    "No full packet distribution/seed sweep or 1024-environment network A/B"
+  ]
+}

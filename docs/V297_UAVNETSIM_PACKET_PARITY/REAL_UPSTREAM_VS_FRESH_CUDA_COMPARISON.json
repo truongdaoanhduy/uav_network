@@ -1,0 +1,68 @@
+{
+  "status": "REAL_UPSTREAM_SIMPY_PACKET_TRACE_COMPARISON_COMPLETE_WITH_DOCUMENTED_MISMATCHES",
+  "upstream_original_source_used": true,
+  "upstream_git_commit": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
+  "matched_single_packet_312us": {
+    "single_data_start": {
+      "upstream_t_us": [
+        50
+      ],
+      "warp_t_us": [
+        50
+      ],
+      "match": true
+    },
+    "single_MAC_ACK_start": {
+      "upstream_t_us": [
+        372
+      ],
+      "warp_t_us": [
+        372
+      ],
+      "match": true
+    },
+    "single_MAC_ACK_complete": {
+      "upstream_t_us": [
+        492
+      ],
+      "warp_first_counter_t_us": [
+        492
+      ],
+      "match": true
+    }
+  },
+  "unmatched_upstream_default_packet_bytes": 1024,
+  "default_packet_airtime_us_upstream": 4328,
+  "native_warp_packed_frame_airtime_us": 312,
+  "simultaneous_collision_capture": {
+    "first_tx_time_us": 70,
+    "frame_end_time_us": 382,
+    "upstream_first_arrival_success_sources": [
+      1
+    ],
+    "upstream_first_arrival_failed_sources": [
+      0
+    ],
+    "upstream_success_sinr_db": 12.041002267078344,
+    "upstream_failed_sinr_db": -12.041212174290097,
+    "warp_gcs_delivered_at_frame_end": 0,
+    "same_packet_outcomes": false,
+    "root_cause": "Upstream per-packet interference SINR supports stronger-user capture; Warp rx_lock first-acquired suppresses stronger same-start sender.",
+    "can_claim_bit_exact_parity": false
+  },
+  "ack_loss_and_ttl": {
+    "upstream_mac_ack_frames_before_ttl_drops": 2,
+    "upstream_ttl_exceeded_drops_after_retries": 3,
+    "warp_mac_ack_frames": 5,
+    "warp_mac_retries": 5,
+    "warp_mac_drops": 1,
+    "same_packet_outcomes": false,
+    "root_cause": "Upstream DataPacket.increase_ttl() on every MAC re-TX and Drone.receive enforces hop TTL; Warp packet retry TTL is different; reverse ACK loss injected in both."
+  },
+  "actual_upstream_PHY_is_Sionna_RT": false,
+  "actual_upstream_PHY_is_A2A_LoS": true,
+  "upstream_complete_mobility_routing_processes_run": false,
+  "warp_V157_frozen_full_mission_parity": false,
+  "canonical_frozen_scenario_unmodified": true,
+  "interpretation": "Isolated packet-event parity matches under matched frame/PHY/RNG; deliberate baseline and capture/TTL behavior differ. This evidence INVALIDATES claiming strict UavNetSim packet-level parity."
+}
