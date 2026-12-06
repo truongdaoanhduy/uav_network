@@ -18,11 +18,14 @@ from zhang_xue.gpu.state_v67 import wp
 class GPUWorldV80Params(GPUWorldV79Params):
     dt_s: float = 1.0
     strict_braking_terminate: bool = False  # False = CPU trajectory_safety_violations parity
+    zhang_force_action: bool = False  # V283 Eq.(1): two 2D force controls, m=1, Fmax=m*a_max
 
     def validate(self) -> None:
         super().validate()
         if type(self.strict_braking_terminate) is not bool:
             raise ValueError("strict_braking_terminate must be bool")
+        if type(self.zhang_force_action) is not bool:
+            raise ValueError("zhang_force_action must be bool")
         # V79 fixed MAC duration, sensing sampling and physical shield assume dt=1s.
         # Reject alternative dt instead of silently simulating a different experiment.
         if type(self.dt_s) not in (int, float) or not math.isfinite(self.dt_s) or abs(self.dt_s - 1.0) > 1.0e-12:
@@ -74,6 +77,10 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
         if accel_mode_text not in ("0","1","2"):
             raise ValueError("UAV_V218_ACCEL_MODE must be 0=V157, 1=elliptical delta-v, 2=Shirley-Chiu delta-v")
         accel_mode=int(accel_mode_text)
+        if p.zhang_force_action:
+            if accel_mode or disk_mode or disk_weight:
+                raise ValueError("Zhang force action cannot combine with V218 acceleration / V215 action decoding")
+            accel_mode=3
         if accel_mode and (disk_mode != 0 or disk_weight != 0):
             raise ValueError("V218 acceleration space cannot combine with V215 projection or reward penalty")
         self._launch(validate_actions_v246, self.envs, [

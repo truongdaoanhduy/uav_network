@@ -93,6 +93,23 @@ if HAS_WARP:
             cx = decoded[0] * v_max
             cy = decoded[1] * v_max
             v_nom = _clamp_vel_v80(vel[e, u, 0], vel[e, u, 1], cx, cy, dt_s, v_max, a_max)
+        elif accel_mode == 3:
+            # V283: Zhang (2024) Eq.(1): F=Fmax*action, m=1,
+            # v_{t+1}=speed_clip(v_t + F/m*dt); p uses post-shield v_{t+1}.
+            # Paper gives no Fmax, thus Fmax=m*a_max is our physical limit.
+            # Keep force magnitude bounded by a_max, not independent axis clips.
+            ax=wp.clamp(act[e,u,0],-1.0,1.0)
+            ay=wp.clamp(act[e,u,1],-1.0,1.0)
+            force_norm=wp.sqrt(ax*ax+ay*ay)
+            force_scale=1.0/wp.max(1.0,force_norm)
+            vx=vel[e,u,0]+ax*force_scale*a_max*dt_s
+            vy=vel[e,u,1]+ay*force_scale*a_max*dt_s
+            speed=wp.sqrt(vx*vx+vy*vy)
+            if speed>v_max and speed>1e-12:
+                clip=v_max/speed
+                vx=vx*clip
+                vy=vy*clip
+            v_nom=wp.vec2(vx,vy)
         else:
             # V218 OPT-IN ENV-ONLY CONTROL; not the original MDP.
             # 1=elliptical, 2=Shirley-Chiu; both keep 2 continuous XY actions.

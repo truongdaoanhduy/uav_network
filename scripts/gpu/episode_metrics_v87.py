@@ -256,6 +256,7 @@ def evaluate_policy_heldout(
     strict_braking_terminate: bool = False,
     include_local_ds_metrics: bool = False,
     actor_observation_mode: str = "full553",
+    zhang_force_action: bool = False,
 ) -> Dict[str, object]:
     """Run deterministic policy evaluation on independent held-out worlds (no training updates)."""
     import torch
@@ -267,6 +268,7 @@ def evaluate_policy_heldout(
         scenario_overrides=tuple(scenario_overrides),
         horizon=int(horizon), strict_braking_terminate=bool(strict_braking_terminate),
         emit_pooled_observation=(actor_observation_mode != "zhang_local55"),
+        zhang_force_action=bool(zhang_force_action),
     )
     # The standalone evaluator can run before any Warp world or launcher exists.
     # Initialize Warp before converting the first Torch CUDA stream.
@@ -340,5 +342,6 @@ def evaluate_policy_heldout(
     out["eval_seed"] = int(eval_seed)
     out["eval_episodes_requested"] = int(episodes)
     out["deterministic"] = True
+    out["world_params_zhang_force_action"] = bool(params.zhang_force_action)
     out["overflow_checked_steps"] = int(overflow_checked_steps)
     return out

@@ -43,6 +43,8 @@ def main() -> int:
     parser.add_argument("--baseline-mode", choices=["hybrid", "canonical_continuous"], default="hybrid")
     parser.add_argument("--learned-communication", action="store_true",
                         help="V282 opt-in Zhang55 hybrid MATD3: learn masked SILENT/GCS/PEER destination, not heuristic")
+    parser.add_argument("--zhang-force-action", action="store_true",
+                        help="V283 opt-in Zhang Eq.(1) force XY, m=1 and Fmax=m*a_max (not V282 target velocity)")
     parser.add_argument("--actor-observation-mode", choices=["full553", "ds_lean353", "zhang_local55"], default="full553",
                         help="V277 opt-in actor input ablation; default preserves original 553-dimensional baseline")
     parser.add_argument("--matd3-actor-bn", action="store_true", help="Opt-in last hidden BatchNorm / sqrt(width); native canonical MATD3 only")
@@ -86,6 +88,10 @@ def main() -> int:
         or args.checkpoint_interval or args.state_checkpoint
     ):
         parser.error("V282 learned communication is a separate Zhang55 hybrid MATD3 experiment; no BN/resume")
+    if args.zhang_force_action and not args.learned_communication:
+        parser.error("V283 Zhang force requires separately identified Zhang55 learned-communication variant")
+    if args.zhang_force_action and args.resume:
+        parser.error("V283 Zhang force cannot resume a V282 velocity-action model")
     if args.actor_observation_mode != "full553" and args.resume:
         parser.error("V277 lean observation cannot resume a 553-dimensional checkpoint")
     if args.matd3_actor_bn and args.matd3_actor_hidden_bn: parser.error("Select only one MATD3 actor BatchNorm variant")
@@ -135,8 +141,11 @@ def main() -> int:
         "replay_capacity_requested": int(args.replay_capacity),
         "replay_backend":args.replay_backend, "replay_storage_dtype":"fp32",
         "replay_action_mode": args.replay_action_mode,
-        "baseline_mode": ("zhang55_hybrid_learned_comm" if args.learned_communication else args.baseline_mode),
+        "baseline_mode": ("zhang55_force_hybrid_learned_comm" if args.zhang_force_action else
+                          "zhang55_hybrid_learned_comm" if args.learned_communication else args.baseline_mode),
         "underlying_config_mode": args.baseline_mode,
+        "action_semantics": ("zhang_2024_force_xy_eq1_m1_bounded_Fmax_m_a_max" if args.zhang_force_action
+                             else "target_planar_velocity_xy"),
         "actor_architecture": ("independent_relu256x256_xy2_comm3" if args.learned_communication
                               else "two_hidden_batchnorm_relu" if args.matd3_actor_hidden_bn
                               else "penultimate_batchnorm_scaled" if args.matd3_actor_bn else "baseline"),
@@ -220,7 +229,8 @@ def main() -> int:
         np.random.seed(args.seed)
         torch.manual_seed(args.seed)
         overrides = {"strict_braking_terminate": bool(args.strict_braking_terminate),
-                     "emit_pooled_observation": args.actor_observation_mode != "zhang_local55"}
+                     "emit_pooled_observation": args.actor_observation_mode != "zhang_local55",
+                     "zhang_force_action": bool(args.zhang_force_action)}
         if args.horizon is not None:
             overrides["horizon"] = int(args.horizon)
         params = GPUWorldV80Params.from_yaml(
@@ -443,6 +453,7 @@ def main() -> int:
                         learner_device=args.learner_device,
                         strict_braking_terminate=bool(args.strict_braking_terminate),
                         actor_observation_mode=args.actor_observation_mode,
+                        zhang_force_action=bool(args.zhang_force_action),
                     )
                 rank=validation_rank(validation)
                 row={"vector_step":i+1,
@@ -523,6 +534,7 @@ def main() -> int:
                 learner_device=args.learner_device,
                 strict_braking_terminate=bool(args.strict_braking_terminate),
                 actor_observation_mode=args.actor_observation_mode,
+                zhang_force_action=bool(args.zhang_force_action),
             )
             if args.matd3_actor_bn or args.matd3_actor_hidden_bn: result["actor_eval_diagnostics"] = learner.end_eval_diagnostics()
         result["integration_pass"] = True

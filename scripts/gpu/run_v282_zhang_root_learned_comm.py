@@ -17,7 +17,7 @@ SCENARIO=ROOT/'research/zhang_xue/configs/scenario_v275_energy220k_h1000_h50_a45
 LEARNER=ROOT/'configs/learners/v85_canonical_matd3_masac_baseline.yaml'
 LOCKED=('--algorithm','--actor-observation-mode','--baseline-mode','--replay-action-mode',
         '--scenario','--scenario-set','--learner-config','--resume','--learned-communication',
-        '--matd3-actor-bn','--matd3-actor-hidden-bn')
+        '--matd3-actor-bn','--matd3-actor-hidden-bn','--zhang-force-action')
 
 def build_command(argv:list[str])->list[str]:
     # Algorithm explicitly demanded by caller for provenance. Forbid impostor.
