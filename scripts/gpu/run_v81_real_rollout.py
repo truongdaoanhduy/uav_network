@@ -47,6 +47,8 @@ def main() -> int:
                         help="V283 opt-in Zhang Eq.(1) force XY, m=1 and Fmax=m*a_max (not V282 target velocity)")
     parser.add_argument("--zhang-reward-no-shield", action="store_true",
                         help="V284 opt-in Zhang penalty Eq29-32 with no 66-candidate safety shield")
+    parser.add_argument("--zhang-smaller-scene-v293",action="store_true",
+                        help="V293 15 targets, 10 buildings, 3 no-network zones; V292 physics")
     parser.add_argument("--zhang-amax10-v292",action="store_true",
                         help="V292: 10m/s² acceleration cap with V291 tau .95 and vmax 50")
     parser.add_argument("--zhang-confirm95-v291",action="store_true",
@@ -91,11 +93,17 @@ def main() -> int:
     parser.add_argument("--allow-experimental-physics", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.zhang_smaller_scene_v293:
+        if not args.zhang_amax10_v292:
+            parser.error('V293 requires the V292 amax10 lineage')
+        from scripts.gpu.run_v293_smaller_scenario import SCENARIO as V293_SCENARIO
+        if args.scenario.resolve() != V293_SCENARIO.resolve():
+            parser.error('V293 requires exact dedicated 15/10/3 scenario YAML')
     if args.zhang_amax10_v292:
         if not args.zhang_confirm95_v291:
             parser.error('V292 requires V291 target threshold chain')
         from scripts.gpu.run_v292_zhang_amax10 import SCENARIO as V292_SCENARIO
-        if args.scenario.resolve() != V292_SCENARIO.resolve():
+        if not args.zhang_smaller_scene_v293 and args.scenario.resolve() != V292_SCENARIO.resolve():
             parser.error('V292 locks the 10m/s² scenario YAML')
     if args.zhang_confirm95_v291:
         if not args.zhang_vmax50_v290:
@@ -194,7 +202,8 @@ def main() -> int:
         "replay_capacity_requested": int(args.replay_capacity),
         "replay_backend":args.replay_backend, "replay_storage_dtype":"fp32",
         "replay_action_mode": args.replay_action_mode,
-        "baseline_mode": ("v292_zhang_amax10_hidden_bn_matd3" if args.zhang_amax10_v292 else
+        "baseline_mode": ("v293_zhang_t15_b10_blackout3_hidden_bn_matd3" if args.zhang_smaller_scene_v293 else
+                          "v292_zhang_amax10_hidden_bn_matd3" if args.zhang_amax10_v292 else
                           "v291_zhang_confirm95_hidden_bn_matd3" if args.zhang_confirm95_v291 else
                           "v290_zhang_vmax50_hidden_bn_matd3" if args.zhang_vmax50_v290 else
                           "v289_zhang_reward_actor_hidden_bn_learned_comm" if args.zhang_actor_hidden_bn_v289 else
@@ -216,7 +225,8 @@ def main() -> int:
                         "event_driven_zero_oracle" if args.baseline_mode == "canonical_continuous"
                         else "learned_compact_3"),
         "learned_communication": bool(args.learned_communication),
-        "algorithm_variant": ("v292_zhang_amax10_hidden_bn_matd3" if args.zhang_amax10_v292 else
+        "algorithm_variant": ("v293_zhang_t15_b10_blackout3_hidden_bn_matd3" if args.zhang_smaller_scene_v293 else
+                              "v292_zhang_amax10_hidden_bn_matd3" if args.zhang_amax10_v292 else
                               "v291_zhang_confirm95_hidden_bn_matd3" if args.zhang_confirm95_v291 else
                               "v290_zhang_vmax50_hidden_bn_95d_matd3" if args.zhang_vmax50_v290 else
                               "v289_zhang_reward_hidden_bn_95d_matd3_learned_comm" if args.zhang_actor_hidden_bn_v289 else
@@ -239,6 +249,7 @@ def main() -> int:
         "zhang_vmax50_v290": bool(args.zhang_vmax50_v290),
         "zhang_confirm95_v291": bool(args.zhang_confirm95_v291),
         "zhang_amax10_v292": bool(args.zhang_amax10_v292),
+        "zhang_smaller_scene_v293": bool(args.zhang_smaller_scene_v293),
         "v292_accel_limit_mps2": 10.0 if args.zhang_amax10_v292 else None,
         "v291_target_criterion": "mF_ge_0.95_only" if args.zhang_confirm95_v291 else None,
         "v290_max_speed_mps": 50.0 if args.zhang_vmax50_v290 else None,
@@ -341,6 +352,9 @@ def main() -> int:
                or params.a_max_mps2 != (10.0 if args.zhang_amax10_v292 else 5.0)
                or params.dt_s != 1.0):
             raise ValueError('V290–V292 require v_max=50, dt=1 and isolated acceleration cap')
+        if args.zhang_smaller_scene_v293 and (
+                params.num_targets != 15 or params.num_buildings != 10 or params.num_blackouts != 3):
+            raise ValueError('V293 requires exactly 15 targets, 10 buildings, 3 blackouts')
         if args.zhang_confirm95_v291 and (
                 params.confirm_th != 0.95 or params.ds_uncertainty_ceiling != 1.0):
             raise ValueError('V291 requires tau=0.95 and disabled uncertainty gate (ceiling=1)')
@@ -386,6 +400,9 @@ def main() -> int:
                 if args.zhang_amax10_v292:
                     from uav_network.algorithms.baselines.zhang55_learned_comm_matd3 import ZhangV292Acceleration10MATD3
                     learner_cls = ZhangV292Acceleration10MATD3
+                if args.zhang_smaller_scene_v293:
+                    from uav_network.algorithms.baselines.zhang55_learned_comm_matd3 import ZhangV293SmallerSceneMATD3
+                    learner_cls = ZhangV293SmallerSceneMATD3
         else:
             learner_cls = MATD3 if args.algorithm == "matd3" else MASAC
         if args.matd3_actor_bn:

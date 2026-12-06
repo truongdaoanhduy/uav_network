@@ -330,3 +330,9 @@ class ZhangV292Acceleration10MATD3(ZhangV291ZhangConfirm95MATD3):
     """Acceleration changes transition dynamics; keep checkpoints independent."""
     checkpoint_format='v292_zhang_tau095_vmax50_amax10_hidden_bn_matd3_fp32'
     baseline_mode='v292_zhang_amax10_hidden_bn_matd3'
+
+
+class ZhangV293SmallerSceneMATD3(ZhangV292Acceleration10MATD3):
+    """New mission geometry/target distribution: keep policy weights ABI isolated."""
+    checkpoint_format='v293_zhang_tau095_vmax50_amax10_15t10b3bo_hidden_bn_matd3'
+    baseline_mode='v293_zhang_t15_b10_blackout3_hidden_bn_matd3'
