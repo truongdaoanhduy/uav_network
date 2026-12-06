@@ -266,6 +266,7 @@ def evaluate_policy_heldout(
         scenario_path, envs=int(episodes), device=world_device, seed=int(eval_seed),
         scenario_overrides=tuple(scenario_overrides),
         horizon=int(horizon), strict_braking_terminate=bool(strict_braking_terminate),
+        emit_pooled_observation=(actor_observation_mode != "zhang_local55"),
     )
     # The standalone evaluator can run before any Warp world or launcher exists.
     # Initialize Warp before converting the first Torch CUDA stream.

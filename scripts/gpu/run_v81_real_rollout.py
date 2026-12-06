@@ -41,6 +41,8 @@ def main() -> int:
     parser.add_argument("--compact-final-capacity", type=int, default=65536)
     parser.add_argument("--replay-action-mode", choices=["raw", "raw_penalized", "executed", "dual"], default="raw")
     parser.add_argument("--baseline-mode", choices=["hybrid", "canonical_continuous"], default="hybrid")
+    parser.add_argument("--learned-communication", action="store_true",
+                        help="V282 opt-in Zhang55 hybrid MATD3: learn masked SILENT/GCS/PEER destination, not heuristic")
     parser.add_argument("--actor-observation-mode", choices=["full553", "ds_lean353", "zhang_local55"], default="full553",
                         help="V277 opt-in actor input ablation; default preserves original 553-dimensional baseline")
     parser.add_argument("--matd3-actor-bn", action="store_true", help="Opt-in last hidden BatchNorm / sqrt(width); native canonical MATD3 only")
@@ -77,6 +79,13 @@ def main() -> int:
     args = parser.parse_args()
     if args.actor_observation_mode in ("ds_lean353", "zhang_local55") and args.baseline_mode != "canonical_continuous":
         parser.error("V277 lean observation is a canonical continuous MATD3/MASAC ablation only")
+    if args.learned_communication and (
+        args.algorithm != "matd3" or args.actor_observation_mode != "zhang_local55"
+        or args.baseline_mode != "canonical_continuous" or args.replay_action_mode != "raw"
+        or args.matd3_actor_bn or args.matd3_actor_hidden_bn or args.resume
+        or args.checkpoint_interval or args.state_checkpoint
+    ):
+        parser.error("V282 learned communication is a separate Zhang55 hybrid MATD3 experiment; no BN/resume")
     if args.actor_observation_mode != "full553" and args.resume:
         parser.error("V277 lean observation cannot resume a 553-dimensional checkpoint")
     if args.matd3_actor_bn and args.matd3_actor_hidden_bn: parser.error("Select only one MATD3 actor BatchNorm variant")
@@ -128,7 +137,12 @@ def main() -> int:
         "replay_action_mode": args.replay_action_mode,
         "baseline_mode": args.baseline_mode,
         "actor_architecture": ("two_hidden_batchnorm_relu" if args.matd3_actor_hidden_bn else "penultimate_batchnorm_scaled" if args.matd3_actor_bn else "baseline"),
-        "comm_policy": ("event_driven_zero_oracle" if args.baseline_mode == "canonical_continuous" else "learned_compact_3"),
+        "comm_policy": ("learned_masked_3class" if args.learned_communication else
+                        "event_driven_zero_oracle" if args.baseline_mode == "canonical_continuous"
+                        else "learned_compact_3"),
+        "learned_communication": bool(args.learned_communication),
+        "algorithm_variant": ("zhang55_hybrid_matd3_learned_comm" if args.learned_communication
+                              else "standard_"+str(args.algorithm)),
         "shield_penalty_lambda": float(args.shield_penalty_lambda),
         "dual_penalty_transitions_added": 0,
         "world_device": args.world_device, "learner_device": args.learner_device,
@@ -202,7 +216,8 @@ def main() -> int:
         random.seed(args.seed)
         np.random.seed(args.seed)
         torch.manual_seed(args.seed)
-        overrides = {"strict_braking_terminate": bool(args.strict_braking_terminate)}
+        overrides = {"strict_braking_terminate": bool(args.strict_braking_terminate),
+                     "emit_pooled_observation": args.actor_observation_mode != "zhang_local55"}
         if args.horizon is not None:
             overrides["horizon"] = int(args.horizon)
         params = GPUWorldV80Params.from_yaml(
@@ -226,6 +241,9 @@ def main() -> int:
                 CanonicalContinuousMASAC, CanonicalContinuousMATD3,
             )
             learner_cls = CanonicalContinuousMATD3 if args.algorithm == "matd3" else CanonicalContinuousMASAC
+            if args.learned_communication:
+                from uav_network.algorithms.baselines.zhang55_learned_comm_matd3 import Zhang55LearnedCommMATD3
+                learner_cls = Zhang55LearnedCommMATD3
         else:
             learner_cls = MATD3 if args.algorithm == "matd3" else MASAC
         if args.matd3_actor_bn:
@@ -254,6 +272,8 @@ def main() -> int:
         from episode_metrics_v87 import CompletedEpisodeTracker, evaluate_policy_heldout
         ep_tracker = CompletedEpisodeTracker(args.envs, e_max_j=float(params.e_max_j), num_targets=int(params.num_targets))
         gpu_totals = torch.zeros(11, dtype=torch.int64, device=args.learner_device)
+        comm_action_totals = torch.zeros(3,dtype=torch.int64,device=args.learner_device) if args.learned_communication else None
+        comm_legal_totals = torch.zeros(3,dtype=torch.int64,device=args.learner_device) if args.learned_communication else None
         last_record = None
         previous_logged_totals = [0] * 11
         previous_logged_step = 0
@@ -263,7 +283,9 @@ def main() -> int:
         identity=run_identity(
             args, runner_path=Path(__file__), scenario_path=args.scenario,
             learner_path=args.learner_config,
-            model_path=(ROOT/"uav_network/algorithms/baselines/canonical_continuous.py"
+            model_path=(ROOT/"uav_network/algorithms/baselines/zhang55_learned_comm_matd3.py"
+                        if args.learned_communication else
+                        ROOT/"uav_network/algorithms/baselines/canonical_continuous.py"
                         if args.baseline_mode=="canonical_continuous" else None),
             device_name=(torch.cuda.get_device_name(0) if args.learner_device.startswith("cuda") or args.learner_device=="cuda" else str(args.learner_device)),
         )
@@ -312,9 +334,22 @@ def main() -> int:
             state = old.reshape(args.envs, -1)
             if i*args.envs < args.uniform_warmup_transitions:
                 action=uniform_warmup_action(old)
+                if args.learned_communication:
+                    from uav_network.algorithms.core.action_types import Action
+                    # Sample categorical communication uniformly among *legal local actions*.
+                    # The original warmup helper is XY-only; do not leak its GCS heuristic
+                    # into the learned communication experiment's replay distribution.
+                    valid=old[...,-3:].float()
+                    destination=torch.multinomial(valid.reshape(-1,3),1).reshape(args.envs,6)
+                    destination=torch.where(old[...,9]>0.5,destination,torch.zeros_like(destination))
+                    action=Action(action.continuous,destination)
                 result["uniform_random_exploration_rows"] += args.envs
             else:
                 action = learner.act_batch(old, deterministic=False, return_tensors=True)
+            if args.learned_communication:
+                comm_action_totals += torch.bincount(
+                    action.destination.to(args.learner_device).long().reshape(-1),minlength=3)
+                comm_legal_totals += (old[...,-3:]>0.5).long().sum(dim=(0,1))
             act_cont = action.continuous.to(args.world_device).contiguous()
             act_dest = action.destination.to(device=args.world_device, dtype=torch.int32).contiguous()
             world.step(wp.from_torch(act_cont, dtype=wp.float32), wp.from_torch(act_dest, dtype=wp.int32))
@@ -466,6 +501,10 @@ def main() -> int:
         }
         if any(not torch.isfinite(p).all() for p in learner.parameters()):
             raise FloatingPointError("non-finite final model parameters")
+        if args.learned_communication:
+            labels=("SILENT","GCS","PEER")
+            result["learned_comm_action_counts"] = dict(zip(labels,comm_action_totals.cpu().tolist()))
+            result["learned_comm_legal_counts"] = dict(zip(labels,comm_legal_totals.cpu().tolist()))
         result["mission_snapshot"] = mission_snapshot(world)
         result["completed_episodes_summary"] = ep_tracker.summary()
         if args.save_checkpoint is not None:

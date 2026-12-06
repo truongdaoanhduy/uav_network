@@ -1,0 +1,195 @@
+"""V282 hybrid MATD3: Zhang's local DS + XY, extended with a learned MAC decision.
+
+This is NOT Zhang's DCDDPG and NOT vanilla MATD3. It keeps the frozen V280
+world/DS/sensor/reward/PHY/shield, and adds a masked 3-class application
+communication action.  Classes: 0 SILENT, 1 GCS, 2 PEER (route resolver chooses
+the actual peer when legal). The TX power is still fixed at 0.1 W.
+
+The joint centralized critics *must* see both actions to backpropagate
+the communication decision and to preserve the proper Bellman state/action.
+"""
+from __future__ import annotations
+
+from copy import deepcopy
+
+import numpy as np
+
+from uav_network.algorithms.baselines.canonical_continuous import (
+    CanonicalContinuousMATD3, _plain_relu_mlp,
+)
+from uav_network.algorithms.core.action_types import Action
+
+
+class Zhang55LearnedCommMATD3(CanonicalContinuousMATD3):
+    algorithm = "matd3"
+    checkpoint_format = "v282_zhang_local55_hybrid_matd3_comm3_fp32"
+    baseline_mode = "zhang55_hybrid_learned_comm"
+
+    def __init__(self, config, observation_dim: int, state_dim: int, device="cpu"):
+        import torch
+        from torch import nn
+        if observation_dim != 55 or state_dim != 6 * 55:
+            raise ValueError("Zhang55 learned communication requires 55D per UAV and 330D joint observation")
+        if int(config.world.num_uavs) != 6:
+            raise ValueError("Zhang55 learned communication requires six UAV agents")
+        # Base asserts canonical MATD3 hyperparameters, before replacing only
+        # the action/critic ABI. A separate class prevents mislabelled vanilla.
+        super().__init__(config, observation_dim, state_dim, device=device)
+        hp = config.matd3
+        self.comm_disc_dim = 3
+        self.actors = nn.ModuleList(
+            _plain_relu_mlp(55, hp.hidden_sizes, 5) for _ in range(6)
+        ).to(self.device)  # [raw XY logits(2), SILENT/GCS/PEER logits(3)]
+        q_in = 330 + 6 * (2 + self.comm_disc_dim)
+        self.critics_q1 = nn.ModuleList(
+            _plain_relu_mlp(q_in, hp.hidden_sizes, 1) for _ in range(6)
+        ).to(self.device)
+        self.critics_q2 = nn.ModuleList(
+            _plain_relu_mlp(q_in, hp.hidden_sizes, 1) for _ in range(6)
+        ).to(self.device)
+        self.target_actors = deepcopy(self.actors).requires_grad_(False)
+        self.target_q1 = deepcopy(self.critics_q1).requires_grad_(False)
+        self.target_q2 = deepcopy(self.critics_q2).requires_grad_(False)
+        self.actor_opts = [torch.optim.Adam(a.parameters(), lr=hp.learning_rate) for a in self.actors]
+        self.critic_opts = [
+            torch.optim.Adam(
+                list(self.critics_q1[i].parameters()) + list(self.critics_q2[i].parameters()),
+                lr=hp.learning_rate,
+            ) for i in range(6)
+        ]
+        self.updates = 0
+
+    @staticmethod
+    def _legal_mask(obs):
+        """Only last 3 LOCAL Actor bits. Never access the global network state."""
+        import torch
+        mask = obs[..., -3:] > 0.5
+        if mask.shape[-1] != 3 or not bool(mask[..., 0].all()):
+            raise ValueError("SILENT must be legal; expected [SILENT,GCS,PEER]")
+        return mask
+
+    @staticmethod
+    def _sample_destination(logits, mask, deterministic: bool):
+        import torch
+        # Gumbel-Max samples the masked categorical policy; eval uses argmax.
+        masked = logits.float().masked_fill(~mask, -1.0e9)
+        if not deterministic:
+            u = torch.rand_like(masked).clamp_(1.0e-6, 1 - 1.0e-6)
+            masked = masked - torch.log(-torch.log(u))
+        return masked.argmax(dim=-1)
+
+    def act_batch(self, observations, deterministic=False, step=0, *, return_tensors=False):
+        import torch
+        with torch.no_grad():
+            obs = torch.as_tensor(observations, dtype=torch.float32, device=self.device)
+            if obs.ndim != 3 or obs.shape[1:] != (6, 55):
+                raise ValueError("Expected (batch,6,55) Zhang-local observation")
+            mask = self._legal_mask(obs)
+            active = obs[...,9] > 0.5
+            predictions = torch.stack([self.actors[i](obs[:,i]) for i in range(6)], dim=1)
+            continuous = torch.tanh(predictions[...,:2])
+            if not deterministic:
+                continuous = (continuous + torch.randn_like(continuous) *
+                              self.exploration_noise_std).clamp(-1.,1.)
+            continuous = continuous * active.unsqueeze(-1)
+            destinations = self._sample_destination(predictions[...,2:],mask,deterministic)
+            destinations = torch.where(active,destinations,torch.zeros_like(destinations))
+            if return_tensors:
+                return Action(continuous.contiguous(),destinations.contiguous())
+            return Action(continuous.cpu().numpy(),
+                          destinations.cpu().numpy().astype(np.int64))
+
+    def update(self, batch):
+        import torch
+        from torch import nn
+        from torch.nn import functional as F
+        from uav_network.algorithms.baselines.vanilla import masked_st_gumbel_softmax
+
+        self.updates += 1
+        obs = torch.as_tensor(batch["observation"],dtype=torch.float32,device=self.device)
+        nextobs = torch.as_tensor(batch["next_observation"],dtype=torch.float32,device=self.device)
+        state = torch.as_tensor(batch["state"],dtype=torch.float32,device=self.device)
+        nextstate = torch.as_tensor(batch["next_state"],dtype=torch.float32,device=self.device)
+        cont = torch.as_tensor(batch["continuous"],dtype=torch.float32,device=self.device)
+        dest = torch.as_tensor(batch["destination"],dtype=torch.long,device=self.device)
+        rew = torch.as_tensor(batch["reward"],dtype=torch.float32,device=self.device).reshape(-1)
+        terminal = torch.as_tensor(batch["terminated"],dtype=torch.float32,device=self.device).reshape(-1)
+        b = obs.shape[0]
+        if obs.shape != (b,6,55) or nextobs.shape != obs.shape or state.shape != (b,330):
+            raise ValueError("V282 joint observation shape mismatch")
+        if dest.shape != (b,6) or bool(((dest<0)|(dest>2)).any()):
+            raise ValueError("Invalid stored communication destination")
+        mask = self._legal_mask(obs)
+        nmask = self._legal_mask(nextobs)
+        if bool((~mask.gather(-1,dest.unsqueeze(-1))).any()):
+            raise ValueError("Replay includes illegal communication action")
+        real_disc = F.one_hot(dest,num_classes=3).to(dtype=cont.dtype)
+
+        with torch.no_grad():
+            target_cont = []
+            target_disc = []
+            for i in range(6):
+                raw = self.target_actors[i](nextobs[:,i])
+                xy = torch.tanh(raw[:,:2])
+                noise = (torch.randn_like(xy)*self.target_noise_std).clamp(
+                    -self.target_noise_clip,self.target_noise_clip)
+                xy = (xy + noise).clamp(-1.,1.)
+                alive = nextobs[:,i,9:10]>0.5
+                target_cont.append(xy * alive)
+                valid = nmask[:,i]
+                choice = self._sample_destination(raw[:,2:],valid,deterministic=True)
+                choice = torch.where(alive[:,0],choice,torch.zeros_like(choice))
+                target_disc.append(F.one_hot(choice,num_classes=3).to(dtype=cont.dtype))
+            target_actions = torch.cat([
+                torch.stack(target_cont,dim=1).reshape(b,12),
+                torch.stack(target_disc,dim=1).reshape(b,18)
+            ],dim=-1)
+            target_in=torch.cat([nextstate,target_actions],dim=-1)
+        q_input = torch.cat([state,cont.reshape(b,12),real_disc.reshape(b,18)],dim=-1)
+
+        critic_losses=[]
+        for i in range(6):
+            with torch.no_grad():
+                y = rew + self.gamma*(1.-terminal)*torch.minimum(
+                    self.target_q1[i](target_in),self.target_q2[i](target_in)).squeeze(-1)
+            q1=self.critics_q1[i](q_input).squeeze(-1)
+            q2=self.critics_q2[i](q_input).squeeze(-1)
+            loss=F.mse_loss(q1,y)+F.mse_loss(q2,y)
+            self.critic_opts[i].zero_grad(set_to_none=True)
+            loss.backward()
+            self.critic_opts[i].step()
+            critic_losses.append(float(loss.detach().item()))
+
+        metrics={"critic_loss":sum(critic_losses)/6}
+        if self.updates%self.policy_delay==0:
+            losses=[]
+            discrete_grad_norms=[]
+            for i in range(6):
+                self.critics_q1[i].requires_grad_(False)
+                pred=self.actors[i](obs[:,i])
+                pi_cont=cont.clone()
+                pi_disc=real_disc.clone()
+                pi_cont[:,i]=torch.tanh(pred[:,:2]) * (obs[:,i,9:10]>0.5)
+                # STRAIGHT THROUGH: physical forward choice is one-hot, but
+                # gradient through categorical distribution is differentiable.
+                pi_disc[:,i]=masked_st_gumbel_softmax(
+                    pred[:,2:],mask[:,i],tau=1.0,add_gumbel_noise=True)
+                pi_in = torch.cat([state,pi_cont.reshape(b,12),pi_disc.reshape(b,18)],dim=-1)
+                actor_loss=-self.critics_q1[i](pi_in).mean()
+                self.actor_opts[i].zero_grad(set_to_none=True)
+                actor_loss.backward()
+                last=self.actors[i][-1]
+                discrete_grad_norms.append(float(torch.linalg.vector_norm(
+                    last.weight.grad[2:]).detach().item()))
+                self.actor_opts[i].step()
+                self.critics_q1[i].requires_grad_(True)
+                losses.append(float(actor_loss.detach().item()))
+            metrics["actor_loss"] = sum(losses)/6
+            metrics["comm_head_gradient_norm"]=sum(discrete_grad_norms)/6
+            with torch.no_grad():
+                for source,target in ((self.actors,self.target_actors),
+                                      (self.critics_q1,self.target_q1),
+                                      (self.critics_q2,self.target_q2)):
+                    for ps,pt in zip(source.parameters(),target.parameters()):
+                        pt.mul_(1.0-self.tau).add_(ps,alpha=self.tau)
+        return metrics

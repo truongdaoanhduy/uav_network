@@ -68,6 +68,7 @@ class GPUWorldV79Params:
     static_raw_count: bool = False
     sensor_revisit_cooldown_steps: int = 0  # optional DS sensitivity, 0 preserves canonical
     obs_schema_v2: bool = False
+    emit_pooled_observation: bool = True  # V282 opt-out only for Zhang local55; DS ledger unchanged
     # V103 DS-only: Bayesian log-odds backend removed from active Warp runtime.
     shared_coverage_reward: bool = False
     exploration_reward_mode: str = "ds_ignorance"
@@ -322,11 +323,12 @@ class WarpParallelMissionV79:
             self.blackout_wp, len(self.blackouts), self.blackout_r, int(self.bo_stride), int(self.params.blackout_shape_id),
             w["obs"], w["mask"], float(p.e_max_j), float(p.queue_capacity), float(p.v_max_mps),
         ])
-        self._launch(_observe_map_v79, (self.envs, 6, 100), [
-            n.state, w["positions"], w["episode_step"], w["obs"],
-            self.logmf, self.logme, float(p.ds_aoi_eta), float(p.t_ref_s),
-            int(p.static_raw_count),
-        ])
+        if p.emit_pooled_observation:
+            self._launch(_observe_map_v79, (self.envs, 6, 100), [
+                n.state, w["positions"], w["episode_step"], w["obs"],
+                self.logmf, self.logme, float(p.ds_aoi_eta), float(p.t_ref_s),
+                int(p.static_raw_count),
+            ])
         if p.obs_schema_v2:
             from zhang_xue.gpu.kernels.mission_v89_hello_peer import observe_hello_peers_v89
             self._launch(observe_hello_peers_v89, (self.envs, 6), [
