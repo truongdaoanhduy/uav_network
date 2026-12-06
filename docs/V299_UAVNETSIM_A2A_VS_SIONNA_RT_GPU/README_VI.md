@@ -130,3 +130,10 @@ Lệnh trên yêu cầu `PYGPU` và `PYRT` là biến môi trường chứa **đ
 - `benchmark_log.txt` và `benchmark_reproduction.log`: raw stdout.
 
 Các giới hạn của benchmark: 1 GPU RTX 3060, 1 seed scene, 2 node layouts, ray tracing và analytical A2A khác mô hình vật lý, không phải test đúng/sai của 802.11 MAC; không thực hiện V299 policy training hoặc 1024 independent Sionna RT scenes. **SELF-REVIEW** của cùng assistant, không có reviewer độc lập.
+
+## IX. Kiểm chứng sau khi đóng gói script
+
+- Chạy lại đúng script V299 từ Git trên Vast: original A2A/RT và Warp GPU đều thành công; raw `benchmark_reproduced_*.json` và `benchmark_reproduction.log` trong thư mục này.
+- Xuất lại geometry bằng `v299_export_v298_scene.py` trên CUDA: **7 vị trí radio, 10 building và 3 blackout trùng tuyệt đối** với input ban đầu, sau đó compiler UavNetSim gốc đã xây dựng lại `scene.xml` thành công.
+- Regression trên Vast: **31/31 pytest PASS**, gồm kiểm tra artifact V299 và parity PHY CUDA V298, với `UAVNETSIM_UPSTREAM_SOURCE` trỏ đúng UavNetSim commit đã ghim; log: `TARGETED_TESTS_FINAL.log`.
+- Lượt chạy pytest đầu trong worktree Git bị 12 lỗi test fixture vì chưa checkout Git submodule tại chính worktree Vast. Đây là lỗi **thiếu mã upstream cho test**, không phải kết quả sai PHY: khi đặt `UAVNETSIM_UPSTREAM_SOURCE=/workspace/UavNetSim_V297_PIN_C2703F24` và xác nhận SHA, toàn bộ 31 test đạt. Nếu clone thông thường, hãy dùng `git submodule update --init third_party/UavNetSim`.
