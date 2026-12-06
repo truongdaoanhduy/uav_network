@@ -17,8 +17,18 @@ if HAS_WARP:
         ep_step: wp.array(dtype=wp.int32),
         out: wp.array3d(dtype=wp.float32),
         logmf: float, logme: float, eta: float, static_raw_count: int,
+        outside_is_unknown: int,
     ):
         e, u = wp.tid()
+        # Under V284 no-shield, UAVs can leave 1km^2. Do not alias an
+        # out-of-domain location to a border DS cell that was never observed.
+        if outside_is_unknown != 0 and (
+            pos[e,u,0] < 0.0 or pos[e,u,0] > 1000.0
+            or pos[e,u,1] < 0.0 or pos[e,u,1] > 1000.0
+        ):
+            out[e,u,0]=0.0
+            out[e,u,1]=1.0
+            return
         # Exactly same cell convention as V79/V278 (50m cells, bounds [0,19]).
         cx = int(wp.clamp(wp.floor(pos[e, u, 0] / 50.0), 0.0, 19.0))
         cy = int(wp.clamp(wp.floor(pos[e, u, 1] / 50.0), 0.0, 19.0))
@@ -51,5 +61,6 @@ def local_ds_from_world_v280(world, *, learner_device: str):
         world.buffers["episode_step"], buf,
         float(world.logmf), float(world.logme),
         float(world.params.ds_aoi_eta), int(world.params.static_raw_count),
+        int(getattr(world.params,"zhang_reward_no_shield",False)),
     ])
     return wp.to_torch(buf).to(device=learner_device, dtype=torch.float32)

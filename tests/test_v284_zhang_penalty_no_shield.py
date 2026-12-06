@@ -71,3 +71,18 @@ def test_optin_requires_zhang_force_and_isolated_from_legacy():
     w=WarpParallelMissionV80(p)
     assert not p.zhang_reward_no_shield
     assert 'zhang_violations' not in w.buffers
+
+
+def test_zhang_local_ds_does_not_fake_edge_cell_evidence_when_outside_aoi():
+    from zhang_xue.gpu.zhang_local_ds_v280 import local_ds_from_world_v280
+    w,pos,b=setup_world('cpu')
+    # A UAV at x=1001 should have no native DS cell, even when the
+    # 20x20 border cell contains positive evidence from this UAV.
+    cid=19+20*int(float(pos[0,0,1])/50)
+    l=wp.to_torch(w.network.state.ledger_pos)
+    g=wp.to_torch(w.network.state.ledger_gen)
+    l[0,0,0,cid]=2
+    g[0,0,0,cid]=0
+    pos[0,0,0]=1001.
+    actual=local_ds_from_world_v280(w,learner_device='cpu')[0,0].tolist()
+    assert actual==pytest.approx([0.,1.],abs=1e-6)
