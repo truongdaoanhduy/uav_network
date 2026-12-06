@@ -1,0 +1,153 @@
+{
+  "evidence": "Ablation acceleration limit only, all other V291 scenario parameters frozen",
+  "source_commit": "40d36152fa193e3e494bebe28cd3baea414bd00f",
+  "world_params": {
+    "a_max_v291": 5.0,
+    "a_max_v292": 10.0,
+    "vmax": 50.0,
+    "dt": 1.0,
+    "battery_j": 220000.0,
+    "n_uav": 6,
+    "n_targets": 40,
+    "n_buildings": 20,
+    "n_blackouts": 7
+  },
+  "test_status": {
+    "sandbox": "69 passed, 21 skipped CUDA",
+    "vast_cuda": "15 passed",
+    "self_review": "3/3 gates PASS (same AI)"
+  },
+  "train_ablation_1024env_100steps": {
+    "v291_accel5": {
+      "outside_AoI": 465432,
+      "building_entry": 9072,
+      "pair_violations": 77198,
+      "tanh_saturation_end": 0.7704671621322632,
+      "heldout_return_mean": -19181.316573619843,
+      "heldout_gcs_delivery_pct_mean": 0.0,
+      "completed_training_episodes": 0,
+      "learner_updates": 388
+    },
+    "v292_accel10": {
+      "outside_AoI": 457022,
+      "building_entry": 14773,
+      "pair_violations": 63328,
+      "tanh_saturation_end": 0.8330892324447632,
+      "heldout_return_mean": -18629.13168811798,
+      "heldout_gcs_delivery_pct_mean": 0.0,
+      "completed_training_episodes": 0,
+      "learner_updates": 388
+    }
+  },
+  "fifty_step_gpu_128env": {
+    "east": {
+      "v291": {
+        "distance_m": 2275.0,
+        "observed_cells": 61.64,
+        "ever_out_fraction": 1.0,
+        "battery_remaining_j": 163239.8,
+        "median_x_boundary_step": 24.0
+      },
+      "v292": {
+        "distance_m": 2400.0,
+        "observed_cells": 62.14,
+        "ever_out_fraction": 1.0,
+        "battery_remaining_j": 158821.8,
+        "median_x_boundary_step": 21.0
+      }
+    },
+    "diagonal": {
+      "v291": {
+        "distance_m": 2275.0,
+        "observed_cells": 97.82,
+        "ever_out_fraction": 1.0,
+        "battery_remaining_j": 163239.8,
+        "median_x_boundary_step": 31.0
+      },
+      "v292": {
+        "distance_m": 2400.0,
+        "observed_cells": 97.65,
+        "ever_out_fraction": 1.0,
+        "battery_remaining_j": 158821.8,
+        "median_x_boundary_step": 29.0
+      }
+    },
+    "random": {
+      "v291": {
+        "distance_m": 812.83,
+        "observed_cells": 45.9,
+        "ever_out_fraction": 0.82422,
+        "battery_remaining_j": 208694.4,
+        "median_x_boundary_step": 44.0
+      },
+      "v292": {
+        "distance_m": 1404.27,
+        "observed_cells": 58.41,
+        "ever_out_fraction": 0.94401,
+        "battery_remaining_j": 195753.5,
+        "median_x_boundary_step": 38.0
+      }
+    },
+    "waypoint_stripes": {
+      "v291": {
+        "distance_m": 1069.97,
+        "observed_cells": 134.42,
+        "ever_out_fraction": 0.0,
+        "battery_remaining_j": 195417.3,
+        "median_x_boundary_step": null
+      },
+      "v292": {
+        "distance_m": 1137.15,
+        "observed_cells": 132.75,
+        "ever_out_fraction": 0.0,
+        "battery_remaining_j": 192477.7,
+        "median_x_boundary_step": null
+      }
+    }
+  },
+  "battery_GPU_8env_6uav": {
+    "max50": {
+      "v291_depletion_step_median": 176.0,
+      "v292_depletion_step_median": 173.0
+    },
+    "cruise10": {
+      "v291_depletion_step_median": 1551.0,
+      "v292_depletion_step_median": 1552.0
+    },
+    "cruise15": {
+      "v291_depletion_step_median": 1425.0,
+      "v292_depletion_step_median": 1425.0
+    },
+    "hover": {
+      "v291_depletion_step_median": 1193.0,
+      "v292_depletion_step_median": 1193.0
+    },
+    "random": {
+      "v291_depletion_step_median": 389.0,
+      "v292_depletion_step_median": 329.0
+    }
+  },
+  "caveats": [
+    "Single seed; 100 vector steps not full training episode",
+    "No-shield flight energy kernel uses speed-only Zeng steady-flight power, no separate acceleration-energy term",
+    "Braking distance under discrete Euler 100m vs continuous 125m, FOV obstacle50m",
+    "Waypoint controller retuned for a_max; not identical actions",
+    "No guarantee task success or safe flight"
+  ],
+  "sha256": {
+    "v291_battery_max50.json": "4c5cbe236b3e69661c46f586d58b5204a2e8fe93801d7f1b8145afdbb2005a6c",
+    "v291_battery_hover.json": "0502f2c4acfeb6596cad2d3e07fc41e29d746e6ee60e078c535e0bdf6c55e896",
+    "v292_amax10_gpu_e1024s100.json": "3d7d7ac56a52d98b1201a327d80d96d6e9f739de977ce98ef0f0f87f074c5e09",
+    "v291_battery_random.json": "b04c971d8f75ce33a27b9cee06fd0b819b79a151370d716602cac6d28391abb9",
+    "v292_battery_cruise10.json": "5d69a0291281bc3b84e792ece5093502b38e5bbe8c4225ea060f2832a4cee6e4",
+    "v291_battery_cruise15.json": "814203dba567ae3c11a011dd8fb6af5edff8a393f3e6b2c7e642572b4571dbfd",
+    "v292_battery_max50.json": "554b45db544bd9840200999bafcca9526dba498dec17fbcda5dcf07a474c01c3",
+    "v292_battery_cruise15.json": "33275f3682958a557fa5fefcc525adcf74953fb29c379ba26e3bafae7ed6aa19",
+    "v292_battery_hover.json": "ce73a467eafc0355461ef57e924ba8eb4300ea69b6df8dbc885bde6328aca5d6",
+    "v292_horizon50_probe.json": "c2acbe861222858c6b39e30fc30cc09b1faa4f9fd34f4853e2acde37f846e588",
+    "v292_100x_self_review.json": "8f8d2377b8c84f4be3f7fb0727ccd5ff9827a16afa944fd5c7c5debc0a2a5a19",
+    "v291_battery_cruise10.json": "8f62f2cca4e26249593c54c22720fe2599f490a98a90f88e4164922b1e6600ec",
+    "v292_battery_random.json": "be3a127175664d324bf55cbfbba8f12d358592283281d11c3c765b4c43389f18",
+    "v291_horizon50_battery_probe.json": "e18b07f37576ae72c9d3f3515520bca5c25de7df69e70f085fb63356dfcf24bd"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "mode": "max50",
+  "envs": 8,
+  "uavs": 48,
+  "seed": 44,
+  "simulator": "WarpParallelMissionV288 V292 YAML, extended-horizon battery test",
+  "original_scenario_horizon": 1000,
+  "probe_horizon": 1999,
+  "dt_s": 1.0,
+  "initial_energy_per_uav_j": 220000.0,
+  "full_tick_reserve_j": 1381.411875,
+  "network_action": "SILENT",
+  "vmax_mps": 50.0,
+  "max_accel_mps2": 10.0,
+  "stopped_after_steps": 173,
+  "ended_by_depletion": true,
+  "depletion_step_min": 173,
+  "depletion_step_median": 173.0,
+  "depletion_step_max": 173,
+  "remaining_j_mean_at_end": 0.0,
+  "snapshots": {
+    "50": {
+      "mean_battery_j": 158821.78,
+      "min_battery_j": 158821.72,
+      "mean_speed_mps": 50.0,
+      "n_depleted": 0
+    },
+    "100": {
+      "mean_battery_j": 93875.46,
+      "min_battery_j": 93875.41,
+      "mean_speed_mps": 50.0,
+      "n_depleted": 0
+    },
+    "150": {
+      "mean_battery_j": 28929.15,
+      "min_battery_j": 28929.11,
+      "mean_speed_mps": 50.0,
+      "n_depleted": 0
+    }
+  },
+  "wall_seconds": 1.48
+}
