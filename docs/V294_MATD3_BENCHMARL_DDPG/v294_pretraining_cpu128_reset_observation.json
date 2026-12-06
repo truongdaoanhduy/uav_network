@@ -1,0 +1,32 @@
+{
+  "source": "V293 real reset observation encoded as Actor 95D",
+  "seed": 44,
+  "envs": 128,
+  "device": "cpu",
+  "checkpoint_loaded": false,
+  "gradient_updates": 0,
+  "cases": {
+    "V293_default": {
+      "pre_tanh_abs_mean": 0.056140970438718796,
+      "pre_tanh_abs_max": 0.1601545214653015,
+      "pre_tanh_abs_p95": 0.15092921257019043,
+      "saturation_gt_099_pct": 0.0,
+      "motion_action_abs_mean": 0.055945392698049545,
+      "motion_action_xy_means": [
+        -0.04586015269160271,
+        -0.023529812693595886
+      ]
+    },
+    "V294_small_head": {
+      "pre_tanh_abs_mean": 0.0034502132330089808,
+      "pre_tanh_abs_max": 0.00782779697328806,
+      "pre_tanh_abs_p95": 0.007628081366419792,
+      "saturation_gt_099_pct": 0.0,
+      "motion_action_abs_mean": 0.003450174583122134,
+      "motion_action_xy_means": [
+        0.0019082551589235663,
+        -0.0028323333244770765
+      ]
+    }
+  }
+}

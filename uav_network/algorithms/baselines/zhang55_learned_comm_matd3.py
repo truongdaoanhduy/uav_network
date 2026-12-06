@@ -336,3 +336,40 @@ class ZhangV293SmallerSceneMATD3(ZhangV292Acceleration10MATD3):
     """New mission geometry/target distribution: keep policy weights ABI isolated."""
     checkpoint_format='v293_zhang_tau095_vmax50_amax10_15t10b3bo_hidden_bn_matd3'
     baseline_mode='v293_zhang_t15_b10_blackout3_hidden_bn_matd3'
+
+
+class ZhangV294DDPGSmallHeadMATD3(ZhangV293SmallerSceneMATD3):
+    """TD3/MATD3 update equations unchanged; ablate Lillicrap DDPG head init.
+
+    BenchMARL MADDPG uses TorchRL DDPGLoss/TanhDelta but does NOT enforce a
+    (-3,+3) pre-tanh value limit or publish this small-head initializer.
+    DDPG ICLR 2016 supplementary initializes output-layer weights/biases
+    Uniform(-3e-3,+3e-3); use that on both XY Actor rows and Q1/Q2 heads.
+    Do NOT reinit discrete communication logits, as that would conflate the
+    action-head experiment with changes to learned communication selection.
+    Target networks are hard-synced *after* initialization, before optimizer
+    updates.  Keep policy_delay/min(Q1,Q2)/target smoothing unchanged.
+    """
+    checkpoint_format='v294_matd3_td3_ddpg_small_output_head_3e3_15t10b3bo_fp32'
+    baseline_mode='v294_ddpg_small_head_matd3_learned_comm_bn'
+    ddpg_small_head_init_range = 3e-3
+
+    def __init__(self, config, observation_dim: int, state_dim: int, device='cpu'):
+        import torch
+        super().__init__(config, observation_dim=observation_dim,
+                         state_dim=state_dim, device=device)
+        if observation_dim != 95 or state_dim != 570:
+            raise ValueError('V294 locks 6 UAVs × 95D and joint state 570D')
+        r=float(self.ddpg_small_head_init_range)
+        with torch.no_grad():
+            for actor in self.actors:
+                actor[-1].weight[:2].uniform_(-r,r)
+                actor[-1].bias[:2].uniform_(-r,r)
+            for critic in list(self.critics_q1)+list(self.critics_q2):
+                critic[-1].weight.uniform_(-r,r)
+                critic[-1].bias.uniform_(-r,r)
+            self.target_actors.load_state_dict(self.actors.state_dict())
+            self.target_q1.load_state_dict(self.critics_q1.state_dict())
+            self.target_q2.load_state_dict(self.critics_q2.state_dict())
+        self.checkpoint_format=type(self).checkpoint_format
+        self.baseline_mode=type(self).baseline_mode

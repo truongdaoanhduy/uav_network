@@ -47,6 +47,8 @@ def main() -> int:
                         help="V283 opt-in Zhang Eq.(1) force XY, m=1 and Fmax=m*a_max (not V282 target velocity)")
     parser.add_argument("--zhang-reward-no-shield", action="store_true",
                         help="V284 opt-in Zhang penalty Eq29-32 with no 66-candidate safety shield")
+    parser.add_argument("--ddpg-small-head-v294",action="store_true",
+                        help="V294 DDPG ICLR 2016 final-layer Uniform(+/-3e-3), otherwise V293")
     parser.add_argument("--zhang-smaller-scene-v293",action="store_true",
                         help="V293 15 targets, 10 buildings, 3 no-network zones; V292 physics")
     parser.add_argument("--zhang-amax10-v292",action="store_true",
@@ -93,6 +95,8 @@ def main() -> int:
     parser.add_argument("--allow-experimental-physics", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.ddpg_small_head_v294 and not args.zhang_smaller_scene_v293:
+        parser.error('V294 requires the exact frozen V293 15/10/3 scenario lineage')
     if args.zhang_smaller_scene_v293:
         if not args.zhang_amax10_v292:
             parser.error('V293 requires the V292 amax10 lineage')
@@ -202,7 +206,8 @@ def main() -> int:
         "replay_capacity_requested": int(args.replay_capacity),
         "replay_backend":args.replay_backend, "replay_storage_dtype":"fp32",
         "replay_action_mode": args.replay_action_mode,
-        "baseline_mode": ("v293_zhang_t15_b10_blackout3_hidden_bn_matd3" if args.zhang_smaller_scene_v293 else
+        "baseline_mode": ("v294_ddpg_small_head_matd3_learned_comm_bn" if args.ddpg_small_head_v294 else
+                          "v293_zhang_t15_b10_blackout3_hidden_bn_matd3" if args.zhang_smaller_scene_v293 else
                           "v292_zhang_amax10_hidden_bn_matd3" if args.zhang_amax10_v292 else
                           "v291_zhang_confirm95_hidden_bn_matd3" if args.zhang_confirm95_v291 else
                           "v290_zhang_vmax50_hidden_bn_matd3" if args.zhang_vmax50_v290 else
@@ -225,7 +230,8 @@ def main() -> int:
                         "event_driven_zero_oracle" if args.baseline_mode == "canonical_continuous"
                         else "learned_compact_3"),
         "learned_communication": bool(args.learned_communication),
-        "algorithm_variant": ("v293_zhang_t15_b10_blackout3_hidden_bn_matd3" if args.zhang_smaller_scene_v293 else
+        "algorithm_variant": ("v294_matd3_ddpg_small_head_3e3" if args.ddpg_small_head_v294 else
+                              "v293_zhang_t15_b10_blackout3_hidden_bn_matd3" if args.zhang_smaller_scene_v293 else
                               "v292_zhang_amax10_hidden_bn_matd3" if args.zhang_amax10_v292 else
                               "v291_zhang_confirm95_hidden_bn_matd3" if args.zhang_confirm95_v291 else
                               "v290_zhang_vmax50_hidden_bn_95d_matd3" if args.zhang_vmax50_v290 else
@@ -250,6 +256,8 @@ def main() -> int:
         "zhang_confirm95_v291": bool(args.zhang_confirm95_v291),
         "zhang_amax10_v292": bool(args.zhang_amax10_v292),
         "zhang_smaller_scene_v293": bool(args.zhang_smaller_scene_v293),
+        "ddpg_small_head_v294": bool(args.ddpg_small_head_v294),
+        "ddpg_small_head_init_range": 0.003 if args.ddpg_small_head_v294 else None,
         "v292_accel_limit_mps2": 10.0 if args.zhang_amax10_v292 else None,
         "v291_target_criterion": "mF_ge_0.95_only" if args.zhang_confirm95_v291 else None,
         "v290_max_speed_mps": 50.0 if args.zhang_vmax50_v290 else None,
@@ -403,6 +411,9 @@ def main() -> int:
                 if args.zhang_smaller_scene_v293:
                     from uav_network.algorithms.baselines.zhang55_learned_comm_matd3 import ZhangV293SmallerSceneMATD3
                     learner_cls = ZhangV293SmallerSceneMATD3
+                if args.ddpg_small_head_v294:
+                    from uav_network.algorithms.baselines.zhang55_learned_comm_matd3 import ZhangV294DDPGSmallHeadMATD3
+                    learner_cls = ZhangV294DDPGSmallHeadMATD3
         else:
             learner_cls = MATD3 if args.algorithm == "matd3" else MASAC
         if args.matd3_actor_bn:
