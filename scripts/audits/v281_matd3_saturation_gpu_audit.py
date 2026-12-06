@@ -58,7 +58,7 @@ def actor_logits_diagnostics(actors, observations) -> dict[str, object]:
         abs_z = z.abs()
         fractions = (action.abs() > 0.99).float()
         percentiles = torch.quantile(abs_z.reshape(-1),torch.tensor([0.5,0.9,0.99],device=z.device))
-        return {
+        stats = {
             "samples": int(z.shape[0]),
             "num_uavs": int(z.shape[1]),
             "pre_tanh_abs_mean": float(abs_z.mean().item()),
@@ -74,6 +74,16 @@ def actor_logits_diagnostics(actors, observations) -> dict[str, object]:
             "per_agent_pretanh_mean_xy": [[float(v) for v in row] for row in z.mean(dim=0).cpu().tolist()],
             "alive_fraction": float((observations[...,9]>0.5).float().mean().item()),
         }
+        if observations.shape[-1] == 55:
+            f_mass, unknown_mass = observations[...,14], observations[...,15]
+            stats["local_ds_mass_stats"] = {
+                "mean_target_mass": float(f_mass.mean().item()),
+                "mean_unknown_mass": float(unknown_mass.mean().item()),
+                "target_mass_std": float(f_mass.std(unbiased=False).item()),
+                "target_mass_gt_0_fraction": float((f_mass>0.).float().mean().item()),
+                "unknown_mass_eq_1_fraction": float((unknown_mass >= 1.-1e-6).float().mean().item()),
+            }
+        return stats
 
 
 def actor_gradient_norm(learner) -> float | None:

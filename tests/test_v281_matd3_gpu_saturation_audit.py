@@ -66,3 +66,18 @@ def test_probe_does_not_report_stale_actor_gradient_on_critic_only_updates(tmp_p
     assert rows[0]['updates']==1 and rows[0]['actor_gradient_norm'] is None
     assert rows[1]['updates']==2 and rows[1]['actor_gradient_norm'] is not None
     assert rows[2]['updates']==3 and rows[2]['actor_gradient_norm'] is None
+
+
+def test_local55_probe_reports_native_ds_information_content():
+    actors=nn.ModuleList(nn.Sequential(nn.Linear(55,2)) for _ in range(6))
+    x=torch.zeros((12,6,55),dtype=torch.float32)
+    x[...,14]=0.;x[...,15]=1.
+    results=actor_logits_diagnostics(actors,x)
+    local=results['local_ds_mass_stats']
+    assert local['unknown_mass_eq_1_fraction']==1.
+    assert local['target_mass_gt_0_fraction']==0.
+    assert local['mean_target_mass']==0.
+    x[0,0,14]=0.8;x[0,0,15]=0.2
+    next_value=actor_logits_diagnostics(actors,x)['local_ds_mass_stats']
+    assert next_value['target_mass_gt_0_fraction']==__import__('pytest').approx(1/(12*6), abs=1e-7)
+    assert next_value['unknown_mass_eq_1_fraction']==__import__('pytest').approx(71/72, abs=1e-7)
