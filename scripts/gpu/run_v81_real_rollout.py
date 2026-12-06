@@ -47,6 +47,8 @@ def main() -> int:
                         help="V283 opt-in Zhang Eq.(1) force XY, m=1 and Fmax=m*a_max (not V282 target velocity)")
     parser.add_argument("--zhang-reward-no-shield", action="store_true",
                         help="V284 opt-in Zhang penalty Eq29-32 with no 66-candidate safety shield")
+    parser.add_argument("--e2e-window",type=int,choices=(1,2,4),default=1,
+                        help="V305 experimental maximum E2E snapshots per destination. Default 1 (V304 parity).")
     parser.add_argument("--uavnetsim-warp-a2a-v298",action="store_true",
                         help="Opt-in UavNetSim A2A + corrected CW + strongest capture on Warp GPU; custom routing/payload remain")
     parser.add_argument("--matd3-reference-v295",action="store_true",
@@ -99,6 +101,8 @@ def main() -> int:
     parser.add_argument("--allow-experimental-physics", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.e2e_window != 1 and not args.uavnetsim_warp_a2a_v298:
+        parser.error("V305 W2/W4 requires the opt-in V298 networking experiment")
     if args.uavnetsim_warp_a2a_v298 and not args.matd3_reference_v295:
         parser.error("V298 requires continuous MATD3 V295 and its fixed communication rule")
     if args.matd3_reference_v295 and (not args.zhang_smaller_scene_v293 or args.learned_communication
@@ -378,8 +382,11 @@ def main() -> int:
                      "zhang_force_action": bool(args.zhang_force_action),
                      "zhang_reward_no_shield": bool(args.zhang_reward_no_shield)}
         if args.uavnetsim_warp_a2a_v298:
-            # Opt-in only: leave the frozen V295/V296 network untouched.
-            overrides.update(cw_inclusive_upper=0, enable_strongest_capture=True)
+            # V305 opt-in E2E window; training and held-out must match.
+            overrides.update(
+                cw_inclusive_upper=0, enable_strongest_capture=True,
+                e2e_window_per_destination=args.e2e_window,
+            )
         if args.horizon is not None:
             overrides["horizon"] = int(args.horizon)
         params = GPUWorldV80Params.from_yaml(
@@ -699,6 +706,7 @@ def main() -> int:
                         zhang_reward_no_shield=bool(args.zhang_reward_no_shield),
                         zhang_reward_align_v288=bool(args.zhang_reward_align_v288),
                         uavnetsim_warp_a2a_v298=bool(args.uavnetsim_warp_a2a_v298),
+                        e2e_window=int(args.e2e_window),
                     )
                 rank=validation_rank(validation)
                 row={"vector_step":i+1,
@@ -790,6 +798,7 @@ def main() -> int:
                         zhang_reward_no_shield=bool(args.zhang_reward_no_shield),
                         zhang_reward_align_v288=bool(args.zhang_reward_align_v288),
                         uavnetsim_warp_a2a_v298=bool(args.uavnetsim_warp_a2a_v298),
+                        e2e_window=int(args.e2e_window),
             )
             if args.matd3_actor_bn or args.matd3_actor_hidden_bn: result["actor_eval_diagnostics"] = learner.end_eval_diagnostics()
         if args.zhang_reward_align_v288:

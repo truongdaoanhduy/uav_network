@@ -260,6 +260,7 @@ def evaluate_policy_heldout(
     zhang_reward_no_shield: bool = False,
     zhang_reward_align_v288: bool = False,
     uavnetsim_warp_a2a_v298: bool = False,
+    e2e_window: int = 1,
 ) -> Dict[str, object]:
     """Run deterministic policy evaluation on independent held-out worlds (no training updates)."""
     import torch
@@ -273,7 +274,8 @@ def evaluate_policy_heldout(
         emit_pooled_observation=(actor_observation_mode not in ("zhang_local55", "zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95")),
         zhang_force_action=bool(zhang_force_action),
         zhang_reward_no_shield=bool(zhang_reward_no_shield),
-        **({"cw_inclusive_upper": 0, "enable_strongest_capture": True}
+        **({"cw_inclusive_upper": 0, "enable_strongest_capture": True,
+            "e2e_window_per_destination": e2e_window}
            if uavnetsim_warp_a2a_v298 else {}),
     )
     if uavnetsim_warp_a2a_v298 and (

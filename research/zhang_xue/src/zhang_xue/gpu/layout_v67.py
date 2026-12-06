@@ -34,14 +34,17 @@ def make_shapes_v67(
     grid_w: int = 20,
     q_cap: int = Q_V67,
     k_entries: int = K_V67,
+    pending_window: int = 1,
 ) -> dict:
     """Parameterized compressed SoA shapes for any (num_uavs <= 30, grid_w^2 <= 4096)."""
     if type(k_entries) is not int or not (1 <= k_entries <= K_V67):
         raise ValueError(f"k_entries must be int in [1, {K_V67}]")
+    if type(pending_window) is not int or pending_window not in (1, 2, 4):
+        raise ValueError("pending_window must be one of 1, 2, 4")
     u_n = int(num_uavs)
     r_n = u_n + 1
     cells = int(grid_w) * int(grid_w)
-    p_cap = max(1, u_n)
+    p_cap = max(1, u_n) * pending_window
     return {
         "now": ((1,), np.int32),
         "mission_epoch_us": ((1,), np.int32),
@@ -137,17 +140,17 @@ def make_shapes_v67(
 
 def backing_bytes_per_environment_v67(
     num_uavs: int = 6, grid_w: int = 20, q_cap: int = Q_V67,
-    k_entries: int = K_V67,
+    k_entries: int = K_V67, pending_window: int = 1,
 ) -> int:
     if isinstance(q_cap, bool) or not isinstance(q_cap, int) or not (1 <= q_cap <= Q_V67_MAX):
         raise ValueError(f"q_cap must be an integer in [1, {Q_V67_MAX}]")
-    shapes = make_shapes_v67(num_uavs=num_uavs, grid_w=grid_w, q_cap=q_cap, k_entries=k_entries)
+    shapes = make_shapes_v67(num_uavs=num_uavs, grid_w=grid_w, q_cap=q_cap, k_entries=k_entries, pending_window=pending_window)
     return sum(math.prod(sh) * np.dtype(dtype).itemsize for sh, dtype in shapes.values())
 
 
 def assert_network_allocation_fits(
     num_envs: int, num_uavs: int, grid_w: int, *, free_bytes: int,
-    q_cap: int = Q_V67, k_entries: int = K_V67, reserve_bytes: int = 3 * 1024**3, safety_fraction: float = 0.85,
+    q_cap: int = Q_V67, k_entries: int = K_V67, pending_window: int = 1, reserve_bytes: int = 3 * 1024**3, safety_fraction: float = 0.85,
 ) -> dict:
     """Preflight *network SoA* against measured free VRAM, including headroom.
 
@@ -159,7 +162,7 @@ def assert_network_allocation_fits(
             and isinstance(reserve_bytes, int) and reserve_bytes >= 0
             and 0.0 < safety_fraction <= 1.0):
         raise ValueError("invalid memory preflight arguments")
-    estimated = backing_bytes_per_environment_v67(num_uavs, grid_w, q_cap=q_cap, k_entries=k_entries) * num_envs
+    estimated = backing_bytes_per_environment_v67(num_uavs, grid_w, q_cap=q_cap, k_entries=k_entries, pending_window=pending_window) * num_envs
     available = max(0, int(free_bytes * safety_fraction) - reserve_bytes)
     if estimated > available:
         raise MemoryError(
@@ -179,11 +182,15 @@ def v67_gpu_memory_budget(
     replay_capacity: int = 300_000,
     obs_dim: int = 514,
     q_cap: int = Q_V67,
+    k_entries: int = K_V67, pending_window: int = 1,
 ) -> Dict[str, float]:
-    """VRAM budget for executable v6.7 Warp Data-Mule runtime on 16 GiB T4."""
+    """Network/replay T4 budget; W2/W4 opt-in affects pending-buffer bytes."""
     from zhang_xue.learners.state_derived_replay import estimate_replay_bytes
 
-    soa_bytes = backing_bytes_per_environment_v67(num_uavs=num_uavs, grid_w=grid_w, q_cap=q_cap)
+    soa_bytes = backing_bytes_per_environment_v67(
+        num_uavs=num_uavs, grid_w=grid_w, q_cap=q_cap,
+        k_entries=k_entries, pending_window=pending_window,
+    )
     network_gib = (soa_bytes * num_envs_per_gpu) / (1024 ** 3)
     replay_gib = estimate_replay_bytes(
         replay_capacity, num_uavs, obs_dim, 2, 3, store_state=False

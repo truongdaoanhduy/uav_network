@@ -93,8 +93,14 @@ if HAS_WARP:
         if u == dst or s.radio_alive[e, u] == wp.uint8(0):
             s.dirty_dest[e, u, dst] = wp.uint8(0)
             return
-        p_idx = dst if dst < u else (dst - 1)
-        if s.pending_valid[e, u, p_idx] != wp.uint8(0) and s.pending_expiry[e, u, p_idx] > s.now[e]:
+        base = (dst if dst < u else (dst - 1)) * (dims.p_cap // dims.n_uav)
+        w = dims.p_cap // dims.n_uav
+        active = int(0)
+        for j in range(w):
+            idx = base + j
+            if s.pending_valid[e, u, idx] != wp.uint8(0) and s.pending_expiry[e, u, idx] > s.now[e]:
+                active += 1
+        if active >= w:
             s.dirty_dest[e, u, dst] = wp.uint8(0)
             return
         found = wp.uint8(0)
@@ -218,6 +224,39 @@ if HAS_WARP:
         _resolve_compact3_v67_lane(e, u, s, dims, actions, pos_xy, dest_out)
 
     @wp.func
+    def _inflight_covers_v305(
+        s: NetworkBuffersV67, dims: SimDimsV67,
+        e: int, u: int, dst: int, org: int, cid: int, gen: int,
+    ) -> int:
+        # For W>1, do not send the same or an older origin/cell generation
+        # while an equal/newer snapshot is already awaiting destination ACK.
+        # W=1 retains the frozen fast path (all injection is blocked).
+        if dims.p_cap <= dims.n_uav:
+            return 0
+        w = dims.p_cap // dims.n_uav
+        base = (dst if dst < u else dst - 1) * w
+        for j in range(w):
+            idx = base + j
+            if s.pending_valid[e, u, idx] == wp.uint8(0) or s.pending_expiry[e, u, idx] <= s.now[e]:
+                continue
+            ent = int(s.pending_entries[e, u, idx])
+            for k in range(dims.k_entries):
+                if k >= ent:
+                    break
+                x = s.pending_word0[e, u, idx, k]
+                if dims.scalable_wire == 0:
+                    old_org = int(x & wp.uint32(0x7))
+                    old_cid = int((x >> wp.uint32(3)) & wp.uint32(0x1FF))
+                    old_gen = int((x >> wp.uint32(12)) & wp.uint32(0xFFFFF))
+                else:
+                    old_org = int(x & wp.uint32(0x1F))
+                    old_cid = int((x >> wp.uint32(5)) & wp.uint32(0xFFF))
+                    old_gen = int((x >> wp.uint32(17)) & wp.uint32(0x7FFF))
+                if old_org == org and old_cid == cid and old_gen >= gen:
+                    return 1
+        return 0
+
+    @wp.func
     def _pack_pending_entry_v276(
         s: NetworkBuffersV67, dims: SimDimsV67,
         e: int, u: int, dst: int, p_idx: int, org: int, cid: int, cnt: int,
@@ -226,6 +265,8 @@ if HAS_WARP:
             return cnt
         gen = int(s.ledger_gen[e, u, org, cid])
         if gen < 0 or gen <= int(s.ack_origin_gen[e, u, dst, org * dims.num_cells + cid]):
+            return cnt
+        if _inflight_covers_v305(s, dims, e, u, dst, org, cid, gen) != 0:
             return cnt
         s.pending_word0[e, u, p_idx, cnt] = _pack_w0_v67(dims.scalable_wire, org, cid, gen)
         s.pending_word1[e, u, p_idx, cnt] = (
@@ -246,15 +287,24 @@ if HAS_WARP:
         dst = dest[e, u]
         if dst < 0 or dst >= dims.n_radio or dst == u:
             return
-        p_idx = dst if dst < u else (dst - 1)
         now = s.now[e]
-        # One outstanding E2E request per destination: without this guard,
-        # the next policy step replaces pending_seq/words and late E2E ACKs
-        # cannot advance the correct multi-origin watermark.
-        if s.pending_valid[e, u, p_idx] != wp.uint8(0):
-            if s.pending_expiry[e, u, p_idx] > now:
-                return
-            s.pending_valid[e, u, p_idx] = wp.uint8(0)
+        # Reserve a distinct immutable snapshot for each outstanding request.
+        # Sequence-number matched ACKs can arrive out of order; never overwrite
+        # an unexpired packet's pending words or its destination identity.
+        w = dims.p_cap // dims.n_uav
+        base = (dst if dst < u else (dst - 1)) * w
+        p_idx = int(-1)
+        for j in range(w):
+            idx = base + j
+            if s.pending_valid[e, u, idx] == wp.uint8(0):
+                p_idx = idx
+                break
+            if s.pending_expiry[e, u, idx] <= now:
+                s.pending_valid[e, u, idx] = wp.uint8(0)
+                p_idx = idx
+                break
+        if p_idx < 0:
+            return
         cnt = int(0)
         if dims.enable_data_mule == 0:
             # V276: If a DATA packet would exceed K=62, send the K freshest
@@ -267,6 +317,8 @@ if HAS_WARP:
             for cid in range(dims.num_cells):
                 g = int(s.ledger_gen[e, u, u, cid])
                 if g < 0 or g <= int(s.ack_origin_gen[e, u, dst, u * dims.num_cells + cid]):
+                    continue
+                if _inflight_covers_v305(s, dims, e, u, dst, u, cid, g) != 0:
                     continue
                 if cnt >= dims.k_entries:
                     over_limit = 1
@@ -285,7 +337,8 @@ if HAS_WARP:
                     rank = int(0)
                     for cid in range(dims.num_cells):
                         g = int(s.ledger_gen[e, u, u, cid])
-                        if g >= mid and g > int(s.ack_origin_gen[e, u, dst, u * dims.num_cells + cid]):
+                        if (g >= mid and g > int(s.ack_origin_gen[e, u, dst, u * dims.num_cells + cid])
+                                and _inflight_covers_v305(s, dims, e, u, dst, u, cid, g) == 0):
                             rank += 1
                     if rank >= dims.k_entries:
                         low = mid

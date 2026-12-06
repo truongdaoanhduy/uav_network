@@ -86,6 +86,8 @@ def validate_v79_params(self) -> None:
         self.cw_inclusive_upper != 0 or not self.enable_strongest_capture
     ):
         raise ValueError("uavnetsim_a2a requires upstream CW endpoint and opt-in strongest capture")
+    if type(self.e2e_window_per_destination) is not int or self.e2e_window_per_destination not in (1, 2, 4):
+        raise ValueError("e2e_window_per_destination must be one of 1, 2, 4")
     if type(self.packet_entries_per_frame) is not int or not (1 <= self.packet_entries_per_frame <= 62):
         raise ValueError("packet_entries_per_frame must be int in [1, 62]")
     if type(self.data_frame_profile) is not str or self.data_frame_profile not in (

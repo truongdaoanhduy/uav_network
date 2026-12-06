@@ -29,6 +29,7 @@ class GPUWorldV79Params:
     queue_capacity: int = 64
     data_frame_profile: str = "v300_legacy"  # V302 opt-in UavNetSim-derived 232us base
     packet_entries_per_frame: int = 62  # V302 opt-in 1..62 bounded DS packet-size ablation
+    e2e_window_per_destination: int = 1  # V305 opt-in W=1,2,4 per destination
     obstacle_model: str = "multi_obstacle"
     per_building_loss_db: float = 12.0
     noise_power_w: float = 4.38957709293155e-13
@@ -136,6 +137,7 @@ class WarpParallelMissionV79:
             cw_inclusive_upper=params.cw_inclusive_upper,
             data_frame_profile=params.data_frame_profile,
             k_entries=params.packet_entries_per_frame,
+            window_per_destination=params.e2e_window_per_destination,
         )
         specs = {
             "positions": ((params.envs, 7, 3), wp.float32),
