@@ -47,6 +47,8 @@ def main() -> int:
                         help="V283 opt-in Zhang Eq.(1) force XY, m=1 and Fmax=m*a_max (not V282 target velocity)")
     parser.add_argument("--zhang-reward-no-shield", action="store_true",
                         help="V284 opt-in Zhang penalty Eq29-32 with no 66-candidate safety shield")
+    parser.add_argument("--matd3-reference-v295",action="store_true",
+                        help="V295 paper-aligned pure continuous XY MATD3, rule-based MAC, no BatchNorm")
     parser.add_argument("--ddpg-small-head-v294",action="store_true",
                         help="V294 DDPG ICLR 2016 final-layer Uniform(+/-3e-3), otherwise V293")
     parser.add_argument("--zhang-smaller-scene-v293",action="store_true",
@@ -95,6 +97,11 @@ def main() -> int:
     parser.add_argument("--allow-experimental-physics", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.matd3_reference_v295 and (not args.zhang_smaller_scene_v293 or args.learned_communication
+            or args.zhang_actor_hidden_bn_v289 or args.ddpg_small_head_v294
+            or args.matd3_actor_bn or args.matd3_actor_hidden_bn
+            or args.baseline_mode != "canonical_continuous" or args.algorithm != "matd3"):
+        parser.error("V295 requires V293 scene + MATD3 continuous XY + fixed MAC, no Gumbel/BN/V294")
     if args.ddpg_small_head_v294 and not args.zhang_smaller_scene_v293:
         parser.error('V294 requires the exact frozen V293 15/10/3 scenario lineage')
     if args.zhang_smaller_scene_v293:
@@ -116,8 +123,8 @@ def main() -> int:
         if not args.zhang_amax10_v292 and args.scenario.resolve() != V291_SCENARIO.resolve():
             parser.error('V291 locks the tau=0.95 threshold-only scenario')
     if args.zhang_vmax50_v290:
-        if not args.zhang_actor_hidden_bn_v289:
-            parser.error('V290 vmax50 requires V289 hidden BatchNorm Actor')
+        if not (args.zhang_actor_hidden_bn_v289 or args.matd3_reference_v295):
+            parser.error('V290 vmax50 requires V289 BN or isolated V295 no-BN MATD3')
         from scripts.gpu.run_v290_zhang_vmax50_bn import SCENARIO as V290_SCENARIO
         if not args.zhang_confirm95_v291 and args.scenario.resolve() != V290_SCENARIO.resolve():
             parser.error('V290 locks a dedicated Zhang vmax50 scenario; do not reuse vmax15 YAML')
@@ -128,7 +135,7 @@ def main() -> int:
             parser.error('V289 BatchNorm actor requires batch_size >= 2')
     if args.zhang_reward_align_v288:
         if (args.algorithm!='matd3' or args.actor_observation_mode!='zhang_eq26_footprint95'
-            or not args.learned_communication or not args.zhang_force_action
+            or not (args.learned_communication or args.matd3_reference_v295) or not args.zhang_force_action
             or not args.zhang_reward_no_shield):
             parser.error('V288 requires MATD3 + V287 95D local footprint observation + Zhang force + no shield + learned communication')
         if args.resume or args.checkpoint_interval or args.state_checkpoint:
@@ -149,11 +156,11 @@ def main() -> int:
         parser.error("V282 learned communication is a separate Zhang55 hybrid MATD3 experiment; no BN/resume")
     if args.actor_observation_mode in ('zhang_local55_building_fov','zhang_eq26_local95','zhang_eq26_footprint95') and not args.zhang_reward_no_shield:
         parser.error('V285/V286/V287 obstacle-FOV actor requires V284 no-shield mode')
-    if args.zhang_force_action and not args.learned_communication:
+    if args.zhang_force_action and not (args.learned_communication or args.matd3_reference_v295):
         parser.error("V283 Zhang force requires separately identified Zhang55 learned-communication variant")
     if args.zhang_force_action and args.resume:
         parser.error("V283 Zhang force cannot resume a V282 velocity-action model")
-    if args.zhang_reward_no_shield and (not args.zhang_force_action or not args.learned_communication):
+    if args.zhang_reward_no_shield and (not args.zhang_force_action or not (args.learned_communication or args.matd3_reference_v295)):
         parser.error("V284 no-shield reward requires Zhang force + Zhang55 learned communications")
     if args.zhang_reward_no_shield and (args.strict_braking_terminate or args.replay_action_mode != "raw"):
         parser.error("V284 collision reward forbids strict braking and safe-action relabelling")
@@ -206,7 +213,8 @@ def main() -> int:
         "replay_capacity_requested": int(args.replay_capacity),
         "replay_backend":args.replay_backend, "replay_storage_dtype":"fp32",
         "replay_action_mode": args.replay_action_mode,
-        "baseline_mode": ("v294_ddpg_small_head_matd3_learned_comm_bn" if args.ddpg_small_head_v294 else
+        "baseline_mode": ("v295_maddpg_td3_reference_xy2_fixed_comm" if args.matd3_reference_v295 else
+                          "v294_ddpg_small_head_matd3_learned_comm_bn" if args.ddpg_small_head_v294 else
                           "v293_zhang_t15_b10_blackout3_hidden_bn_matd3" if args.zhang_smaller_scene_v293 else
                           "v292_zhang_amax10_hidden_bn_matd3" if args.zhang_amax10_v292 else
                           "v291_zhang_confirm95_hidden_bn_matd3" if args.zhang_confirm95_v291 else
@@ -222,7 +230,8 @@ def main() -> int:
         "underlying_config_mode": args.baseline_mode,
         "action_semantics": ("zhang_2024_force_xy_eq1_m1_bounded_Fmax_m_a_max" if args.zhang_force_action
                              else "target_planar_velocity_xy"),
-        "actor_architecture": ("linear_bn_relu_linear_bn_relu_linear_xy_tanh_comm_logits" if args.zhang_actor_hidden_bn_v289 else
+        "actor_architecture": ("linear_relu_linear_relu_linear_xy2_tanh_no_bn" if args.matd3_reference_v295 else
+                              "linear_bn_relu_linear_bn_relu_linear_xy_tanh_comm_logits" if args.zhang_actor_hidden_bn_v289 else
                               "independent_relu256x256_xy2_comm3" if args.learned_communication
                               else "two_hidden_batchnorm_relu" if args.matd3_actor_hidden_bn
                               else "penultimate_batchnorm_scaled" if args.matd3_actor_bn else "baseline"),
@@ -230,7 +239,8 @@ def main() -> int:
                         "event_driven_zero_oracle" if args.baseline_mode == "canonical_continuous"
                         else "learned_compact_3"),
         "learned_communication": bool(args.learned_communication),
-        "algorithm_variant": ("v294_matd3_ddpg_small_head_3e3" if args.ddpg_small_head_v294 else
+        "algorithm_variant": ("v295_paper_aligned_matd3_xy2_reference" if args.matd3_reference_v295 else
+                              "v294_matd3_ddpg_small_head_3e3" if args.ddpg_small_head_v294 else
                               "v293_zhang_t15_b10_blackout3_hidden_bn_matd3" if args.zhang_smaller_scene_v293 else
                               "v292_zhang_amax10_hidden_bn_matd3" if args.zhang_amax10_v292 else
                               "v291_zhang_confirm95_hidden_bn_matd3" if args.zhang_confirm95_v291 else
@@ -257,6 +267,9 @@ def main() -> int:
         "zhang_amax10_v292": bool(args.zhang_amax10_v292),
         "zhang_smaller_scene_v293": bool(args.zhang_smaller_scene_v293),
         "ddpg_small_head_v294": bool(args.ddpg_small_head_v294),
+        "matd3_reference_v295": bool(args.matd3_reference_v295),
+        "v295_reward_mode": "shared_team" if args.matd3_reference_v295 else None,
+        "v295_actor_pre_tanh_regularization": 0.001 if args.matd3_reference_v295 else None,
         "ddpg_small_head_init_range": 0.003 if args.ddpg_small_head_v294 else None,
         "v292_accel_limit_mps2": 10.0 if args.zhang_amax10_v292 else None,
         "v291_target_criterion": "mF_ge_0.95_only" if args.zhang_confirm95_v291 else None,
@@ -416,6 +429,9 @@ def main() -> int:
                     learner_cls = ZhangV294DDPGSmallHeadMATD3
         else:
             learner_cls = MATD3 if args.algorithm == "matd3" else MASAC
+        if args.matd3_reference_v295:
+            from uav_network.algorithms.baselines.benchmarl_matd3_reference import BenchMARLMATD3Reference
+            learner_cls = BenchMARLMATD3Reference
         if args.matd3_actor_bn:
             from uav_network.algorithms.baselines.matd3_actor_bn import MATD3ActorBN
             learner_cls = MATD3ActorBN
