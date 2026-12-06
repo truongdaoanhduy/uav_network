@@ -163,3 +163,22 @@ def test_three_actual_gpu_scene_seeds_consistent_modes():
         assert raw["gcs_first"]["gcs_packets_delivered"]==modes["gcs_first"]["gcs_packets_delivered"]
     m=summary["gcs_first_summary"]["packet_drops"]
     assert 20000<m["mean"]<22000 and m["min"]<=m["mean"]<=m["max"]
+
+def test_full_1000_step_gpu_a2a_network_evidence():
+    p=load("mission_e1024_s1000_seed44.json")
+    assert p["status"]=="V300_A2A_GPU_NETWORK_REAL_MISSION_MEASURED"
+    assert p["envs"]==1024 and p["steps"]==1000 and p["seed"]==44
+    runs={x["mode"]:x for x in p["results"]}
+    assert set(runs)=={"gcs_first","gcs_only"}
+    short={x["mode"]:x for x in load("mission_e1024_s90.json")["results"]}
+    for mode,r in runs.items():
+        assert r["overflow_worlds"]==0 and r["pdr_invalid_worlds"]==0
+        assert r["done_worlds"]==1024
+        assert r["gcs_packets_delivered"]>short[mode]["gcs_packets_delivered"]
+        assert r["gcs_true_positive_latched_cells"]==short[mode]["gcs_true_positive_latched_cells"]
+        assert r["gcs_cells_received_per_env_mean"]==short[mode]["gcs_cells_received_per_env_mean"]
+        assert r["retry_events"]>0 and r["packet_drops"]>0
+        assert r["pdr_at_cutoff_is_not_matured_10s_cohort"] is True
+        assert r["phy_model"]=="uavnetsim_a2a"
+    assert runs["gcs_first"]["peer_packets_delivered"]>0
+    assert runs["gcs_only"]["peer_packets_delivered"]==0

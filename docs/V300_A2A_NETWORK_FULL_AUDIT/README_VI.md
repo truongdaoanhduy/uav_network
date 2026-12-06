@@ -84,7 +84,7 @@ At t=90s for GCS-first: direct GCS PHY SNR link fraction18.49%; valid GCS routin
 
 The `202986 / 209581 = 96.85%` ratio is **received/offered as-of-stop**, not final per-cohort PDR because unexpired offered packets may still be delivered within TTL 10s. The `stats_drop` number counts varied drop events (retries/other), **not number of unique lost DATA**. `max_queue_depth=4` only final snapshot, not peak occupancy during the 90s. No hard assurance of queue headroom in every event.
 
-All 1024 worlds in this stress test had 0 MAC overflow, 0 PDR-invalid, and 0 mission done by t90. This is **not** proof of full 1000-step safety/completion or RL training convergence. The actor adapter produces 95D; `obs_dim_raw=549` (549 baseline raw features before 95D adapter).
+All 1024 worlds in this stress test had 0 MAC overflow, 0 PDR-invalid, and 0 mission done by t90. The separate full-horizon audit is in FULL_HORIZON_ADDENDUM_VI.md; neither test proves successful mission completion or RL policy convergence. The actor adapter produces 95D; `obs_dim_raw=549` (549 baseline raw features before 95D adapter).
 
 **Control near spawn:** independent 128-env ×24-step motion stationary: all physical peers/GCS in range (100% SNR), all route via GCS, GCS-first requests17664, peer0; shows why need moving test to exercise peer.
 
@@ -105,7 +105,7 @@ Original MAC UavNetSim `mac/csma_ca.py` increments hop TTL at each MAC re-transm
 ## G. Tests / quality gates
 
 - Real CUDA bounded direct/peer/data-mule/multihop/blackout: PASS, source-audited and rerun from exact Git HEAD.
-- Real 1024 env ×90 steps, GCS-first/peer-only/GCS-only/silent: PASS (no overflow), but heavy retry/drop events, no 1000-step saturation study.
+- Real 1024 env ×90 steps, GCS-first/peer-only/GCS-only/silent: PASS (no overflow), with heavy retry/drop events; see separate 1000-step stress test in FULL_HORIZON_ADDENDUM_VI.md.
 - Live original UavNetSim SimPy vs current CUDA packet timing: mixed match, **ACK/TTL parity FAIL**.
 - Initial 13 original network test files: **102 PASS, 1 FAIL** in `regression_initial_legacy_failure.log`. The sole failing test `test_old_original_v163_probe_live_runs_on_capture_modified_kernel_with_flag_implicitly_off` tests *historical* legacy RNG/trace/sourceSHA against newer V251; not a current PHY correctness oracle. Failure preserved verbatim, no production change made.
 - Additional V300 bounded tests + 13 original network suites excluding that **explicitly named stale historical fixture**: **109 PASS, 1 DESELECTED**, `NETWORK_REGRESSION_CLEAN.log`. One deselect is **not** a silent pass or fix.
@@ -124,7 +124,7 @@ Original MAC UavNetSim `mac/csma_ca.py` increments hop TTL at each MAC re-transm
 | P1 | Peer-only yields 0 GCS delivery | Peer dissemination alone cannot complete search | Maintain GCS-first + eventual GCS; consider backlog-aware scheduling later |
 | P1 | V300 90s heavy retry/drop especially GCS-first | Network reliability/energy trade-off | report unique-seq PDR 10s matured, per-link loss, contention, queue peak |
 | P2 | No proof of actor 35D HELLO necessity, distance feature redundant | Observation complexity/learning risk | 95D vs no peer telemetry vs remove 5 distance dimensions under same PHY |
-| P2 | No full 1000-step 3+ seeds validation for V300 | Not a final robust mission result | Run 1k horizon with safe reset, report confidence intervals |
+| P2 | Only one full 1000-step seed, three seeds at 90 steps | Not a robust learned-policy evaluation | Run multi-seed learned-policy full horizon and confidence intervals |
 | P2 | HELLO0.5s and TTL2s fixed; GCS no DS downlink | Routing staleness and outdated fusion | Sweep intervals, clarify design not UavNetSim original |
 
 ## I.1. Kiểm định độ ổn định qua 3 seed (bổ sung)
@@ -163,3 +163,5 @@ python -m pytest -q tests/test_v300_a2a_network_full_audit.py
 Use a Python environment with PyTorch/CUDA NVIDIA Warp and the scenario requirements. For original UavNetSim baseline, see V297 original SimPy probe / V300 archived JSON. Never run these benchmarks **as a replacement for a 20k-episode MATD3 experiment**.
 
 All evidence files under `docs/V300_A2A_NETWORK_FULL_AUDIT`. Frozen V298/V296 production kernels and config unchanged in V300. User's unrelated untracked `docs/V283_FULLFLOW_MATD3_EVIDENCE/` untouched. Self-review by the same AI, not independently reviewed.
+
+See also FULL_HORIZON_ADDENDUM_VI.md for the actual complete 1000-step network audit.
