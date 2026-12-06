@@ -1,0 +1,117 @@
+{
+  "schema": 2,
+  "mode": "single-agent-risk-based-verification",
+  "project": "/home/aduy/Documents/NCKH/UAV_V278_OBS_ABLATION_20261206",
+  "created_utc": "2026-12-06T11:33:40.080406+00:00",
+  "python": "/home/aduy/miniconda3/bin/python3.13",
+  "reviewer_called": false,
+  "risk_policy": {
+    "profile": "train",
+    "critical_area": "generic",
+    "required_errors": [],
+    "selected": [
+      "diff_evidence",
+      "unit",
+      "smoke"
+    ],
+    "skipped": [
+      {
+        "check": "property",
+        "status": "NOT_RUN",
+        "reason": "Not selected for this change"
+      },
+      {
+        "check": "differential",
+        "status": "NOT_RUN",
+        "reason": "Not selected for this change"
+      },
+      {
+        "check": "roundtrip",
+        "status": "NOT_RUN",
+        "reason": "Not selected for this change"
+      },
+      {
+        "check": "ruff",
+        "status": "NOT_RUN",
+        "reason": "Not selected for this change"
+      },
+      {
+        "check": "mutation",
+        "status": "NOT_RUN",
+        "reason": "Not selected for this change"
+      },
+      {
+        "check": "100x_ledger",
+        "status": "NOT_RUN",
+        "reason": "Not selected for this change"
+      },
+      {
+        "check": "100x_checker",
+        "status": "NOT_RUN",
+        "reason": "Not selected for this change"
+      }
+    ],
+    "self_review": "Must be done by the same AI in the chat, over the actual diff; this deterministic tool cannot assess design correctness.",
+    "gpu_parity_claimed": false
+  },
+  "risk_rationale": "Speed cap changes transition and velocity-normalized actor semantics; test clean frozen-YAML diff, 12-step force to 50m/s, obs normalization, energy reserve, train+heldout; GPU tests follow on Vast; no other scenario parameters changed",
+  "self_review_status": "PENDING_IN_CHAT_NOT_AN_AUTOMATED_GATE",
+  "formal_scope": "Only the properties explicitly recorded in the project ledger",
+  "gpu_parity": "Only validated when explicitly named differential tests actually test CPU-GPU",
+  "steps": [
+    {
+      "stage": "git_diff_check",
+      "status": "PASS",
+      "exit_code": 0,
+      "seconds": 0.003,
+      "command": [
+        "git",
+        "diff",
+        "HEAD",
+        "--check"
+      ],
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "stage": "unit_tests:tests/test_v290_zhang_vmax50.py",
+      "status": "PASS",
+      "exit_code": 0,
+      "seconds": 5.912,
+      "command": [
+        "/home/aduy/miniconda3/bin/python3.13",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_v290_zhang_vmax50.py"
+      ],
+      "stdout": "...s..                                                                   [100%]\n5 passed, 1 skipped in 4.59s\n",
+      "stderr": ""
+    },
+    {
+      "stage": "smoke_tests:tests/test_v289_zhang_actor_hidden_bn.py",
+      "status": "PASS",
+      "exit_code": 0,
+      "seconds": 7.271,
+      "command": [
+        "/home/aduy/miniconda3/bin/python3.13",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_v289_zhang_actor_hidden_bn.py"
+      ],
+      "stdout": ".s.s.s.....                                                              [100%]\n8 passed, 3 skipped in 5.85s\n",
+      "stderr": ""
+    }
+  ],
+  "git_status_snapshot": " M scripts/gpu/run_v81_real_rollout.py\n M uav_network/algorithms/baselines/zhang55_learned_comm_matd3.py\n?? docs/V283_FULLFLOW_MATD3_EVIDENCE/\n?? docs/V290_ZHANG_VMAX50/\n?? research/zhang_xue/configs/scenario_v290_zhang_vmax50_h1000_h50_b20_t40.yaml\n?? scripts/gpu/run_v290_zhang_vmax50_bn.py\n?? tests/test_v290_zhang_vmax50.py\n",
+  "git_diff_scope": "Tracked changes only; untracked paths listed but not diff-checked",
+  "summary": {
+    "pass": 3,
+    "fail": 0,
+    "blocked": 0,
+    "timeout": 0
+  },
+  "verdict": "PASS",
+  "verdict_scope": "Only selected mechanical checks passed; same-chat skeptical review and any unselected tests remain unverified"
+}
