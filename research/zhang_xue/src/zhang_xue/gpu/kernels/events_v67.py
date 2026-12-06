@@ -122,7 +122,7 @@ if HAS_WARP:
             return HELLO_V89_TX_US if dims.enable_peer_telemetry != 0 else 360
         if int(s.q_type[e, tx, slot]) == PKT_E2E_ACK:
             return 360
-        return 280 + 32 * int(s.q_entries[e, tx, slot])
+        return dims.data_header_us + 32 * int(s.q_entries[e, tx, slot])
 
     @wp.func
     def _carry_airtime_v67(s: NetworkBuffersV67, dims: SimDimsV67, e: int, r: int) -> int:
@@ -184,8 +184,17 @@ if HAS_WARP:
                 continue
             if rx != nh:
                 continue
+            # UavNetSim upstream Greedy/DSDV: a relay with a full forwarding
+            # queue discards DATA and does not send the hop ACK. Otherwise
+            # the sender would delete its only copy after a successful ACK.
+            # This is a UavNetSim network-layer admission convention, not a
+            # claim that IEEE 802.11 MAC ACK universally means custody.
+            relay_queue_full = (
+                int(s.q_dst[e, tx, slot]) != rx
+                and int(s.q_count[e, rx]) >= dims.q_cap
+            )
             rst = int(s.state[e, rx])
-            if rst == ST_IDLE or rst == ST_DIFS or rst == ST_BACKOFF:
+            if (not relay_queue_full) and (rst == ST_IDLE or rst == ST_DIFS or rst == ST_BACKOFF):
                 if rst == ST_BACKOFF:
                     rem = s.deadline[e, rx] - s.now[e]
                     s.backoff_rem[e, rx] = rem if rem > 0 else 0
@@ -388,7 +397,7 @@ if HAS_WARP:
                             dst = int(s.q_dst[e, r, phys0])
                             nh = int(s.route_hop[e, r, dst])
                             s.active_slot[e, r] = wp.int8(phys0)
-                            dur = 360 if int(s.q_type[e, r, phys0]) == PKT_E2E_ACK else (280 + 32 * int(s.q_entries[e, r, phys0]))
+                            dur = 360 if int(s.q_type[e, r, phys0]) == PKT_E2E_ACK else (dims.data_header_us + 32 * int(s.q_entries[e, r, phys0]))
                             _start_v67(s, dims, e, r, dur, nh, 0, int(s.q_pid[e, r, phys0]), tx_p, cca_th, noise_w, snr_th, ready_mask)
                     else:
                         s.state[e, r] = wp.int8(ST_IDLE)

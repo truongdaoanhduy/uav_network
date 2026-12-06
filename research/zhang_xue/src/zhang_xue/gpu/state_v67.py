@@ -43,6 +43,10 @@ PDR_BUCKET_US: int = 1_000_000  # V80 mission injection period
 PDR_RING_V67: int = PKT_TTL_US // PDR_BUCKET_US + 1
 HELLO_INT_US: int = 500_000
 HELLO_V89_TX_US: int = 440  # 360us legacy + 20B telemetry at 2Mbps = 80us
+# UavNetSim v2 pinned utils/config.py: IP(160b)+MAC(112b)+PHY(192b).
+# Upstream Channel.transmit uses packet_length / BIT_RATE * 1e6 (2 Mbps).
+# For a custom 8-byte DS payload, this produces 232+32*K us.
+UPSTREAM_DATA_HEADER_US: int = (160 + 112 + 192) // 2
 ROUTE_TTL_US: int = 2_000_000
 
 if HAS_WARP:
@@ -77,6 +81,7 @@ if HAS_WARP:
         enable_strongest_capture: wp.int32  # V165 opt-in PHY ablation; baseline 0
         max_retx: wp.int32
         ack_timeout_us: wp.int32
+        data_header_us: wp.int32  # v300 legacy=280; upstream header profile=232
 
     @wp.struct
     class NetworkBuffersV67:

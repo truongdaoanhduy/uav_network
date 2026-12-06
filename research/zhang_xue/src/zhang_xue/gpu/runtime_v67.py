@@ -25,6 +25,7 @@ from .state_v67 import (
     UAVNETSIM_NOISE_W,
     UAVNETSIM_SNR_TH_LIN,
     UAVNETSIM_TX_POWER_W,
+    UPSTREAM_DATA_HEADER_US,
     wp,
 )
 
@@ -182,6 +183,8 @@ class WarpCompressedRadioNetworkV67:
         enable_peer_telemetry: bool = False,
         q_cap: int = Q_V67,
         protocol: CsmaProtocolConfig | None = None,
+        data_frame_profile: str = "v300_legacy",
+        k_entries: int = K_V67,
     ):
         if not HAS_WARP:
             raise RuntimeError("warp-lang is required for WarpCompressedRadioNetworkV67")
@@ -196,6 +199,8 @@ class WarpCompressedRadioNetworkV67:
             raise ValueError("aoi_eta must be finite and non-negative")
         if isinstance(q_cap, (bool, np.bool_)) or not isinstance(q_cap, (int, np.integer)):
             raise ValueError("q_cap must be an integer")
+        if type(k_entries) is not int or not (1 <= k_entries <= K_V67):
+            raise ValueError(f"k_entries must be int in [1, {K_V67}]")
         if not (1 <= int(q_cap) <= Q_V67_MAX):
             raise ValueError(f"q_cap must lie in [1, {Q_V67_MAX}] (int8 active_slot limit)")
         proto = CsmaProtocolConfig() if protocol is None else protocol
@@ -213,6 +218,7 @@ class WarpCompressedRadioNetworkV67:
             assert_network_allocation_fits(
                 int(num_envs), int(num_uavs), int(grid_w),
                 free_bytes=int(warp_device.free_memory), q_cap=int(q_cap),
+                k_entries=k_entries,
             )
         from .state_v67 import NetworkBuffersV67, SimDimsV67
 
@@ -235,7 +241,7 @@ class WarpCompressedRadioNetworkV67:
         self.protocol = proto
         self.dims.q_cap = self.q_cap
         self.dims.p_cap = max(1, self.num_uavs)
-        self.dims.k_entries = K_V67
+        self.dims.k_entries = int(k_entries)
         self.dims.max_hops = max(6, self.num_uavs)
         self.dims.scalable_wire = 1 if (self.num_uavs > 8 or self.num_cells > 512) else 0
         self.dims.enable_data_mule = 1 if enable_data_mule else 0
@@ -258,6 +264,14 @@ class WarpCompressedRadioNetworkV67:
         self.dims.enable_strongest_capture = int(enable_strongest_capture)
         self.dims.max_retx = int(proto.max_retries)
         self.dims.ack_timeout_us = int(proto.ack_timeout_us)
+        if type(data_frame_profile) is not str or data_frame_profile not in (
+            "v300_legacy", "uavnetsim_header"
+        ):
+            raise ValueError("data_frame_profile must be v300_legacy or uavnetsim_header")
+        # Opt-in only: UavNetSim upper headers and 8-byte DS payload;
+        # NOT byte-identical to upstream's default 1024-byte DATA workload.
+        self.data_frame_profile = data_frame_profile
+        self.dims.data_header_us = 280 if data_frame_profile == "v300_legacy" else UPSTREAM_DATA_HEADER_US
 
         self.state = NetworkBuffersV67()
         self.data = {}
@@ -272,7 +286,7 @@ class WarpCompressedRadioNetworkV67:
             np.dtype(np.float16): wp.float16,
             np.dtype(np.float32): wp.float32,
         }
-        shapes = make_shapes_v67(num_uavs=self.num_uavs, grid_w=self.grid_w, q_cap=self.q_cap)
+        shapes = make_shapes_v67(num_uavs=self.num_uavs, grid_w=self.grid_w, q_cap=self.q_cap, k_entries=k_entries)
         for name, (shape, dtype) in shapes.items():
             dt = dt_map[np.dtype(dtype)]
             full_shape = (self.envs,) if name in ENV_SCALAR_FIELDS_V67 else (self.envs, *shape)

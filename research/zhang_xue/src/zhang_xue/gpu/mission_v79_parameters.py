@@ -86,6 +86,12 @@ def validate_v79_params(self) -> None:
         self.cw_inclusive_upper != 0 or not self.enable_strongest_capture
     ):
         raise ValueError("uavnetsim_a2a requires upstream CW endpoint and opt-in strongest capture")
+    if type(self.packet_entries_per_frame) is not int or not (1 <= self.packet_entries_per_frame <= 62):
+        raise ValueError("packet_entries_per_frame must be int in [1, 62]")
+    if type(self.data_frame_profile) is not str or self.data_frame_profile not in (
+        "v300_legacy", "uavnetsim_header"
+    ):
+        raise ValueError("data_frame_profile must be v300_legacy or uavnetsim_header")
     if type(self.queue_capacity) is not int or not (1 <= self.queue_capacity <= 127):
         raise ValueError("queue_capacity must be int in [1, 127]")
     if type(self.per_building_loss_db) not in (int, float) or not math.isfinite(self.per_building_loss_db) or self.per_building_loss_db < 0.0:
