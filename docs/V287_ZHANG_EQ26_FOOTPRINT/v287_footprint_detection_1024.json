@@ -1,0 +1,13 @@
+{
+  "envs": 1024,
+  "uavs_per_env": 6,
+  "rectangular_buildings_per_env": 20,
+  "v286_seen_total": 0,
+  "v287_seen_total": 0,
+  "additional_detected": 0,
+  "uavs_with_additional_buildings": 0,
+  "v287_max_visible_per_uav": 0,
+  "v286_max_visible_per_uav": 0,
+  "fp32": "torch.float32",
+  "gpu": "NVIDIA GeForce RTX 3060"
+}

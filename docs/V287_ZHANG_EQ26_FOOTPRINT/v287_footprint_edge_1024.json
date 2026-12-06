@@ -1,0 +1,12 @@
+{
+  "envs": 1024,
+  "uavs_per_env": 6,
+  "first_uav_footprint_detected": 1024,
+  "first_uav_additional_vs_v286": 1024,
+  "total_detected_v286": 90,
+  "total_detected_v287": 1453,
+  "extra_total": 1363,
+  "gpu": "NVIDIA GeForce RTX 3060",
+  "dtype": "torch.float32",
+  "setup": "one UAV in every environment positioned 49.9m outside first rectangle left edge, center still >50m"
+}

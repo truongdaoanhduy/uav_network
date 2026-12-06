@@ -77,3 +77,19 @@ PYTHONPATH=research/zhang_xue/src:. python -m scripts.gpu.run_v287_zhang_eq26_fo
 ```
 
 Test: `PYTHONPATH=research/zhang_xue/src:. python -m pytest -q tests/test_v287_zhang_eq26_footprint.py tests/test_v286_zhang_eq26_obstacles.py tests/test_v285_zhang_building_fov.py`.
+
+## 6. Bằng chứng GPU thực tế ngày 2026-12-06 (RTX 3060)
+
+**Bộ kiểm tra:** Sandbox 37 passed / 7 skipped vì không có CUDA; Vast CUDA **10/10 passed** trên toàn bộ V287 targeted tests, gồm so sánh Warp CUDA với NumPy geometry oracle. 100x-solo-audit critical/warp: 4 gate PASS, **self-review cùng AI**, không phải independent audit.
+
+**MATD3 GPU smoke:** `v287_footprint_gpu_e8s8.json` ghi 8 env × 8 vector steps, 7 updates, 3 held-out episodes, input95D, `integration_pass=true`, `DISABLED_ZHANG_REWARD_PENALTY`, `CONVERGENCE_AND_MISSION_SUCCESS_UNPROVEN`.
+
+**MATD3 1,024 env GPU:** `v287_footprint_gpu_e1024s5.json` ghi 1,024 env × 5 vector steps, 5 updates, FP32 và không phát sinh lỗi tích hợp hoặc overflow. Đây không phải full-horizon training (horizon=20 chỉ trong smoke, YAML chuẩn horizon=1000).
+
+**Kiểm thử biên có kiểm soát (không phải natural mission):** `v287_footprint_edge_1024.json` đặt riêng UAV số 0 ở vị trí 49,9m ngoài mép trái rectangle số 0 trên 1.024 random environments, tâm rectangle vẫn nằm ngoài FOV 50m. V287 phát hiện cạnh trong **1.024/1.024** trường hợp; V286 center-only không nhận biết rectangle này. Tổng *lượt nhận dạng* (6 UAV / 1024 scene) V286=90, V287=1453, thêm 1363. Không diễn giải thành 1363 building duy nhất hoặc cải thiện mission success.
+
+**Kiểm thử spawn bình thường:** `v287_footprint_detection_1024.json` cho biết cả hai cảm biến thấy 0 building ngay tại spawn GCS quarter-disk trên 1.024 scene seed44. Đây không chứng minh một policy khám phá sẽ nhìn thấy building sau khi bay. Việc spawn xa building và chỉ chạy 5/8 vector steps là hạn chế rõ của smoke.
+
+**Cảnh báo an toàn chưa đạt:** Trong `v287_footprint_gpu_e1024s5.json`, V284 penalty logger ghi 7.680 `pair_agent_violations`, 73 `outside_AoI`, 0 `building_entry` trên 1.024×5 bước (vi phạm có thể lặp nhiều tick/pair, không phải số lần tai nạn độc lập). 8×8 smoke ghi 194 `pair_agent_violations`, 10 `outside_AoI`. Vì không bật shield nên vẫn có các hành động không an toàn. Đây là **rủi ro đã quan sát**, chứ không phải kết quả tránh va chạm đạt yêu cầu. `episodes_ended_total=0` trong 5–8 bước không chứng minh an toàn hoặc hội tụ.
+
+**Chưa đo:** Hàng nghìn/hàng chục nghìn episode hội tụ; xác suất tấn công building dưới policy được huấn luyện, tanh saturation, tác động thực nghiệm giữa V285/286/287 khi cùng budget; độ trễ sensor 1.024 env ổn định theo nhiều bước; sensor occlusion vật cản; recall sau khi rời FOV.
