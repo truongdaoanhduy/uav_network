@@ -31,3 +31,10 @@ PYTHONPATH=research/zhang_xue/src:. python -m scripts.gpu.run_v291_zhang_confirm
 ```
 
 *Đây là lệnh mẫu, không phải tuyên bố rằng đã chạy full horizon.*
+
+## Bằng chứng GPU ngày 2026-12-06
+
+- V291 + V290 targeted CUDA pytest trên Vast RTX 3060: **14/14 passed**, bao gồm kiểm tra threshold crossing và GCS true/false positive trên kernel GPU, kiểm tra tốc độ 50m/s, và train/eval CPU integration.
+- MATD3 CUDA V291: 1.024 env × **100 vector steps**, batch 2.048, replay 500.000 FP32, U=4, seed 44, **388 learner updates**, **8 episode held-out**. `integration_pass=true`, `safety_gate_pass=false`; đây là smoke/stress, **0 episode training completed** trong giới hạn horizon 1.000, **không phải full 20.000 episodes**.
+- A/B với V290 cùng run: **3.788 ngưỡng vượt target belief** trong cả hai bản, Eq28 reward +37.880 trong cả hai; **465.432 UAV-ticks out-of-AoI** trong cả hai, held-out delivery **0%**, held-out mean return khoảng **-19.181,32**. Toàn bộ `v288_reward_diagnostics`, counters reward/violation, communication action counts và các held-out metrics đã so đều bằng nhau. Bằng chứng JSON raw `v291_confirm95_gpu_e1024s100.json`; so sánh kiểm chứng và SHA-256: `v291_vs_v290_gpu_comparison.json`.
+- Kết quả bằng nhau là *đúng với DS hiện tại*: `mf=me=.8`, raw integer evidence ⇒ các giá trị m(F) quan sát không nằm trong `[.90,.95)` ở tập count thử nghiệm. **Không diễn giải thành Zhang hoàn toàn đã được tái lập hoặc full training thành công**.
