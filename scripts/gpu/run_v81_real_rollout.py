@@ -386,6 +386,12 @@ def main() -> int:
             args.scenario, envs=args.envs, device=args.world_device, seed=args.seed,
             scenario_overrides=tuple(args.scenario_set), **overrides,
         )
+        if args.uavnetsim_warp_a2a_v298 and (
+            params.obstacle_model != "uavnetsim_a2a"
+            or params.cw_inclusive_upper != 0
+            or not params.enable_strongest_capture
+        ):
+            raise ValueError("V298 source mismatch: effective PHY/MAC is not UavNetSim A2A/CW/capture")
         if args.zhang_vmax50_v290 and (params.v_max_mps != 50.0
                or params.a_max_mps2 != (10.0 if args.zhang_amax10_v292 else 5.0)
                or params.dt_s != 1.0):
@@ -676,6 +682,7 @@ def main() -> int:
                         zhang_force_action=bool(args.zhang_force_action),
                         zhang_reward_no_shield=bool(args.zhang_reward_no_shield),
                         zhang_reward_align_v288=bool(args.zhang_reward_align_v288),
+                        uavnetsim_warp_a2a_v298=bool(args.uavnetsim_warp_a2a_v298),
                     )
                 rank=validation_rank(validation)
                 row={"vector_step":i+1,
@@ -766,6 +773,7 @@ def main() -> int:
                 zhang_force_action=bool(args.zhang_force_action),
                         zhang_reward_no_shield=bool(args.zhang_reward_no_shield),
                         zhang_reward_align_v288=bool(args.zhang_reward_align_v288),
+                        uavnetsim_warp_a2a_v298=bool(args.uavnetsim_warp_a2a_v298),
             )
             if args.matd3_actor_bn or args.matd3_actor_hidden_bn: result["actor_eval_diagnostics"] = learner.end_eval_diagnostics()
         if args.zhang_reward_align_v288:

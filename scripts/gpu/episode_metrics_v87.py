@@ -259,6 +259,7 @@ def evaluate_policy_heldout(
     zhang_force_action: bool = False,
     zhang_reward_no_shield: bool = False,
     zhang_reward_align_v288: bool = False,
+    uavnetsim_warp_a2a_v298: bool = False,
 ) -> Dict[str, object]:
     """Run deterministic policy evaluation on independent held-out worlds (no training updates)."""
     import torch
@@ -272,7 +273,15 @@ def evaluate_policy_heldout(
         emit_pooled_observation=(actor_observation_mode not in ("zhang_local55", "zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95")),
         zhang_force_action=bool(zhang_force_action),
         zhang_reward_no_shield=bool(zhang_reward_no_shield),
+        **({"cw_inclusive_upper": 0, "enable_strongest_capture": True}
+           if uavnetsim_warp_a2a_v298 else {}),
     )
+    if uavnetsim_warp_a2a_v298 and (
+        params.obstacle_model != "uavnetsim_a2a"
+        or params.cw_inclusive_upper != 0
+        or not params.enable_strongest_capture
+    ):
+        raise ValueError("V298 held-out evaluation requires verified UavNetSim A2A/CW/capture mode")
     # The standalone evaluator can run before any Warp world or launcher exists.
     # Initialize Warp before converting the first Torch CUDA stream.
     wp.init()

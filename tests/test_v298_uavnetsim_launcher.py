@@ -24,3 +24,13 @@ def test_v295_original_remains_on_original_yaml():
 def test_v298_rejects_backend_flag_injection():
     with pytest.raises(ValueError, match='flag is set'):
         build_command(['--uavnetsim-warp-a2a-v298'])
+
+def test_train_and_eval_both_propagate_a2a_backend_and_reject_source_drift():
+    train = (Path(__file__).resolve().parents[1] /
+             'scripts/gpu/run_v81_real_rollout.py').read_text()
+    ev = (Path(__file__).resolve().parents[1] /
+          'scripts/gpu/episode_metrics_v87.py').read_text()
+    assert train.count('uavnetsim_warp_a2a_v298=bool(args.uavnetsim_warp_a2a_v298)') == 2
+    assert 'effective PHY/MAC is not UavNetSim' in train
+    assert 'V298 held-out evaluation requires verified' in ev
+    assert 'params.cw_inclusive_upper != 0' in ev
