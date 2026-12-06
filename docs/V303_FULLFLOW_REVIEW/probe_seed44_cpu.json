@@ -1,0 +1,79 @@
+{
+  "status": "REVIEW_EVIDENCE_NOT_PRODUCTION_PARITY",
+  "source_branch": "experiment/v303-fullflow-review-plan-20261207",
+  "scenario": "research/zhang_xue/configs/scenario_v298_uavnetsim_warp_a2a_t15_b10_no_network3.yaml",
+  "launcher_scenario_overrides": [
+    "enable_peer_dissemination=true",
+    "enable_data_mule_forwarding=true"
+  ],
+  "geometry": {
+    "envs": 16,
+    "seed": 44,
+    "num_targets": 15,
+    "num_buildings": 10,
+    "num_blackouts": 3,
+    "failed_geometry_worlds": 0,
+    "target_counts_per_world": [
+      15,
+      15,
+      15,
+      15,
+      15,
+      15,
+      15,
+      15,
+      15,
+      15,
+      15,
+      15,
+      15,
+      15,
+      15,
+      15
+    ],
+    "building_blackout_intersections": 59,
+    "worlds_with_building_blackout_overlap": 16,
+    "target_building_intersections": 0,
+    "target_blackout_occurrences": 39,
+    "note": "Counting geometric circle-rectangle intersections in realized reset worlds; not proof of invalid world if overlap is allowed."
+  },
+  "ack_cases": {
+    "full_queue": {
+      "ack_scheduled": false,
+      "relay_queue_len": 1,
+      "source_wait_ack": true,
+      "loop_counter": 0,
+      "ttl_counter": 0
+    },
+    "hops_exceeded": {
+      "ack_scheduled": true,
+      "relay_queue_len": 0,
+      "source_wait_ack": true,
+      "loop_counter": 0,
+      "ttl_counter": 1
+    },
+    "visited_loop": {
+      "ack_scheduled": true,
+      "relay_queue_len": 0,
+      "source_wait_ack": true,
+      "loop_counter": 1,
+      "ttl_counter": 0
+    },
+    "app_ttl_expired": {
+      "ack_scheduled": true,
+      "relay_queue_len": 0,
+      "source_wait_ack": true,
+      "loop_counter": 0,
+      "ttl_counter": 1
+    },
+    "normal": {
+      "ack_scheduled": true,
+      "relay_queue_len": 1,
+      "source_wait_ack": true,
+      "loop_counter": 0,
+      "ttl_counter": 0
+    }
+  },
+  "gpu_executed": false,
+  "reviewer_note": "Do not treat passed fixture execution as fixed invalid hop ACK. This explicitly records known failures."
+}

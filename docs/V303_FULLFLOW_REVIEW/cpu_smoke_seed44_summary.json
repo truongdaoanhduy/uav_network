@@ -1,0 +1,75 @@
+{
+  "status": "V84_ROLLOUT_COMPLETED",
+  "world_steps": 5,
+  "updates": 2,
+  "actor_observation_dim": 95,
+  "matd3_reference_v295": true,
+  "uavnetsim_warp_a2a_v298": true,
+  "comm_policy": "event_driven_zero_oracle",
+  "learned_communication": false,
+  "integration_pass": true,
+  "safety_gate_pass": false,
+  "scientific_status": "CONVERGENCE_AND_MISSION_SUCCESS_UNPROVEN",
+  "stop_reason": "vector_step_cap",
+  "world_params": {
+    "enable_peer": true,
+    "enable_data_mule": true,
+    "data_frame_profile": "v300_legacy",
+    "packet_entries_per_frame": 62,
+    "queue_capacity": 64,
+    "num_targets": 15,
+    "num_buildings": 10,
+    "num_blackouts": 3,
+    "v_max_mps": 50.0,
+    "a_max_mps2": 10.0,
+    "zhang_reward_no_shield": true
+  },
+  "heldout_evaluation": {
+    "completed_episodes": 1,
+    "eval_seed": 55,
+    "zhang_penalty_event_counts": {
+      "building_entry": 0,
+      "pair_agent_violations": 34,
+      "outside_AoI": 9
+    },
+    "metrics": {
+      "return": {
+        "count": 1,
+        "mean": -841.672679901123,
+        "std": 0.0,
+        "iqm": -841.672679901123,
+        "median": -841.672679901123,
+        "min": -841.672679901123,
+        "max": -841.672679901123
+      },
+      "full15_success": {
+        "count": 1,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "gcs_delivery_pct": {
+        "count": 1,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "length": {
+        "count": 1,
+        "mean": 10.0,
+        "std": 0.0,
+        "iqm": 10.0,
+        "median": 10.0,
+        "min": 10.0,
+        "max": 10.0
+      }
+    }
+  },
+  "note": "Short technical CPU smoke only, not trained model scientific evidence"
+}
