@@ -59,9 +59,9 @@ def test_cw_rejects_bool_and_non_binary():
 @pytest.mark.parametrize("blocked", [False, True])
 @pytest.mark.parametrize("distance", [2.0, 10.0, 80.0, 500.0, 1000.0])
 def test_a2a_gain_matches_original_uavnetsim_path_gain(blocked, distance):
-    path = os.environ.get("UAVNETSIM_UPSTREAM_SOURCE")
-    if not path:
-        pytest.fail("Original UavNetSim source required: set UAVNETSIM_UPSTREAM_SOURCE")
+    path = os.environ.get("UAVNETSIM_UPSTREAM_SOURCE") or str(ROOT / "third_party/UavNetSim")
+    if not (Path(path) / "phy/a2a.py").is_file():
+        pytest.fail("Pinned UavNetSim missing; git submodule update --init third_party/UavNetSim")
     upstream = Path(path)
     got_sha = subprocess.check_output(
         ["git", "-C", str(upstream), "rev-parse", "HEAD"], text=True).strip()
@@ -110,9 +110,9 @@ def test_real_cuda_a2a_kernel_matches_upstream_path_gain_and_cpu_reference():
         pytest.skip("CUDA unavailable; run this parity gate on GPU")
     from zhang_xue.gpu.kernels.phy_v67 import compute_channel_gain_v67
     from zhang_xue.environment.rect_geometry_v234 import segment_box_hit
-    p = os.environ.get("UAVNETSIM_UPSTREAM_SOURCE")
-    if not p:
-        pytest.fail("Missing pinned upstream source for CUDA differential")
+    p = os.environ.get("UAVNETSIM_UPSTREAM_SOURCE") or str(ROOT / "third_party/UavNetSim")
+    if not (Path(p) / "phy/a2a.py").is_file():
+        pytest.fail("Pinned original source missing; initialize third_party/UavNetSim")
     assert subprocess.check_output(["git", "-C", p, "rev-parse", "HEAD"],
                                    text=True).strip() == PIN
     import importlib.util
@@ -165,9 +165,9 @@ def test_original_uavnetsim_airspace_los_matches_flat_rectangle_geometry():
 
     Scope is exactly 1 rectangular building on flat terrain, not arbitrary OSM meshes.
     """
-    path = os.environ.get('UAVNETSIM_UPSTREAM_SOURCE')
-    if not path:
-        pytest.fail('Must supply original pinned UavNetSim source for LOS geometry parity')
+    path = os.environ.get('UAVNETSIM_UPSTREAM_SOURCE') or str(ROOT / 'third_party/UavNetSim')
+    if not (Path(path) / 'scene/airspace.py').is_file():
+        pytest.fail('Pinned original source missing; initialize third_party/UavNetSim')
     upstream = Path(path)
     assert subprocess.check_output(['git','-C',str(upstream),'rev-parse','HEAD'],
                                    text=True).strip() == PIN
