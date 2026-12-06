@@ -47,6 +47,8 @@ def main() -> int:
                         help="V283 opt-in Zhang Eq.(1) force XY, m=1 and Fmax=m*a_max (not V282 target velocity)")
     parser.add_argument("--zhang-reward-no-shield", action="store_true",
                         help="V284 opt-in Zhang penalty Eq29-32 with no 66-candidate safety shield")
+    parser.add_argument("--zhang-reward-align-v288", action="store_true",
+                        help="V288 opt-in Eq27 delta uncertainty + Eq28 belief crossing + V284 penalty; keep GCS and AoI")
     parser.add_argument("--actor-observation-mode", choices=["full553", "ds_lean353", "zhang_local55", "zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95"], default="full553",
                         help="V277 opt-in actor input ablation; default preserves original 553-dimensional baseline")
     parser.add_argument("--matd3-actor-bn", action="store_true", help="Opt-in last hidden BatchNorm / sqrt(width); native canonical MATD3 only")
@@ -81,6 +83,18 @@ def main() -> int:
     parser.add_argument("--allow-experimental-physics", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.zhang_reward_align_v288:
+        if (args.algorithm!='matd3' or args.actor_observation_mode!='zhang_eq26_footprint95'
+            or not args.learned_communication or not args.zhang_force_action
+            or not args.zhang_reward_no_shield):
+            parser.error('V288 requires MATD3 + V287 95D local footprint observation + Zhang force + no shield + learned communication')
+        if args.resume or args.checkpoint_interval or args.state_checkpoint:
+            parser.error('V288 distinct reward MDP does not support full-state resume/checkpoint')
+        # Disable legacy local-coverage reward: V288 replaces it with EXACT
+        # consecutive-step team DS ignorance difference. No YAML mutation.
+        if any(x.split('=')[0] in ('w_loc_team','exploration_reward_mode') for x in args.scenario_set):
+            parser.error('V288 reward parameters are locked; cannot supply scenario-set reward overrides')
+        args.scenario_set.extend(['w_loc_team=0.0','exploration_reward_mode=ds_ignorance'])
     if args.actor_observation_mode in ("ds_lean353", "zhang_local55", "zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95") and args.baseline_mode != "canonical_continuous":
         parser.error("V277 lean observation is a canonical continuous MATD3/MASAC ablation only")
     if args.learned_communication and (
@@ -178,6 +192,11 @@ def main() -> int:
         "shield_mode": ("DISABLED_ZHANG_REWARD_PENALTY" if args.zhang_reward_no_shield else
                         "ENABLED_66_CANDIDATE"),
         "zhang_reward_no_shield": bool(args.zhang_reward_no_shield),
+        "zhang_reward_align_v288": bool(args.zhang_reward_align_v288),
+        "zhang_cognitive_omega1":30.0 if args.zhang_reward_align_v288 else None,
+        "zhang_target_omega2":10.0 if args.zhang_reward_align_v288 else None,
+        "v288_cognitive_rule":('sum_cell_mU_previous_minus_current' if args.zhang_reward_align_v288 else None),
+        "v288_target_rule":('team_belief_mF_upcross_tau_without_truth_check' if args.zhang_reward_align_v288 else None),
         "zhang_footprint_intersection_detection": bool(args.actor_observation_mode == "zhang_eq26_footprint95"),
         "obstacle_detection_assumption": ("footprint_intersection_exact_center_after_recognition" if args.actor_observation_mode == "zhang_eq26_footprint95" else
                                           "center_in_fov" if args.actor_observation_mode == "zhang_eq26_local95" else None),
@@ -269,7 +288,11 @@ def main() -> int:
         )
         result["world_params"] = asdict(params)
         result["max_episode_steps"] = int(params.horizon)
-        world = WarpParallelMissionV80(params)
+        if args.zhang_reward_align_v288:
+            from zhang_xue.gpu.mission_v288 import WarpParallelMissionV288
+            world = WarpParallelMissionV288(params)
+        else:
+            world = WarpParallelMissionV80(params)
         result["initial_world_invariants"] = world.guard()
         from zhang_xue.learners.actor_adapter import actor_observation_dim_v277
         raw_dim = int(world.buffers["obs"].shape[-1])
@@ -290,6 +313,9 @@ def main() -> int:
                 if args.actor_observation_mode == "zhang_eq26_footprint95":
                     from uav_network.algorithms.baselines.zhang55_learned_comm_matd3 import ZhangV287FootprintLearnedCommMATD3
                     learner_cls = ZhangV287FootprintLearnedCommMATD3
+                if args.zhang_reward_align_v288:
+                    from uav_network.algorithms.baselines.zhang55_learned_comm_matd3 import ZhangV288AlignedRewardMATD3
+                    learner_cls = ZhangV288AlignedRewardMATD3
         else:
             learner_cls = MATD3 if args.algorithm == "matd3" else MASAC
         if args.matd3_actor_bn:
@@ -333,6 +359,8 @@ def main() -> int:
         from episode_metrics_v87 import CompletedEpisodeTracker, evaluate_policy_heldout
         ep_tracker = CompletedEpisodeTracker(args.envs, e_max_j=float(params.e_max_j), num_targets=int(params.num_targets))
         gpu_totals = torch.zeros(11, dtype=torch.int64, device=args.learner_device)
+        v288_reward_totals = (torch.zeros(3,dtype=torch.float64,device=args.learner_device)
+                              if args.zhang_reward_align_v288 else None)
         zhang_penalty_totals = (
             torch.zeros(3,dtype=torch.int64,device=args.learner_device)
             if args.zhang_reward_no_shield else None
@@ -418,6 +446,12 @@ def main() -> int:
             act_cont = action.continuous.to(args.world_device).contiguous()
             act_dest = action.destination.to(device=args.world_device, dtype=torch.int32).contiguous()
             world.step(wp.from_torch(act_cont, dtype=wp.float32), wp.from_torch(act_dest, dtype=wp.int32))
+            if args.zhang_reward_align_v288:
+                b=world.buffers
+                v288_reward_totals += torch.stack((
+                    wp.to_torch(b['v288_cognitive_bonus']).to(args.learner_device,dtype=torch.float64).sum(),
+                    wp.to_torch(b['v288_discovery_bonus']).to(args.learner_device,dtype=torch.float64).sum(),
+                    wp.to_torch(b['v288_discoveries']).to(args.learner_device,dtype=torch.float64).sum()))
             if args.zhang_reward_no_shield:
                 zhang_penalty_totals += wp.to_torch(world.buffers["zhang_violations"]).to(
                     device=args.learner_device,dtype=torch.int64).sum(dim=0)
@@ -510,6 +544,7 @@ def main() -> int:
                         actor_observation_mode=args.actor_observation_mode,
                         zhang_force_action=bool(args.zhang_force_action),
                         zhang_reward_no_shield=bool(args.zhang_reward_no_shield),
+                        zhang_reward_align_v288=bool(args.zhang_reward_align_v288),
                     )
                 rank=validation_rank(validation)
                 row={"vector_step":i+1,
@@ -599,8 +634,18 @@ def main() -> int:
                 actor_observation_mode=args.actor_observation_mode,
                 zhang_force_action=bool(args.zhang_force_action),
                         zhang_reward_no_shield=bool(args.zhang_reward_no_shield),
+                        zhang_reward_align_v288=bool(args.zhang_reward_align_v288),
             )
             if args.matd3_actor_bn or args.matd3_actor_hidden_bn: result["actor_eval_diagnostics"] = learner.end_eval_diagnostics()
+        if args.zhang_reward_align_v288:
+            values=v288_reward_totals.cpu().tolist()
+            result['v288_reward_diagnostics']={
+                'cognitive_reward_total':values[0],
+                'target_crossing_reward_total':values[1],
+                'target_upcrossing_events':int(values[2]),
+                'reward_matches_paper_concept_not_full_paper_mdp':True,
+                'gcs_delivery_aoi_bonus_retained':True,
+            }
         result["integration_pass"] = True
         result["safety_gate_pass"] = result["termination_reason_counts"]["safety_failed"] == 0
         result["learning_updates_executed"] = result["updates"] > 0

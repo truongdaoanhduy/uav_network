@@ -218,3 +218,9 @@ class ZhangV287FootprintLearnedCommMATD3(Zhang55LearnedCommMATD3):
         super().__init__(config, observation_dim=observation_dim, state_dim=state_dim, device=device)
         self.checkpoint_format = type(self).checkpoint_format
         self.baseline_mode = type(self).baseline_mode
+
+
+class ZhangV288AlignedRewardMATD3(ZhangV287FootprintLearnedCommMATD3):
+    """Different reward MDP from V287; reject silent checkpoint interchange."""
+    checkpoint_format='v288_zhang_u_delta_crossing_v284_penalty_footprint95_fp32'
+    baseline_mode='v288_zhang_reward_analog'

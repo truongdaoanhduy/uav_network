@@ -258,6 +258,7 @@ def evaluate_policy_heldout(
     actor_observation_mode: str = "full553",
     zhang_force_action: bool = False,
     zhang_reward_no_shield: bool = False,
+    zhang_reward_align_v288: bool = False,
 ) -> Dict[str, object]:
     """Run deterministic policy evaluation on independent held-out worlds (no training updates)."""
     import torch
@@ -275,6 +276,8 @@ def evaluate_policy_heldout(
     # The standalone evaluator can run before any Warp world or launcher exists.
     # Initialize Warp before converting the first Torch CUDA stream.
     wp.init()
+    if zhang_reward_align_v288:
+        from zhang_xue.gpu.mission_v288 import WarpParallelMissionV288
 
     # V162: even initial Warp kernel launches (world reset, buffers and observation)
     # must follow the active Torch stream when the evaluator is entered under a
@@ -286,13 +289,17 @@ def evaluate_policy_heldout(
     )
     if _init_stream is not None:
         with wp.ScopedStream(_init_stream):
-            world = WarpParallelMissionV80(params)
+            world = (WarpParallelMissionV288(params) if zhang_reward_align_v288
+                     else WarpParallelMissionV80(params))
     else:
-        world = WarpParallelMissionV80(params)
+        world = (WarpParallelMissionV288(params) if zhang_reward_align_v288
+                 else WarpParallelMissionV80(params))
     tracker = CompletedEpisodeTracker(int(episodes), e_max_j=float(params.e_max_j),
                                      num_targets=int(params.num_targets),include_local_ds=include_local_ds_metrics)
     finished = np.zeros(int(episodes), dtype=bool)
 
+    if zhang_reward_align_v288:
+        from zhang_xue.gpu.mission_v288 import WarpParallelMissionV288
     from zhang_xue.learners.actor_adapter import encode_actor_observation_v277
 
     def _obs():
