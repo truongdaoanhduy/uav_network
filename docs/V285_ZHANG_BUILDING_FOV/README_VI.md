@@ -34,3 +34,11 @@ PYTHONPATH=research/zhang_xue/src:. python -m scripts.gpu.run_v285_zhang_buildin
 Đây là lệnh smoke/pilot tham khảo; không nên xem 1.000 vector steps là quá trình học hội tụ. Nếu muốn chạy so sánh V284↔V285 công bằng, giữ cùng seeds, learner config, steps, batch, replay và eval.
 
 Test: `PYTHONPATH=research/zhang_xue/src:. python -m pytest -q tests/test_v285_zhang_building_fov.py`.
+
+## Kiểm chứng đã thực thi ngày 2026-12-06
+
+- Sandbox CPU: test hồi quy V280/V284/V285 **19 passed, 3 skipped** (3 phép thử CUDA do Sandbox không có GPU). Test V285 sau bổ sung trường hợp FOV boundary và tách biệt world: **5 passed, 1 skipped**.
+- `100x-solo-audit --profile train`: **PASS**, 3 gates (`git_diff_check`, unit tests, smoke tests). Đây là **SELF-REVIEW**, không phải đánh giá độc lập và không chứng minh tối ưu hay hội tụ.
+- Vast RTX 3060 CUDA: `tests/test_v285_zhang_building_fov.py`: **6 passed** (gồm CPU-Warp, CUDA-Warp, train + heldout CPU). Mọi test đều dùng branch V285; Vast V284 worktree giữ nguyên.
+- Vast CUDA end-to-end pilot: **8 env × 8 vector steps**, learner **7 updates**, `actor_observation_dim=155`, `local_building_fov=True`, `shield_mode=DISABLED_ZHANG_REWARD_PENALTY`, `heldout.completed_episodes=3`, `integration_pass=True`. JSON gốc được giữ tại `v285_gpu_e8s8_smoke.json` trong cùng thư mục.
+- Chưa chạy 20.000 episodes; test trên không chứng minh MATD3 hội tụ hoặc xử lý hết tanh saturation. Cảm biến building chưa mô phỏng che khuất giữa nhiều building.
