@@ -67,3 +67,28 @@ Zhang IEEE TIV 2024 công bố GPU GeForce RTX 4080 **16 GB VRAM** (theo NVIDIA)
 - Kiểm tra CPU train+heldout MATD3/MASAC qua wrapper, E=2, steps=3, actual updates=3, dim=353: integration pass.
 - Chưa chạy 1024-environment CUDA GPU, full 20K episodes, đánh giá convergence.
 - Kết quả pilot V278 trước đây có khác biệt seed; không coi 353 tốt hơn 553 một cách khoa học cho tới khi so sánh nhiều seed.
+
+## Quyết định vị trí lưu replay trên Kaggle T4 ×2 (xác minh source, 2026-12-06)
+
+Trong YAML: **6 UAV** và **40 target**. Không có relay UAV chuyên dụng. `enable_peer_dissemination=false` và `enable_data_mule_forwarding=false` nên chuyển tiếp evidence qua UAV khác hiện tắt. Không nhầm *relay* (chuyển tiếp mạng) với *replay* (lưu transition phục vụ RL).
+
+- Capacity được chọn: **524.288 transitions** (để chia hết cho 1.024 environments). Các run cũ có thể dùng 500.000; phải báo cáo đúng capacity của run thực tế.
+- Thiết kế chọn: **GPU0 (`cuda:0`) chạy Warp environment; GPU1 (`cuda:1`) chứa learner và FP32 compact replay**. Mã `scripts/gpu/v265_replay_backend.py::make_replay` lấy `args.learner_device` làm device lưu replay và `torch.cuda.mem_get_info` trước khi cấp phát.
+- Replay compact FP32 353D/R524288/E1024/terminal65536 là **4,7190 GiB** trên GPU1. Validator yêu cầu thêm **4 GiB VRAM trống** sau khi tính replay: cần ít nhất khoảng **8,719 GiB free** tại thời điểm cấp phát (đây là kiểm tra tối thiểu, không đảm bảo đủ cho cả quá trình train).
+- Replay `tensor` truyền thống với cùng R,D phải chứa observation, next_observation, state và next_state tách biệt, cần **16,5977 GiB** ngay cả trước model: vượt một T4. **KHÔNG được bỏ `--replay-backend cuda_compact_fp32`**, nếu không thì có thể OOM.
+- Đưa replay này vào **RAM CPU chưa phải cách tối ưu mặc định**: plain tensor replay cần ~16,60 GiB system RAM, có nguy cơ tăng độ trễ CPU→GPU mỗi minibatch. Runner V279 hiện **chưa hỗ trợ flag tách replay CPU khỏi learner GPU**: backend tensor lấy `args.learner_device`; nếu chỉ chọn `--learner-device cpu`, chính model và optimizer cũng chuyển sang CPU. Không được tuyên bố đã triển khai CPU-offload.
+- Nếu GPU1 thiếu bộ nhớ trong thử nghiệm thực tế, hãy đo peak trước; giảm R hoặc xây dựng thêm backend CPU-pinned/compact replay có truyền minibatch sang learner CUDA, kèm regression/parity và benchmark. Không tự động chuyển sang FP16 vì yêu cầu nghiên cứu là FP32 full.
+
+**Kiểm tra trực tiếp trên Kaggle trước full training:**
+
+~~~bash
+nvidia-smi --query-gpu=index,name,memory.total,memory.free --format=csv
+python - <<'PY'
+import torch
+for idx in range(torch.cuda.device_count()):
+    free, total = torch.cuda.mem_get_info(idx)
+    print(f'cuda:{idx}: free={free/2**30:.3f} GiB; total={total/2**30:.3f} GiB')
+PY
+~~~
+
+Thử GPU smoke ngắn và kiểm tra `cuda_peak_memory_bytes` ở kết quả run MATD3 và MASAC. Không dùng kết quả E32/R16384 pilot V278 làm bằng chứng GPU E1024/R524288 đã fit. Bộ nhớ của hai T4 **không gộp thành một 32 GB VRAM**.
