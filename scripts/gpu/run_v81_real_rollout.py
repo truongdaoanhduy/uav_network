@@ -163,7 +163,8 @@ def main() -> int:
         "replay_capacity_requested": int(args.replay_capacity),
         "replay_backend":args.replay_backend, "replay_storage_dtype":"fp32",
         "replay_action_mode": args.replay_action_mode,
-        "baseline_mode": ("zhang95_eq26_footprint_force_reward_no_shield_learned_comm" if args.actor_observation_mode == "zhang_eq26_footprint95" else
+        "baseline_mode": ("zhang95_eq27_28_29_reward_augmented_learned_comm" if args.zhang_reward_align_v288 else
+                          "zhang95_eq26_footprint_force_reward_no_shield_learned_comm" if args.actor_observation_mode == "zhang_eq26_footprint95" else
                           "zhang95_eq26_force_reward_no_shield_learned_comm" if args.actor_observation_mode == "zhang_eq26_local95" else
                           "zhang155_fov_force_reward_no_shield_learned_comm" if args.actor_observation_mode == "zhang_local55_building_fov" else
                           "zhang55_force_reward_no_shield_learned_comm" if args.zhang_reward_no_shield else
@@ -179,7 +180,8 @@ def main() -> int:
                         "event_driven_zero_oracle" if args.baseline_mode == "canonical_continuous"
                         else "learned_compact_3"),
         "learned_communication": bool(args.learned_communication),
-        "algorithm_variant": ("zhang95_eq26_footprint_matd3_learned_comm" if args.actor_observation_mode == "zhang_eq26_footprint95" else
+        "algorithm_variant": ("v288_zhang_analogy_reward_95d_matd3_learned_comm" if args.zhang_reward_align_v288 else
+                              "zhang95_eq26_footprint_matd3_learned_comm" if args.actor_observation_mode == "zhang_eq26_footprint95" else
                               "zhang95_eq26_matd3_learned_comm" if args.actor_observation_mode == "zhang_eq26_local95" else
                               "zhang155_building_fov_matd3_learned_comm" if args.actor_observation_mode == "zhang_local55_building_fov" else
                               "zhang55_hybrid_matd3_learned_comm" if args.learned_communication

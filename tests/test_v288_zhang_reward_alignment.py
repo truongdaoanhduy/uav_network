@@ -106,6 +106,8 @@ def test_v288_cpu_train_and_heldout(tmp_path):
     assert j['actor_observation_mode']=='zhang_eq26_footprint95'
     assert j['actor_observation_dim']==95
     assert j['zhang_reward_align_v288']
+    assert j['algorithm_variant']=='v288_zhang_analogy_reward_95d_matd3_learned_comm'
+    assert j['baseline_mode']=='zhang95_eq27_28_29_reward_augmented_learned_comm'
     assert j['updates']>0 and j['integration_pass']
     assert j['heldout_evaluation']['completed_episodes']==2
     assert j['world_params']['w_loc_team']==0
