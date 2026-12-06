@@ -21,6 +21,8 @@ def main() -> None:
     ap.add_argument('--device', default='cuda:0')
     ap.add_argument('--seed', type=int, default=44)
     args = ap.parse_args()
+    if args.seed != 44:
+        raise ValueError("V299 scene artifact filenames are pinned to seed 44")
     from zhang_xue.gpu.mission_v80 import GPUWorldV80Params
     from zhang_xue.gpu.mission_v288 import WarpParallelMissionV288
 

@@ -1,0 +1,197 @@
+SIONNA_SCENE_LOAD_MS 959.616
+v298_spawn samples 1000 rep 0 ms 52.564 solver_ms 52.377
+v298_spawn samples 1000 rep 1 ms 21.452 solver_ms 21.266
+v298_spawn samples 1000 rep 2 ms 21.201 solver_ms 21.033
+v298_spawn samples 1000 rep 3 ms 22.895 solver_ms 22.713
+v298_spawn samples 1000 rep 4 ms 21.165 solver_ms 20.99
+v298_spawn samples 1000 rep 5 ms 20.946 solver_ms 20.795
+v298_spawn samples 10000 rep 0 ms 876.068 solver_ms 875.898
+v298_spawn samples 10000 rep 1 ms 22.704 solver_ms 22.44
+v298_spawn samples 10000 rep 2 ms 21.184 solver_ms 21.022
+v298_spawn samples 10000 rep 3 ms 21.095 solver_ms 20.923
+v298_spawn samples 10000 rep 4 ms 20.778 solver_ms 20.596
+v298_spawn samples 10000 rep 5 ms 21.214 solver_ms 21.046
+v298_spawn samples 100000 rep 0 ms 1019.894 solver_ms 1019.735
+v298_spawn samples 100000 rep 1 ms 28.824 solver_ms 28.599
+v298_spawn samples 100000 rep 2 ms 28.193 solver_ms 28.011
+v298_spawn samples 100000 rep 3 ms 24.329 solver_ms 24.136
+v298_spawn samples 100000 rep 4 ms 23.978 solver_ms 23.792
+v298_spawn samples 100000 rep 5 ms 23.95 solver_ms 23.75
+LAYOUT_COMPLETE v298_spawn A2A_ms 2.492 SIONNA100K_ms 24.329
+spread samples 1000 rep 0 ms 132.88 solver_ms 132.617
+spread samples 1000 rep 1 ms 22.139 solver_ms 21.922
+spread samples 1000 rep 2 ms 21.536 solver_ms 21.37
+spread samples 1000 rep 3 ms 21.065 solver_ms 20.899
+spread samples 1000 rep 4 ms 21.406 solver_ms 21.233
+spread samples 1000 rep 5 ms 20.907 solver_ms 20.743
+spread samples 10000 rep 0 ms 21.818 solver_ms 21.647
+spread samples 10000 rep 1 ms 21.595 solver_ms 21.42
+spread samples 10000 rep 2 ms 21.429 solver_ms 21.257
+spread samples 10000 rep 3 ms 21.469 solver_ms 21.309
+spread samples 10000 rep 4 ms 21.61 solver_ms 21.443
+spread samples 10000 rep 5 ms 21.29 solver_ms 21.134
+spread samples 100000 rep 0 ms 27.456 solver_ms 27.267
+spread samples 100000 rep 1 ms 29.454 solver_ms 29.277
+spread samples 100000 rep 2 ms 27.932 solver_ms 27.741
+spread samples 100000 rep 3 ms 28.525 solver_ms 28.33
+spread samples 100000 rep 4 ms 27.284 solver_ms 27.031
+spread samples 100000 rep 5 ms 26.636 solver_ms 26.47
+LAYOUT_COMPLETE spread A2A_ms 10.893 SIONNA100K_ms 27.932
+BENCHMARK_FINAL_JSON {
+  "hardware": "NVIDIA RTX 3060 12GB",
+  "upstream_commit": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
+  "sionna_rt": "2.0.1",
+  "mitsuba": "3.8.0",
+  "drjit": "1.3.1",
+  "scene_buildings": 10,
+  "num_radios": 7,
+  "directed_links": 42,
+  "rt_config": {
+    "max_depth": 4,
+    "frequency_samples": 32,
+    "los": true,
+    "specular_reflection": true,
+    "diffuse_reflection": false,
+    "refraction": false,
+    "diffraction": false,
+    "edge_diffraction": false,
+    "carrier_hz": 2400000000.0,
+    "channel_bandwidth_hz": 22000000.0,
+    "seed": 2025
+  },
+  "scene_load_ms": 959.6157920313999,
+  "layouts": {
+    "v298_spawn": {
+      "a2a_upstream_ms": {
+        "first": 2.790190977975726,
+        "median": 2.49221152625978,
+        "mean": 2.539437352485644,
+        "p95": 3.0480525369057427,
+        "n": 60
+      },
+      "a2a_cached_ms": {
+        "median": 0.030974973924458027,
+        "n": 100
+      },
+      "sionna_rt": {
+        "1000": {
+          "first_ms": 52.5636009988375,
+          "median_warm_ms": 21.20056696003303,
+          "p95_warm_ms": 22.606541379354894,
+          "n_warm": 5,
+          "median_worker_solver_ms": 21.03322301991284,
+          "speed_ratio_vs_a2a": 8.506728556805154,
+          "gcs_rx_gains": [
+            0.0,
+            1.508496438873408e-08,
+            1.3503904591760651e-11,
+            1.4496173358913289e-11,
+            6.779110606203176e-09,
+            0.0
+          ],
+          "positive_offdiag": 40
+        },
+        "10000": {
+          "first_ms": 876.0682870051824,
+          "median_warm_ms": 21.18387003429234,
+          "p95_warm_ms": 22.406393568962812,
+          "n_warm": 5,
+          "median_worker_solver_ms": 21.0215900442563,
+          "speed_ratio_vs_a2a": 8.500028914513656,
+          "gcs_rx_gains": [
+            0.0,
+            1.508496438873408e-08,
+            1.3503904591760651e-11,
+            1.4496173358913289e-11,
+            6.779110606203176e-09,
+            0.0
+          ],
+          "positive_offdiag": 40
+        },
+        "100000": {
+          "first_ms": 1019.8938220273703,
+          "median_warm_ms": 24.329402949661016,
+          "p95_warm_ms": 28.698173421435058,
+          "n_warm": 5,
+          "median_worker_solver_ms": 24.135590996593237,
+          "speed_ratio_vs_a2a": 9.762174154684894,
+          "gcs_rx_gains": [
+            0.0,
+            1.508496438873408e-08,
+            1.3503904591760651e-11,
+            1.4496173358913289e-11,
+            6.779110606203176e-09,
+            1.6112924796501948e-13
+          ],
+          "positive_offdiag": 41
+        }
+      }
+    },
+    "spread": {
+      "a2a_upstream_ms": {
+        "first": 10.132151015568525,
+        "median": 10.893263010075316,
+        "mean": 10.349513296387158,
+        "p95": 11.021069184062071,
+        "n": 60
+      },
+      "a2a_cached_ms": {
+        "median": 0.03260001540184021,
+        "n": 100
+      },
+      "sionna_rt": {
+        "1000": {
+          "first_ms": 132.88032601121813,
+          "median_warm_ms": 21.405574050731957,
+          "p95_warm_ms": 22.018606204073876,
+          "n_warm": 5,
+          "median_worker_solver_ms": 21.232892002444714,
+          "speed_ratio_vs_a2a": 1.9650286632144722,
+          "gcs_rx_gains": [
+            1.56744651980123e-11,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "positive_offdiag": 5
+        },
+        "10000": {
+          "first_ms": 21.818412002176046,
+          "median_warm_ms": 21.46879502106458,
+          "p95_warm_ms": 21.60698102088645,
+          "n_warm": 5,
+          "median_worker_solver_ms": 21.30896900780499,
+          "speed_ratio_vs_a2a": 1.9708323393282454,
+          "gcs_rx_gains": [
+            1.56744651980123e-11,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "positive_offdiag": 5
+        },
+        "100000": {
+          "first_ms": 27.45647099800408,
+          "median_warm_ms": 27.93176198611036,
+          "p95_warm_ms": 29.26791380159557,
+          "n_warm": 5,
+          "median_worker_solver_ms": 27.740977006033063,
+          "speed_ratio_vs_a2a": 2.564131790472324,
+          "gcs_rx_gains": [
+            1.56744651980123e-11,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "positive_offdiag": 5
+        }
+      }
+    }
+  }
+}

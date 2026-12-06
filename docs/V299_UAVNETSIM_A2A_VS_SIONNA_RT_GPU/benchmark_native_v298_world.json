@@ -1,0 +1,25 @@
+{
+  "scope": "V298 original random-world _update_phy kernel only; MAC and training excluded",
+  "device": "cuda:0",
+  "seed": 44,
+  "results": {
+    "1": {
+      "median_ms": 0.0791994680184871,
+      "p95_ms": 0.08434749615844339,
+      "min_ms": 0.0775529770180583,
+      "iterations": 70,
+      "different_worlds": 1,
+      "directed_links": 42,
+      "buildings_per_world": 10
+    },
+    "1024": {
+      "median_ms": 0.0889750081114471,
+      "p95_ms": 0.10781901655718684,
+      "min_ms": 0.08809601422399282,
+      "iterations": 70,
+      "different_worlds": 1024,
+      "directed_links": 43008,
+      "buildings_per_world": 10
+    }
+  }
+}
