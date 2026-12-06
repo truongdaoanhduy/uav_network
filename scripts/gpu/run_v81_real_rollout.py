@@ -47,6 +47,8 @@ def main() -> int:
                         help="V283 opt-in Zhang Eq.(1) force XY, m=1 and Fmax=m*a_max (not V282 target velocity)")
     parser.add_argument("--zhang-reward-no-shield", action="store_true",
                         help="V284 opt-in Zhang penalty Eq29-32 with no 66-candidate safety shield")
+    parser.add_argument("--uavnetsim-warp-a2a-v298",action="store_true",
+                        help="Opt-in UavNetSim A2A + corrected CW + strongest capture on Warp GPU; custom routing/payload remain")
     parser.add_argument("--matd3-reference-v295",action="store_true",
                         help="V295 paper-aligned pure continuous XY MATD3, rule-based MAC, no BatchNorm")
     parser.add_argument("--ddpg-small-head-v294",action="store_true",
@@ -97,6 +99,8 @@ def main() -> int:
     parser.add_argument("--allow-experimental-physics", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.uavnetsim_warp_a2a_v298 and not args.matd3_reference_v295:
+        parser.error("V298 requires continuous MATD3 V295 and its fixed communication rule")
     if args.matd3_reference_v295 and (not args.zhang_smaller_scene_v293 or args.learned_communication
             or args.zhang_actor_hidden_bn_v289 or args.ddpg_small_head_v294
             or args.matd3_actor_bn or args.matd3_actor_hidden_bn
@@ -108,7 +112,11 @@ def main() -> int:
         if not args.zhang_amax10_v292:
             parser.error('V293 requires the V292 amax10 lineage')
         from scripts.gpu.run_v293_smaller_scenario import SCENARIO as V293_SCENARIO
-        if args.scenario.resolve() != V293_SCENARIO.resolve():
+        if args.uavnetsim_warp_a2a_v298:
+            from scripts.gpu.run_v298_uavnetsim_warp_matd3 import SCENARIO as V298_SCENARIO
+            if args.scenario.resolve() != V298_SCENARIO.resolve():
+                parser.error('V298 requires exact dedicated UavNetSim A2A scenario YAML')
+        elif args.scenario.resolve() != V293_SCENARIO.resolve():
             parser.error('V293 requires exact dedicated 15/10/3 scenario YAML')
     if args.zhang_amax10_v292:
         if not args.zhang_confirm95_v291:
@@ -268,6 +276,12 @@ def main() -> int:
         "zhang_smaller_scene_v293": bool(args.zhang_smaller_scene_v293),
         "ddpg_small_head_v294": bool(args.ddpg_small_head_v294),
         "matd3_reference_v295": bool(args.matd3_reference_v295),
+        "uavnetsim_warp_a2a_v298": bool(args.uavnetsim_warp_a2a_v298),
+        "network_backend_attribution": (
+            "UavNetSim_A2A_phy_and_CW_capture_on_Warp__custom_HELLO_DV_DS_packet_E2E_ACK"
+            if args.uavnetsim_warp_a2a_v298 else None
+        ),
+        "strict_uavnetsim_packet_parity_proven": False,
         "v295_reward_mode": "shared_team" if args.matd3_reference_v295 else None,
         "v295_actor_pre_tanh_regularization": 0.001 if args.matd3_reference_v295 else None,
         "ddpg_small_head_init_range": 0.003 if args.ddpg_small_head_v294 else None,
@@ -363,6 +377,9 @@ def main() -> int:
                      "emit_pooled_observation": args.actor_observation_mode not in ("zhang_local55", "zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95"),
                      "zhang_force_action": bool(args.zhang_force_action),
                      "zhang_reward_no_shield": bool(args.zhang_reward_no_shield)}
+        if args.uavnetsim_warp_a2a_v298:
+            # Opt-in only: leave the frozen V295/V296 network untouched.
+            overrides.update(cw_inclusive_upper=0, enable_strongest_capture=True)
         if args.horizon is not None:
             overrides["horizon"] = int(args.horizon)
         params = GPUWorldV80Params.from_yaml(
