@@ -47,6 +47,8 @@ def main() -> int:
                         help="V283 opt-in Zhang Eq.(1) force XY, m=1 and Fmax=m*a_max (not V282 target velocity)")
     parser.add_argument("--zhang-reward-no-shield", action="store_true",
                         help="V284 opt-in Zhang penalty Eq29-32 with no 66-candidate safety shield")
+    parser.add_argument("--zhang-actor-hidden-bn-v289",action="store_true",
+                        help="V289: V288 Zhang hybrid Actor Linear-BN-ReLU x2 (no output or critic BN)")
     parser.add_argument("--zhang-reward-align-v288", action="store_true",
                         help="V288 opt-in Eq27 delta uncertainty + Eq28 belief crossing + V284 penalty; keep GCS and AoI")
     parser.add_argument("--actor-observation-mode", choices=["full553", "ds_lean353", "zhang_local55", "zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95"], default="full553",
@@ -83,6 +85,11 @@ def main() -> int:
     parser.add_argument("--allow-experimental-physics", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.zhang_actor_hidden_bn_v289:
+        if not args.zhang_reward_align_v288 or args.matd3_actor_bn or args.matd3_actor_hidden_bn:
+            parser.error('V289 hidden BN requires V288 reward and no canonical BN flags')
+        if args.batch_size < 2:
+            parser.error('V289 BatchNorm actor requires batch_size >= 2')
     if args.zhang_reward_align_v288:
         if (args.algorithm!='matd3' or args.actor_observation_mode!='zhang_eq26_footprint95'
             or not args.learned_communication or not args.zhang_force_action
@@ -163,7 +170,8 @@ def main() -> int:
         "replay_capacity_requested": int(args.replay_capacity),
         "replay_backend":args.replay_backend, "replay_storage_dtype":"fp32",
         "replay_action_mode": args.replay_action_mode,
-        "baseline_mode": ("zhang95_eq27_28_29_reward_augmented_learned_comm" if args.zhang_reward_align_v288 else
+        "baseline_mode": ("v289_zhang_reward_actor_hidden_bn_learned_comm" if args.zhang_actor_hidden_bn_v289 else
+                          "zhang95_eq27_28_29_reward_augmented_learned_comm" if args.zhang_reward_align_v288 else
                           "zhang95_eq26_footprint_force_reward_no_shield_learned_comm" if args.actor_observation_mode == "zhang_eq26_footprint95" else
                           "zhang95_eq26_force_reward_no_shield_learned_comm" if args.actor_observation_mode == "zhang_eq26_local95" else
                           "zhang155_fov_force_reward_no_shield_learned_comm" if args.actor_observation_mode == "zhang_local55_building_fov" else
@@ -173,14 +181,16 @@ def main() -> int:
         "underlying_config_mode": args.baseline_mode,
         "action_semantics": ("zhang_2024_force_xy_eq1_m1_bounded_Fmax_m_a_max" if args.zhang_force_action
                              else "target_planar_velocity_xy"),
-        "actor_architecture": ("independent_relu256x256_xy2_comm3" if args.learned_communication
+        "actor_architecture": ("linear_bn_relu_linear_bn_relu_linear_xy_tanh_comm_logits" if args.zhang_actor_hidden_bn_v289 else
+                              "independent_relu256x256_xy2_comm3" if args.learned_communication
                               else "two_hidden_batchnorm_relu" if args.matd3_actor_hidden_bn
                               else "penultimate_batchnorm_scaled" if args.matd3_actor_bn else "baseline"),
         "comm_policy": ("learned_masked_3class" if args.learned_communication else
                         "event_driven_zero_oracle" if args.baseline_mode == "canonical_continuous"
                         else "learned_compact_3"),
         "learned_communication": bool(args.learned_communication),
-        "algorithm_variant": ("v288_zhang_analogy_reward_95d_matd3_learned_comm" if args.zhang_reward_align_v288 else
+        "algorithm_variant": ("v289_zhang_reward_hidden_bn_95d_matd3_learned_comm" if args.zhang_actor_hidden_bn_v289 else
+                              "v288_zhang_analogy_reward_95d_matd3_learned_comm" if args.zhang_reward_align_v288 else
                               "zhang95_eq26_footprint_matd3_learned_comm" if args.actor_observation_mode == "zhang_eq26_footprint95" else
                               "zhang95_eq26_matd3_learned_comm" if args.actor_observation_mode == "zhang_eq26_local95" else
                               "zhang155_building_fov_matd3_learned_comm" if args.actor_observation_mode == "zhang_local55_building_fov" else
@@ -195,6 +205,8 @@ def main() -> int:
                         "ENABLED_66_CANDIDATE"),
         "zhang_reward_no_shield": bool(args.zhang_reward_no_shield),
         "zhang_reward_align_v288": bool(args.zhang_reward_align_v288),
+        "zhang_actor_hidden_bn_v289": bool(args.zhang_actor_hidden_bn_v289),
+        "actor_bn_policy": ("train_on_delayed_actor_grad_only__rollout_and_target_running_stats" if args.zhang_actor_hidden_bn_v289 else None),
         "zhang_cognitive_omega1":30.0 if args.zhang_reward_align_v288 else None,
         "zhang_target_omega2":10.0 if args.zhang_reward_align_v288 else None,
         "v288_cognitive_rule":('sum_cell_mU_previous_minus_current' if args.zhang_reward_align_v288 else None),
@@ -318,6 +330,9 @@ def main() -> int:
                 if args.zhang_reward_align_v288:
                     from uav_network.algorithms.baselines.zhang55_learned_comm_matd3 import ZhangV288AlignedRewardMATD3
                     learner_cls = ZhangV288AlignedRewardMATD3
+                if args.zhang_actor_hidden_bn_v289:
+                    from uav_network.algorithms.baselines.zhang55_learned_comm_matd3 import ZhangV289HiddenBNMATD3
+                    learner_cls = ZhangV289HiddenBNMATD3
         else:
             learner_cls = MATD3 if args.algorithm == "matd3" else MASAC
         if args.matd3_actor_bn:

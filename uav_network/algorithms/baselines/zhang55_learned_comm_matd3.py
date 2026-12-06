@@ -224,3 +224,87 @@ class ZhangV288AlignedRewardMATD3(ZhangV287FootprintLearnedCommMATD3):
     """Different reward MDP from V287; reject silent checkpoint interchange."""
     checkpoint_format='v288_zhang_u_delta_crossing_v284_penalty_footprint95_fp32'
     baseline_mode='v288_zhang_reward_analog'
+
+
+# V289: BatchNorm is trained exclusively during the delayed actor-gradient
+# forward. Rollout and target networks use persistent running statistics.
+# BatchNorm is deliberately NOT placed on the 5 raw logits; only the two
+# hidden blocks are Linear -> BatchNorm1d -> ReLU.
+from torch import nn as _v289_nn
+
+
+class _V289HiddenBNActor(_v289_nn.Sequential):
+    def forward(self, inputs):
+        import torch
+        # Parent MATD3 computes diagnostics in a no_grad block, even while
+        # actor modules are marked train() for a delayed update. Without this
+        # guard those diagnostic forwards would also mutate BN running stats,
+        # corrupting the action distribution used by rollout and target.
+        training_forward = self.training and torch.is_grad_enabled()
+        self[1].train(training_forward)
+        self[4].train(training_forward)
+        return super().forward(inputs)
+
+
+class ZhangV289HiddenBNMATD3(ZhangV288AlignedRewardMATD3):
+    """V288 reward + V287 95D footprint + hidden BatchNorm actor only.
+
+    Two blocks: Linear(95,256) -> BN1d(256) -> ReLU -> Linear(256,256)
+    -> BN1d(256) -> ReLU -> Linear(256,5) [raw XY2 + comm logits3].
+    No output BN or critic BN. tanh only on XY in inherited act/update.
+    """
+
+    checkpoint_format = 'v289_zhang_eq26_reward_actor_linear_bn_relu_x2_fp32'
+    baseline_mode = 'v289_zhang_reward_actor_hidden_bn'
+
+    def __init__(self, config, observation_dim: int, state_dim: int, device='cpu'):
+        import torch
+        super().__init__(config, observation_dim=observation_dim, state_dim=state_dim, device=device)
+        if tuple(config.matd3.hidden_sizes) != (256,256):
+            raise ValueError('V289 requires exactly two 256-wide hidden layers')
+        converted=[]
+        for vanilla in self.actors:
+            linear1,relu1,linear2,relu2,head=list(vanilla)
+            if not (isinstance(linear1,_v289_nn.Linear) and isinstance(linear2,_v289_nn.Linear)
+                    and isinstance(head,_v289_nn.Linear) and isinstance(relu1,_v289_nn.ReLU)
+                    and isinstance(relu2,_v289_nn.ReLU)
+                    and head.out_features==5):
+                raise TypeError('Expected plain two-hidden-layer learned-communication Actor')
+            converted.append(_V289HiddenBNActor(
+                linear1,_v289_nn.BatchNorm1d(256),relu1,
+                linear2,_v289_nn.BatchNorm1d(256),relu2,head,
+            ))
+        self.actors=_v289_nn.ModuleList(converted).to(self.device).eval()
+        self.target_actors=deepcopy(self.actors).requires_grad_(False).eval()
+        self.actor_opts=[torch.optim.Adam(a.parameters(),lr=config.matd3.learning_rate)
+                         for a in self.actors]
+        self.checkpoint_format=type(self).checkpoint_format
+        self.baseline_mode=type(self).baseline_mode
+
+    def act_batch(self, observations, deterministic=False, step=0, *, return_tensors=False):
+        # Keep inference identical between online collection, heldout, and
+        # one-row evaluation; BN batch statistics are never used for actions.
+        self.actors.eval()
+        return super().act_batch(observations,deterministic,step,return_tensors=return_tensors)
+
+    def update(self, batch):
+        import torch
+        # BN on a single row is undefined in training mode, though rollout
+        # with one vector environment is supported through running stats.
+        if ((self.updates+1)%self.policy_delay==0
+                and len(batch['observation'])<2):
+            raise ValueError('V289 BatchNorm actor update requires batch_size >= 2')
+        self.actors.train()
+        self.target_actors.eval()
+        try:
+            metrics=super().update(batch)
+        finally:
+            self.actors.eval()
+        # Inherited Polyak averaging iterates over parameters, not buffers.
+        # Copy the BN running means, vars, and integer counters when an actor
+        # update occurs so the target policy does NOT use stale zero/one stats.
+        if 'actor_loss' in metrics:
+            with torch.no_grad():
+                for name, buf in self.actors.named_buffers():
+                    self.target_actors.get_buffer(name).copy_(buf)
+        return metrics
