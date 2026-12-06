@@ -158,3 +158,63 @@ def test_real_cuda_a2a_kernel_matches_upstream_path_gain_and_cpu_reference():
     actual = gain.numpy()[:,0,1]
     np.testing.assert_allclose(actual, np.asarray(truth), rtol=4e-5, atol=0.)
     np.testing.assert_array_equal(gain.numpy()[:,0,1],gain.numpy()[:,1,0])
+
+
+def test_original_uavnetsim_airspace_los_matches_flat_rectangle_geometry():
+    """Actual upstream Airspace (Shapely geometry) vs Warp's geometric oracle.
+
+    Scope is exactly 1 rectangular building on flat terrain, not arbitrary OSM meshes.
+    """
+    path = os.environ.get('UAVNETSIM_UPSTREAM_SOURCE')
+    if not path:
+        pytest.fail('Must supply original pinned UavNetSim source for LOS geometry parity')
+    upstream = Path(path)
+    assert subprocess.check_output(['git','-C',str(upstream),'rev-parse','HEAD'],
+                                   text=True).strip() == PIN
+    code = r'''
+import json,random,sys
+sys.path.insert(0,sys.argv[1])
+from scene.models import SceneModel
+from scene.airspace import Airspace
+from zhang_xue.environment.rect_geometry_v234 import segment_box_hit
+model=SceneModel.model_validate({
+ "schema_version":1,"name":"V298 rectangle LOS oracle",
+ "anchor":{"latitude":0,"longitude":0},"size_x":1000.,"size_y":1000.,
+ "features":[{
+  "id":"building0","category":"building","height":110.,
+  "material":"itu_concrete","source":"V298",
+  "footprint":[{"x":490,"y":490},{"x":510,"y":490},
+               {"x":510,"y":510},{"x":490,"y":510}]
+ }]
+})
+air=Airspace(model,max_height=300.,building_clearance=0.,boundary_clearance=0.,
+             min_flight_height=0.,max_flight_height=300.)
+random.seed(44)
+pairs=[]
+for i in range(200):
+ a=(random.uniform(350,475),random.uniform(470,530),50. if i%2==0 else 150.)
+ b=(random.uniform(525,650),random.uniform(470,530),a[2])
+ pairs.append((a,b))
+for i in range(200):
+ pairs.append(((random.uniform(0,1000),random.uniform(0,1000),random.uniform(0,250)),
+               (random.uniform(0,1000),random.uniform(0,1000),random.uniform(0,250))))
+mismatches=0
+upstream_los=0
+gpu_los=0
+for a,b in pairs:
+ x=air.has_line_of_sight(a,b)
+ y=not segment_box_hit(a,b,(500.,500.,10.,-10.,110.))
+ upstream_los+=bool(x);gpu_los+=bool(y)
+ mismatches+=(x!=y)
+print(json.dumps({"pairs":len(pairs),"mismatches":mismatches,
+                  "original_los_count":upstream_los,"warp_geometry_los_count":gpu_los}))
+'''
+    proc = subprocess.check_output(
+        [sys.executable, '-c', code, str(upstream)],
+        text=True, env={**os.environ,
+                        'PYTHONPATH': str(ROOT / 'research/zhang_xue/src')},
+    )
+    result = json.loads(proc)
+    assert result['pairs'] == 400
+    assert 0 < result['original_los_count'] < 400
+    assert result['mismatches'] == 0
