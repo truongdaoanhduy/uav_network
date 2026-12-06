@@ -1,0 +1,78 @@
+{
+  "paper": {
+    "title": "Enhancing Multi-UAV Reconnaissance and Search Through Double Critic DDPG With Belief Probability Maps",
+    "doi": "10.1109/TIV.2024.3352581",
+    "published_IEEE_pagination": "3827-3842",
+    "weights": {
+      "omega1": 30,
+      "omega2": 10,
+      "omega3": 30,
+      "omega4": 20
+    },
+    "Table_V_max_episode_reward_4UAV_100cells_6targets": {
+      "DCDDPG": {
+        "mean": 2435.22,
+        "std": 53.41
+      },
+      "MADDPG": {
+        "mean": 2120.17,
+        "std": 65.88
+      },
+      "DDPG": {
+        "mean": 2243.63,
+        "std": 72.44
+      },
+      "MATD3": {
+        "mean": 2244.32,
+        "std": 113.42
+      },
+      "DE-MADDPG": {
+        "mean": 2073.14,
+        "std": 136.08
+      }
+    },
+    "Fig10a_plateau_DCDDPG_reward_approx": "+2200 to +2400/episode",
+    "Fig12a_end_uncertainty_approx": "16-17 of initial 100 at step50"
+  },
+  "source_v288_git_branch": "experiment/v288-zhang-cognitive-target-penalty-matd3-20261206",
+  "source_v289_git_branch": "experiment/v289-zhang-actor-hidden-bn-20261206",
+  "V288_no_BN": {
+    "training_episode_count": 1024,
+    "mean_episode_return": -114542.48426354154,
+    "cognitive_per_episode": 3220.699166596108,
+    "threshold_target_per_episode": 136.54296875,
+    "building_penalty_per_episode": -1467.421875,
+    "pair_agent_penalty_per_episode": -3306.50390625,
+    "outside_AoI_penalty_per_episode": -113127.96875,
+    "outside_UAV_step_fraction": 0.9427330729166666,
+    "mean_remaining_uncertainty_400cells_inferred": 292.6433611134631,
+    "mean_remaining_uncertainty_percent_inferred": 73.16084027836577,
+    "mean_heldout_gcs_delivery_percent": 0.0,
+    "mean_heldout_full_40_success_fraction": 0.0,
+    "motion_last_tanh_saturation_fraction": 0.9914144277572632,
+    "known_component_sum": -114544.65239590389,
+    "other_network_task_reward_residual": 2.1681323623488424
+  },
+  "V289_hidden_BN": {
+    "training_episode_count": 1024,
+    "mean_episode_return": -114315.3250869004,
+    "cognitive_per_episode": 2575.218014985032,
+    "threshold_target_per_episode": 106.34765625,
+    "building_penalty_per_episode": -1212.01171875,
+    "pair_agent_penalty_per_episode": -2496.4453125,
+    "outside_AoI_penalty_per_episode": -113502.24609375,
+    "outside_UAV_step_fraction": 0.94585205078125,
+    "mean_remaining_uncertainty_400cells_inferred": 314.1593995004989,
+    "mean_remaining_uncertainty_percent_inferred": 78.53984987512473,
+    "mean_heldout_gcs_delivery_percent": 20.078125,
+    "mean_heldout_full_40_success_fraction": 0.0,
+    "motion_last_tanh_saturation_fraction": 0.98291015625,
+    "known_component_sum": -114529.13745376497,
+    "other_network_task_reward_residual": 213.81236686457123
+  },
+  "evidence_sha256": {
+    "v288": "2b222a2e223663180f8d4143fd151ae714f02109de33922b1e76ca194d5f2d79",
+    "v289": "b90fff4d4fe3beedefdded0615aa3e60eaef9efdeb5520c26e50c1dbfa8f9478"
+  },
+  "caution": "Paper reward is for 50-step, 10x10 4UAV DCDDPG; current is 1000-step 20x20 6UAV MATD3 shared global reward. Different MDP; not comparable by absolute value."
+}
