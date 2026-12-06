@@ -1,0 +1,185 @@
+{
+  "status": "V300_PINNED_UAVNETSIM_SCALAR_VALUES_PASS_WITH_EXPLICIT_NONPARITY",
+  "upstream_commit": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
+  "selected_world_scenario": "research/zhang_xue/configs/scenario_v298_uavnetsim_warp_a2a_t15_b10_no_network3.yaml",
+  "selected_channel": "uavnetsim_a2a",
+  "cw_inclusive_upper": 0,
+  "capture_enabled": true,
+  "peer_enabled": true,
+  "data_mule_enabled": true,
+  "decentralized_peer_select": true,
+  "scalar_matches": [
+    {
+      "item": "TRANSMITTING_POWER",
+      "upstream": 0.1,
+      "project": 0.1,
+      "status": "same_numeric_value"
+    },
+    {
+      "item": "CARRIER_FREQUENCY",
+      "upstream": 2400000000.0,
+      "project": 2400000000.0,
+      "status": "same_numeric_value"
+    },
+    {
+      "item": "BANDWIDTH",
+      "upstream": 22000000.0,
+      "project": 22000000.0,
+      "status": "same_numeric_value"
+    },
+    {
+      "item": "BIT_RATE",
+      "upstream": 2000000.0,
+      "project": 2000000.0,
+      "status": "same_numeric_value"
+    },
+    {
+      "item": "SINR_THRESHOLD_DB",
+      "upstream": 6,
+      "project": 6.0,
+      "status": "same_numeric_value"
+    },
+    {
+      "item": "CCA_THRESHOLD_DBM",
+      "upstream": -82.0,
+      "project": -82.0,
+      "status": "same_numeric_value"
+    },
+    {
+      "item": "DIFS_DURATION",
+      "upstream": 50,
+      "project": 50,
+      "status": "same_numeric_value"
+    },
+    {
+      "item": "SIFS_DURATION",
+      "upstream": 10,
+      "project": 10,
+      "status": "same_numeric_value"
+    },
+    {
+      "item": "SLOT_DURATION",
+      "upstream": 20,
+      "project": 20,
+      "status": "same_numeric_value"
+    },
+    {
+      "item": "CW_MIN",
+      "upstream": 31,
+      "project": 31,
+      "status": "same_numeric_value"
+    },
+    {
+      "item": "MAX_RETRANSMISSION_ATTEMPT",
+      "upstream": 5,
+      "project": 5,
+      "status": "same_numeric_value"
+    },
+    {
+      "item": "ACK_PACKET_LENGTH",
+      "upstream": 240,
+      "project": 240.0,
+      "status": "same_numeric_value"
+    },
+    {
+      "item": "ACK_TIMEOUT",
+      "upstream": 180.0,
+      "project": 180,
+      "status": "same_numeric_value"
+    },
+    {
+      "item": "PACKET_LIFETIME",
+      "upstream": 10000000.0,
+      "project": 10000000,
+      "status": "same_numeric_value"
+    },
+    {
+      "item": "noise_power_w",
+      "upstream": 4.3895770929315463e-13,
+      "project": 4.38957709293155e-13,
+      "status": "same_numeric_value"
+    }
+  ],
+  "explicit_differences": [
+    {
+      "item": "channel backend",
+      "original_default": "online",
+      "selected": "UavNetSim source A2A free_space/urban on NVIDIA Warp",
+      "status": "explicitly_selected_nondefault_upstream_model"
+    },
+    {
+      "item": "CW backoff support",
+      "original": "0..CW-1 inclusive with Python random.Random",
+      "project": "0..CW-1 inclusive with SplitMix64",
+      "status": "support_matched_not_rng_stream_parity"
+    },
+    {
+      "item": "capture",
+      "original": "post-frame SINR and overlapping airtime",
+      "project": "simultaneous strongest-lock capture, peak interference",
+      "status": "partial_semantics_not_packet_event_parity"
+    },
+    {
+      "item": "routing protocol",
+      "original": "DSDV exists; original repo default is Greedy",
+      "project": "HELLO path-vector distance table with path-mask",
+      "status": "non_equivalent_routing"
+    },
+    {
+      "item": "queue_capacity_packets_per_radio",
+      "original": 200,
+      "project": 64,
+      "status": "different_buffer_capacity"
+    },
+    {
+      "item": "HELLO airtime_us",
+      "original": 360.0,
+      "project": 440,
+      "status": "extended_telemetry_message"
+    },
+    {
+      "item": "DATA payload",
+      "original": "1024B default in UavNetSim",
+      "project": "max 62 x 8B Dempster-Shafer evidence + custom headers",
+      "status": "different_application_and_packet_format"
+    },
+    {
+      "item": "ACK semantics",
+      "original": "MAC ACK + hop TTL increases at each transmit",
+      "project": "MAC ACK + app E2E ACK watermark, hop TTL distinct; V297 mismatch",
+      "status": "different_retry_hop_ttl"
+    },
+    {
+      "item": "GCS",
+      "original": "network simulator models drones; no fixed GCS evidence server by default",
+      "project": "seventh fixed radio (0,0,0) with DS fusion/confirmation",
+      "status": "scenario_extension"
+    },
+    {
+      "item": "blackout",
+      "original": "optional 3D geometry, radio model; no exact V298 hard circle map",
+      "project": "3 hard outage circles disable channel links when UAV inside",
+      "status": "scenario_extension"
+    },
+    {
+      "item": "packet scheduler",
+      "original": "SimPy process/resource with per-frame SINR evaluation",
+      "project": "Warp event machine; 1024 envs parallel",
+      "status": "different_execution_semantics"
+    },
+    {
+      "item": "E2E DATA generation",
+      "original": "generic packets",
+      "project": "per-origin/cell DS generation, dedup, app ACK, store/carry",
+      "status": "new_application_not_upstream"
+    }
+  ],
+  "strict_packet_parity_proven": false,
+  "source_sha256": {
+    "phy/a2a.py": "80e46190dabe5853e37fe139492996bc2f6ebe5f9ba9bad89b54eff27fba3c57",
+    "phy/channel.py": "f8378e0577e755dcded69d10ca94ccba1ebbe98c9ec261e65cd6ef70af3a07a0",
+    "mac/csma_ca.py": "89bfcd382466043cbb460011e16c3c3168c89dc7a8263bcf74cde29cb07910c6",
+    "routing/dsdv/dsdv.py": "309241b7d49dcfb3b72ba724b534a8faf1ed7768f51ade65a446d28ae04c945e",
+    "utils/config.py": "a36d8599a5c2976a526d745cdce23402f858aa734817a0513392fcb005a2152d"
+  }
+}
