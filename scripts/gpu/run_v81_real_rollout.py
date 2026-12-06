@@ -135,8 +135,11 @@ def main() -> int:
         "replay_capacity_requested": int(args.replay_capacity),
         "replay_backend":args.replay_backend, "replay_storage_dtype":"fp32",
         "replay_action_mode": args.replay_action_mode,
-        "baseline_mode": args.baseline_mode,
-        "actor_architecture": ("two_hidden_batchnorm_relu" if args.matd3_actor_hidden_bn else "penultimate_batchnorm_scaled" if args.matd3_actor_bn else "baseline"),
+        "baseline_mode": ("zhang55_hybrid_learned_comm" if args.learned_communication else args.baseline_mode),
+        "underlying_config_mode": args.baseline_mode,
+        "actor_architecture": ("independent_relu256x256_xy2_comm3" if args.learned_communication
+                              else "two_hidden_batchnorm_relu" if args.matd3_actor_hidden_bn
+                              else "penultimate_batchnorm_scaled" if args.matd3_actor_bn else "baseline"),
         "comm_policy": ("learned_masked_3class" if args.learned_communication else
                         "event_driven_zero_oracle" if args.baseline_mode == "canonical_continuous"
                         else "learned_compact_3"),

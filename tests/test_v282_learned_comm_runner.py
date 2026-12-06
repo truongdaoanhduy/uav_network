@@ -34,6 +34,9 @@ def test_runner_learns_communication_and_fits_original_1000_step_scenario_cpu(tm
     assert d['status']=='V84_ROLLOUT_COMPLETED'
     assert d['actor_observation_dim']==55
     assert d['comm_policy']=='learned_masked_3class'
+    assert d['baseline_mode']=='zhang55_hybrid_learned_comm'
+    assert d['actor_architecture']=='independent_relu256x256_xy2_comm3'
+    assert d['underlying_config_mode']=='canonical_continuous'
     assert d['world_params']['emit_pooled_observation'] is False
     assert d['world_params']['enable_peer'] is True
     assert sum(d['learned_comm_action_counts'].values())==4*8*6
