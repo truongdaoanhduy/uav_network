@@ -1,0 +1,36 @@
+{
+  "status": "V298_REAL_GPU_A2A_MISSION_SMOKE_PASS",
+  "source_v296_not_modified": true,
+  "a2a_phy_active": "uavnetsim_a2a",
+  "obstacle_model_id": 4,
+  "cw_inclusive_upper": 0,
+  "strongest_capture": 1,
+  "routing_source": "PROJECT_HELLO_PATH_VECTOR_NOT_UPSTREAM_DSDV",
+  "packet_source": "PROJECT_PACKED_DS_NOT_UPSTREAM_WIRE_FORMAT",
+  "full_uavnetsim_parity": false,
+  "gpu_device": "cuda:0",
+  "envs": 128,
+  "steps": 8,
+  "obs_dim": 95,
+  "finite_obs": true,
+  "comm_policy": "V295_EVENT_DRIVEN_GCS_FIRST",
+  "non_silent_comm_actions": 5376,
+  "observed_peer_slots_mean": 5.0,
+  "sample_gain_row0": [
+    0.0,
+    1.0696728836023794e-08,
+    5.642295075602988e-09,
+    3.0219425184441207e-08,
+    4.686045329549415e-09,
+    3.2551490392052074e-08,
+    5.013163217881811e-09
+  ],
+  "mac_stats": {
+    "stats_gcs": 5376,
+    "stats_mac_ack": 10794,
+    "stats_retry": 1202,
+    "stats_drop": 0,
+    "overflow": 0
+  },
+  "safety_gate_pass": false
+}
