@@ -318,3 +318,9 @@ class ZhangV290Vmax50HiddenBNMATD3(ZhangV289HiddenBNMATD3):
     """
     checkpoint_format='v290_zhang_vmax50_95d_hidden_bn_matd3_reward_fp32'
     baseline_mode='v290_zhang_vmax50_hidden_bn_matd3'
+
+
+class ZhangV291ZhangConfirm95MATD3(ZhangV290Vmax50HiddenBNMATD3):
+    """V291: Zhang m(F)>=.95 without uncertainty filter; isolated checkpoint."""
+    checkpoint_format='v291_zhang_tau095_mF_only_vmax50_hidden_bn_matd3_fp32'
+    baseline_mode='v291_zhang_confirm95_hidden_bn_matd3'

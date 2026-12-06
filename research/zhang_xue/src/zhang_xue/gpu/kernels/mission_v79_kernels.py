@@ -428,7 +428,12 @@ if HAS_WARP:
                     loc += w_loc * (prev_u[e, cid] - u_cov)
                     prev_u[e, cid] = u_cov
             m = _fuse_uq88_v79(net, e, N_UAV, cid, t, logmf, logme, eta, static_raw_count)
-            if m[0] >= confirm and m[2] <= uncert_ceiling:
+            # Zhang Eq.(18),(28): when ceiling=1 the decision is ONLY m(F)>=tau.
+            # Earlier variants keep the optional m(U)<=ceiling criterion.
+            target_qualifies = m[0] >= confirm
+            if uncert_ceiling < 1.0:
+                target_qualifies = target_qualifies and m[2] <= uncert_ceiling
+            if target_qualifies:
                 if truth[e, cid] != wp.uint8(0):
                     tp_active[e, cid] = wp.uint8(1)
                     if tp[e, cid] == wp.uint8(0):

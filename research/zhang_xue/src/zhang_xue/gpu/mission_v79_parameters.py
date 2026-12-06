@@ -102,10 +102,17 @@ def validate_v79_params(self) -> None:
         x = getattr(self, name)
         if type(x) not in (int, float) or not math.isfinite(x) or x <= 0.0:
             raise ValueError(f"{name} must be finite and strictly positive")
-    for name in ("pd", "pf", "ds_mf", "ds_me", "confirm_th", "ds_uncertainty_ceiling"):
+    for name in ("pd", "pf", "ds_mf", "ds_me", "confirm_th"):
         x = getattr(self, name)
         if type(x) not in (int, float) or not math.isfinite(x) or not 0.0 < x < 1.0:
             raise ValueError(f"{name} must be strictly in (0, 1)")
+    # 1.0 explicitly disables the optional uncertainty filter in Zhang V291:
+    # every valid DS mass has 0<=m(U)<=1.  V290 and all earlier YAMLs remain
+    # unchanged; no risk of silently changing those historical experiments.
+    if (type(self.ds_uncertainty_ceiling) not in (int,float)
+            or not math.isfinite(self.ds_uncertainty_ceiling)
+            or not 0.0 < self.ds_uncertainty_ceiling <= 1.0):
+        raise ValueError('ds_uncertainty_ceiling must lie in (0,1]')
     if self.pf >= self.pd:
         raise ValueError("pf must be smaller than pd")
     if type(self.max_events) is not int or self.max_events < 1 or self.max_events > 1_000_000:
