@@ -310,7 +310,7 @@ class WarpCompressedRadioNetworkV67:
         obstacle_model: str = "binary_nlos",
         per_building_loss_db: float = 12.0,
     ) -> None:
-        models = ("binary_nlos", "multi_obstacle", "rf_opaque", "rooftop_knife_edge")
+        models = ("binary_nlos", "multi_obstacle", "rf_opaque", "rooftop_knife_edge", "uavnetsim_a2a")
         if obstacle_model not in models:
             raise ValueError("unknown RF obstacle model")
         if not np.isfinite(per_building_loss_db) or per_building_loss_db < 0:

@@ -78,8 +78,14 @@ def validate_v79_params(self) -> None:
         raise ValueError("enable_data_mule=True requires enable_peer=True")
     if self.obstacle_model == "rooftop_knife_edge" and not (self.scene_v240 and self.rectangular_buildings):
         raise ValueError("rooftop_knife_edge requires the V240-family rectangular scene")
-    if self.obstacle_model not in ("binary_nlos", "multi_obstacle", "rf_opaque", "rooftop_knife_edge"):
+    if self.obstacle_model not in ("binary_nlos", "multi_obstacle", "rf_opaque", "rooftop_knife_edge", "uavnetsim_a2a"):
         raise ValueError(f"Unsupported obstacle_model: {self.obstacle_model!r}")
+    if type(self.cw_inclusive_upper) is not int or self.cw_inclusive_upper not in (0, 1):
+        raise ValueError("cw_inclusive_upper must be exactly int 0 or 1")
+    if self.obstacle_model == "uavnetsim_a2a" and (
+        self.cw_inclusive_upper != 0 or not self.enable_strongest_capture
+    ):
+        raise ValueError("uavnetsim_a2a requires upstream CW endpoint and opt-in strongest capture")
     if type(self.queue_capacity) is not int or not (1 <= self.queue_capacity <= 127):
         raise ValueError("queue_capacity must be int in [1, 127]")
     if type(self.per_building_loss_db) not in (int, float) or not math.isfinite(self.per_building_loss_db) or self.per_building_loss_db < 0.0:

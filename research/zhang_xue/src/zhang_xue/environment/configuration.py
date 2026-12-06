@@ -195,7 +195,7 @@ class EnvConfigV54:
             "reward_scale_mode": ("raw", "per_target_norm"),
             "static_evidence_mode": ("ewma_uq88", "raw_u16_count"),
             "belief_inference_mode": ("dempster_shafer",),
-            "rf_obstacle_model": ("binary_nlos", "multi_obstacle", "rf_opaque", "rooftop_knife_edge"),
+            "rf_obstacle_model": ("binary_nlos", "multi_obstacle", "rf_opaque", "rooftop_knife_edge", "uavnetsim_a2a"),
             "exploration_reward_mode": ("ds_ignorance", "deng_entropy", "first_visit"),
         }
         for key, legal in modes.items():

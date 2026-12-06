@@ -90,6 +90,7 @@ class GPUWorldV79Params:
     enable_data_mule: bool = True
     decentralized_peer_select: bool = True
     enable_strongest_capture: bool = False  # V165 opt-in; never change frozen V157 YAML
+    cw_inclusive_upper: int = 1  # 0 = upstream UavNetSim [0,CW-1]; 1 = frozen V296 [0,CW]
 
     def validate(self) -> None:
         from zhang_xue.gpu.mission_v79_parameters import validate_v79_params
@@ -130,6 +131,7 @@ class WarpParallelMissionV79:
             aoi_ewma=True, aoi_eta=params.ds_aoi_eta,
             enable_peer_telemetry=params.obs_schema_v2,
             enable_strongest_capture=params.enable_strongest_capture,
+            cw_inclusive_upper=params.cw_inclusive_upper,
         )
         specs = {
             "positions": ((params.envs, 7, 3), wp.float32),
@@ -198,7 +200,7 @@ class WarpParallelMissionV79:
                    for b in buildings)
         ])
         self.legal = wp.array(np.asarray(legal, dtype=np.int32), dtype=wp.int32, device=params.device)
-        self.obstacle_model_id = ("binary_nlos", "multi_obstacle", "rf_opaque", "rooftop_knife_edge").index(params.obstacle_model)
+        self.obstacle_model_id = ("binary_nlos", "multi_obstacle", "rf_opaque", "rooftop_knife_edge", "uavnetsim_a2a").index(params.obstacle_model)
         self.logmf = math.log1p(-params.ds_mf)
         self.logme = math.log1p(-params.ds_me)
         self.reset()

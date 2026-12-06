@@ -31,7 +31,7 @@ def compute_channel_gain_v67_np(
     blackout_shape: str = "manhattan",
 ) -> np.ndarray:
     """Parameterized NumPy reference matching `compute_channel_gain_v67` bit-for-bit."""
-    if obstacle_model not in ("binary_nlos", "multi_obstacle", "rf_opaque", "rooftop_knife_edge"):
+    if obstacle_model not in ("binary_nlos", "multi_obstacle", "rf_opaque", "rooftop_knife_edge", "uavnetsim_a2a"):
         raise ValueError(f"Invalid obstacle_model: {obstacle_model}")
     if not math.isfinite(per_building_loss_db) or per_building_loss_db < 0:
         raise ValueError("per_building_loss_db must be finite and non-negative")
@@ -218,7 +218,7 @@ if HAS_WARP:
                             break
             los_gain = float(G0_1M) / (dist * dist)
             g = los_gain
-            if obstacle_model_id == 0 and n_blocks > 0:
+            if (obstacle_model_id == 0 or obstacle_model_id == 4) and n_blocks > 0:
                 g = float(G0_1M) / (dist * dist * dist) * float(EXCESS_NLOS_LIN)
             elif obstacle_model_id == 1 and n_blocks > 0:
                 # 10^(-n*L/10) = exp(-ln(10)/10 * n * L), no NLoS double count.
