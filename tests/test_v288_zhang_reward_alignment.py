@@ -113,6 +113,10 @@ def test_v288_cpu_train_and_heldout(tmp_path):
     assert j['world_params']['w_loc_team']==0
     assert j['shield_mode']=='DISABLED_ZHANG_REWARD_PENALTY'
     assert 'v288_reward_diagnostics' in j
+    assert j['safety_gate_definition'].startswith('zero safety terminations')
+    assert j['safety_violation_free'] == (not any(j['zhang_penalty_event_counts'].values()))
+    assert j['safety_gate_pass'] == (j['safety_violation_free'] and
+                                     j['termination_reason_counts']['safety_failed']==0)
 
 
 @pytest.mark.parametrize('device',['cpu','cuda:0'])
@@ -156,3 +160,46 @@ def test_reward_sum_component_abi_and_oracle_formula(device):
     components=wp.to_torch(w.buffers['reward_components'])[0].sum().item()
     assert reward==pytest.approx(expected_cognitive+10.,abs=1.e-4)
     assert components==pytest.approx(reward,abs=1.e-4)
+
+
+@pytest.mark.parametrize('device',['cpu','cuda:0'])
+def test_real_mission_steps_reward_components_exactly_add_to_reward(device):
+    if device.startswith('cuda') and not torch.cuda.is_available():
+        pytest.skip('No CUDA')
+    w=_world(device,envs=3)
+    cont=torch.zeros((3,6,2),device=device,dtype=torch.float32)
+    dest=torch.zeros((3,6),device=device,dtype=torch.int32)
+    for tick in range(4):
+        w.step(wp.from_torch(cont),wp.from_torch(dest))
+        reward=wp.to_torch(w.buffers['reward']).cpu()
+        comp=wp.to_torch(w.buffers['reward_components']).cpu()
+        assert torch.isfinite(reward).all()
+        torch.testing.assert_close(reward,comp.sum(dim=-1),atol=1.e-3,rtol=2.e-5)
+        if tick==1:
+            # No evidence leaked through route mask; V288 uses same observation as V287.
+            raw=wp.to_torch(w.buffers['obs'])
+            assert raw.shape[-1]==549
+        w.auto_reset_gpu()
+
+
+@pytest.mark.parametrize('device',['cpu','cuda:0'])
+def test_outside_map_produces_out_of_training_range_policy_telemetry(device):
+    """Document a real remaining MDP risk; this test does NOT claim it is fixed."""
+    if device.startswith('cuda') and not torch.cuda.is_available():
+        pytest.skip('No CUDA')
+    w=_world(device,envs=1)
+    wp.to_torch(w.buffers['positions'])[0,0,:2]=torch.tensor([-2000.,4500.],device=device)
+    w._observe()
+    raw=wp.to_torch(w.buffers['obs'])
+    assert float(raw[0,0,0])==-2.0
+    assert float(raw[0,0,1])==4.5
+    assert float(raw[0,0,9])>4.9  # GCS distance >4.9× normalized map span.
+    from zhang_xue.gpu.zhang_local_ds_v280 import local_ds_from_world_v280
+    from zhang_xue.gpu.zhang_eq26_footprint_v287 import eq26_footprint_from_world_v287
+    local=local_ds_from_world_v280(w,learner_device=device)
+    centers=eq26_footprint_from_world_v287(w,learner_device=device)
+    from zhang_xue.learners.actor_adapter import encode_actor_observation_v277
+    encoded=encode_actor_observation_v277(raw,wp.to_torch(w.buffers['mask']).float(),
+        'zhang_eq26_footprint95',local_ds=local,building_fov=centers)
+    assert float(encoded[0,0].abs().max())>4.9
+    assert bool((centers[0,0]==1).all())

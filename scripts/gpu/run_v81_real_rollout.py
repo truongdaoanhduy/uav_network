@@ -649,7 +649,20 @@ def main() -> int:
                 'gcs_delivery_aoi_bonus_retained':True,
             }
         result["integration_pass"] = True
-        result["safety_gate_pass"] = result["termination_reason_counts"]["safety_failed"] == 0
+        if args.zhang_reward_align_v288:
+            # In no-shield Zhang mode, entering buildings, leaving the AoI,
+            # and violating UAV spacing are PENALIZED but do not necessarily
+            # terminate an episode. Never report such a run as safety PASS.
+            violations = result["zhang_penalty_event_counts"]
+            result["safety_violation_free"] = not any(int(v) > 0 for v in violations.values())
+            result["safety_gate_definition"] = (
+                "zero safety terminations AND zero building_entry, "
+                "pair_agent_violations and outside_AoI event counts")
+            result["safety_gate_pass"] = (
+                result["termination_reason_counts"]["safety_failed"] == 0
+                and result["safety_violation_free"])
+        else:
+            result["safety_gate_pass"] = result["termination_reason_counts"]["safety_failed"] == 0
         result["learning_updates_executed"] = result["updates"] > 0
         result["scientific_status"] = "CONVERGENCE_AND_MISSION_SUCCESS_UNPROVEN"
         result["stop_reason"] = "episode_target" if args.target_episodes else "vector_step_cap"
