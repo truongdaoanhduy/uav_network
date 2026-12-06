@@ -308,3 +308,13 @@ class ZhangV289HiddenBNMATD3(ZhangV288AlignedRewardMATD3):
                 for name, buf in self.actors.named_buffers():
                     self.target_actors.get_buffer(name).copy_(buf)
         return metrics
+
+
+class ZhangV290Vmax50HiddenBNMATD3(ZhangV289HiddenBNMATD3):
+    """V289 Actor and reward; 50m/s velocity bound changes the transition MDP.
+
+    Distinct checkpoint identifier is mandatory even though actor input 95D
+    and NN weight shapes are unchanged: velocity normalization also differs.
+    """
+    checkpoint_format='v290_zhang_vmax50_95d_hidden_bn_matd3_reward_fp32'
+    baseline_mode='v290_zhang_vmax50_hidden_bn_matd3'
