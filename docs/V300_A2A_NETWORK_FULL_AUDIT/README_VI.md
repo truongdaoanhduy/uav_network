@@ -108,7 +108,7 @@ Original MAC UavNetSim `mac/csma_ca.py` increments hop TTL at each MAC re-transm
 - Real 1024 env ×90 steps, GCS-first/peer-only/GCS-only/silent: PASS (no overflow), with heavy retry/drop events; see separate 1000-step stress test in FULL_HORIZON_ADDENDUM_VI.md.
 - Live original UavNetSim SimPy vs current CUDA packet timing: mixed match, **ACK/TTL parity FAIL**.
 - Initial 13 original network test files: **102 PASS, 1 FAIL** in `regression_initial_legacy_failure.log`. The sole failing test `test_old_original_v163_probe_live_runs_on_capture_modified_kernel_with_flag_implicitly_off` tests *historical* legacy RNG/trace/sourceSHA against newer V251; not a current PHY correctness oracle. Failure preserved verbatim, no production change made.
-- Additional V300 bounded tests + 13 original network suites excluding that **explicitly named stale historical fixture**: **109 PASS, 1 DESELECTED**, `NETWORK_REGRESSION_CLEAN.log`. One deselect is **not** a silent pass or fix.
+- Additional V300 bounded tests + 13 original network suites excluding that **explicitly named stale historical fixture**: **111 PASS, 1 DESELECTED**, `NETWORK_REGRESSION_CLEAN.log`. One deselect is **not** a silent pass or fix.
 - `strict_uavnetsim_packet_parity_proven=false` in source contract output.
 
 ## H. Remaining issues ranked
@@ -165,3 +165,5 @@ Use a Python environment with PyTorch/CUDA NVIDIA Warp and the scenario requirem
 All evidence files under `docs/V300_A2A_NETWORK_FULL_AUDIT`. Frozen V298/V296 production kernels and config unchanged in V300. User's unrelated untracked `docs/V283_FULLFLOW_MATD3_EVIDENCE/` untouched. Self-review by the same AI, not independently reviewed.
 
 See also FULL_HORIZON_ADDENDUM_VI.md for the actual complete 1000-step network audit.
+
+Final rerun on pinned GPU source: 111 scoped network tests passed, one explicitly named historical V163 RNG fixture excluded (NETWORK_REGRESSION_FINAL.log). The original legacy failure is retained separately.

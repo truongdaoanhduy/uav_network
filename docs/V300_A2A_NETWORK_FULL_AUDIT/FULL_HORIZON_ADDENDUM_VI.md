@@ -36,3 +36,5 @@ python scripts/gpu/v300_a2a_mission_network_probe.py \
   --envs 1024 --steps 1000 --seed 44 --motion scripted_spread \
   --modes gcs_first gcs_only --output /tmp/v300_network_1024_s1000.json
 ```
+
+Full scoped regression after full horizon: **111 PASS, 1 DESELECTED**, see NETWORK_REGRESSION_FINAL.log.
