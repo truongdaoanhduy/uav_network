@@ -90,7 +90,7 @@ def test_recorded_1024_world_moving_real_network_splits():
     assert b["peer_packets_delivered"]>0 and b["gcs_packets_delivered"]==0
     assert c["gcs_packets_delivered"]>0 and c["peer_packets_delivered"]==0
     assert d["gcs_packets_delivered"]==0 and d["peer_packets_delivered"]==0
-    assert d["last_step_radio_airtime_per_radio_mean_us"]>0 # HELLO still broadcast
+    assert d["last_step_airtime_per_radio_mean_us"]>0 # HELLO still broadcast
     for x in stats.values():
         assert x["phy_model"]=="uavnetsim_a2a"
         assert x["overflow_worlds"]==0
