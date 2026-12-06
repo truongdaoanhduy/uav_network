@@ -184,43 +184,30 @@ if HAS_WARP:
                 continue
             if rx != nh:
                 continue
-            # UavNetSim upstream Greedy/DSDV: a relay with a full forwarding
-            # queue discards DATA and does not send the hop ACK. Otherwise
-            # the sender would delete its only copy after a successful ACK.
-            # This is a UavNetSim network-layer admission convention, not a
-            # claim that IEEE 802.11 MAC ACK universally means custody.
-            relay_queue_full = (
-                int(s.q_dst[e, tx, slot]) != rx
-                and int(s.q_count[e, rx]) >= dims.q_cap
-            )
-            rst = int(s.state[e, rx])
-            if (not relay_queue_full) and (rst == ST_IDLE or rst == ST_DIFS or rst == ST_BACKOFF):
-                if rst == ST_BACKOFF:
-                    rem = s.deadline[e, rx] - s.now[e]
-                    s.backoff_rem[e, rx] = rem if rem > 0 else 0
-                    s.frozen[e, rx] = wp.uint8(1)
-                s.ack_dst[e, rx] = wp.int8(tx)
-                s.ack_pid[e, rx] = s.q_pid[e, tx, slot]
-                s.state[e, rx] = wp.int8(ST_SIFS)
-                s.deadline[e, rx] = s.now[e] + dims.sifs_us
-            # Link-layer reception and application TTL are separate: a decoded
-            # expired frame still receives its physical MAC ACK, but no custody.
-            if s.now[e] >= s.q_expiry[e, tx, slot]:
-                wp.atomic_add(s.stats_ttl, e, 1)
-                continue
+            # UavNetSim Greedy/DSDV relay convention: ACK only after the
+            # destination has received the frame or the relay has admitted it.
+            # This is a simulator-defined hop admission ACK (NOT general
+            # IEEE 802.11 MAC ownership/custody semantics).
             dst = int(s.q_dst[e, tx, slot])
             src = int(s.q_src[e, tx, slot])
             seq = int(s.q_seq[e, tx, slot])
             ptype = int(s.q_type[e, tx, slot])
-            if dst == rx:
+            ack_eligible = int(0)
+            if s.now[e] >= s.q_expiry[e, tx, slot]:
+                # Keep historical PHY ACK for an already decoded but expired
+                # application frame. This explicitly does NOT imply custody.
+                wp.atomic_add(s.stats_ttl, e, 1)
+                ack_eligible = 1
+            elif dst == rx:
                 if ptype == PKT_DATA:
                     _deliver_data_v67(s, dims, e, rx, tx, slot, src, seq)
                 else:
                     _deliver_e2e_ack_v67(s, dims, e, rx, src, seq)
+                ack_eligible = 1
             else:
                 hops = int(s.q_hops[e, tx, slot]) + 1
                 vis = s.q_visited[e, tx, slot]
-                if hops <= dims.max_hops and (vis & (wp.uint32(1) << wp.uint32(rx))) == wp.uint32(0) and s.now[e] < s.q_expiry[e, tx, slot]:
+                if hops <= dims.max_hops and (vis & (wp.uint32(1) << wp.uint32(rx))) == wp.uint32(0):
                     hop_pid = s.q_pid[e, tx, slot]
                     seen = int(0)
                     for k in range(16):
@@ -228,28 +215,44 @@ if HAS_WARP:
                             seen = 1
                             break
                     if seen != 0:
-                        continue
-                    ent = int(s.q_entries[e, tx, slot])
-                    ns = _qpush_v67(
-                        s, dims, e, rx, ptype, s.next_pid[e], src, dst, seq,
-                        s.q_expiry[e, tx, slot], (vis | (wp.uint32(1) << wp.uint32(rx))) & dims.node_mask_all, hops, ent,
-                    )
-                    s.next_pid[e] = s.next_pid[e] + 1
-                    if ns >= 0:
-                        # Failed queue admission is not custody: a later MAC
-                        # retry may succeed after the relay gains queue space.
-                        ptr = int(s.received_ptr[e, rx])
-                        s.received_pid[e, rx, ptr] = hop_pid
-                        s.received_ptr[e, rx] = wp.uint8((ptr + 1) & 15)
-                        if ptype == PKT_DATA:
-                            for k in range(ent):
-                                s.q_word0[e, rx, ns, k] = s.q_word0[e, tx, slot, k]
-                                s.q_word1[e, rx, ns, k] = s.q_word1[e, tx, slot, k]
+                        # Retry after ACK loss: a packet admitted previously
+                        # may be ACKed even when the current queue is full.
+                        # received_pid only records successful _qpush results.
+                        ack_eligible = 1
+                    else:
+                        ent = int(s.q_entries[e, tx, slot])
+                        ns = _qpush_v67(
+                            s, dims, e, rx, ptype, s.next_pid[e], src, dst, seq,
+                            s.q_expiry[e, tx, slot],
+                            (vis | (wp.uint32(1) << wp.uint32(rx))) & dims.node_mask_all,
+                            hops, ent,
+                        )
+                        if ns >= 0:
+                            s.next_pid[e] = s.next_pid[e] + 1
+                            ptr = int(s.received_ptr[e, rx])
+                            s.received_pid[e, rx, ptr] = hop_pid
+                            s.received_ptr[e, rx] = wp.uint8((ptr + 1) & 15)
+                            if ptype == PKT_DATA:
+                                for k in range(ent):
+                                    s.q_word0[e, rx, ns, k] = s.q_word0[e, tx, slot, k]
+                                    s.q_word1[e, rx, ns, k] = s.q_word1[e, tx, slot, k]
+                            ack_eligible = 1
                 else:
                     if (vis & (wp.uint32(1) << wp.uint32(rx))) != wp.uint32(0):
                         wp.atomic_add(s.stats_loop, e, 1)
                     else:
                         wp.atomic_add(s.stats_ttl, e, 1)
+            if ack_eligible != 0:
+                rst = int(s.state[e, rx])
+                if rst == ST_IDLE or rst == ST_DIFS or rst == ST_BACKOFF:
+                    if rst == ST_BACKOFF:
+                        rem = s.deadline[e, rx] - s.now[e]
+                        s.backoff_rem[e, rx] = rem if rem > 0 else 0
+                        s.frozen[e, rx] = wp.uint8(1)
+                    s.ack_dst[e, rx] = wp.int8(tx)
+                    s.ack_pid[e, rx] = s.q_pid[e, tx, slot]
+                    s.state[e, rx] = wp.int8(ST_SIFS)
+                    s.deadline[e, rx] = s.now[e] + dims.sifs_us
 
         if is_hello == 0:
             s.state[e, tx] = wp.int8(ST_WAIT_ACK)

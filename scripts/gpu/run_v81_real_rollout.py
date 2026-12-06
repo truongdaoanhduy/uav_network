@@ -404,6 +404,22 @@ def main() -> int:
             raise ValueError('V291 requires tau=0.95 and disabled uncertainty gate (ceiling=1)')
         result["world_params"] = asdict(params)
         result["max_episode_steps"] = int(params.horizon)
+        if args.uavnetsim_warp_a2a_v298:
+            # V304: machine-readable *effective* world contract. The launcher
+            # may intentionally override YAML peer/mule flags. Persist exactly
+            # what the simulator will execute, before allocating Warp worlds.
+            from scripts.gpu.effective_manifest_v304 import (
+                make_effective_manifest, write_effective_manifest,
+            )
+            manifest = make_effective_manifest(
+                params=params, args=args,
+                source_sha256=result["scenario_sha256"],
+                git_commit=result.get("git_commit"),
+                git_dirty=bool(result.get("git_dirty")),
+            )
+            manifest_path=write_effective_manifest(args.output,manifest)
+            result["effective_scenario_manifest_path"]=str(manifest_path)
+            result["effective_scenario_manifest_sha256"]=manifest["manifest_sha256"]
         if args.zhang_reward_align_v288:
             from zhang_xue.gpu.mission_v288 import WarpParallelMissionV288
             world = WarpParallelMissionV288(params)
