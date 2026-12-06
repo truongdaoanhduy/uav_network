@@ -41,7 +41,7 @@ def main() -> int:
     parser.add_argument("--compact-final-capacity", type=int, default=65536)
     parser.add_argument("--replay-action-mode", choices=["raw", "raw_penalized", "executed", "dual"], default="raw")
     parser.add_argument("--baseline-mode", choices=["hybrid", "canonical_continuous"], default="hybrid")
-    parser.add_argument("--actor-observation-mode", choices=["full553", "ds_lean353"], default="full553",
+    parser.add_argument("--actor-observation-mode", choices=["full553", "ds_lean353", "zhang_local55"], default="full553",
                         help="V277 opt-in actor input ablation; default preserves original 553-dimensional baseline")
     parser.add_argument("--matd3-actor-bn", action="store_true", help="Opt-in last hidden BatchNorm / sqrt(width); native canonical MATD3 only")
     parser.add_argument("--matd3-actor-hidden-bn", action="store_true", help="V255: Linear-BN-ReLU-Linear-BN-ReLU-Linear-tanh MATD3 actor; canonical CTDE only")
@@ -75,7 +75,7 @@ def main() -> int:
     parser.add_argument("--allow-experimental-physics", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    if args.actor_observation_mode == "ds_lean353" and args.baseline_mode != "canonical_continuous":
+    if args.actor_observation_mode in ("ds_lean353", "zhang_local55") and args.baseline_mode != "canonical_continuous":
         parser.error("V277 lean observation is a canonical continuous MATD3/MASAC ablation only")
     if args.actor_observation_mode != "full553" and args.resume:
         parser.error("V277 lean observation cannot resume a 553-dimensional checkpoint")
@@ -216,7 +216,7 @@ def main() -> int:
         from zhang_xue.learners.actor_adapter import actor_observation_dim_v277
         raw_dim = int(world.buffers["obs"].shape[-1])
         obs_dim = actor_observation_dim_v277(raw_dim, args.actor_observation_mode, int(world.buffers["mask"].shape[-1]))
-        if args.actor_observation_mode == "ds_lean353" and int(world.buffers["mask"].shape[-1]) != 3:
+        if args.actor_observation_mode in ("ds_lean353", "zhang_local55") and int(world.buffers["mask"].shape[-1]) != 3:
             raise ValueError("Lean observations require 3-way compact communication mode")
         result["actor_observation_mode"] = args.actor_observation_mode
         result["actor_observation_dim"] = obs_dim
@@ -245,6 +245,10 @@ def main() -> int:
         def encoded_obs():
             raw = wp.to_torch(world.buffers["obs"]).to(args.learner_device)
             masks = wp.to_torch(world.buffers["mask"]).to(args.learner_device, dtype=torch.float32)
+            if args.actor_observation_mode == "zhang_local55":
+                from zhang_xue.gpu.zhang_local_ds_v280 import local_ds_from_world_v280
+                local = local_ds_from_world_v280(world, learner_device=args.learner_device)
+                return encode_actor_observation_v277(raw, masks, args.actor_observation_mode, local_ds=local)
             return encode_actor_observation_v277(raw, masks, args.actor_observation_mode)
         min_update_size = max(args.batch_size, int(args.learning_starts))
         from episode_metrics_v87 import CompletedEpisodeTracker, evaluate_policy_heldout

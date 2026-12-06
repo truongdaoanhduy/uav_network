@@ -293,6 +293,10 @@ def evaluate_policy_heldout(
     def _obs():
         raw = wp.to_torch(world.buffers["obs"]).to(learner_device)
         masks = wp.to_torch(world.buffers["mask"]).to(learner_device, dtype=torch.float32)
+        if actor_observation_mode == "zhang_local55":
+            from zhang_xue.gpu.zhang_local_ds_v280 import local_ds_from_world_v280
+            local = local_ds_from_world_v280(world, learner_device=learner_device)
+            return encode_actor_observation_v277(raw, masks, actor_observation_mode, local_ds=local)
         return encode_actor_observation_v277(raw, masks, actor_observation_mode)
 
     overflow_checked_steps = 0

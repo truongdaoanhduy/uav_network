@@ -1,0 +1,55 @@
+"""Zhang Eq.(26) native-cell F/U from *private* per-UAV DS evidence.
+
+The full 20x20 DS ledger is unchanged. No global/GCS map and no pooling.
+The same Warp DS fusion function and parameters as V79 observation kernel
+are used, so this works identically on CPU-Warp and CUDA-Warp worlds.
+"""
+from __future__ import annotations
+
+from zhang_xue.gpu.state_v67 import wp, HAS_WARP, NetworkBuffersV67
+from zhang_xue.gpu.kernels.mission_v79_kernels import _fuse_uq88_v79
+
+if HAS_WARP:
+    @wp.kernel
+    def _native_cell_local_fu_v280(
+        net: NetworkBuffersV67,
+        pos: wp.array3d(dtype=wp.float32),
+        ep_step: wp.array(dtype=wp.int32),
+        out: wp.array3d(dtype=wp.float32),
+        logmf: float, logme: float, eta: float, static_raw_count: int,
+    ):
+        e, u = wp.tid()
+        # Exactly same cell convention as V79/V278 (50m cells, bounds [0,19]).
+        cx = int(wp.clamp(wp.floor(pos[e, u, 0] / 50.0), 0.0, 19.0))
+        cy = int(wp.clamp(wp.floor(pos[e, u, 1] / 50.0), 0.0, 19.0))
+        cid = cy * 20 + cx
+        mass = _fuse_uq88_v79(
+            net, e, u, cid, int(ep_step[e]),
+            logmf, logme, eta, static_raw_count,
+        )
+        out[e, u, 0] = mass[0]  # F: target-present mass
+        out[e, u, 1] = mass[2]  # U: unresolved mass
+
+
+def local_ds_from_world_v280(world, *, learner_device: str):
+    """Return (E,6,2) native F/U on learner device. Persistent tiny scratch.
+
+    No host readback of the DS ledger, no lookahead truth, no network oracle.
+    """
+    import torch
+
+    if not HAS_WARP:
+        raise RuntimeError("NVIDIA Warp is required for local DS extraction")
+    if not world.params.obs_schema_v2 or int(world.buffers["obs"].shape[-1]) != 549:
+        raise ValueError("Zhang local DS requires V277 549-dimensional sensor schema")
+    buf = getattr(world, "_zhang_local_ds_scratch_v280", None)
+    if buf is None:
+        buf = wp.zeros((world.envs, 6, 2), dtype=wp.float32, device=world.device)
+        world._zhang_local_ds_scratch_v280 = buf
+    world._launch(_native_cell_local_fu_v280, (world.envs, 6), [
+        world.network.state, world.buffers["positions"],
+        world.buffers["episode_step"], buf,
+        float(world.logmf), float(world.logme),
+        float(world.params.ds_aoi_eta), int(world.params.static_raw_count),
+    ])
+    return wp.to_torch(buf).to(device=learner_device, dtype=torch.float32)

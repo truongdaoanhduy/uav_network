@@ -203,13 +203,13 @@ def step_normalized_xy_2d(env, norm_xy, destination, route_mask):
 # routing and GCS confirmation retain their original, uncompressed state.
 # This changes only which *derived features* the neural policy consumes.
 def actor_observation_dim_v277(raw_dim: int, mode: str = 'full553', route_mask_dim: int = 3) -> int:
-    """Return learner input size; never silently coerce an unknown schema."""
-    if mode not in ('full553', 'ds_lean353'):
+    """Return learner input size; reject unknown sensor or action schemas."""
+    if mode not in ('full553', 'ds_lean353', 'zhang_local55'):
         raise ValueError(f'Unknown actor observation mode: {mode!r}')
-    if mode == 'ds_lean353':
+    if mode in ('ds_lean353', 'zhang_local55'):
         if raw_dim != 549 or route_mask_dim != 3:
-            raise ValueError('ds_lean353 requires 549 raw features and three route-mask flags')
-        return 353
+            raise ValueError(f'{mode} requires 549 raw features and three route-mask flags')
+        return 55 if mode == 'zhang_local55' else 353
     if raw_dim not in SUPPORTED_RAW_DIMS:
         raise ValueError(f'Unsupported raw observation dimension: {raw_dim}')
     if route_mask_dim < 2:
@@ -217,22 +217,25 @@ def actor_observation_dim_v277(raw_dim: int, mode: str = 'full553', route_mask_d
     return raw_dim + 1 + route_mask_dim
 
 
-def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full553'):
-    """Encode full or lean actor features without changing local information provenance.
+def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full553', *, local_ds=None):
+    """Serialize policy features without introducing simulator truth or GCS oracle.
 
-    ds_lean353 retains telemetry[0:14], the three DS spatial channels
-    [14:314], five HELLO peers [514:549], saved GCS distance[549], and
-    communication legality mask[550:553]. It excludes the per-cell evidence-age
-    channel and the 100-dim own-position one-hot map. For the configured static
-    targets, age is not evidence decay (ds_aoi_eta=0). X/Y telemetry already
-    gives own location; dropping the spatial one-hot is a testable ablation.
-    No position/target oracle or privileged simulator state is introduced.
+    full553: all five 10x10 maps.
+    ds_lean353: three 10x10 pooled DS maps + telemetry/HELLO/GCS/mask.
+    zhang_local55: exactly F/U of the UAV's *native 20x20 cell*, supplied
+      independently from its own receiver ledger (never a pooled 10x10 cell);
+      retains same telemetry/HELLO/GCS/mask features as V279.
     """
-    if mode not in ('full553', 'ds_lean353'):
+    if mode not in ('full553', 'ds_lean353', 'zhang_local55'):
         raise ValueError(f'Unknown actor observation mode: {mode!r}')
-    if mode == 'ds_lean353':
+    if mode != 'full553':
         if raw_observation.shape[-1] != 549 or route_mask.shape[-1] != 3:
-            raise ValueError('ds_lean353 only supports 549 raw observation and compact 3-way route mask')
+            raise ValueError(f'{mode} requires raw549 and a compact 3-way route mask')
+    if mode == 'zhang_local55':
+        if local_ds is None or local_ds.shape != raw_observation.shape[:-1] + (2,):
+            raise ValueError('zhang_local55 requires private native-cell [F,U] for each UAV')
+    elif local_ds is not None:
+        raise ValueError('Do not pass local_ds to non-local observation modes')
     try:
         import torch
         is_torch = isinstance(raw_observation, torch.Tensor)
@@ -242,8 +245,22 @@ def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full
         encoded = encode_actor_input_torch(raw_observation, route_mask)
         if mode == 'full553':
             return encoded
-        return torch.cat((encoded[..., :314], encoded[..., 514:]), dim=-1)
+        if mode == 'ds_lean353':
+            return torch.cat((encoded[..., :314], encoded[..., 514:]), dim=-1)
+        if not isinstance(local_ds, torch.Tensor) or local_ds.device != encoded.device:
+            raise ValueError('local_ds must be on the same torch device as encoded input')
+        if not bool(torch.isfinite(local_ds).all()) or not bool(((local_ds >= 0.) & (local_ds <= 1.)).all()):
+            raise ValueError('local DS F/U masses must be finite in [0,1]')
+        if not bool((local_ds.sum(dim=-1) <= 1.0001).all()):
+            raise ValueError('F+U may not exceed one for a native DS cell')
+        return torch.cat((encoded[..., :14], local_ds.to(torch.float32), encoded[..., 514:]), dim=-1)
     encoded = encode_actor_input_scalable(raw_observation, route_mask)
     if mode == 'full553':
         return encoded
-    return np.concatenate((encoded[..., :314], encoded[..., 514:]), axis=-1)
+    if mode == 'ds_lean353':
+        return np.concatenate((encoded[..., :314], encoded[..., 514:]), axis=-1)
+    masses=np.asarray(local_ds, dtype=np.float32)
+    if (not np.isfinite(masses).all() or (masses < 0.).any() or (masses > 1.).any()
+            or (masses.sum(axis=-1)>1.0001).any()):
+        raise ValueError('local DS F/U masses must be a valid native-cell BPA subset')
+    return np.concatenate((encoded[..., :14], masses, encoded[..., 514:]), axis=-1)
