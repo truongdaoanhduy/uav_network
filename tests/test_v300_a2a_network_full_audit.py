@@ -144,3 +144,22 @@ def test_no_production_kernel_diff_from_frozen_v299_git():
         "scripts/gpu/run_v81_real_rollout.py"
     ],text=True).strip()
     assert changed=="",f"Frozen production source modified: {changed}"
+
+
+def test_three_actual_gpu_scene_seeds_consistent_modes():
+    summary=load("THREE_SEED_SWEEP_SUMMARY.json")
+    assert [item["seed"] for item in summary["seeds"]]==[44,45,46]
+    for item in summary["seeds"]:
+        modes=item["mode_results"]
+        assert set(modes)=={"gcs_first","gcs_only","peer_only","silent"}
+        assert modes["gcs_first"]["gcs_packets_delivered"]>0
+        assert modes["gcs_first"]["peer_packets_delivered"]>0
+        assert modes["gcs_first"]["gcs_routes_multihop_uav_frac"]>0.20
+        assert modes["peer_only"]["gcs_packets_delivered"]==0
+        assert modes["silent"]["gcs_packets_delivered"]==0
+        assert all(x["overflow_worlds"]==0 for x in modes.values())
+        f="mission_e1024_s90.json" if item["seed"]==44 else f"mission_e1024_s90_seed{item['seed']}.json"
+        raw={x["mode"]:x for x in load(f)["results"]}
+        assert raw["gcs_first"]["gcs_packets_delivered"]==modes["gcs_first"]["gcs_packets_delivered"]
+    m=summary["gcs_first_summary"]["packet_drops"]
+    assert 20000<m["mean"]<22000 and m["min"]<=m["mean"]<=m["max"]

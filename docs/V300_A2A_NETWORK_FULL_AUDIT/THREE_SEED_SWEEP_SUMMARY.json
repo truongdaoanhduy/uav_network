@@ -1,0 +1,195 @@
+{
+  "source": "V300 real CUDA Warp 6 UAV + 1 GCS 1024 independent scenes each, 90 audit waypoints steps, no trained Actor, V298 uavnetsim_a2a",
+  "seeds": [
+    {
+      "seed": 44,
+      "mode_results": {
+        "gcs_first": {
+          "gcs_packets_delivered": 202986,
+          "peer_packets_delivered": 125294,
+          "retry_events": 499151,
+          "packet_drops": 20927,
+          "gcs_true_positive_latched_cells": 2334,
+          "gcs_false_positive_ever_cells": 642,
+          "gcs_routes_valid_uav_frac": 0.4104817708333333,
+          "gcs_routes_multihop_uav_frac": 0.22900390625,
+          "overflow_worlds": 0
+        },
+        "peer_only": {
+          "gcs_packets_delivered": 0,
+          "peer_packets_delivered": 314862,
+          "retry_events": 435693,
+          "packet_drops": 22447,
+          "gcs_true_positive_latched_cells": 0,
+          "gcs_false_positive_ever_cells": 0,
+          "gcs_routes_valid_uav_frac": 0.4117838541666667,
+          "gcs_routes_multihop_uav_frac": 0.23030598958333334,
+          "overflow_worlds": 0
+        },
+        "gcs_only": {
+          "gcs_packets_delivered": 209716,
+          "peer_packets_delivered": 0,
+          "retry_events": 276640,
+          "packet_drops": 6125,
+          "gcs_true_positive_latched_cells": 2200,
+          "gcs_false_positive_ever_cells": 595,
+          "gcs_routes_valid_uav_frac": 0.4129231770833333,
+          "gcs_routes_multihop_uav_frac": 0.23111979166666666,
+          "overflow_worlds": 0
+        },
+        "silent": {
+          "gcs_packets_delivered": 0,
+          "peer_packets_delivered": 0,
+          "retry_events": 0,
+          "packet_drops": 0,
+          "gcs_true_positive_latched_cells": 0,
+          "gcs_false_positive_ever_cells": 0,
+          "gcs_routes_valid_uav_frac": 0.4112955729166667,
+          "gcs_routes_multihop_uav_frac": 0.22819010416666666,
+          "overflow_worlds": 0
+        }
+      }
+    },
+    {
+      "seed": 45,
+      "mode_results": {
+        "gcs_first": {
+          "gcs_packets_delivered": 200050,
+          "peer_packets_delivered": 130690,
+          "retry_events": 499376,
+          "packet_drops": 21078,
+          "gcs_true_positive_latched_cells": 2441,
+          "gcs_false_positive_ever_cells": 650,
+          "gcs_routes_valid_uav_frac": 0.4000651041666667,
+          "gcs_routes_multihop_uav_frac": 0.22265625,
+          "overflow_worlds": 0
+        },
+        "peer_only": {
+          "gcs_packets_delivered": 0,
+          "peer_packets_delivered": 316994,
+          "retry_events": 432554,
+          "packet_drops": 22353,
+          "gcs_true_positive_latched_cells": 0,
+          "gcs_false_positive_ever_cells": 0,
+          "gcs_routes_valid_uav_frac": 0.40185546875,
+          "gcs_routes_multihop_uav_frac": 0.22444661458333334,
+          "overflow_worlds": 0
+        },
+        "gcs_only": {
+          "gcs_packets_delivered": 207931,
+          "peer_packets_delivered": 0,
+          "retry_events": 272329,
+          "packet_drops": 6227,
+          "gcs_true_positive_latched_cells": 2301,
+          "gcs_false_positive_ever_cells": 595,
+          "gcs_routes_valid_uav_frac": 0.4015299479166667,
+          "gcs_routes_multihop_uav_frac": 0.22412109375,
+          "overflow_worlds": 0
+        },
+        "silent": {
+          "gcs_packets_delivered": 0,
+          "peer_packets_delivered": 0,
+          "retry_events": 0,
+          "packet_drops": 0,
+          "gcs_true_positive_latched_cells": 0,
+          "gcs_false_positive_ever_cells": 0,
+          "gcs_routes_valid_uav_frac": 0.39990234375,
+          "gcs_routes_multihop_uav_frac": 0.22265625,
+          "overflow_worlds": 0
+        }
+      }
+    },
+    {
+      "seed": 46,
+      "mode_results": {
+        "gcs_first": {
+          "gcs_packets_delivered": 203359,
+          "peer_packets_delivered": 126245,
+          "retry_events": 491555,
+          "packet_drops": 20799,
+          "gcs_true_positive_latched_cells": 2400,
+          "gcs_false_positive_ever_cells": 650,
+          "gcs_routes_valid_uav_frac": 0.4072265625,
+          "gcs_routes_multihop_uav_frac": 0.22493489583333334,
+          "overflow_worlds": 0
+        },
+        "peer_only": {
+          "gcs_packets_delivered": 0,
+          "peer_packets_delivered": 317335,
+          "retry_events": 422289,
+          "packet_drops": 21761,
+          "gcs_true_positive_latched_cells": 0,
+          "gcs_false_positive_ever_cells": 0,
+          "gcs_routes_valid_uav_frac": 0.40673828125,
+          "gcs_routes_multihop_uav_frac": 0.22542317708333334,
+          "overflow_worlds": 0
+        },
+        "gcs_only": {
+          "gcs_packets_delivered": 211193,
+          "peer_packets_delivered": 0,
+          "retry_events": 275164,
+          "packet_drops": 6132,
+          "gcs_true_positive_latched_cells": 2292,
+          "gcs_false_positive_ever_cells": 608,
+          "gcs_routes_valid_uav_frac": 0.41162109375,
+          "gcs_routes_multihop_uav_frac": 0.22916666666666666,
+          "overflow_worlds": 0
+        },
+        "silent": {
+          "gcs_packets_delivered": 0,
+          "peer_packets_delivered": 0,
+          "retry_events": 0,
+          "packet_drops": 0,
+          "gcs_true_positive_latched_cells": 0,
+          "gcs_false_positive_ever_cells": 0,
+          "gcs_routes_valid_uav_frac": 0.4085286458333333,
+          "gcs_routes_multihop_uav_frac": 0.22591145833333334,
+          "overflow_worlds": 0
+        }
+      }
+    }
+  ],
+  "gcs_first_summary": {
+    "gcs_packets_delivered": {
+      "mean": 202131.66666666666,
+      "min": 200050,
+      "max": 203359
+    },
+    "peer_packets_delivered": {
+      "mean": 127409.66666666667,
+      "min": 125294,
+      "max": 130690
+    },
+    "retry_events": {
+      "mean": 496694,
+      "min": 491555,
+      "max": 499376
+    },
+    "packet_drops": {
+      "mean": 20934.666666666668,
+      "min": 20799,
+      "max": 21078
+    },
+    "gcs_true_positive_latched_cells": {
+      "mean": 2391.6666666666665,
+      "min": 2334,
+      "max": 2441
+    },
+    "gcs_false_positive_ever_cells": {
+      "mean": 647.3333333333334,
+      "min": 642,
+      "max": 650
+    },
+    "gcs_routes_valid_uav_frac": {
+      "mean": 0.4059244791666667,
+      "min": 0.4000651041666667,
+      "max": 0.4104817708333333
+    },
+    "gcs_routes_multihop_uav_frac": {
+      "mean": 0.2255316840277778,
+      "min": 0.22265625,
+      "max": 0.22900390625
+    }
+  },
+  "scientific_limit": "Only 3 scene seeds, scripted motion, a 90-second cutoff and no full network vs original UavNetSim routing parity; no statistical conformance or full mission results."
+}
