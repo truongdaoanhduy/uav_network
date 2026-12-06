@@ -28,8 +28,8 @@ class Zhang55LearnedCommMATD3(CanonicalContinuousMATD3):
     def __init__(self, config, observation_dim: int, state_dim: int, device="cpu"):
         import torch
         from torch import nn
-        if observation_dim not in (55,155) or state_dim != 6 * observation_dim:
-            raise ValueError('V282/V285 require 55D or 155D per UAV and matching joint observation')
+        if observation_dim not in (55,95,155) or state_dim != 6 * observation_dim:
+            raise ValueError('V282/V285/V286 require 55D, 95D or 155D per UAV and matching joint observation')
         if int(config.world.num_uavs) != 6:
             raise ValueError("Zhang55 learned communication requires six UAV agents")
         # Base asserts canonical MATD3 hyperparameters, before replacing only
@@ -37,6 +37,9 @@ class Zhang55LearnedCommMATD3(CanonicalContinuousMATD3):
         super().__init__(config, observation_dim, state_dim, device=device)
         hp = config.matd3
         self.comm_disc_dim = 3
+        if observation_dim == 95:
+            self.checkpoint_format = 'v286_zhang_eq26_nfz_center95_hybrid_matd3_comm3_fp32'
+            self.baseline_mode = 'v286_zhang_eq26_nfz_center95'
         if observation_dim == 155:
             self.checkpoint_format = 'v285_zhang_building_fov_155_hybrid_matd3_comm3_fp32'
             self.baseline_mode = 'v285_zhang_building_fov'
@@ -119,7 +122,7 @@ class Zhang55LearnedCommMATD3(CanonicalContinuousMATD3):
         terminal = torch.as_tensor(batch["terminated"],dtype=torch.float32,device=self.device).reshape(-1)
         b = obs.shape[0]
         if obs.shape != (b,6,self.obs_dim) or nextobs.shape != obs.shape or state.shape != (b,self.state_dim):
-            raise ValueError("V282/V285 joint observation shape mismatch")
+            raise ValueError("V282/V285/V286 joint observation shape mismatch")
         if dest.shape != (b,6) or bool(((dest<0)|(dest>2)).any()):
             raise ValueError("Invalid stored communication destination")
         mask = self._legal_mask(obs)
