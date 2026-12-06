@@ -1,0 +1,121 @@
+{
+  "status": "INTEGRATION_PASSED_POLICY_FAILED",
+  "source_git_commit": "8b5c4b23dfaf55ff8c1783e5ddc966fe63186838",
+  "after_fix_git_commit": "4961041",
+  "scope": "1024 env x 1000 vector steps = 1024 completed episodes; 32 heldout; not 20000 episodes",
+  "algorithm_variant": "v288_zhang_analogy_reward_95d_matd3_learned_comm",
+  "target_horizon": 1000,
+  "n_train_completed": 1024,
+  "n_updates": 3988,
+  "training_wall_seconds": 277.868,
+  "heldout_episodes": 32,
+  "heldout_return_mean": -113950.87568837404,
+  "heldout_gcs_delivery_pct": 0.0,
+  "heldout_full40_success_pct": 0.0,
+  "train_mean_gcs_delivery_pct": 0.30517578125,
+  "train_coverage_mean_pct": 27.184325464069843,
+  "outside_uav_tick_fraction": 0.9427330729166666,
+  "outside_events": 5792152,
+  "building_entry_events": 50088,
+  "pair_agent_violations": 112862,
+  "silent_fraction": 0.9892106119791667,
+  "comm_decision_counts": {
+    "SILENT": 6077710,
+    "GCS": 31174,
+    "PEER": 35116
+  },
+  "last_motion_saturation_fraction": 0.9914144277572632,
+  "last_pre_tanh_abs_mean": 13.376123428344727,
+  "random_vs_learned_100step": {
+    "random_outside_events": 362405,
+    "learned_outside_events": 360039,
+    "random_training_updates_after_last_step": 4,
+    "learned_training_updates": 388
+  },
+  "historical_reporting_bug": {
+    "original_full_horizon_safety_gate_pass": true,
+    "full_horizon_actual_violation_free": false,
+    "new_code_verified": true
+  },
+  "postfix_gpu_test": {
+    "steps": 15,
+    "updates": 48,
+    "safety_gate_pass": false,
+    "integration_pass": true,
+    "violation_events": {
+      "building_entry": 0,
+      "pair_agent_violations": 50020,
+      "outside_AoI": 17528
+    }
+  },
+  "progress": [
+    {
+      "vector_step": 100,
+      "mean_reward": -93.38050079345703,
+      "saturation": 0.9999186396598816,
+      "pre_tanh_abs_mean": 6.088081359863281
+    },
+    {
+      "vector_step": 200,
+      "mean_reward": -102.42630004882812,
+      "saturation": 0.9752197265625,
+      "pre_tanh_abs_mean": 8.333605766296387
+    },
+    {
+      "vector_step": 300,
+      "mean_reward": -120.00067901611328,
+      "saturation": 0.9397786855697632,
+      "pre_tanh_abs_mean": 8.5095853805542
+    },
+    {
+      "vector_step": 400,
+      "mean_reward": -120.00067901611328,
+      "saturation": 0.9963786005973816,
+      "pre_tanh_abs_mean": 9.719614028930664
+    },
+    {
+      "vector_step": 500,
+      "mean_reward": -120.00067901611328,
+      "saturation": 0.9973551630973816,
+      "pre_tanh_abs_mean": 9.901734352111816
+    },
+    {
+      "vector_step": 600,
+      "mean_reward": -120.00067901611328,
+      "saturation": 1.0,
+      "pre_tanh_abs_mean": 11.379183769226074
+    },
+    {
+      "vector_step": 700,
+      "mean_reward": -120.00067901611328,
+      "saturation": 1.0,
+      "pre_tanh_abs_mean": 11.3142728805542
+    },
+    {
+      "vector_step": 800,
+      "mean_reward": -120.00067901611328,
+      "saturation": 1.0,
+      "pre_tanh_abs_mean": 13.086588859558105
+    },
+    {
+      "vector_step": 900,
+      "mean_reward": -119.97724151611328,
+      "saturation": 0.9896647334098816,
+      "pre_tanh_abs_mean": 12.897367477416992
+    },
+    {
+      "vector_step": 1000,
+      "mean_reward": -120.00067901611328,
+      "saturation": 0.9914144277572632,
+      "pre_tanh_abs_mean": 13.376123428344727
+    }
+  ],
+  "files_sha256": {
+    "v288_e1024_s15_safetygate_fixed.json": "3f1a7220135e1082dc23b7752813f97e3f44362fa91d98842ec908d1ded7e733",
+    "v288_e1024_s64_fp32_u4.json": "877ff512705323e4e04c3baae5444947ad8e2722f8a03dfa1fdd2df7fa6781d3",
+    "v288_e1024_s1000_fp32_u4_h1000.json": "2b222a2e223663180f8d4143fd151ae714f02109de33922b1e76ca194d5f2d79",
+    "v288_e1024_s1000_fp32_u4_h1000.progress.jsonl": "2177cc3fb936960ef6e134419b1c2219c813b05b3494fd3f7df122536e61e832",
+    "v288_e1024_s100_learned_actions.json": "a70dbf8e64c03b04d4ef6d8d8165ed77b24e146323fd902879483b009b7f1b0b",
+    "v288_e1024_s100_random_actions_no_learning.json": "5c711fa8e25ab48374ef6745000d115f329201fc8704a49ae2a01730f2db41a1"
+  }
+}

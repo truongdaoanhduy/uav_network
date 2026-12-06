@@ -40,3 +40,9 @@ PYTHONPATH=research/zhang_xue/src:. python -m scripts.gpu.run_v288_zhang_reward_
 ```
 
 **Trên:** là ví dụ lệnh, không có nghĩa lệnh 1000 step này đã chạy khi chưa có evidence GPU. Để đủ 20k completed episodes cần thiết lập `--target-episodes 20000` và step budget phù hợp; reset/episode counters phải được kiểm tra trước.
+
+## 8. Thực thi GPU đầy đủ một horizon & báo cáo kiểm toán
+
+[Xem V288_FULL_MATD3_AUDIT_VI.md](V288_FULL_MATD3_AUDIT_VI.md) cùng các file JSON gốc `v288_e1024_s1000_fp32_u4_h1000.json`, `v288_e1024_s1000_fp32_u4_h1000.progress.jsonl`, `v288_e1024_s100_learned_actions.json`, `v288_e1024_s100_random_actions_no_learning.json`, `v288_e1024_s15_safetygate_fixed.json` và `v288_audit_summary.json`.
+
+**Kết luận đo thực tế:** 1.024 episode horizon 1.000 đã hoàn tất và 3.988 learner updates; 32 heldout có 0% GCS delivery/target success; Actor tanh saturation 99,14%; 94,27% UAV-ticks ngoài AoI theo penalty logger. `integration_pass` có nghĩa code chạy được, không có nghĩa policy đã tốt hoặc an toàn. Nhãn safety gate cũ trong file gốc đã sai, được sửa và thực nghiệm lại ở bản 1.024×15 (TRUE integration / FALSE safety) — không ghi đè file gốc. **Chưa train 20.000 episode.**
