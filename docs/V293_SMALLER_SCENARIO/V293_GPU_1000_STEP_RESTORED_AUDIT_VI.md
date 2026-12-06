@@ -7,7 +7,7 @@
 - GPU raw: `v293_gpu_e1024s1000.json`, SHA256 `00b00793d36e405ce805fd04ee1a78ed3a95c48dbb8e5e077464f9a74af99232` — xác minh khớp nguồn trên Vast.
 - Bundle `v293_proof_gpu_1000_steps.tar.gz`, SHA256 `a473a6eb0509eab6836dcc6c7e9f94670b78bc8fc49220f6d3a00e73d70c1997`.
 - `v293_gpu_e1024s1000.progress.jsonl`, `v293_gpu_e1024s1000.log`, `v293_gpu_e1024s100.json`, `v293_training1000_verified_summary.json` lưu cùng thư mục.
-- Sau khi khôi phục Sandbox: pytest V292+V293 **11 passed, 4 skipped** (CUDA skipped do Sandbox CPU). Vast trước đó V292+V293 targeted CUDA **14?**: không sử dụng số không có log ở đây; đọc log Vast khi cần.
+- Sau khi khôi phục Sandbox: pytest V292+V293 **11 passed, 4 skipped** (CUDA skipped do Sandbox CPU). Bài kiểm thử GPU có log riêng trên Vast từ lượt trước; báo cáo này chỉ dùng số test CPU được chạy lại sau khi khôi phục kết nối.
 
 ## Kết quả run thực tế
 
