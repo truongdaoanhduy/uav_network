@@ -19,6 +19,8 @@ class GPUWorldV80Params(GPUWorldV79Params):
     dt_s: float = 1.0
     strict_braking_terminate: bool = False  # False = CPU trajectory_safety_violations parity
     zhang_force_action: bool = False  # V283 Eq.(1): two 2D force controls, m=1, Fmax=m*a_max
+    zhang_reward_no_shield: bool = False  # V284 Zhang Eq29-32 soft penalties
+
 
     def validate(self) -> None:
         super().validate()
@@ -26,6 +28,12 @@ class GPUWorldV80Params(GPUWorldV79Params):
             raise ValueError("strict_braking_terminate must be bool")
         if type(self.zhang_force_action) is not bool:
             raise ValueError("zhang_force_action must be bool")
+        if type(self.zhang_reward_no_shield) is not bool:
+            raise ValueError("zhang_reward_no_shield must be bool")
+        if self.zhang_reward_no_shield and not self.zhang_force_action:
+            raise ValueError("Zhang force action is required for V284 no shield")
+        if self.zhang_reward_no_shield and self.strict_braking_terminate:
+            raise ValueError("Zhang no-shield reward requires strict_braking_terminate=False")
         # V79 fixed MAC duration, sensing sampling and physical shield assume dt=1s.
         # Reject alternative dt instead of silently simulating a different experiment.
         if type(self.dt_s) not in (int, float) or not math.isfinite(self.dt_s) or abs(self.dt_s - 1.0) > 1.0e-12:
@@ -37,6 +45,8 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
 
     def __init__(self, params: GPUWorldV80Params):
         super().__init__(params)
+        if params.zhang_reward_no_shield:
+            self.buffers["zhang_violations"]=wp.zeros((self.envs,3),dtype=wp.int32,device=self.device)
         if params.energy_full_step_preflight:
             from zhang_xue.mobility.rotary_energy import steady_full_step_reserve_j
             self.full_step_reserve_j = steady_full_step_reserve_j(params.v_max_mps, params.dt_s, params.tx_power_w)
@@ -114,14 +124,22 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
             float(p.dt_s), float(p.v_max_mps), float(p.a_max_mps2),
             disk_mode, accel_mode, w["step_blocked"],
         ])
-        self._launch(_move_v80_open, self.envs, [
-            w["positions"], w["velocities"], w["candidates"], w["v_safe"], w["pos_xy"],
-            w["battery"], w["battery_comp"], self.build_wp, len(self.buildings), int(self.b_stride), n.state, w["failed"],
-            w["safety_reason"], w["unsafe_mask"], w["intervention"],
-            float(p.dt_s), float(p.v_max_mps), float(p.a_max_mps2),
-            float(p.uav_safe_distance_m), float(self.pa_dc_w),
-            int(p.strict_braking_terminate), w["step_blocked"],
-        ])
+        if p.zhang_reward_no_shield:
+            from zhang_xue.gpu.zhang_no_shield_v284 import _move_nominal_force_v284
+            self._launch(_move_nominal_force_v284,self.envs,[
+                w["positions"],w["velocities"],w["candidates"],w["v_safe"],w["pos_xy"],
+                w["battery"],w["battery_comp"],n.state,w["failed"],w["unsafe_mask"],
+                w["intervention"],w["step_blocked"],float(p.dt_s),float(self.pa_dc_w),
+            ])
+        else:
+            self._launch(_move_v80_open, self.envs, [
+                w["positions"], w["velocities"], w["candidates"], w["v_safe"], w["pos_xy"],
+                w["battery"], w["battery_comp"], self.build_wp, len(self.buildings), int(self.b_stride), n.state, w["failed"],
+                w["safety_reason"], w["unsafe_mask"], w["intervention"],
+                float(p.dt_s), float(p.v_max_mps), float(p.a_max_mps2),
+                float(p.uav_safe_distance_m), float(self.pa_dc_w),
+                int(p.strict_braking_terminate), w["step_blocked"],
+            ])
         self._launch(post_step_mask_v246, self.envs, [w["step_blocked"], w["failed"], w["post_step_blocked"]])
         self._update_phy(w["post_step_blocked"])
         sense_kernel = _sense_visible_v249 if p.scene_v240 else _sense_visible_v79
@@ -157,6 +175,13 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
             int(p.shared_coverage_reward), {"ds_ignorance": 0, "deng_entropy": 1, "first_visit": 2}[p.exploration_reward_mode],
             int(p.num_targets),
         ])
+        if p.zhang_reward_no_shield:
+            from zhang_xue.gpu.zhang_no_shield_v284 import _zhang_penalty_v284
+            self._launch(_zhang_penalty_v284,self.envs,[
+                w["positions"],w["battery"],self.build_wp,len(self.buildings),int(self.b_stride),
+                float(p.uav_safe_distance_m),w["reward"],w["reward_components"],w["safety_reason"],
+                w["zhang_violations"],w["step_blocked"],30.0,20.0,
+            ])
         if disk_weight > 0:
             self._launch(_v215_post_reward_disk_excess_open,self.envs,[
                 continuous,w["reward"],w["reward_components"],w["v215_disk_penalty"],

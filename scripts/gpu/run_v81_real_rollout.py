@@ -45,6 +45,8 @@ def main() -> int:
                         help="V282 opt-in Zhang55 hybrid MATD3: learn masked SILENT/GCS/PEER destination, not heuristic")
     parser.add_argument("--zhang-force-action", action="store_true",
                         help="V283 opt-in Zhang Eq.(1) force XY, m=1 and Fmax=m*a_max (not V282 target velocity)")
+    parser.add_argument("--zhang-reward-no-shield", action="store_true",
+                        help="V284 opt-in Zhang penalty Eq29-32 with no 66-candidate safety shield")
     parser.add_argument("--actor-observation-mode", choices=["full553", "ds_lean353", "zhang_local55"], default="full553",
                         help="V277 opt-in actor input ablation; default preserves original 553-dimensional baseline")
     parser.add_argument("--matd3-actor-bn", action="store_true", help="Opt-in last hidden BatchNorm / sqrt(width); native canonical MATD3 only")
@@ -92,6 +94,10 @@ def main() -> int:
         parser.error("V283 Zhang force requires separately identified Zhang55 learned-communication variant")
     if args.zhang_force_action and args.resume:
         parser.error("V283 Zhang force cannot resume a V282 velocity-action model")
+    if args.zhang_reward_no_shield and (not args.zhang_force_action or not args.learned_communication):
+        parser.error("V284 no-shield reward requires Zhang force + Zhang55 learned communications")
+    if args.zhang_reward_no_shield and (args.strict_braking_terminate or args.replay_action_mode != "raw"):
+        parser.error("V284 collision reward forbids strict braking and safe-action relabelling")
     if args.actor_observation_mode != "full553" and args.resume:
         parser.error("V277 lean observation cannot resume a 553-dimensional checkpoint")
     if args.matd3_actor_bn and args.matd3_actor_hidden_bn: parser.error("Select only one MATD3 actor BatchNorm variant")
@@ -141,7 +147,8 @@ def main() -> int:
         "replay_capacity_requested": int(args.replay_capacity),
         "replay_backend":args.replay_backend, "replay_storage_dtype":"fp32",
         "replay_action_mode": args.replay_action_mode,
-        "baseline_mode": ("zhang55_force_hybrid_learned_comm" if args.zhang_force_action else
+        "baseline_mode": ("zhang55_force_reward_no_shield_learned_comm" if args.zhang_reward_no_shield else
+                          "zhang55_force_hybrid_learned_comm" if args.zhang_force_action else
                           "zhang55_hybrid_learned_comm" if args.learned_communication else args.baseline_mode),
         "underlying_config_mode": args.baseline_mode,
         "action_semantics": ("zhang_2024_force_xy_eq1_m1_bounded_Fmax_m_a_max" if args.zhang_force_action
@@ -158,7 +165,13 @@ def main() -> int:
         "shield_penalty_lambda": float(args.shield_penalty_lambda),
         "dual_penalty_transitions_added": 0,
         "world_device": args.world_device, "learner_device": args.learner_device,
-        "feasible_66cand_shield": True, "l2_corner_braking_fix": True,
+        "feasible_66cand_shield": not args.zhang_reward_no_shield,
+        "l2_corner_braking_fix": not args.zhang_reward_no_shield,
+        "shield_mode": ("DISABLED_ZHANG_REWARD_PENALTY" if args.zhang_reward_no_shield else
+                        "ENABLED_66_CANDIDATE"),
+        "zhang_reward_no_shield": bool(args.zhang_reward_no_shield),
+        "zhang_penalty_omega3": 30.0 if args.zhang_reward_no_shield else None,
+        "zhang_penalty_omega4": 20.0 if args.zhang_reward_no_shield else None,
         "strict_braking_terminate": bool(args.strict_braking_terminate),
         "updates": 0, "world_steps": 0, "episodes_ended_total": 0,
         "target_episodes":int(args.target_episodes), "episode_target_met":False,
@@ -230,7 +243,8 @@ def main() -> int:
         torch.manual_seed(args.seed)
         overrides = {"strict_braking_terminate": bool(args.strict_braking_terminate),
                      "emit_pooled_observation": args.actor_observation_mode != "zhang_local55",
-                     "zhang_force_action": bool(args.zhang_force_action)}
+                     "zhang_force_action": bool(args.zhang_force_action),
+                     "zhang_reward_no_shield": bool(args.zhang_reward_no_shield)}
         if args.horizon is not None:
             overrides["horizon"] = int(args.horizon)
         params = GPUWorldV80Params.from_yaml(
@@ -285,6 +299,10 @@ def main() -> int:
         from episode_metrics_v87 import CompletedEpisodeTracker, evaluate_policy_heldout
         ep_tracker = CompletedEpisodeTracker(args.envs, e_max_j=float(params.e_max_j), num_targets=int(params.num_targets))
         gpu_totals = torch.zeros(11, dtype=torch.int64, device=args.learner_device)
+        zhang_penalty_totals = (
+            torch.zeros(3,dtype=torch.int64,device=args.learner_device)
+            if args.zhang_reward_no_shield else None
+        )
         comm_action_totals = torch.zeros(3,dtype=torch.int64,device=args.learner_device) if args.learned_communication else None
         comm_legal_totals = torch.zeros(3,dtype=torch.int64,device=args.learner_device) if args.learned_communication else None
         last_record = None
@@ -366,6 +384,9 @@ def main() -> int:
             act_cont = action.continuous.to(args.world_device).contiguous()
             act_dest = action.destination.to(device=args.world_device, dtype=torch.int32).contiguous()
             world.step(wp.from_torch(act_cont, dtype=wp.float32), wp.from_torch(act_dest, dtype=wp.int32))
+            if args.zhang_reward_no_shield:
+                zhang_penalty_totals += wp.to_torch(world.buffers["zhang_violations"]).to(
+                    device=args.learner_device,dtype=torch.int64).sum(dim=0)
             nextobs = encoded_obs()
             nextstate = nextobs.reshape(args.envs, -1)
             rew = wp.to_torch(world.buffers["reward"]).to(args.learner_device, dtype=torch.float32).clone()
@@ -454,6 +475,7 @@ def main() -> int:
                         strict_braking_terminate=bool(args.strict_braking_terminate),
                         actor_observation_mode=args.actor_observation_mode,
                         zhang_force_action=bool(args.zhang_force_action),
+                        zhang_reward_no_shield=bool(args.zhang_reward_no_shield),
                     )
                 rank=validation_rank(validation)
                 row={"vector_step":i+1,
@@ -519,6 +541,13 @@ def main() -> int:
             labels=("SILENT","GCS","PEER")
             result["learned_comm_action_counts"] = dict(zip(labels,comm_action_totals.cpu().tolist()))
             result["learned_comm_legal_counts"] = dict(zip(labels,comm_legal_totals.cpu().tolist()))
+        if args.zhang_reward_no_shield:
+            entry,collision,outside=zhang_penalty_totals.cpu().tolist()
+            result["zhang_penalty_event_counts"]={
+                "building_entry":int(entry),"pair_agent_violations":int(collision),
+                "outside_AoI":int(outside),
+            }
+            result["zhang_penalty_total_from_events"]=float(-30*(entry+collision)-20*outside)
         result["mission_snapshot"] = mission_snapshot(world)
         result["completed_episodes_summary"] = ep_tracker.summary()
         if args.save_checkpoint is not None:
@@ -535,6 +564,7 @@ def main() -> int:
                 strict_braking_terminate=bool(args.strict_braking_terminate),
                 actor_observation_mode=args.actor_observation_mode,
                 zhang_force_action=bool(args.zhang_force_action),
+                        zhang_reward_no_shield=bool(args.zhang_reward_no_shield),
             )
             if args.matd3_actor_bn or args.matd3_actor_hidden_bn: result["actor_eval_diagnostics"] = learner.end_eval_diagnostics()
         result["integration_pass"] = True
@@ -543,6 +573,7 @@ def main() -> int:
         result["scientific_status"] = "CONVERGENCE_AND_MISSION_SUCCESS_UNPROVEN"
         result["stop_reason"] = "episode_target" if args.target_episodes else "vector_step_cap"
         result["replay_formulation"] = (
+            "UNSHIELDED_FORCE_WITH_ZHANG_COLLISION_REWARD" if args.zhang_reward_no_shield else
             "SHIELDED_ENVIRONMENT_MDP" if args.replay_action_mode == "raw" else
             "ADAPTION_PENALTY_OBJECTIVE" if args.replay_action_mode == "raw_penalized" else
             "EXPERIMENTAL_RELABELLED_SAFE_ACTION_TUPLES")

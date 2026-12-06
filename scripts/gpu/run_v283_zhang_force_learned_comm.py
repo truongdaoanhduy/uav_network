@@ -12,6 +12,8 @@ import subprocess,shlex
 
 
 def build_command(argv: list[str]) -> list[str]:
+    if any(x=="--zhang-reward-no-shield" or x.startswith("--zhang-reward-no-shield=") for x in argv):
+        raise ValueError("V283 shielded baseline forbids V284 no-shield override")
     cmd=old_build(argv)
     return cmd[:2]+['--zhang-force-action']+cmd[2:]
 

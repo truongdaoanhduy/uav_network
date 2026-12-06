@@ -257,6 +257,7 @@ def evaluate_policy_heldout(
     include_local_ds_metrics: bool = False,
     actor_observation_mode: str = "full553",
     zhang_force_action: bool = False,
+    zhang_reward_no_shield: bool = False,
 ) -> Dict[str, object]:
     """Run deterministic policy evaluation on independent held-out worlds (no training updates)."""
     import torch
@@ -269,6 +270,7 @@ def evaluate_policy_heldout(
         horizon=int(horizon), strict_braking_terminate=bool(strict_braking_terminate),
         emit_pooled_observation=(actor_observation_mode != "zhang_local55"),
         zhang_force_action=bool(zhang_force_action),
+        zhang_reward_no_shield=bool(zhang_reward_no_shield),
     )
     # The standalone evaluator can run before any Warp world or launcher exists.
     # Initialize Warp before converting the first Torch CUDA stream.
@@ -302,6 +304,7 @@ def evaluate_policy_heldout(
             return encode_actor_observation_v277(raw, masks, actor_observation_mode, local_ds=local)
         return encode_actor_observation_v277(raw, masks, actor_observation_mode)
 
+    zhang_penalty_totals=torch.zeros(3,dtype=torch.int64,device=learner_device) if zhang_reward_no_shield else None
     overflow_checked_steps = 0
     for step_idx in range(int(horizon)):
         if finished.all():
@@ -318,6 +321,11 @@ def evaluate_policy_heldout(
                 world.step(wp.from_torch(act_cont, dtype=wp.float32), wp.from_torch(act_dest, dtype=wp.int32))
         else:
             world.step(wp.from_torch(act_cont, dtype=wp.float32), wp.from_torch(act_dest, dtype=wp.int32))
+        if zhang_reward_no_shield:
+            active=torch.as_tensor((~finished).astype(np.int64),device=learner_device)
+            counts=wp.to_torch(world.buffers["zhang_violations"]).to(
+                learner_device,dtype=torch.int64)
+            zhang_penalty_totals+=(counts*active.unsqueeze(-1)).sum(dim=0)
         # V167 N002: fail closed on Warp sticky MAC event overflow during held-out evaluation.
         if hasattr(world, "network") and hasattr(world.network, "data") and "overflow" in world.network.data:
             ov = wp.to_torch(world.network.data["overflow"]).to(learner_device)
@@ -343,5 +351,12 @@ def evaluate_policy_heldout(
     out["eval_episodes_requested"] = int(episodes)
     out["deterministic"] = True
     out["world_params_zhang_force_action"] = bool(params.zhang_force_action)
+    out["world_params_zhang_reward_no_shield"]=bool(params.zhang_reward_no_shield)
+    if zhang_reward_no_shield:
+        entry,collision,outside=zhang_penalty_totals.cpu().tolist()
+        out["zhang_penalty_event_counts"]={
+            "building_entry":int(entry),"pair_agent_violations":int(collision),
+            "outside_AoI":int(outside),
+        }
     out["overflow_checked_steps"] = int(overflow_checked_steps)
     return out
