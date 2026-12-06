@@ -44,3 +44,11 @@ PYTHONPATH=research/zhang_xue/src:. python -m scripts.gpu.run_v286_zhang_eq26_ob
 ```
 
 Tests CPU/GPU: `PYTHONPATH=research/zhang_xue/src:. python -m pytest -q tests/test_v286_zhang_eq26_obstacles.py`.
+
+## Bằng chứng đã thực thi ngày 2026-12-06
+
+- Sandbox CPU: **30 passed, 4 skipped** khi chạy các test của V280/V284/V285/V286; 4 test CUDA bị skip vì Sandbox không có GPU.
+- Vast RTX 3060: **11 passed, 0 skipped**, bao gồm Warp kernel CPU và GPU, sentinel case, thử nghiệm giới hạn center-only, MATD3 train + held-out CPU.
+- Vast RTX 3060 end-to-end GPU: **8 env × 8 vector steps**, 7 learner updates, 3 held-out episodes; `actor_observation_dim=95`, `zhang_eq26_center_observation=true`, `shield_mode=DISABLED_ZHANG_REWARD_PENALTY`, `integration_pass=true`. Output gốc và thông số môi trường được lưu tại `v286_gpu_e8s8_smoke.json`.
+- Self-review: `100x-solo-audit --profile train` **PASS 3 gates** (`git_diff_check`, unit, smoke). Đây là cùng một AI tự kiểm tra, **không phải kiểm toán độc lập**.
+- Chưa chạy 20.000 episodes, chưa chứng minh MATD3 hội tụ, giảm tanh saturation hoặc giảm collision. Rủi ro center-only đối với building lớn vẫn tồn tại.
