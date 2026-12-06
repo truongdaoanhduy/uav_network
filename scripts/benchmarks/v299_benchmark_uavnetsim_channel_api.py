@@ -31,7 +31,7 @@ def main() -> None:
     sys.path.insert(0,str(upstream))
     from scene.models import SceneModel
     from scene.airspace import Airspace
-    from phy.sionna_rt import OnlineSionnaRtChannelModel, A2AChannelModel
+    from phy.sionna_rt import OnlineSionnaRtChannelModel, A2AChannelModel, HybridSionnaRtChannelModel
     from utils import config
 
     base = args.data_dir.resolve()
@@ -53,13 +53,16 @@ def main() -> None:
     rt=OnlineSionnaRtChannelModel(Bus())
     rt_setup_ms=(time.perf_counter()-start)*1e3
     a2a=A2AChannelModel(Bus(),airspace,'free_space','urban')
+    hybrid=HybridSionnaRtChannelModel(Bus(),airspace,'free_space')
     ids=list(range(7))
     data={'rt_worker_init_ms':rt_setup_ms,'samples_per_source':args.samples,
           'repetitions':args.repetitions,'data':{}}
     try:
         for name,poses in layout.items():
             nodes=[Drone(i,v) for i,v in enumerate(poses)]
-            a_times=[];r_times=[]
+            a_times=[];r_times=[];h_times=[]
+            los_links = sum(airspace.has_line_of_sight(poses[i],poses[j])
+                            for i in ids for j in ids if i != j)
             for i in range(args.repetitions):
                 # Directly invokes UavNetSim channel models, including cache expiry.
                 t_us=100001*(i+1)+2000000*(name=='spread')
@@ -69,24 +72,37 @@ def main() -> None:
                 t=time.perf_counter()
                 rg=rt.gains(t_us,nodes,ids,ids)
                 r_times.append((time.perf_counter()-t)*1e3)
-                assert len(ag)==42==len(rg)
+                t=time.perf_counter()
+                hg=hybrid.gains(t_us,nodes,ids,ids)
+                h_times.append((time.perf_counter()-t)*1e3)
+                assert len(ag)==42==len(rg)==len(hg)
             t=time.perf_counter()
             _ = a2a.gains(t_us,nodes,ids,ids)
             a_cache_ms=(time.perf_counter()-t)*1e3
             t=time.perf_counter()
             _ = rt.gains(t_us,nodes,ids,ids)
             r_cache_ms=(time.perf_counter()-t)*1e3
+            t=time.perf_counter()
+            _ = hybrid.gains(t_us,nodes,ids,ids)
+            h_cache_ms=(time.perf_counter()-t)*1e3
             data['data'][name]={
-                'a2a_ms':a_times,'rt_worker_ms':r_times,
+                'los_links':los_links,'nlos_links':42-los_links,
+                'a2a_ms':a_times,'rt_worker_ms':r_times,'hybrid_ms':h_times,
                 'a2a_median_ms':statistics.median(a_times[1:]),
                 'rt_worker_median_ms':statistics.median(r_times[1:]),
+                'hybrid_median_ms':statistics.median(h_times[1:]),
+                'hybrid_over_a2a_ratio':statistics.median(h_times[1:])/statistics.median(a_times[1:]),
                 'rt_over_a2a_ratio':statistics.median(r_times[1:])/statistics.median(a_times[1:]),
                 'cache_hit_a2a_ms':a_cache_ms,'cache_hit_rt_ms':r_cache_ms,
+                'cache_hit_hybrid_ms':h_cache_ms,
+                'hybrid_worker_created':hybrid._client is not None,
             }
             print('ORIGINAL_CHANNEL_API',name,'A2A',round(data['data'][name]['a2a_median_ms'],3),
                   'RT+IPC',round(data['data'][name]['rt_worker_median_ms'],3),
+                  'Hybrid',round(data['data'][name]['hybrid_median_ms'],3),
                   'ratio',round(data['data'][name]['rt_over_a2a_ratio'],2),flush=True)
     finally:
+        hybrid.close()
         rt.close()
     output=args.output or base/'benchmark_original_channel_api.json'
     output.parent.mkdir(parents=True,exist_ok=True)
