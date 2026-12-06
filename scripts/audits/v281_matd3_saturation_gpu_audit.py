@@ -69,6 +69,9 @@ def actor_logits_diagnostics(actors, observations) -> dict[str, object]:
             "tanh_derivative_mean": float(der.mean().item()),
             "per_agent_action_saturation": [float(v) for v in fractions.mean(dim=(0,2)).cpu().tolist()],
             "per_axis_action_saturation_xy": [float(v) for v in fractions.mean(dim=(0,1)).cpu().tolist()],
+            "per_agent_tanh_action_mean_xy": [[float(v) for v in row] for row in action.mean(dim=0).cpu().tolist()],
+            "per_agent_tanh_action_std_xy": [[float(v) for v in row] for row in action.std(dim=0,unbiased=False).cpu().tolist()],
+            "per_agent_pretanh_mean_xy": [[float(v) for v in row] for row in z.mean(dim=0).cpu().tolist()],
             "alive_fraction": float((observations[...,9]>0.5).float().mean().item()),
         }
 

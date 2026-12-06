@@ -32,3 +32,17 @@ def test_gpu_audit_runner_fixed_modes_and_fp32():
     assert command[command.index('--baseline-mode')+1]=='canonical_continuous'
     assert command[command.index('--replay-action-mode')+1]=='raw'
     assert '--allow-experimental-physics' not in command
+
+
+def test_diagnostic_detects_directional_constant_action_not_just_abs_saturation():
+    actors = nn.ModuleList(nn.Sequential(nn.Linear(55,2)) for _ in range(6))
+    x=torch.randn((64,6,55),dtype=torch.float32)
+    with torch.no_grad():
+        for a in actors:
+            a[0].weight.zero_()
+            a[0].bias.copy_(torch.tensor([10.,-10.]))
+    r=actor_logits_diagnostics(actors,x)
+    assert r['fraction_action_abs_gt_099']==1.0
+    assert len(r['per_agent_tanh_action_mean_xy'])==6
+    assert r['per_agent_tanh_action_mean_xy'][0]==[1.,-1.]
+    assert max(max(v) for v in r['per_agent_tanh_action_std_xy'])<1e-6
