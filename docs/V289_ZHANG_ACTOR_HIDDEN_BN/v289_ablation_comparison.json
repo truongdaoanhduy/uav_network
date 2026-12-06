@@ -1,0 +1,86 @@
+{
+  "date": "2026-12-06",
+  "branch": "experiment/v289-zhang-actor-hidden-bn-20261206",
+  "source_sha": "bcb1fdff3b8838346569b1ce126b47f8453dc9c9",
+  "claim_scope": "V288 no BN vs V289 hidden BN: matching 1024 env, seed44, 2048 batch, 4096 warmup, 500000 FP32 replay, U4, horizon1000, 32 eval episode seed55; ONE seed ONLY",
+  "V288_without_BN_100steps": {
+    "world_steps": 100,
+    "updates": 388,
+    "motion_saturation_fraction": 0.9999186396598816,
+    "motion_pre_tanh_abs_mean": 6.088081359863281,
+    "outside_AoI_uav_ticks": 360039,
+    "building_entry_uav_ticks": 29903,
+    "pair_violations": 104836,
+    "comm_silent_share": 0.8938118489583333,
+    "heldout_gcs_delivery_pct": null,
+    "heldout_full40_success_fraction": null,
+    "heldout_return_mean": null,
+    "elapsed_seconds": 30.977,
+    "safety_gate_pass": true
+  },
+  "V289_hidden_BN_100steps": {
+    "world_steps": 100,
+    "updates": 388,
+    "motion_saturation_fraction": 0.5179443359375,
+    "motion_pre_tanh_abs_mean": 3.5476016998291016,
+    "outside_AoI_uav_ticks": 422595,
+    "building_entry_uav_ticks": 12976,
+    "pair_violations": 83004,
+    "comm_silent_share": 0.8762744140625,
+    "heldout_gcs_delivery_pct": null,
+    "heldout_full40_success_fraction": null,
+    "heldout_return_mean": null,
+    "elapsed_seconds": 32.816,
+    "safety_gate_pass": false
+  },
+  "V288_without_BN_1000steps": {
+    "world_steps": 1000,
+    "updates": 3988,
+    "motion_saturation_fraction": 0.9914144277572632,
+    "motion_pre_tanh_abs_mean": 13.376123428344727,
+    "outside_AoI_uav_ticks": 5792152,
+    "building_entry_uav_ticks": 50088,
+    "pair_violations": 112862,
+    "comm_silent_share": 0.9892106119791667,
+    "heldout_gcs_delivery_pct": 0.0,
+    "heldout_full40_success_fraction": 0.0,
+    "heldout_return_mean": -113950.87568837404,
+    "elapsed_seconds": 277.868,
+    "safety_gate_pass": true
+  },
+  "V289_hidden_BN_1000steps": {
+    "world_steps": 1000,
+    "updates": 3988,
+    "motion_saturation_fraction": 0.98291015625,
+    "motion_pre_tanh_abs_mean": 5.314672470092773,
+    "outside_AoI_uav_ticks": 5811315,
+    "building_entry_uav_ticks": 41370,
+    "pair_violations": 85212,
+    "comm_silent_share": 0.9804480794270833,
+    "heldout_gcs_delivery_pct": 20.078125,
+    "heldout_full40_success_fraction": 0.0,
+    "heldout_return_mean": -115887.61883820593,
+    "elapsed_seconds": 299.737,
+    "safety_gate_pass": false
+  },
+  "test_status": {
+    "sandbox_regression": "53 passed,16 skipped CUDA",
+    "vast_targeted": "35 passed",
+    "solo_self_review": "PASS 3 gates"
+  },
+  "known_limitations": [
+    "No 20000-episode run",
+    "High tanh saturation persists at 1000 steps",
+    "No success in heldout full40 target",
+    "94.6% of UAV-ticks outside AoI",
+    "V288 historical safety_gate_pass was misreported; do not interpret old true as safe",
+    "Communication head still mostly SILENT; no convergence proof"
+  ],
+  "evidence_sha256": {
+    "v289_bn_e1024_s100_fp32_u4.progress.jsonl": "c552553c1fb71f056fd495962f4444b0fe9a71ebb96fc920dd431082a28d90fd",
+    "v289_bn_e1024_s1000_fp32_u4.progress.jsonl": "0c57b95af72412d4a9366780a92f3ce47926c889a8874b52c481642191d2aaf5",
+    "v289_bn_e1024_s1000_fp32_u4.json": "b90fff4d4fe3beedefdded0615aa3e60eaef9efdeb5520c26e50c1dbfa8f9478",
+    "v289_bn_e1024_s100_fp32_u4.json": "bcef51b062860ec4c664104c5b014caa72aa5e60e7e598ac210f4382e3856f3a",
+    "v289_bn_gpu_e8s8.json": "33f4d0145f6bd76b1ce0356c8328174e2c7840baa35f79ad2c78217f384008f2"
+  }
+}

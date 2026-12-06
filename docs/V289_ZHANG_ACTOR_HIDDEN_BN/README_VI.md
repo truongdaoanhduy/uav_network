@@ -36,3 +36,14 @@ PYTHONPATH=research/zhang_xue/src:. python -m scripts.gpu.run_v289_zhang_actor_h
 - BN có thể giảm bão hòa activation ở hidden nhưng không trực tiếp ràng buộc logit đầu ra XY. Chưa có đảm bảo saturation=0, an toàn hoặc policy thành công.
 - Reward Zhang-inspired chưa phải Zhang DCDDPG exact; `first_visit` đã thay bằng delta-U ở V288 nhưng mạng GCS, DS fusion `sum`, và building shape khác Zhang. Giữ riêng source V288 để không gộp thay đổi MDP vào thí nghiệm BN.
 - Để so sánh khoa học nên sử dụng cùng envs/steps/batch/seed/heldout và quan sát learning curves. Một seed không cung cấp độ tin cậy thống kê.
+
+## GPU đã chạy thật (Vast RTX 3060, 2026-12-06)
+
+- `v289_bn_gpu_e8s8.json`: 8 env × 8 steps, 7 learner updates, held-out 3 episodes, BatchNorm, FP32, integration PASS. Safety gate FAIL đúng do reward-only vi phạm khoảng cách.
+- `v289_bn_e1024_s100_fp32_u4.json`: 1.024 env × 100 steps, batch2048, replay500k FP32, 388 updates. Saturation **51,79%**, so V288 no-BN ở 100 steps **99,99%**; out-of-AoI **422.595** so V288 **360.039**, không phải thành công về an toàn.
+- `v289_bn_e1024_s1000_fp32_u4.json`: 1.024 env × horizon 1.000, 3.988 updates, held-out 32 episodes, **1.024 episode hoàn tất**, time ~299,7s, CUDA allocated peak ~4,75GB. Saturation cuối **98,29%**, V288 no-BN **99,14%**; pre-tanh abs 5,31 so 13,38. Điều này xác nhận **BN giảm mức logit, KHÔNG khắc phục saturation về cuối horizon**.
+- Held-out GCS delivery trung bình V289 **20,078%**, V288 **0,0%**; **full40 success cả hai 0%**. Held-out return V289 **−115.887,62**, V288 **−113.950,88**. Out-of-AoI V289 **5.811.315 UAV-ticks**, V288 **5.792.152 UAV-ticks**. V289 vẫn fail safety gate.
+- CUDA `pytest`: **35 passed** cho V289/V288/V287 (bao gồm kiến trúc, BN `train/eval`, target stats sync, save/load checkpoint, test end-to-end CPU, FOV và reward GPU), Sandbox hồi quy **53 passed / 16 skipped CUDA**.
+- `v289_ablation_comparison.json`: bảng tổng hợp có số liệu, SHA-256 của JSON gốc và điều kiện thí nghiệm. Log tiến trình của run 100 và 1.000 steps ở `.progress.jsonl`; 100x risk-based self-review ở `v289_100x_self_review.json` (cùng AI self-review, không phải independent audit).
+
+**Kết luận:** Thực hiện kiến trúc theo đúng yêu cầu; train 1.024 episode hoàn tất. **Không phải full 20.000 episodes**. Chỉ một seed; không chứng minh BatchNorm tốt hơn về mission success hay an toàn. Không thay reward/kinematics hoặc bật Safety Shield chỉ để làm kết quả đẹp hơn.
