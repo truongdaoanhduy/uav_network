@@ -55,6 +55,9 @@ def test_learning_updates_comm_head_with_replay_destination_and_checkpoint(tmp_p
     metrics=model.update(batch)
     assert np.isfinite(metrics['actor_loss'])
     assert metrics['comm_head_gradient_norm']>0
+    assert 0 <= metrics['motion_saturation_fraction'] <= 1
+    assert 0 <= metrics['legal_comm_fraction_GCS'] <= 1
+    assert 0 <= metrics['legal_comm_fraction_PEER'] <= 1
     assert not torch.equal(model.actors[0][-1].weight[2:].detach(),head_before[2:])
     p=tmp_path/'hybrid.pt';model.save(p)
     loaded=Zhang55LearnedCommMATD3.load(p,device='cpu')

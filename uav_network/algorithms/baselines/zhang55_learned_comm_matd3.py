@@ -187,6 +187,12 @@ class Zhang55LearnedCommMATD3(CanonicalContinuousMATD3):
             metrics["actor_loss"] = sum(losses)/6
             metrics["comm_head_gradient_norm"]=sum(discrete_grad_norms)/6
             with torch.no_grad():
+                z=torch.stack([self.actors[i](obs[:,i])[:,:2] for i in range(6)],dim=1)
+                metrics["motion_saturation_fraction"]=float((torch.tanh(z).abs()>0.99).float().mean().item())
+                metrics["motion_pre_tanh_abs_mean"]=float(z.abs().mean().item())
+                metrics["legal_comm_fraction_GCS"]=float(mask[...,1].float().mean().item())
+                metrics["legal_comm_fraction_PEER"]=float(mask[...,2].float().mean().item())
+            with torch.no_grad():
                 for source,target in ((self.actors,self.target_actors),
                                       (self.critics_q1,self.target_q1),
                                       (self.critics_q2,self.target_q2)):
