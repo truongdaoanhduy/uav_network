@@ -1,0 +1,30 @@
+{
+  "gpu": "NVIDIA GeForce RTX 3060 12GB",
+  "source_commit": "6dbc79081c62d95d44a0b9285d54a6348a7c7348",
+  "files": {
+    "v295_gpu_e1024s100.json": {
+      "sha256": "50d659994d5b58e253d632d5136b69c66e5f8415db48acd6eb0b119f84dcf067",
+      "bytes": 19818
+    },
+    "v295_gpu_e1024s100.log": {
+      "sha256": "cb7cb64b166789c1259faf126124b41d13bf4c202f2370f319bb8f9c79602260",
+      "bytes": 21533
+    },
+    "v295_gpu_e1024s1000.json": {
+      "sha256": "8cd99a63ca2fcdfa3674f664dea502703cef410c13e63850292ce54c07a5958c",
+      "bytes": 25340
+    },
+    "v295_gpu_e1024s1000.log": {
+      "sha256": "3d160736d781dd88bddce54e602d2f2e589c473165642cbc6071a23087291a42",
+      "bytes": 27055
+    },
+    "v295_gpu_e1024s1000.progress.jsonl": {
+      "sha256": "e8f049c0e4ccecc843b867d7a2fc68b630902a8c943904e947c18b07b6bf7b9b",
+      "bytes": 10436
+    },
+    "v295_gpu_targeted_regression.log": {
+      "sha256": "a8c31e14c6cb6dbe803700a95fc2fec4435f2f329a489685b51fa5d922cb8f26",
+      "bytes": 100
+    }
+  }
+}

@@ -49,3 +49,10 @@ A TD3-style random warmup of **4,096 real transitions** is enabled by launcher d
 Tests `tests/test_v295_benchmarl_matd3_reference.py` use independent fixed Q-output algebra (clipped double Q / terminal), actor delays and Polyak, reward per agent vs shared team, target-action validity, other-agent replay-action fixed, architecture/params, zero-oracle legal MAC, checkpoint roundtrip, and CPU end-to-end rollout+heldout, plus V287–V294 regression.
 
 **Do not infer that success of unit tests proves optimization convergence or no UAV collision.** Geometry still allows unshielded motion out of AoI, and team reward may remain highly negative. A true proof of baseline quality also requires multiple seeds, matched environment/episode budgets, independent training, Q-diagnostics and heldout outcomes. MATLAB/TF1/PyTorch/CUDA exact numeric parity with author's MATD3 is **not** claimed; author repo is TF1-era, different environment and policy distribution.
+
+
+## 7. Cảnh báo về đối chiếu kiến trúc paper
+
+V295 dùng MLP ReLU 256×256 theo cấu hình TD3 phổ biến trong code hiện tại, **không** tự nhận sao chép nguyên hyperparameters của môi trường MPE trong paper Ackermann. Section 5 paper MATD3 dùng **64×64 ReLU + Gumbel-Softmax** và grid-search lr/batch/delay; Section 6 Ant-v2 dùng **400×300, sigmoid output** với action scale. Hyperparameters v295 `.99/.005/.2/.5/d=2`, `Adam 3e-4`, batch 2048 và replay 500k được giữ cố định theo baseline UAV của bạn để không thay cả training setup. Hợp lệ theo MATD3 Algorithm 1, nhưng không phải replication số liệu MPE/Ant.
+
+V295 không bảo đảm giảm AoI overflow: reward và vật lý vẫn cho phép UAV ra ngoài; train phải đánh giá trường hợp tanh saturation cao **ngay cả khi toán học algorithm pass**. Khả năng học hành vi nhiệm vụ và tính chính xác của kernel là hai câu hỏi tách biệt.

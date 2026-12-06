@@ -1,0 +1,14 @@
+{
+  "world": "V293 reset",
+  "envs": 128,
+  "device": "cpu",
+  "seed": 44,
+  "training_updates": 0,
+  "actor_obs_dim": 95,
+  "actor_output_dim": 2,
+  "pre_tanh_abs_mean": 0.05177144706249237,
+  "pre_tanh_abs_max": 0.13421696424484253,
+  "pre_tanh_abs_p95": 0.1255158632993698,
+  "fraction_tanh_abs_gt_099": 0.0,
+  "action_abs_mean": 0.05160772427916527
+}

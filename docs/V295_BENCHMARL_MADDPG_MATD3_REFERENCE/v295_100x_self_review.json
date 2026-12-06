@@ -2,7 +2,7 @@
   "schema": 2,
   "mode": "single-agent-risk-based-verification",
   "project": "/home/aduy/Documents/NCKH/UAV_V278_OBS_ABLATION_20261206",
-  "created_utc": "2026-12-06T14:56:38.978419+00:00",
+  "created_utc": "2026-12-06T15:06:09.205320+00:00",
   "python": "/home/aduy/miniconda3/bin/python3.13",
   "reviewer_called": false,
   "risk_policy": {
@@ -54,7 +54,7 @@
     "self_review": "Must be done by the same AI in the chat, over the actual diff; this deterministic tool cannot assess design correctness.",
     "gpu_parity_claimed": false
   },
-  "risk_rationale": "New independent per-agent twin Q MATD3 derived from BenchMARL MADDPG and Ackermann paper/source; reward [B,6] vs cooperative team [B], actor gradient other agents held replay, smooth all actions, delayed target update, 95D local obs 582 Q, static comm rule versus V293 learned discrete. Numerical test and real CPU env rollout; historical frozen V293/V294 untouched. Self-review includes mismatch because no TorchRL runtime, not author TF1 parity.",
+  "risk_rationale": "Final V295 skepticism: BenchMARL MADDPG source has one DDPG critic and no MATD3, Ackermann Alg1 needs twin per agent, clipped minQ, target Gaussian on all XY, delayed actor/target; V295 uses per-agent tests but team scalar GPU reward, fixed MAC rather than learned; one-seed 1024x1000 GPU demonstrates remaining high OOB and tanh saturation; compare script rejects mismatched world/seed/hp. Historical V293/V294 untouched and evidence SHA verified.",
   "self_review_status": "PENDING_IN_CHAT_NOT_AN_AUTOMATED_GATE",
   "formal_scope": "Only the properties explicitly recorded in the project ledger",
   "gpu_parity": "Only validated when explicitly named differential tests actually test CPU-GPU",
@@ -77,7 +77,7 @@
       "stage": "unit_tests:tests/test_v295_benchmarl_matd3_reference.py",
       "status": "PASS",
       "exit_code": 0,
-      "seconds": 9.956,
+      "seconds": 10.056,
       "command": [
         "/home/aduy/miniconda3/bin/python3.13",
         "-m",
@@ -85,14 +85,14 @@
         "-q",
         "tests/test_v295_benchmarl_matd3_reference.py"
       ],
-      "stdout": ".........                                                                [100%]\n9 passed in 7.94s\n",
+      "stdout": "............                                                             [100%]\n12 passed in 8.02s\n",
       "stderr": ""
     },
     {
       "stage": "smoke_tests:tests/test_v293_smaller_scenario.py",
       "status": "PASS",
       "exit_code": 0,
-      "seconds": 8.573,
+      "seconds": 8.445,
       "command": [
         "/home/aduy/miniconda3/bin/python3.13",
         "-m",
@@ -100,11 +100,11 @@
         "-q",
         "tests/test_v293_smaller_scenario.py"
       ],
-      "stdout": "....s.s.                                                                 [100%]\n6 passed, 2 skipped in 6.65s\n",
+      "stdout": "....s.s.                                                                 [100%]\n6 passed, 2 skipped in 6.55s\n",
       "stderr": ""
     }
   ],
-  "git_status_snapshot": " M scripts/gpu/run_v81_real_rollout.py\n?? docs/V283_FULLFLOW_MATD3_EVIDENCE/\n?? docs/V295_BENCHMARL_MADDPG_MATD3_REFERENCE/\n?? scripts/gpu/run_v295_matd3_reference.py\n?? tests/test_v295_benchmarl_matd3_reference.py\n?? uav_network/algorithms/baselines/benchmarl_matd3_reference.py\n",
+  "git_status_snapshot": " M docs/V295_BENCHMARL_MADDPG_MATD3_REFERENCE/README_VI.md\n M docs/V295_BENCHMARL_MADDPG_MATD3_REFERENCE/v295_100x_self_review.json\n M tests/test_v295_benchmarl_matd3_reference.py\n?? docs/V283_FULLFLOW_MATD3_EVIDENCE/\n?? docs/V295_BENCHMARL_MADDPG_MATD3_REFERENCE/V295_BENCHMARL_MATD3_GPU_AUDIT_VI.md\n?? docs/V295_BENCHMARL_MADDPG_MATD3_REFERENCE/v295_gpu_e1024s100.json\n?? docs/V295_BENCHMARL_MADDPG_MATD3_REFERENCE/v295_gpu_e1024s100.log\n?? docs/V295_BENCHMARL_MADDPG_MATD3_REFERENCE/v295_gpu_e1024s1000.json\n?? docs/V295_BENCHMARL_MADDPG_MATD3_REFERENCE/v295_gpu_e1024s1000.log\n?? docs/V295_BENCHMARL_MADDPG_MATD3_REFERENCE/v295_gpu_e1024s1000.progress.jsonl\n?? docs/V295_BENCHMARL_MADDPG_MATD3_REFERENCE/v295_gpu_sha_manifest.json\n?? docs/V295_BENCHMARL_MADDPG_MATD3_REFERENCE/v295_gpu_targeted_regression.log\n?? docs/V295_BENCHMARL_MADDPG_MATD3_REFERENCE/v295_pretraining_cpu128_initial_logits.json\n?? docs/V295_BENCHMARL_MADDPG_MATD3_REFERENCE/v295_proof_gpu_1000_steps.tar.gz\n?? docs/V295_BENCHMARL_MADDPG_MATD3_REFERENCE/v295_vs_v293_e1024s1000_verified.json\n?? docs/V295_BENCHMARL_MADDPG_MATD3_REFERENCE/v295_vs_v293_e1024s100_verified.json\n?? scripts/gpu/compare_v295_reference_to_v293.py\n?? scripts/gpu/probe_v295_matd3_initial_logits.py\n",
   "git_diff_scope": "Tracked changes only; untracked paths listed but not diff-checked",
   "summary": {
     "pass": 3,

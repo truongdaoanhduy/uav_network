@@ -186,3 +186,52 @@ def test_launcher_fixed_mac_and_matd3_full_pipeline(tmp_path):
     assert not j['learned_communication'] and j['matd3_reference_v295']
     assert j['shield_mode']=='DISABLED_ZHANG_REWARD_PENALTY'
     assert j['updates']>0 and j['heldout_evaluation']['completed_episodes']==2
+
+
+def test_actor_uses_q1_not_q2_after_equal_q1_critic_updates():
+    # Both models have identical Actors and Q1 and target Q1/Q2.
+    # Mutate only ONLINE Q2 of test model: TD3 actor must still produce
+    # identical Actor parameters after controlled random draws.
+    baseline=make(actor_pre_tanh_regularization=0.)
+    alternative=make(actor_pre_tanh_regularization=0.)
+    with torch.no_grad():
+        for p in alternative.critics_q2[0].parameters():
+            p.add_(2.)
+    x=batch(16)
+    for step in (1,2):
+        torch.manual_seed(8123+step)
+        baseline.update(x)
+        torch.manual_seed(8123+step)
+        alternative.update(x)
+    for a,b in zip(baseline.actors.parameters(),alternative.actors.parameters()):
+        torch.testing.assert_close(a,b,rtol=0.,atol=0.)
+
+
+def test_paper_per_agent_rewards_yield_agent_specific_targets():
+    v=make(reward_mode='per_agent')
+    x=batch(5,rewards='per_agent')
+    x['reward']=torch.arange(6,dtype=torch.float32).expand(5,6)
+    x['terminated']=torch.ones(5)
+    ys=v._targets(v._validated(x))
+    assert len(ys)==6
+    for i in range(6):
+        torch.testing.assert_close(ys[i],torch.full((5,),float(i)))
+
+
+def test_archived_gpu_comparator_rejects_mismatched_seeds_or_world():
+    from scripts.gpu.compare_v295_reference_to_v293 import compare
+    base=json.loads((ROOT/'docs/V293_SMALLER_SCENARIO/v293_gpu_e1024s1000.json').read_text())
+    trial=json.loads((ROOT/'docs/V295_BENCHMARL_MADDPG_MATD3_REFERENCE/v295_gpu_e1024s1000.json').read_text())
+    result=compare(base,trial)
+    assert result['training_seed']==44 and result['heldout_seed']==55
+    assert result['V295']['outside_AoI_count']==5_001_765
+    assert result['no_claim_of_convergence_or_causal_isolation']
+    tampered=dict(trial,seed=45)
+    with pytest.raises(ValueError,match='seed'):
+        compare(base,tampered)
+    tampered=dict(trial,world_params=dict(trial['world_params'],num_targets=30))
+    with pytest.raises(ValueError,match='world_params'):
+        compare(base,tampered)
+    tampered=dict(trial,learner_hyperparameters=dict(trial['learner_hyperparameters'],tau=.01))
+    with pytest.raises(ValueError,match='learner_hyperparameters'):
+        compare(base,tampered)
