@@ -174,8 +174,13 @@ if HAS_WARP:
         if has_work != 0 and _busy_v67(s, dims, e, r, tx_p, cca_th) == 0:
             s.state[e, r] = wp.int8(ST_DIFS)
             feed_delay = int(0)
-            if dims.route_mode == 2 and int(s.retries[e, r]) == 0:
-                # Pinned entities/drone.py: feed_packet() polls every 10us.
+            if (dims.route_mode == 2 and int(s.retries[e, r]) == 0
+                    and s.frozen[e,r] == wp.uint8(0)):
+                # UavNetSim mac/csma_ca.py: mac_send() survives a busy-channel
+                # interrupt. A *frozen backoff* must resume immediately after
+                # its next DIFS; it does NOT re-enter Drone.feed_packet() and
+                # cannot incur another 10us source queue polling delay.
+                # Feed-poll alignment applies to the initial MAC admission only.
                 # ACK-timeout retransmits call packet_coming() directly and
                 # must NOT pass this feed queue poll a second time.
                 phase = int(s.dsdv_feed_poll_phase[e,r])
@@ -349,6 +354,30 @@ if HAS_WARP:
         s.direct_ack_pid[e,ack_index] = -1
         if dims.overlap_weighted_sinr_optin != 0:
             _refresh_interf_v307(s,dims,e,s.tx_power_current[e])
+
+    @wp.func
+    def _v324_enqueue_source_phy_ack(
+        s: NetworkBuffersV67, dims: SimDimsV67,
+        e: int, receiver: int, transmitter: int, pid: int, channel_id: int,
+    ) -> int:
+        """Schedule original PHY-only network ACK without consuming its MAC resource.
+
+        Unlike UavNetSim's unbounded SimPy Channel, Warp has up to eight
+        independent in-flight ACK frames per radio. Fail CLOSED on overflow,
+        leaving every previously admitted frame unchanged.
+        """
+        maximum = SOURCE_PHY_ACK_CAP if dims.source_multichannel != 0 else 1
+        for slot in range(maximum):
+            i = receiver + slot*dims.n_radio
+            if s.direct_ack_due[e,i] == NEVER_US and s.direct_ack_end[e,i] == NEVER_US:
+                s.direct_ack_due[e,i] = s.now[e] + dims.sifs_us
+                s.direct_ack_dst[e,i] = wp.int8(transmitter)
+                s.direct_ack_pid[e,i] = pid
+                channel_index = receiver + (3 if slot == 0 else 4+slot)*dims.n_radio
+                s.dsdv_purge_due[e,channel_index] = channel_id
+                return slot
+        s.overflow[e] = wp.uint8(4)
+        return -1
 
     @wp.func
     def _finish_tx_v67(
@@ -525,24 +554,10 @@ if HAS_WARP:
                     # Network layer ACK is transmitted directly through PHY.
                     # A source-compatible ACK is independent of the DATA MAC
                     # channel resource, including when sender is already TX.
-                    max_slots=SOURCE_PHY_ACK_CAP if dims.source_multichannel != 0 else 1
-                    free_slot = int(-1)
-                    for j in range(max_slots):
-                        ack_index=rx+j*dims.n_radio
-                        if s.direct_ack_due[e,ack_index] == NEVER_US and s.direct_ack_end[e,ack_index] == NEVER_US:
-                            free_slot=j
-                            break
-                    if free_slot < 0:
-                        # Pinned original Channel can schedule unlimited direct
-                        # ACKs; this GPU bound is explicit and always fail-closed.
-                        s.overflow[e] = wp.uint8(4)
-                    else:
-                        ack_index=rx+free_slot*dims.n_radio
-                        s.direct_ack_due[e,ack_index]=s.now[e]+dims.sifs_us
-                        s.direct_ack_dst[e,ack_index]=wp.int8(tx)
-                        s.direct_ack_pid[e,ack_index]=s.q_pid[e,tx,slot]
-                        ch_idx=rx+(3 if free_slot==0 else 4+free_slot)*dims.n_radio
-                        s.dsdv_purge_due[e,ch_idx]=s.dsdv_purge_due[e,tx+2*dims.n_radio]
+                    _v324_enqueue_source_phy_ack(
+                        s, dims, e, rx, tx, int(s.q_pid[e,tx,slot]),
+                        int(s.dsdv_purge_due[e,tx+2*dims.n_radio]),
+                    )
                 elif rst == ST_IDLE or rst == ST_DIFS or rst == ST_BACKOFF:
                     if rst == ST_BACKOFF:
                         rem = s.deadline[e, rx] - s.now[e]
