@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import os
 import subprocess
 import sys
@@ -39,6 +40,34 @@ def _run(command: list[str], outfile: Path) -> None:
     if proc.returncode:
         last=outfile.read_text(errors="replace").splitlines()[-45:]
         raise RuntimeError(f"Command exit {proc.returncode}; log {outfile}\n"+("\n".join(last)))
+
+
+def assert_cuda_parity_executed(log: str, test_paths: tuple[str, ...]) -> dict:
+    """Require explicit CUDA PASS per parametrized test module, not CPU-only PASS.
+
+    Pytest ``-vv`` prints concrete test item ids, e.g.
+    tests/test_x.py::test_case[True-cuda:0] PASSED [ 50%].
+    A CPU-only run (which previously produced 'N passed, M skipped') MUST fail.
+    This is a guard against an accidental untested GPU release manifest.
+    """
+    observed = {}
+    for relpath in test_paths:
+        source = (ROOT / relpath).read_text(encoding="utf-8")
+        if "cuda:0" not in source:
+            continue  # source-contract-only CPU tests are still required by pytest
+        item_re = re.compile(r"^" + re.escape(relpath) +
+                             r"::[^\n]*\[[^]\n]*cuda:0[^]\n]*\]\s+(PASSED|SKIPPED|FAILED|ERROR)\b",
+                             re.MULTILINE)
+        states = item_re.findall(log)
+        if not states or "PASSED" not in states or any(s != "PASSED" for s in states):
+            raise RuntimeError(
+                f"CUDA_PARITY_NOT_PROVEN in {relpath}: cuda states={states!r}; "
+                "GPU test items must be executed and PASS, not skipped"
+            )
+        observed[relpath] = len(states)
+    if not observed:
+        raise RuntimeError("CUDA_PARITY_NOT_PROVEN: no concrete CUDA test item in source log")
+    return {"passed_cuda_module_count": len(observed), "cuda_items_per_module": observed}
 
 
 def preflight() -> dict:
@@ -91,12 +120,15 @@ def main() -> int:
         _run([sys.executable,str(ROOT/"scripts/gpu/audit_v314_uavnetsim_conformance.py"),
               "--output",str(a.output_dir/"original_uavnetsim_numeric30.json")],
              a.output_dir/"source_numeric.log")
-        _run([sys.executable,"-m","pytest","-q",*PARITY,"--tb=short","--disable-warnings"],
+        _run([sys.executable,"-m","pytest","-vv",*PARITY,"--tb=short","--disable-warnings"],
              a.output_dir/"source_warp_cpu_cuda_parity.log")
         source_log=(a.output_dir/"source_warp_cpu_cuda_parity.log").read_text()
-        # Ensure the CUDA-parametrized cases were executed, not merely skipped.
-        if "passed" not in source_log:
-            raise RuntimeError("No source parity tests passed")
+        # V326: A CPU-only pytest summary used to pass this check despite
+        # *every CUDA test being skipped*. A GPU handoff is never validated
+        # unless each selected CUDA-parametrized source module passes.
+        cuda_evidence=assert_cuda_parity_executed(source_log, PARITY)
+        manifest["cuda_parity_evidence"]=cuda_evidence
+        report.write_text(json.dumps(manifest,indent=2)+"\n")
         result=a.output_dir/"v324_gpu_fullflow.json"
         cmd=[sys.executable,str(ROOT/"scripts/gpu/train_fullflow_v323.py"),
              "--output",str(result),"--world-device",a.world_device,

@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "/tmp/V323_GITHUB_SYNC_REVIEW_20261208/scripts/gpu/audit_v326_gpu_final.py", line 85, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "/tmp/V323_GITHUB_SYNC_REVIEW_20261208/scripts/gpu/audit_v326_gpu_final.py", line 42, in main
+    hardware=previous.preflight()
+  File "/tmp/V323_GITHUB_SYNC_REVIEW_20261208/scripts/gpu/audit_v324_gpu_final.py", line 77, in preflight
+    raise RuntimeError("NO_GPU: PyTorch+Warp CUDA both required. Reconnect an existing GPU; do not rent automatically.")
+RuntimeError: NO_GPU: PyTorch+Warp CUDA both required. Reconnect an existing GPU; do not rent automatically.

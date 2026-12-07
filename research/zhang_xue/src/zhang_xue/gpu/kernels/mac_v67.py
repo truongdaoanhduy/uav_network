@@ -597,15 +597,20 @@ if HAS_WARP:
 
     @wp.func
     def _deliver_e2e_ack_v67(s: NetworkBuffersV67, dims: SimDimsV67, e: int, rx: int, src: int, seq: int):
-        if _dedup_seen_v67(s.delivered_ack_seq, s.delivered_ack_ptr, e, rx, src, seq) != 0:
-            return
-        wp.atomic_add(s.stats_e2e, e, 1)
-        if rx >= dims.n_uav:
+        # Project-only application ACK (not the source UavNetSim hop AckPacket).
+        # V326: Do not count or remember an unowned/wrong-destination/late ACK.
+        # Previously stats_e2e was incremented BEFORE checking pending, so a
+        # stray ACK could make delivery metrics claim success without a DATA
+        # snapshot. Source DSDV hop ACK does not authorize DS watermark updates.
+        if rx < 0 or rx >= dims.n_uav or src < 0 or src >= dims.n_radio:
             return
         for p in range(dims.p_cap):
             if (s.pending_valid[e, rx, p] != wp.uint8(0)
                     and s.pending_seq[e, rx, p] == seq
                     and int(s.pending_dst[e, rx, p]) == src):
+                if _dedup_seen_v67(s.delivered_ack_seq, s.delivered_ack_ptr, e, rx, src, seq) != 0:
+                    return
+                wp.atomic_add(s.stats_e2e, e, 1)
                 # The E2E ACK source must be the DATA's intended destination;
                 # sequence numbers alone are insufficient across destinations.
                 dst = int(s.pending_dst[e, rx, p])

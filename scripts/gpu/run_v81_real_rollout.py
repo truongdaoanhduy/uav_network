@@ -331,6 +331,11 @@ def main() -> int:
         "v311_uavnetsim_single_source": bool(args.v311_uavnetsim_single_source),
         "v312_upstream_routing": args.v312_upstream_routing,
         "network_backend_attribution": (
+            # V326: Source DSDV and channel 1/6/11 are no longer V298's
+            # historical custom HELLO-DV. This tag is reporting only; the
+            # source PHY/MAC/DSDV remains a Warp PORT, not original SimPy.
+            "Pinned_UavNetSim_A2A_DSDV_80211b_CSMA_CA_ported_to_Warp__project_GCS_DS_E2E_extensions"
+            if args.v323_network_candidate else
             "UavNetSim_A2A_phy_and_CW_capture_on_Warp__custom_HELLO_DV_DS_packet_E2E_ACK"
             if args.uavnetsim_warp_a2a_v298 else None
         ),

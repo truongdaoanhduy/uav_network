@@ -32,8 +32,10 @@ def resolved_cpu_command(output: Path, *, envs: int = 64, steps: int = 5,
                          antenna_height_m: float = 1.5) -> list[str]:
     if envs not in (2, 4, 8, 16, 32, 64, 128, 256, 512, 1024):
         raise ValueError("CPU audit envs must be a supported power-of-two between 2 and 1024")
-    if steps not in range(1, 21):
-        raise ValueError("CPU audit steps must be in [1,20]")
+    # Audit-only ceiling: exercise dozens of DSDV expiry/ACK windows on CPU
+    # without modifying the GPU production runner or its 20K training profile.
+    if not 1 <= steps <= 250:
+        raise ValueError("CPU audit steps must be in [1,250]")
     if not math.isfinite(antenna_height_m) or not 0.0 <= antenna_height_m <= 30.0:
         raise ValueError("Invalid GCS antenna height")
     # Resolve the trusted frozen training command with its CUDA-only guard.
