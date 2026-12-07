@@ -30,6 +30,13 @@ class GPUWorldV79Params:
     data_frame_profile: str = "v300_legacy"  # V302 opt-in UavNetSim-derived 232us base
     packet_entries_per_frame: int = 62  # V302 opt-in 1..62 bounded DS packet-size ablation
     e2e_window_per_destination: int = 1  # V305 opt-in W=1,2,4 per destination
+    overlap_weighted_sinr_optin: bool = False  # V307 validation only; baseline unchanged
+    decouple_wait_ack: bool = False  # V307 validation only; baseline unchanged
+    pdr_cohort_v308_optin: bool = False  # V308 dedicated GCS cohort ring, legacy stays unchanged
+    upstream_hello_jitter: bool = False  # V309 opt-in: upstream per-HELLO 1..2ms jitter
+    routing_profile: str = "legacy"  # V312 opt-in: legacy, greedy, dsdv
+    source_multichannel: bool = False  # V323 UavNetSim 1/6/11; off for old frozen V313
+    gcs_rf_antenna_height_m: float = 0.0  # height ABOVE logic GCS, baseline0; trial1.5m
     obstacle_model: str = "multi_obstacle"
     per_building_loss_db: float = 12.0
     noise_power_w: float = 4.38957709293155e-13
@@ -138,9 +145,18 @@ class WarpParallelMissionV79:
             data_frame_profile=params.data_frame_profile,
             k_entries=params.packet_entries_per_frame,
             window_per_destination=params.e2e_window_per_destination,
+            overlap_weighted_sinr_optin=params.overlap_weighted_sinr_optin,
+            decouple_wait_ack=params.decouple_wait_ack,
+            upstream_hello_jitter=params.upstream_hello_jitter,
+            routing_profile=params.routing_profile,
+            source_multichannel=params.source_multichannel,
+            pdr_cohort_v308_optin=(params.pdr_cohort_v308_optin or params.routing_profile != "legacy"),
         )
+        if params.routing_profile != "legacy":
+            self.network.dims.enable_pdr_audit = 1
         specs = {
             "positions": ((params.envs, 7, 3), wp.float32),
+            "rf_positions": ((params.envs, 7, 3), wp.float32),  # radio coordinates, GCS antenna separated
             "velocities": ((params.envs, 6, 2), wp.float32),
             "candidates": ((params.envs, 6, 2), wp.float32),
             "v_safe": ((params.envs, 6, 2), wp.float32),
@@ -306,8 +322,15 @@ class WarpParallelMissionV79:
     def _update_phy(self, failed=None):
         from zhang_xue.gpu.kernels.phy_v67 import compute_channel_gain_v67, compute_channel_gain_v67_unfailed
         n = self.network
+        from zhang_xue.gpu.kernels.gcs_rf_v323 import build_rf_positions_v323
+        # Ground-station logical/world coordinates remain (0,0,0).
+        # Only the radio antenna position changes; UavNetSim A2A still handles
+        # 3D distance+building LoS. GCS is not a flying drone.
+        self._launch(build_rf_positions_v323, (self.envs, 7), [
+            self.buffers["positions"],self.buffers["rf_positions"],float(self.params.gcs_rf_antenna_height_m),
+        ])
         args = [
-            self.buffers["positions"], n.data["radio_alive"], self.build_wp, self.blackout_wp,
+            self.buffers["rf_positions"], n.data["radio_alive"], self.build_wp, self.blackout_wp,
             n.data["gain"], 7, len(self.buildings), len(self.blackouts), self.blackout_r,
             20, 50.0, self.obstacle_model_id, float(self.params.per_building_loss_db), int(self.b_stride), int(self.bo_stride), int(self.params.blackout_shape_id),
         ]

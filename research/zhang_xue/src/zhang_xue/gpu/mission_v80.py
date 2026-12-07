@@ -20,6 +20,7 @@ class GPUWorldV80Params(GPUWorldV79Params):
     strict_braking_terminate: bool = False  # False = CPU trajectory_safety_violations parity
     zhang_force_action: bool = False  # V283 Eq.(1): two 2D force controls, m=1, Fmax=m*a_max
     zhang_reward_no_shield: bool = False  # V284 Zhang Eq29-32 soft penalties
+    swept_penalty_optin: bool = False  # V306: optional continuous swept-path diagnostic, not Zhang baseline
 
 
     def validate(self) -> None:
@@ -30,6 +31,10 @@ class GPUWorldV80Params(GPUWorldV79Params):
             raise ValueError("zhang_force_action must be bool")
         if type(self.zhang_reward_no_shield) is not bool:
             raise ValueError("zhang_reward_no_shield must be bool")
+        if type(self.swept_penalty_optin) is not bool:
+            raise ValueError("swept_penalty_optin must be bool")
+        if self.swept_penalty_optin and not self.zhang_reward_no_shield:
+            raise ValueError("swept_penalty_optin requires Zhang no-shield reward")
         if self.zhang_reward_no_shield and not self.zhang_force_action:
             raise ValueError("Zhang force action is required for V284 no shield")
         if self.zhang_reward_no_shield and self.strict_braking_terminate:
@@ -182,6 +187,15 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
                 float(p.uav_safe_distance_m),w["reward"],w["reward_components"],w["safety_reason"],
                 w["zhang_violations"],w["step_blocked"],30.0,20.0,
             ])
+            if p.swept_penalty_optin:
+                from zhang_xue.gpu.zhang_no_shield_v284 import _extra_swept_penalty_v306
+                self._launch(_extra_swept_penalty_v306, self.envs, [
+                    w["positions"],w["velocities"],w["battery"],
+                    self.build_wp,len(self.buildings),int(self.b_stride),
+                    float(p.uav_safe_distance_m),float(p.dt_s),
+                    w["reward"],w["reward_components"],w["safety_reason"],
+                    w["zhang_violations"],w["step_blocked"],30.0,
+                ])
         if disk_weight > 0:
             self._launch(_v215_post_reward_disk_excess_open,self.envs,[
                 continuous,w["reward"],w["reward_components"],w["v215_disk_penalty"],

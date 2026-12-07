@@ -6,7 +6,10 @@ import numpy as np
 from zhang_xue.gpu.state_v67 import (
     HAS_WARP,
     NEVER_US,
+    UAVNETSIM_TX_POWER_W,
+    DSDV_PURGE_US, DSDV_WAITING_POLL_US, DSDV_CTRL_CAP, DSDV_SEEN_CAP, SOURCE_ATTEMPT_CAP, SOURCE_PHY_ACK_CAP,
     PDR_RING_V67,
+    PDR_RING_V308,
     ST_IDLE,
     NetworkBuffersV67,
     SimDimsV67,
@@ -26,6 +29,29 @@ if HAS_WARP:
         e = wp.tid()
         if done[e] == wp.uint8(0):
             return
+        # V313: fold the completed episode's network metrics BEFORE counters
+        # are wiped. Initial world reset has now==0 and must NOT count.
+        # Only source-derived DSDV canonical routing is aggregated.
+        if dims.route_mode == 2 and s.now[e] > 0:
+            s.v313_completed_episodes[e] = s.v313_completed_episodes[e] + 1
+            s.v313_gcs_offered_total[e] += wp.int64(s.pdr_gcs_offered[e])
+            s.v313_gcs_received_total[e] += wp.int64(s.pdr_gcs_received[e])
+            s.v313_gcs_delays_total_us[e] += s.stats_gcs_delivery_delay_us_v312[e]
+            s.v313_gcs_bits_total[e] += s.stats_gcs_delivery_bits_v312[e]
+            s.v313_gcs_hops_total[e] += s.stats_gcs_hops_v312[e]
+            s.v313_hello_generated_total[e] += wp.int64(s.stats_control_generated_v312[e])
+            invalid = int(0)
+            for u in range(dims.n_uav):
+                if s.pdr_invalid[e, u] != wp.uint8(0):
+                    invalid = 1
+                for k in range(PDR_RING_V308):
+                    # Positive seq means unique offered DATA not yet received.
+                    # A reset censors unreceived in-flight packets permanently.
+                    seq = s.pdr_seq_v308[e, u, k]
+                    if seq > 0 and s.pdr_expiry_v308[e, u, k] > s.now[e]:
+                        s.v313_censored_unreceived_at_reset[e] += wp.int64(1)
+            if invalid != 0:
+                s.v313_invalid_episodes[e] += 1
         s.now[e] = 0
         s.mission_epoch_us[e] = 0
         s.episode[e] = s.episode[e] + 1
@@ -33,11 +59,25 @@ if HAS_WARP:
         s.event_count[e] = 0
         s.next_pid[e] = 1
         s.next_seq[e] = 1
+        s.tx_power_current[e] = UAVNETSIM_TX_POWER_W
         s.stats_gcs[e] = 0
+        s.stats_gcs_delivery_delay_us_v312[e] = wp.int64(0)
+        s.stats_gcs_delivery_bits_v312[e] = wp.int64(0)
+        s.stats_gcs_hops_v312[e] = wp.int64(0)
+        s.stats_control_generated_v312[e] = 0
+        s.dsdv_trigger_generated[e] = 0
+        s.dsdv_trigger_rx[e] = 0
+        s.dsdv_trigger_rebroadcast[e] = 0
+        s.dsdv_control_enqueued[e] = 0
+        s.dsdv_control_lost[e] = 0
         s.pdr_gcs_offered[e] = 0
         s.pdr_gcs_received[e] = 0
         for u in range(dims.n_uav):
             s.pdr_invalid[e, u] = wp.uint8(0)
+            s.pdr_offer_idx[e, u] = 0
+            for slot in range(PDR_RING_V308):
+                s.pdr_seq_v308[e, u, slot] = 0
+                s.pdr_expiry_v308[e, u, slot] = 0
             for bucket in range(PDR_RING_V67):
                 s.pdr_seq[e, u, bucket] = 0
                 s.pdr_expiry[e, u, bucket] = 0
@@ -51,26 +91,78 @@ if HAS_WARP:
         for r in range(dims.n_radio):
             rng = mac_reset_key_v251(seed, e, r, s.episode[e])
             s.rng[e, r] = rng
+            s.hello_rng[e, r] = mac_reset_key_v251(seed ^ 0x48334C4F, e, r, s.episode[e])
+            # Independent channel stream. Distribution matches source choice(1,6,11);
+            # Python MT19937 bit-for-bit equivalence is NOT claimed.
+            s.hello_rng[e, r+dims.n_radio] = mac_reset_key_v251(seed ^ 0x4348414E, e, r, s.episode[e])
+            s.dsdv_purge_due[e,r + 2*dims.n_radio] = wp.int32(1)
+            s.dsdv_purge_due[e,r + 3*dims.n_radio] = wp.int32(1)
+            s.dsdv_purge_due[e,r + 4*dims.n_radio] = wp.int32(1)
             s.radio_alive[e, r] = wp.uint8(1)
             s.state[e, r] = wp.int8(ST_IDLE)
             s.deadline[e, r] = NEVER_US
-            s.hello_due[e, r] = int(mac_draw_v251(rng) % wp.uint32(20000))
+            s.wait_ack_deadline[e, r] = NEVER_US
+            s.wait_ack_pid[e, r] = -1
+            s.wait_ack_nh[e, r] = wp.int8(-1)
+            # Pinned UavNetSim DSDV starts its periodic HELLO coroutine
+            # immediately at SimPy t=0; MAC contention then provides jitter.
+            # The prior Warp 0..19999us startup offset was not in UavNetSim.
+            s.hello_due[e, r] = (
+                0 if dims.route_mode == 2
+                else int(mac_draw_v251(rng) % wp.uint32(20000))
+            )
             s.hello_pending[e, r] = wp.uint8(0)
+            s.dsdv_purge_due[e, r] = DSDV_PURGE_US if dims.route_mode == 2 else NEVER_US
+            s.dsdv_purge_due[e, r + dims.n_radio] = DSDV_WAITING_POLL_US if dims.route_mode == 2 else NEVER_US
+            s.dsdv_ctrl_head[e, r] = wp.uint8(0)
+            s.dsdv_ctrl_count[e, r] = wp.uint8(0)
+            s.dsdv_active_trigger_id[e, r] = 0
+            s.dsdv_seen_ptr[e, r] = wp.uint8(0)
+            for k in range(DSDV_CTRL_CAP):
+                s.dsdv_ctrl_ids[e, r, k] = 0
+                s.dsdv_ctrl_ids[e,r,k + DSDV_CTRL_CAP] = wp.int32(1)
+            for k in range(DSDV_SEEN_CAP):
+                s.dsdv_seen_ids[e, r, k] = 0
             s.hello_active_at_us[e, r] = -1
+            for k in range(3):
+                s.route_xyz[e, r, k] = 0.0
+                s.hello_active_xyz[e, r, k] = 0.0
             for k in range(4):
                 s.hello_offer_pose[e, r, k] = 0.0
                 s.hello_active_pose[e, r, k] = 0.0
-            s.active_slot[e, r] = wp.int8(-1)
+            s.active_slot[e, r] = wp.int16(-1)
             s.next_hop[e, r] = wp.int8(-1)
             s.tx_pkt_id[e, r] = -1
             s.ack_dst[e, r] = wp.int8(-1)
             s.ack_pid[e, r] = -1
+            for ack_k in range(SOURCE_PHY_ACK_CAP):
+                ack_ix = r + ack_k*dims.n_radio
+                s.direct_ack_due[e, ack_ix] = NEVER_US
+                s.direct_ack_end[e, ack_ix] = NEVER_US
+                s.direct_ack_dst[e, ack_ix] = wp.int8(-1)
+                s.direct_ack_pid[e, ack_ix] = -1
+                if ack_k > 0:
+                    s.dsdv_purge_due[e,r + (4+ack_k)*dims.n_radio] = 1
+            s.dsdv_feed_poll_phase[e, r] = wp.uint8(0)
+            s.source_listen_poll_due[e, r] = NEVER_US
+            s.source_listen_poll_due[e, r + dims.n_radio] = NEVER_US
+            for origin in range(dims.n_uav):
+                for bucket in range(SOURCE_ATTEMPT_CAP):
+                    s.source_attempt_key[e,r,origin,bucket] = 0
+                    s.source_attempt_expiry[e,r,origin,bucket] = 0
+                    s.source_attempt_count[e,r,origin,bucket] = wp.uint8(0)
+            s.rx_lock_direct_ack[e, r] = wp.uint8(0)
             s.retries[e, r] = wp.uint8(0)
             s.backoff_rem[e, r] = 0
             s.frozen[e, r] = wp.uint8(0)
             s.rx_lock[e, r] = wp.int8(-1)
             s.rx_corrupt[e, r] = wp.uint8(0)
             s.rx_interf[e, r] = 0.0
+            s.rx_interf_last_us[e, r] = 0
+            s.rx_lock_dur_us[e, r] = 0
+            s.rx_interf_energy[e, r] = 0.0
+            s.rx_interf_inst[e, r] = 0.0
+            s.rx_sig_energy[e, r] = 0.0
             s.rx_sig[e, r] = 0.0
             s.tx_airtime[e, r] = 0
             s.q_count[e, r] = wp.uint8(0)
@@ -80,15 +172,28 @@ if HAS_WARP:
             for q in range(dims.q_cap):
                 s.q_order[e, r, q] = wp.uint8(0)
                 s.q_used[e, r, q] = wp.uint8(0)
+                s.q_expiry[e,r,q + 2*dims.q_cap] = wp.int32(1)
+                s.q_expiry[e,r,q + dims.q_cap] = 0
             for d in range(dims.n_radio):
                 s.gain[e, r, d] = 0.0
                 s.route_hop[e, r, d] = wp.int8(-1)
                 s.route_dist[e, r, d] = wp.int8(127)
                 s.route_mask[e, r, d] = wp.uint32(0)
                 s.route_expiry[e, r, d] = 0
+                s.dsdv_last_nh[e, r, d] = wp.int8(-1)
                 s.hello_dv_hop[e, r, d] = wp.int8(-1)
                 s.hello_dv_dist[e, r, d] = wp.int8(127)
                 s.hello_dv_mask[e, r, d] = wp.uint32(0)
+                # UavNetSim DSDV initializes node self-seq = identifier*2.
+                s.route_seq[e, r, d] = r * 2 if dims.route_mode == 2 and r == d else -1
+                s.hello_dv_seq[e, r, d] = -1
+                if dims.route_mode == 2 and r == d:
+                    s.route_hop[e, r, d] = wp.int8(r)
+                    s.route_dist[e, r, d] = wp.int8(0)
+                    s.route_expiry[e, r, d] = NEVER_US
+                    s.dsdv_last_nh[e, r, d] = wp.int8(r)
+                for k in range(3):
+                    s.hello_rx_xyz[e, r, d, k] = 0.0
                 s.hello_rx_at_us[e, r, d] = -1
                 for k in range(4):
                     s.hello_rx_pose[e, r, d, k] = 0.0

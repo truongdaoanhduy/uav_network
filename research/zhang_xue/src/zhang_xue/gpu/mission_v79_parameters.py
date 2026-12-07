@@ -5,6 +5,17 @@ import math
 import numpy as np
 
 def validate_v79_params(self) -> None:
+    for name in ("overlap_weighted_sinr_optin", "decouple_wait_ack", "pdr_cohort_v308_optin", "upstream_hello_jitter"):
+        if type(getattr(self, name)) is not bool:
+            raise ValueError(f"{name} must be bool")
+    if type(self.source_multichannel) is not bool:
+        raise ValueError("source_multichannel must be boolean")
+    if self.source_multichannel and self.routing_profile != "dsdv":
+        raise ValueError("V323 original channel port currently supports DSDV")
+    if type(self.gcs_rf_antenna_height_m) not in (float,int) or (
+        not math.isfinite(self.gcs_rf_antenna_height_m) or not 0.0 <= self.gcs_rf_antenna_height_m <= 30.0
+    ):
+        raise ValueError("gcs_rf_antenna_height_m must be finite height above logical GCS in [0,30]")
     if type(self.enable_strongest_capture) is not bool:
         raise ValueError("enable_strongest_capture must be boolean (opt-in experimental mode)")
     # V167 N001: strict type & finiteness checks (reject bool-as-int, float-as-int, NaN, invalid str)
@@ -91,11 +102,15 @@ def validate_v79_params(self) -> None:
     if type(self.packet_entries_per_frame) is not int or not (1 <= self.packet_entries_per_frame <= 62):
         raise ValueError("packet_entries_per_frame must be int in [1, 62]")
     if type(self.data_frame_profile) is not str or self.data_frame_profile not in (
-        "v300_legacy", "uavnetsim_header"
+        "v300_legacy", "uavnetsim_header", "uavnetsim_plus_ds_app"
     ):
-        raise ValueError("data_frame_profile must be v300_legacy or uavnetsim_header")
-    if type(self.queue_capacity) is not int or not (1 <= self.queue_capacity <= 127):
-        raise ValueError("queue_capacity must be int in [1, 127]")
+        raise ValueError("data_frame_profile must be v300_legacy, uavnetsim_header or uavnetsim_plus_ds_app")
+    if self.routing_profile not in ("legacy", "greedy", "dsdv"):
+        raise ValueError("V312 routing_profile must be legacy, greedy or dsdv")
+    if self.routing_profile != "legacy" and self.obstacle_model != "uavnetsim_a2a":
+        raise ValueError("V312 upstream routing requires UavNetSim A2A PHY")
+    if type(self.queue_capacity) is not int or not (1 <= self.queue_capacity <= 200):
+        raise ValueError("queue_capacity must be int in [1, 200]")
     if type(self.per_building_loss_db) not in (int, float) or not math.isfinite(self.per_building_loss_db) or self.per_building_loss_db < 0.0:
         raise ValueError("per_building_loss_db must be finite non-negative")
     # V166 RF parameter fail-closed: NaN in CCA/SINR silently disables

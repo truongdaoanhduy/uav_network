@@ -3,6 +3,18 @@ from .common import *
 
 class _NetworkDeliveryMixin:
 
+    def _schedule_hop_ack_v308(self, rr: RadioState, prev_hop: int, pkt: Packet) -> None:
+        """UavNetSim routing/greedy hop-acceptance ACK, not standard PHY MAC ACK."""
+        if rr.mac_state not in (ST_IDLE, ST_DIFS, ST_BACKOFF):
+            return
+        if rr.mac_state == ST_BACKOFF:
+            rr.backoff_rem_us = max(0, rr.state_end_us - self.sim_time_us)
+            rr.backoff_frozen = True
+        rr.ack_pend_dst = prev_hop
+        rr.ack_pend_pkt_id = pkt.pkt_id
+        rr.mac_state = ST_SIFS_ACK
+        rr.state_end_us = self.sim_time_us + self.protocol.sifs_us
+
     def _handle_rx_frame(self, rx: int, prev_hop: int, pkt: Packet) -> None:
         if pkt.episode_id != self.episode_id:
             return  # Reject stale packet from prior episode
@@ -43,30 +55,31 @@ class _NetworkDeliveryMixin:
         if self.radios[prev_hop].active_next_hop != rx:
             return
 
-        # Schedule immediate SIFS -> TX_MAC_ACK (bypasses FIFO queue)
+        # Legacy CPU = decoded MAC frame ACK independent of relay custody.
+        # Opt-in V308 = UavNetSim hop-admission ACK, consistent with Warp V302.
         rr = self.radios[rx]
-        if rr.mac_state in (ST_IDLE, ST_DIFS, ST_BACKOFF):
-            if rr.mac_state == ST_BACKOFF:
-                rr.backoff_rem_us = max(0, rr.state_end_us - self.sim_time_us)
-                rr.backoff_frozen = True
-            rr.ack_pend_dst = prev_hop
-            rr.ack_pend_pkt_id = pkt.pkt_id
-            rr.mac_state = ST_SIFS_ACK
-            rr.state_end_us = self.sim_time_us + self.protocol.sifs_us
+        if not self.cpu_ack_requires_relay_admission_optin:
+            self._schedule_hop_ack_v308(rr, prev_hop, pkt)
 
         # A decoded frame still receives its physical MAC ACK after application expiry.
         # Never merge expired evidence or advance an expired E2E request's watermark.
         if self.sim_time_us >= pkt.expire_us:
             self.stats["drop_ttl"] += 1
+            if self.cpu_ack_requires_relay_admission_optin:
+                self._schedule_hop_ack_v308(rr, prev_hop, pkt)
             return
 
         # Deduplicate packet ID (handles DATA received + MAC ACK lost -> retry)
         if pkt.pkt_id in rr.dedup_ids:
             self.stats["dedup_hits"] += 1
+            if self.cpu_ack_requires_relay_admission_optin:
+                self._schedule_hop_ack_v308(rr, prev_hop, pkt)
             return
 
         # Check if rx is final application destination
         if pkt.app_dst == rx:
+            if self.cpu_ack_requires_relay_admission_optin:
+                self._schedule_hop_ack_v308(rr, prev_hop, pkt)
             rr.dedup_ids.append(pkt.pkt_id)
             if pkt.pkt_type == PKT_DATA:
                 app_key = (rx, pkt.app_src, pkt.app_seq)
@@ -201,3 +214,5 @@ class _NetworkDeliveryMixin:
         # record the drop but let a retry after a lost ACK acquire custody later.
         if self._enqueue_packet_internal(rx, fwd):
             rr.dedup_ids.append(pkt.pkt_id)
+            if self.cpu_ack_requires_relay_admission_optin:
+                self._schedule_hop_ack_v308(rr, prev_hop, pkt)

@@ -1,0 +1,255 @@
+{
+  "verdict": "SOURCE_CONFIG_AND_SELECTED_FORMULAS_MATCH",
+  "full_simpy_warp_equivalence": false,
+  "upstream_git_pin": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
+  "upstream_unmodified_sha256_file_count": 9,
+  "dsdv_original_sha256_file_count": 11,
+  "verified_matd3_dsdv_a2a_single_flow": "V313_MATD3_DSDV_A2A_ONE_FLOW",
+  "numeric_conformance": [
+    {
+      "parameter": "radio_transmission_power_w",
+      "effective": 0.1,
+      "upstream_source": 0.1,
+      "precision": "exact/source arithmetic",
+      "match": true
+    },
+    {
+      "parameter": "thermal_noise_w",
+      "effective": 4.3895770929315463e-13,
+      "upstream_source": 4.3895770929315463e-13,
+      "precision": "exact/source arithmetic",
+      "match": true
+    },
+    {
+      "parameter": "CCA_dbm",
+      "effective": -82.0,
+      "upstream_source": -82.0,
+      "precision": "exact/source arithmetic",
+      "match": true
+    },
+    {
+      "parameter": "SINR_threshold_db",
+      "effective": 6,
+      "upstream_source": 6,
+      "precision": "exact/source arithmetic",
+      "match": true
+    },
+    {
+      "parameter": "channel_frequency_hz_inferred_from_compiled_gain",
+      "effective": 2400000000.0,
+      "upstream_source": 2400000000.0,
+      "precision": "exact/source arithmetic",
+      "match": true
+    },
+    {
+      "parameter": "noise_equivalent_bandwidth_hz",
+      "effective": 21999999.999999985,
+      "upstream_source": 22000000.0,
+      "precision": "exact/source arithmetic",
+      "match": true
+    },
+    {
+      "parameter": "radio_bitrate_bps",
+      "effective": 2000000.0,
+      "upstream_source": 2000000.0,
+      "precision": "exact/source arithmetic",
+      "match": true
+    },
+    {
+      "parameter": "queue_capacity",
+      "effective": 200,
+      "upstream_source": 200,
+      "precision": "exact/source arithmetic",
+      "match": true
+    },
+    {
+      "parameter": "DCF_CWmin",
+      "effective": 31,
+      "upstream_source": 31,
+      "precision": "exact/source arithmetic",
+      "match": true
+    },
+    {
+      "parameter": "DCF_DIFS_us",
+      "effective": 50,
+      "upstream_source": 50,
+      "precision": "exact/source arithmetic",
+      "match": true
+    },
+    {
+      "parameter": "DCF_SIFS_us",
+      "effective": 10,
+      "upstream_source": 10,
+      "precision": "exact/source arithmetic",
+      "match": true
+    },
+    {
+      "parameter": "DCF_slot_us",
+      "effective": 20,
+      "upstream_source": 20,
+      "precision": "exact/source arithmetic",
+      "match": true
+    },
+    {
+      "parameter": "ACK_airtime_us",
+      "effective": 120,
+      "upstream_source": 120,
+      "precision": "exact/source arithmetic",
+      "match": true
+    },
+    {
+      "parameter": "ACK_timeout_us",
+      "effective": 180,
+      "upstream_source": 180,
+      "precision": "exact/source arithmetic",
+      "match": true
+    },
+    {
+      "parameter": "DATA_retries",
+      "effective": 5,
+      "upstream_source": 5,
+      "precision": "exact/source arithmetic",
+      "match": true
+    },
+    {
+      "parameter": "packet_lifetime_us",
+      "effective": 10000000,
+      "upstream_source": 10000000,
+      "precision": "exact/source arithmetic",
+      "match": true
+    },
+    {
+      "parameter": "HELLO_interval_us",
+      "effective": 500000,
+      "upstream_source": 500000,
+      "precision": "exact/source arithmetic",
+      "match": true
+    },
+    {
+      "parameter": "HELLO_jitter_min_us",
+      "effective": 1000,
+      "upstream_source": 1000,
+      "precision": "exact/source arithmetic",
+      "match": true
+    },
+    {
+      "parameter": "HELLO_jitter_max_us",
+      "effective": 2000,
+      "upstream_source": 2000,
+      "precision": "exact/source arithmetic",
+      "match": true
+    },
+    {
+      "parameter": "routing_entry_lifetime_us",
+      "effective": 2000000,
+      "upstream_source": 2000000,
+      "precision": "exact/source arithmetic",
+      "match": true
+    },
+    {
+      "parameter": "LoS_pathloss_exponent",
+      "effective": 2.0,
+      "upstream_source": 2.0,
+      "precision": "exact/source arithmetic",
+      "match": true
+    },
+    {
+      "parameter": "NLoS_pathloss_exponent",
+      "effective": 3.0,
+      "upstream_source": 3.0,
+      "precision": "exact/source arithmetic",
+      "match": true
+    },
+    {
+      "parameter": "A2A_reference_gain_1m",
+      "effective": 9.880961210318492e-05,
+      "upstream_source": 9.880961210318492e-05,
+      "precision": "exact/source arithmetic",
+      "match": true
+    },
+    {
+      "parameter": "A2A_NLoS_excess_loss_linear",
+      "effective": 0.06309573444801933,
+      "upstream_source": 0.06309573444801933,
+      "precision": "exact/source arithmetic",
+      "match": true
+    },
+    {
+      "parameter": "default_lower_headers_us",
+      "effective": 232,
+      "upstream_source": 232,
+      "precision": "exact/source arithmetic",
+      "match": true
+    },
+    {
+      "parameter": "source_expected_hello_airtime_us",
+      "effective": 360,
+      "upstream_source": 360,
+      "precision": "exact/source arithmetic",
+      "match": true
+    },
+    {
+      "parameter": "source_reset_tx_power_w",
+      "effective": 0.10000000149011612,
+      "upstream_source": 0.1,
+      "precision": "Warp FP32 rounded",
+      "match": true
+    }
+  ],
+  "numeric_mismatch": [],
+  "intentional_source_deviations": [
+    {
+      "item": "Routing selection",
+      "source_default": "Greedy",
+      "mission": "DSDV, available official source module"
+    },
+    {
+      "item": "Channel backend",
+      "source_default": "online",
+      "mission": "a2a, available official source A2A model; no Sionna RT"
+    },
+    {
+      "item": "HELLO",
+      "source_default_bytes": 90,
+      "mission_bytes": 110,
+      "reason": "20B custom pose/velocity telemetry needed by 95D Actor; not original packet"
+    },
+    {
+      "item": "Payload",
+      "source_default_bytes": 1024,
+      "mission": "12B app header + 8B per DS record + UavNetSim lower headers"
+    },
+    {
+      "item": "A2A cache",
+      "source_refresh_us": 100000,
+      "source_displacement_m": 1.0,
+      "mission": "1s motion-step channel refresh; per-packet refetch not identical"
+    },
+    {
+      "item": "RNG",
+      "source": "random.Random per drone",
+      "mission": "Warp deterministic SplitMix64"
+    },
+    {
+      "item": "DSDV event scheduling",
+      "source": "periodic, 0.5s purge + immediate triggered flooding + waiting list",
+      "mission": "periodic DSDV + stale-route invalidation; no full immediate-trigger flooding/SimPy waiting list"
+    },
+    {
+      "item": "MAC ordering",
+      "source": "SimPy event process/polling",
+      "mission": "parallel Warp DES, bounded timeline tests only"
+    },
+    {
+      "item": "Application",
+      "source": "generic DATA + hop-by-hop ACK",
+      "mission": "project DS/GCS/watermark E2E ACK, custom 3D buildings/blackout"
+    },
+    {
+      "item": "Multi-channel",
+      "source": "available optional channels",
+      "mission": "explicit single channel; multi-channel disabled"
+    }
+  ],
+  "scope": "Quantities and source files verified; no proof of exact whole-protocol behavioral equivalence."
+}

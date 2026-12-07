@@ -16,6 +16,10 @@ if HAS_WARP:
         positions: wp.array3d(dtype=wp.float32),
         velocities: wp.array3d(dtype=wp.float32),
     ):
+        # Always cache own XYZ for source-model Greedy, including GCS.
+        # Only *decoded* HELLO updates receiver-local neighbor cache.
+        for k in range(3):
+            state.route_xyz[e, tx, k] = positions[e, tx, k]
         state.hello_offer_pose[e, tx, 0] = positions[e, tx, 0]
         state.hello_offer_pose[e, tx, 1] = positions[e, tx, 1]
         if tx < 6:

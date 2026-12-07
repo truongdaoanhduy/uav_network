@@ -1,0 +1,1672 @@
+{
+  "test_type": "actual upstream SimPy Channel/CsmaCa/Drone/feed_packet vs Warp controlled static A2A",
+  "source_git_pin": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
+  "original_source_dirty": false,
+  "source_guard": {
+    "profile": "V313_MATD3_DSDV_A2A_ONE_FLOW",
+    "single_routing": "dsdv",
+    "phy": "uavnetsim_a2a",
+    "source_pin": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
+    "v311_source": "PASS_SOURCE_BOUND",
+    "v312_routing_source": "V312_PINNED_ROUTING_SOURCE_PASS",
+    "peer_dissemination": false,
+    "data_mule_forwarding": false,
+    "whole_uavnetsim_parity_proven": false
+  },
+  "device": "cpu",
+  "case_count": 12,
+  "case_passed": 12,
+  "all_controlled_cases_pass": true,
+  "data_and_ack_start_end_exact": true,
+  "entire_UavNetSim_event_parity_proven": false,
+  "not_proven": [
+    "dynamic DSDV including wait-list 0.6s",
+    "many flows/high-load arbitrary random traffic",
+    "Python random.Random vs Warp SplitMix64 without draw control",
+    "unbounded SimPy queue vs finite Warp FIFO",
+    "SimPy event ordering under tied and simultaneous events",
+    "A2A cache and midstep moving-geometry updates",
+    "UavNetSim generic packets vs DS/AoI/GCS custom app payload",
+    "every full-horizon episode/learning outcome"
+  ],
+  "cases": [
+    {
+      "payload_bytes": 20,
+      "hops": 1,
+      "passed": true,
+      "trace": {
+        "hops": 1,
+        "payload_bytes": 20,
+        "seed": 26,
+        "original_mac": "UavNetSim CsmaCa + Channel + Drone.feed_packet + controlled next-hop",
+        "warp_mac": "single channel DSDV Warp; control HELLO suppressed for PHY/MAC isolation",
+        "data_tx_source": [
+          {
+            "src": 0,
+            "start_us": 60,
+            "end_us": 372
+          }
+        ],
+        "data_tx_warp": [
+          {
+            "src": 0,
+            "start_us": 60,
+            "end_us": 372
+          }
+        ],
+        "ack_tx_source": [
+          {
+            "src": 1,
+            "start_us": 382,
+            "end_us": 502
+          }
+        ],
+        "ack_tx_warp": [
+          {
+            "src": 1,
+            "start_us": 382,
+            "end_us": 502
+          }
+        ],
+        "source_failed_ack": [],
+        "source_mac_ack_timeout_us": [],
+        "source_same_radio_ack_data_overlap_us": 0,
+        "warp_same_radio_ack_data_overlap_us": 0,
+        "warp_direct_ack_phy_success": 1,
+        "warp_direct_ack_phy_fail": 0,
+        "warp_direct_ack_last_sinr_db": [
+          33.523765563964844,
+          0.0
+        ],
+        "warp_overflow_at_stop": 0,
+        "source_unique_delivered": 1,
+        "warp_unique_delivered": 1,
+        "data_trace_exact": true,
+        "ack_trace_exact": true,
+        "explanation": "V316 Warp DSDV mirrors upstream direct PHY ACK separately from MAC channel resource, reproducing original source same-node DATA/ACK overlap, first failed 2.215dB ACK, retransmissions, shared per-packet attempt counts and source feed_packet vs wait_ack coroutine phases. Controlled backoff draws are aligned by test preimages, not general Python Random == GPU SplitMix64 equivalence. Some larger 508B 1-6hop controlled 20B/508B packet traces are verified separately; this does not prove arbitrary dynamic DSDV/PHY/MAC event parity."
+      }
+    },
+    {
+      "payload_bytes": 20,
+      "hops": 2,
+      "passed": true,
+      "trace": {
+        "hops": 2,
+        "payload_bytes": 20,
+        "seed": 373,
+        "original_mac": "UavNetSim CsmaCa + Channel + Drone.feed_packet + controlled next-hop",
+        "warp_mac": "single channel DSDV Warp; control HELLO suppressed for PHY/MAC isolation",
+        "data_tx_source": [
+          {
+            "src": 0,
+            "start_us": 60,
+            "end_us": 372
+          },
+          {
+            "src": 1,
+            "start_us": 430,
+            "end_us": 742
+          },
+          {
+            "src": 0,
+            "start_us": 1282,
+            "end_us": 1594
+          },
+          {
+            "src": 1,
+            "start_us": 1892,
+            "end_us": 2204
+          }
+        ],
+        "data_tx_warp": [
+          {
+            "src": 0,
+            "start_us": 60,
+            "end_us": 372
+          },
+          {
+            "src": 1,
+            "start_us": 430,
+            "end_us": 742
+          },
+          {
+            "src": 0,
+            "start_us": 1282,
+            "end_us": 1594
+          },
+          {
+            "src": 1,
+            "start_us": 1892,
+            "end_us": 2204
+          }
+        ],
+        "ack_tx_source": [
+          {
+            "src": 1,
+            "start_us": 382,
+            "end_us": 502
+          },
+          {
+            "src": 2,
+            "start_us": 752,
+            "end_us": 872
+          },
+          {
+            "src": 1,
+            "start_us": 1604,
+            "end_us": 1724
+          },
+          {
+            "src": 2,
+            "start_us": 2214,
+            "end_us": 2334
+          }
+        ],
+        "ack_tx_warp": [
+          {
+            "src": 1,
+            "start_us": 382,
+            "end_us": 502
+          },
+          {
+            "src": 2,
+            "start_us": 752,
+            "end_us": 872
+          },
+          {
+            "src": 1,
+            "start_us": 1604,
+            "end_us": 1724
+          },
+          {
+            "src": 2,
+            "start_us": 2214,
+            "end_us": 2334
+          }
+        ],
+        "source_failed_ack": [
+          {
+            "time_us": 502,
+            "source": 1,
+            "destination": 0,
+            "sinr_db": 2.215273126512604,
+            "reason": "sinr_below_threshold"
+          }
+        ],
+        "source_mac_ack_timeout_us": [
+          552
+        ],
+        "source_same_radio_ack_data_overlap_us": 72,
+        "warp_same_radio_ack_data_overlap_us": 72,
+        "warp_direct_ack_phy_success": 3,
+        "warp_direct_ack_phy_fail": 1,
+        "warp_direct_ack_last_sinr_db": [
+          33.523765563964844,
+          33.523765563964844,
+          0.0
+        ],
+        "warp_overflow_at_stop": 0,
+        "source_unique_delivered": 1,
+        "warp_unique_delivered": 1,
+        "data_trace_exact": true,
+        "ack_trace_exact": true,
+        "explanation": "V316 Warp DSDV mirrors upstream direct PHY ACK separately from MAC channel resource, reproducing original source same-node DATA/ACK overlap, first failed 2.215dB ACK, retransmissions, shared per-packet attempt counts and source feed_packet vs wait_ack coroutine phases. Controlled backoff draws are aligned by test preimages, not general Python Random == GPU SplitMix64 equivalence. Some larger 508B 1-6hop controlled 20B/508B packet traces are verified separately; this does not prove arbitrary dynamic DSDV/PHY/MAC event parity."
+      }
+    },
+    {
+      "payload_bytes": 20,
+      "hops": 3,
+      "passed": true,
+      "trace": {
+        "hops": 3,
+        "payload_bytes": 20,
+        "seed": 207721,
+        "original_mac": "UavNetSim CsmaCa + Channel + Drone.feed_packet + controlled next-hop",
+        "warp_mac": "single channel DSDV Warp; control HELLO suppressed for PHY/MAC isolation",
+        "data_tx_source": [
+          {
+            "src": 0,
+            "start_us": 60,
+            "end_us": 372
+          },
+          {
+            "src": 1,
+            "start_us": 430,
+            "end_us": 742
+          },
+          {
+            "src": 2,
+            "start_us": 800,
+            "end_us": 1112
+          },
+          {
+            "src": 1,
+            "start_us": 1752,
+            "end_us": 2064
+          },
+          {
+            "src": 2,
+            "start_us": 2262,
+            "end_us": 2574
+          },
+          {
+            "src": 0,
+            "start_us": 3454,
+            "end_us": 3766
+          },
+          {
+            "src": 1,
+            "start_us": 4482,
+            "end_us": 4794
+          },
+          {
+            "src": 2,
+            "start_us": 6234,
+            "end_us": 6546
+          }
+        ],
+        "data_tx_warp": [
+          {
+            "src": 0,
+            "start_us": 60,
+            "end_us": 372
+          },
+          {
+            "src": 1,
+            "start_us": 430,
+            "end_us": 742
+          },
+          {
+            "src": 2,
+            "start_us": 800,
+            "end_us": 1112
+          },
+          {
+            "src": 1,
+            "start_us": 1752,
+            "end_us": 2064
+          },
+          {
+            "src": 2,
+            "start_us": 2262,
+            "end_us": 2574
+          },
+          {
+            "src": 0,
+            "start_us": 3454,
+            "end_us": 3766
+          },
+          {
+            "src": 1,
+            "start_us": 4482,
+            "end_us": 4794
+          },
+          {
+            "src": 2,
+            "start_us": 6234,
+            "end_us": 6546
+          }
+        ],
+        "ack_tx_source": [
+          {
+            "src": 1,
+            "start_us": 382,
+            "end_us": 502
+          },
+          {
+            "src": 2,
+            "start_us": 752,
+            "end_us": 872
+          },
+          {
+            "src": 3,
+            "start_us": 1122,
+            "end_us": 1242
+          },
+          {
+            "src": 2,
+            "start_us": 2074,
+            "end_us": 2194
+          },
+          {
+            "src": 3,
+            "start_us": 2584,
+            "end_us": 2704
+          },
+          {
+            "src": 1,
+            "start_us": 3776,
+            "end_us": 3896
+          },
+          {
+            "src": 2,
+            "start_us": 4804,
+            "end_us": 4924
+          },
+          {
+            "src": 3,
+            "start_us": 6556,
+            "end_us": 6676
+          }
+        ],
+        "ack_tx_warp": [
+          {
+            "src": 1,
+            "start_us": 382,
+            "end_us": 502
+          },
+          {
+            "src": 2,
+            "start_us": 752,
+            "end_us": 872
+          },
+          {
+            "src": 3,
+            "start_us": 1122,
+            "end_us": 1242
+          },
+          {
+            "src": 2,
+            "start_us": 2074,
+            "end_us": 2194
+          },
+          {
+            "src": 3,
+            "start_us": 2584,
+            "end_us": 2704
+          },
+          {
+            "src": 1,
+            "start_us": 3776,
+            "end_us": 3896
+          },
+          {
+            "src": 2,
+            "start_us": 4804,
+            "end_us": 4924
+          },
+          {
+            "src": 3,
+            "start_us": 6556,
+            "end_us": 6676
+          }
+        ],
+        "source_failed_ack": [
+          {
+            "time_us": 502,
+            "source": 1,
+            "destination": 0,
+            "sinr_db": 2.215273126512604,
+            "reason": "sinr_below_threshold"
+          },
+          {
+            "time_us": 872,
+            "source": 2,
+            "destination": 1,
+            "sinr_db": 2.215273126512604,
+            "reason": "sinr_below_threshold"
+          }
+        ],
+        "source_mac_ack_timeout_us": [
+          552,
+          922
+        ],
+        "source_same_radio_ack_data_overlap_us": 144,
+        "warp_same_radio_ack_data_overlap_us": 144,
+        "warp_direct_ack_phy_success": 6,
+        "warp_direct_ack_phy_fail": 2,
+        "warp_direct_ack_last_sinr_db": [
+          33.523765563964844,
+          33.523765563964844,
+          33.523765563964844,
+          0.0
+        ],
+        "warp_overflow_at_stop": 0,
+        "source_unique_delivered": 1,
+        "warp_unique_delivered": 1,
+        "data_trace_exact": true,
+        "ack_trace_exact": true,
+        "explanation": "V316 Warp DSDV mirrors upstream direct PHY ACK separately from MAC channel resource, reproducing original source same-node DATA/ACK overlap, first failed 2.215dB ACK, retransmissions, shared per-packet attempt counts and source feed_packet vs wait_ack coroutine phases. Controlled backoff draws are aligned by test preimages, not general Python Random == GPU SplitMix64 equivalence. Some larger 508B 1-6hop controlled 20B/508B packet traces are verified separately; this does not prove arbitrary dynamic DSDV/PHY/MAC event parity."
+      }
+    },
+    {
+      "payload_bytes": 20,
+      "hops": 4,
+      "passed": true,
+      "trace": {
+        "hops": 4,
+        "payload_bytes": 20,
+        "seed": 44,
+        "original_mac": "UavNetSim CsmaCa + Channel + Drone.feed_packet + controlled next-hop",
+        "warp_mac": "single channel DSDV Warp; control HELLO suppressed for PHY/MAC isolation",
+        "data_tx_source": [
+          {
+            "src": 0,
+            "start_us": 100,
+            "end_us": 412
+          },
+          {
+            "src": 1,
+            "start_us": 770,
+            "end_us": 1082
+          },
+          {
+            "src": 2,
+            "start_us": 1280,
+            "end_us": 1592
+          },
+          {
+            "src": 3,
+            "start_us": 1810,
+            "end_us": 2122
+          }
+        ],
+        "data_tx_warp": [
+          {
+            "src": 0,
+            "start_us": 100,
+            "end_us": 412
+          },
+          {
+            "src": 1,
+            "start_us": 770,
+            "end_us": 1082
+          },
+          {
+            "src": 2,
+            "start_us": 1280,
+            "end_us": 1592
+          },
+          {
+            "src": 3,
+            "start_us": 1810,
+            "end_us": 2122
+          }
+        ],
+        "ack_tx_source": [
+          {
+            "src": 1,
+            "start_us": 422,
+            "end_us": 542
+          },
+          {
+            "src": 2,
+            "start_us": 1092,
+            "end_us": 1212
+          },
+          {
+            "src": 3,
+            "start_us": 1602,
+            "end_us": 1722
+          },
+          {
+            "src": 4,
+            "start_us": 2132,
+            "end_us": 2252
+          }
+        ],
+        "ack_tx_warp": [
+          {
+            "src": 1,
+            "start_us": 422,
+            "end_us": 542
+          },
+          {
+            "src": 2,
+            "start_us": 1092,
+            "end_us": 1212
+          },
+          {
+            "src": 3,
+            "start_us": 1602,
+            "end_us": 1722
+          },
+          {
+            "src": 4,
+            "start_us": 2132,
+            "end_us": 2252
+          }
+        ],
+        "source_failed_ack": [],
+        "source_mac_ack_timeout_us": [],
+        "source_same_radio_ack_data_overlap_us": 0,
+        "warp_same_radio_ack_data_overlap_us": 0,
+        "warp_direct_ack_phy_success": 4,
+        "warp_direct_ack_phy_fail": 0,
+        "warp_direct_ack_last_sinr_db": [
+          33.523765563964844,
+          33.523765563964844,
+          33.523765563964844,
+          33.523765563964844,
+          0.0
+        ],
+        "warp_overflow_at_stop": 0,
+        "source_unique_delivered": 1,
+        "warp_unique_delivered": 1,
+        "data_trace_exact": true,
+        "ack_trace_exact": true,
+        "explanation": "V316 Warp DSDV mirrors upstream direct PHY ACK separately from MAC channel resource, reproducing original source same-node DATA/ACK overlap, first failed 2.215dB ACK, retransmissions, shared per-packet attempt counts and source feed_packet vs wait_ack coroutine phases. Controlled backoff draws are aligned by test preimages, not general Python Random == GPU SplitMix64 equivalence. Some larger 508B 1-6hop controlled 20B/508B packet traces are verified separately; this does not prove arbitrary dynamic DSDV/PHY/MAC event parity."
+      }
+    },
+    {
+      "payload_bytes": 20,
+      "hops": 5,
+      "passed": true,
+      "trace": {
+        "hops": 5,
+        "payload_bytes": 20,
+        "seed": 44,
+        "original_mac": "UavNetSim CsmaCa + Channel + Drone.feed_packet + controlled next-hop",
+        "warp_mac": "single channel DSDV Warp; control HELLO suppressed for PHY/MAC isolation",
+        "data_tx_source": [
+          {
+            "src": 0,
+            "start_us": 100,
+            "end_us": 412
+          },
+          {
+            "src": 1,
+            "start_us": 770,
+            "end_us": 1082
+          },
+          {
+            "src": 2,
+            "start_us": 1280,
+            "end_us": 1592
+          },
+          {
+            "src": 3,
+            "start_us": 1810,
+            "end_us": 2122
+          },
+          {
+            "src": 4,
+            "start_us": 2560,
+            "end_us": 2872
+          }
+        ],
+        "data_tx_warp": [
+          {
+            "src": 0,
+            "start_us": 100,
+            "end_us": 412
+          },
+          {
+            "src": 1,
+            "start_us": 770,
+            "end_us": 1082
+          },
+          {
+            "src": 2,
+            "start_us": 1280,
+            "end_us": 1592
+          },
+          {
+            "src": 3,
+            "start_us": 1810,
+            "end_us": 2122
+          },
+          {
+            "src": 4,
+            "start_us": 2560,
+            "end_us": 2872
+          }
+        ],
+        "ack_tx_source": [
+          {
+            "src": 1,
+            "start_us": 422,
+            "end_us": 542
+          },
+          {
+            "src": 2,
+            "start_us": 1092,
+            "end_us": 1212
+          },
+          {
+            "src": 3,
+            "start_us": 1602,
+            "end_us": 1722
+          },
+          {
+            "src": 4,
+            "start_us": 2132,
+            "end_us": 2252
+          },
+          {
+            "src": 5,
+            "start_us": 2882,
+            "end_us": 3002
+          }
+        ],
+        "ack_tx_warp": [
+          {
+            "src": 1,
+            "start_us": 422,
+            "end_us": 542
+          },
+          {
+            "src": 2,
+            "start_us": 1092,
+            "end_us": 1212
+          },
+          {
+            "src": 3,
+            "start_us": 1602,
+            "end_us": 1722
+          },
+          {
+            "src": 4,
+            "start_us": 2132,
+            "end_us": 2252
+          },
+          {
+            "src": 5,
+            "start_us": 2882,
+            "end_us": 3002
+          }
+        ],
+        "source_failed_ack": [],
+        "source_mac_ack_timeout_us": [],
+        "source_same_radio_ack_data_overlap_us": 0,
+        "warp_same_radio_ack_data_overlap_us": 0,
+        "warp_direct_ack_phy_success": 5,
+        "warp_direct_ack_phy_fail": 0,
+        "warp_direct_ack_last_sinr_db": [
+          33.523765563964844,
+          33.523765563964844,
+          33.523765563964844,
+          33.523765563964844,
+          33.523765563964844,
+          0.0
+        ],
+        "warp_overflow_at_stop": 0,
+        "source_unique_delivered": 1,
+        "warp_unique_delivered": 1,
+        "data_trace_exact": true,
+        "ack_trace_exact": true,
+        "explanation": "V316 Warp DSDV mirrors upstream direct PHY ACK separately from MAC channel resource, reproducing original source same-node DATA/ACK overlap, first failed 2.215dB ACK, retransmissions, shared per-packet attempt counts and source feed_packet vs wait_ack coroutine phases. Controlled backoff draws are aligned by test preimages, not general Python Random == GPU SplitMix64 equivalence. Some larger 508B 1-6hop controlled 20B/508B packet traces are verified separately; this does not prove arbitrary dynamic DSDV/PHY/MAC event parity."
+      }
+    },
+    {
+      "payload_bytes": 20,
+      "hops": 6,
+      "passed": true,
+      "trace": {
+        "hops": 6,
+        "payload_bytes": 20,
+        "seed": 44,
+        "original_mac": "UavNetSim CsmaCa + Channel + Drone.feed_packet + controlled next-hop",
+        "warp_mac": "single channel DSDV Warp; control HELLO suppressed for PHY/MAC isolation",
+        "data_tx_source": [
+          {
+            "src": 0,
+            "start_us": 100,
+            "end_us": 412
+          },
+          {
+            "src": 1,
+            "start_us": 770,
+            "end_us": 1082
+          },
+          {
+            "src": 2,
+            "start_us": 1280,
+            "end_us": 1592
+          },
+          {
+            "src": 3,
+            "start_us": 1810,
+            "end_us": 2122
+          },
+          {
+            "src": 4,
+            "start_us": 2560,
+            "end_us": 2872
+          },
+          {
+            "src": 5,
+            "start_us": 3510,
+            "end_us": 3822
+          }
+        ],
+        "data_tx_warp": [
+          {
+            "src": 0,
+            "start_us": 100,
+            "end_us": 412
+          },
+          {
+            "src": 1,
+            "start_us": 770,
+            "end_us": 1082
+          },
+          {
+            "src": 2,
+            "start_us": 1280,
+            "end_us": 1592
+          },
+          {
+            "src": 3,
+            "start_us": 1810,
+            "end_us": 2122
+          },
+          {
+            "src": 4,
+            "start_us": 2560,
+            "end_us": 2872
+          },
+          {
+            "src": 5,
+            "start_us": 3510,
+            "end_us": 3822
+          }
+        ],
+        "ack_tx_source": [
+          {
+            "src": 1,
+            "start_us": 422,
+            "end_us": 542
+          },
+          {
+            "src": 2,
+            "start_us": 1092,
+            "end_us": 1212
+          },
+          {
+            "src": 3,
+            "start_us": 1602,
+            "end_us": 1722
+          },
+          {
+            "src": 4,
+            "start_us": 2132,
+            "end_us": 2252
+          },
+          {
+            "src": 5,
+            "start_us": 2882,
+            "end_us": 3002
+          },
+          {
+            "src": 6,
+            "start_us": 3832,
+            "end_us": 3952
+          }
+        ],
+        "ack_tx_warp": [
+          {
+            "src": 1,
+            "start_us": 422,
+            "end_us": 542
+          },
+          {
+            "src": 2,
+            "start_us": 1092,
+            "end_us": 1212
+          },
+          {
+            "src": 3,
+            "start_us": 1602,
+            "end_us": 1722
+          },
+          {
+            "src": 4,
+            "start_us": 2132,
+            "end_us": 2252
+          },
+          {
+            "src": 5,
+            "start_us": 2882,
+            "end_us": 3002
+          },
+          {
+            "src": 6,
+            "start_us": 3832,
+            "end_us": 3952
+          }
+        ],
+        "source_failed_ack": [],
+        "source_mac_ack_timeout_us": [],
+        "source_same_radio_ack_data_overlap_us": 0,
+        "warp_same_radio_ack_data_overlap_us": 0,
+        "warp_direct_ack_phy_success": 6,
+        "warp_direct_ack_phy_fail": 0,
+        "warp_direct_ack_last_sinr_db": [
+          33.523765563964844,
+          33.523765563964844,
+          33.523765563964844,
+          33.523765563964844,
+          33.523765563964844,
+          33.523765563964844,
+          0.0
+        ],
+        "warp_overflow_at_stop": 0,
+        "source_unique_delivered": 1,
+        "warp_unique_delivered": 1,
+        "data_trace_exact": true,
+        "ack_trace_exact": true,
+        "explanation": "V316 Warp DSDV mirrors upstream direct PHY ACK separately from MAC channel resource, reproducing original source same-node DATA/ACK overlap, first failed 2.215dB ACK, retransmissions, shared per-packet attempt counts and source feed_packet vs wait_ack coroutine phases. Controlled backoff draws are aligned by test preimages, not general Python Random == GPU SplitMix64 equivalence. Some larger 508B 1-6hop controlled 20B/508B packet traces are verified separately; this does not prove arbitrary dynamic DSDV/PHY/MAC event parity."
+      }
+    },
+    {
+      "payload_bytes": 508,
+      "hops": 1,
+      "passed": true,
+      "trace": {
+        "hops": 1,
+        "payload_bytes": 508,
+        "seed": 26,
+        "original_mac": "UavNetSim CsmaCa + Channel + Drone.feed_packet + controlled next-hop",
+        "warp_mac": "single channel DSDV Warp; control HELLO suppressed for PHY/MAC isolation",
+        "data_tx_source": [
+          {
+            "src": 0,
+            "start_us": 60,
+            "end_us": 2324
+          }
+        ],
+        "data_tx_warp": [
+          {
+            "src": 0,
+            "start_us": 60,
+            "end_us": 2324
+          }
+        ],
+        "ack_tx_source": [
+          {
+            "src": 1,
+            "start_us": 2334,
+            "end_us": 2454
+          }
+        ],
+        "ack_tx_warp": [
+          {
+            "src": 1,
+            "start_us": 2334,
+            "end_us": 2454
+          }
+        ],
+        "source_failed_ack": [],
+        "source_mac_ack_timeout_us": [],
+        "source_same_radio_ack_data_overlap_us": 0,
+        "warp_same_radio_ack_data_overlap_us": 0,
+        "warp_direct_ack_phy_success": 1,
+        "warp_direct_ack_phy_fail": 0,
+        "warp_direct_ack_last_sinr_db": [
+          33.523765563964844,
+          0.0
+        ],
+        "warp_overflow_at_stop": 0,
+        "source_unique_delivered": 1,
+        "warp_unique_delivered": 1,
+        "data_trace_exact": true,
+        "ack_trace_exact": true,
+        "explanation": "V316 Warp DSDV mirrors upstream direct PHY ACK separately from MAC channel resource, reproducing original source same-node DATA/ACK overlap, first failed 2.215dB ACK, retransmissions, shared per-packet attempt counts and source feed_packet vs wait_ack coroutine phases. Controlled backoff draws are aligned by test preimages, not general Python Random == GPU SplitMix64 equivalence. Some larger 508B 1-6hop controlled 20B/508B packet traces are verified separately; this does not prove arbitrary dynamic DSDV/PHY/MAC event parity."
+      }
+    },
+    {
+      "payload_bytes": 508,
+      "hops": 2,
+      "passed": true,
+      "trace": {
+        "hops": 2,
+        "payload_bytes": 508,
+        "seed": 373,
+        "original_mac": "UavNetSim CsmaCa + Channel + Drone.feed_packet + controlled next-hop",
+        "warp_mac": "single channel DSDV Warp; control HELLO suppressed for PHY/MAC isolation",
+        "data_tx_source": [
+          {
+            "src": 0,
+            "start_us": 60,
+            "end_us": 2324
+          },
+          {
+            "src": 1,
+            "start_us": 2380,
+            "end_us": 4644
+          },
+          {
+            "src": 0,
+            "start_us": 5184,
+            "end_us": 7448
+          },
+          {
+            "src": 1,
+            "start_us": 7744,
+            "end_us": 10008
+          }
+        ],
+        "data_tx_warp": [
+          {
+            "src": 0,
+            "start_us": 60,
+            "end_us": 2324
+          },
+          {
+            "src": 1,
+            "start_us": 2380,
+            "end_us": 4644
+          },
+          {
+            "src": 0,
+            "start_us": 5184,
+            "end_us": 7448
+          },
+          {
+            "src": 1,
+            "start_us": 7744,
+            "end_us": 10008
+          }
+        ],
+        "ack_tx_source": [
+          {
+            "src": 1,
+            "start_us": 2334,
+            "end_us": 2454
+          },
+          {
+            "src": 2,
+            "start_us": 4654,
+            "end_us": 4774
+          },
+          {
+            "src": 1,
+            "start_us": 7458,
+            "end_us": 7578
+          },
+          {
+            "src": 2,
+            "start_us": 10018,
+            "end_us": 10138
+          }
+        ],
+        "ack_tx_warp": [
+          {
+            "src": 1,
+            "start_us": 2334,
+            "end_us": 2454
+          },
+          {
+            "src": 2,
+            "start_us": 4654,
+            "end_us": 4774
+          },
+          {
+            "src": 1,
+            "start_us": 7458,
+            "end_us": 7578
+          },
+          {
+            "src": 2,
+            "start_us": 10018,
+            "end_us": 10138
+          }
+        ],
+        "source_failed_ack": [
+          {
+            "time_us": 2454,
+            "source": 1,
+            "destination": 0,
+            "sinr_db": 2.0963677370975624,
+            "reason": "sinr_below_threshold"
+          }
+        ],
+        "source_mac_ack_timeout_us": [
+          2504
+        ],
+        "source_same_radio_ack_data_overlap_us": 74,
+        "warp_same_radio_ack_data_overlap_us": 74,
+        "warp_direct_ack_phy_success": 3,
+        "warp_direct_ack_phy_fail": 1,
+        "warp_direct_ack_last_sinr_db": [
+          33.523765563964844,
+          33.523765563964844,
+          0.0
+        ],
+        "warp_overflow_at_stop": 0,
+        "source_unique_delivered": 1,
+        "warp_unique_delivered": 1,
+        "data_trace_exact": true,
+        "ack_trace_exact": true,
+        "explanation": "V316 Warp DSDV mirrors upstream direct PHY ACK separately from MAC channel resource, reproducing original source same-node DATA/ACK overlap, first failed 2.215dB ACK, retransmissions, shared per-packet attempt counts and source feed_packet vs wait_ack coroutine phases. Controlled backoff draws are aligned by test preimages, not general Python Random == GPU SplitMix64 equivalence. Some larger 508B 1-6hop controlled 20B/508B packet traces are verified separately; this does not prove arbitrary dynamic DSDV/PHY/MAC event parity."
+      }
+    },
+    {
+      "payload_bytes": 508,
+      "hops": 3,
+      "passed": true,
+      "trace": {
+        "hops": 3,
+        "payload_bytes": 508,
+        "seed": 207721,
+        "original_mac": "UavNetSim CsmaCa + Channel + Drone.feed_packet + controlled next-hop",
+        "warp_mac": "single channel DSDV Warp; control HELLO suppressed for PHY/MAC isolation",
+        "data_tx_source": [
+          {
+            "src": 0,
+            "start_us": 60,
+            "end_us": 2324
+          },
+          {
+            "src": 1,
+            "start_us": 2380,
+            "end_us": 4644
+          },
+          {
+            "src": 2,
+            "start_us": 4700,
+            "end_us": 6964
+          },
+          {
+            "src": 1,
+            "start_us": 7604,
+            "end_us": 9868
+          },
+          {
+            "src": 2,
+            "start_us": 10064,
+            "end_us": 12328
+          },
+          {
+            "src": 0,
+            "start_us": 13224,
+            "end_us": 15488
+          },
+          {
+            "src": 1,
+            "start_us": 16204,
+            "end_us": 18468
+          },
+          {
+            "src": 2,
+            "start_us": 19908,
+            "end_us": 22172
+          }
+        ],
+        "data_tx_warp": [
+          {
+            "src": 0,
+            "start_us": 60,
+            "end_us": 2324
+          },
+          {
+            "src": 1,
+            "start_us": 2380,
+            "end_us": 4644
+          },
+          {
+            "src": 2,
+            "start_us": 4700,
+            "end_us": 6964
+          },
+          {
+            "src": 1,
+            "start_us": 7604,
+            "end_us": 9868
+          },
+          {
+            "src": 2,
+            "start_us": 10064,
+            "end_us": 12328
+          },
+          {
+            "src": 0,
+            "start_us": 13224,
+            "end_us": 15488
+          },
+          {
+            "src": 1,
+            "start_us": 16204,
+            "end_us": 18468
+          },
+          {
+            "src": 2,
+            "start_us": 19908,
+            "end_us": 22172
+          }
+        ],
+        "ack_tx_source": [
+          {
+            "src": 1,
+            "start_us": 2334,
+            "end_us": 2454
+          },
+          {
+            "src": 2,
+            "start_us": 4654,
+            "end_us": 4774
+          },
+          {
+            "src": 3,
+            "start_us": 6974,
+            "end_us": 7094
+          },
+          {
+            "src": 2,
+            "start_us": 9878,
+            "end_us": 9998
+          },
+          {
+            "src": 3,
+            "start_us": 12338,
+            "end_us": 12458
+          },
+          {
+            "src": 1,
+            "start_us": 15498,
+            "end_us": 15618
+          },
+          {
+            "src": 2,
+            "start_us": 18478,
+            "end_us": 18598
+          },
+          {
+            "src": 3,
+            "start_us": 22182,
+            "end_us": 22302
+          }
+        ],
+        "ack_tx_warp": [
+          {
+            "src": 1,
+            "start_us": 2334,
+            "end_us": 2454
+          },
+          {
+            "src": 2,
+            "start_us": 4654,
+            "end_us": 4774
+          },
+          {
+            "src": 3,
+            "start_us": 6974,
+            "end_us": 7094
+          },
+          {
+            "src": 2,
+            "start_us": 9878,
+            "end_us": 9998
+          },
+          {
+            "src": 3,
+            "start_us": 12338,
+            "end_us": 12458
+          },
+          {
+            "src": 1,
+            "start_us": 15498,
+            "end_us": 15618
+          },
+          {
+            "src": 2,
+            "start_us": 18478,
+            "end_us": 18598
+          },
+          {
+            "src": 3,
+            "start_us": 22182,
+            "end_us": 22302
+          }
+        ],
+        "source_failed_ack": [
+          {
+            "time_us": 2454,
+            "source": 1,
+            "destination": 0,
+            "sinr_db": 2.0963677370975624,
+            "reason": "sinr_below_threshold"
+          },
+          {
+            "time_us": 4774,
+            "source": 2,
+            "destination": 1,
+            "sinr_db": 2.0963677370975624,
+            "reason": "sinr_below_threshold"
+          }
+        ],
+        "source_mac_ack_timeout_us": [
+          2504,
+          4824
+        ],
+        "source_same_radio_ack_data_overlap_us": 148,
+        "warp_same_radio_ack_data_overlap_us": 148,
+        "warp_direct_ack_phy_success": 6,
+        "warp_direct_ack_phy_fail": 2,
+        "warp_direct_ack_last_sinr_db": [
+          33.523765563964844,
+          33.523765563964844,
+          33.523765563964844,
+          0.0
+        ],
+        "warp_overflow_at_stop": 0,
+        "source_unique_delivered": 1,
+        "warp_unique_delivered": 1,
+        "data_trace_exact": true,
+        "ack_trace_exact": true,
+        "explanation": "V316 Warp DSDV mirrors upstream direct PHY ACK separately from MAC channel resource, reproducing original source same-node DATA/ACK overlap, first failed 2.215dB ACK, retransmissions, shared per-packet attempt counts and source feed_packet vs wait_ack coroutine phases. Controlled backoff draws are aligned by test preimages, not general Python Random == GPU SplitMix64 equivalence. Some larger 508B 1-6hop controlled 20B/508B packet traces are verified separately; this does not prove arbitrary dynamic DSDV/PHY/MAC event parity."
+      }
+    },
+    {
+      "payload_bytes": 508,
+      "hops": 4,
+      "passed": true,
+      "trace": {
+        "hops": 4,
+        "payload_bytes": 508,
+        "seed": 44,
+        "original_mac": "UavNetSim CsmaCa + Channel + Drone.feed_packet + controlled next-hop",
+        "warp_mac": "single channel DSDV Warp; control HELLO suppressed for PHY/MAC isolation",
+        "data_tx_source": [
+          {
+            "src": 0,
+            "start_us": 100,
+            "end_us": 2364
+          },
+          {
+            "src": 1,
+            "start_us": 2720,
+            "end_us": 4984
+          },
+          {
+            "src": 2,
+            "start_us": 5180,
+            "end_us": 7444
+          },
+          {
+            "src": 3,
+            "start_us": 7660,
+            "end_us": 9924
+          }
+        ],
+        "data_tx_warp": [
+          {
+            "src": 0,
+            "start_us": 100,
+            "end_us": 2364
+          },
+          {
+            "src": 1,
+            "start_us": 2720,
+            "end_us": 4984
+          },
+          {
+            "src": 2,
+            "start_us": 5180,
+            "end_us": 7444
+          },
+          {
+            "src": 3,
+            "start_us": 7660,
+            "end_us": 9924
+          }
+        ],
+        "ack_tx_source": [
+          {
+            "src": 1,
+            "start_us": 2374,
+            "end_us": 2494
+          },
+          {
+            "src": 2,
+            "start_us": 4994,
+            "end_us": 5114
+          },
+          {
+            "src": 3,
+            "start_us": 7454,
+            "end_us": 7574
+          },
+          {
+            "src": 4,
+            "start_us": 9934,
+            "end_us": 10054
+          }
+        ],
+        "ack_tx_warp": [
+          {
+            "src": 1,
+            "start_us": 2374,
+            "end_us": 2494
+          },
+          {
+            "src": 2,
+            "start_us": 4994,
+            "end_us": 5114
+          },
+          {
+            "src": 3,
+            "start_us": 7454,
+            "end_us": 7574
+          },
+          {
+            "src": 4,
+            "start_us": 9934,
+            "end_us": 10054
+          }
+        ],
+        "source_failed_ack": [],
+        "source_mac_ack_timeout_us": [],
+        "source_same_radio_ack_data_overlap_us": 0,
+        "warp_same_radio_ack_data_overlap_us": 0,
+        "warp_direct_ack_phy_success": 4,
+        "warp_direct_ack_phy_fail": 0,
+        "warp_direct_ack_last_sinr_db": [
+          33.523765563964844,
+          33.523765563964844,
+          33.523765563964844,
+          33.523765563964844,
+          0.0
+        ],
+        "warp_overflow_at_stop": 0,
+        "source_unique_delivered": 1,
+        "warp_unique_delivered": 1,
+        "data_trace_exact": true,
+        "ack_trace_exact": true,
+        "explanation": "V316 Warp DSDV mirrors upstream direct PHY ACK separately from MAC channel resource, reproducing original source same-node DATA/ACK overlap, first failed 2.215dB ACK, retransmissions, shared per-packet attempt counts and source feed_packet vs wait_ack coroutine phases. Controlled backoff draws are aligned by test preimages, not general Python Random == GPU SplitMix64 equivalence. Some larger 508B 1-6hop controlled 20B/508B packet traces are verified separately; this does not prove arbitrary dynamic DSDV/PHY/MAC event parity."
+      }
+    },
+    {
+      "payload_bytes": 508,
+      "hops": 5,
+      "passed": true,
+      "trace": {
+        "hops": 5,
+        "payload_bytes": 508,
+        "seed": 44,
+        "original_mac": "UavNetSim CsmaCa + Channel + Drone.feed_packet + controlled next-hop",
+        "warp_mac": "single channel DSDV Warp; control HELLO suppressed for PHY/MAC isolation",
+        "data_tx_source": [
+          {
+            "src": 0,
+            "start_us": 100,
+            "end_us": 2364
+          },
+          {
+            "src": 1,
+            "start_us": 2720,
+            "end_us": 4984
+          },
+          {
+            "src": 2,
+            "start_us": 5180,
+            "end_us": 7444
+          },
+          {
+            "src": 3,
+            "start_us": 7660,
+            "end_us": 9924
+          },
+          {
+            "src": 4,
+            "start_us": 10360,
+            "end_us": 12624
+          }
+        ],
+        "data_tx_warp": [
+          {
+            "src": 0,
+            "start_us": 100,
+            "end_us": 2364
+          },
+          {
+            "src": 1,
+            "start_us": 2720,
+            "end_us": 4984
+          },
+          {
+            "src": 2,
+            "start_us": 5180,
+            "end_us": 7444
+          },
+          {
+            "src": 3,
+            "start_us": 7660,
+            "end_us": 9924
+          },
+          {
+            "src": 4,
+            "start_us": 10360,
+            "end_us": 12624
+          }
+        ],
+        "ack_tx_source": [
+          {
+            "src": 1,
+            "start_us": 2374,
+            "end_us": 2494
+          },
+          {
+            "src": 2,
+            "start_us": 4994,
+            "end_us": 5114
+          },
+          {
+            "src": 3,
+            "start_us": 7454,
+            "end_us": 7574
+          },
+          {
+            "src": 4,
+            "start_us": 9934,
+            "end_us": 10054
+          },
+          {
+            "src": 5,
+            "start_us": 12634,
+            "end_us": 12754
+          }
+        ],
+        "ack_tx_warp": [
+          {
+            "src": 1,
+            "start_us": 2374,
+            "end_us": 2494
+          },
+          {
+            "src": 2,
+            "start_us": 4994,
+            "end_us": 5114
+          },
+          {
+            "src": 3,
+            "start_us": 7454,
+            "end_us": 7574
+          },
+          {
+            "src": 4,
+            "start_us": 9934,
+            "end_us": 10054
+          },
+          {
+            "src": 5,
+            "start_us": 12634,
+            "end_us": 12754
+          }
+        ],
+        "source_failed_ack": [],
+        "source_mac_ack_timeout_us": [],
+        "source_same_radio_ack_data_overlap_us": 0,
+        "warp_same_radio_ack_data_overlap_us": 0,
+        "warp_direct_ack_phy_success": 5,
+        "warp_direct_ack_phy_fail": 0,
+        "warp_direct_ack_last_sinr_db": [
+          33.523765563964844,
+          33.523765563964844,
+          33.523765563964844,
+          33.523765563964844,
+          33.523765563964844,
+          0.0
+        ],
+        "warp_overflow_at_stop": 0,
+        "source_unique_delivered": 1,
+        "warp_unique_delivered": 1,
+        "data_trace_exact": true,
+        "ack_trace_exact": true,
+        "explanation": "V316 Warp DSDV mirrors upstream direct PHY ACK separately from MAC channel resource, reproducing original source same-node DATA/ACK overlap, first failed 2.215dB ACK, retransmissions, shared per-packet attempt counts and source feed_packet vs wait_ack coroutine phases. Controlled backoff draws are aligned by test preimages, not general Python Random == GPU SplitMix64 equivalence. Some larger 508B 1-6hop controlled 20B/508B packet traces are verified separately; this does not prove arbitrary dynamic DSDV/PHY/MAC event parity."
+      }
+    },
+    {
+      "payload_bytes": 508,
+      "hops": 6,
+      "passed": true,
+      "trace": {
+        "hops": 6,
+        "payload_bytes": 508,
+        "seed": 44,
+        "original_mac": "UavNetSim CsmaCa + Channel + Drone.feed_packet + controlled next-hop",
+        "warp_mac": "single channel DSDV Warp; control HELLO suppressed for PHY/MAC isolation",
+        "data_tx_source": [
+          {
+            "src": 0,
+            "start_us": 100,
+            "end_us": 2364
+          },
+          {
+            "src": 1,
+            "start_us": 2720,
+            "end_us": 4984
+          },
+          {
+            "src": 2,
+            "start_us": 5180,
+            "end_us": 7444
+          },
+          {
+            "src": 3,
+            "start_us": 7660,
+            "end_us": 9924
+          },
+          {
+            "src": 4,
+            "start_us": 10360,
+            "end_us": 12624
+          },
+          {
+            "src": 5,
+            "start_us": 13260,
+            "end_us": 15524
+          }
+        ],
+        "data_tx_warp": [
+          {
+            "src": 0,
+            "start_us": 100,
+            "end_us": 2364
+          },
+          {
+            "src": 1,
+            "start_us": 2720,
+            "end_us": 4984
+          },
+          {
+            "src": 2,
+            "start_us": 5180,
+            "end_us": 7444
+          },
+          {
+            "src": 3,
+            "start_us": 7660,
+            "end_us": 9924
+          },
+          {
+            "src": 4,
+            "start_us": 10360,
+            "end_us": 12624
+          },
+          {
+            "src": 5,
+            "start_us": 13260,
+            "end_us": 15524
+          }
+        ],
+        "ack_tx_source": [
+          {
+            "src": 1,
+            "start_us": 2374,
+            "end_us": 2494
+          },
+          {
+            "src": 2,
+            "start_us": 4994,
+            "end_us": 5114
+          },
+          {
+            "src": 3,
+            "start_us": 7454,
+            "end_us": 7574
+          },
+          {
+            "src": 4,
+            "start_us": 9934,
+            "end_us": 10054
+          },
+          {
+            "src": 5,
+            "start_us": 12634,
+            "end_us": 12754
+          },
+          {
+            "src": 6,
+            "start_us": 15534,
+            "end_us": 15654
+          }
+        ],
+        "ack_tx_warp": [
+          {
+            "src": 1,
+            "start_us": 2374,
+            "end_us": 2494
+          },
+          {
+            "src": 2,
+            "start_us": 4994,
+            "end_us": 5114
+          },
+          {
+            "src": 3,
+            "start_us": 7454,
+            "end_us": 7574
+          },
+          {
+            "src": 4,
+            "start_us": 9934,
+            "end_us": 10054
+          },
+          {
+            "src": 5,
+            "start_us": 12634,
+            "end_us": 12754
+          },
+          {
+            "src": 6,
+            "start_us": 15534,
+            "end_us": 15654
+          }
+        ],
+        "source_failed_ack": [],
+        "source_mac_ack_timeout_us": [],
+        "source_same_radio_ack_data_overlap_us": 0,
+        "warp_same_radio_ack_data_overlap_us": 0,
+        "warp_direct_ack_phy_success": 6,
+        "warp_direct_ack_phy_fail": 0,
+        "warp_direct_ack_last_sinr_db": [
+          33.523765563964844,
+          33.523765563964844,
+          33.523765563964844,
+          33.523765563964844,
+          33.523765563964844,
+          33.523765563964844,
+          0.0
+        ],
+        "warp_overflow_at_stop": 0,
+        "source_unique_delivered": 1,
+        "warp_unique_delivered": 1,
+        "data_trace_exact": true,
+        "ack_trace_exact": true,
+        "explanation": "V316 Warp DSDV mirrors upstream direct PHY ACK separately from MAC channel resource, reproducing original source same-node DATA/ACK overlap, first failed 2.215dB ACK, retransmissions, shared per-packet attempt counts and source feed_packet vs wait_ack coroutine phases. Controlled backoff draws are aligned by test preimages, not general Python Random == GPU SplitMix64 equivalence. Some larger 508B 1-6hop controlled 20B/508B packet traces are verified separately; this does not prove arbitrary dynamic DSDV/PHY/MAC event parity."
+      }
+    }
+  ]
+}

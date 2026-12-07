@@ -12,7 +12,8 @@ from pathlib import Path
 
 
 def make_effective_manifest(*, params, args, source_sha256: str,
-                            git_commit: str | None, git_dirty: bool) -> dict:
+                            git_commit: str | None, git_dirty: bool,
+                            upstream_contract: dict | None = None) -> dict:
     overrides=list(args.scenario_set)
     names={}
     for item in overrides:
@@ -41,6 +42,27 @@ def make_effective_manifest(*, params, args, source_sha256: str,
         'zhang_reward_align_v288':bool(args.zhang_reward_align_v288),
         'world_params':asdict(params),
     }
+    # V309 adds upstream source provenance only for the new opt-in; the V304
+    # manifest bytes/hash for historical V298 runs stay backward compatible.
+    if getattr(args, "v309_uavnetsim_borrowed_core", False):
+        if upstream_contract is None:
+            raise ValueError("V309 effective manifest requires validated upstream source contract")
+        body["v309_uavnetsim_borrowed_core"] = True
+        body["v309_upstream_contract"] = upstream_contract
+    if getattr(args, "v311_uavnetsim_single_source", False):
+        from zhang_xue.communication.uavnetsim_borrowed_v311 import SOURCE, SOURCE_HASHES
+        body["v311_uavnetsim_single_source"] = True
+        body["v311_upstream_values"] = dict(SOURCE)
+        body["v311_upstream_files"] = dict(SOURCE_HASHES)
+    if getattr(args, "v312_upstream_routing", None):
+        body["v312_upstream_routing"] = args.v312_upstream_routing
+        from scripts.gpu.v312_uavnetsim_routing_contract import ROUTING_SOURCE_FILES
+        from hashlib import sha256
+        upstream = Path(__file__).resolve().parents[2] / "third_party/UavNetSim"
+        body["v312_routing_source_hashes"] = {
+            name: sha256((upstream / name).read_bytes()).hexdigest()
+            for name in ROUTING_SOURCE_FILES
+        }
     serialized=json.dumps(body,ensure_ascii=False,sort_keys=True,
                           allow_nan=False,separators=(',',':'))
     return dict(body,manifest_sha256=hashlib.sha256(serialized.encode('utf-8')).hexdigest())

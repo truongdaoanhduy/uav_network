@@ -21,6 +21,8 @@ from typing import Deque, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from zhang_xue.communication.uavnetsim_borrowed_v311 import SOURCE as _US
+
 # Topology constants
 ACTOR_N: int = 6
 RADIO_N: int = 7
@@ -32,27 +34,31 @@ GRID_W: int = 20
 CELL_SIZE_M: float = 50.0
 
 # UavNetSim wire & MAC timing constants (microseconds)
-LOWER_HEADERS_B: int = 58  # 20B IP + 14B MAC + 24B PHY (UavNetSim v1/v2 convention)
+LOWER_HEADERS_B: int = _US["lower_header_bytes"]  # from upstream IP/MAC/PHY
 APP_HEADER_B: int = 12
 ENTRY_WIRE_B: int = 8
 MAX_ENTRIES_PER_PKT: int = 62
-MAC_ACK_BYTES: int = 30
+MAC_ACK_BYTES: int = _US["ack_bytes"]
 E2E_ACK_FRAME_BYTES: int = LOWER_HEADERS_B + 32  # 90 B
-HELLO_FRAME_BYTES: int = LOWER_HEADERS_B + 32    # 90 B
+HELLO_FRAME_BYTES: int = _US["hello_packet_bytes"]  # from upstream Greedy HELLO
 HELLO_TELEMETRY_BYTES: int = 20  # V89 wire: 4 float32 pose fields + int32 timestamp
-US_PER_BYTE: int = 4  # 2 Mbps -> 4 us/byte
+US_PER_BYTE: int = _US["us_per_byte"]  # from upstream 802.11b BIT_RATE
 
-DIFS_US: int = 50
-SIFS_US: int = 10
-SLOT_US: int = 20
-TX_MAC_ACK_US: int = MAC_ACK_BYTES * US_PER_BYTE  # 120 us
-ACK_TIMEOUT_US: int = SIFS_US + TX_MAC_ACK_US + 50  # 180 us
-CW_MIN: int = 31
-MAX_RETX: int = 5
-PACKET_TTL_US: int = 10_000_000  # 10 s
+DIFS_US: int = _US["difs_us"]
+SIFS_US: int = _US["sifs_us"]
+SLOT_US: int = _US["slot_us"]
+TX_MAC_ACK_US: int = _US["ack_airtime_us"]
+ACK_TIMEOUT_US: int = _US["ack_timeout_us"]
+CW_MIN: int = _US["cw_min"]
+MAX_RETX: int = _US["max_retx"]
+PACKET_TTL_US: int = _US["packet_lifetime_us"]
+# Strict Warp V311 uses this UavNetSim queue cap (via source-derived overrides).
+# QUEUE_CAP_PKTS=64 remains the historical standalone CPU-reference default only;
+# do not change V298/V157 reproducibility by silently changing that CPU API.
+UAVNETSIM_QUEUE_CAP_PKTS: int = _US["queue_cap"]
 QUEUE_CAP_PKTS: int = 64
-HELLO_INTERVAL_US: int = 500_000  # 0.5 s
-ROUTE_TTL_US: int = 2_000_000     # 2.0 s
+HELLO_INTERVAL_US: int = _US["hello_interval_us"]
+ROUTE_TTL_US: int = _US["neighbor_lifetime_us"]
 INF_TIME_US: int = 2_000_000_000
 
 # Packet types

@@ -7,14 +7,20 @@ from typing import Sequence, Tuple
 import numpy as np
 
 from zhang_xue.gpu.state_v67 import HAS_WARP, wp
+from zhang_xue.communication.uavnetsim_borrowed_v311 import SOURCE as _US
 from zhang_xue.gpu.kernels.rect_geometry_v234 import _rectangle_height_v251, _segment_hits_rect3d_height_v251
 from zhang_xue.gpu.kernels.roof_diffraction_v250 import roof_loss_rect_db
 if HAS_WARP:
     from zhang_xue.gpu.kernels.roof_diffraction_v250 import _roof_loss_rect_v250
 
 
-G0_1M: float = (299_792_458.0 / (4.0 * math.pi * 2.4e9)) ** 2
-EXCESS_NLOS_LIN: float = 10.0 ** (-12.0 / 10.0)
+# Exact chosen UavNetSim A2A model sourced from phy/a2a.py at the pin.
+# Two- and three-power fast paths are valid ONLY for the pinned models.
+A2A_LOS_EXP: float = _US["a2a_los_exponent"]
+A2A_NLOS_EXP: float = _US["a2a_nlos_exponent"]
+assert (A2A_LOS_EXP, A2A_NLOS_EXP) == (2.0, 3.0), "Warp A2A fast path needs revision for new source model"
+G0_1M: float = _US["a2a_reference_gain_1m"]
+EXCESS_NLOS_LIN: float = _US["a2a_nlos_loss_linear"]
 
 
 def compute_channel_gain_v67_np(

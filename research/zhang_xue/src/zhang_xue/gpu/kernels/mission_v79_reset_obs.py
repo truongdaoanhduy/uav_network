@@ -11,6 +11,9 @@ from zhang_xue.gpu.state_v67 import (
 )
 
 if HAS_WARP:
+    # No Warp Tape/backward pass is used for mission reset and observations.
+    # Keep forward math unchanged while omitting unused CUDA adjoint code.
+    wp.set_module_options({"enable_backward": False})
     from .mission_rng_v249 import _mission_seed_salt_v249, _target_rank_v249
 
     @wp.kernel

@@ -47,6 +47,27 @@ def main() -> int:
                         help="V283 opt-in Zhang Eq.(1) force XY, m=1 and Fmax=m*a_max (not V282 target velocity)")
     parser.add_argument("--zhang-reward-no-shield", action="store_true",
                         help="V284 opt-in Zhang penalty Eq29-32 with no 66-candidate safety shield")
+    parser.add_argument("--v306-swept-penalty", action="store_true",
+                        help="V306 opt-in continuous swept collision penalty; not Zhang endpoint baseline")
+    parser.add_argument("--v323-network-candidate", action="store_true",
+                        help="Separate V323 networking candidate; NEVER label modified PHY as frozen V313")
+    parser.add_argument("--v323-source-multichannel", action="store_true",
+                        help="Port UavNetSim original channel_assign 1/6/11 with CCA/SINR filtering")
+    parser.add_argument("--v323-gcs-rf-antenna-height-m", type=float, default=0.0,
+                        help="Separate GCS RF antenna height above logical z=0; 1.5m is experiment, not source default")
+    parser.add_argument("--canonical-v313", action="store_true",
+                        help="Internal V313 one-flow provenance gate; public entrypoint is train_fullflow.py")
+    parser.add_argument("--v312-upstream-routing", choices=("greedy", "dsdv"), default=None,
+                        help="V312 opt-in original UavNetSim Greedy or DSDV network layer on Warp A2A; require V311")
+    parser.add_argument("--v311-uavnetsim-single-source", action="store_true",
+                        help="V311 UavNetSim source-generated PHY/MAC config; requires V309 strict inherited mode")
+    parser.add_argument("--v309-uavnetsim-borrowed-core", action="store_true",
+                        help="V309 strict source-pinned UavNetSim borrowed-core: Q200, 232us header, weighted SINR, independent ACK wait, 1-2ms periodic HELLO jitter; DS routing remains custom")
+    parser.add_argument("--v307-overlap-weighted-sinr", action="store_true",
+                        help="V307 opt-in UavNetSim-inspired time-weighted packet SINR")
+    parser.add_argument("--v308-pdr-cohort", action="store_true", help="V308 opt-in per-source GCS cohort ring R=128; default remains V251")
+    parser.add_argument("--v307-decouple-wait-ack", action="store_true",
+                        help="V307 opt-in independent MAC ACK wait FSM (half-duplex RX retained)")
     parser.add_argument("--e2e-window",type=int,choices=(1,2,4),default=1,
                         help="V305 experimental maximum E2E snapshots per destination. Default 1 (V304 parity).")
     parser.add_argument("--uavnetsim-warp-a2a-v298",action="store_true",
@@ -101,6 +122,27 @@ def main() -> int:
     parser.add_argument("--allow-experimental-physics", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.v323_network_candidate and (args.canonical_v313 or not args.v323_source_multichannel):
+        parser.error("V323 networking experiment must be separate from V313 and turn on source multi-channel")
+    if args.v323_source_multichannel and not (args.v323_network_candidate
+            and args.v312_upstream_routing=='dsdv' and args.v311_uavnetsim_single_source):
+        parser.error("V323 channel 1/6/11 requires original pinned DSDV+V311 source")
+    if args.v323_gcs_rf_antenna_height_m and not args.v323_network_candidate:
+        parser.error("Changing GCS antenna height requires V323 distinct experiment identity")
+    if not math.isfinite(args.v323_gcs_rf_antenna_height_m) or not 0<=args.v323_gcs_rf_antenna_height_m<=30:
+        parser.error("GCS RF antenna height must be finite in [0,30]")
+    if (args.canonical_v313 or args.v323_network_candidate) and args.v312_upstream_routing != 'dsdv':
+        parser.error("V313 production requires exactly UavNetSim DSDV, not Greedy/legacy")
+    if args.v312_upstream_routing and not args.v311_uavnetsim_single_source:
+        parser.error("V312 routing requires V311 upstream single-source PHY/MAC")
+    if args.v311_uavnetsim_single_source and not args.v309_uavnetsim_borrowed_core:
+        parser.error("V311 single-source must inherit V309 strict network mode")
+    if args.v309_uavnetsim_borrowed_core and not args.uavnetsim_warp_a2a_v298:
+        parser.error("V309 strict borrowed-core requires V298 A2A and MATD3 reference lineage")
+    if (args.v307_overlap_weighted_sinr or args.v307_decouple_wait_ack) and not args.uavnetsim_warp_a2a_v298:
+        parser.error("V307 networking opt-ins require --uavnetsim-warp-a2a-v298")
+    if args.v306_swept_penalty and not args.zhang_reward_no_shield:
+        parser.error("V306 swept penalty requires --zhang-reward-no-shield")
     if args.e2e_window != 1 and not args.uavnetsim_warp_a2a_v298:
         parser.error("V305 W2/W4 requires the opt-in V298 networking experiment")
     if args.uavnetsim_warp_a2a_v298 and not args.matd3_reference_v295:
@@ -118,7 +160,11 @@ def main() -> int:
         from scripts.gpu.run_v293_smaller_scenario import SCENARIO as V293_SCENARIO
         if args.uavnetsim_warp_a2a_v298:
             from scripts.gpu.run_v298_uavnetsim_warp_matd3 import SCENARIO as V298_SCENARIO
-            if args.scenario.resolve() != V298_SCENARIO.resolve():
+            if args.canonical_v313 or args.v323_network_candidate:
+                from scripts.gpu.train_fullflow import SCENARIO as V313_SCENARIO
+                if args.scenario.resolve() != V313_SCENARIO.resolve():
+                    parser.error('V313 requires the one canonical production scenario YAML')
+            elif args.scenario.resolve() != V298_SCENARIO.resolve():
                 parser.error('V298 requires exact dedicated UavNetSim A2A scenario YAML')
         elif args.scenario.resolve() != V293_SCENARIO.resolve():
             parser.error('V293 requires exact dedicated 15/10/3 scenario YAML')
@@ -281,11 +327,17 @@ def main() -> int:
         "ddpg_small_head_v294": bool(args.ddpg_small_head_v294),
         "matd3_reference_v295": bool(args.matd3_reference_v295),
         "uavnetsim_warp_a2a_v298": bool(args.uavnetsim_warp_a2a_v298),
+        "v309_uavnetsim_borrowed_core": bool(args.v309_uavnetsim_borrowed_core),
+        "v311_uavnetsim_single_source": bool(args.v311_uavnetsim_single_source),
+        "v312_upstream_routing": args.v312_upstream_routing,
         "network_backend_attribution": (
             "UavNetSim_A2A_phy_and_CW_capture_on_Warp__custom_HELLO_DV_DS_packet_E2E_ACK"
             if args.uavnetsim_warp_a2a_v298 else None
         ),
         "strict_uavnetsim_packet_parity_proven": False,
+        "v323_network_candidate": bool(args.v323_network_candidate),
+        "source_multichannel_1_6_11": bool(args.v323_source_multichannel),
+        "gcs_rf_antenna_height_m": float(args.v323_gcs_rf_antenna_height_m),
         "v295_reward_mode": "shared_team" if args.matd3_reference_v295 else None,
         "v295_actor_pre_tanh_regularization": 0.001 if args.matd3_reference_v295 else None,
         "ddpg_small_head_init_range": 0.003 if args.ddpg_small_head_v294 else None,
@@ -380,13 +432,30 @@ def main() -> int:
         overrides = {"strict_braking_terminate": bool(args.strict_braking_terminate),
                      "emit_pooled_observation": args.actor_observation_mode not in ("zhang_local55", "zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95"),
                      "zhang_force_action": bool(args.zhang_force_action),
-                     "zhang_reward_no_shield": bool(args.zhang_reward_no_shield)}
+                     "zhang_reward_no_shield": bool(args.zhang_reward_no_shield),
+                     "swept_penalty_optin": bool(args.v306_swept_penalty),
+                     "overlap_weighted_sinr_optin": bool(args.v307_overlap_weighted_sinr),
+                     "decouple_wait_ack": bool(args.v307_decouple_wait_ack),
+                     "pdr_cohort_v308_optin": bool(args.v308_pdr_cohort)}
         if args.uavnetsim_warp_a2a_v298:
             # V305 opt-in E2E window; training and held-out must match.
             overrides.update(
                 cw_inclusive_upper=0, enable_strongest_capture=True,
                 e2e_window_per_destination=args.e2e_window,
             )
+        if args.v309_uavnetsim_borrowed_core:
+            # Preserve prior V298 runs; V309 is a separately named world contract.
+            overrides.update(queue_capacity=200, data_frame_profile="uavnetsim_plus_ds_app",
+                             upstream_hello_jitter=True, overlap_weighted_sinr_optin=True,
+                             decouple_wait_ack=True)
+        if args.v311_uavnetsim_single_source:
+            from scripts.gpu.v311_uavnetsim_single_source import apply_v311_source_defaults
+            overrides.update(apply_v311_source_defaults())
+        if args.v312_upstream_routing:
+            overrides["routing_profile"] = args.v312_upstream_routing
+        if args.v323_network_candidate:
+            overrides["source_multichannel"] = True
+            overrides["gcs_rf_antenna_height_m"] = float(args.v323_gcs_rf_antenna_height_m)
         if args.horizon is not None:
             overrides["horizon"] = int(args.horizon)
         params = GPUWorldV80Params.from_yaml(
@@ -399,6 +468,30 @@ def main() -> int:
             or not params.enable_strongest_capture
         ):
             raise ValueError("V298 source mismatch: effective PHY/MAC is not UavNetSim A2A/CW/capture")
+        if args.v309_uavnetsim_borrowed_core:
+            from scripts.gpu.v309_uavnetsim_borrowed_contract import verify_v309_borrowed_core
+            result["v309_upstream_borrowed_contract"] = verify_v309_borrowed_core(ROOT, params)
+        if args.v311_uavnetsim_single_source:
+            from scripts.gpu.v311_uavnetsim_single_source import verify_v311_single_source
+            result["v311_upstream_single_source_contract"] = verify_v311_single_source(ROOT, params)
+        if args.v323_network_candidate:
+            if not params.source_multichannel or params.routing_profile!='dsdv':
+                raise ValueError("V323 effective channel/routing mismatch")
+            result['v323_uavnetsim_source_multichannel'] = True
+            result['v323_gcs_rf_antenna_height_m'] = params.gcs_rf_antenna_height_m
+            result['v323_upstream_channel_source_choices'] = [1,6,11]
+            result['v323_channel_rng_python_mt_bit_exact'] = False
+            result['v323_app_and_bounded_ack_extensions_remain'] = True
+        if args.canonical_v313:
+            from scripts.gpu.train_fullflow import validate_effective_v313
+            validate_effective_v313(params,args)
+            result["v313_single_production_flow"]=True
+        if args.v312_upstream_routing:
+            if params.routing_profile != args.v312_upstream_routing:
+                raise ValueError("V312 effective routing profile mismatch")
+            from scripts.gpu.v312_uavnetsim_routing_contract import verify_v312_routing_source
+            result["v312_upstream_routing_contract"] = verify_v312_routing_source(ROOT, params)
+            result["v312_routing_profile"] = params.routing_profile
         if args.zhang_vmax50_v290 and (params.v_max_mps != 50.0
                or params.a_max_mps2 != (10.0 if args.zhang_amax10_v292 else 5.0)
                or params.dt_s != 1.0):
@@ -423,6 +516,7 @@ def main() -> int:
                 source_sha256=result["scenario_sha256"],
                 git_commit=result.get("git_commit"),
                 git_dirty=bool(result.get("git_dirty")),
+                upstream_contract=result.get("v309_upstream_borrowed_contract"),
             )
             manifest_path=write_effective_manifest(args.output,manifest)
             result["effective_scenario_manifest_path"]=str(manifest_path)
@@ -622,6 +716,32 @@ def main() -> int:
             trunc = wp.to_torch(world.buffers["truncated"]).to(args.learner_device, dtype=torch.float32).clone()
             t_reason = wp.to_torch(world.buffers["termination_reason"]).to(args.learner_device).clone()
             s_reason = wp.to_torch(world.buffers["safety_reason"]).to(args.learner_device).clone()
+            if args.v323_network_candidate:
+                # V323 diagnostic-only: exact overflow source instead of a vague aggregate.
+                faults=world.network.data["overflow"].numpy()
+                if int((faults!=0).sum())>0:
+                    from collections import Counter
+                    import numpy as np
+                    net=world.network.data
+                    idx=np.flatnonzero(faults!=0)
+                    diag={"vector_step":i+1,"overflow_world_count":len(idx),
+                          "fault_histogram":dict((str(k),int(v)) for k,v in Counter(faults.tolist()).items()),
+                          "sources":{name:{"nonzero_worlds":int(np.count_nonzero(net[name].numpy())),
+                                           "bad_world_min":float(net[name].numpy()[idx].min()),
+                                           "bad_world_max":float(net[name].numpy()[idx].max())}
+                                     for name in ("dsdv_control_lost","event_count","stats_control_generated_v312","dsdv_trigger_generated","dsdv_trigger_rebroadcast","stats_mac_ack","stats_drop")},
+                          "sample_bad_worlds":[]}
+                    for e0 in idx[:min(6,len(idx))]:
+                        j=int(e0)
+                        diag["sample_bad_worlds"].append({"e":j,"now":int(net["now"].numpy()[j]),
+                          "event_count":int(net["event_count"].numpy()[j]),
+                          "control_lost":int(net["dsdv_control_lost"].numpy()[j]),
+                          "dsdv_ctrl_count":net["dsdv_ctrl_count"].numpy()[j].tolist(),
+                          "q_count":net["q_count"].numpy()[j].tolist(),
+                          "hello_pending":net["hello_pending"].numpy()[j].tolist()})
+                    path=args.output.with_suffix('.v323_overflow.json')
+                    path.write_text(json.dumps(diag,indent=2)+'\n')
+                    print('V323_OVERFLOW_FORENSICS',path,diag['fault_histogram'],flush=True)
             require_no_warp_overflow(world, i + 1)
             result["overflow_checked_steps"] = i + 1
             stored = _store_transitions(
@@ -780,6 +900,21 @@ def main() -> int:
             }
             result["zhang_penalty_total_from_events"]=float(-30*(entry+collision)-20*outside)
         result["mission_snapshot"] = mission_snapshot(world)
+        if args.canonical_v313 or args.v323_network_candidate:
+            from zhang_xue.gpu.metrics_v313 import read_production_metrics
+            result["v313_episode_network_metrics"] = read_production_metrics(world.network)
+        if args.v312_upstream_routing and not (args.canonical_v313 or args.v323_network_candidate):
+            from zhang_xue.gpu.metrics_v312 import read_uavnetsim_gcs_metrics_v312
+            net_metrics = read_uavnetsim_gcs_metrics_v312(world.network)
+            rows=net_metrics.pop("rows")
+            net_metrics["world_count"]=len(rows)
+            net_metrics["worlds_with_invalid_cohort"]=sum(1 for row in rows if row["cohort_invalid"])
+            net_metrics["worlds_with_unmatured_cohorts"]=sum(1 for row in rows if row["active_unmatured_cohorts_in_ring"]>0)
+            net_metrics["offered_total"]=sum(row["generated_to_gcs"] for row in rows)
+            net_metrics["delivered_total"]=sum(row["delivered_to_gcs"] for row in rows)
+            net_metrics["pdr_percent_at_cutoff"]=100*net_metrics["delivered_total"]/max(1,net_metrics["offered_total"])
+            net_metrics["sample_worlds"]=rows[:min(4,len(rows))]
+            result["v312_upstream_metrics"]=net_metrics
         result["completed_episodes_summary"] = ep_tracker.summary()
         if args.save_checkpoint is not None:
             args.save_checkpoint.parent.mkdir(parents=True, exist_ok=True)
@@ -799,6 +934,7 @@ def main() -> int:
                         zhang_reward_align_v288=bool(args.zhang_reward_align_v288),
                         uavnetsim_warp_a2a_v298=bool(args.uavnetsim_warp_a2a_v298),
                         e2e_window=int(args.e2e_window),
+                        production_v313=bool(args.canonical_v313),
             )
             if args.matd3_actor_bn or args.matd3_actor_hidden_bn: result["actor_eval_diagnostics"] = learner.end_eval_diagnostics()
         if args.zhang_reward_align_v288:

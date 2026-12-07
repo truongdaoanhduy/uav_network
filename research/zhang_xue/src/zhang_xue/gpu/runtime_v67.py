@@ -5,7 +5,7 @@ from typing import Dict, Sequence, Tuple
 
 import numpy as np
 
-from ..communication.common import CsmaProtocolConfig
+from ..communication.common import CsmaProtocolConfig, APP_HEADER_B, US_PER_BYTE
 from .host_masks import checked_reset_mask
 from .layout_v67 import (
     ENV_SCALAR_FIELDS_V67,
@@ -190,9 +190,29 @@ class WarpCompressedRadioNetworkV67:
         data_frame_profile: str = "v300_legacy",
         k_entries: int = K_V67,
         window_per_destination: int = 1,
+        overlap_weighted_sinr_optin: bool = False,
+        decouple_wait_ack: bool = False,
+        pdr_cohort_v308_optin: bool = False,
+        upstream_hello_jitter: bool = False,
+        routing_profile: str = "legacy",
+        source_multichannel: bool = False,
     ):
         if not HAS_WARP:
             raise RuntimeError("warp-lang is required for WarpCompressedRadioNetworkV67")
+        if type(source_multichannel) is not bool:
+            raise ValueError("source_multichannel must be bool")
+        if source_multichannel and routing_profile != "dsdv":
+            raise ValueError("Original source 1/6/11 port currently supports DSDV only")
+        if type(overlap_weighted_sinr_optin) is not bool:
+            raise ValueError("overlap_weighted_sinr_optin must be bool")
+        if type(decouple_wait_ack) is not bool:
+            raise ValueError("decouple_wait_ack must be bool")
+        if type(upstream_hello_jitter) is not bool:
+            raise ValueError("upstream_hello_jitter must be bool")
+        if routing_profile not in ("legacy", "greedy", "dsdv"):
+            raise ValueError("routing_profile must be legacy, greedy or dsdv")
+        if type(pdr_cohort_v308_optin) is not bool:
+            raise ValueError("pdr_cohort_v308_optin must be bool")
         for name, value in (("num_envs", num_envs), ("num_uavs", num_uavs), ("grid_w", grid_w)):
             if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
                 raise ValueError(f"{name} must be an integer")
@@ -259,6 +279,13 @@ class WarpCompressedRadioNetworkV67:
         self.dims.aoi_ewma = 1 if aoi_ewma else 0
         self.dims.aoi_eta = float(aoi_eta)
         self.dims.rx_lock_on_cca = 1 if rx_lock_on_cca else 0
+        self.dims.overlap_weighted_sinr_optin = int(overlap_weighted_sinr_optin)
+        self.dims.decouple_wait_ack = int(decouple_wait_ack)
+        self.dims.upstream_hello_jitter = int(upstream_hello_jitter)
+        self.routing_profile = routing_profile
+        self.dims.route_mode = {"legacy": 0, "greedy": 1, "dsdv": 2}[routing_profile]
+        self.dims.source_multichannel = int(source_multichannel)
+        self.source_multichannel = source_multichannel
         self.dims.node_mask_all = (1 << self.radio_n) - 1
         self.dims.difs_us = int(proto.difs_us)
         self.dims.sifs_us = int(proto.sifs_us)
@@ -273,13 +300,21 @@ class WarpCompressedRadioNetworkV67:
         self.dims.max_retx = int(proto.max_retries)
         self.dims.ack_timeout_us = int(proto.ack_timeout_us)
         if type(data_frame_profile) is not str or data_frame_profile not in (
-            "v300_legacy", "uavnetsim_header"
+            "v300_legacy", "uavnetsim_header", "uavnetsim_plus_ds_app"
         ):
-            raise ValueError("data_frame_profile must be v300_legacy or uavnetsim_header")
-        # Opt-in only: UavNetSim upper headers and 8-byte DS payload;
-        # NOT byte-identical to upstream's default 1024-byte DATA workload.
+            raise ValueError("data_frame_profile must be v300_legacy, uavnetsim_header or uavnetsim_plus_ds_app")
+        # The upstream IP/MAC/PHY header contributes 232 us at 2 Mbps.
+        # Our evidence protocol has an ADDITIONAL 12-byte application header.
+        # Do not omit it merely to force total DATA airtime to upstream 232 us.
         self.data_frame_profile = data_frame_profile
-        self.dims.data_header_us = 280 if data_frame_profile == "v300_legacy" else UPSTREAM_DATA_HEADER_US
+        if data_frame_profile == "uavnetsim_header":
+            self.dims.data_header_us = UPSTREAM_DATA_HEADER_US
+        elif data_frame_profile == "uavnetsim_plus_ds_app":
+            self.dims.data_header_us = UPSTREAM_DATA_HEADER_US + APP_HEADER_B * US_PER_BYTE
+        else:
+            # Historical V300: 58B upstream + 12B DS application == 280 us.
+            # Same numeric value; the source of those borrowed 58B is now single-source.
+            self.dims.data_header_us = UPSTREAM_DATA_HEADER_US + APP_HEADER_B * US_PER_BYTE
 
         self.state = NetworkBuffersV67()
         self.data = {}
@@ -289,6 +324,7 @@ class WarpCompressedRadioNetworkV67:
             np.dtype(np.int16): wp.int16,
             np.dtype(np.uint16): wp.uint16,
             np.dtype(np.int32): wp.int32,
+            np.dtype(np.int64): wp.int64,
             np.dtype(np.uint32): wp.uint32,
             np.dtype(np.uint64): wp.uint64,
             np.dtype(np.float16): wp.float16,
@@ -301,6 +337,8 @@ class WarpCompressedRadioNetworkV67:
             arr = wp.zeros(full_shape, dtype=dt, device=device)
             self.data[name] = arr
             setattr(self.state, name, arr)
+        wp.copy(self.data["pdr_cohort_v308_enabled"],
+                wp.full(self.envs, int(pdr_cohort_v308_optin), dtype=wp.int32, device=device))
         self._dest_buf = wp.zeros((self.envs, self.num_uavs), dtype=wp.int32, device=device)
         self.reset()
 
@@ -433,6 +471,10 @@ class WarpCompressedRadioNetworkV67:
                 raise ValueError("EWMA sensing generations must be strictly increasing per source/cell; reset invalid environments")
             if np.any(faults):
                 raise RuntimeError("Warp packet-event budget exceeded; invalid transition blocked")
+
+    def uavnetsim_metrics_v312(self) -> dict:
+        from .metrics_v312 import read_uavnetsim_gcs_metrics_v312
+        return read_uavnetsim_gcs_metrics_v312(self)
 
     def snapshot(self, names=("now", "overflow", "stats_gcs", "stats_peer", "stats_mac_ack", "stats_e2e", "q_count")):
         return {n: self.data[n].numpy().copy() for n in names}

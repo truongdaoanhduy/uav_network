@@ -30,6 +30,7 @@ class _NetworkLifecycleMixin:
         rf_per_building_loss_db: float = 12.0,
         static_evidence_mode: str = "ewma_uq88",
         obs_schema_v2: bool = False,
+        cpu_ack_requires_relay_admission_optin: bool = False,
     ) -> None:
         if not (1 <= int(num_uavs) <= 30):
             raise ValueError(f"num_uavs must be in [1, 30], got {num_uavs}")
@@ -53,6 +54,9 @@ class _NetworkLifecycleMixin:
         self.ds_fusion_mode = str(ds_fusion_mode)
         self.coalesce_duplicate_queue = bool(coalesce_duplicate_queue)
         self.cpu_stop_and_wait_pending_gate = bool(cpu_stop_and_wait_pending_gate)
+        if type(cpu_ack_requires_relay_admission_optin) is not bool:
+            raise ValueError("cpu_ack_requires_relay_admission_optin must be a bool")
+        self.cpu_ack_requires_relay_admission_optin = cpu_ack_requires_relay_admission_optin
         self._origin_cursor: Dict[Tuple[int, int], int] = {}
         self.noise_power_w = float(noise_power_w)
         self.snr_th_lin = 10.0 ** (snr_threshold_db / 10.0)

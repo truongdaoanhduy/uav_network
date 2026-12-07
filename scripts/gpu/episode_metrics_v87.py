@@ -261,12 +261,20 @@ def evaluate_policy_heldout(
     zhang_reward_align_v288: bool = False,
     uavnetsim_warp_a2a_v298: bool = False,
     e2e_window: int = 1,
+    production_v313: bool = False,
 ) -> Dict[str, object]:
     """Run deterministic policy evaluation on independent held-out worlds (no training updates)."""
     import torch
     import warp as wp
     from zhang_xue.gpu.mission_v80 import GPUWorldV80Params, WarpParallelMissionV80
 
+    extra_network={
+        'cw_inclusive_upper':0,'enable_strongest_capture':True,
+        'e2e_window_per_destination':e2e_window,
+    } if uavnetsim_warp_a2a_v298 else {}
+    if production_v313:
+        from scripts.gpu.train_fullflow import canonical_network_overrides
+        extra_network=canonical_network_overrides()
     params = GPUWorldV80Params.from_yaml(
         scenario_path, envs=int(episodes), device=world_device, seed=int(eval_seed),
         scenario_overrides=tuple(scenario_overrides),
@@ -274,10 +282,18 @@ def evaluate_policy_heldout(
         emit_pooled_observation=(actor_observation_mode not in ("zhang_local55", "zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95")),
         zhang_force_action=bool(zhang_force_action),
         zhang_reward_no_shield=bool(zhang_reward_no_shield),
-        **({"cw_inclusive_upper": 0, "enable_strongest_capture": True,
-            "e2e_window_per_destination": e2e_window}
-           if uavnetsim_warp_a2a_v298 else {}),
+        **extra_network,
     )
+    if production_v313:
+        from pathlib import Path
+        from scripts.gpu.v311_uavnetsim_single_source import verify_v311_single_source
+        from scripts.gpu.v312_uavnetsim_routing_contract import verify_v312_routing_source
+        root=Path(__file__).resolve().parents[2]
+        if (params.routing_profile!='dsdv' or params.enable_peer or
+            params.enable_data_mule or params.queue_capacity!=200):
+            raise ValueError('V313 heldout network must exactly match canonical training')
+        verify_v311_single_source(root,params)
+        verify_v312_routing_source(root,params)
     if uavnetsim_warp_a2a_v298 and (
         params.obstacle_model != "uavnetsim_a2a"
         or params.cw_inclusive_upper != 0
@@ -392,4 +408,10 @@ def evaluate_policy_heldout(
             "outside_AoI":int(outside),
         }
     out["overflow_checked_steps"] = int(overflow_checked_steps)
+    if production_v313:
+        from zhang_xue.gpu.metrics_v313 import read_production_metrics
+        out["network_profile"]="V313_DSDV_A2A_CANONICAL"
+        out["network_episode_metrics"]=read_production_metrics(
+            world.network, terminal_worlds=finished,
+        )
     return out

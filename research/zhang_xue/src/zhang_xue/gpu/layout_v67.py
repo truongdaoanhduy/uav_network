@@ -14,17 +14,28 @@ from typing import Dict
 
 import numpy as np
 
-from .state_v67 import PDR_RING_V67
+from .state_v67 import PDR_RING_V67, PDR_RING_V308, DSDV_SEEN_CAP, SOURCE_PHY_ACK_CAP
 
 LAYOUT_ID_V251 = "v67_datamule_splitmix64_pdr_v251"
 
 Q_V67: int = 32
-Q_V67_MAX: int = 127  # active_slot is int8 (-1 sentinel -> valid slots 0..126)
+Q_V67_MAX: int = 200  # V309: upstream max 200, active_slot int16; q_count/order uint8
 K_V67: int = 62
 DEDUP_RING_V67: int = 16
 ENV_SCALAR_FIELDS_V67 = frozenset((
     "now", "mission_epoch_us", "episode", "overflow", "event_count", "next_pid", "next_seq",
+    "tx_power_current", "pdr_cohort_v308_enabled",
     "stats_gcs", "stats_peer", "stats_mac_ack", "stats_e2e", "stats_retry", "stats_drop",
+    "stats_gcs_delivery_delay_us_v312", "stats_gcs_delivery_bits_v312",
+    "stats_gcs_hops_v312", "stats_control_generated_v312",
+    "dsdv_trigger_generated", "dsdv_trigger_rx", "dsdv_trigger_rebroadcast",
+    "source_direct_ack_phy_ok", "source_direct_ack_phy_fail",
+    "dsdv_control_enqueued", "dsdv_control_lost",
+    "v313_completed_episodes", "v313_invalid_episodes",
+    "v313_censored_unreceived_at_reset",
+    "v313_gcs_offered_total", "v313_gcs_received_total",
+    "v313_gcs_delays_total_us", "v313_gcs_bits_total",
+    "v313_gcs_hops_total", "v313_hello_generated_total",
     "stats_ttl", "stats_loop", "pdr_gcs_offered", "pdr_gcs_received",
 ))
 
@@ -53,32 +64,86 @@ def make_shapes_v67(
         "event_count": ((1,), np.int32),
         "next_pid": ((1,), np.int32),
         "next_seq": ((1,), np.int32),
+        "tx_power_current": ((1,), np.float32),
         "rng": ((r_n,), np.uint64),
+        "hello_rng": ((2*r_n,), np.uint64),  # [0:R] HELLO RNG, [R:2R] source channel RNG
         "radio_alive": ((r_n,), np.uint8),
         "gain": ((r_n, r_n), np.float32),
         "state": ((r_n,), np.int8),
         "deadline": ((r_n,), np.int32),
+        "wait_ack_deadline": ((r_n,), np.int32),
+        "wait_ack_pid": ((r_n,), np.int32),
+        "wait_ack_nh": ((r_n,), np.int8),
         "hello_due": ((r_n,), np.int32),
         "hello_pending": ((r_n,), np.uint8),
+        # [0:R] original purge every 500ms; [R:2R] independent waiting_list 600ms.
+        "dsdv_purge_due": (((4+SOURCE_PHY_ACK_CAP)*r_n,), np.int32),  # 0:R purge; R:2R waiting; 2R:3R TX; 3R:4R PHY ACK slot0; 4R:5R MAC ACK; slots1-7 at (4+slot)*R
+        "dsdv_ctrl_count": ((r_n,), np.uint8),
+        "dsdv_ctrl_head": ((r_n,), np.uint8),
+        "dsdv_ctrl_ids": ((r_n, 64), np.int32),  # [0:32] token; [32:64] source channel
+        "dsdv_active_trigger_id": ((r_n,), np.int32),
+        "dsdv_seen_ids": ((r_n, DSDV_SEEN_CAP), np.int32),
+        "dsdv_seen_ptr": ((r_n,), np.uint8),
+        "dsdv_last_nh": ((r_n, r_n), np.int8),
+        "dsdv_trigger_generated": ((1,), np.int32),
+        "dsdv_trigger_rx": ((1,), np.int32),
+        "dsdv_trigger_rebroadcast": ((1,), np.int32),
+        "dsdv_control_enqueued": ((1,), np.int32),
+        "dsdv_control_lost": ((1,), np.int32),
         "hello_dv_hop": ((r_n, r_n), np.int8),
         "hello_dv_dist": ((r_n, r_n), np.int8),
         "hello_dv_mask": ((r_n, r_n), np.uint32),
+        "route_seq": ((r_n, r_n), np.int32),
+        "hello_dv_seq": ((r_n, r_n), np.int32),
+        "route_xyz": ((r_n, 3), np.float32),
+        "hello_active_xyz": ((r_n, 3), np.float32),
+        "hello_rx_xyz": ((r_n, r_n, 3), np.float32),
         "hello_offer_pose": ((r_n, 4), np.float32),
         "hello_active_pose": ((r_n, 4), np.float32),
         "hello_active_at_us": ((r_n,), np.int32),
         "hello_rx_pose": ((r_n, r_n, 4), np.float32),
         "hello_rx_at_us": ((r_n, r_n), np.int32),
-        "active_slot": ((r_n,), np.int8),
+        "active_slot": ((r_n,), np.int16),
         "next_hop": ((r_n,), np.int8),
         "tx_pkt_id": ((r_n,), np.int32),
         "ack_dst": ((r_n,), np.int8),
         "ack_pid": ((r_n,), np.int32),
+        # V316: pinned UavNetSim network-layer ACK goes via direct Phy.unicast
+        # without the data MAC channel_states request. Independent sidecar.
+        "direct_ack_due": ((SOURCE_PHY_ACK_CAP*r_n,), np.int32),
+        "direct_ack_end": ((SOURCE_PHY_ACK_CAP*r_n,), np.int32),
+        "direct_ack_dst": ((SOURCE_PHY_ACK_CAP*r_n,), np.int8),
+        "direct_ack_pid": ((SOURCE_PHY_ACK_CAP*r_n,), np.int32),
+        "dsdv_feed_poll_phase": ((r_n,), np.uint8),
+        # Keep independent 1us listen and 20us busy-slot timers in ONE array
+        # to avoid inflating the giant Warp NetworkBuffersV67 struct ABI.
+        # [0:R] => listen, [R:2R] => busy.
+        "source_listen_poll_due": ((2 * r_n,), np.int32),
+        # Open-addressed exact live sequence keys; source uses a Python per-packet dictionary.
+        # Original DataPacket.number_retransmission_attempt[radio] is shared
+        # across shallow-copied relayed duplicates. 32 active source packet
+        # sequences per 10s TTL; collision on live key fails closed.
+        "source_attempt_key": ((r_n, u_n, 512), np.int32),
+        "source_attempt_expiry": ((r_n, u_n, 512), np.int32),
+        "source_attempt_count": ((r_n, u_n, 512), np.uint8),
+        "rx_lock_direct_ack": ((r_n,), np.uint8),
+        "source_direct_ack_last_sinr_db": ((r_n,), np.float32),
+        "source_direct_ack_phy_ok": ((1,), np.int32),
+        "source_direct_ack_phy_fail": ((1,), np.int32),
         "retries": ((r_n,), np.uint8),
         "backoff_rem": ((r_n,), np.int32),
         "frozen": ((r_n,), np.uint8),
         "rx_lock": ((r_n,), np.int8),
         "rx_corrupt": ((r_n,), np.uint8),
         "rx_interf": ((r_n,), np.float32),
+        "rx_interf_last_us": ((r_n,), np.int32),
+        "rx_lock_dur_us": ((r_n,), np.int32),
+        # Keep legacy one-R receiver-lock layout intact, append per-frame
+        # main/PHY-sidecar overlap energies (2 * R * R) for source DSDV.
+        # No new wp.array descriptor: CUDA Warp kernel stack stays bounded.
+        "rx_interf_energy": ((r_n + (1+SOURCE_PHY_ACK_CAP) * r_n * r_n,), np.float32),
+        "rx_interf_inst": ((r_n,), np.float32),
+        "rx_sig_energy": ((r_n,), np.float32),
         "rx_sig": ((r_n,), np.float32),
         "tx_airtime": ((r_n,), np.int32),
         "q_order": ((r_n, q_cap), np.uint8),
@@ -89,9 +154,12 @@ def make_shapes_v67(
         "q_src": ((r_n, q_cap), np.int8),
         "q_dst": ((r_n, q_cap), np.int8),
         "q_seq": ((r_n, q_cap), np.int32),
-        "q_expiry": ((r_n, q_cap), np.int32),
+        # [0:Q] immutable packet expiration; [Q:2Q] source DSDV waiting check
+        # due (0=normal TX queue; nonzero=waiting_list).
+        "q_expiry": ((r_n, 3*q_cap), np.int32),  # [0:Q] expiration; [Q:2Q] waiting tag; [2Q:3Q] source channel
         "q_visited": ((r_n, q_cap), np.uint32),
         "q_hops": ((r_n, q_cap), np.uint8),
+        "q_upstream_ttl": ((r_n, q_cap), np.uint16),
         "q_entries": ((r_n, q_cap), np.uint8),
         "q_word0": ((r_n, q_cap, k_entries), np.uint32),
         "q_word1": ((r_n, q_cap, k_entries), np.uint32),
@@ -123,9 +191,27 @@ def make_shapes_v67(
         "gcs_latest": ((cells,), np.int16),
         "gcs_last_rx_us": ((cells,), np.int32),
         "stats_gcs": ((1,), np.int32),
+        "stats_gcs_delivery_delay_us_v312": ((1,), np.int64),
+        "stats_gcs_delivery_bits_v312": ((1,), np.int64),
+        "stats_gcs_hops_v312": ((1,), np.int64),
+        "stats_control_generated_v312": ((1,), np.int32),
+        # These survive selective episode resets. Never reset by reset_world_v67.
+        "v313_completed_episodes": ((1,), np.int32),
+        "v313_invalid_episodes": ((1,), np.int32),
+        "v313_censored_unreceived_at_reset": ((1,), np.int64),
+        "v313_gcs_offered_total": ((1,), np.int64),
+        "v313_gcs_received_total": ((1,), np.int64),
+        "v313_gcs_delays_total_us": ((1,), np.int64),
+        "v313_gcs_bits_total": ((1,), np.int64),
+        "v313_gcs_hops_total": ((1,), np.int64),
+        "v313_hello_generated_total": ((1,), np.int64),
         "pdr_gcs_offered": ((1,), np.int32),
         "pdr_gcs_received": ((1,), np.int32),
         "pdr_invalid": ((u_n,), np.uint8),
+        "pdr_cohort_v308_enabled": ((1,), np.int32),
+        "pdr_offer_idx": ((u_n,), np.int32),
+        "pdr_seq_v308": ((u_n, PDR_RING_V308), np.int32),
+        "pdr_expiry_v308": ((u_n, PDR_RING_V308), np.int32),
         "pdr_seq": ((u_n, PDR_RING_V67), np.int32),
         "pdr_expiry": ((u_n, PDR_RING_V67), np.int32),
         "stats_peer": ((1,), np.int32),
