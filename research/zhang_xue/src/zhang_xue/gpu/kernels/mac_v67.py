@@ -658,6 +658,8 @@ if HAS_WARP:
                 if gen > 32767:
                     gen = 32767
                 old_g = int(s.ledger_gen[e, rx, org, cid])
+                old_pos = int(s.ledger_pos[e, rx, org, cid])
+                old_neg = int(s.ledger_neg[e, rx, org, cid])
                 new_info = int(0)
                 if dims.aoi_ewma != 0:
                     if gen > old_g:
@@ -677,6 +679,14 @@ if HAS_WARP:
                         s.ledger_gen[e, rx, org, cid] = wp.int16(gen)
                         s.ledger_rx_age_s[e, rx, org, cid] = wp.float16(wp.max(0.0, rx_now_s - float(gen)))
                 if rx == dims.gcs_id:
+                    # V362: Packet PDR/stats_gcs count new packet sequence;
+                    # information reward counts ONLY accepted novel DS entries.
+                    # Preserve the source origin, cell, generation and counts:
+                    # retries or repackaging under another packet seq never
+                    # create a new observation. A gen-only bump without any
+                    # additional positive/negative count also gets zero.
+                    if new_info != 0 and (int(np_v) > old_pos or int(nn_v) > old_neg):
+                        wp.atomic_add(s.gcs_novel_evidence_v362, e, 1)
                     latest = int(s.gcs_latest[e, cid])
                     # Keep generation and receive time paired for the freshest
                     # cell sample. Another origin's older, novel evidence can

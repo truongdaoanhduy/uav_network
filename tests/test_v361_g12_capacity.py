@@ -51,6 +51,11 @@ def test_a_forged_candidate_g12_cannot_be_closed_with_cpu_only_test():
     root=Path(__file__).resolve().parents[1]
     manifest=json.loads((root/'docs/V349_INCREMENTAL_AUDIT/gates.json').read_text())
     data=copy.deepcopy(manifest)
+    # Test the GPU-specific prohibition independently of gates temporarily
+    # REOPENED for a newer production release. Those gates must still pass
+    # their own SHA+full-flow reclosure before any real future G12 attempt.
+    for prior in data['gates'][:11]:
+        prior['status']='LOCKED_CPU'
     g=next(g for g in data['gates'] if g['id']=='G12')
     g['status']='CANDIDATE_CPU'
     rel='scripts/audit/g12_cpu_capacity_v361.py'

@@ -250,6 +250,7 @@ if HAS_WARP:
         gcs_latest: wp.array2d(dtype=wp.int16)
         gcs_last_rx_us: wp.array2d(dtype=wp.int32)
         stats_gcs: wp.array(dtype=wp.int32)
+        gcs_novel_evidence_v362: wp.array(dtype=wp.int32)  # newly accepted origin/cell DS entries, not packet count
         stats_gcs_delivery_delay_us_v312: wp.array(dtype=wp.int64)
         stats_gcs_delivery_bits_v312: wp.array(dtype=wp.int64)
         stats_gcs_hops_v312: wp.array(dtype=wp.int64)

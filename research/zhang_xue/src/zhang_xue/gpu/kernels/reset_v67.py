@@ -63,6 +63,7 @@ if HAS_WARP:
         s.next_seq[e] = 1
         s.tx_power_current[e] = UAVNETSIM_TX_POWER_W
         s.stats_gcs[e] = 0
+        s.gcs_novel_evidence_v362[e] = 0
         s.stats_gcs_delivery_delay_us_v312[e] = wp.int64(0)
         s.stats_gcs_delivery_bits_v312[e] = wp.int64(0)
         s.stats_gcs_hops_v312[e] = wp.int64(0)

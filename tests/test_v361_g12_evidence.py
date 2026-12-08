@@ -3,8 +3,17 @@ from pathlib import Path
 import hashlib
 import json
 import math
+import subprocess
 
 ROOT=Path(__file__).resolve().parents[1]
+V361_FROZEN_COMMIT='107d965fbdcde836d2a01365b3fffb8a93d85659'
+
+
+def _historical_v361_source_sha(filename):
+    # V361 benchmark JSON is archival evidence tied to the V361 source,
+    # NOT a claim that subsequent revisions still run the same reward MDP.
+    blob=subprocess.check_output(['git','show',f'{V361_FROZEN_COMMIT}:{filename}'],cwd=ROOT)
+    return hashlib.sha256(blob).hexdigest()
 PROOF=ROOT/'docs/V361_INCREMENTAL_AUDIT_G12'
 
 
@@ -29,7 +38,7 @@ def test_two_distinct_seeds_1024env_real_b2048_u4_are_finite_and_reproducibly_pi
         assert j['g12_gate_status']=='PENDING' and not c['full_20k_training_completed']
         assert j['pilot_replay_capacity_transitions']==4096
         for filename,expected in j['production_sources_sha256'].items():
-            assert hashlib.sha256((ROOT/filename).read_bytes()).hexdigest()==expected
+            assert _historical_v361_source_sha(filename)==expected
 
 
 def test_replay_truncation_threshold_exercised_and_68_updates_still_finite():

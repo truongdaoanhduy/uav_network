@@ -56,6 +56,12 @@ def _frame_radio_energy_j_per_world(world):
     return energy
 
 
+def _reward_from_novel_gcs_evidence_v362(mission,novel_entries,peer_packets,radio_energy,tries):
+    # One GCS information credit per accepted new origin/cell DS record.
+    # Packet PDR stays a separate network performance metric.
+    return mission + 2.*novel_entries + .2*peer_packets - 10.*radio_energy - .02*tries
+
+
 def run_joint_radio_cpu_v345(*,envs:int=8,steps:int=12,seed:int=44,
                        batch_size:int=16,learning_starts:int=2,
                        updates_per_step:int=1,epsilon:float=.3,
@@ -72,8 +78,9 @@ def run_joint_radio_cpu_v345(*,envs:int=8,steps:int=12,seed:int=44,
     last_data=torch.full((envs,6),.1)
     replay=[];last={};counters=_counters(world)
     peer_before=world.network.data['stats_peer'].numpy().astype(np.int64).copy()
+    gcs_novel_before=world.network.data['gcs_novel_evidence_v362'].numpy().astype(np.int64).copy()
     sent=np.zeros(8,dtype=np.int64)
-    totals={k:0 for k in ('gcs_delivered','gcs_offered','peer_delivered','actual_hello_packets','mac_retries')}
+    totals={k:0 for k in ('gcs_delivered','gcs_novel_evidence','gcs_offered','peer_delivered','actual_hello_packets','mac_retries')}
     hello_power_sum=data_power_sum=energy_sum=listen_energy_sum=0.;overflow=0
     cognitive_reward_sum=discovery_reward_sum=0.0
     metrics=[]
@@ -105,14 +112,20 @@ def run_joint_radio_cpu_v345(*,envs:int=8,steps:int=12,seed:int=44,
         delta_peer=peer_now-peer_before
         if bool((delta_peer<0).any()):raise RuntimeError('Nonmonotone peer delivery counter')
         peer_before=peer_now.copy()
-        delivered=torch.as_tensor(diff['pdr_gcs_received'],dtype=torch.float32)
+        gcs_novel_now=world.network.data['gcs_novel_evidence_v362'].numpy().astype(np.int64)
+        delta_gcs_novel=gcs_novel_now-gcs_novel_before
+        if bool((delta_gcs_novel<0).any()):
+            raise RuntimeError('Nonmonotone GCS information credit counter')
+        gcs_novel_before=gcs_novel_now.copy()
+        novel=torch.as_tensor(delta_gcs_novel,dtype=torch.float32)
         peer=torch.as_tensor(delta_peer,dtype=torch.float32)
         tries=torch.as_tensor(diff['stats_retry'],dtype=torch.float32)
         radio_energy=_frame_radio_energy_j_per_world(world)
         mission=wp.to_torch(world.buffers['reward']).float().clone()
-        # Pilot reward, not paper Zhang verbatim: prefer delivered evidence;
-        # penalize PA energy on actual TX airtime and real MAC retry cost.
-        reward=mission+2.*delivered+.2*peer-10.*radio_energy-.02*tries
+        # V362: Reward only NEW accepted GCS evidence; packet delivery still
+        # contributes to PDR/goodput, but not information shaping. Lost E2E ACK
+        # and new packet seq on unchanged DS can never earn this +2 again.
+        reward=_reward_from_novel_gcs_evidence_v362(mission,novel,peer,radio_energy,tries)
         terminated=wp.to_torch(world.buffers['terminated']).float().clone()
         done=wp.to_torch(world.buffers['done']).bool().clone()
         for e in range(envs):
@@ -125,6 +138,7 @@ def run_joint_radio_cpu_v345(*,envs:int=8,steps:int=12,seed:int=44,
                 last=model.update(_sample(replay,batch_size,rng))
                 metrics.append(last)
         totals['gcs_delivered']+=int(diff['pdr_gcs_received'].sum())
+        totals['gcs_novel_evidence']+=int(delta_gcs_novel.sum())
         totals['gcs_offered']+=int(diff['pdr_gcs_offered'].sum())
         totals['actual_hello_packets']+=int(diff['stats_control_generated_v312'].sum())
         totals['peer_delivered']+=int(delta_peer.sum())
@@ -139,19 +153,20 @@ def run_joint_radio_cpu_v345(*,envs:int=8,steps:int=12,seed:int=44,
             world.auto_reset_gpu()
             counters=_counters(world)
             peer_before=world.network.data['stats_peer'].numpy().astype(np.int64).copy()
+            gcs_novel_before=world.network.data['gcs_novel_evidence_v362'].numpy().astype(np.int64).copy()
         last_hello=torch.where(done[:,None],torch.full_like(p_hello,.1),p_hello).detach()
         last_data=torch.where(done[:,None],torch.full_like(p_data,.1),p_data).detach()
     losses=[float(v[key]) for v in metrics for key in ('critic_loss','actor_loss') if v.get(key) is not None]
     if not all(np.isfinite(x) for x in losses):raise RuntimeError('Nonfinite hybrid loss')
     return {
-        'profile':'V357_JOINT_HYBRID_MATD3_ZHANG_EQ27_28_CPU_PILOT',
+        'profile':'V362_JOINT_HYBRID_MATD3_GCS_NOVEL_DS_REWARD_CPU_PILOT',
         'envs':envs,'steps':steps,'seed':seed,
         'action_schema':'xy2+p_hello1+p_data1+dest8',
         'actor_obs_dim':95,'critic_state_dim':570,'critic_joint_action_dim':72,
         'zhang_eq27_28_integrated':True,
         'zhang_cognitive_reward_total':cognitive_reward_sum,
         'zhang_discovery_reward_total':discovery_reward_sum,
-        'mission_reward_semantics':'V357 V80 GCS/AoI + V288 Eq27/Eq28 + Zhang no-shield collision penalties; hybrid replay additionally rewards DATA deliveries/peer and subtracts actual radio energy and MAC retries',
+        'mission_reward_semantics':'V357 V80 GCS/AoI + V288 Eq27/Eq28 + Zhang no-shield penalties; V362 hybrid replay rewards ONLY newly accepted origin/cell DS evidence at GCS (2/entry), still rewards peer packets (0.2/packet) and penalizes radio energy and MAC retries; NOT raw GCS packet deliveries',
         'scenario_altitude_m':world.params.uav_alt_m,
         'scenario_fov_radius_m':world.params.fov_radius_m,
         'scenario_vmax_mps':world.params.v_max_mps,
@@ -159,6 +174,9 @@ def run_joint_radio_cpu_v345(*,envs:int=8,steps:int=12,seed:int=44,
         'algorithm':'hybrid CTDE MATD3 + straight-through Gumbel-Softmax categorical; not vanilla MATD3',
         'training_updates':model.updates,'last_loss':last,
         'gcs_delivered':totals['gcs_delivered'],
+        'gcs_novel_evidence':totals['gcs_novel_evidence'],
+        'gcs_information_reward_total':2.0*totals['gcs_novel_evidence'],
+        'gcs_packet_reward_disabled_v362':True,
         'gcs_offered':totals['gcs_offered'],
         'peer_delivered':totals['peer_delivered'],
         'actual_hello_packets':totals['actual_hello_packets'],

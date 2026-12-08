@@ -49,3 +49,28 @@ def test_expired_ack_boundary(offset,accept):
 
 def test_gcs_generation_age_pair_never_regresses_on_old_evidence():
     _aoi_pair()
+
+
+# V362 regression: GCS recipient accepts a resent packet but reward must
+# credit only genuinely new (origin,cell,generation,count) evidence, not seq/PDR.
+from tests import test_v362_gcs_novelty_antispam as anti_spam
+
+
+def test_gcs_duplicate_new_seq_packet_keeps_novelty_zero_after_first():
+    anti_spam.test_new_seq_old_evidence_does_not_mint_information_reward()
+
+
+def test_gcs_new_generation_without_new_counts_does_not_mint_reward():
+    anti_spam.test_newer_generation_without_new_sensor_count_gives_zero_new_credit()
+
+
+def test_gcs_multisource_mixed_packet_new_and_old_information():
+    anti_spam.test_mixed_duplicate_and_independent_entries_only_credits_new()
+
+
+def test_gcs_reward_pilot_real_actor_uses_only_new_evidence_not_pdr():
+    anti_spam.test_real_joint_actor_world_reports_gcs_novelty_separately_from_pdr()
+
+
+def test_gcs_different_relay_same_origin_evidence_is_not_new():
+    anti_spam.test_same_original_evidence_through_different_radio_relay_is_not_new()

@@ -25,7 +25,7 @@ DEDUP_RING_V67: int = 16
 ENV_SCALAR_FIELDS_V67 = frozenset((
     "now", "mission_epoch_us", "episode", "overflow", "event_count", "next_pid", "next_seq",
     "tx_power_current", "pdr_cohort_v308_enabled",
-    "stats_gcs", "stats_peer", "stats_mac_ack", "stats_e2e", "stats_retry", "stats_drop",
+    "stats_gcs", "gcs_novel_evidence_v362", "stats_peer", "stats_mac_ack", "stats_e2e", "stats_retry", "stats_drop",
     "stats_gcs_delivery_delay_us_v312", "stats_gcs_delivery_bits_v312",
     "stats_gcs_hops_v312", "stats_control_generated_v312",
     "dsdv_trigger_generated", "dsdv_trigger_rx", "dsdv_trigger_rebroadcast",
@@ -235,6 +235,7 @@ def make_shapes_v67(
         "pdr_expiry_v308": ((u_n, PDR_RING_V308), np.int32),
         "pdr_seq": ((u_n, PDR_RING_V67), np.int32),
         "pdr_expiry": ((u_n, PDR_RING_V67), np.int32),
+        "gcs_novel_evidence_v362": ((1,), np.int32),
         "stats_peer": ((1,), np.int32),
         "stats_mac_ack": ((1,), np.int32),
         "stats_e2e": ((1,), np.int32),
