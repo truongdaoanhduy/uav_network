@@ -133,6 +133,24 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
                 check_host_guards=False, failed=w["step_blocked"],
             )
 
+    # V341 opt-in extension points: source-compatible V80 behavior by default.
+    # Experimental worlds may validate eight application destination IDs and
+    # resolve them through local DSDV/decoded-HELLO masks without forking this
+    # 220-line physics/sensing/reward step or silently altering V336.
+    def _validate_application_actions(self, continuous, discrete):
+        from zhang_xue.gpu.kernels.mission_v93_validation import validate_actions_v246
+        w=self.buffers
+        self._launch(validate_actions_v246, self.envs, [
+            continuous,discrete,w["failed"],w["safety_reason"],w["done"],w["step_blocked"],
+        ])
+
+    def _resolve_application_destination(self, discrete):
+        from zhang_xue.gpu.kernels.inject_v67 import resolve_compact3_v67_unfailed
+        w=self.buffers;n=self.network
+        self._launch(resolve_compact3_v67_unfailed,(self.envs,6),[
+            n.state,n.dims,discrete,w["pos_xy"],n._dest_buf,w["step_blocked"],w["mask"],
+        ])
+
     def step(self, continuous, discrete):
         from zhang_xue.gpu.kernels.inject_v67 import compute_dirty_dest_v67_unfailed, inject_v67_unfailed, resolve_compact3_v67_unfailed
         from zhang_xue.gpu.kernels.mission_v79_kernels import _reward_v79, _sense_visible_v79, _sense_visible_v249
@@ -175,16 +193,14 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
             accel_mode=3
         if accel_mode and (disk_mode != 0 or disk_weight != 0):
             raise ValueError("V218 acceleration space cannot combine with V215 projection or reward penalty")
-        self._launch(validate_actions_v246, self.envs, [
-            continuous, discrete, w["failed"], w["safety_reason"], w["done"], w["step_blocked"],
-        ])
+        self._validate_application_actions(continuous,discrete)
         if p.energy_full_step_preflight:
             from zhang_xue.gpu.kernels.mission_energy_v252 import commit_retirement_v252, mute_unfunded_v252
             self._launch(mute_unfunded_v252, self.envs, [
                 n.state, w["battery"], w["step_blocked"], self.full_step_reserve_j,
             ])
         self._launch(compute_dirty_dest_v67_unfailed, (self.envs, 6, 7), [n.state, n.dims, w["step_blocked"]])
-        self._launch(resolve_compact3_v67_unfailed, (self.envs, 6), [n.state, n.dims, discrete, w["pos_xy"], n._dest_buf, w["step_blocked"], w["mask"]])
+        self._resolve_application_destination(discrete)
         self._launch(inject_v67_unfailed, (self.envs, 6), [n.state, n.dims, n._dest_buf, w["step_blocked"]])
         self._capture_hello_offers(w["step_blocked"])
         if p.source_dynamic_phy_v330:
