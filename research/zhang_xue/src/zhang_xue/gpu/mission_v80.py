@@ -22,6 +22,7 @@ class GPUWorldV80Params(GPUWorldV79Params):
     zhang_reward_no_shield: bool = False  # V284 Zhang Eq29-32 soft penalties
     swept_penalty_optin: bool = False  # V306: optional continuous swept-path diagnostic, not Zhang baseline
     source_dynamic_phy_v330: bool = False  # CPU-only 10ms moving PHY ablation, NOT exact SimPy
+    hello_power_control_v337: bool = False  # opt-in HELLO per-UAV power learning; original V336 unaffected
 
 
     def validate(self) -> None:
@@ -34,6 +35,10 @@ class GPUWorldV80Params(GPUWorldV79Params):
             raise ValueError("zhang_reward_no_shield must be bool")
         if type(self.swept_penalty_optin) is not bool:
             raise ValueError("swept_penalty_optin must be bool")
+        if type(self.hello_power_control_v337) is not bool:
+            raise ValueError('V337 HELLO power switch must be boolean')
+        if self.hello_power_control_v337 and (self.routing_profile!='dsdv' or self.source_dynamic_phy_v330 or self.tx_power_w!=0.1):
+            raise ValueError('V337 HELLO power requires DSDV, fixed 0.1W DATA/ACK, and V330 disabled')
         if type(self.source_dynamic_phy_v330) is not bool:
             raise ValueError("source_dynamic_phy_v330 must be bool")
         if self.source_dynamic_phy_v330 and (
@@ -67,6 +72,8 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
             from dataclasses import replace
             params=replace(params, source_dynamic_phy_v330=True)
         super().__init__(params)
+        if params.hello_power_control_v337:
+            self.network.dims.hello_power_control=1
         if params.source_dynamic_phy_v330:
             # CPU-only independent A2A snapshot cache, per directed link.
             # Episode identity makes masked selective resets safe.
@@ -79,7 +86,10 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
             self.buffers["zhang_violations"]=wp.zeros((self.envs,3),dtype=wp.int32,device=self.device)
         if params.energy_full_step_preflight:
             from zhang_xue.mobility.rotary_energy import steady_full_step_reserve_j
-            self.full_step_reserve_j = steady_full_step_reserve_j(params.v_max_mps, params.dt_s, params.tx_power_w)
+            self.full_step_reserve_j = steady_full_step_reserve_j(
+                params.v_max_mps, params.dt_s,
+                0.5 if params.hello_power_control_v337 else params.tx_power_w,
+            )
 
     def _network_moving_phy_v330(self):
         """10ms interpolated PHY windows on the same no-shield candidate motion.
@@ -195,6 +205,14 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
         self._launch(reject_mac_overflow_v248, self.envs, [
             n.data["overflow"], w["step_blocked"], w["failed"], w["safety_reason"],
         ])
+        # V337: apply the per-HELLO actual-airtime PA delta *before* checking
+        # post-MAC retirement; the regular motion kernel still charges baseline
+        # 0.1W once (exact, no double-counting). Failed worlds never commit.
+        if p.hello_power_control_v337:
+            from zhang_xue.gpu.kernels.hello_power_v337 import apply_hello_extra_energy_v337
+            self._launch(apply_hello_extra_energy_v337,(self.envs,6),[
+                n.state,w['battery'],w['battery_comp'],w['step_blocked'],
+            ])
         if p.energy_full_step_preflight:
             self._launch(commit_retirement_v252, (self.envs, 6), [
                 w["battery"], w["battery_comp"], w["step_blocked"], self.full_step_reserve_j,

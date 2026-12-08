@@ -18,6 +18,7 @@ from zhang_xue.gpu.kernels.mac_v67 import (
     _source_frame_sinr_v319,
     _flush_rx_interf_v307,
     _refresh_interf_v307,
+    _v337_main_tx_w,
 )
 from zhang_xue.gpu.state_v67 import (
     HAS_WARP,
@@ -412,7 +413,11 @@ if HAS_WARP:
             for rx in range(dims.n_radio):
                 if int(s.rx_lock[e, rx]) >= 0:
                     _flush_rx_interf_v307(s,e,rx,s.now[e])
-        s.tx_airtime[e, tx] = s.tx_airtime[e, tx] + _frame_airtime_v67(s, dims, e, tx)
+        finished_us=_frame_airtime_v67(s,dims,e,tx)
+        s.tx_airtime[e, tx] = s.tx_airtime[e, tx] + finished_us
+        if dims.hello_power_control != 0 and st == ST_TX and s.next_hop[e,tx] < 0:
+            s.hello_tx_airtime_us[e,tx] += finished_us
+            s.hello_extra_energy_j[e,tx] += (s.frame_tx_power[e,tx]-s.tx_power_current[e]) * 5.0e-6 * float(finished_us)
         s.state[e, tx] = wp.int8(ST_IDLE)
         s.deadline[e, tx] = NEVER_US
         if st == ST_TX_ACK:
@@ -690,7 +695,11 @@ if HAS_WARP:
             # Finish credits the full frame. Subtract the carried prefix
             # already billed in prior windows; add any current prefix left
             # unfinished at the end of this window.
-            s.tx_airtime[e, r] -= _carry_airtime_v67(s, dims, e, r)
+            carry_us=_carry_airtime_v67(s,dims,e,r)
+            s.tx_airtime[e, r] -= carry_us
+            if dims.hello_power_control != 0 and int(s.state[e,r]) == ST_TX and s.next_hop[e,r] < 0:
+                s.hello_tx_airtime_us[e,r] -= carry_us
+                s.hello_extra_energy_j[e,r] -= (s.frame_tx_power[e,r]-tx_p) * 5.0e-6 * float(carry_us)
             if dims.route_mode == 2:
                 s.tx_airtime[e,r] -= _v316_direct_ack_airtime_carry(s,dims,e,r)
             # Movement can deplete a radio between MAC windows. The event
@@ -713,11 +722,11 @@ if HAS_WARP:
                         _flush_rx_interf_v307(s,e,r,s.now[e])
                         # The receiver integrates desired power too, if gain
                         # changed between mission windows.
-                        s.rx_sig[e, r] = tx_p * s.gain[e, tx, r]
+                        s.rx_sig[e, r] = _v337_main_tx_w(s,dims,e,tx,tx_p) * s.gain[e, tx, r]
                         s.rx_interf_inst[e, r] = _sum_interf_v67(s,dims,e,r,tx,tx_p)
                     else:
                         prior_ok = s.rx_sig[e, r] >= (noise_w + s.rx_interf[e, r]) * snr_th
-                        signal = tx_p * s.gain[e, tx, r]
+                        signal = _v337_main_tx_w(s,dims,e,tx,tx_p) * s.gain[e, tx, r]
                         interf = _sum_interf_v67(s, dims, e, r, tx, tx_p)
                         if not prior_ok or signal <= 0.0 or signal < (noise_w + interf) * snr_th:
                             s.rx_corrupt[e, r] = wp.uint8(1)
@@ -953,7 +962,11 @@ if HAS_WARP:
                 _source_overlap_energy_v319(s,dims,e,end_t,tx_p)
             s.now[e] = end_t
         for r in range(dims.n_radio):
-            s.tx_airtime[e, r] += _carry_airtime_v67(s, dims, e, r)
+            carry_us=_carry_airtime_v67(s,dims,e,r)
+            s.tx_airtime[e,r]+=carry_us
+            if dims.hello_power_control != 0 and int(s.state[e,r]) == ST_TX and s.next_hop[e,r] < 0:
+                s.hello_tx_airtime_us[e,r] += carry_us
+                s.hello_extra_energy_j[e,r] += (s.frame_tx_power[e,r]-tx_p) * 5.0e-6 * float(carry_us)
             if dims.route_mode == 2:
                 s.tx_airtime[e,r] += _v316_direct_ack_airtime_carry(s,dims,e,r)
         s.event_count[e] = s.event_count[e] + ev
@@ -988,4 +1001,6 @@ if HAS_WARP:
         if failed[e] == wp.uint8(0):
             for r in range(dims.n_radio):
                 s.tx_airtime[e, r] = 0
+                s.hello_extra_energy_j[e, r] = 0.0
+                s.hello_tx_airtime_us[e,r] = 0
             _step_v67_lane(e, s, dims, dur_us, max_ev, tx_p, cca_th, noise_w, snr_th)

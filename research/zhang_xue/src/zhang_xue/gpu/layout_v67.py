@@ -65,6 +65,10 @@ def make_shapes_v67(
         "next_pid": ((1,), np.int32),
         "next_seq": ((1,), np.int32),
         "tx_power_current": ((1,), np.float32),
+        "hello_power_setting": ((r_n,), np.float32),
+        "frame_tx_power": ((r_n,), np.float32),
+        "hello_extra_energy_j": ((r_n,), np.float32),
+        "hello_tx_airtime_us": ((r_n,), np.int32),
         "rng": ((r_n,), np.uint64),
         "hello_rng": ((2*r_n,), np.uint64),  # [0:R] HELLO RNG, [R:2R] source channel RNG
         "radio_alive": ((r_n,), np.uint8),

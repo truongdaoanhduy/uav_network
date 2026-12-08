@@ -128,6 +128,11 @@ if HAS_WARP:
         s.q_order[e, r, 0] = phys
 
     @wp.func
+    def _v337_main_tx_w(s: NetworkBuffersV67, dims: SimDimsV67,
+                        e: int, tx: int, base_w: float) -> float:
+        return s.frame_tx_power[e, tx] if dims.hello_power_control != 0 else base_w
+
+    @wp.func
     def _sum_interf_v67(
         s: NetworkBuffersV67, dims: SimDimsV67, e: int, rx: int, excl: int, tx_p: float,
     ) -> float:
@@ -140,7 +145,7 @@ if HAS_WARP:
             # Original PHY frames (including multiple independent ACK sidecars)
             # contribute their own received power when their channels overlap.
             if main_active and _channel_overlaps_v323(dims.source_multichannel,int(s.dsdv_purge_due[e,excl + 2*dims.n_radio]),int(s.dsdv_purge_due[e,o + 2*dims.n_radio])) != 0 and (o != excl or s.rx_lock_direct_ack[e, rx] == wp.uint8(1)):
-                tot += tx_p * s.gain[e, o, rx]
+                tot += _v337_main_tx_w(s, dims, e, o, tx_p) * s.gain[e, o, rx]
             ack_cap = SOURCE_PHY_ACK_CAP if dims.source_multichannel != 0 else 1
             for ack_k in range(ack_cap):
                 ack_idx=o+ack_k*dims.n_radio
@@ -201,30 +206,32 @@ if HAS_WARP:
             p_ch6=float(0.0)
             p_ch11=float(0.0)
             for other in range(n):
-                rx_power=tx_p if rx==other else tx_p*s.gain[e,other,rx]
+                main_w=_v337_main_tx_w(s,dims,e,other,tx_p)
+                rx_main=main_w if rx==other else main_w*s.gain[e,other,rx]
+                rx_ack=tx_p if rx==other else tx_p*s.gain[e,other,rx]
                 if int(s.state[e,other]) == ST_TX or int(s.state[e,other]) == ST_TX_ACK:
                     ch=int(s.dsdv_purge_due[e,other+2*n])
                     if ch == SOURCE_CH_0:
-                        p_ch1+=rx_power
+                        p_ch1+=rx_main
                     elif ch == SOURCE_CH_1:
-                        p_ch6+=rx_power
+                        p_ch6+=rx_main
                     elif ch == SOURCE_CH_2:
-                        p_ch11+=rx_power
+                        p_ch11+=rx_main
                 for k in range(ack_cap):
                     ack_index=other+k*n
                     if s.direct_ack_end[e,ack_index] != NEVER_US:
                         ch_index=other+(3 if k==0 else 4+k)*n
                         ch=int(s.dsdv_purge_due[e,ch_index])
                         if ch == SOURCE_CH_0:
-                            p_ch1+=rx_power
+                            p_ch1+=rx_ack
                         elif ch == SOURCE_CH_1:
-                            p_ch6+=rx_power
+                            p_ch6+=rx_ack
                         elif ch == SOURCE_CH_2:
-                            p_ch11+=rx_power
+                            p_ch11+=rx_ack
             for target in range(n):
                 if target == rx:
                     continue
-                desired_power=tx_p*s.gain[e,target,rx]
+                desired_power=_v337_main_tx_w(s,dims,e,target,tx_p)*s.gain[e,target,rx]
                 if int(s.state[e,target]) == ST_TX or int(s.state[e,target]) == ST_TX_ACK:
                     nh=int(s.next_hop[e,target])
                     if nh < 0 or nh == rx:
@@ -240,7 +247,7 @@ if HAS_WARP:
                     ch_index=target+(3 if k==0 else 4+k)*n
                     ch=int(s.dsdv_purge_due[e,ch_index])
                     aggregate=p_ch1 if ch == SOURCE_CH_0 else (p_ch6 if ch==SOURCE_CH_1 else p_ch11)
-                    interference=wp.max(0.0,aggregate-desired_power)
+                    interference=wp.max(0.0,aggregate-tx_p*s.gain[e,target,rx])
                     if k==0:
                         idx=n+(2*target+1)*n+rx
                     else:
@@ -260,7 +267,9 @@ if HAS_WARP:
             idx = base + 2*dims.n_radio*dims.n_radio + ((kind-2)*dims.n_radio+tx)*dims.n_radio + rx
         duration_f = float(wp.max(1, duration))
         effective_interference = s.rx_interf_energy[e,idx] / duration_f
-        desired = s.tx_power_current[e] * s.gain[e,tx,rx]
+        desired_w = (_v337_main_tx_w(s,dims,e,tx,s.tx_power_current[e])
+                     if kind == 0 else s.tx_power_current[e])
+        desired = desired_w * s.gain[e,tx,rx]
         return desired / (noise_w + effective_interference)
 
     @wp.func
@@ -282,7 +291,7 @@ if HAS_WARP:
             if o != r and s.radio_alive[e, o] != wp.uint8(0):
                 st = int(s.state[e, o])
                 if (st == ST_TX or st == ST_TX_ACK) and _channel_overlaps_v323(dims.source_multichannel,wanted,int(s.dsdv_purge_due[e,o + 2*dims.n_radio])) != 0:
-                    tot += tx_p * s.gain[e, o, r]
+                    tot += _v337_main_tx_w(s,dims,e,o,tx_p) * s.gain[e, o, r]
                 # Original UavNetSim Channel.is_busy_for sees network-layer
                 # ACK direct Phy transmissions independently from MAC DATA.
                 ack_cap = SOURCE_PHY_ACK_CAP if dims.source_multichannel != 0 else 1
@@ -409,6 +418,12 @@ if HAS_WARP:
             slot_ch = int(s.active_slot[e,tx])
             if slot_ch >= 0:
                 s.dsdv_purge_due[e,tx + 2*dims.n_radio] = s.q_expiry[e,tx,slot_ch + 2*dims.q_cap]
+        # V337: sample once per *transmitted* frame (not enqueue/policy decision).
+        # DATA, MAC ACK, and source direct PHY ACK always retain source 0.1 W.
+        active_power=tx_p
+        if dims.hello_power_control != 0 and nh < 0 and is_ack == 0:
+            active_power=s.hello_power_setting[e,tx]
+        s.frame_tx_power[e,tx]=active_power
         # HELLO tx_channel populated from control FIFO before _start.
         s.state[e, tx] = wp.int8(ST_TX_ACK if is_ack == 1 else ST_TX)
         s.deadline[e, tx] = s.now[e] + dur
@@ -418,7 +433,7 @@ if HAS_WARP:
         for rx in range(dims.n_radio):
             if rx == tx or s.radio_alive[e, rx] == wp.uint8(0):
                 continue
-            p_rx = tx_p * s.gain[e, tx, rx]
+            p_rx = active_power * s.gain[e, tx, rx]
             # All contenders were selected from the same pre-start channel.
             # A same-slot contender cannot hear a frame that starts with it.
             same_slot = (ready_mask & (wp.uint32(1) << wp.uint32(rx))) != wp.uint32(0)

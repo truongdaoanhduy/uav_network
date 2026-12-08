@@ -174,6 +174,10 @@ if HAS_WARP:
             s.rx_sig_energy[e, r] = 0.0
             s.rx_sig[e, r] = 0.0
             s.tx_airtime[e, r] = 0
+            s.hello_power_setting[e, r] = 0.1
+            s.frame_tx_power[e, r] = 0.1
+            s.hello_extra_energy_j[e, r] = 0.0
+            s.hello_tx_airtime_us[e,r] = 0
             s.q_count[e, r] = wp.uint8(0)
             s.received_ptr[e, r] = wp.uint8(0)
             for k in range(16):

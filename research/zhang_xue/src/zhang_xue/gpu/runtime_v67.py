@@ -288,6 +288,7 @@ class WarpCompressedRadioNetworkV67:
         self.dims.enable_data_mule = 1 if enable_data_mule else 0
         self.dims.enable_peer = 1 if enable_peer else 0
         self.dims.enable_peer_telemetry = 1 if enable_peer_telemetry else 0
+        self.dims.hello_power_control = 0  # only explicit V337 pilot enables it
         self.dims.decentralized_peer_select = 1 if decentralized_peer_select else 0
         self.dims.aoi_ewma = 1 if aoi_ewma else 0
         self.dims.aoi_eta = float(aoi_eta)
@@ -481,6 +482,8 @@ class WarpCompressedRadioNetworkV67:
             inputs.append(failed)
         else:
             self.data["tx_airtime"].zero_()
+            self.data["hello_extra_energy_j"].zero_()
+            self.data["hello_tx_airtime_us"].zero_()
         wp.launch(kernel, dim=self.envs, inputs=inputs, device=self.device)
         if check_host_guards:
             faults = self.data["overflow"].numpy()

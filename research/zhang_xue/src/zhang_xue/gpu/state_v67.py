@@ -102,6 +102,7 @@ if HAS_WARP:
         overlap_weighted_sinr_optin: wp.int32  # V307 optional partial-overlap model
         decouple_wait_ack: wp.int32  # V307 optional MAC wait/receive separation
         source_multichannel: wp.int32  # V323 original UavNetSim 1/6/11 packet channels
+        hello_power_control: wp.int32  # V337 opt-in: per-radio per-frame HELLO power
         node_mask_all: wp.uint32
         difs_us: wp.int32
         sifs_us: wp.int32
@@ -123,6 +124,10 @@ if HAS_WARP:
         next_pid: wp.array(dtype=wp.int32)
         next_seq: wp.array(dtype=wp.int32)
         tx_power_current: wp.array(dtype=wp.float32)
+        hello_power_setting: wp.array2d(dtype=wp.float32)  # desired at next HELLO TX start, [E,R]
+        frame_tx_power: wp.array2d(dtype=wp.float32)  # immutable main MAC frame Ptx, [E,R]
+        hello_extra_energy_j: wp.array2d(dtype=wp.float32)  # extra DC joules vs base HELLO, current tick
+        hello_tx_airtime_us: wp.array2d(dtype=wp.int32)  # actual HELLO TX airtime incl cross-window
         rng: wp.array2d(dtype=wp.uint64)
         hello_rng: wp.array2d(dtype=wp.uint64)
         radio_alive: wp.array2d(dtype=wp.uint8)
