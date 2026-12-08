@@ -297,6 +297,10 @@ class WarpCompressedRadioNetworkV67:
         self.dims.upstream_hello_jitter = int(upstream_hello_jitter)
         self.routing_profile = routing_profile
         self.dims.route_mode = {"legacy": 0, "greedy": 1, "dsdv": 2}[routing_profile]
+        # Source DSDV accepts advertised route metrics beyond the network
+        # diameter; packet forwarding remains independently loop-guarded.
+        if self.dims.route_mode == 2:
+            self.dims.max_hops = 126
         self.dims.source_multichannel = int(source_multichannel)
         self.source_multichannel = source_multichannel
         self.dims.node_mask_all = (1 << self.radio_n) - 1

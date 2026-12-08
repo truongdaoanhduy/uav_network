@@ -1,7 +1,7 @@
 """v6.7/v7.1 Parameterized Warp MAC Device Functions (Zero-Copy FIFO, Data-Mule, UavNetSim PHY)."""
 from __future__ import annotations
 
-from .pdr_v251 import pdr_receive_v251
+from .pdr_v251 import pdr_receive_v251, pdr_receive_source_v329
 
 from zhang_xue.gpu.state_v67 import (
     HAS_WARP,
@@ -12,6 +12,7 @@ from zhang_xue.gpu.state_v67 import (
     PKT_E2E_ACK,
     PKT_TTL_US,
     SOURCE_ATTEMPT_CAP,
+    V329_DELIVERED_WORDS,
     SOURCE_PHY_ACK_CAP,
     DSDV_CTRL_CAP,
     SOURCE_CH_0, SOURCE_CH_1, SOURCE_CH_2,
@@ -93,6 +94,9 @@ if HAS_WARP:
         s.q_src[e, r, phys] = wp.int8(src)
         s.q_dst[e, r, phys] = wp.int8(dst)
         s.q_seq[e, r, phys] = seq
+        # Single per-radio admission sequence shared with DSDV control FIFO.
+        s.q_arrival[e, r, phys] = s.tx_arrival_next[e, r]
+        s.tx_arrival_next[e, r] += 1
         s.q_expiry[e, r, phys] = exp
         s.q_expiry[e, r, phys + dims.q_cap] = 0  # 0=tx queue, not DSDV waiting list
         s.q_visited[e, r, phys] = vis
@@ -300,6 +304,23 @@ if HAS_WARP:
         ptr = int(ptr_arr[e, rx, src])
         seq_arr[e, rx, src, ptr] = seq
         ptr_arr[e, rx, src] = wp.uint8((ptr + 1) & 15)
+        return 0
+
+    @wp.func
+    def _v329_exact_delivered(s: NetworkBuffersV67, e: int, rx: int, src: int, seq: int) -> int:
+        # Source metric uses an unbounded set of DATA IDs. For our finite
+        # 1200-step episode, a bitmap is exact and never silently evicts.
+        # Unsupported ids fail closed rather than falsely counting a repeat.
+        if seq < 1 or seq > V329_DELIVERED_WORDS * 32:
+            s.overflow[e] = wp.uint8(1)
+            return 1
+        index = seq - 1
+        word = index // 32
+        bit = wp.uint32(1) << wp.uint32(index % 32)
+        old = s.dsdv_delivered_bitmap[e, rx, src, word]
+        if old & bit != wp.uint32(0):
+            return 1
+        s.dsdv_delivered_bitmap[e, rx, src, word] = old | bit
         return 0
 
     @wp.func
@@ -524,8 +545,13 @@ if HAS_WARP:
     @wp.func
     def _deliver_data_v67(s: NetworkBuffersV67, dims: SimDimsV67, e: int, rx: int, tx_node: int, slot: int, src: int, seq: int):
         if dims.enable_pdr_audit != 0 and rx == dims.gcs_id and 0 <= src and src < dims.n_uav:
-            pdr_receive_v251(s, e, src, seq, s.q_expiry[e, tx_node, slot])
-        if _dedup_seen_v67(s.delivered_seq, s.delivered_ptr, e, rx, src, seq) == 0:
+            if dims.route_mode == 2:
+                pdr_receive_source_v329(s, e, src, seq, s.q_expiry[e, tx_node, slot])
+            else:
+                pdr_receive_v251(s, e, src, seq, s.q_expiry[e, tx_node, slot])
+        is_dup = (_v329_exact_delivered(s, e, rx, src, seq) if dims.route_mode == 2
+                  else _dedup_seen_v67(s.delivered_seq, s.delivered_ptr, e, rx, src, seq))
+        if is_dup == 0:
             if rx == dims.gcs_id:
                 wp.atomic_add(s.stats_gcs, e, 1)
                 if dims.route_mode != 0:

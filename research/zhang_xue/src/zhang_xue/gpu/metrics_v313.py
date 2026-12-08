@@ -25,6 +25,8 @@ def read_production_metrics(net, *, terminal_worlds=None) -> dict:
     def get(name):
         return net.data[name].numpy().astype(np.int64).reshape(-1)
 
+    historical_requested = get('v329_gcs_requested_total')
+    historical_admitted = get('v329_gcs_admitted_total')
     historical_offered = get('v313_gcs_offered_total')
     historical_received = get('v313_gcs_received_total')
     historical_delay = get('v313_gcs_delays_total_us')
@@ -35,6 +37,8 @@ def read_production_metrics(net, *, terminal_worlds=None) -> dict:
     historical_invalid = get('v313_invalid_episodes')
     censored_on_reset = get('v313_censored_unreceived_at_reset')
 
+    current_requested = get('pdr_gcs_requested')
+    current_admitted = get('pdr_gcs_admitted')
     current_offered = get('pdr_gcs_offered')
     current_received = get('pdr_gcs_received')
     current_delay = get('stats_gcs_delivery_delay_us_v312')
@@ -68,6 +72,8 @@ def read_production_metrics(net, *, terminal_worlds=None) -> dict:
     completed_invalid = int(historical_invalid.sum() + current_invalid[terminal].sum())
     all_invalid = completed_invalid + int(current_invalid[active].sum())
 
+    complete_req = int(historical_requested.sum() + current_requested[terminal].sum())
+    complete_admit = int(historical_admitted.sum() + current_admitted[terminal].sum())
     complete_off = int(historical_offered.sum() + current_offered[terminal].sum())
     complete_rx = int(historical_received.sum() + current_received[terminal].sum())
     complete_delay = int(historical_delay.sum() + current_delay[terminal].sum())
@@ -91,6 +97,8 @@ def read_production_metrics(net, *, terminal_worlds=None) -> dict:
         'world_count': len(current_offered),
         'completed_episodes_count': int(episodes.sum() + terminal.sum()),
         'explicitly_finalized_heldout_worlds': int(terminal.sum()),
+        'completed_gcs_action_requests': complete_req,
+        'completed_gcs_data_admitted_to_tx_queue': complete_admit,
         'completed_gcs_offered': complete_off,
         'completed_gcs_received': complete_rx,
         'completed_episode_delivery_ratio_percent': (
@@ -107,6 +115,8 @@ def read_production_metrics(net, *, terminal_worlds=None) -> dict:
         'completed_gcs_wire_bits': complete_bits,
         'completed_hello_generations': complete_hello,
         'completed_unreceived_censored_by_reset': complete_censored,
+        'active_episode_gcs_action_requests': int(current_requested[active].sum()),
+        'active_episode_gcs_data_admitted_to_tx_queue': int(current_admitted[active].sum()),
         'active_episode_gcs_offered': int(current_offered[active].sum()),
         'active_episode_gcs_received': int(current_received[active].sum()),
         'active_episode_pending_unreceived': int(current_outstanding[active].sum()),
@@ -122,6 +132,8 @@ def read_production_metrics(net, *, terminal_worlds=None) -> dict:
         'control_fifo_capacity_per_radio': DSDV_CTRL_CAP,
         'active_episode_gcs_wire_bits': int(current_bits[active].sum()),
         'active_episode_received_delay_sum_us': int(current_delay[active].sum()),
+        'all_at_stop_gcs_action_requests': int(historical_requested.sum() + current_requested.sum()),
+        'all_at_stop_gcs_data_admitted_to_tx_queue': int(historical_admitted.sum() + current_admitted.sum()),
         'all_at_stop_gcs_offered': overall_off,
         'all_at_stop_gcs_received': overall_rx,
         'all_at_stop_delivery_ratio_percent': (
@@ -132,6 +144,9 @@ def read_production_metrics(net, *, terminal_worlds=None) -> dict:
         'scientific_pdr_counter_valid': all_invalid == 0,
         'source_full_uavnetsim_equivalence_proven': False,
         'pdr_limitations': (
+            'Action requests, DATA offered after destination routing, and DATA '
+            'admitted to the packet queue have different denominators. '
+            'Original UavNetSim generates DATA independently of RL GCS action. '
             'A completed episode counts any packet not delivered before the '
             'episode closes as undelivered (including in-flight). The cohort '
             'clock is censored on reset/terminal; this is GCS mission PDR, '

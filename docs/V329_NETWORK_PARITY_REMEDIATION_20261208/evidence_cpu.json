@@ -1,0 +1,76 @@
+{
+  "date_utc": "2026-12-08",
+  "upstream_commit": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
+  "base_v328_commit": "2d8389977f076d4b1db12944365cb7daef22b1f2",
+  "suite": {
+    "passed": 302,
+    "skipped": 64,
+    "deselected_historic_stale": 2,
+    "excluded_file": "tests/test_v328_network_source_parity_counterexamples.py"
+  },
+  "v329_positive_source_regressions": 11,
+  "upstream_source_tests_passed": 28,
+  "runtime_runs": [
+    {
+      "env_steps": "16x10",
+      "status": "V84_ROLLOUT_COMPLETED",
+      "envs": 16,
+      "world_steps": 10,
+      "replay_rows_inserted": 160,
+      "learner_updates": 3,
+      "overflow_checked_steps": 10,
+      "network_metrics": {
+        "all_at_stop_gcs_action_requests": 757,
+        "all_at_stop_gcs_data_admitted_to_tx_queue": 757,
+        "all_at_stop_gcs_offered": 757,
+        "all_at_stop_gcs_received": 757,
+        "scientific_pdr_counter_valid": true,
+        "active_dsdv_control_lost": 0,
+        "invalid_pdr_episode_count": 0
+      }
+    },
+    {
+      "env_steps": "256x60",
+      "status": "V84_ROLLOUT_COMPLETED",
+      "envs": 256,
+      "world_steps": 60,
+      "replay_rows_inserted": 15360,
+      "learner_updates": 60,
+      "overflow_checked_steps": 60,
+      "network_metrics": {
+        "all_at_stop_gcs_action_requests": 20614,
+        "all_at_stop_gcs_data_admitted_to_tx_queue": 20614,
+        "all_at_stop_gcs_offered": 20614,
+        "all_at_stop_gcs_received": 20553,
+        "scientific_pdr_counter_valid": true,
+        "active_dsdv_control_lost": 0,
+        "invalid_pdr_episode_count": 0
+      }
+    },
+    {
+      "env_steps": "1024x5",
+      "status": "V84_ROLLOUT_COMPLETED",
+      "envs": 1024,
+      "world_steps": 5,
+      "replay_rows_inserted": 5120,
+      "learner_updates": 5,
+      "overflow_checked_steps": 5,
+      "network_metrics": {
+        "all_at_stop_gcs_action_requests": 24500,
+        "all_at_stop_gcs_data_admitted_to_tx_queue": 24500,
+        "all_at_stop_gcs_offered": 24500,
+        "all_at_stop_gcs_received": 24500,
+        "scientific_pdr_counter_valid": true,
+        "active_dsdv_control_lost": 0,
+        "invalid_pdr_episode_count": 0
+      }
+    }
+  ],
+  "open_parity_gaps": [
+    "A2A channel/position snapshots during 1-second mission network tick",
+    "Source auto-generated DATA and original PDR denominator vs mission RL-gated injection"
+  ],
+  "gpu_executed": false,
+  "full_simpy_warp_packet_parity_proven": false,
+  "20k_training_executed": false
+}

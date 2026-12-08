@@ -155,6 +155,8 @@ if HAS_WARP:
             dest_out[e, u] = -1
             return
         if act == 1:
+            if s.dirty_dest[e, u, dims.gcs_id] != wp.uint8(0):
+                wp.atomic_add(s.pdr_gcs_requested, e, 1)
             dest_out[e, u] = dims.gcs_id if (s.dirty_dest[e, u, dims.gcs_id] != wp.uint8(0) and s.route_hop[e, u, dims.gcs_id] >= 0 and s.route_expiry[e, u, dims.gcs_id] > s.now[e]) else -1
             return
         if dims.enable_peer == 0:
@@ -218,6 +220,8 @@ if HAS_WARP:
         # V80 advertises local RF outage through the action mask, while
         # radio_alive tracks battery and can remain true inside a blackout.
         # Masked application requests are no-send; transit/HELLO still use MAC.
+        if a == 1 and action_mask[e, u, 1] == wp.uint8(0) and s.dirty_dest[e, u, dims.gcs_id] != wp.uint8(0):
+            wp.atomic_add(s.pdr_gcs_requested, e, 1)
         if a <= 0 or a > 2 or action_mask[e, u, a] == wp.uint8(0):
             dest_out[e, u] = -1
             return
@@ -386,6 +390,8 @@ if HAS_WARP:
             now + PKT_TTL_US, wp.uint32(1) << wp.uint32(u), 0, cnt,
         )
         if slot >= 0:
+            if dims.enable_pdr_audit != 0 and dst == dims.gcs_id:
+                wp.atomic_add(s.pdr_gcs_admitted,e,1)
             for k in range(cnt):
                 s.q_word0[e, u, slot, k] = s.pending_word0[e, u, p_idx, k]
                 s.q_word1[e, u, slot, k] = s.pending_word1[e, u, p_idx, k]

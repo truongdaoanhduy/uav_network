@@ -70,7 +70,8 @@ if HAS_WARP:
             # Do not delete a source DSDV packet at the exact deadline;
             # it can be admitted to MAC when a route appears on that tick.
             if (s.q_expiry[e, r, phys] < t_min or
-                    (dims.route_mode != 2 and s.q_expiry[e, r, phys] == t_min)):
+                    (s.q_expiry[e, r, phys] == t_min and
+                     (dims.route_mode != 2 or s.q_expiry[e, r, phys + dims.q_cap] == 0))):
                 if phys == int(s.active_slot[e, r]):
                     s.active_slot[e, r] = wp.int16(-1)
                     s.retries[e, r] = wp.uint8(0)
@@ -150,7 +151,23 @@ if HAS_WARP:
             dst = int(s.q_dst[e,r,phys])
             nh = int(s.route_hop[e,r,dst]) if s.route_expiry[e,r,dst] > t else -1
             if nh >= 0:
+                # DSDV waiting_list moves the DATA back into the transmitting
+                # queue at this polling instant. Its FIFO admission is NEW;
+                # an already queued HELLO must not be overtaken.
+                s.q_arrival[e,r,phys] = s.tx_arrival_next[e,r]
+                s.tx_arrival_next[e,r] += 1
                 s.q_expiry[e,r,phys+dims.q_cap] = 0
+                # Moving from waiting_list back to transmitting_queue must
+                # put the packet AFTER already queued DATA. Rearrange queue
+                # order as well as the cross-type arrival ticket, otherwise
+                # DATA admitted during route discovery gets overtaken.
+                tail = int(s.q_count[e,r]) - 1
+                for j in range(p,tail):
+                    s.q_order[e,r,j] = s.q_order[e,r,j+1]
+                s.q_order[e,r,tail] = wp.uint8(phys)
+                # Do not advance p: next waiting entry shifted into p.
+                # This terminates because returned packet now has tag==0.
+                continue
             else:
                 s.q_expiry[e,r,phys+dims.q_cap] = t + DSDV_WAITING_POLL_US
             p += 1
@@ -492,7 +509,7 @@ if HAS_WARP:
             seq = int(s.q_seq[e, tx, slot])
             ptype = int(s.q_type[e, tx, slot])
             ack_eligible = int(0)
-            if s.now[e] >= s.q_expiry[e, tx, slot]:
+            if dims.route_mode != 2 and s.now[e] >= s.q_expiry[e, tx, slot]:
                 # Keep historical PHY ACK for an already decoded but expired
                 # application frame. This explicitly does NOT imply custody.
                 wp.atomic_add(s.stats_ttl, e, 1)
@@ -824,37 +841,47 @@ if HAS_WARP:
                     if (ready_mask & (wp.uint32(1) << wp.uint32(r))) == wp.uint32(0):
                         s.state[e, r] = wp.int8(ST_IDLE)
                         s.deadline[e, r] = NEVER_US
-                    elif s.hello_pending[e, r] != wp.uint8(0) and not (int(s.retries[e, r]) > 0 and int(s.active_slot[e, r]) >= 0):
-                        s.active_slot[e, r] = wp.int16(-1)
-                        pid = int(0)
-                        if dims.route_mode == 2:
-                            head = int(s.dsdv_ctrl_head[e,r])
-                            s.dsdv_purge_due[e,r + 2*dims.n_radio] = s.dsdv_ctrl_ids[e,r,head + DSDV_CTRL_CAP]
-                            token = _v315_ctrl_pop(s, e, r)
-                            pid = wp.abs(token)
-                            s.dsdv_active_trigger_id[e, r] = token if token > 0 else 0
-                            # Source HelloPacket references the sender's route
-                            # table; snapshot at TX rather than packet generation.
-                            _v315_snapshot_hello(s, dims, e, r)
-                        else:
-                            s.hello_pending[e, r] = wp.uint8(0)
-                            pid = s.next_pid[e]
-                            s.next_pid[e] = pid + 1
-                        _start_v67(s, dims, e, r, HELLO_V89_TX_US if dims.enable_peer_telemetry != 0 else UPSTREAM_HELLO_US, -1, 0, pid, tx_p, cca_th, noise_w, snr_th, ready_mask)
-                    elif int(s.q_count[e, r]) > 0:
-                        phys0 = _select_routable_slot_v67(s, dims, e, r, t_min)
-                        if phys0 < 0:
-                            s.state[e, r] = wp.int8(ST_IDLE)
-                            s.deadline[e, r] = NEVER_US
-                        else:
+                    else:
+                        # Source Drone.feed_packet() consumes one mixed FIFO.
+                        # Preserve enqueue order across DATA and DSDV HELLO;
+                        # a MAC retransmit remains attached to its active frame.
+                        phys0 = _select_routable_slot_v67(s, dims, e, r, t_min) if int(s.q_count[e, r]) > 0 else -1
+                        retry_owns = int(s.retries[e, r]) > 0 and int(s.active_slot[e, r]) >= 0
+                        ctrl_head = int(s.dsdv_ctrl_head[e, r])
+                        hello_first = s.hello_pending[e, r] != wp.uint8(0) and (
+                            dims.route_mode != 2 or (
+                                not retry_owns and (phys0 < 0 or (
+                                    s.dsdv_ctrl_arrival[e, r, ctrl_head] <
+                                    s.q_arrival[e, r, phys0]
+                                ))
+                            )
+                        )
+                        if hello_first:
+                            s.active_slot[e, r] = wp.int16(-1)
+                            pid = int(0)
+                            if dims.route_mode == 2:
+                                head = int(s.dsdv_ctrl_head[e,r])
+                                s.dsdv_purge_due[e,r + 2*dims.n_radio] = s.dsdv_ctrl_ids[e,r,head + DSDV_CTRL_CAP]
+                                token = _v315_ctrl_pop(s, e, r)
+                                pid = wp.abs(token)
+                                s.dsdv_active_trigger_id[e, r] = token if token > 0 else 0
+                                # Source HelloPacket references the sender's route
+                                # table; snapshot at TX rather than packet generation.
+                                _v315_snapshot_hello(s, dims, e, r)
+                            else:
+                                s.hello_pending[e, r] = wp.uint8(0)
+                                pid = s.next_pid[e]
+                                s.next_pid[e] = pid + 1
+                            _start_v67(s, dims, e, r, HELLO_V89_TX_US if dims.enable_peer_telemetry != 0 else UPSTREAM_HELLO_US, -1, 0, pid, tx_p, cca_th, noise_w, snr_th, ready_mask)
+                        elif phys0 >= 0:
                             dst = int(s.q_dst[e, r, phys0])
                             nh = int(s.route_hop[e, r, dst])
                             s.active_slot[e, r] = wp.int16(phys0)
                             dur = E2E_ACK_FRAME_US if int(s.q_type[e, r, phys0]) == PKT_E2E_ACK else (dims.data_header_us + 32 * int(s.q_entries[e, r, phys0]))
                             _start_v67(s, dims, e, r, dur, nh, 0, int(s.q_pid[e, r, phys0]), tx_p, cca_th, noise_w, snr_th, ready_mask)
-                    else:
-                        s.state[e, r] = wp.int8(ST_IDLE)
-                        s.deadline[e, r] = NEVER_US
+                        else:
+                            s.state[e, r] = wp.int8(ST_IDLE)
+                            s.deadline[e, r] = NEVER_US
                 elif st == ST_SIFS and s.deadline[e, r] == t_min:
                     _start_v67(s, dims, e, r, TX_MAC_ACK_US, int(s.ack_dst[e, r]), 1, int(s.ack_pid[e, r]), tx_p, cca_th, noise_w, snr_th, ready_mask)
                 elif st == ST_WAIT_ACK and s.deadline[e, r] == t_min:

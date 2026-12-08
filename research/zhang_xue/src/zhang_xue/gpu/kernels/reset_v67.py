@@ -7,7 +7,7 @@ from zhang_xue.gpu.state_v67 import (
     HAS_WARP,
     NEVER_US,
     UAVNETSIM_TX_POWER_W,
-    DSDV_PURGE_US, DSDV_WAITING_POLL_US, DSDV_CTRL_CAP, DSDV_SEEN_CAP, SOURCE_ATTEMPT_CAP, SOURCE_PHY_ACK_CAP,
+    DSDV_PURGE_US, DSDV_WAITING_POLL_US, DSDV_CTRL_CAP, DSDV_SEEN_CAP, SOURCE_ATTEMPT_CAP, SOURCE_PHY_ACK_CAP, V329_DELIVERED_WORDS,
     PDR_RING_V67,
     PDR_RING_V308,
     ST_IDLE,
@@ -34,6 +34,8 @@ if HAS_WARP:
         # Only source-derived DSDV canonical routing is aggregated.
         if dims.route_mode == 2 and s.now[e] > 0:
             s.v313_completed_episodes[e] = s.v313_completed_episodes[e] + 1
+            s.v329_gcs_requested_total[e] += wp.int64(s.pdr_gcs_requested[e])
+            s.v329_gcs_admitted_total[e] += wp.int64(s.pdr_gcs_admitted[e])
             s.v313_gcs_offered_total[e] += wp.int64(s.pdr_gcs_offered[e])
             s.v313_gcs_received_total[e] += wp.int64(s.pdr_gcs_received[e])
             s.v313_gcs_delays_total_us[e] += s.stats_gcs_delivery_delay_us_v312[e]
@@ -70,6 +72,8 @@ if HAS_WARP:
         s.dsdv_trigger_rebroadcast[e] = 0
         s.dsdv_control_enqueued[e] = 0
         s.dsdv_control_lost[e] = 0
+        s.pdr_gcs_requested[e] = 0
+        s.pdr_gcs_admitted[e] = 0
         s.pdr_gcs_offered[e] = 0
         s.pdr_gcs_received[e] = 0
         for u in range(dims.n_uav):
@@ -116,9 +120,11 @@ if HAS_WARP:
             s.dsdv_purge_due[e, r + dims.n_radio] = DSDV_WAITING_POLL_US if dims.route_mode == 2 else NEVER_US
             s.dsdv_ctrl_head[e, r] = wp.uint8(0)
             s.dsdv_ctrl_count[e, r] = wp.uint8(0)
+            s.tx_arrival_next[e, r] = 1
             s.dsdv_active_trigger_id[e, r] = 0
             s.dsdv_seen_ptr[e, r] = wp.uint8(0)
             for k in range(DSDV_CTRL_CAP):
+                s.dsdv_ctrl_arrival[e, r, k] = 0
                 s.dsdv_ctrl_ids[e, r, k] = 0
                 s.dsdv_ctrl_ids[e,r,k + DSDV_CTRL_CAP] = wp.int32(1)
             for k in range(DSDV_SEEN_CAP):
@@ -172,6 +178,7 @@ if HAS_WARP:
             for q in range(dims.q_cap):
                 s.q_order[e, r, q] = wp.uint8(0)
                 s.q_used[e, r, q] = wp.uint8(0)
+                s.q_arrival[e, r, q] = 0
                 s.q_expiry[e,r,q + 2*dims.q_cap] = wp.int32(1)
                 s.q_expiry[e,r,q + dims.q_cap] = 0
             for d in range(dims.n_radio):
@@ -197,6 +204,8 @@ if HAS_WARP:
                 s.hello_rx_at_us[e, r, d] = -1
                 for k in range(4):
                     s.hello_rx_pose[e, r, d, k] = 0.0
+                for word in range(V329_DELIVERED_WORDS):
+                    s.dsdv_delivered_bitmap[e, r, d, word] = wp.uint32(0)
                 s.delivered_ptr[e, r, d] = wp.uint8(0)
                 s.delivered_ack_ptr[e, r, d] = wp.uint8(0)
                 for k in range(16):

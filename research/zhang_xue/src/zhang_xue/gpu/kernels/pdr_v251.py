@@ -1,8 +1,10 @@
 """Exact cohort tracking for once-per-second GCS-destined DATA offers.
 
 Sequence identity survives MAC retries and hop forwarding. A bounded per-source
-registry suffices because packets are ineligible for delivery at expiry; adding
-a second live offer to the same bucket explicitly invalidates the audit.
+registry suffices for once-per-step GCS generation. V329 source DSDV credits
+a frame that finished reception after expiration if it was admitted before
+expiry; custom legacy/PEER delivery continues to enforce receipt-time TTL.
+Adding a second live offer to the same bucket explicitly invalidates the audit.
 """
 from zhang_xue.gpu.state_v67 import (
     HAS_WARP, PDR_BUCKET_US, PDR_RING_V67, PDR_RING_V308, PDR_RING_MASK_V308, PKT_TTL_US, NetworkBuffersV67, wp,
@@ -31,7 +33,17 @@ if HAS_WARP:
 
     @wp.func
     def pdr_receive_v251(s: NetworkBuffersV67, e: int, src: int, seq: int, expiry: int):
-        if seq <= 0 or s.now[e] >= expiry:
+        _pdr_receive_v329(s, e, src, seq, expiry, 0)
+
+    @wp.func
+    def pdr_receive_source_v329(s: NetworkBuffersV67, e: int, src: int, seq: int, expiry: int):
+        # Pinned DSDV credits PHY-decoded DATA even when its timestamp expires
+        # during transit; source does not apply an application deadline at RX.
+        _pdr_receive_v329(s, e, src, seq, expiry, 1)
+
+    @wp.func
+    def _pdr_receive_v329(s: NetworkBuffersV67, e: int, src: int, seq: int, expiry: int, allow_late: int):
+        if seq <= 0 or (allow_late == 0 and s.now[e] >= expiry):
             return
         if s.pdr_cohort_v308_enabled[e] != 0:
             total = s.pdr_offer_idx[e, src]

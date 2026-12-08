@@ -14,7 +14,7 @@ from typing import Dict
 
 import numpy as np
 
-from .state_v67 import PDR_RING_V67, PDR_RING_V308, DSDV_SEEN_CAP, DSDV_CTRL_CAP, SOURCE_PHY_ACK_CAP
+from .state_v67 import PDR_RING_V67, PDR_RING_V308, DSDV_SEEN_CAP, DSDV_CTRL_CAP, SOURCE_PHY_ACK_CAP, V329_DELIVERED_WORDS
 
 LAYOUT_ID_V251 = "v67_datamule_splitmix64_pdr_v251"
 
@@ -36,7 +36,7 @@ ENV_SCALAR_FIELDS_V67 = frozenset((
     "v313_gcs_offered_total", "v313_gcs_received_total",
     "v313_gcs_delays_total_us", "v313_gcs_bits_total",
     "v313_gcs_hops_total", "v313_hello_generated_total",
-    "stats_ttl", "stats_loop", "pdr_gcs_offered", "pdr_gcs_received",
+    "stats_ttl", "stats_loop", "pdr_gcs_requested", "pdr_gcs_admitted", "v329_gcs_requested_total", "v329_gcs_admitted_total", "pdr_gcs_offered", "pdr_gcs_received",
 ))
 
 
@@ -81,6 +81,8 @@ def make_shapes_v67(
         "dsdv_ctrl_count": ((r_n,), np.uint8),
         "dsdv_ctrl_head": ((r_n,), np.uint8),
         "dsdv_ctrl_ids": ((r_n, 2*DSDV_CTRL_CAP), np.int32),  # [0:CAP] token; [CAP:2*CAP] source channel
+        "dsdv_ctrl_arrival": ((r_n, DSDV_CTRL_CAP), np.int32),  # source-queue admission tickets
+        "tx_arrival_next": ((r_n,), np.int32),
         "dsdv_active_trigger_id": ((r_n,), np.int32),
         "dsdv_seen_ids": ((r_n, DSDV_SEEN_CAP), np.int32),
         "dsdv_seen_ptr": ((r_n,), np.uint8),
@@ -154,6 +156,7 @@ def make_shapes_v67(
         "q_src": ((r_n, q_cap), np.int8),
         "q_dst": ((r_n, q_cap), np.int8),
         "q_seq": ((r_n, q_cap), np.int32),
+        "q_arrival": ((r_n, q_cap), np.int32),
         # [0:Q] immutable packet expiration; [Q:2Q] source DSDV waiting check
         # due (0=normal TX queue; nonzero=waiting_list).
         "q_expiry": ((r_n, 3*q_cap), np.int32),  # [0:Q] expiration; [Q:2Q] waiting tag; [2Q:3Q] source channel
@@ -171,6 +174,7 @@ def make_shapes_v67(
         "received_pid": ((r_n, DEDUP_RING_V67), np.int32),
         "received_ptr": ((r_n,), np.uint8),
         "delivered_seq": ((r_n, r_n, DEDUP_RING_V67), np.int32),
+        "dsdv_delivered_bitmap": ((r_n, r_n, V329_DELIVERED_WORDS), np.uint32),
         "delivered_ptr": ((r_n, r_n), np.uint8),
         "delivered_ack_seq": ((r_n, r_n, DEDUP_RING_V67), np.int32),
         "delivered_ack_ptr": ((r_n, r_n), np.uint8),
@@ -205,6 +209,10 @@ def make_shapes_v67(
         "v313_gcs_bits_total": ((1,), np.int64),
         "v313_gcs_hops_total": ((1,), np.int64),
         "v313_hello_generated_total": ((1,), np.int64),
+        "pdr_gcs_requested": ((1,), np.int32),
+        "pdr_gcs_admitted": ((1,), np.int32),
+        "v329_gcs_requested_total": ((1,), np.int64),
+        "v329_gcs_admitted_total": ((1,), np.int64),
         "pdr_gcs_offered": ((1,), np.int32),
         "pdr_gcs_received": ((1,), np.int32),
         "pdr_invalid": ((u_n,), np.uint8),

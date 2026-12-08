@@ -66,6 +66,7 @@ ROUTE_TTL_US: int = _US["neighbor_lifetime_us"]
 DSDV_PURGE_US: int = _US["dsdv_purge_interval_us"]
 DSDV_WAITING_POLL_US: int = _US["dsdv_waiting_poll_us"]  # pinned Dsdv.__init__.check_interval
 DSDV_FEED_POLL_US: int = _US["feed_packet_poll_us"]
+V329_DELIVERED_WORDS: int = 512  # 16384 generated DATA ids per episode (6x1200 needs at most 7200), fail-closed beyond
 DSDV_CTRL_CAP: int = 200  # V327: source DATA max queue-size envelope; source HELLO queue is unbounded, so fail closed above 200
 SOURCE_PHY_ACK_CAP: int = 8  # V323 bounded independent source Channel.transmit ACK sidecars per node; fail closed on full
 DSDV_SEEN_CAP: int = 1024  # exact open-addressed immediate HELLO ID set per radio; fail closed on full
@@ -137,6 +138,8 @@ if HAS_WARP:
         dsdv_ctrl_count: wp.array2d(dtype=wp.uint8)
         dsdv_ctrl_head: wp.array2d(dtype=wp.uint8)
         dsdv_ctrl_ids: wp.array3d(dtype=wp.int32)
+        dsdv_ctrl_arrival: wp.array3d(dtype=wp.int32)
+        tx_arrival_next: wp.array2d(dtype=wp.int32)
         dsdv_active_trigger_id: wp.array2d(dtype=wp.int32)
         dsdv_seen_ids: wp.array3d(dtype=wp.int32)
         dsdv_seen_ptr: wp.array2d(dtype=wp.uint8)
@@ -200,6 +203,7 @@ if HAS_WARP:
         q_src: wp.array3d(dtype=wp.int8)
         q_dst: wp.array3d(dtype=wp.int8)
         q_seq: wp.array3d(dtype=wp.int32)
+        q_arrival: wp.array3d(dtype=wp.int32)
         q_expiry: wp.array3d(dtype=wp.int32)
         q_visited: wp.array3d(dtype=wp.uint32)
         q_hops: wp.array3d(dtype=wp.uint8)
@@ -214,6 +218,7 @@ if HAS_WARP:
         received_pid: wp.array3d(dtype=wp.int32)
         received_ptr: wp.array2d(dtype=wp.uint8)
         delivered_seq: wp.array4d(dtype=wp.int32)
+        dsdv_delivered_bitmap: wp.array4d(dtype=wp.uint32)
         delivered_ptr: wp.array3d(dtype=wp.uint8)
         delivered_ack_seq: wp.array4d(dtype=wp.int32)
         delivered_ack_ptr: wp.array3d(dtype=wp.uint8)
@@ -247,6 +252,10 @@ if HAS_WARP:
         v313_gcs_bits_total: wp.array(dtype=wp.int64)
         v313_gcs_hops_total: wp.array(dtype=wp.int64)
         v313_hello_generated_total: wp.array(dtype=wp.int64)
+        pdr_gcs_requested: wp.array(dtype=wp.int32)
+        pdr_gcs_admitted: wp.array(dtype=wp.int32)
+        v329_gcs_requested_total: wp.array(dtype=wp.int64)
+        v329_gcs_admitted_total: wp.array(dtype=wp.int64)
         pdr_gcs_offered: wp.array(dtype=wp.int32)
         pdr_gcs_received: wp.array(dtype=wp.int32)
         pdr_invalid: wp.array2d(dtype=wp.uint8)
