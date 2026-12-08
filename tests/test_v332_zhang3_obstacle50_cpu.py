@@ -149,3 +149,65 @@ def test_heldout_uses_same_50d_sensor_and_upstream_network_cpu():
     assert result['completed_episodes']==2
     assert result['overflow_checked_steps']==5
     assert result['network_profile']=='V313_DSDV_A2A_CANONICAL'
+
+
+def test_entire_obstacle_triple_is_fov_gated_when_entering_and_leaving():
+    """No out-of-FoV distance OR coordinates: the 3 scalars share one FoV gate.
+
+    A building whose *center* is out of sight but footprint intersects the
+    circular sensor is intentionally recognized in this rectangular adaptation.
+    Each observation recomputes visibility (no retained center oracle).
+    """
+    from zhang_xue.gpu.zhang_obstacle3_v332 import obstacle3_from_world_v332
+    world=_world(envs=1)
+    positions=wp.to_torch(world.buffers['positions'])
+    builds=wp.to_torch(world.build_wp)
+    builds[:,:2]=-1000.  # all remaining 9 buildings are out of FoV
+    builds[0,:4]=torch.tensor([200.,200.,40.,-50.])
+
+    def read(x):
+        positions[0,0,:2]=torch.tensor([x,200.])
+        # Check *full* triple, and check every other slot remains masked.
+        return obstacle3_from_world_v332(world,learner_device='cpu')[0,0].clone()
+
+    before=read(109.)  # edge distance 51m; no part of building in FoV
+    torch.testing.assert_close(before,torch.zeros(30))
+
+    at_boundary=read(110.)  # edge distance exactly 50m, center 90m away
+    torch.testing.assert_close(at_boundary[:3],torch.tensor([.05,-.09,0.]),atol=1e-6,rtol=0)
+    torch.testing.assert_close(at_boundary[3:],torch.zeros(27))
+
+    inside=read(130.)  # edge distance 30m, relative center changes
+    torch.testing.assert_close(inside[:3],torch.tensor([.03,-.07,0.]),atol=1e-6,rtol=0)
+
+    after=read(109.)  # leaving FoV must erase all three values this step
+    torch.testing.assert_close(after,torch.zeros(30))
+
+    # Other UAV is out of range at the SAME moment; no global-geometry leak.
+    positions[0,1,:2]=torch.tensor([20.,20.])
+    positions[0,0,:2]=torch.tensor([110.,200.])
+    all_uavs=obstacle3_from_world_v332(world,learner_device='cpu').clone()
+    torch.testing.assert_close(all_uavs[0,0,:3],at_boundary[:3])
+    torch.testing.assert_close(all_uavs[0,1],torch.zeros(30))
+
+
+def test_fov_mask_does_not_reuse_prior_environment_or_previous_detection():
+    """The same geometry is visible in one world and masked in another."""
+    from zhang_xue.gpu.zhang_obstacle3_v332 import obstacle3_from_world_v332
+    world=_world(envs=2)
+    positions=wp.to_torch(world.buffers['positions'])
+    builds=wp.to_torch(world.build_wp)
+    builds[:,:2]=-1000.
+    builds[0,:4]=torch.tensor([200.,200.,40.,-50.])
+    builds[world.b_stride,:4]=torch.tensor([200.,200.,40.,-50.])
+    positions[0,0,:2]=torch.tensor([110.,200.])
+    positions[1,0,:2]=torch.tensor([109.,200.])
+    got=obstacle3_from_world_v332(world,learner_device='cpu').clone()
+    torch.testing.assert_close(got[0,0,:3],torch.tensor([.05,-.09,0.]),atol=1e-6,rtol=0)
+    torch.testing.assert_close(got[1,0],torch.zeros(30))
+    # After switching which world sees it, no persistent observation remains.
+    positions[0,0,:2]=torch.tensor([109.,200.])
+    positions[1,0,:2]=torch.tensor([110.,200.])
+    swapped=obstacle3_from_world_v332(world,learner_device='cpu').clone()
+    torch.testing.assert_close(swapped[0,0],torch.zeros(30))
+    torch.testing.assert_close(swapped[1,0,:3],torch.tensor([.05,-.09,0.]),atol=1e-6,rtol=0)

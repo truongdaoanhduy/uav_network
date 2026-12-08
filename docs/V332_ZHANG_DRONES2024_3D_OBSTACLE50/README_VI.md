@@ -35,6 +35,12 @@ feature_k = [d_k, rx_k, ry_k]
 - Neu `d_k<=50m` thi building duoc phat hien. Day la gia dinh circular FoV giao voi **footprint**, khong phai angle-wedge 90 do cua camera ngang, va khong co occlusion/line-of-sight.
 - Sort increasing squared distance **toi tam** (tie-break: scene index), chen vao 10 slot. Slot chua phat hien = `[0,0,0]` dung quy uoc padding cua Zhang *Drones*.
 - **Ky thuat quan trong:** `[0,0,0]` cung co the la building duoc phat hien khi UAV nam dung tam building. Encoder khong duoc tu dong ket luan day la "khong thay". Khong them `seen` vi se thay doi ba gia tri cua paper.
+- **Dieu kien FoV ap dung chung ca ba dac trung (duoc kiem chung bang tests):**
+  - Khoang cach rectangle-to-UAV footprint `> 50m` => `(d,dx,dy)=(0,0,0)`.
+  - Khoang cach `<= 50m` => `(d,dx,dy)` duoc cap nhat tu vi tri hien tai; **khong phai** gia tri toa do toan cuc luon luon co san cho Actor.
+  - UAV roi FoV => ba gia tri duoc reset ve 0 tai lan lay observation tiep theo; **khong luu** gia tri vua thay. Scratch duoc reset moi lan tinh observation, khong rò thông tin giua UAV/worlds.
+  - Dieu kien nhan biet building la **giao nhau voi footprint** (vuong chu nhat), chu khong phai tam building phai nam trong 50m. Day la mo rong V332, khong tu nhan la chinh xac paper Zhang.
+  - `tests/test_v332_zhang3_obstacle50_cpu.py` co kiem thu tai 51m -> 50m -> 30m -> 51m, va kiem thu hai UAV/hai worlds rieng biet.
 - **Gioi han nghien cuu:** moi khi giao FoV, kernel su dung tam that cua building de tao relative center (ideal semantic recognition); khong mo phong camera suy luan tam, khong ray tracing, khong luu lai vi tri building sau khi roi FoV. Nho noi ro "Zhang-inspired representation with rectangular-footprint distance adaptation" trong bai bao.
 - **Gioi han dong hoc:** vmax=50m/s, amax=10m/s², range obstacle=50m; braking distance ly tuong o vmax la 125m. Observation 50D khong bao dam tranh va cham an toan khi phat hien muon.
 
