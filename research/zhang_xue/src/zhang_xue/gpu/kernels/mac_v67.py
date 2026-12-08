@@ -703,6 +703,7 @@ if HAS_WARP:
             return
         for p in range(dims.p_cap):
             if (s.pending_valid[e, rx, p] != wp.uint8(0)
+                    and s.pending_expiry[e, rx, p] > s.now[e]
                     and s.pending_seq[e, rx, p] == seq
                     and int(s.pending_dst[e, rx, p]) == src):
                 if _dedup_seen_v67(s.delivered_ack_seq, s.delivered_ack_ptr, e, rx, src, seq) != 0:

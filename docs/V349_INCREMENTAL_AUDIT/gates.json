@@ -36,7 +36,7 @@
       "status": "LOCKED_CPU",
       "locked_sha256": {
         "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v89_hello_peer.py": "413c21de9faab292510a5f427aef4554d36bd9088006ecd4a9ab2c85e1569c47",
-        "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "5a042ce0b0b480927dfc4221132df00cbfd344c25238c74dbb82d03ccf16e5d8",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "48d8af5b49721fa2db448b2ad57f6df7748822a9f004f955c3d9740918f3e0db",
         "research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py": "432b8b8834d02be7d07ff6b3de3242faeaf0f2c2717c444129a29fbced70069d",
         "research/zhang_xue/src/zhang_xue/gpu/kernels/reset_v67.py": "a6efcbb36c9995430e99a55ed963532269dc571d6ceb163fcefa665e074cbb88",
         "research/zhang_xue/src/zhang_xue/gpu/state_v67.py": "9997a9d16272d123b0d4fc80a6d608cb4d91ce9861b1d52d6df2853918628e01",
@@ -62,12 +62,14 @@
         "evidence_file": "docs/V353_FULLFLOW_CLOSURE/evidence/G02.json",
         "result": "PASS_FULLFLOW_CPU",
         "fullflow_test_sha256": "b504a1278aecdd15fdf617e33032677c025bebce5d93f16efc445e4ad240d05d",
-        "verified_source_sha256": "01ca6b6cafdbcdd0c870d1de656dbeac3b8641b62352c279b4e30d5912aec7ce",
-        "verified_utc": "2026-12-08T15:32:28.597393+00:00"
+        "verified_source_sha256": "4097a46aabfa3f3277058bcb88bc5ae2d25bc5e611cd9e85f053891f97cb64a9",
+        "verified_utc": "2026-12-08T15:46:26.699325+00:00"
       },
       "closure_test": "tests/test_v350_g02_hello.py",
       "reopen_reason_v354": "G05 actual RED tests: _busy_v67 uses q_order[0] channel when HELLO absent, ignoring earlier ACK priority or DSDV waiting queue; MAC shared with G02, G03, G04",
-      "reopen_resolution_v354": "Retest receiver-local HELLO after MAC G05 CCA eligibility fix; V353 closure must run full fresh world."
+      "reopen_resolution_v354": "Retest receiver-local HELLO after MAC G05 CCA eligibility fix; V353 closure must run full fresh world.",
+      "reopen_reason_v356": "G07 RED: a timed-out E2E pending snapshot is still acknowledged by mac_v67._deliver_e2e_ack_v67 after pending_expiry<=now. Shared MAC kernel changes; each gate must run local + fresh fullflow before locking.",
+      "reopen_resolution_v356": "New E2E ACK timeout guard did not alter HELLO; requires G02 local and new fullflow before close."
     },
     {
       "id": "G03",
@@ -80,7 +82,7 @@
         "scripts/gpu/peer_ds_evidence_v340.py": "ddbea534a6f82212171e999d1c234984315f23be2edfcecb17efaad193a44793",
         "tests/test_v351_g03_recipient.py": "f3dc6656e07736b3c7310c17c538333162d608d0d9d9bf20326c0f37713702b4",
         "tests/test_v351_g03_gate_lock.py": "b2541f0a2b3fbff03fd64bf36fab765b6ed762aa60bee5988401174babbaaea8",
-        "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "5a042ce0b0b480927dfc4221132df00cbfd344c25238c74dbb82d03ccf16e5d8"
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "48d8af5b49721fa2db448b2ad57f6df7748822a9f004f955c3d9740918f3e0db"
       },
       "scope": "8-way DATA recipient mapping, decoded HELLO/DSDV/dirty mask, real application injection and exact recipient ledger provenance in 1-env CPU topology; NOT full PHY/MAC/DSDV parity",
       "evidence": {
@@ -96,19 +98,21 @@
         "evidence_file": "docs/V353_FULLFLOW_CLOSURE/evidence/G03.json",
         "result": "PASS_FULLFLOW_CPU",
         "fullflow_test_sha256": "b504a1278aecdd15fdf617e33032677c025bebce5d93f16efc445e4ad240d05d",
-        "verified_source_sha256": "e2ad63e767562f8d00813b99ba7757360f4a75660cdece2ca203884e7865a067",
-        "verified_utc": "2026-12-08T15:32:46.618699+00:00"
+        "verified_source_sha256": "8332a5b39b3a7970bc9e9d65361ca27f9b477a4dcdb3011ce1273a193f45111f",
+        "verified_utc": "2026-12-08T15:46:40.455972+00:00"
       },
       "closure_test": "tests/test_v351_g03_recipient.py",
       "reopen_reason_v354": "G05 actual RED tests: _busy_v67 uses q_order[0] channel when HELLO absent, ignoring earlier ACK priority or DSDV waiting queue; MAC shared with G02, G03, G04",
-      "reopen_resolution_v354": "Real recipient delivery reverified after MAC DCF CCA change; fresh whole flow required by V353."
+      "reopen_resolution_v354": "Real recipient delivery reverified after MAC DCF CCA change; fresh whole flow required by V353.",
+      "reopen_reason_v356": "G07 RED: a timed-out E2E pending snapshot is still acknowledged by mac_v67._deliver_e2e_ack_v67 after pending_expiry<=now. Shared MAC kernel changes; each gate must run local + fresh fullflow before locking.",
+      "reopen_resolution_v356": "Actual DATA recipient/evidence delivery regressions and fresh fullflow on changed MAC source."
     },
     {
       "id": "G04",
       "name": "PHY desired power, CCA, SINR and per-frame latch",
       "status": "LOCKED_CPU",
       "locked_sha256": {
-        "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "5a042ce0b0b480927dfc4221132df00cbfd344c25238c74dbb82d03ccf16e5d8",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "48d8af5b49721fa2db448b2ad57f6df7748822a9f004f955c3d9740918f3e0db",
         "research/zhang_xue/src/zhang_xue/gpu/kernels/phy_v67.py": "8664274179fc5065472a4f78553a6d84758aa5c89839ea0ab56dcd3742ac5ef5",
         "research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py": "432b8b8834d02be7d07ff6b3de3242faeaf0f2c2717c444129a29fbced70069d",
         "research/zhang_xue/src/zhang_xue/gpu/state_v67.py": "9997a9d16272d123b0d4fc80a6d608cb4d91ce9861b1d52d6df2853918628e01",
@@ -129,19 +133,21 @@
         "evidence_file": "docs/V353_FULLFLOW_CLOSURE/evidence/G04.json",
         "result": "PASS_FULLFLOW_CPU",
         "fullflow_test_sha256": "b504a1278aecdd15fdf617e33032677c025bebce5d93f16efc445e4ad240d05d",
-        "verified_source_sha256": "15658b35533126d42f323fc1247c210df0201857d93801d569d5f5899b661aee",
-        "verified_utc": "2026-12-08T15:33:03.263262+00:00"
+        "verified_source_sha256": "c720b3eda36a50ee57e6c255bdc55a69e8438ad8c0e79fccff13783b1b35e73c",
+        "verified_utc": "2026-12-08T15:46:53.352854+00:00"
       },
       "closure_test": "tests/test_v352_g04_phy_fifo_cca.py",
       "reopen_reason_v354": "G05 actual RED tests: _busy_v67 uses q_order[0] channel when HELLO absent, ignoring earlier ACK priority or DSDV waiting queue; MAC shared with G02, G03, G04",
-      "reopen_resolution_v354": "G04 channel/signal math protected after G05 no-HELLO CCA candidate fix; fresh full flow per V353."
+      "reopen_resolution_v354": "G04 channel/signal math protected after G05 no-HELLO CCA candidate fix; fresh full flow per V353.",
+      "reopen_reason_v356": "G07 RED: a timed-out E2E pending snapshot is still acknowledged by mac_v67._deliver_e2e_ack_v67 after pending_expiry<=now. Shared MAC kernel changes; each gate must run local + fresh fullflow before locking.",
+      "reopen_resolution_v356": "Revalidated PHY/CCA/SINR on MAC with E2E pending TTL protection."
     },
     {
       "id": "G05",
       "name": "MAC DCF event order, retries and per-hop ACK",
       "status": "LOCKED_CPU",
       "locked_sha256": {
-        "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "5a042ce0b0b480927dfc4221132df00cbfd344c25238c74dbb82d03ccf16e5d8",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "48d8af5b49721fa2db448b2ad57f6df7748822a9f004f955c3d9740918f3e0db",
         "research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py": "432b8b8834d02be7d07ff6b3de3242faeaf0f2c2717c444129a29fbced70069d",
         "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_rng_v251.py": "a9ee8a4f0806582bd6712a343eb9cbb57869d1c3a92046cf0292f484a7d6b48e",
         "research/zhang_xue/src/zhang_xue/gpu/state_v67.py": "9997a9d16272d123b0d4fc80a6d608cb4d91ce9861b1d52d6df2853918628e01",
@@ -164,9 +170,11 @@
         "evidence_file": "docs/V353_FULLFLOW_CLOSURE/evidence/G05.json",
         "result": "PASS_FULLFLOW_CPU",
         "fullflow_test_sha256": "b504a1278aecdd15fdf617e33032677c025bebce5d93f16efc445e4ad240d05d",
-        "verified_source_sha256": "71f2cf6233fd956af69a59a952885d9a8e752be0f3618677466fabec41a132e4",
-        "verified_utc": "2026-12-08T15:33:24.294491+00:00"
-      }
+        "verified_source_sha256": "025229e1fdeff501eb61d4d0365643ae9ac54ff7bf9d073465d65216addfc11a",
+        "verified_utc": "2026-12-08T15:47:05.839906+00:00"
+      },
+      "reopen_reason_v356": "G07 RED: a timed-out E2E pending snapshot is still acknowledged by mac_v67._deliver_e2e_ack_v67 after pending_expiry<=now. Shared MAC kernel changes; each gate must run local + fresh fullflow before locking.",
+      "reopen_resolution_v356": "DS E2E ACK TTL fix within MAC; source DCF trace tests and fresh fullflow required."
     },
     {
       "id": "G06",
@@ -175,7 +183,7 @@
       "locked_sha256": {
         "research/zhang_xue/src/zhang_xue/gpu/kernels/routing_v312.py": "bbb77eb8ea923866155fb9d8e4abfce60b8e9db1b73a51a7adc9fac840c3e0fb",
         "research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py": "432b8b8834d02be7d07ff6b3de3242faeaf0f2c2717c444129a29fbced70069d",
-        "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "5a042ce0b0b480927dfc4221132df00cbfd344c25238c74dbb82d03ccf16e5d8",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "48d8af5b49721fa2db448b2ad57f6df7748822a9f004f955c3d9740918f3e0db",
         "research/zhang_xue/src/zhang_xue/gpu/kernels/inject_v67.py": "07d44c1842278f3faa09f0fc4943abfc78129dbeb4986739591adcf3158cf1a6",
         "research/zhang_xue/src/zhang_xue/gpu/state_v67.py": "9997a9d16272d123b0d4fc80a6d608cb4d91ce9861b1d52d6df2853918628e01",
         "research/zhang_xue/src/zhang_xue/gpu/runtime_v67.py": "89cbbdd61d03caee0c99d306bbe97851cb61b0990c02db6d478933a07a5c597e",
@@ -203,15 +211,49 @@
         "evidence_file": "docs/V353_FULLFLOW_CLOSURE/evidence/G06.json",
         "result": "PASS_FULLFLOW_CPU",
         "fullflow_test_sha256": "b504a1278aecdd15fdf617e33032677c025bebce5d93f16efc445e4ad240d05d",
-        "verified_source_sha256": "06e22552419c5e74d6f9fdbf492109c18557f65bdd7d1cc12bd903fa8294b5f6",
-        "verified_utc": "2026-12-08T15:37:26.768883+00:00"
-      }
+        "verified_source_sha256": "0fa9e532158d487cbc07c9ce7987878a9dc30e513d0b2f55d5fe584941dc53e2",
+        "verified_utc": "2026-12-08T15:47:24.720411+00:00"
+      },
+      "reopen_reason_v356": "G07 RED: a timed-out E2E pending snapshot is still acknowledged by mac_v67._deliver_e2e_ack_v67 after pending_expiry<=now. Shared MAC kernel changes; each gate must run local + fresh fullflow before locking.",
+      "reopen_resolution_v356": "DSDV source/e2e routing tests and fresh world with new E2E ACK live snapshot condition."
     },
     {
       "id": "G07",
       "name": "DS per-origin evidence sharing, merge, E2E ACK and GCS AoI",
-      "status": "PENDING",
-      "locked_sha256": {}
+      "status": "LOCKED_CPU",
+      "locked_sha256": {
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "48d8af5b49721fa2db448b2ad57f6df7748822a9f004f955c3d9740918f3e0db",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/inject_v67.py": "07d44c1842278f3faa09f0fc4943abfc78129dbeb4986739591adcf3158cf1a6",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py": "432b8b8834d02be7d07ff6b3de3242faeaf0f2c2717c444129a29fbced70069d",
+        "research/zhang_xue/src/zhang_xue/gpu/state_v67.py": "9997a9d16272d123b0d4fc80a6d608cb4d91ce9861b1d52d6df2853918628e01",
+        "research/zhang_xue/src/zhang_xue/gpu/runtime_v67.py": "89cbbdd61d03caee0c99d306bbe97851cb61b0990c02db6d478933a07a5c597e",
+        "scripts/gpu/peer_ds_evidence_v340.py": "ddbea534a6f82212171e999d1c234984315f23be2edfcecb17efaad193a44793",
+        "scripts/gpu/recipient_world_v341.py": "f01298c7c92f0a7d7e7154c9c03d422545c26ed5f230cfdc96f3a88e530adb62",
+        "tests/test_v305_gpu_ack_e2e.py": "0783fccc648a68346d54ace2e77018892112b2a57605782eefc988831dbc6c46",
+        "tests/test_v305_e2e_window.py": "0d2f868265140e555cf252afc51024e992082e554f317e176b8a67fb28e16fe1",
+        "tests/test_v326_e2e_ack_custody_stats.py": "9f766015649e14912cb10cc2e754da4612d0c03245a5e0d4b613c1e1220daa37",
+        "tests/test_v340_peer_ds_mule.py": "fb861fd45a52a1eb82c351639ae3ea99f0ab9fd85ffaf44348ccecafbcbbcfdc",
+        "tests/test_v356_g07_ack_expiry.py": "541391521b42f23f93c921fd996c4031fee60a9c56eda5aa32d9ad908c893eff",
+        "tests/test_v356_g07_gcs_aoi.py": "bffbacd5d5617a923ffe8ce060ac273cfd1e42945daeb7fbd8d3b49923f1a078",
+        "tests/test_v356_g07_source_gate.py": "9e985f767c80be20f96ea4ba5bb3be65e550b0a32e70e64134f161c76783b738",
+        "tests/test_v356_g07_gate_lock.py": "09a7d79092c5b32a2ab14c590011fc52f2197dffb9cfdf9b1f52994589bc385e"
+      },
+      "closure_test": "tests/test_v356_g07_source_gate.py",
+      "scope": "CPU only: peer DS evidence/mule provenance, GCS actual ledger, E2E ACK authenticity/idempotency/snapshot TTL, GCS latest generation/AoI immutable pair; NOT source UavNetSim E2E ACK (project extension)",
+      "evidence_v356": {
+        "bug_red": "2 FAIL and 1 PASS before change: at/after pending_expiry now accepted as successful E2E ACK despite invalid snapshot",
+        "bug_fix": "_deliver_e2e_ack_v67 requires pending_expiry>now together with pending_valid, seq and dst; no other MAC logic changed",
+        "green": "3/3 E2E boundary, 1/1 EWMA age pairing, 13/13 G07 source gate (mule, GCS, wrong ACK, W1/2/4, timeout, AoI)",
+        "reopened": "G02 through G06 had shared MAC dependency; each reverified local gate and fullflow before relocking; G01 unaffected",
+        "limitations": "CUDA not run, unbounded W/ACK not shown, source UavNetSim only has hop ACK not extra E2E project protocol"
+      },
+      "last_fullflow_cpu_attestation": {
+        "evidence_file": "docs/V353_FULLFLOW_CLOSURE/evidence/G07.json",
+        "result": "PASS_FULLFLOW_CPU",
+        "fullflow_test_sha256": "b504a1278aecdd15fdf617e33032677c025bebce5d93f16efc445e4ad240d05d",
+        "verified_source_sha256": "7570efadfef8cb4d3c91e248bec62daae92ae1d647529b3e4b88c7fe1c54be04",
+        "verified_utc": "2026-12-08T15:48:17.670869+00:00"
+      }
     },
     {
       "id": "G08",
