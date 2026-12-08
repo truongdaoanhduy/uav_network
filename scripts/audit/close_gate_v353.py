@@ -86,6 +86,14 @@ def validate_request(data,gate_id):
     path=(ROOT/test).resolve()
     if not path.is_relative_to(ROOT) or not path.is_file():
         raise ValueError(f'{gate_id} missing closure test {test}')
+    # V361: G12 is explicitly a GPU-parity + long-run gate. The generic
+    # closure only runs CPU tests and writes CUDA_parity='NOT_TESTED'. It MUST
+    # never produce LOCKED_CPU for G12, even when CPU 1024env/B2048/U4 passes.
+    # A future CUDA-capable release must introduce a separate GPU-verified
+    # closure path with real device evidence before sealing G12.
+    if gate_id == 'G12':
+        raise ValueError('G12_GPU_REQUIRED: CPU-only closure cannot certify CUDA parity, '
+                         '500k replay or 20k training; keep G12 PENDING')
     return gate,test
 
 

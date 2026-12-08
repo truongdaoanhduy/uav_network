@@ -510,7 +510,24 @@
       "id": "G12",
       "name": "Full-flow CPU integration, source parity evidence, CUDA and long training",
       "status": "PENDING",
-      "locked_sha256": {}
+      "locked_sha256": {},
+      "partial_cpu_evidence_sha256": {
+        "scripts/audit/close_gate_v353.py": "3551f65c50a28bca681f0571217ac17d92babbbd79351b1fb7abc78452589ab8",
+        "scripts/audit/g12_cpu_capacity_v361.py": "6cb111c22c2b4c16041e2c8bfa21fec6ed7f4725f5ba0885ed4aec8770f56e1f",
+        "scripts/audit/g12_cpu_regression_v361.py": "40036dfcb6fa86cff21b20935033b331f1620278c59dbbef5cc32a80a668bf9d",
+        "tests/test_v361_g12_capacity.py": "d0d28f5de746782490d2f3fe708feb0b755bd8f14df1f62a1c3d7a1ef6c80f67",
+        "tests/test_v361_g12_evidence.py": "4b428223fbd064b459148d98a4685e79cce95d6f97580ce1167c85dac84ab2e3",
+        "docs/V361_INCREMENTAL_AUDIT_G12/cpu_1024_b2048_u4_seed43.json": "3f448d61faa8f49a2e6ef2b947f42071c5e74293c96a1f01bda04c435125463d",
+        "docs/V361_INCREMENTAL_AUDIT_G12/cpu_1024_b2048_u4_seed44.json": "1db925908175bed77636e8757e072093b9afde8cb8035b8ad2cfc9b80cf5f5f5",
+        "docs/V361_INCREMENTAL_AUDIT_G12/cpu_256_s20_b1024_u4_seed44.json": "766c122d0cd98a9dda0e130c361361c3c09e8f5e1f487db6a8bb78a94df650d5",
+        "docs/V361_INCREMENTAL_AUDIT_G12/cpu_g12_regression.json": "958786c7da02c90401d8b2fb7ed0d2e7cffad15de710bef536cf759ae4951764"
+      },
+      "cpu_substatus": "PASS_CPU_PARTIAL_1024_B2048_U4",
+      "gpu_parity_status": "BLOCKED_CUDA_DRIVER_UNAVAILABLE",
+      "replay_500k_status": "BLOCKED_BACKEND_PILOT_4096",
+      "long_20k_training_status": "NOT_TESTED",
+      "partial_evidence_directory": "docs/V361_INCREMENTAL_AUDIT_G12",
+      "partial_scope": "CPU 1024 env two vector steps seed43/44 real 4 MATD3 updates B2048 U4, 256 env 20 vector steps 68 updates B1024 U4; not long-run or CUDA parity."
     }
   ],
   "mandatory_closure_protocol": "python scripts/audit/close_gate_v353.py --gate Gxx",
