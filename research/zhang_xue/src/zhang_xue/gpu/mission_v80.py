@@ -24,6 +24,9 @@ class GPUWorldV80Params(GPUWorldV79Params):
     source_dynamic_phy_v330: bool = False  # CPU-only 10ms moving PHY ablation, NOT exact SimPy
     hello_power_control_v337: bool = False  # opt-in HELLO per-UAV power learning; original V336 unaffected
     data_power_control_v343: bool = False  # opt-in DATA only, separate from HELLO/ACK
+    radio_listen_energy_v345: bool = False  # hardware calibrated if used; default OFF
+    radio_idle_power_w_v345: float = 0.0  # listening/CCA when not TX
+    radio_rx_power_w_v345: float = 0.0  # absolute power on successfully decoded RX
 
 
     def validate(self) -> None:
@@ -40,6 +43,16 @@ class GPUWorldV80Params(GPUWorldV79Params):
             raise ValueError('V337 HELLO power switch must be boolean')
         if self.hello_power_control_v337 and (self.routing_profile!='dsdv' or self.source_dynamic_phy_v330 or self.tx_power_w!=0.1):
             raise ValueError('V337 HELLO power requires DSDV, fixed 0.1W DATA/ACK, and V330 disabled')
+        if type(self.radio_listen_energy_v345) is not bool:
+            raise ValueError("V345 radio listen switch must be boolean")
+        if self.radio_listen_energy_v345:
+            if not self.data_power_control_v343 or self.device!="cpu":
+                raise ValueError("V345 radio listen model requires V343 CPU opt-in")
+            if (not math.isfinite(self.radio_idle_power_w_v345) or
+                not math.isfinite(self.radio_rx_power_w_v345) or
+                self.radio_idle_power_w_v345<0 or
+                self.radio_rx_power_w_v345<self.radio_idle_power_w_v345):
+                raise ValueError("V345 radio RX power must be finite >= idle power >= 0")
         if type(self.data_power_control_v343) is not bool:
             raise ValueError("V343 DATA power switch must be boolean")
         if self.data_power_control_v343 and (not self.hello_power_control_v337 or self.device!="cpu"):
@@ -81,6 +94,8 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
             self.network.dims.hello_power_control=1
         if params.data_power_control_v343:
             self.network.dims.data_power_control=1
+        if params.radio_listen_energy_v345:
+            self.network.dims.radio_listen_energy=1
         if params.source_dynamic_phy_v330:
             # CPU-only independent A2A snapshot cache, per directed link.
             # Episode identity makes masked selective resets safe.
@@ -240,6 +255,13 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
             from zhang_xue.gpu.kernels.data_power_v343 import apply_data_extra_energy_v343
             self._launch(apply_data_extra_energy_v343,(self.envs,6),[
                 n.state,w["battery"],w["battery_comp"],w["step_blocked"],
+            ])
+        if p.radio_listen_energy_v345:
+            from zhang_xue.gpu.kernels.radio_listen_v345 import apply_radio_listen_energy_v345
+            self._launch(apply_radio_listen_energy_v345,(self.envs,6),[
+                n.state,w["battery"],w["battery_comp"],w["step_blocked"],
+                float(p.dt_s),float(p.radio_idle_power_w_v345),
+                float(p.radio_rx_power_w_v345),
             ])
         if p.energy_full_step_preflight:
             self._launch(commit_retirement_v252, (self.envs, 6), [

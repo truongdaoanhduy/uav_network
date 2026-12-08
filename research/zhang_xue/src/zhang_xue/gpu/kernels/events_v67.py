@@ -354,6 +354,8 @@ if HAS_WARP:
                 int(s.tx_pkt_id[e, rx]) == int(s.direct_ack_pid[e, ack_index])
             ):
                 ack_match = 1
+            if dims.radio_listen_energy != 0 and ok:
+                s.rx_decoded_airtime_us[e,rx] += TX_MAC_ACK_US
             if ok and ack_match != 0:
                 if dims.decouple_wait_ack != 0:
                     s.wait_ack_deadline[e, rx] = NEVER_US
@@ -455,6 +457,8 @@ if HAS_WARP:
                         ack_match = 1
                 elif int(s.state[e, rx]) == ST_WAIT_ACK and int(s.tx_pkt_id[e, rx]) == int(s.ack_pid[e, tx]):
                     ack_match = 1
+                if dims.radio_listen_energy != 0 and rx == nh and ok:
+                    s.rx_decoded_airtime_us[e,rx] += finished_us
                 if rx == nh and ok and ack_match != 0:
                     if dims.decouple_wait_ack != 0:
                         s.wait_ack_deadline[e, nh] = NEVER_US
@@ -505,6 +509,8 @@ if HAS_WARP:
                 s.rx_interf_inst[e,rx] = 0.0
             if not ok:
                 continue
+            if dims.radio_listen_energy != 0:
+                s.rx_decoded_airtime_us[e,rx] += finished_us
             if is_hello == 1:
                 _handle_hello_v67(s, dims, e, rx, tx)
                 continue
@@ -1020,4 +1026,6 @@ if HAS_WARP:
                 s.hello_tx_airtime_us[e,r] = 0
                 s.data_extra_energy_j[e,r] = 0.0
                 s.data_tx_airtime_us[e,r] = 0
+                s.rx_decoded_airtime_us[e,r] = 0
+                s.radio_listen_energy_j[e,r] = 0.0
             _step_v67_lane(e, s, dims, dur_us, max_ev, tx_p, cca_th, noise_w, snr_th)

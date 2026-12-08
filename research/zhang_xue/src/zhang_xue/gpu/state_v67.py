@@ -104,6 +104,7 @@ if HAS_WARP:
         source_multichannel: wp.int32  # V323 original UavNetSim 1/6/11 packet channels
         hello_power_control: wp.int32  # V337 opt-in: per-radio per-frame HELLO power
         data_power_control: wp.int32  # V343 opt-in: per-node per-frame DATA only
+        radio_listen_energy: wp.int32  # V345 opt-in: RX-decode/idle listening
         node_mask_all: wp.uint32
         difs_us: wp.int32
         sifs_us: wp.int32
@@ -131,6 +132,8 @@ if HAS_WARP:
         hello_extra_energy_j: wp.array2d(dtype=wp.float32)  # extra DC joules vs base HELLO, current tick
         data_extra_energy_j: wp.array2d(dtype=wp.float32)  # frame-snap DATA PA DC delta current tick
         data_tx_airtime_us: wp.array2d(dtype=wp.int32)  # actual DATA only TX airtime in tick
+        rx_decoded_airtime_us: wp.array2d(dtype=wp.int32)  # successfully decoded RX airtime per tick
+        radio_listen_energy_j: wp.array2d(dtype=wp.float32)  # RX/idle budget actually debited
         hello_tx_airtime_us: wp.array2d(dtype=wp.int32)  # actual HELLO TX airtime incl cross-window
         rng: wp.array2d(dtype=wp.uint64)
         hello_rng: wp.array2d(dtype=wp.uint64)

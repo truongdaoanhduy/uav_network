@@ -69,6 +69,8 @@ def make_shapes_v67(
         "data_power_setting": ((r_n,), np.float32),
         "data_extra_energy_j": ((r_n,), np.float32),
         "data_tx_airtime_us": ((r_n,), np.int32),
+        "rx_decoded_airtime_us": ((r_n,), np.int32),
+        "radio_listen_energy_j": ((r_n,), np.float32),
         "frame_tx_power": ((r_n,), np.float32),
         "hello_extra_energy_j": ((r_n,), np.float32),
         "hello_tx_airtime_us": ((r_n,), np.int32),
