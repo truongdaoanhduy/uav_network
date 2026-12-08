@@ -1,0 +1,59 @@
+{
+  "gate": "G08",
+  "utc": "2026-12-08T15:59:09.211772+00:00",
+  "base_commit": "87fe636c583e0cbbc4132e1927a97e47e1a3df26",
+  "result": "PASS_FULLFLOW_CPU",
+  "from_reset_fresh_process": true,
+  "device": "cpu",
+  "CUDA_parity": "NOT_TESTED",
+  "long_training_20k": "NOT_TESTED",
+  "exact_locked_source_sha256": {
+    "scripts/gpu/radio_listen_world_v345.py": "0c49d808e8baa42c5d8f27f86916244c523fe46b2f59a43545d2d5e518da8a83",
+    "scripts/gpu/train_joint_radio_v345.py": "69da41e8dfaea8941fbc3b4b44bf136a136bbd9606de8b7c1a75a692dc7d27c0",
+    "scripts/gpu/hello_data_experiment_v338.py": "2160f1a9023bad940587ea48f5f264fc34243379f3a1642e8834ce0f605a3cc9",
+    "scripts/gpu/train_fullflow_v336.py": "9824448af119121fe516f08d8cb8be7525759ab055ad83a8fef03195765993d5",
+    "research/zhang_xue/src/zhang_xue/gpu/mission_v288.py": "d7dffff9be6c31262f64d177855d73f2eea597a4c845eddf651a795cb1bfb37d",
+    "research/zhang_xue/src/zhang_xue/gpu/mission_v80.py": "9c5f92358b53da65eac9c0af2c36eb2d998c4e8a86e8db00e8450d960ea95ad5",
+    "research/zhang_xue/src/zhang_xue/gpu/zhang_no_shield_v284.py": "db6868c36f2c135f3b63a9c1cac8ba3e34a51ef212c8502ec172ff197e41b8c8",
+    "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_kernels.py": "93fd2e9741157f544077b6d27b3329348a46491956b3a03042a37885ca0e14bf",
+    "research/zhang_xue/src/zhang_xue/gpu/kernels/sensing_v267.py": "1dcad3cdcf555c2e49d3e0b4cf0996000742656c7471323b581fed2068e8ea7a",
+    "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v80_shield.py": "6f912a18ddd65ac10bed3e286294c7f9e71f823a5602a6f0dab71c8c33148012",
+    "research/zhang_xue/configs/production_uavnetsim_a2a_dsdv_v336_alt100_autofov.yaml": "a502277cb8af57649caaf6cfff4139749b5594b83e5e92906d6aabb217b351ca",
+    "tests/test_v357_g08_source_gate.py": "5a37536ec80f151255e40b1ba0bcd71b727d27912b16bf4d8ce81248f2fa1889",
+    "tests/test_v357_g08_zhang_reward_v345.py": "c453b14b67effe360ef54943b721ddc8be9c27078db9521d0890b6953d0be1ef",
+    "tests/test_v353_full_flow_gate.py": "dfaf4c2841e14942bf7416aa67657054b6213d539493e950aebb3ffb09c39b81",
+    "tests/test_v346_zhang_diagonal_motion.py": "ac8d3dd610687cc27ae74c947cf4e1007be8b90e78db31b8dc237aa370c51592",
+    "tests/test_v284_zhang_penalty_no_shield.py": "11a6a849260d9f4e8498bab977a27439142f8c56c1b3e816c241fe5d2be58862",
+    "tests/test_v288_zhang_reward_alignment.py": "0f9954b64683a9d1be4aafae2c6a5107678028505710154e965d8f5dbc984f31",
+    "tests/test_v287_zhang_eq26_footprint.py": "c5e192e77a8485e1e7e75c9a68ffec31675a192ce57d26eb80525980e4f113c3",
+    "tests/test_v357_g08_gate_lock.py": "7b26a07b7dadff9fffac94e59154e95d5200757dd8a16801a955ff13b7b2c966"
+  },
+  "fullflow_test_sha256": "dfaf4c2841e14942bf7416aa67657054b6213d539493e950aebb3ffb09c39b81",
+  "steps": [
+    {
+      "stage": "LOCAL_GATE",
+      "command": [
+        "/home/aduy/miniconda3/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_v357_g08_source_gate.py"
+      ],
+      "exit_code": 0,
+      "tail": "................                                                         [100%]\n16 passed in 1.87s\n"
+    },
+    {
+      "stage": "FROM_RESET_TO_REWARD_REPLAY_RESET",
+      "command": [
+        "/home/aduy/miniconda3/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_v353_full_flow_gate.py"
+      ],
+      "exit_code": 0,
+      "tail": "...                                                                      [100%]\n3 passed in 3.36s\n"
+    }
+  ],
+  "limitations": "Short deterministic CPU integration, not 20K training or packet-for-packet SimPy/CUDA parity"
+}

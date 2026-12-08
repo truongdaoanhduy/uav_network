@@ -75,6 +75,7 @@ def run_joint_radio_cpu_v345(*,envs:int=8,steps:int=12,seed:int=44,
     sent=np.zeros(8,dtype=np.int64)
     totals={k:0 for k in ('gcs_delivered','gcs_offered','peer_delivered','actual_hello_packets','mac_retries')}
     hello_power_sum=data_power_sum=energy_sum=listen_energy_sum=0.;overflow=0
+    cognitive_reward_sum=discovery_reward_sum=0.0
     metrics=[]
     for t in range(steps):
         obs=_obs95(world,last_hello,last_data).detach().clone()
@@ -89,6 +90,15 @@ def run_joint_radio_cpu_v345(*,envs:int=8,steps:int=12,seed:int=44,
         p_data=(.025+(.5-.025)*(cont[...,3]+1.)/2.).contiguous()
         world.step_radio_power(wp.from_torch(cont[...,:2].contiguous()),
                                wp.from_torch(dest.to(torch.int32).contiguous()),p_hello,p_data)
+        # G08: report the Zhang Eq27/28 ACTUALLY included in each mission
+        # reward used by replay. A separate V288 class existing in the repo
+        # did not mean the V345 policy world invoked these kernels.
+        cognition=wp.to_torch(world.buffers['v288_cognitive_bonus']).float().clone()
+        discovery=wp.to_torch(world.buffers['v288_discovery_bonus']).float().clone()
+        if not bool(torch.isfinite(cognition).all()) or not bool(torch.isfinite(discovery).all()):
+            raise RuntimeError('Non-finite Zhang Eq27/28 reward')
+        cognitive_reward_sum+=float(cognition.sum())
+        discovery_reward_sum+=float(discovery.sum())
         next_obs=_obs95(world,p_hello,p_data).detach().clone()
         diff,counters=_fresh_stats(world,counters)
         peer_now=world.network.data['stats_peer'].numpy().astype(np.int64)
@@ -134,10 +144,18 @@ def run_joint_radio_cpu_v345(*,envs:int=8,steps:int=12,seed:int=44,
     losses=[float(v[key]) for v in metrics for key in ('critic_loss','actor_loss') if v.get(key) is not None]
     if not all(np.isfinite(x) for x in losses):raise RuntimeError('Nonfinite hybrid loss')
     return {
-        'profile':'V345_JOINT_HYBRID_MATD3_CPU_PILOT',
+        'profile':'V357_JOINT_HYBRID_MATD3_ZHANG_EQ27_28_CPU_PILOT',
         'envs':envs,'steps':steps,'seed':seed,
         'action_schema':'xy2+p_hello1+p_data1+dest8',
         'actor_obs_dim':95,'critic_state_dim':570,'critic_joint_action_dim':72,
+        'zhang_eq27_28_integrated':True,
+        'zhang_cognitive_reward_total':cognitive_reward_sum,
+        'zhang_discovery_reward_total':discovery_reward_sum,
+        'mission_reward_semantics':'V357 V80 GCS/AoI + V288 Eq27/Eq28 + Zhang no-shield collision penalties; hybrid replay additionally rewards DATA deliveries/peer and subtracts actual radio energy and MAC retries',
+        'scenario_altitude_m':world.params.uav_alt_m,
+        'scenario_fov_radius_m':world.params.fov_radius_m,
+        'scenario_vmax_mps':world.params.v_max_mps,
+        'scenario_amax_mps2':world.params.a_max_mps2,
         'algorithm':'hybrid CTDE MATD3 + straight-through Gumbel-Softmax categorical; not vanilla MATD3',
         'training_updates':model.updates,'last_loss':last,
         'gcs_delivered':totals['gcs_delivered'],

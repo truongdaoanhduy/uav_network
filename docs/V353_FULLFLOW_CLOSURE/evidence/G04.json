@@ -1,7 +1,7 @@
 {
   "gate": "G04",
-  "utc": "2026-12-08T15:46:53.352854+00:00",
-  "base_commit": "8176f3930e9473eafe0cd8a65e717e03a0ffc7d9",
+  "utc": "2026-12-08T15:58:02.474218+00:00",
+  "base_commit": "87fe636c583e0cbbc4132e1927a97e47e1a3df26",
   "result": "PASS_FULLFLOW_CPU",
   "from_reset_fresh_process": true,
   "device": "cpu",
@@ -16,9 +16,13 @@
     "tests/test_v352_g04_gate_lock.py": "fc4e4df3b491e19b43d251f10b85cd3409744d0ba611c8485640157b98f45759",
     "tests/test_v323_original_channel_cca_sinr.py": "a7d95eb291ee06b26c24cd2d6bedc08533e67c44469a2f64fa0f623364bd64a9",
     "tests/test_v343_data_power_frame.py": "5622d4778877db6807d0dafff2428e9f1fa744ba872686584b4968b458ce01c6",
-    "tests/test_v337_tx_packet_power_audit.py": "14c89c250e9aeefeb7d964f08c3f4e4760f07005e872e8851ef3c773d21dbd99"
+    "tests/test_v337_tx_packet_power_audit.py": "14c89c250e9aeefeb7d964f08c3f4e4760f07005e872e8851ef3c773d21dbd99",
+    "scripts/gpu/radio_listen_world_v345.py": "0c49d808e8baa42c5d8f27f86916244c523fe46b2f59a43545d2d5e518da8a83",
+    "scripts/gpu/train_joint_radio_v345.py": "69da41e8dfaea8941fbc3b4b44bf136a136bbd9606de8b7c1a75a692dc7d27c0",
+    "research/zhang_xue/src/zhang_xue/gpu/mission_v288.py": "d7dffff9be6c31262f64d177855d73f2eea597a4c845eddf651a795cb1bfb37d",
+    "research/zhang_xue/configs/production_uavnetsim_a2a_dsdv_v336_alt100_autofov.yaml": "a502277cb8af57649caaf6cfff4139749b5594b83e5e92906d6aabb217b351ca"
   },
-  "fullflow_test_sha256": "b504a1278aecdd15fdf617e33032677c025bebce5d93f16efc445e4ad240d05d",
+  "fullflow_test_sha256": "dfaf4c2841e14942bf7416aa67657054b6213d539493e950aebb3ffb09c39b81",
   "steps": [
     {
       "stage": "LOCAL_GATE",
@@ -30,7 +34,7 @@
         "tests/test_v352_g04_phy_fifo_cca.py"
       ],
       "exit_code": 0,
-      "tail": "..........                                                               [100%]\n10 passed in 0.39s\n"
+      "tail": "..........                                                               [100%]\n10 passed in 0.40s\n"
     },
     {
       "stage": "FROM_RESET_TO_REWARD_REPLAY_RESET",
@@ -42,7 +46,7 @@
         "tests/test_v353_full_flow_gate.py"
       ],
       "exit_code": 0,
-      "tail": "...                                                                      [100%]\n3 passed in 3.37s\n"
+      "tail": "...                                                                      [100%]\n3 passed in 3.38s\n"
     }
   ],
   "limitations": "Short deterministic CPU integration, not 20K training or packet-for-packet SimPy/CUDA parity"

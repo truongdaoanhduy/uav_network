@@ -29,6 +29,8 @@ def test_full_flow_stage_trace_and_selective_reset_from_fresh_world():
     assert world.network.dims.data_power_control == 1
     assert world.network.dims.radio_listen_energy == 1
     assert world.params.zhang_force_action and world.params.zhang_reward_no_shield
+    assert 'v288_prev_ignorance' in world.buffers
+    assert world.params.exploration_reward_mode=='ds_ignorance' and world.params.w_loc_team==0.0
     assert np.all(net['now'].numpy()==600_000)
     assert not np.any(net['overflow'].numpy())
 
@@ -62,6 +64,16 @@ def test_full_flow_stage_trace_and_selective_reset_from_fresh_world():
         assert int(net['stats_control_generated_v312'].numpy().sum())>before_hello
         assert np.all(world.buffers['battery'].numpy() < before_batt), 'Battery must decrease'
         assert np.isfinite(world.buffers['reward'].numpy()).all()
+        # Mandatory after every gate: Zhang Eq27/28 is on the REAL V345
+        # actor->world->reward->replay path, not only tested in V288.
+        cognitive=wp.to_torch(world.buffers['v288_cognitive_bonus']).float()
+        discovery=wp.to_torch(world.buffers['v288_discovery_bonus']).float()
+        assert bool(torch.isfinite(cognitive).all()) and bool(torch.isfinite(discovery).all())
+        if t==0:
+            assert bool((cognitive>0).all())
+        torch.testing.assert_close(
+            wp.to_torch(world.buffers['reward_components']).float().sum(-1),
+            wp.to_torch(world.buffers['reward']).float(),rtol=2e-5,atol=2e-3)
         assert bool((net['radio_listen_energy_j'].numpy()[:,:6]>=0).all())
         assert bool(np.isfinite(net['radio_listen_energy_j'].numpy()).all())
         assert not np.array_equal(world.buffers['positions'].numpy(),before_pose)
@@ -87,6 +99,8 @@ def test_full_flow_stage_trace_and_selective_reset_from_fresh_world():
     assert int(net['pdr_gcs_received'].numpy()[0])==0
     assert int(net['pdr_gcs_received'].numpy()[1])==int(before_other_gcs)
     np.testing.assert_array_equal(world.buffers['battery'].numpy()[1],before_other_battery)
+    assert bool((wp.to_torch(world.buffers['v288_prev_ignorance'])[0]==1.0).all())
+    assert float(wp.to_torch(world.buffers['v288_cognitive_bonus'])[0])==0.0
     assert bool(torch.isfinite(_obs95(world,torch.full_like(hello,.1),
                                       torch.full_like(data,.1))).all())
 
@@ -99,6 +113,11 @@ def test_full_flow_actor_replay_critic_update_with_real_network(seed):
         radio_idle_power_w=.2,radio_rx_power_w=.25)
     assert rec['envs']==4 and rec['steps']==10 and rec['seed']==seed
     assert rec['action_schema']=='xy2+p_hello1+p_data1+dest8'
+    assert rec['zhang_eq27_28_integrated']
+    assert rec['zhang_cognitive_reward_total']>0
+    assert np.isfinite(rec['zhang_discovery_reward_total'])
+    assert rec['scenario_altitude_m']==100.0 and rec['scenario_fov_radius_m']==100.0
+    assert rec['scenario_vmax_mps']==40.0 and rec['scenario_amax_mps2']==8.0
     assert rec['actor_obs_dim']==95
     assert rec['critic_state_dim']==570 and rec['critic_joint_action_dim']==72
     assert rec['training_updates']>=2
