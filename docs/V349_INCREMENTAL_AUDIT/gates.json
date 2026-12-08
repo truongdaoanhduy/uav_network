@@ -52,8 +52,23 @@
     {
       "id": "G03",
       "name": "DATA recipient mask and application injection into real queue",
-      "status": "PENDING",
-      "locked_sha256": {}
+      "status": "LOCKED_CPU",
+      "locked_sha256": {
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/dest_v341.py": "e15130265b7ee0831ad3e4ffff4060761948162de0d3e1540c8bf4dae54b3b71",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/inject_v67.py": "07d44c1842278f3faa09f0fc4943abfc78129dbeb4986739591adcf3158cf1a6",
+        "scripts/gpu/recipient_world_v341.py": "f01298c7c92f0a7d7e7154c9c03d422545c26ed5f230cfdc96f3a88e530adb62",
+        "scripts/gpu/peer_ds_evidence_v340.py": "ddbea534a6f82212171e999d1c234984315f23be2edfcecb17efaad193a44793",
+        "tests/test_v351_g03_recipient.py": "f3dc6656e07736b3c7310c17c538333162d608d0d9d9bf20326c0f37713702b4",
+        "tests/test_v351_g03_gate_lock.py": "b2541f0a2b3fbff03fd64bf36fab765b6ed762aa60bee5988401174babbaaea8"
+      },
+      "scope": "8-way DATA recipient mapping, decoded HELLO/DSDV/dirty mask, real application injection and exact recipient ledger provenance in 1-env CPU topology; NOT full PHY/MAC/DSDV parity",
+      "evidence": {
+        "red": "No runtime bug evidenced in bounded G03 tests; no source edits",
+        "green_new": "9/9 G03 targeted CPU assertions PASS",
+        "green_existing": "6/6 original V341 tests PASS",
+        "lock": "G01 and G02 unchanged by this gate; future shared-file edit must REOPEN G03",
+        "cuda": "NOT_TESTED"
+      }
     },
     {
       "id": "G04",
