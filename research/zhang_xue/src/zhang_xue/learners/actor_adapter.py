@@ -230,7 +230,7 @@ def actor_observation_dim_v277(raw_dim: int, mode: str = 'full553', route_mask_d
     return raw_dim + 1 + route_mask_dim
 
 
-def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full553', *, local_ds=None, building_fov=None, peer_fov=None):
+def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full553', *, local_ds=None, building_fov=None, peer_fov=None, peer_fov_radius_m:float=200.0):
     """Serialize policy features without introducing simulator truth or GCS oracle.
 
     full553: all five 10x10 maps.
@@ -243,7 +243,8 @@ def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full
     zhang_eq26_local95: 20x2 detected NFZ-center relative XY pairs packed
       before the final 3 communication-mask bits (95D, Zhang Eq.26).
     zhang_obstacle_peer65: 50D Zhang obstacle baseline + 5 UAV peers x 3D
-      [distance, self_x-peer_x, self_y-peer_y] gated by circular 200m FoV,
+      [distance, self_x-peer_x, self_y-peer_y] gated by configured FoV
+      (200m historical V333/V334; h-derived in V336),
       pad all three values by zero outside FoV, no HELLO pose telemetry.
     zhang_obstacle3_50: source HELLO90, 514D raw -> 50D learner;
       10x3 distance to rectangular boundary plus relative center xy, normalized;
@@ -279,17 +280,24 @@ def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full
     if mode == 'zhang_obstacle_peer65':
         if peer_fov is None or peer_fov.shape != raw_observation.shape[:-1] + (15,):
             raise ValueError('V333 peer field needs 5x3 local FoV triples')
+        import math
+        if (isinstance(peer_fov_radius_m,bool) or not isinstance(peer_fov_radius_m,(int,float))
+                or not math.isfinite(peer_fov_radius_m) or not 0.0<peer_fov_radius_m<=1000.0):
+            raise ValueError('Peer FoV radius must be finite in (0,1000] m')
+        radius_norm=peer_fov_radius_m/1000.0+1e-6
         import torch as _torch
         if isinstance(peer_fov, _torch.Tensor):
-            ok=bool(_torch.isfinite(peer_fov).all()) and bool((peer_fov.reshape(*peer_fov.shape[:-1],5,3)[...,0]>=0).all())
-            ok=ok and bool((peer_fov.reshape(*peer_fov.shape[:-1],5,3)[...,0]<=0.200001).all())
-            ok=ok and bool((peer_fov.reshape(*peer_fov.shape[:-1],5,3)[...,1:].abs()<=0.200001).all())
+            triples=peer_fov.reshape(*peer_fov.shape[:-1],5,3)
+            ok=(bool(_torch.isfinite(triples).all())
+                and bool(((triples[...,0]>=0.)&(triples[...,0]<=radius_norm)).all())
+                and bool((triples[...,1:].abs()<=radius_norm).all()))
         else:
-            arr=np.asarray(peer_fov,dtype=np.float32).reshape(*peer_fov.shape[:-1],5,3)
-            ok=(np.isfinite(arr).all() and np.all((arr[...,0]>=0)&(arr[...,0]<=0.200001))
-                and np.all(np.abs(arr[...,1:])<=0.200001))
+            triples=np.asarray(peer_fov,dtype=np.float32).reshape(*peer_fov.shape[:-1],5,3)
+            ok=(np.isfinite(triples).all()
+                and np.all((triples[...,0]>=0.)&(triples[...,0]<=radius_norm))
+                and np.all(np.abs(triples[...,1:])<=radius_norm))
         if not ok:
-            raise ValueError('V333 peer triples must be finite and inside 200m FoV')
+            raise ValueError('Peer triples must be finite and inside configured altitude-derived FoV')
     elif peer_fov is not None:
         raise ValueError('Peer field only valid in V333 peer65 mode')
     if mode in ('zhang_obstacle3_50','zhang_obstacle_peer65'):

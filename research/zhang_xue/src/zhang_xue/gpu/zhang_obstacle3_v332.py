@@ -6,7 +6,8 @@ than a circular NFZ center), an explicitly declared urban transfer. Coordinates
 are UAV minus rectangle center, as in the older T-IV Eq. (26) adapter.
 
 Ten slots, closest-center first, zero padding as specified by Drones (2024).
-Recognition occurs if a rectangle intersects the 50 m circular FoV. Once
+Recognition occurs if a rectangle intersects the height-derived circular FoV
+(50m in V332-V334; 100m in V336 at flight altitude 100m). Once
 recognized its true center is assumed known (ideal semantic recognition).
 No occlusion, size retrieval, LiDAR, memory, or actor oracle is claimed.
 The 10 rectangles and collision physics are unchanged from V331.

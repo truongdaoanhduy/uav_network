@@ -262,6 +262,7 @@ def evaluate_policy_heldout(
     uavnetsim_warp_a2a_v298: bool = False,
     e2e_window: int = 1,
     production_v313: bool = False,
+    shared_height_fov_v336: bool = False,
 ) -> Dict[str, object]:
     """Run deterministic policy evaluation on independent held-out worlds (no training updates)."""
     import torch
@@ -342,11 +343,18 @@ def evaluate_policy_heldout(
                                                     local_ds=local, building_fov=features)
             if actor_observation_mode == "zhang_obstacle_peer65":
                 from zhang_xue.gpu.zhang_obstacle3_v332 import obstacle3_from_world_v332
-                from zhang_xue.gpu.zhang_peer_fov_v333 import peer_fov_from_world_v333
+                if shared_height_fov_v336:
+                    from zhang_xue.gpu.zhang_peer_fov_v336 import peer_fov_from_world_v336
+                    peer = peer_fov_from_world_v336(world,learner_device=learner_device)
+                    peer_radius = float(world.params.fov_radius_m)
+                else:
+                    from zhang_xue.gpu.zhang_peer_fov_v333 import peer_fov_from_world_v333
+                    peer = peer_fov_from_world_v333(world,learner_device=learner_device)
+                    peer_radius = 200.0
                 return encode_actor_observation_v277(raw,masks,actor_observation_mode,
                     local_ds=local,
                     building_fov=obstacle3_from_world_v332(world,learner_device=learner_device),
-                    peer_fov=peer_fov_from_world_v333(world,learner_device=learner_device))
+                    peer_fov=peer,peer_fov_radius_m=peer_radius)
             if actor_observation_mode == "zhang_obstacle3_50":
                 from zhang_xue.gpu.zhang_obstacle3_v332 import obstacle3_from_world_v332
                 features = obstacle3_from_world_v332(world,learner_device=learner_device)
