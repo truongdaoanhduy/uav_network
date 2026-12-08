@@ -217,6 +217,12 @@ class HybridMATD3V344:
                 pred=torch.stack([actor(o[:,i])[:,:CONT] for i,actor in enumerate(self.actors)],dim=1)
                 result['motion_tanh_saturation_fraction']=float((torch.tanh(pred[...,:2]).abs()>.99).float().mean())
                 result['hello_power_tanh_saturation_fraction']=float((torch.tanh(pred[...,2]).abs()>.99).float().mean())
+                # G11: the fourth continuous head chooses DATA RF power.
+                # It was previously invisible to saturation diagnostics even
+                # if its tanh pinned P_DATA at 25mW or 500mW. This diagnostic
+                # is read-only and does not alter actions/gradients/optimizers.
+                result['data_power_tanh_saturation_fraction']=float((torch.tanh(pred[...,3]).abs()>.99).float().mean())
+                result['data_power_pre_tanh_abs_mean']=float(pred[...,3].abs().mean())
                 for src,dst in ((self.actors,self.target_actors),
                                 (self.critic1,self.target_critic1),
                                 (self.critic2,self.target_critic2)):

@@ -1,7 +1,7 @@
 {
   "gate": "G09",
-  "utc": "2026-12-08T16:07:29.139481+00:00",
-  "base_commit": "a491da33e8708fb6758cae7e953423a7c3e49915",
+  "utc": "2026-12-08T16:23:56.564363+00:00",
+  "base_commit": "ae9361d65c597b4f5ac0273ce9e27bf29772ee6d",
   "result": "PASS_FULLFLOW_CPU",
   "from_reset_fresh_process": true,
   "device": "cpu",
@@ -27,7 +27,8 @@
     "tests/test_v343_data_power_frame.py": "5622d4778877db6807d0dafff2428e9f1fa744ba872686584b4968b458ce01c6",
     "tests/test_v337_tx_packet_power_audit.py": "14c89c250e9aeefeb7d964f08c3f4e4760f07005e872e8851ef3c773d21dbd99",
     "tests/test_v252_motion_energy_reset.py": "f4816855ef6c1a41ac7b7455d57536fed2aff80be437a7405873706aef45e48a",
-    "tests/test_v353_full_flow_gate.py": "dfaf4c2841e14942bf7416aa67657054b6213d539493e950aebb3ffb09c39b81"
+    "tests/test_v353_full_flow_gate.py": "dfaf4c2841e14942bf7416aa67657054b6213d539493e950aebb3ffb09c39b81",
+    "uav_network/algorithms/baselines/hybrid_matd3_v344.py": "6c1fb0c4219040136506c01d723e43da71efabc98d05d35565d3514425fbc214"
   },
   "fullflow_test_sha256": "dfaf4c2841e14942bf7416aa67657054b6213d539493e950aebb3ffb09c39b81",
   "steps": [
@@ -53,7 +54,7 @@
         "tests/test_v353_full_flow_gate.py"
       ],
       "exit_code": 0,
-      "tail": "...                                                                      [100%]\n3 passed in 3.41s\n"
+      "tail": "...                                                                      [100%]\n3 passed in 3.31s\n"
     }
   ],
   "limitations": "Short deterministic CPU integration, not 20K training or packet-for-packet SimPy/CUDA parity"

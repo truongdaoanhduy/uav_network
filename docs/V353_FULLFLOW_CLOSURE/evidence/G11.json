@@ -1,0 +1,52 @@
+{
+  "gate": "G11",
+  "utc": "2026-12-08T16:24:32.955410+00:00",
+  "base_commit": "ae9361d65c597b4f5ac0273ce9e27bf29772ee6d",
+  "result": "PASS_FULLFLOW_CPU",
+  "from_reset_fresh_process": true,
+  "device": "cpu",
+  "CUDA_parity": "NOT_TESTED",
+  "long_training_20k": "NOT_TESTED",
+  "exact_locked_source_sha256": {
+    "uav_network/algorithms/baselines/hybrid_matd3_v344.py": "6c1fb0c4219040136506c01d723e43da71efabc98d05d35565d3514425fbc214",
+    "scripts/gpu/train_joint_radio_v345.py": "69da41e8dfaea8941fbc3b4b44bf136a136bbd9606de8b7c1a75a692dc7d27c0",
+    "scripts/gpu/radio_listen_world_v345.py": "ae06a068541a1fa935acc0e04242e6318afd7c59de9e52abd61fa06d2b599f85",
+    "scripts/gpu/network_peer_observation_v347.py": "278914c6f411934b83293c84837e864fbc4d317fc07afc6b645f52570bcfb588",
+    "scripts/gpu/recipient_world_v341.py": "f01298c7c92f0a7d7e7154c9c03d422545c26ed5f230cfdc96f3a88e530adb62",
+    "scripts/gpu/hello_data_experiment_v338.py": "2160f1a9023bad940587ea48f5f264fc34243379f3a1642e8834ce0f605a3cc9",
+    "research/zhang_xue/configs/production_uavnetsim_a2a_dsdv_v336_alt100_autofov.yaml": "a502277cb8af57649caaf6cfff4139749b5594b83e5e92906d6aabb217b351ca",
+    "tests/test_v344_joint_hello_data_power.py": "6ca957733910beab2134c30d460c06b88ea4647fede9c894c55164f52e14476c",
+    "tests/test_v347_fullflow_audit.py": "5d4337355b89c55b206d70b692a416a77c0e9d911ce49ad31930b8dbd0563e62",
+    "tests/test_v360_g11_matd3_oracles.py": "3a6e3aceedaca8441265018ce2096fb12a2015fc4edf6e211907e6d40d692eac",
+    "tests/test_v360_g11_source_gate.py": "4d90db049b631631cb8ce7841548354e75bf1e3a594473209f112247ca397718",
+    "tests/test_v360_g11_gate_lock.py": "974d45cd736e79db74bb43d1c640ffe81d7b012825e4d130db98b78ac3f5f4d0"
+  },
+  "fullflow_test_sha256": "dfaf4c2841e14942bf7416aa67657054b6213d539493e950aebb3ffb09c39b81",
+  "steps": [
+    {
+      "stage": "LOCAL_GATE",
+      "command": [
+        "/home/aduy/miniconda3/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_v360_g11_source_gate.py"
+      ],
+      "exit_code": 0,
+      "tail": ".............                                                            [100%]\n13 passed in 3.57s\n"
+    },
+    {
+      "stage": "FROM_RESET_TO_REWARD_REPLAY_RESET",
+      "command": [
+        "/home/aduy/miniconda3/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_v353_full_flow_gate.py"
+      ],
+      "exit_code": 0,
+      "tail": "...                                                                      [100%]\n3 passed in 3.30s\n"
+    }
+  ],
+  "limitations": "Short deterministic CPU integration, not 20K training or packet-for-packet SimPy/CUDA parity"
+}
