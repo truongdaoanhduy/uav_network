@@ -279,7 +279,7 @@ def evaluate_policy_heldout(
         scenario_path, envs=int(episodes), device=world_device, seed=int(eval_seed),
         scenario_overrides=tuple(scenario_overrides),
         horizon=int(horizon), strict_braking_terminate=bool(strict_braking_terminate),
-        emit_pooled_observation=(actor_observation_mode not in ("zhang_local55", "zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95", "zhang_eq26_footprint60")),
+        emit_pooled_observation=(actor_observation_mode not in ("zhang_local55", "zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95", "zhang_eq26_footprint60", "zhang_obstacle3_50")),
         zhang_force_action=bool(zhang_force_action),
         zhang_reward_no_shield=bool(zhang_reward_no_shield),
         **extra_network,
@@ -332,7 +332,7 @@ def evaluate_policy_heldout(
     def _obs():
         raw = wp.to_torch(world.buffers["obs"]).to(learner_device)
         masks = wp.to_torch(world.buffers["mask"]).to(learner_device, dtype=torch.float32)
-        if actor_observation_mode in ("zhang_local55", "zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95", "zhang_eq26_footprint60"):
+        if actor_observation_mode in ("zhang_local55", "zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95", "zhang_eq26_footprint60", "zhang_obstacle3_50"):
             from zhang_xue.gpu.zhang_local_ds_v280 import local_ds_from_world_v280
             local = local_ds_from_world_v280(world, learner_device=learner_device)
             if actor_observation_mode == "zhang_local55_building_fov":
@@ -340,6 +340,11 @@ def evaluate_policy_heldout(
                 features = building_fov_from_world_v285(world, learner_device=learner_device)
                 return encode_actor_observation_v277(raw, masks, actor_observation_mode,
                                                     local_ds=local, building_fov=features)
+            if actor_observation_mode == "zhang_obstacle3_50":
+                from zhang_xue.gpu.zhang_obstacle3_v332 import obstacle3_from_world_v332
+                features = obstacle3_from_world_v332(world,learner_device=learner_device)
+                return encode_actor_observation_v277(raw,masks,actor_observation_mode,
+                                                    local_ds=local,building_fov=features)
             if actor_observation_mode in ("zhang_eq26_footprint95", "zhang_eq26_footprint60"):
                 from zhang_xue.gpu.zhang_eq26_footprint_v287 import eq26_footprint_from_world_v287
                 centers = eq26_footprint_from_world_v287(world, learner_device=learner_device)
