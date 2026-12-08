@@ -6,6 +6,8 @@ setting is only applied when a real DATA frame starts. MAC/network ACK stays
 """
 from __future__ import annotations
 from dataclasses import replace
+import math
+import os
 import torch
 import warp as wp
 from scripts.gpu.hello_data_experiment_v338 import make_world_params
@@ -22,7 +24,51 @@ class DataPowerWorldV343(HelloRecipientWorldV341):
         if self.network.dims.data_power_control!=1:
             raise RuntimeError('DATA PHY power control not enabled')
 
+    def _preflight_v80_motion_flags(self):
+        """Reject invalid runtime ablations before any radio buffer writes.
+
+        Mirrors the host-only contracts of WarpParallelMissionV80.step().
+        Without this guard, an invalid environment switch raises *after*
+        setting both HELLO and DATA power. Keep in sync with the V80 ABI.
+        """
+        disk=os.environ.get('UAV_V215_DISK_MODE','0')
+        penalty=os.environ.get('UAV_V215_DISK_PENALTY_WEIGHT','0')
+        squared=os.environ.get('UAV_V215_DISK_PENALTY_SQUARED','0')
+        accel=os.environ.get('UAV_V218_ACCEL_MODE','0')
+        if disk not in ('0','1','2','3') or squared not in ('0','1') or accel not in ('0','1','2'):
+            raise ValueError('Invalid V80 runtime motion ablation setting')
+        try:
+            weight=float(penalty)
+        except ValueError as exc:
+            raise ValueError('Invalid V80 runtime disk penalty') from exc
+        if not math.isfinite(weight) or not 0<=weight<=2:
+            raise ValueError('Invalid V80 runtime disk penalty')
+        disk_mode=int(disk)
+        accel_mode=int(accel)
+        if disk_mode and weight:
+            raise ValueError('V80 disk decoder and penalty cannot be combined')
+        if self.params.zhang_force_action and (disk_mode or weight or accel_mode):
+            raise ValueError('Zhang force cannot combine with V80 motion ablations')
+        if accel_mode and (disk_mode or weight):
+            raise ValueError('V80 acceleration modes cannot combine with disk ablations')
+
     def step_radio_power(self,xy,dest,hello_power_w,data_power_w):
+        # Stage zero: validate the complete 5-action ABI BEFORE writing either
+        # power setting. On V347 invalid XY or destination mutated settings.
+        if tuple(getattr(xy,'shape',()))!=(self.envs,6,2) or tuple(getattr(dest,'shape',()))!=(self.envs,6):
+            raise ValueError('Radio action XY/destination shape must be (E,6,2)/(E,6)')
+        if getattr(xy,'dtype',None)!=wp.float32 or getattr(dest,'dtype',None)!=wp.int32:
+            raise ValueError('Radio action XY/destination dtype must be Warp float32/int32')
+        ref_device=self.network.data['data_power_setting'].device
+        if xy.device!=ref_device or dest.device!=ref_device:
+            raise ValueError('Radio action device must match the world')
+        xy_tensor=wp.to_torch(xy)
+        dest_tensor=wp.to_torch(dest)
+        if not bool(torch.isfinite(xy_tensor).all()):
+            raise ValueError('Radio action XY must be finite')
+        if not bool(((dest_tensor>=0)&(dest_tensor<=7)).all()):
+            raise ValueError('Radio action destination must be in [0,7]')
+        self._preflight_v80_motion_flags()
         if not isinstance(data_power_w,torch.Tensor) or not data_power_w.is_floating_point():
             raise ValueError('DATA power must be a floating tensor')
         if data_power_w.shape!=(self.envs,6) or not bool(torch.isfinite(data_power_w).all()):

@@ -2,6 +2,15 @@
 
 **Nhánh:** `experiment/v347-fullflow-audit-fixes-20261208`, base V346 SHA `5120f7ea99da5aa82aaf6f63cd261f58ed2f111e`. Không force-push hoặc cập nhật các nhánh đã phát hành V336–V346. Phạm vi SELF-REVIEW: liên kết observation/action/recipient/HELLO/data/DS, tối ưu hóa CTDE, riêng PHY/MAC frame TX và energy, no-shield Zhang Eq.(1), stress CPU. Không có NVIDIA CUDA driver nên CPU↔CUDA parity, 20K episodes và full SimPy parity **NOT VERIFIED**.
 
+## Đính chính từ V348 (08/12/2026)
+
+**V347 từng kết luận sai ở hai điểm; đây là đính chính dựa trên đọc code và runtime real-world:**
+
+1. `dirty_dest` **không bị trễ ở trạng thái sau bước** trong luồng V80 thông thường. Sau sensing, `WarpParallelMissionV80.step()` gọi `self._observe()`, và `WarpParallelMissionV79._observe()` đã chạy `compute_dirty_dest_v67_unfailed` sau khi ledger cập nhật. Bài test F5 trong V347 chủ động xóa dirty cache trước khi gọi recipient mask chỉ chứng minh tính nhất quán sau hỏng cache nhân tạo, **không phải bằng chứng lỗi runtime**. V348 bỏ một lần quét 6×7×400 ledger thừa mỗi lần đọc recipient mask; test V347 được thay bằng test real end-of-step cache.
+2. `duplicate_ring16` trong bài phản ví dụ V328 gọi trực tiếp `_dedup_seen_v67` legacy 16-slot. Với DSDV `route_mode==2`, current `_deliver_data_v67` dùng `_v329_exact_delivered` và bitmap 512×32 bit; **11/11 test V329 PASS**. Vì thế không thể coi phản ví dụ V328 legacy là bằng chứng DSDV hiện hành vẫn mất dedup sau 17 gói. DSDV bitmap có giới hạn 16.384 IDs nguồn/episode và fail-closed khi vượt, nên **không đồng nghĩa parity với bộ set vô hạn của Python**.
+
+Các khẳng định V347 về F5 và dedup ở phần lịch sử dưới đây được thay thế bằng đính chính này. Đọc `docs/V348_SECOND_AUDIT/README_VI.md` để biết lỗi mới và phạm vi xác minh.
+
 ## Lỗi thực sự được chứng minh, nguyên nhân và cách sửa
 
 | ID | Hạng mục | Nguyên nhân có thể tái hiện bằng bài test đỏ | Sửa đã qua test xanh |
@@ -10,7 +19,7 @@
 | F2 | Critic/replay khác action môi trường thực thi | Warp `zhang_force_action` có `XY/max(1,||XY||)`, song Actor noise và replay cũ giữ `(1,1)` mà môi trường thực thi `(0.707,0.707)`. Critic nhận action chưa thực thi, làm sai Bellman/deterministic actor gradient. | Hybrid V342/V344 áp dụng chuẩn hóa disk trên `act`, `target_actions`, differentiable actor objective; `update` reject out-of-disk replay. Không chiếu `P_HELLO/P_DATA`, chỉ XY. |
 | F3 | Warmup replay | Khi bắt đầu training, `cont=torch.rand()*2-1` độc lập từng trục nên có thể vượt disk và ghi action khác với thực thi. | Project các warm-up XY action trong runner V342/V344/V345 trước `step` và `replay.add`. |
 | F4 | Validation không nguyên tử | `DataPowerWorldV343.step_radio_power` đã ghi data_power_setting rồi mới gọi HELLO power validator; khi HELLO không hợp lệ, trạng thái mạng vẫn bị thay đổi dù bước không chạy. | Validate cả power HELLO, DATA, finite/shapes/range/device trước khi ghi bất kỳ Warp buffer; hồi quy bảo đảm state unchanged khi reject. |
-| F5 | Recipient mask bị trễ | V80 tính `dirty_dest` ở **đầu bước**, nhưng sensing DS ở **cuối bước**. Mask truy cập cache trước lần sensing mới nhất nên có thể mất một bước truyền DATA. | `recipient_mask_v341` refresh derived `dirty_dest` từ **local ledger / ACK / pending**, trước `mask_recipient8`. Chỉ cập nhật derived cache, không tạo packet, không đọc target truth/peer oracle. Có chi phí thêm một Warp launch + scan; GPU performance chưa đo. |
+| F5 (ĐÍNH CHÍNH V348) | Bài kiểm thử F5 trước không chứng minh lỗi thật | Sau sensing, `_observe()` V79 đã refresh cache; test V347 chủ động xóa cache mới phát hiện refresh. | V348 **đã bỏ** refresh thừa và thay bằng test trên trạng thái simulator thật. Không còn khẳng định F5 là lỗi runtime. |
 
 **Lưu ý ABI:** V347 thay **ngữ nghĩa peer slots 35D** của runner hybrid; checkpoint nếu được huấn luyện trước trên nearest-first peer slot sẽ không thể diễn giải đúng chỉ bằng `obs_dim=95`. Không resume policy cũ như thể schema giống nhau; cần versioned schema và train lại. V345 pilot cũ không có checkpoint sản xuất.
 
@@ -44,7 +53,7 @@ Loss hữu hạn, nhưng 15 gradient updates **không đủ** để khẳng đ�
 
 1. `test_v122_scenario_fixes_and_gates.py::test_v122_canonical_invariants_preserved`: yêu cầu **đúng 30 nguồn thuật toán** và SHA tháng 11, trong khi HEAD có thêm opt-in algorithms và một thay đổi checkpoint-format từ commit `2bd1dda` ngày 04/12. Không làm yếu hoặc sửa expected SHA để giả vượt frozen gate; giữ nguyên test và báo FAIL thuộc legacy freeze contract.
 2. `test_v300_a2a_network_full_audit.py::test_no_production_kernel_diff_from_frozen_v299_git`: yêu cầu toàn bộ tree từ V299 tới HEAD **không đổi**. V300 là baseline lịch sử; các phiên bản V301–V347 là các thay đổi chủ đích. Không thể PASS trên một nhánh phát triển mới; deselect trong V3xx current-head regression, giữ nguyên kiểm thử historical freeze.
-3. `test_v328_network_source_parity_counterexamples.py`: test cũ **đòi cả 7 sai khác V327 vẫn tồn tại**. HEAD hiện tái hiện 3/7, còn 4 ca (`mixed_fifo_priority`, `late_receive_expiry`, `exact_expiry_send`, `dsdv_max_metric`) không tái hiện trong HEAD (đây **chưa phải** bằng chứng trace parity đã được chứng minh). Hai nhóm `SOURCE≠Warp` còn xác nhận là `duplicate_ring16` (bounded packet dedup), `a2a_snapshot` (1s cached PHY vs UavNetSim moving 100ms/1m), `pdr_offer_action_gate` (danh nghĩa offered chỉ khi policy chọn gửi và route cho phép). Những khác biệt này **CHƯA FIX** ở V347 vì cần quyết định semantics/thiết kế và đúng trace oracle, không thể đổi giả số liệu cho PASS.
+3. `test_v328_network_source_parity_counterexamples.py`: test cũ **đòi cả 7 sai khác V327 vẫn tồn tại**. HEAD hiện tái hiện 3/7, còn 4 ca (`mixed_fifo_priority`, `late_receive_expiry`, `exact_expiry_send`, `dsdv_max_metric`) không tái hiện trong HEAD (đây **chưa phải** bằng chứng trace parity đã được chứng minh). V328 báo 3 phản ví dụ legacy; **đính chính: `duplicate_ring16` chỉ chứng minh lỗi 16-ring của đường legacy, không phải dedup DSDV hiện hành đã có V329 bitmap**. Hai khác biệt thiết kế phải kiểm thử thêm gồm `a2a_snapshot` (1s cached PHY vs UavNetSim moving 100ms/1m), `pdr_offer_action_gate` (danh nghĩa offered chỉ khi policy chọn gửi và route cho phép). Những khác biệt này **CHƯA FIX** ở V347 vì cần quyết định semantics/thiết kế và đúng trace oracle, không thể đổi giả số liệu cho PASS.
 
 ## Các giới hạn đáng chú ý
 

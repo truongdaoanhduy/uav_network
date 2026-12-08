@@ -70,21 +70,24 @@ def test_invalid_hello_power_does_not_mutate_data_power_setting():
     np.testing.assert_array_equal(w.network.data['data_power_setting'].numpy(),previous)
 
 
-def test_recipient_mask_refreshes_derived_dirty_after_new_sensing():
+def test_recipient_mask_sees_sensing_already_refreshed_by_world_observe():
     from scripts.gpu.recipient_world_v341 import recipient_mask_v341
+    from zhang_xue.gpu.kernels.inject_v67 import compute_dirty_dest_v67_unfailed
     w=make_radio_energy_world_v345(envs=1,seed=44,enabled=False)
     motion=wp.zeros((1,6,2),dtype=wp.float32,device='cpu')
     silent=wp.zeros((1,6),dtype=wp.int32,device='cpu')
     power=torch.full((1,6),.1)
     w.step_radio_power(motion,silent,power,power)
-    # Sensing happens AFTER the pre-injection dirty calculation. New DS
-    # evidence must be visible to an Actor choosing the next application
-    # destination, regardless of a stale cached dirty field.
-    net=w.network.data
-    assert bool((net['ledger_gen'].numpy()[0,:6,:6,:]>=-1).all())
-    wp.to_torch(net['dirty_dest']).zero_()  # simulate old pre-sensing mask
-    result=recipient_mask_v341(w)
-    assert bool(result[...,7].any()), 'GCS mask must reflect fresh DS ledger'
+    # _observe() updates dirty_dest after sensing in the real world.
+    dirty=w.network.data['dirty_dest'].numpy().copy()
+    assert int(dirty.sum())>0
+    mask=recipient_mask_v341(w)
+    np.testing.assert_array_equal(w.network.data['dirty_dest'].numpy(),dirty)
+    assert bool(mask[...,7].any())
+    # Independent recomputation confirms end-of-step cache was current.
+    w._launch(compute_dirty_dest_v67_unfailed,(w.envs,6,7),[
+        w.network.state,w.network.dims,w.buffers['step_blocked']])
+    np.testing.assert_array_equal(w.network.data['dirty_dest'].numpy(),dirty)
 
 
 def test_v347_neighbor_identity_cache_stays_private_and_expires():

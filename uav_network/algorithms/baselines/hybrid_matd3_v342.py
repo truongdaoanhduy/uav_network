@@ -171,6 +171,13 @@ class HybridMATD3V342:
             actor_loss_sum=0.
             for i in range(N):
                 actor=self.actors[i];q=self.critic1[i]
+                # If every sampled state has this UAV exhausted, neither
+                # its critic action nor its regularizer is trainable. Skip
+                # Adam.step() entirely: zero gradients otherwise still move
+                # weights through cached first/second moments.
+                if not bool((o[:,i,9]>.5).any()):
+                    self.actor_opt[i].zero_grad(set_to_none=True)
+                    continue
                 q.requires_grad_(False)
                 try:
                     raw=actor(o[:,i])
@@ -179,12 +186,24 @@ class HybridMATD3V342:
                     mask=o[:,i,-D:]>.5
                     logits=self._logits(raw[:,CONT:],mask)
                     one=F.gumbel_softmax(logits,tau=self.gumbel_tau,hard=True,dim=-1)
+                    # Runtime act()/target_actions() force SILENT if SOC is
+                    # depleted (local obs[9]==0). The differentiable actor
+                    # path must match: do not train recipient logits on an
+                    # impossible DATA TX while this UAV is inactive.
+                    active=(o[:,i,9:10]>.5)
+                    silent=F.one_hot(torch.zeros(o.shape[0],dtype=torch.long,device=o.device),D).to(one.dtype)
+                    one=torch.where(active,one,silent)
                     # Only agent i changes action: remaining five replay agents
                     # are constants (MATD3 CTDE, not a joint-team gradient shortcut).
                     actions=torch.cat((c,d),dim=-1).detach().clone()
                     actions[:,i]=torch.cat((cont,one),dim=-1)
                     qinput=torch.cat((o,actions),dim=-1).flatten(1)
-                    loss=-q(qinput).mean()+.001*raw[:,:CONT].square().mean()
+                    # Regularization must also be inactive-aware. Without
+                    # this mask, an exhausted UAV receives a nonzero actor
+                    # update even though every executed action is fixed.
+                    active_weight=active.to(raw.dtype).squeeze(-1)
+                    reg=(raw[:,:CONT].square().mean(dim=-1)*active_weight).sum()/active_weight.sum().clamp_min(1.)
+                    loss=-q(qinput).mean()+.001*reg
                     opt=self.actor_opt[i]
                     opt.zero_grad(set_to_none=True)
                     loss.backward()
