@@ -402,8 +402,44 @@
     {
       "id": "G10",
       "name": "Decentralized observation ABI, peer ID slots, local truth isolation",
-      "status": "PENDING",
-      "locked_sha256": {}
+      "status": "LOCKED_CPU",
+      "locked_sha256": {
+        "scripts/gpu/train_joint_radio_v345.py": "69da41e8dfaea8941fbc3b4b44bf136a136bbd9606de8b7c1a75a692dc7d27c0",
+        "scripts/gpu/radio_listen_world_v345.py": "ae06a068541a1fa935acc0e04242e6318afd7c59de9e52abd61fa06d2b599f85",
+        "scripts/gpu/network_peer_observation_v347.py": "278914c6f411934b83293c84837e864fbc4d317fc07afc6b645f52570bcfb588",
+        "scripts/gpu/network_peer_observation_v339.py": "41fdeeb2c3bdae316afca0c8e3a04c13c62f917d42464128016a402d4c0e624b",
+        "scripts/gpu/recipient_world_v341.py": "f01298c7c92f0a7d7e7154c9c03d422545c26ed5f230cfdc96f3a88e530adb62",
+        "research/zhang_xue/src/zhang_xue/gpu/zhang_local_ds_v280.py": "f929e5c433ce913c4a5e88b9c379633c3bfa3540b3006a73bb1d8fd56dc412cb",
+        "research/zhang_xue/src/zhang_xue/gpu/zhang_obstacle3_v332.py": "beaa56bd10bc3c6f2d888afe95c8d44b89da6f41400ec0f6cdc716082686fc3c",
+        "research/zhang_xue/src/zhang_xue/learners/actor_adapter.py": "fd2159dcc567946957f27e0639e2cff4c70b85892fd0dde4317e85360954c3c7",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_reset_obs.py": "7aa0cdbfdc4ba47c69ee5a18ab7266f3f4e169971a8258fa665044afb487688a",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v89_hello_peer.py": "413c21de9faab292510a5f427aef4554d36bd9088006ecd4a9ab2c85e1569c47",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/dest_v341.py": "e15130265b7ee0831ad3e4ffff4060761948162de0d3e1540c8bf4dae54b3b71",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/inject_v67.py": "07d44c1842278f3faa09f0fc4943abfc78129dbeb4986739591adcf3158cf1a6",
+        "uav_network/algorithms/baselines/hybrid_matd3_v344.py": "0af88347479b15bcd01ec2c1b7c5203bbe1e8d8d5dc1d50565dc7ca1a9f6e311",
+        "tests/test_v339_network_peer_obs.py": "8f3c9a9f998f93d146772c9e50e33747c25ec94701096199c43b2c24fe943392",
+        "tests/test_v341_explicit_recipient_mask.py": "23af049e0d75ec27d73159d78d70b3ea97f2334ea5d4045423952a5130429868",
+        "tests/test_v344_joint_hello_data_power.py": "6ca957733910beab2134c30d460c06b88ea4647fede9c894c55164f52e14476c",
+        "tests/test_v347_fullflow_audit.py": "5d4337355b89c55b206d70b692a416a77c0e9d911ce49ad31930b8dbd0563e62",
+        "tests/test_v359_g10_actor95_privacy.py": "101f8427733b5943c7b3ddcd40dc1e7bff0b024e63494d22beeb4737a08fe2b4",
+        "tests/test_v359_g10_source_gate.py": "bab5e806f190a6ad82f20adc41ca92e0d89ae1bcb57e90c7bc14f70473d9223b",
+        "tests/test_v359_g10_gate_lock.py": "dcaaa0783a122d1bb3bfe84deaefa0f8a6cd79e5b7dbac1a73a2d02cfda7d410"
+      },
+      "closure_test": "tests/test_v359_g10_source_gate.py",
+      "scope": "G10 CPU real V358 95D hybrid Actor obs=(14 local route+queue+SOC, 2 native private DS F/U, 1 GCS distance, 30 ideal local obstacle, 35 receiver-local decoded HELLO peer indexed by ID, 3 legacy masks, 2 own last selected HELLO/DATA watts, 8 application destination masks). Anti-oracle taint, future/TTL, no pooled DS, action matching, replay gradient; no CUDA/full 20K.",
+      "evidence_v359": {
+        "new_privacy": "8/8 independent live-world G10 CPU tests: 95D offsets, private truth mutation, future/TTL HELLO, fixed sender-ID slots, per-node power memory, actor action masking, 500D pooled map poison, native-cell F/U mutation isolation.",
+        "source_regressions": "6/6 V339 decoded HELLO/TTL, 7/7 V347 recipient and ABI, 6/6 V341 recipient mask, 5/5 V344 actor/replay selected tests; curated 18/18.",
+        "changes": "No production source edits; only new G10 tests, SHA lock and evidence. G01-G09 remain sealed and unchanged.",
+        "limits": "CPU only, short full-flow with two MATD3 seeds, no real-scale training or GPU inference, source ideal-obstacle recognition is model assumption."
+      },
+      "last_fullflow_cpu_attestation": {
+        "evidence_file": "docs/V353_FULLFLOW_CLOSURE/evidence/G10.json",
+        "result": "PASS_FULLFLOW_CPU",
+        "fullflow_test_sha256": "dfaf4c2841e14942bf7416aa67657054b6213d539493e950aebb3ffb09c39b81",
+        "verified_source_sha256": "5345884eca16753004dbbb5793b5a435aa19088311a57dacdf8a6507984f83e8",
+        "verified_utc": "2026-12-08T16:17:47.890474+00:00"
+      }
     },
     {
       "id": "G11",
