@@ -103,6 +103,7 @@ if HAS_WARP:
         decouple_wait_ack: wp.int32  # V307 optional MAC wait/receive separation
         source_multichannel: wp.int32  # V323 original UavNetSim 1/6/11 packet channels
         hello_power_control: wp.int32  # V337 opt-in: per-radio per-frame HELLO power
+        data_power_control: wp.int32  # V343 opt-in: per-node per-frame DATA only
         node_mask_all: wp.uint32
         difs_us: wp.int32
         sifs_us: wp.int32
@@ -125,8 +126,11 @@ if HAS_WARP:
         next_seq: wp.array(dtype=wp.int32)
         tx_power_current: wp.array(dtype=wp.float32)
         hello_power_setting: wp.array2d(dtype=wp.float32)  # desired at next HELLO TX start, [E,R]
+        data_power_setting: wp.array2d(dtype=wp.float32)  # desired at next DATA TX start [E,R]
         frame_tx_power: wp.array2d(dtype=wp.float32)  # immutable main MAC frame Ptx, [E,R]
         hello_extra_energy_j: wp.array2d(dtype=wp.float32)  # extra DC joules vs base HELLO, current tick
+        data_extra_energy_j: wp.array2d(dtype=wp.float32)  # frame-snap DATA PA DC delta current tick
+        data_tx_airtime_us: wp.array2d(dtype=wp.int32)  # actual DATA only TX airtime in tick
         hello_tx_airtime_us: wp.array2d(dtype=wp.int32)  # actual HELLO TX airtime incl cross-window
         rng: wp.array2d(dtype=wp.uint64)
         hello_rng: wp.array2d(dtype=wp.uint64)

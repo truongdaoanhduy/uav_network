@@ -289,6 +289,7 @@ class WarpCompressedRadioNetworkV67:
         self.dims.enable_peer = 1 if enable_peer else 0
         self.dims.enable_peer_telemetry = 1 if enable_peer_telemetry else 0
         self.dims.hello_power_control = 0  # only explicit V337 pilot enables it
+        self.dims.data_power_control = 0  # V343 separate opt-in
         self.dims.decentralized_peer_select = 1 if decentralized_peer_select else 0
         self.dims.aoi_ewma = 1 if aoi_ewma else 0
         self.dims.aoi_eta = float(aoi_eta)
@@ -483,6 +484,8 @@ class WarpCompressedRadioNetworkV67:
         else:
             self.data["tx_airtime"].zero_()
             self.data["hello_extra_energy_j"].zero_()
+            self.data["data_extra_energy_j"].zero_()
+            self.data["data_tx_airtime_us"].zero_()
             self.data["hello_tx_airtime_us"].zero_()
         wp.launch(kernel, dim=self.envs, inputs=inputs, device=self.device)
         if check_host_guards:

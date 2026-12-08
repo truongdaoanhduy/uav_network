@@ -415,6 +415,11 @@ if HAS_WARP:
                     _flush_rx_interf_v307(s,e,rx,s.now[e])
         finished_us=_frame_airtime_v67(s,dims,e,tx)
         s.tx_airtime[e, tx] = s.tx_airtime[e, tx] + finished_us
+        if dims.data_power_control != 0 and st == ST_TX and s.next_hop[e,tx] >= 0:
+            slot=int(s.active_slot[e,tx])
+            if slot>=0 and int(s.q_type[e,tx,slot])==PKT_DATA:
+                s.data_tx_airtime_us[e,tx] += finished_us
+                s.data_extra_energy_j[e,tx] += (s.frame_tx_power[e,tx]-s.tx_power_current[e])*5.0e-6*float(finished_us)
         if dims.hello_power_control != 0 and st == ST_TX and s.next_hop[e,tx] < 0:
             s.hello_tx_airtime_us[e,tx] += finished_us
             s.hello_extra_energy_j[e,tx] += (s.frame_tx_power[e,tx]-s.tx_power_current[e]) * 5.0e-6 * float(finished_us)
@@ -697,6 +702,11 @@ if HAS_WARP:
             # unfinished at the end of this window.
             carry_us=_carry_airtime_v67(s,dims,e,r)
             s.tx_airtime[e, r] -= carry_us
+            if dims.data_power_control != 0 and int(s.state[e,r])==ST_TX and s.next_hop[e,r]>=0:
+                slot=int(s.active_slot[e,r])
+                if slot>=0 and int(s.q_type[e,r,slot])==PKT_DATA:
+                    s.data_tx_airtime_us[e,r] -= carry_us
+                    s.data_extra_energy_j[e,r] -= (s.frame_tx_power[e,r]-tx_p)*5.0e-6*float(carry_us)
             if dims.hello_power_control != 0 and int(s.state[e,r]) == ST_TX and s.next_hop[e,r] < 0:
                 s.hello_tx_airtime_us[e,r] -= carry_us
                 s.hello_extra_energy_j[e,r] -= (s.frame_tx_power[e,r]-tx_p) * 5.0e-6 * float(carry_us)
@@ -964,6 +974,11 @@ if HAS_WARP:
         for r in range(dims.n_radio):
             carry_us=_carry_airtime_v67(s,dims,e,r)
             s.tx_airtime[e,r]+=carry_us
+            if dims.data_power_control != 0 and int(s.state[e,r])==ST_TX and s.next_hop[e,r]>=0:
+                slot=int(s.active_slot[e,r])
+                if slot>=0 and int(s.q_type[e,r,slot])==PKT_DATA:
+                    s.data_tx_airtime_us[e,r] += carry_us
+                    s.data_extra_energy_j[e,r] += (s.frame_tx_power[e,r]-tx_p)*5.0e-6*float(carry_us)
             if dims.hello_power_control != 0 and int(s.state[e,r]) == ST_TX and s.next_hop[e,r] < 0:
                 s.hello_tx_airtime_us[e,r] += carry_us
                 s.hello_extra_energy_j[e,r] += (s.frame_tx_power[e,r]-tx_p) * 5.0e-6 * float(carry_us)
@@ -1003,4 +1018,6 @@ if HAS_WARP:
                 s.tx_airtime[e, r] = 0
                 s.hello_extra_energy_j[e, r] = 0.0
                 s.hello_tx_airtime_us[e,r] = 0
+                s.data_extra_energy_j[e,r] = 0.0
+                s.data_tx_airtime_us[e,r] = 0
             _step_v67_lane(e, s, dims, dur_us, max_ev, tx_p, cca_th, noise_w, snr_th)

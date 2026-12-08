@@ -23,6 +23,7 @@ class GPUWorldV80Params(GPUWorldV79Params):
     swept_penalty_optin: bool = False  # V306: optional continuous swept-path diagnostic, not Zhang baseline
     source_dynamic_phy_v330: bool = False  # CPU-only 10ms moving PHY ablation, NOT exact SimPy
     hello_power_control_v337: bool = False  # opt-in HELLO per-UAV power learning; original V336 unaffected
+    data_power_control_v343: bool = False  # opt-in DATA only, separate from HELLO/ACK
 
 
     def validate(self) -> None:
@@ -39,6 +40,10 @@ class GPUWorldV80Params(GPUWorldV79Params):
             raise ValueError('V337 HELLO power switch must be boolean')
         if self.hello_power_control_v337 and (self.routing_profile!='dsdv' or self.source_dynamic_phy_v330 or self.tx_power_w!=0.1):
             raise ValueError('V337 HELLO power requires DSDV, fixed 0.1W DATA/ACK, and V330 disabled')
+        if type(self.data_power_control_v343) is not bool:
+            raise ValueError("V343 DATA power switch must be boolean")
+        if self.data_power_control_v343 and (not self.hello_power_control_v337 or self.device!="cpu"):
+            raise ValueError("V343 DATA power CPU pilot requires V337 HELLO control (CUDA parity untested)")
         if type(self.source_dynamic_phy_v330) is not bool:
             raise ValueError("source_dynamic_phy_v330 must be bool")
         if self.source_dynamic_phy_v330 and (
@@ -74,6 +79,8 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
         super().__init__(params)
         if params.hello_power_control_v337:
             self.network.dims.hello_power_control=1
+        if params.data_power_control_v343:
+            self.network.dims.data_power_control=1
         if params.source_dynamic_phy_v330:
             # CPU-only independent A2A snapshot cache, per directed link.
             # Episode identity makes masked selective resets safe.
@@ -228,6 +235,11 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
             from zhang_xue.gpu.kernels.hello_power_v337 import apply_hello_extra_energy_v337
             self._launch(apply_hello_extra_energy_v337,(self.envs,6),[
                 n.state,w['battery'],w['battery_comp'],w['step_blocked'],
+            ])
+        if p.data_power_control_v343:
+            from zhang_xue.gpu.kernels.data_power_v343 import apply_data_extra_energy_v343
+            self._launch(apply_data_extra_energy_v343,(self.envs,6),[
+                n.state,w["battery"],w["battery_comp"],w["step_blocked"],
             ])
         if p.energy_full_step_preflight:
             self._launch(commit_retirement_v252, (self.envs, 6), [
