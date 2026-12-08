@@ -71,7 +71,10 @@ if HAS_WARP:
                 if peer == u or (used & (1 << peer)) != 0:
                     continue
                 sent_at = int(state.hello_rx_at_us[e, u, peer])
-                if sent_at < 0 or now - sent_at >= ROUTE_TTL_US:
+                # Decoded HELLO must have been sent in the past or at now.
+                # Otherwise clock/reset anomalies could present an impossible
+                # *future* packet as a fresh peer (negative age).
+                if sent_at < 0 or sent_at > now or now - sent_at >= ROUTE_TTL_US:
                     continue
                 dx = state.hello_rx_pose[e, u, peer, 0] - x
                 dy = state.hello_rx_pose[e, u, peer, 1] - y

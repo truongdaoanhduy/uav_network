@@ -25,8 +25,29 @@
     {
       "id": "G02",
       "name": "HELLO schedule and receiver-local neighbor telemetry cache",
-      "status": "PENDING",
-      "locked_sha256": {}
+      "status": "LOCKED_CPU",
+      "locked_sha256": {
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v89_hello_peer.py": "413c21de9faab292510a5f427aef4554d36bd9088006ecd4a9ab2c85e1569c47",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "ab4bc810c1332d848b6804f36c75090548c467e018acfd854370bbcabcceb02c",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py": "432b8b8834d02be7d07ff6b3de3242faeaf0f2c2717c444129a29fbced70069d",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/reset_v67.py": "a6efcbb36c9995430e99a55ed963532269dc571d6ceb163fcefa665e074cbb88",
+        "research/zhang_xue/src/zhang_xue/gpu/state_v67.py": "9997a9d16272d123b0d4fc80a6d608cb4d91ce9861b1d52d6df2853918628e01",
+        "research/zhang_xue/src/zhang_xue/gpu/runtime_v67.py": "89cbbdd61d03caee0c99d306bbe97851cb61b0990c02db6d478933a07a5c597e",
+        "research/zhang_xue/src/zhang_xue/gpu/mission_v79.py": "cbf8eedf84c82ab5defcac91f11f80fe1a74b2f541b71190c73bd9c4efa2aad3",
+        "research/zhang_xue/src/zhang_xue/gpu/mission_v80.py": "9c5f92358b53da65eac9c0af2c36eb2d998c4e8a86e8db00e8450d960ea95ad5",
+        "scripts/gpu/hello_telemetry_world_v339.py": "c0919c5ba7ea35fcbc448ff8ccbf660957706e4236e97c7c4374e4daa45bfb18",
+        "scripts/gpu/network_peer_observation_v347.py": "278914c6f411934b83293c84837e864fbc4d317fc07afc6b645f52570bcfb588",
+        "tests/test_v350_g02_hello.py": "0cff55974e557c8e3d13b16f61e1d1b04740a133b0e5fc9c38d42326b2df806e",
+        "tests/test_v350_g02_gate_lock.py": "5a4416a5151b186add8233baa502cec07a9e5e0be0eeda615e79db58a4c70842"
+      },
+      "scope": "HELLO 90/110 airtime, DSDV schedule, frame snapshot, successful RX cache, 2s TTL, per-env reset, and one future timestamp guard on Warp CPU only; shared-source SHA must be revalidated if touched later",
+      "evidence": {
+        "red": "1 future-HELLO timestamp test FAIL, seven other G02 tests PASS before source fix",
+        "green_new": "8/8 G02 tests PASS after guard sent_at > now",
+        "green_existing": "V327 1 PASS+1 CUDA SKIP; V339 6 PASS; V347 1 PASS",
+        "environment": "Warp CPU, CUDA unavailable; no full-flow or PHY source parity claims",
+        "reopen_rule": "Mark G02 REOPENED before changing any listed sha256 file; rerun G02-only tests and update hash only after they pass."
+      }
     },
     {
       "id": "G03",
