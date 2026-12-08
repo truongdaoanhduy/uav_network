@@ -13,7 +13,7 @@
         "tests/test_v349_g01_action_ingress.py": "fcd9b21128b2a3d54bbdf4fa55d65a1bc43e2ae701e674f1921d9196d5132d2f",
         "scripts/audit/verify_gate_locks_v349.py": "9e37d915fe9c2bb370f409f9d4ef3cf1ebacd8951a4effcf514b8d2bd1471b78",
         "tests/test_v349_gate_locks.py": "fff09dea24bd6b28c313bf7e3f6ed089adcff1393d71741f30d6c90616708e66",
-        "scripts/gpu/radio_listen_world_v345.py": "0c49d808e8baa42c5d8f27f86916244c523fe46b2f59a43545d2d5e518da8a83",
+        "scripts/gpu/radio_listen_world_v345.py": "ae06a068541a1fa935acc0e04242e6318afd7c59de9e52abd61fa06d2b599f85",
         "scripts/gpu/train_joint_radio_v345.py": "69da41e8dfaea8941fbc3b4b44bf136a136bbd9606de8b7c1a75a692dc7d27c0",
         "research/zhang_xue/src/zhang_xue/gpu/mission_v288.py": "d7dffff9be6c31262f64d177855d73f2eea597a4c845eddf651a795cb1bfb37d",
         "research/zhang_xue/configs/production_uavnetsim_a2a_dsdv_v336_alt100_autofov.yaml": "a502277cb8af57649caaf6cfff4139749b5594b83e5e92906d6aabb217b351ca"
@@ -29,12 +29,14 @@
         "evidence_file": "docs/V353_FULLFLOW_CLOSURE/evidence/G01.json",
         "result": "PASS_FULLFLOW_CPU",
         "fullflow_test_sha256": "dfaf4c2841e14942bf7416aa67657054b6213d539493e950aebb3ffb09c39b81",
-        "verified_source_sha256": "fd2103ebe95447a58990a776640074c2fee898d088f7930e4c23de68d2f41db7",
-        "verified_utc": "2026-12-08T15:57:26.131968+00:00"
+        "verified_source_sha256": "6945a35d14af93512349571c793529f3d51d51f2b5f62988449f904681cb8ebd",
+        "verified_utc": "2026-12-08T16:05:49.121926+00:00"
       },
       "closure_test": "tests/test_v349_g01_action_ingress.py",
       "reopen_reason_v357": "G08 RED: current V345 production radio/policy world never applied Zhang Eq27/28 because reward resides only in V288 subclass; V353 full-flow traverses this world. Recheck all dependent gate regressions and fresh full-flow in order. Add V345 world as shared SHA dependency.",
-      "reopen_resolution_v357": "V345 actual reward was absent; V357 adds verified Zhang V288 Eq27/28. Track V345+trainer+V288+frozen scenario, reclose only after own gate and fresh fullflow."
+      "reopen_resolution_v357": "V345 actual reward was absent; V357 adds verified Zhang V288 Eq27/28. Track V345+trainer+V288+frozen scenario, reclose only after own gate and fresh fullflow.",
+      "reopen_reason_v358": "G09 TDD red: RX/IDLE hardware profile may draw >3W, but V345 full-tick preflight reserve assumes max 3W TX; shared world file SHA changed. Reverify each gate locally and with new full-flow.",
+      "reopen_resolution_v358": "V358 RX-aware V345 full-tick preflight bound changed shared source; original gate local plus fresh FROM_RESET_TO_REWARD_REPLAY_RESET must PASS independently. Other source SHAs unchanged."
     },
     {
       "id": "G02",
@@ -53,7 +55,7 @@
         "scripts/gpu/network_peer_observation_v347.py": "278914c6f411934b83293c84837e864fbc4d317fc07afc6b645f52570bcfb588",
         "tests/test_v350_g02_hello.py": "0cff55974e557c8e3d13b16f61e1d1b04740a133b0e5fc9c38d42326b2df806e",
         "tests/test_v350_g02_gate_lock.py": "5a4416a5151b186add8233baa502cec07a9e5e0be0eeda615e79db58a4c70842",
-        "scripts/gpu/radio_listen_world_v345.py": "0c49d808e8baa42c5d8f27f86916244c523fe46b2f59a43545d2d5e518da8a83",
+        "scripts/gpu/radio_listen_world_v345.py": "ae06a068541a1fa935acc0e04242e6318afd7c59de9e52abd61fa06d2b599f85",
         "scripts/gpu/train_joint_radio_v345.py": "69da41e8dfaea8941fbc3b4b44bf136a136bbd9606de8b7c1a75a692dc7d27c0",
         "research/zhang_xue/src/zhang_xue/gpu/mission_v288.py": "d7dffff9be6c31262f64d177855d73f2eea597a4c845eddf651a795cb1bfb37d",
         "research/zhang_xue/configs/production_uavnetsim_a2a_dsdv_v336_alt100_autofov.yaml": "a502277cb8af57649caaf6cfff4139749b5594b83e5e92906d6aabb217b351ca"
@@ -72,8 +74,8 @@
         "evidence_file": "docs/V353_FULLFLOW_CLOSURE/evidence/G02.json",
         "result": "PASS_FULLFLOW_CPU",
         "fullflow_test_sha256": "dfaf4c2841e14942bf7416aa67657054b6213d539493e950aebb3ffb09c39b81",
-        "verified_source_sha256": "09f430031b4537cbab7c51f969937e5895200e57e510ad491cfe6ba35136abd6",
-        "verified_utc": "2026-12-08T15:57:40.340094+00:00"
+        "verified_source_sha256": "7e133dd50999ff8fed2ebf330514ea938c4dc4dbb07259fe28e0f0e613d316d3",
+        "verified_utc": "2026-12-08T16:05:56.918170+00:00"
       },
       "closure_test": "tests/test_v350_g02_hello.py",
       "reopen_reason_v354": "G05 actual RED tests: _busy_v67 uses q_order[0] channel when HELLO absent, ignoring earlier ACK priority or DSDV waiting queue; MAC shared with G02, G03, G04",
@@ -81,7 +83,9 @@
       "reopen_reason_v356": "G07 RED: a timed-out E2E pending snapshot is still acknowledged by mac_v67._deliver_e2e_ack_v67 after pending_expiry<=now. Shared MAC kernel changes; each gate must run local + fresh fullflow before locking.",
       "reopen_resolution_v356": "New E2E ACK timeout guard did not alter HELLO; requires G02 local and new fullflow before close.",
       "reopen_reason_v357": "G08 RED: current V345 production radio/policy world never applied Zhang Eq27/28 because reward resides only in V288 subclass; V353 full-flow traverses this world. Recheck all dependent gate regressions and fresh full-flow in order. Add V345 world as shared SHA dependency.",
-      "reopen_resolution_v357": "V345 actual reward was absent; V357 adds verified Zhang V288 Eq27/28. Track V345+trainer+V288+frozen scenario, reclose only after own gate and fresh fullflow."
+      "reopen_resolution_v357": "V345 actual reward was absent; V357 adds verified Zhang V288 Eq27/28. Track V345+trainer+V288+frozen scenario, reclose only after own gate and fresh fullflow.",
+      "reopen_reason_v358": "G09 TDD red: RX/IDLE hardware profile may draw >3W, but V345 full-tick preflight reserve assumes max 3W TX; shared world file SHA changed. Reverify each gate locally and with new full-flow.",
+      "reopen_resolution_v358": "V358 RX-aware V345 full-tick preflight bound changed shared source; original gate local plus fresh FROM_RESET_TO_REWARD_REPLAY_RESET must PASS independently. Other source SHAs unchanged."
     },
     {
       "id": "G03",
@@ -95,7 +99,7 @@
         "tests/test_v351_g03_recipient.py": "f3dc6656e07736b3c7310c17c538333162d608d0d9d9bf20326c0f37713702b4",
         "tests/test_v351_g03_gate_lock.py": "b2541f0a2b3fbff03fd64bf36fab765b6ed762aa60bee5988401174babbaaea8",
         "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "48d8af5b49721fa2db448b2ad57f6df7748822a9f004f955c3d9740918f3e0db",
-        "scripts/gpu/radio_listen_world_v345.py": "0c49d808e8baa42c5d8f27f86916244c523fe46b2f59a43545d2d5e518da8a83",
+        "scripts/gpu/radio_listen_world_v345.py": "ae06a068541a1fa935acc0e04242e6318afd7c59de9e52abd61fa06d2b599f85",
         "scripts/gpu/train_joint_radio_v345.py": "69da41e8dfaea8941fbc3b4b44bf136a136bbd9606de8b7c1a75a692dc7d27c0",
         "research/zhang_xue/src/zhang_xue/gpu/mission_v288.py": "d7dffff9be6c31262f64d177855d73f2eea597a4c845eddf651a795cb1bfb37d",
         "research/zhang_xue/configs/production_uavnetsim_a2a_dsdv_v336_alt100_autofov.yaml": "a502277cb8af57649caaf6cfff4139749b5594b83e5e92906d6aabb217b351ca"
@@ -114,8 +118,8 @@
         "evidence_file": "docs/V353_FULLFLOW_CLOSURE/evidence/G03.json",
         "result": "PASS_FULLFLOW_CPU",
         "fullflow_test_sha256": "dfaf4c2841e14942bf7416aa67657054b6213d539493e950aebb3ffb09c39b81",
-        "verified_source_sha256": "af411c6291af5dec799b66d05249c75df52a276e92c466b47d68758bde3987b5",
-        "verified_utc": "2026-12-08T15:57:48.668009+00:00"
+        "verified_source_sha256": "150dc3a38f2366c465b0b851fe289a0522880421e47df3af353fd05931f5afc3",
+        "verified_utc": "2026-12-08T16:06:10.864457+00:00"
       },
       "closure_test": "tests/test_v351_g03_recipient.py",
       "reopen_reason_v354": "G05 actual RED tests: _busy_v67 uses q_order[0] channel when HELLO absent, ignoring earlier ACK priority or DSDV waiting queue; MAC shared with G02, G03, G04",
@@ -123,7 +127,9 @@
       "reopen_reason_v356": "G07 RED: a timed-out E2E pending snapshot is still acknowledged by mac_v67._deliver_e2e_ack_v67 after pending_expiry<=now. Shared MAC kernel changes; each gate must run local + fresh fullflow before locking.",
       "reopen_resolution_v356": "Actual DATA recipient/evidence delivery regressions and fresh fullflow on changed MAC source.",
       "reopen_reason_v357": "G08 RED: current V345 production radio/policy world never applied Zhang Eq27/28 because reward resides only in V288 subclass; V353 full-flow traverses this world. Recheck all dependent gate regressions and fresh full-flow in order. Add V345 world as shared SHA dependency.",
-      "reopen_resolution_v357": "V345 actual reward was absent; V357 adds verified Zhang V288 Eq27/28. Track V345+trainer+V288+frozen scenario, reclose only after own gate and fresh fullflow."
+      "reopen_resolution_v357": "V345 actual reward was absent; V357 adds verified Zhang V288 Eq27/28. Track V345+trainer+V288+frozen scenario, reclose only after own gate and fresh fullflow.",
+      "reopen_reason_v358": "G09 TDD red: RX/IDLE hardware profile may draw >3W, but V345 full-tick preflight reserve assumes max 3W TX; shared world file SHA changed. Reverify each gate locally and with new full-flow.",
+      "reopen_resolution_v358": "V358 RX-aware V345 full-tick preflight bound changed shared source; original gate local plus fresh FROM_RESET_TO_REWARD_REPLAY_RESET must PASS independently. Other source SHAs unchanged."
     },
     {
       "id": "G04",
@@ -139,7 +145,7 @@
         "tests/test_v323_original_channel_cca_sinr.py": "a7d95eb291ee06b26c24cd2d6bedc08533e67c44469a2f64fa0f623364bd64a9",
         "tests/test_v343_data_power_frame.py": "5622d4778877db6807d0dafff2428e9f1fa744ba872686584b4968b458ce01c6",
         "tests/test_v337_tx_packet_power_audit.py": "14c89c250e9aeefeb7d964f08c3f4e4760f07005e872e8851ef3c773d21dbd99",
-        "scripts/gpu/radio_listen_world_v345.py": "0c49d808e8baa42c5d8f27f86916244c523fe46b2f59a43545d2d5e518da8a83",
+        "scripts/gpu/radio_listen_world_v345.py": "ae06a068541a1fa935acc0e04242e6318afd7c59de9e52abd61fa06d2b599f85",
         "scripts/gpu/train_joint_radio_v345.py": "69da41e8dfaea8941fbc3b4b44bf136a136bbd9606de8b7c1a75a692dc7d27c0",
         "research/zhang_xue/src/zhang_xue/gpu/mission_v288.py": "d7dffff9be6c31262f64d177855d73f2eea597a4c845eddf651a795cb1bfb37d",
         "research/zhang_xue/configs/production_uavnetsim_a2a_dsdv_v336_alt100_autofov.yaml": "a502277cb8af57649caaf6cfff4139749b5594b83e5e92906d6aabb217b351ca"
@@ -155,8 +161,8 @@
         "evidence_file": "docs/V353_FULLFLOW_CLOSURE/evidence/G04.json",
         "result": "PASS_FULLFLOW_CPU",
         "fullflow_test_sha256": "dfaf4c2841e14942bf7416aa67657054b6213d539493e950aebb3ffb09c39b81",
-        "verified_source_sha256": "867e5da65ebb88f305c2ef2d8b519fcd947d7b09cb0e4d75563d5ccb14cab618",
-        "verified_utc": "2026-12-08T15:58:02.474218+00:00"
+        "verified_source_sha256": "41fff2e853f0ecb2e8a442bdc89f39cdee3aadc499a17150fa4826bbf4ac41dd",
+        "verified_utc": "2026-12-08T16:06:17.434795+00:00"
       },
       "closure_test": "tests/test_v352_g04_phy_fifo_cca.py",
       "reopen_reason_v354": "G05 actual RED tests: _busy_v67 uses q_order[0] channel when HELLO absent, ignoring earlier ACK priority or DSDV waiting queue; MAC shared with G02, G03, G04",
@@ -164,7 +170,9 @@
       "reopen_reason_v356": "G07 RED: a timed-out E2E pending snapshot is still acknowledged by mac_v67._deliver_e2e_ack_v67 after pending_expiry<=now. Shared MAC kernel changes; each gate must run local + fresh fullflow before locking.",
       "reopen_resolution_v356": "Revalidated PHY/CCA/SINR on MAC with E2E pending TTL protection.",
       "reopen_reason_v357": "G08 RED: current V345 production radio/policy world never applied Zhang Eq27/28 because reward resides only in V288 subclass; V353 full-flow traverses this world. Recheck all dependent gate regressions and fresh full-flow in order. Add V345 world as shared SHA dependency.",
-      "reopen_resolution_v357": "V345 actual reward was absent; V357 adds verified Zhang V288 Eq27/28. Track V345+trainer+V288+frozen scenario, reclose only after own gate and fresh fullflow."
+      "reopen_resolution_v357": "V345 actual reward was absent; V357 adds verified Zhang V288 Eq27/28. Track V345+trainer+V288+frozen scenario, reclose only after own gate and fresh fullflow.",
+      "reopen_reason_v358": "G09 TDD red: RX/IDLE hardware profile may draw >3W, but V345 full-tick preflight reserve assumes max 3W TX; shared world file SHA changed. Reverify each gate locally and with new full-flow.",
+      "reopen_resolution_v358": "V358 RX-aware V345 full-tick preflight bound changed shared source; original gate local plus fresh FROM_RESET_TO_REWARD_REPLAY_RESET must PASS independently. Other source SHAs unchanged."
     },
     {
       "id": "G05",
@@ -182,7 +190,7 @@
         "tests/test_v308_upstream_simpy_timeline_parity.py": "10fbe0c0aa019132f6239fd08fb726d7b4eaa3e266dabf4391cdb8c10458aa01",
         "tests/test_v315_mac_packet_trace_exact.py": "588996460b479fd072f56af8bb6d21d73136ff51c37f00d10228c2e6153acf08",
         "tests/test_v324_source_frozen_backoff_50seeds.py": "07a2761468627e68c44016f66cd9b744318f395d019981a8b1280fed78baa46e",
-        "scripts/gpu/radio_listen_world_v345.py": "0c49d808e8baa42c5d8f27f86916244c523fe46b2f59a43545d2d5e518da8a83",
+        "scripts/gpu/radio_listen_world_v345.py": "ae06a068541a1fa935acc0e04242e6318afd7c59de9e52abd61fa06d2b599f85",
         "scripts/gpu/train_joint_radio_v345.py": "69da41e8dfaea8941fbc3b4b44bf136a136bbd9606de8b7c1a75a692dc7d27c0",
         "research/zhang_xue/src/zhang_xue/gpu/mission_v288.py": "d7dffff9be6c31262f64d177855d73f2eea597a4c845eddf651a795cb1bfb37d",
         "research/zhang_xue/configs/production_uavnetsim_a2a_dsdv_v336_alt100_autofov.yaml": "a502277cb8af57649caaf6cfff4139749b5594b83e5e92906d6aabb217b351ca"
@@ -198,13 +206,15 @@
         "evidence_file": "docs/V353_FULLFLOW_CLOSURE/evidence/G05.json",
         "result": "PASS_FULLFLOW_CPU",
         "fullflow_test_sha256": "dfaf4c2841e14942bf7416aa67657054b6213d539493e950aebb3ffb09c39b81",
-        "verified_source_sha256": "fa764c3fd8cd23e22b68086fbc8e338db03b3fbec1b69d2ace4672fd4d2c85f3",
-        "verified_utc": "2026-12-08T15:58:09.498234+00:00"
+        "verified_source_sha256": "410454efb00e2ee382d567c86181f713cecd5b1d44c9d1017355bed46e7faddb",
+        "verified_utc": "2026-12-08T16:06:30.202217+00:00"
       },
       "reopen_reason_v356": "G07 RED: a timed-out E2E pending snapshot is still acknowledged by mac_v67._deliver_e2e_ack_v67 after pending_expiry<=now. Shared MAC kernel changes; each gate must run local + fresh fullflow before locking.",
       "reopen_resolution_v356": "DS E2E ACK TTL fix within MAC; source DCF trace tests and fresh fullflow required.",
       "reopen_reason_v357": "G08 RED: current V345 production radio/policy world never applied Zhang Eq27/28 because reward resides only in V288 subclass; V353 full-flow traverses this world. Recheck all dependent gate regressions and fresh full-flow in order. Add V345 world as shared SHA dependency.",
-      "reopen_resolution_v357": "V345 actual reward was absent; V357 adds verified Zhang V288 Eq27/28. Track V345+trainer+V288+frozen scenario, reclose only after own gate and fresh fullflow."
+      "reopen_resolution_v357": "V345 actual reward was absent; V357 adds verified Zhang V288 Eq27/28. Track V345+trainer+V288+frozen scenario, reclose only after own gate and fresh fullflow.",
+      "reopen_reason_v358": "G09 TDD red: RX/IDLE hardware profile may draw >3W, but V345 full-tick preflight reserve assumes max 3W TX; shared world file SHA changed. Reverify each gate locally and with new full-flow.",
+      "reopen_resolution_v358": "V358 RX-aware V345 full-tick preflight bound changed shared source; original gate local plus fresh FROM_RESET_TO_REWARD_REPLAY_RESET must PASS independently. Other source SHAs unchanged."
     },
     {
       "id": "G06",
@@ -225,7 +235,7 @@
         "tests/test_v355_g06_dsdv_oracle.py": "237b9472d6a682a22f6a5276c3893fe82b812adc491fa38fe5f961a3d0601c71",
         "tests/test_v355_g06_source_gate.py": "e18ed73563f171210b1db1746943775c3b4b363e9effead4414abf80f4ff506b",
         "tests/test_v355_g06_gate_lock.py": "7759554011248d934f8aa3ae98b458155c481cf3aea85463f99a1eadf376bdfa",
-        "scripts/gpu/radio_listen_world_v345.py": "0c49d808e8baa42c5d8f27f86916244c523fe46b2f59a43545d2d5e518da8a83",
+        "scripts/gpu/radio_listen_world_v345.py": "ae06a068541a1fa935acc0e04242e6318afd7c59de9e52abd61fa06d2b599f85",
         "scripts/gpu/train_joint_radio_v345.py": "69da41e8dfaea8941fbc3b4b44bf136a136bbd9606de8b7c1a75a692dc7d27c0",
         "research/zhang_xue/src/zhang_xue/gpu/mission_v288.py": "d7dffff9be6c31262f64d177855d73f2eea597a4c845eddf651a795cb1bfb37d",
         "research/zhang_xue/configs/production_uavnetsim_a2a_dsdv_v336_alt100_autofov.yaml": "a502277cb8af57649caaf6cfff4139749b5594b83e5e92906d6aabb217b351ca"
@@ -245,13 +255,15 @@
         "evidence_file": "docs/V353_FULLFLOW_CLOSURE/evidence/G06.json",
         "result": "PASS_FULLFLOW_CPU",
         "fullflow_test_sha256": "dfaf4c2841e14942bf7416aa67657054b6213d539493e950aebb3ffb09c39b81",
-        "verified_source_sha256": "8b637d9c7f779528e443f423c155ee489a753d4b2d0216a3c48aeeff3191f709",
-        "verified_utc": "2026-12-08T15:58:26.939252+00:00"
+        "verified_source_sha256": "6ecd5d6a9785dc97209c49e62d912f23f1981780d439493332ea06ba7665b908",
+        "verified_utc": "2026-12-08T16:06:42.156524+00:00"
       },
       "reopen_reason_v356": "G07 RED: a timed-out E2E pending snapshot is still acknowledged by mac_v67._deliver_e2e_ack_v67 after pending_expiry<=now. Shared MAC kernel changes; each gate must run local + fresh fullflow before locking.",
       "reopen_resolution_v356": "DSDV source/e2e routing tests and fresh world with new E2E ACK live snapshot condition.",
       "reopen_reason_v357": "G08 RED: current V345 production radio/policy world never applied Zhang Eq27/28 because reward resides only in V288 subclass; V353 full-flow traverses this world. Recheck all dependent gate regressions and fresh full-flow in order. Add V345 world as shared SHA dependency.",
-      "reopen_resolution_v357": "V345 actual reward was absent; V357 adds verified Zhang V288 Eq27/28. Track V345+trainer+V288+frozen scenario, reclose only after own gate and fresh fullflow."
+      "reopen_resolution_v357": "V345 actual reward was absent; V357 adds verified Zhang V288 Eq27/28. Track V345+trainer+V288+frozen scenario, reclose only after own gate and fresh fullflow.",
+      "reopen_reason_v358": "G09 TDD red: RX/IDLE hardware profile may draw >3W, but V345 full-tick preflight reserve assumes max 3W TX; shared world file SHA changed. Reverify each gate locally and with new full-flow.",
+      "reopen_resolution_v358": "V358 RX-aware V345 full-tick preflight bound changed shared source; original gate local plus fresh FROM_RESET_TO_REWARD_REPLAY_RESET must PASS independently. Other source SHAs unchanged."
     },
     {
       "id": "G07",
@@ -273,7 +285,7 @@
         "tests/test_v356_g07_gcs_aoi.py": "bffbacd5d5617a923ffe8ce060ac273cfd1e42945daeb7fbd8d3b49923f1a078",
         "tests/test_v356_g07_source_gate.py": "9e985f767c80be20f96ea4ba5bb3be65e550b0a32e70e64134f161c76783b738",
         "tests/test_v356_g07_gate_lock.py": "09a7d79092c5b32a2ab14c590011fc52f2197dffb9cfdf9b1f52994589bc385e",
-        "scripts/gpu/radio_listen_world_v345.py": "0c49d808e8baa42c5d8f27f86916244c523fe46b2f59a43545d2d5e518da8a83",
+        "scripts/gpu/radio_listen_world_v345.py": "ae06a068541a1fa935acc0e04242e6318afd7c59de9e52abd61fa06d2b599f85",
         "scripts/gpu/train_joint_radio_v345.py": "69da41e8dfaea8941fbc3b4b44bf136a136bbd9606de8b7c1a75a692dc7d27c0",
         "research/zhang_xue/src/zhang_xue/gpu/mission_v288.py": "d7dffff9be6c31262f64d177855d73f2eea597a4c845eddf651a795cb1bfb37d",
         "research/zhang_xue/configs/production_uavnetsim_a2a_dsdv_v336_alt100_autofov.yaml": "a502277cb8af57649caaf6cfff4139749b5594b83e5e92906d6aabb217b351ca"
@@ -291,18 +303,20 @@
         "evidence_file": "docs/V353_FULLFLOW_CLOSURE/evidence/G07.json",
         "result": "PASS_FULLFLOW_CPU",
         "fullflow_test_sha256": "dfaf4c2841e14942bf7416aa67657054b6213d539493e950aebb3ffb09c39b81",
-        "verified_source_sha256": "c96fb10ce967a367287985a51175ae6d35cbe98727a9a84407592c5bc63921dc",
-        "verified_utc": "2026-12-08T15:58:35.433294+00:00"
+        "verified_source_sha256": "4c3cbe2f9e31f11b23dfd9a1e5c2b9eaf5206003e7a9259a4556c63f882f97c9",
+        "verified_utc": "2026-12-08T16:06:55.833985+00:00"
       },
       "reopen_reason_v357": "G08 RED: current V345 production radio/policy world never applied Zhang Eq27/28 because reward resides only in V288 subclass; V353 full-flow traverses this world. Recheck all dependent gate regressions and fresh full-flow in order. Add V345 world as shared SHA dependency.",
-      "reopen_resolution_v357": "V345 actual reward was absent; V357 adds verified Zhang V288 Eq27/28. Track V345+trainer+V288+frozen scenario, reclose only after own gate and fresh fullflow."
+      "reopen_resolution_v357": "V345 actual reward was absent; V357 adds verified Zhang V288 Eq27/28. Track V345+trainer+V288+frozen scenario, reclose only after own gate and fresh fullflow.",
+      "reopen_reason_v358": "G09 TDD red: RX/IDLE hardware profile may draw >3W, but V345 full-tick preflight reserve assumes max 3W TX; shared world file SHA changed. Reverify each gate locally and with new full-flow.",
+      "reopen_resolution_v358": "V358 RX-aware V345 full-tick preflight bound changed shared source; original gate local plus fresh FROM_RESET_TO_REWARD_REPLAY_RESET must PASS independently. Other source SHAs unchanged."
     },
     {
       "id": "G08",
       "name": "Zhang diagonal force/movement, sensing FoV and no-shield penalties",
       "status": "LOCKED_CPU",
       "locked_sha256": {
-        "scripts/gpu/radio_listen_world_v345.py": "0c49d808e8baa42c5d8f27f86916244c523fe46b2f59a43545d2d5e518da8a83",
+        "scripts/gpu/radio_listen_world_v345.py": "ae06a068541a1fa935acc0e04242e6318afd7c59de9e52abd61fa06d2b599f85",
         "scripts/gpu/train_joint_radio_v345.py": "69da41e8dfaea8941fbc3b4b44bf136a136bbd9606de8b7c1a75a692dc7d27c0",
         "scripts/gpu/hello_data_experiment_v338.py": "2160f1a9023bad940587ea48f5f264fc34243379f3a1642e8834ce0f605a3cc9",
         "scripts/gpu/train_fullflow_v336.py": "9824448af119121fe516f08d8cb8be7525759ab055ad83a8fef03195765993d5",
@@ -335,15 +349,55 @@
         "evidence_file": "docs/V353_FULLFLOW_CLOSURE/evidence/G08.json",
         "result": "PASS_FULLFLOW_CPU",
         "fullflow_test_sha256": "dfaf4c2841e14942bf7416aa67657054b6213d539493e950aebb3ffb09c39b81",
-        "verified_source_sha256": "cc8aefa054e1bd9fcfad85671b78ff1c2370a9120f4341dda8625444460d51c5",
-        "verified_utc": "2026-12-08T15:59:09.211772+00:00"
-      }
+        "verified_source_sha256": "1a0a4cc043d637717b6e5506f8f248aebebe2bf305999e9a68c61446017be9a7",
+        "verified_utc": "2026-12-08T16:07:04.681037+00:00"
+      },
+      "reopen_reason_v358": "G09 TDD red: RX/IDLE hardware profile may draw >3W, but V345 full-tick preflight reserve assumes max 3W TX; shared world file SHA changed. Reverify each gate locally and with new full-flow.",
+      "reopen_resolution_v358": "V358 RX-aware V345 full-tick preflight bound changed shared source; original gate local plus fresh FROM_RESET_TO_REWARD_REPLAY_RESET must PASS independently. Other source SHAs unchanged."
     },
     {
       "id": "G09",
       "name": "UAV battery: propulsion, TX, RX and idle energy",
-      "status": "PENDING",
-      "locked_sha256": {}
+      "status": "LOCKED_CPU",
+      "locked_sha256": {
+        "scripts/gpu/radio_listen_world_v345.py": "ae06a068541a1fa935acc0e04242e6318afd7c59de9e52abd61fa06d2b599f85",
+        "scripts/gpu/train_joint_radio_v345.py": "69da41e8dfaea8941fbc3b4b44bf136a136bbd9606de8b7c1a75a692dc7d27c0",
+        "research/zhang_xue/src/zhang_xue/mobility/rotary_energy.py": "4de804f8eb3bf1c2f8f8c51a1c885825b37f2816a9882291a2ad3b1254b8361c",
+        "research/zhang_xue/src/zhang_xue/gpu/mission_v80.py": "9c5f92358b53da65eac9c0af2c36eb2d998c4e8a86e8db00e8450d960ea95ad5",
+        "research/zhang_xue/src/zhang_xue/gpu/zhang_no_shield_v284.py": "db6868c36f2c135f3b63a9c1cac8ba3e34a51ef212c8502ec172ff197e41b8c8",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_energy_v252.py": "97deef898ae1cb074b43378d2785fc495597386fc9ba6dc10be0fe07ab6a1550",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/hello_power_v337.py": "d4381e7729132a584108f491dd3d1f2f9ce1f6fd4177224a58306040049406fd",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/data_power_v343.py": "ae6e90b9d4a83c1b90150950ee6cb3c4a96c7823cc157ab2ff0d84e7d563a7e4",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/radio_listen_v345.py": "fe448633151cc62f04c1bb3631f06df5068c5a6e719023631039719e49a0a8a5",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py": "432b8b8834d02be7d07ff6b3de3242faeaf0f2c2717c444129a29fbced70069d",
+        "research/zhang_xue/src/zhang_xue/gpu/state_v67.py": "9997a9d16272d123b0d4fc80a6d608cb4d91ce9861b1d52d6df2853918628e01",
+        "research/zhang_xue/configs/production_uavnetsim_a2a_dsdv_v336_alt100_autofov.yaml": "a502277cb8af57649caaf6cfff4139749b5594b83e5e92906d6aabb217b351ca",
+        "tests/test_v358_g09_energy_conservation.py": "0ace7cf7abeca33f7b45df118ebd6606ed9dabe9181bc79bcc23c98fab3a170b",
+        "tests/test_v358_g09_source_gate.py": "4492ccfa27c75e53342a1cde225d22ea2fe239c4d6944e5f689f91d08628392d",
+        "tests/test_v358_g09_gate_lock.py": "3e4aed06b082d17718c932cee5685bced4b537feaebc557efe7e8d19ff111e52",
+        "tests/test_v345_radio_listening_energy.py": "a67d092a7e980c12b52c7e41f48ad8e94ea147ba4873842f2dd4ffccef8a236a",
+        "tests/test_v343_data_power_frame.py": "5622d4778877db6807d0dafff2428e9f1fa744ba872686584b4968b458ce01c6",
+        "tests/test_v337_tx_packet_power_audit.py": "14c89c250e9aeefeb7d964f08c3f4e4760f07005e872e8851ef3c773d21dbd99",
+        "tests/test_v252_motion_energy_reset.py": "f4816855ef6c1a41ac7b7455d57536fed2aff80be437a7405873706aef45e48a",
+        "tests/test_v353_full_flow_gate.py": "dfaf4c2841e14942bf7416aa67657054b6213d539493e950aebb3ffb09c39b81"
+      },
+      "closure_test": "tests/test_v358_g09_source_gate.py",
+      "scope": "CPU Warp: Zeng steady propulsion and avionics + exact TX PA measured HELLO/DATA + decoded RX/idle hardware-profile energy + float32 Kahan + retire/preflight + reject MAC overflow; independent per-UAV per-tick oracle. New V358 RX-aware full-tick reserve for permitted RX>3W. Not source original UavNetSim energy or hardware calibration.",
+      "evidence_v358": {
+        "red": "G09 RX preflight reserve ignored calibrated RX>max TX 3W; permitted idle10W/rx12W produced reserve 804.638J versus necessary 813.638J (1 RED).",
+        "fix": "V345 extends conservative per-tick reserve by dt*max(0,P_RX - rf_pa_dc_power_w(0.5)). No change for RX<=3W and profile disabled.",
+        "green": "16/16 curated G09 tests covering actual source kernels and 6 independent conservation or boundary cases + 4 unchanged-reserve parameterizations; 10/10 full new test cases green.",
+        "invariant": "Battery delta per UAV/tick == Zeng steady propulsion + avionics 15W + (0.5+0.1/0.2)W own TX airtime + measured HELLO/DATA PA deltas + RX/IDLE listening cost, restoring Kahan compensated battery.",
+        "reopened": "G01-G08 shared radio_listen_world_v345.py SHA; each gate local+fresh fullflow independently reclosed before G09.",
+        "limitations": "RX decode-only airtime model undercounts failed receptions vs calibrated hardware, threshold preflight is conservative rather than exact future energy; CPU only; no CUDA or 1024 env/20K training."
+      },
+      "last_fullflow_cpu_attestation": {
+        "evidence_file": "docs/V353_FULLFLOW_CLOSURE/evidence/G09.json",
+        "result": "PASS_FULLFLOW_CPU",
+        "fullflow_test_sha256": "dfaf4c2841e14942bf7416aa67657054b6213d539493e950aebb3ffb09c39b81",
+        "verified_source_sha256": "d073658206a2fb15fd79e1ae373a4ae45fa4dc02efbf9078adee50e85f711c32",
+        "verified_utc": "2026-12-08T16:07:29.139481+00:00"
+      }
     },
     {
       "id": "G10",

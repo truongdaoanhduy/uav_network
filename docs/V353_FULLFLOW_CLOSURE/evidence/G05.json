@@ -1,7 +1,7 @@
 {
   "gate": "G05",
-  "utc": "2026-12-08T15:58:09.498234+00:00",
-  "base_commit": "87fe636c583e0cbbc4132e1927a97e47e1a3df26",
+  "utc": "2026-12-08T16:06:30.202217+00:00",
+  "base_commit": "a491da33e8708fb6758cae7e953423a7c3e49915",
   "result": "PASS_FULLFLOW_CPU",
   "from_reset_fresh_process": true,
   "device": "cpu",
@@ -19,7 +19,7 @@
     "tests/test_v308_upstream_simpy_timeline_parity.py": "10fbe0c0aa019132f6239fd08fb726d7b4eaa3e266dabf4391cdb8c10458aa01",
     "tests/test_v315_mac_packet_trace_exact.py": "588996460b479fd072f56af8bb6d21d73136ff51c37f00d10228c2e6153acf08",
     "tests/test_v324_source_frozen_backoff_50seeds.py": "07a2761468627e68c44016f66cd9b744318f395d019981a8b1280fed78baa46e",
-    "scripts/gpu/radio_listen_world_v345.py": "0c49d808e8baa42c5d8f27f86916244c523fe46b2f59a43545d2d5e518da8a83",
+    "scripts/gpu/radio_listen_world_v345.py": "ae06a068541a1fa935acc0e04242e6318afd7c59de9e52abd61fa06d2b599f85",
     "scripts/gpu/train_joint_radio_v345.py": "69da41e8dfaea8941fbc3b4b44bf136a136bbd9606de8b7c1a75a692dc7d27c0",
     "research/zhang_xue/src/zhang_xue/gpu/mission_v288.py": "d7dffff9be6c31262f64d177855d73f2eea597a4c845eddf651a795cb1bfb37d",
     "research/zhang_xue/configs/production_uavnetsim_a2a_dsdv_v336_alt100_autofov.yaml": "a502277cb8af57649caaf6cfff4139749b5594b83e5e92906d6aabb217b351ca"
@@ -36,7 +36,7 @@
         "tests/test_v354_g05_dcf_source.py"
       ],
       "exit_code": 0,
-      "tail": "....                                                                     [100%]\n4 passed in 0.72s\n"
+      "tail": "....                                                                     [100%]\n4 passed in 0.70s\n"
     },
     {
       "stage": "FROM_RESET_TO_REWARD_REPLAY_RESET",
@@ -48,7 +48,7 @@
         "tests/test_v353_full_flow_gate.py"
       ],
       "exit_code": 0,
-      "tail": "...                                                                      [100%]\n3 passed in 3.38s\n"
+      "tail": "...                                                                      [100%]\n3 passed in 3.46s\n"
     }
   ],
   "limitations": "Short deterministic CPU integration, not 20K training or packet-for-packet SimPy/CUDA parity"

@@ -5,6 +5,7 @@ checkpoints are NOT directly comparable. CPU-only until CUDA parity is run.
 """
 from dataclasses import replace
 import math
+from zhang_xue.mobility.rotary_energy import rf_pa_dc_power_w
 from zhang_xue.gpu.state_v67 import wp
 from zhang_xue.gpu.mission_v288 import (
     NUM_CELLS, apply_zhang_reward_v288,
@@ -26,6 +27,16 @@ class RadioListenWorldV345(DataPowerWorldV343):
                 or params.w_loc_team!=0.0):
             raise ValueError('V345 requires Zhang force, no shield, Eq27/28 and zero legacy cognitive reward')
         super().__init__(params)
+        # G09: V80 reserves a whole tick of propulsion plus max 500mW-TX
+        # DC (3W). V345 allows calibrated RX/IDLE profiles above 3W, so a
+        # transmitter-only reserve no longer bounds the maximum cost of a
+        # complete tick. TX and (RX/IDLE) occupy complementary airtime in
+        # apply_radio_listen_energy_v345: use max(TX_DC, RX_DC) for a tight
+        # upper bound. Keep default <=3W profiles exactly unchanged.
+        if params.radio_listen_energy_v345 and params.energy_full_step_preflight:
+            max_tx_dc_w=rf_pa_dc_power_w(0.5)
+            self.full_step_reserve_j += params.dt_s*max(
+                0.0,params.radio_rx_power_w_v345-max_tx_dc_w)
         # G08: V345 inherits V80, not the V288 reward subclass. Previously
         # w_loc_team=0 removed the legacy cognitive reward, but no Eq27/28
         # replacement was ever called by the ACTUAL joint-radio training loop.
