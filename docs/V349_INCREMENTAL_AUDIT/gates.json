@@ -171,8 +171,41 @@
     {
       "id": "G06",
       "name": "DSDV routing, expiry, dedup and multi-hop forwarding",
-      "status": "PENDING",
-      "locked_sha256": {}
+      "status": "LOCKED_CPU",
+      "locked_sha256": {
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/routing_v312.py": "bbb77eb8ea923866155fb9d8e4abfce60b8e9db1b73a51a7adc9fac840c3e0fb",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py": "432b8b8834d02be7d07ff6b3de3242faeaf0f2c2717c444129a29fbced70069d",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "5a042ce0b0b480927dfc4221132df00cbfd344c25238c74dbb82d03ccf16e5d8",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/inject_v67.py": "07d44c1842278f3faa09f0fc4943abfc78129dbeb4986739591adcf3158cf1a6",
+        "research/zhang_xue/src/zhang_xue/gpu/state_v67.py": "9997a9d16272d123b0d4fc80a6d608cb4d91ce9861b1d52d6df2853918628e01",
+        "research/zhang_xue/src/zhang_xue/gpu/runtime_v67.py": "89cbbdd61d03caee0c99d306bbe97851cb61b0990c02db6d478933a07a5c597e",
+        "third_party/UavNetSim/routing/dsdv/dsdv.py": "309241b7d49dcfb3b72ba724b534a8faf1ed7768f51ade65a446d28ae04c945e",
+        "third_party/UavNetSim/routing/dsdv/dsdv_routing_table.py": "787c67e674bebffe71f9f315c7fc4ede2a99790c7496dad2b5389d8e6ca6b3e5",
+        "tests/test_v315_dsdv_event_parity.py": "2447b963d05eea77e2abefc64b573593a8303febcafa8771d8380dbf264605ba",
+        "tests/test_v316_source_multi_hop_packet_traces.py": "de93fb66dad6d7851eccb4c43d82c869d1728ffb13d78b0f6cfd81b6cc1a3200",
+        "tests/test_v329_network_source_parity_fixes.py": "81c22d18ae5169a32f386c8200d41000a6aac8cb01c74ea4d4125c01d246f5f8",
+        "tests/test_v355_g06_dsdv_oracle.py": "237b9472d6a682a22f6a5276c3893fe82b812adc491fa38fe5f961a3d0601c71",
+        "tests/test_v355_g06_source_gate.py": "e18ed73563f171210b1db1746943775c3b4b363e9effead4414abf80f4ff506b",
+        "tests/test_v355_g06_gate_lock.py": "7759554011248d934f8aa3ae98b458155c481cf3aea85463f99a1eadf376bdfa"
+      },
+      "closure_test": "tests/test_v355_g06_source_gate.py",
+      "scope": "DSDV packet seq/metric/expiry/purge, immediate HELLO dedup, waiting-list FIFO and source 1..6 hop packet trace; CPU and selected original SimPy configurations, not entire network parity.",
+      "evidence_v355": {
+        "new_oracle": "8 PASS direct original DSDV route table vs Warp, including strict expiry deadline",
+        "original_dsdv": "10 PASS original SimPy control events and dedup",
+        "waiting_list": "6 PASS waiting-list FIFO, dedup bitmap, route metric",
+        "multihop": "42 PASS controlled original SimPy 1..6 hops & alternate MAC seed traces",
+        "mandatory_closure": "17 PASS curated source-vs-Warp G06 gate, plus fresh 3-test full-flow required",
+        "source_change": "No DSDV kernel edited: no failure reproducible in examined cases; only tests+lock evidence added",
+        "limits": "No CUDA, no 1024-env benchmark, no packet parity for all topologies"
+      },
+      "last_fullflow_cpu_attestation": {
+        "evidence_file": "docs/V353_FULLFLOW_CLOSURE/evidence/G06.json",
+        "result": "PASS_FULLFLOW_CPU",
+        "fullflow_test_sha256": "b504a1278aecdd15fdf617e33032677c025bebce5d93f16efc445e4ad240d05d",
+        "verified_source_sha256": "06e22552419c5e74d6f9fdbf492109c18557f65bdd7d1cc12bd903fa8294b5f6",
+        "verified_utc": "2026-12-08T15:37:26.768883+00:00"
+      }
     },
     {
       "id": "G07",
