@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""Optional V365 CPU pilot: learned ONE-HOP DS recipient and two RF powers.
+
+Does NOT change/replace V364's end-destination DSDV+HybridMATD3 runner.
+The same private 95D observation and V344 mixed continuous/categorical TD3
+is used, but its 8-way destination head selects an IMMEDIATE receiver. Every
+peer delivery ends that hop; peer independently decides what data to share
+on later steps, using original-source DS provenance.
+
+Two power modes: learned_both (actual MATD3 updates) and fixed_100mw
+(frozen-power *evaluation only*; never fake a learned-power critic target).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+import torch
+import warp as wp
+
+from scripts.gpu.hello_data_experiment_v338 import _counters,_fresh_stats
+from scripts.gpu.train_joint_radio_v345 import _frame_radio_energy_j_per_world,_reward_from_novel_gcs_evidence_v362,_sample
+from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365,hop_observation95_v365,hop_mask_v365
+from uav_network.algorithms.baselines.hybrid_matd3_v344 import HybridMATD3V344
+
+P_MIN=.025
+P_MAX=.5
+POWER_REF=.1
+
+
+def normalized_power_w_v365(x:torch.Tensor)->torch.Tensor:
+    if not bool(torch.isfinite(x).all()) or bool(((x< -1.000001)|(x>1.000001)).any()):
+        raise ValueError('Power action must be finite normalized [-1,1]')
+    return (P_MIN+(P_MAX-P_MIN)*(x+1.)/2.).contiguous()
+
+
+def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16,
+     learning_starts:int=2,updates_per_step:int=1,epsilon:float=.3,
+     power_mode:str='learned_both',idle_power_w:float=.2,rx_power_w:float=.25):
+    if not isinstance(envs,int) or not 1<=envs<=1024 or not isinstance(steps,int) or not 1<=steps<=1000:
+        raise ValueError('Only bounded CPU envs<=1024, 1<=steps<=1000 supported')
+    if batch_size<1 or updates_per_step<0 or learning_starts<0 or not 0<=epsilon<=1:
+        raise ValueError('Invalid hybrid training parameters')
+    if power_mode not in ('learned_both','fixed_100mw'):
+        raise ValueError('Power mode must be learned_both or fixed_100mw')
+    if power_mode=='fixed_100mw' and updates_per_step:
+        raise ValueError('Fixed-power reference is eval-only; cannot update critic with unfrozen power heads')
+    torch.manual_seed(seed);np.random.seed(seed)
+    rng=np.random.default_rng(seed)
+    world=make_one_hop_world_v365(envs=envs,seed=seed,enabled=True,
+                                 idle_power_w=idle_power_w,rx_power_w=rx_power_w)
+    model=HybridMATD3V344(obs_dim=95,device='cpu',seed=seed)
+    prior_hello=torch.full((envs,6),POWER_REF)
+    prior_data=prior_hello.clone()
+    replay=[];last={}
+    counters=_counters(world)
+    peer_counter=world.network.data['stats_peer'].numpy().astype(np.int64).copy()
+    previous={key:world.network.data[key].numpy().astype(np.int64).copy()
+              for key in ('gcs_max_gain_v364','peer_max_gain_v364')}
+    sum_fields={'gcs_packets':0,'peer_packets':0,'hello_packets':0,
+                'gcs_max_count_gain':0,'peer_max_count_gain':0,
+                'radio_energy_j':0.,'reward_total':0.,'mission_reward_total':0.,
+                'mac_retries':0,'replay_transitions_generated':0,
+                'candidate_peer_decisions':0,'candidate_gcs_decisions':0,
+                'candidate_silent_decisions':0,'allowed_active_peer_decisions':0}
+    power_hello_sum=power_data_sum=0.
+    bad_overflow=0
+    for t in range(steps):
+        obs=hop_observation95_v365(world,prior_hello,prior_data)
+        action=model.act(obs,epsilon=1. if t<learning_starts else epsilon)
+        act=action['continuous'].detach().clone()
+        if t<learning_starts:
+            # Baseline random exploration in training warmup, keeping the
+            # same executed circular XY force projection as the old runner.
+            act=model._project_executed_xy(torch.rand_like(act)*2-1)
+            act*=(obs[...,9:10]>.5)
+        if power_mode=='fixed_100mw':
+            # No gradients/optimizer updates allowed in this evaluation mode.
+            normalized=2.*(POWER_REF-P_MIN)/(P_MAX-P_MIN)-1.
+            act[...,2:]=normalized
+        chosen=action['destination'].detach().to(torch.int32).contiguous()
+        allowed=hop_mask_v365(world)
+        if not bool(allowed.gather(-1,chosen.long().unsqueeze(-1)).all()):
+            raise RuntimeError('Actor selected unknown/non-one-hop neighbor')
+        sum_fields['candidate_peer_decisions']+=int(((chosen>=1)&(chosen<=6)).sum())
+        sum_fields['candidate_gcs_decisions']+=int((chosen==7).sum())
+        sum_fields['candidate_silent_decisions']+=int((chosen==0).sum())
+        sum_fields['allowed_active_peer_decisions']+=int(allowed[...,1:7].sum())
+        h=normalized_power_w_v365(act[...,2])
+        d=normalized_power_w_v365(act[...,3])
+        power_hello_sum+=float(h.sum())
+        power_data_sum+=float(d.sum())
+        world.step_radio_power(wp.from_torch(act[...,:2].contiguous()),
+                               wp.from_torch(chosen),h,d)
+        next_obs=hop_observation95_v365(world,h,d).detach().clone()
+        diff,counters=_fresh_stats(world,counters)
+        peer_now=world.network.data['stats_peer'].numpy().astype(np.int64)
+        delta_peer=peer_now-peer_counter
+        if bool((delta_peer<0).any()):raise RuntimeError('Nonmonotone peer packet count')
+        peer_counter=peer_now.copy()
+        cur={key:world.network.data[key].numpy().astype(np.int64)
+             for key in previous}
+        delta={key:cur[key]-previous[key] for key in previous}
+        if any(bool((v<0).any()) for v in delta.values()):
+            raise RuntimeError('Nonmonotone MAX information counters')
+        previous={key:arr.copy() for key,arr in cur.items()}
+        mission=wp.to_torch(world.buffers['reward']).float().clone()
+        joules=_frame_radio_energy_j_per_world(world)
+        tries=torch.as_tensor(diff['stats_retry'],dtype=torch.float32)
+        reward=_reward_from_novel_gcs_evidence_v362(mission,
+            torch.as_tensor(delta['gcs_max_gain_v364'],dtype=torch.float32),
+            torch.as_tensor(delta['peer_max_gain_v364'],dtype=torch.float32),joules,tries)
+        terminated=wp.to_torch(world.buffers['terminated']).float().clone()
+        done=wp.to_torch(world.buffers['done']).bool().clone()
+        for e in range(envs):
+            replay.append({'observation':obs[e].detach(),'next_observation':next_obs[e],
+                           'continuous':act[e].detach(),'one_hot':action['one_hot'][e].detach(),
+                           'reward':reward[e].detach(),'terminated':terminated[e].detach()})
+        sum_fields['replay_transitions_generated']+=envs
+        if len(replay)>4096:
+            replay=replay[-4096:]
+        if power_mode=='learned_both' and t>=learning_starts and len(replay)>=batch_size:
+            for _ in range(updates_per_step):
+                last=model.update(_sample(replay,batch_size,rng))
+        sum_fields['gcs_packets']+=int(diff['pdr_gcs_received'].sum())
+        sum_fields['peer_packets']+=int(delta_peer.sum())
+        sum_fields['hello_packets']+=int(diff['stats_control_generated_v312'].sum())
+        sum_fields['gcs_max_count_gain']+=int(delta['gcs_max_gain_v364'].sum())
+        sum_fields['peer_max_count_gain']+=int(delta['peer_max_gain_v364'].sum())
+        sum_fields['mac_retries']+=int(diff['stats_retry'].sum())
+        sum_fields['radio_energy_j']+=float(joules.sum())
+        sum_fields['reward_total']+=float(reward.sum())
+        sum_fields['mission_reward_total']+=float(mission.sum())
+        bad_overflow+=int(np.count_nonzero(world.network.data['overflow'].numpy()))
+        if bad_overflow:raise RuntimeError('MAC overflow, invalid pilot')
+        if bool(done.any()):
+            world.auto_reset_gpu()
+            counters=_counters(world)
+            peer_counter=world.network.data['stats_peer'].numpy().astype(np.int64).copy()
+            previous={key:world.network.data[key].numpy().astype(np.int64).copy()
+                      for key in previous}
+        prior_hello=torch.where(done[:,None],torch.full_like(h,POWER_REF),h).detach()
+        prior_data=torch.where(done[:,None],torch.full_like(d,POWER_REF),d).detach()
+    result={'profile':'V365_OPTIONAL_HOP_BY_HOP_APP_DS_LEARNED_TWO_POWERS_CPU',
+            'enabled_only_when_explicitly_invoked':True,
+            'baseline_v364_source_unmodified':True,
+            'semantics':'Actor chooses current receiver (one hop), receiver merges provenance; a later local Actor action may send onward; DSDV remains control plane for direct links/ACK, no implicit app-level GCS forwarding',
+            'worlds':envs,'steps':steps,'seed':seed,'batch_size':batch_size,
+            'updates_per_step':updates_per_step,'training_updates':model.updates,
+            'power_mode':power_mode,'power_min_w':P_MIN,'power_max_w':P_MAX,
+            'reference_power_w':POWER_REF,
+            'mean_p_hello_w':power_hello_sum/(envs*6*steps),
+            'mean_p_data_w':power_data_sum/(envs*6*steps),
+            'gcs_information_bonus':2.0*sum_fields['gcs_max_count_gain'],
+            'peer_information_bonus':.2*sum_fields['peer_max_count_gain'],
+            'mac_overflow_worlds':bad_overflow,'last_loss':last,
+            'cuda_parity_tested':False,'full_training_completed':False,
+            'current_replay_capacity':4096,
+            **sum_fields}
+    if any(not np.isfinite(x) for x in (result['reward_total'],result['radio_energy_j'],
+        result['mean_p_hello_w'],result['mean_p_data_w'])):
+        raise RuntimeError('Non-finite V365 measurements')
+    return result
+
+
+def load_pilot_config_v365(path:Path)->dict:
+    raw=json.loads(path.read_text())
+    if not isinstance(raw,dict) or raw.get('schema')!='V365_OPTIONAL_APP_ONE_HOP_V1':
+        raise ValueError('Unexpected V365 configuration schema')
+    keys=('envs','steps','seed','batch_size','learning_starts','updates_per_step',
+          'epsilon','idle_power_w','rx_power_w','power_mode')
+    if not all(key in raw for key in keys):
+        raise ValueError('Incomplete V365 runner config')
+    if tuple(raw.get('power_modes_available',[]))!=('learned_both','fixed_100mw'):
+        raise ValueError('V365 power mode contract mismatch')
+    if raw.get('power_min_w')!=P_MIN or raw.get('power_max_w')!=P_MAX or raw.get('reference_power_w')!=POWER_REF:
+        raise ValueError('V365 radio bounds must match actual PHY validation, no config-only fake power bounds')
+    if raw.get('hello_interval_seconds')!=.5:
+        raise ValueError('HELLO interval is fixed by borrowed UavNetSim protocol, not a V365 learned action')
+    if raw.get('enabled') is not True:
+        raise ValueError('V365 opt-in config disabled: set enabled=true explicitly to use it')
+    return {k:raw[k] for k in keys}
+
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument('--envs',type=int,default=8)
+    p.add_argument('--steps',type=int,default=12)
+    p.add_argument('--seed',type=int,default=44)
+    p.add_argument('--batch',type=int,default=16)
+    p.add_argument('--learning-starts',type=int,default=2)
+    p.add_argument('--updates-per-step',type=int,default=1)
+    p.add_argument('--power-mode',choices=('learned_both','fixed_100mw'),default='learned_both')
+    p.add_argument('--config',type=Path,help='opt-in JSON; must set enabled=true')
+    p.add_argument('--output',type=Path)
+    a=p.parse_args()
+    if a.config is not None:
+        config=load_pilot_config_v365(a.config)
+    else:
+        # Directly invoking this distinct experimental script is itself an
+        # explicit opt-in. Never modify or auto-select the V364 train command.
+        config=dict(envs=a.envs,steps=a.steps,seed=a.seed,batch_size=a.batch,
+            learning_starts=a.learning_starts,updates_per_step=a.updates_per_step,
+            power_mode=a.power_mode,epsilon=.3,idle_power_w=.2,rx_power_w=.25)
+    r=run_one_hop_cpu_v365(**config)
+    print(json.dumps(r,indent=2))
+    if a.output:
+        a.output.parent.mkdir(parents=True,exist_ok=True)
+        a.output.write_text(json.dumps(r,indent=2)+'\n')
+
+if __name__=='__main__':main()
