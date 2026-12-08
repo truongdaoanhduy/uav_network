@@ -1,7 +1,7 @@
 {
-  "version": 1,
+  "version": 2,
   "base_commit": "ba3a35bb4132bd0e7f873d7997b4cc706243072d",
-  "policy": "ONE_GATE_AT_A_TIME; no mass pytest; only sha-sealed files considered locked; new bugs reopen then re-lock",
+  "policy": "ONE_GATE_AT_A_TIME; reviewed gate tests AND FRESH FULL_FLOW_FROM_RESET after EACH gate; CANDIDATE_CPU to LOCKED_CPU only when both PASS; fail => REOPENED; never change sealed source SHA to fake success; CPU verified only.",
   "gates": [
     {
       "id": "G01",
@@ -20,7 +20,15 @@
         "green_existing": "6 V348 malformed action, 4 V348 environment flag, 1 V343 invalid DATA watt regression",
         "environment": "Warp 1.18.0 CPU, Torch FP32; NVIDIA CUDA driver unavailable"
       },
-      "reopen_protocol": "Do not modify these files without marking G01 REOPENED in manifest, stating the reason, writing red test, fixing, rerunning gate 01 tests and updating sha in a separate commit."
+      "reopen_protocol": "Do not modify these files without marking G01 REOPENED in manifest, stating the reason, writing red test, fixing, rerunning gate 01 tests and updating sha in a separate commit.",
+      "last_fullflow_cpu_attestation": {
+        "evidence_file": "docs/V353_FULLFLOW_CLOSURE/evidence/G01.json",
+        "result": "PASS_FULLFLOW_CPU",
+        "fullflow_test_sha256": "b504a1278aecdd15fdf617e33032677c025bebce5d93f16efc445e4ad240d05d",
+        "verified_source_sha256": "223ac01f40d8dec51b0e24d81507eb5d3d4005f7ba877e77fd36dccc95a6513e",
+        "verified_utc": "2026-12-08T13:12:18.157940+00:00"
+      },
+      "closure_test": "tests/test_v349_g01_action_ingress.py"
     },
     {
       "id": "G02",
@@ -49,7 +57,15 @@
         "reopen_rule": "Mark G02 REOPENED before changing any listed sha256 file; rerun G02-only tests and update hash only after they pass."
       },
       "reopen_reason": "G04 RED: PHY CCA chooses pending HELLO channel before earlier routable DATA / E2E ACK channel; mac_v67.py is G02-shared; reopen before editing and reverify G02 before locking again.",
-      "reopen_resolution_v352": "Reverified 8 G02 new HELLO, 6 V339 legacy HELLO, 1 V327 source shape CPU; 1 CUDA skipped. Updated ONLY mac_v67.py SHA."
+      "reopen_resolution_v352": "Reverified 8 G02 new HELLO, 6 V339 legacy HELLO, 1 V327 source shape CPU; 1 CUDA skipped. Updated ONLY mac_v67.py SHA.",
+      "last_fullflow_cpu_attestation": {
+        "evidence_file": "docs/V353_FULLFLOW_CLOSURE/evidence/G02.json",
+        "result": "PASS_FULLFLOW_CPU",
+        "fullflow_test_sha256": "b504a1278aecdd15fdf617e33032677c025bebce5d93f16efc445e4ad240d05d",
+        "verified_source_sha256": "d06f5d3dd524592d1e2c20b4f7b3d4dd47f3897c65fbe4702d1f161075806db7",
+        "verified_utc": "2026-12-08T13:12:25.616490+00:00"
+      },
+      "closure_test": "tests/test_v350_g02_hello.py"
     },
     {
       "id": "G03",
@@ -73,7 +89,15 @@
         "cuda": "NOT_TESTED"
       },
       "reopen_reason": "G04 changed shared MAC CCA channel selection. G03 end-to-end recipient ledger delivery depends on MAC; reopen functional dependency and add MAC fingerprint after targeted G03 regression.",
-      "reopen_resolution_v352": "Reverified 9 G03 actual receiver ledger and 6 V341 recipient masks on MAC V352; registered MAC as additional SHA dependency."
+      "reopen_resolution_v352": "Reverified 9 G03 actual receiver ledger and 6 V341 recipient masks on MAC V352; registered MAC as additional SHA dependency.",
+      "last_fullflow_cpu_attestation": {
+        "evidence_file": "docs/V353_FULLFLOW_CLOSURE/evidence/G03.json",
+        "result": "PASS_FULLFLOW_CPU",
+        "fullflow_test_sha256": "b504a1278aecdd15fdf617e33032677c025bebce5d93f16efc445e4ad240d05d",
+        "verified_source_sha256": "b62b5b2cf4a33a9c5a01d070fc800ecbc45482051facc1276ba2972d522499f5",
+        "verified_utc": "2026-12-08T13:12:40.287365+00:00"
+      },
+      "closure_test": "tests/test_v351_g03_recipient.py"
     },
     {
       "id": "G04",
@@ -96,7 +120,15 @@
         "green": "10/10 G04 new; 9/9 V323 source channel CPU; 2/2 V343 real DATA PHY; 4/4 V337 HELLO/ACK",
         "reopened": "G02 source MAC changed and G03 downstream delivery depends MAC: both retested and relocked; G01 unchanged.",
         "unsupported": "CUDA, 1024 env MAC throughput, dynamic PHY parity, full source packet-trace parity."
-      }
+      },
+      "last_fullflow_cpu_attestation": {
+        "evidence_file": "docs/V353_FULLFLOW_CLOSURE/evidence/G04.json",
+        "result": "PASS_FULLFLOW_CPU",
+        "fullflow_test_sha256": "b504a1278aecdd15fdf617e33032677c025bebce5d93f16efc445e4ad240d05d",
+        "verified_source_sha256": "f7ba8c703a5a9791d792e7e40dd4b879e491c5c6d4550893e5e37245c2973859",
+        "verified_utc": "2026-12-08T13:12:46.505112+00:00"
+      },
+      "closure_test": "tests/test_v352_g04_phy_fifo_cca.py"
     },
     {
       "id": "G05",
@@ -146,5 +178,16 @@
       "status": "PENDING",
       "locked_sha256": {}
     }
+  ],
+  "mandatory_closure_protocol": "python scripts/audit/close_gate_v353.py --gate Gxx",
+  "fullflow_test": "tests/test_v353_full_flow_gate.py",
+  "fullflow_stages": [
+    "reset + initial observation",
+    "Actor action and local powers",
+    "HELLO DATA through DSDV PHY MAC",
+    "local DS sensing, reward, battery",
+    "next observation",
+    "selective environment reset",
+    "new seed 43/44 replay and critic/actor optimizer updates"
   ]
 }

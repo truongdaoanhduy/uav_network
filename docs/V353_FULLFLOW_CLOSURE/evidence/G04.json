@@ -1,0 +1,49 @@
+{
+  "gate": "G04",
+  "utc": "2026-12-08T13:12:46.505112+00:00",
+  "base_commit": "b007b4116858706e4a73b70371f8be6c818eaf80",
+  "result": "PASS_FULLFLOW_CPU",
+  "from_reset_fresh_process": true,
+  "device": "cpu",
+  "CUDA_parity": "NOT_TESTED",
+  "long_training_20k": "NOT_TESTED",
+  "exact_locked_source_sha256": {
+    "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "f51d00b4b000f7e7af03059c3fa5b2b7af1bf07434d3c6d480161810d903a1a6",
+    "research/zhang_xue/src/zhang_xue/gpu/kernels/phy_v67.py": "8664274179fc5065472a4f78553a6d84758aa5c89839ea0ab56dcd3742ac5ef5",
+    "research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py": "432b8b8834d02be7d07ff6b3de3242faeaf0f2c2717c444129a29fbced70069d",
+    "research/zhang_xue/src/zhang_xue/gpu/state_v67.py": "9997a9d16272d123b0d4fc80a6d608cb4d91ce9861b1d52d6df2853918628e01",
+    "tests/test_v352_g04_phy_fifo_cca.py": "13ae05edc0518905f1aef7b825ba3e263a4853f499e8c4e75248c3a9e2a6dbc2",
+    "tests/test_v352_g04_gate_lock.py": "fc4e4df3b491e19b43d251f10b85cd3409744d0ba611c8485640157b98f45759",
+    "tests/test_v323_original_channel_cca_sinr.py": "a7d95eb291ee06b26c24cd2d6bedc08533e67c44469a2f64fa0f623364bd64a9",
+    "tests/test_v343_data_power_frame.py": "5622d4778877db6807d0dafff2428e9f1fa744ba872686584b4968b458ce01c6",
+    "tests/test_v337_tx_packet_power_audit.py": "14c89c250e9aeefeb7d964f08c3f4e4760f07005e872e8851ef3c773d21dbd99"
+  },
+  "fullflow_test_sha256": "b504a1278aecdd15fdf617e33032677c025bebce5d93f16efc445e4ad240d05d",
+  "steps": [
+    {
+      "stage": "LOCAL_GATE",
+      "command": [
+        "/home/aduy/miniconda3/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_v352_g04_phy_fifo_cca.py"
+      ],
+      "exit_code": 0,
+      "tail": "..........                                                               [100%]\n10 passed in 0.42s\n"
+    },
+    {
+      "stage": "FROM_RESET_TO_REWARD_REPLAY_RESET",
+      "command": [
+        "/home/aduy/miniconda3/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_v353_full_flow_gate.py"
+      ],
+      "exit_code": 0,
+      "tail": "...                                                                      [100%]\n3 passed in 3.22s\n"
+    }
+  ],
+  "limitations": "Short deterministic CPU integration, not 20K training or packet-for-packet SimPy/CUDA parity"
+}

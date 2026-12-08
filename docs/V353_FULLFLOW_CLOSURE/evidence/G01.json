@@ -1,0 +1,44 @@
+{
+  "gate": "G01",
+  "utc": "2026-12-08T13:12:18.157940+00:00",
+  "base_commit": "b007b4116858706e4a73b70371f8be6c818eaf80",
+  "result": "PASS_FULLFLOW_CPU",
+  "from_reset_fresh_process": true,
+  "device": "cpu",
+  "CUDA_parity": "NOT_TESTED",
+  "long_training_20k": "NOT_TESTED",
+  "exact_locked_source_sha256": {
+    "scripts/gpu/data_power_world_v343.py": "1c0eb502aedd834174fa82bd380b10c8684c8b89b0365ab3528ba546ae681448",
+    "tests/test_v349_g01_action_ingress.py": "fcd9b21128b2a3d54bbdf4fa55d65a1bc43e2ae701e674f1921d9196d5132d2f",
+    "scripts/audit/verify_gate_locks_v349.py": "9e37d915fe9c2bb370f409f9d4ef3cf1ebacd8951a4effcf514b8d2bd1471b78",
+    "tests/test_v349_gate_locks.py": "fff09dea24bd6b28c313bf7e3f6ed089adcff1393d71741f30d6c90616708e66"
+  },
+  "fullflow_test_sha256": "b504a1278aecdd15fdf617e33032677c025bebce5d93f16efc445e4ad240d05d",
+  "steps": [
+    {
+      "stage": "LOCAL_GATE",
+      "command": [
+        "/home/aduy/miniconda3/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_v349_g01_action_ingress.py"
+      ],
+      "exit_code": 0,
+      "tail": ".............                                                            [100%]\n13 passed in 1.77s\n"
+    },
+    {
+      "stage": "FROM_RESET_TO_REWARD_REPLAY_RESET",
+      "command": [
+        "/home/aduy/miniconda3/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_v353_full_flow_gate.py"
+      ],
+      "exit_code": 0,
+      "tail": "...                                                                      [100%]\n3 passed in 3.24s\n"
+    }
+  ],
+  "limitations": "Short deterministic CPU integration, not 20K training or packet-for-packet SimPy/CUDA parity"
+}

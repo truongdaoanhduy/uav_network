@@ -1,0 +1,47 @@
+{
+  "gate": "G03",
+  "utc": "2026-12-08T13:12:40.287365+00:00",
+  "base_commit": "b007b4116858706e4a73b70371f8be6c818eaf80",
+  "result": "PASS_FULLFLOW_CPU",
+  "from_reset_fresh_process": true,
+  "device": "cpu",
+  "CUDA_parity": "NOT_TESTED",
+  "long_training_20k": "NOT_TESTED",
+  "exact_locked_source_sha256": {
+    "research/zhang_xue/src/zhang_xue/gpu/kernels/dest_v341.py": "e15130265b7ee0831ad3e4ffff4060761948162de0d3e1540c8bf4dae54b3b71",
+    "research/zhang_xue/src/zhang_xue/gpu/kernels/inject_v67.py": "07d44c1842278f3faa09f0fc4943abfc78129dbeb4986739591adcf3158cf1a6",
+    "scripts/gpu/recipient_world_v341.py": "f01298c7c92f0a7d7e7154c9c03d422545c26ed5f230cfdc96f3a88e530adb62",
+    "scripts/gpu/peer_ds_evidence_v340.py": "ddbea534a6f82212171e999d1c234984315f23be2edfcecb17efaad193a44793",
+    "tests/test_v351_g03_recipient.py": "f3dc6656e07736b3c7310c17c538333162d608d0d9d9bf20326c0f37713702b4",
+    "tests/test_v351_g03_gate_lock.py": "b2541f0a2b3fbff03fd64bf36fab765b6ed762aa60bee5988401174babbaaea8",
+    "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "f51d00b4b000f7e7af03059c3fa5b2b7af1bf07434d3c6d480161810d903a1a6"
+  },
+  "fullflow_test_sha256": "b504a1278aecdd15fdf617e33032677c025bebce5d93f16efc445e4ad240d05d",
+  "steps": [
+    {
+      "stage": "LOCAL_GATE",
+      "command": [
+        "/home/aduy/miniconda3/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_v351_g03_recipient.py"
+      ],
+      "exit_code": 0,
+      "tail": ".........                                                                [100%]\n9 passed in 1.64s\n"
+    },
+    {
+      "stage": "FROM_RESET_TO_REWARD_REPLAY_RESET",
+      "command": [
+        "/home/aduy/miniconda3/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_v353_full_flow_gate.py"
+      ],
+      "exit_code": 0,
+      "tail": "...                                                                      [100%]\n3 passed in 3.27s\n"
+    }
+  ],
+  "limitations": "Short deterministic CPU integration, not 20K training or packet-for-packet SimPy/CUDA parity"
+}
