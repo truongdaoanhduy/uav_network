@@ -1,0 +1,7186 @@
+{
+  "stamp_utc": "2026-12-08T05:58:08.634343+00:00",
+  "scope": "Same MT19937 source MAC backoff choice forced in Warp via SplitMix64 preimage; actual pinned SimPy versus Warp DATA ACK GCS in window [0,810)us; DSDV HELLO suppressed",
+  "number_of_seeds": 150,
+  "passing_seeds": 150,
+  "failing_seeds": 0,
+  "same_numeric_seed_channel_choice_match_count_of64": 23,
+  "same_numeric_seed_channel_choice_not_bit_exact": true,
+  "source_channel_draws_first_20": [
+    6,
+    11,
+    1,
+    6,
+    6,
+    11,
+    6,
+    11,
+    11,
+    11,
+    1,
+    11,
+    6,
+    11,
+    6,
+    11,
+    1,
+    1,
+    11,
+    1
+  ],
+  "warp_channel_draws_first_20": [
+    1,
+    6,
+    1,
+    6,
+    11,
+    1,
+    6,
+    1,
+    6,
+    11,
+    11,
+    1,
+    11,
+    11,
+    6,
+    6,
+    1,
+    11,
+    11,
+    11
+  ],
+  "per_seed": [
+    {
+      "seed": 150,
+      "simpy_data": [
+        [
+          1,
+          360,
+          312
+        ],
+        [
+          0,
+          420,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          360,
+          312
+        ],
+        [
+          0,
+          420,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 18,
+          "second": 32
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 15,
+          "second": 26
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 151,
+      "simpy_data": [
+        [
+          0,
+          360,
+          312
+        ],
+        [
+          1,
+          440,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          360,
+          312
+        ],
+        [
+          1,
+          440,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 15,
+          "second": 26
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 19,
+          "second": 31
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 152,
+      "simpy_data": [
+        [
+          0,
+          440,
+          312
+        ],
+        [
+          1,
+          480,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          440,
+          312
+        ],
+        [
+          1,
+          480,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 19,
+          "second": 31
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 21,
+          "second": 60
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 153,
+      "simpy_data": [
+        [
+          1,
+          300,
+          312
+        ],
+        [
+          0,
+          480,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          300,
+          312
+        ],
+        [
+          0,
+          480,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 21,
+          "second": 60
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 12,
+          "second": 10
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 154,
+      "simpy_data": [
+        [
+          1,
+          120,
+          312
+        ],
+        [
+          0,
+          300,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          120,
+          312
+        ],
+        [
+          0,
+          300,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 12,
+          "second": 10
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 3,
+          "second": 32
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 155,
+      "simpy_data": [
+        [
+          0,
+          120,
+          312
+        ],
+        [
+          1,
+          380,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          120,
+          312
+        ],
+        [
+          1,
+          380,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          442
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          442
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 3,
+          "second": 32
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 16,
+          "second": 13
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 156,
+      "simpy_data": [
+        [
+          1,
+          80,
+          312
+        ],
+        [
+          0,
+          380,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          80,
+          312
+        ],
+        [
+          0,
+          380,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          402
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          402
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 16,
+          "second": 13
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 1,
+          "second": 44
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 157,
+      "simpy_data": [
+        [
+          0,
+          80,
+          312
+        ],
+        [
+          1,
+          400,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          80,
+          312
+        ],
+        [
+          1,
+          400,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          402
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          402
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 1,
+          "second": 44
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 17,
+          "second": 39
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 158,
+      "simpy_data": [
+        [
+          1,
+          120,
+          312
+        ],
+        [
+          0,
+          400,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          120,
+          312
+        ],
+        [
+          0,
+          400,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          442
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          442
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 17,
+          "second": 39
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 3,
+          "second": 47
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 159,
+      "simpy_data": [
+        [
+          1,
+          60,
+          312
+        ],
+        [
+          0,
+          120,
+          312
+        ],
+        [
+          1,
+          662,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          60,
+          312
+        ],
+        [
+          0,
+          120,
+          312
+        ],
+        [
+          1,
+          662,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 3,
+          "second": 47
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 0,
+          "second": 3
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 160,
+      "simpy_data": [
+        [
+          0,
+          60,
+          312
+        ],
+        [
+          1,
+          160,
+          312
+        ],
+        [
+          0,
+          662,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          60,
+          312
+        ],
+        [
+          1,
+          160,
+          312
+        ],
+        [
+          0,
+          662,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 0,
+          "second": 3
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 5,
+          "second": 40
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 161,
+      "simpy_data": [
+        [
+          0,
+          160,
+          312
+        ],
+        [
+          1,
+          200,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          160,
+          312
+        ],
+        [
+          1,
+          200,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 5,
+          "second": 40
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 7,
+          "second": 52
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 162,
+      "simpy_data": [
+        [
+          0,
+          200,
+          312
+        ],
+        [
+          1,
+          520,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          200,
+          312
+        ],
+        [
+          1,
+          520,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          522
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          522
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 7,
+          "second": 52
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 23,
+          "second": 7
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 163,
+      "simpy_data": [
+        [
+          1,
+          220,
+          312
+        ],
+        [
+          0,
+          520,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          220,
+          312
+        ],
+        [
+          0,
+          520,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          542
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          542
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 23,
+          "second": 7
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 8,
+          "second": 33
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 164,
+      "simpy_data": [
+        [
+          0,
+          220,
+          312
+        ],
+        [
+          1,
+          730,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          220,
+          312
+        ],
+        [
+          1,
+          730,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          542
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          542
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 8,
+          "second": 33
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 25,
+          "second": 22
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 165,
+      "simpy_data": [
+        [
+          0,
+          560,
+          312
+        ],
+        [
+          1,
+          560,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          560,
+          312
+        ],
+        [
+          1,
+          560,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 25,
+          "second": 22
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 25,
+          "second": 51
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 166,
+      "simpy_data": [
+        [
+          1,
+          280,
+          312
+        ],
+        [
+          0,
+          560,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          280,
+          312
+        ],
+        [
+          0,
+          560,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          602
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          602
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 25,
+          "second": 51
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 11,
+          "second": 12
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 167,
+      "simpy_data": [
+        [
+          1,
+          260,
+          312
+        ],
+        [
+          0,
+          280,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          260,
+          312
+        ],
+        [
+          0,
+          280,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 11,
+          "second": 12
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 10,
+          "second": 31
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 168,
+      "simpy_data": [
+        [
+          0,
+          260,
+          312
+        ],
+        [
+          1,
+          560,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          260,
+          312
+        ],
+        [
+          1,
+          560,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          582
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          582
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 10,
+          "second": 31
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 25,
+          "second": 0
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 169,
+      "simpy_data": [
+        [
+          1,
+          340,
+          312
+        ],
+        [
+          0,
+          560,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          340,
+          312
+        ],
+        [
+          0,
+          560,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 25,
+          "second": 0
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 14,
+          "second": 15
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 170,
+      "simpy_data": [
+        [
+          1,
+          60,
+          312
+        ],
+        [
+          0,
+          340,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          60,
+          312
+        ],
+        [
+          0,
+          340,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          382
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          382
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 14,
+          "second": 15
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 0,
+          "second": 3
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 171,
+      "simpy_data": [
+        [
+          0,
+          60,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          60,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          382
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          382
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 0,
+          "second": 3
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 30,
+          "second": 13
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 172,
+      "simpy_data": [
+        [
+          0,
+          660,
+          312
+        ],
+        [
+          1,
+          660,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          660,
+          312
+        ],
+        [
+          1,
+          660,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 30,
+          "second": 13
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 30,
+          "second": 7
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 173,
+      "simpy_data": [
+        [
+          1,
+          620,
+          312
+        ],
+        [
+          0,
+          660,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          620,
+          312
+        ],
+        [
+          0,
+          660,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 30,
+          "second": 7
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 28,
+          "second": 54
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 174,
+      "simpy_data": [
+        [
+          1,
+          140,
+          312
+        ],
+        [
+          0,
+          790,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          140,
+          312
+        ],
+        [
+          0,
+          790,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          462
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          462
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 28,
+          "second": 54
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 4,
+          "second": 5
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 175,
+      "simpy_data": [
+        [
+          0,
+          140,
+          312
+        ],
+        [
+          1,
+          420,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          140,
+          312
+        ],
+        [
+          1,
+          420,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          462
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          462
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 4,
+          "second": 5
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 18,
+          "second": 44
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 176,
+      "simpy_data": [
+        [
+          1,
+          340,
+          312
+        ],
+        [
+          0,
+          420,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          340,
+          312
+        ],
+        [
+          0,
+          420,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 18,
+          "second": 44
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 14,
+          "second": 22
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 177,
+      "simpy_data": [
+        [
+          1,
+          120,
+          312
+        ],
+        [
+          0,
+          340,
+          312
+        ],
+        [
+          1,
+          762,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          120,
+          312
+        ],
+        [
+          0,
+          340,
+          312
+        ],
+        [
+          1,
+          762,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 14,
+          "second": 22
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 3,
+          "second": 5
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 178,
+      "simpy_data": [
+        [
+          0,
+          120,
+          312
+        ],
+        [
+          1,
+          220,
+          312
+        ],
+        [
+          0,
+          762,
+          312
+        ],
+        [
+          1,
+          762,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          120,
+          312
+        ],
+        [
+          1,
+          220,
+          312
+        ],
+        [
+          0,
+          762,
+          312
+        ],
+        [
+          1,
+          762,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 3,
+          "second": 5
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 8,
+          "second": 0
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 179,
+      "simpy_data": [
+        [
+          0,
+          220,
+          312
+        ],
+        [
+          1,
+          790,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          220,
+          312
+        ],
+        [
+          1,
+          790,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          542
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          542
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 8,
+          "second": 0
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 28,
+          "second": 54
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 180,
+      "simpy_data": [
+        [
+          1,
+          260,
+          312
+        ],
+        [
+          0,
+          790,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          260,
+          312
+        ],
+        [
+          0,
+          790,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          582
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          582
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 28,
+          "second": 54
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 10,
+          "second": 42
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 181,
+      "simpy_data": [
+        [
+          0,
+          260,
+          312
+        ],
+        [
+          1,
+          280,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          260,
+          312
+        ],
+        [
+          1,
+          280,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 10,
+          "second": 42
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 11,
+          "second": 52
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 182,
+      "simpy_data": [
+        [
+          0,
+          280,
+          312
+        ],
+        [
+          1,
+          560,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          280,
+          312
+        ],
+        [
+          1,
+          560,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          602
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          602
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 11,
+          "second": 52
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 25,
+          "second": 45
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 183,
+      "simpy_data": [
+        [
+          1,
+          360,
+          312
+        ],
+        [
+          0,
+          560,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          360,
+          312
+        ],
+        [
+          0,
+          560,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 25,
+          "second": 45
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 15,
+          "second": 52
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 184,
+      "simpy_data": [
+        [
+          1,
+          100,
+          312
+        ],
+        [
+          0,
+          360,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          100,
+          312
+        ],
+        [
+          0,
+          360,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          422
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          422
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 15,
+          "second": 52
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 2,
+          "second": 10
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 185,
+      "simpy_data": [
+        [
+          0,
+          100,
+          312
+        ],
+        [
+          1,
+          710,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          100,
+          312
+        ],
+        [
+          1,
+          710,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          422
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          422
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 2,
+          "second": 10
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 24,
+          "second": 33
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 186,
+      "simpy_data": [
+        [
+          1,
+          280,
+          312
+        ],
+        [
+          0,
+          540,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          280,
+          312
+        ],
+        [
+          0,
+          540,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          602
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          602
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 24,
+          "second": 33
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 11,
+          "second": 53
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 187,
+      "simpy_data": [
+        [
+          0,
+          280,
+          312
+        ],
+        [
+          1,
+          400,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          280,
+          312
+        ],
+        [
+          1,
+          400,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 11,
+          "second": 53
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 17,
+          "second": 29
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 188,
+      "simpy_data": [
+        [
+          0,
+          400,
+          312
+        ],
+        [
+          1,
+          580,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          400,
+          312
+        ],
+        [
+          1,
+          580,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 17,
+          "second": 29
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 26,
+          "second": 38
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 189,
+      "simpy_data": [
+        [
+          1,
+          440,
+          312
+        ],
+        [
+          0,
+          580,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          440,
+          312
+        ],
+        [
+          0,
+          580,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 26,
+          "second": 38
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 19,
+          "second": 25
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 190,
+      "simpy_data": [
+        [
+          0,
+          440,
+          312
+        ],
+        [
+          1,
+          460,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          440,
+          312
+        ],
+        [
+          1,
+          460,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 19,
+          "second": 25
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 20,
+          "second": 32
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 191,
+      "simpy_data": [
+        [
+          1,
+          400,
+          312
+        ],
+        [
+          0,
+          460,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          400,
+          312
+        ],
+        [
+          0,
+          460,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 20,
+          "second": 32
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 17,
+          "second": 0
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 192,
+      "simpy_data": [
+        [
+          1,
+          80,
+          312
+        ],
+        [
+          0,
+          400,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          80,
+          312
+        ],
+        [
+          0,
+          400,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          402
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          402
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 17,
+          "second": 0
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 1,
+          "second": 36
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 193,
+      "simpy_data": [
+        [
+          0,
+          80,
+          312
+        ],
+        [
+          1,
+          280,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          80,
+          312
+        ],
+        [
+          1,
+          280,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 1,
+          "second": 36
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 11,
+          "second": 47
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 194,
+      "simpy_data": [
+        [
+          1,
+          80,
+          312
+        ],
+        [
+          0,
+          280,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          80,
+          312
+        ],
+        [
+          0,
+          280,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 11,
+          "second": 47
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 1,
+          "second": 57
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 195,
+      "simpy_data": [
+        [
+          0,
+          80,
+          312
+        ],
+        [
+          1,
+          100,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          80,
+          312
+        ],
+        [
+          1,
+          100,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 1,
+          "second": 57
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 2,
+          "second": 45
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 196,
+      "simpy_data": [
+        [
+          0,
+          100,
+          312
+        ],
+        [
+          1,
+          710,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          100,
+          312
+        ],
+        [
+          1,
+          710,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          422
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          422
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 2,
+          "second": 45
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 24,
+          "second": 24
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 197,
+      "simpy_data": [
+        [
+          1,
+          100,
+          312
+        ],
+        [
+          0,
+          710,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          100,
+          312
+        ],
+        [
+          0,
+          710,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          422
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          422
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 24,
+          "second": 24
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 2,
+          "second": 2
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 198,
+      "simpy_data": [
+        [
+          0,
+          100,
+          312
+        ],
+        [
+          1,
+          300,
+          312
+        ],
+        [
+          0,
+          682,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          100,
+          312
+        ],
+        [
+          1,
+          300,
+          312
+        ],
+        [
+          0,
+          682,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 2,
+          "second": 2
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 12,
+          "second": 55
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 199,
+      "simpy_data": [
+        [
+          0,
+          300,
+          312
+        ],
+        [
+          1,
+          320,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          300,
+          312
+        ],
+        [
+          1,
+          320,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 12,
+          "second": 55
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 13,
+          "second": 30
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 200,
+      "simpy_data": [
+        [
+          1,
+          60,
+          312
+        ],
+        [
+          0,
+          320,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          60,
+          312
+        ],
+        [
+          0,
+          320,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          382
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          382
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 13,
+          "second": 30
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 0,
+          "second": 5
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 201,
+      "simpy_data": [
+        [
+          0,
+          60,
+          312
+        ],
+        [
+          1,
+          380,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          60,
+          312
+        ],
+        [
+          1,
+          380,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          382
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          382
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 0,
+          "second": 5
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 16,
+          "second": 42
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 202,
+      "simpy_data": [
+        [
+          1,
+          220,
+          312
+        ],
+        [
+          0,
+          380,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          220,
+          312
+        ],
+        [
+          0,
+          380,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 16,
+          "second": 42
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 8,
+          "second": 33
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 203,
+      "simpy_data": [
+        [
+          0,
+          220,
+          312
+        ],
+        [
+          1,
+          400,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          220,
+          312
+        ],
+        [
+          1,
+          400,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 8,
+          "second": 33
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 17,
+          "second": 42
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 204,
+      "simpy_data": [
+        [
+          1,
+          300,
+          312
+        ],
+        [
+          0,
+          400,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          300,
+          312
+        ],
+        [
+          0,
+          400,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 17,
+          "second": 42
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 12,
+          "second": 0
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 205,
+      "simpy_data": [
+        [
+          0,
+          300,
+          312
+        ],
+        [
+          1,
+          420,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          300,
+          312
+        ],
+        [
+          1,
+          420,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 12,
+          "second": 0
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 18,
+          "second": 22
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 206,
+      "simpy_data": [
+        [
+          1,
+          300,
+          312
+        ],
+        [
+          0,
+          420,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          300,
+          312
+        ],
+        [
+          0,
+          420,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 18,
+          "second": 22
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 12,
+          "second": 38
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 207,
+      "simpy_data": [
+        [
+          1,
+          140,
+          312
+        ],
+        [
+          0,
+          300,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          140,
+          312
+        ],
+        [
+          0,
+          300,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 12,
+          "second": 38
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 4,
+          "second": 26
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 208,
+      "simpy_data": [
+        [
+          0,
+          140,
+          312
+        ],
+        [
+          1,
+          380,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          140,
+          312
+        ],
+        [
+          1,
+          380,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          462
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          462
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 4,
+          "second": 26
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 16,
+          "second": 46
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 209,
+      "simpy_data": [
+        [
+          1,
+          80,
+          312
+        ],
+        [
+          0,
+          380,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          80,
+          312
+        ],
+        [
+          0,
+          380,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          402
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          402
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 16,
+          "second": 46
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 1,
+          "second": 40
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 210,
+      "simpy_data": [
+        [
+          0,
+          80,
+          312
+        ],
+        [
+          1,
+          770,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          80,
+          312
+        ],
+        [
+          1,
+          770,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          402
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          402
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 1,
+          "second": 40
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 27,
+          "second": 13
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 211,
+      "simpy_data": [
+        [
+          0,
+          600,
+          312
+        ],
+        [
+          1,
+          660,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          600,
+          312
+        ],
+        [
+          1,
+          660,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 27,
+          "second": 13
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 30,
+          "second": 18
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 212,
+      "simpy_data": [
+        [
+          1,
+          240,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          240,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          562
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          562
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 30,
+          "second": 18
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 9,
+          "second": 11
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 213,
+      "simpy_data": [
+        [
+          0,
+          240,
+          312
+        ],
+        [
+          1,
+          500,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          240,
+          312
+        ],
+        [
+          1,
+          500,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          562
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          562
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 9,
+          "second": 11
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 22,
+          "second": 40
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 214,
+      "simpy_data": [
+        [
+          0,
+          500,
+          312
+        ],
+        [
+          1,
+          520,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          500,
+          312
+        ],
+        [
+          1,
+          520,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 22,
+          "second": 40
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 23,
+          "second": 48
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 215,
+      "simpy_data": [
+        [
+          1,
+          200,
+          312
+        ],
+        [
+          0,
+          520,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          200,
+          312
+        ],
+        [
+          0,
+          520,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          522
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          522
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 23,
+          "second": 48
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 7,
+          "second": 27
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 216,
+      "simpy_data": [
+        [
+          0,
+          200,
+          312
+        ],
+        [
+          1,
+          710,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          200,
+          312
+        ],
+        [
+          1,
+          710,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          522
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          522
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 7,
+          "second": 27
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 24,
+          "second": 6
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 217,
+      "simpy_data": [
+        [
+          1,
+          260,
+          312
+        ],
+        [
+          0,
+          540,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          260,
+          312
+        ],
+        [
+          0,
+          540,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          582
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          582
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 24,
+          "second": 6
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 10,
+          "second": 22
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 218,
+      "simpy_data": [
+        [
+          1,
+          100,
+          312
+        ],
+        [
+          0,
+          260,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          100,
+          312
+        ],
+        [
+          0,
+          260,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 10,
+          "second": 22
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 2,
+          "second": 54
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 219,
+      "simpy_data": [
+        [
+          0,
+          100,
+          312
+        ],
+        [
+          1,
+          670,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          100,
+          312
+        ],
+        [
+          1,
+          670,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          422
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          422
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 2,
+          "second": 54
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 22,
+          "second": 57
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 220,
+      "simpy_data": [
+        [
+          1,
+          360,
+          312
+        ],
+        [
+          0,
+          500,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          360,
+          312
+        ],
+        [
+          0,
+          500,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 22,
+          "second": 57
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 15,
+          "second": 2
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 221,
+      "simpy_data": [
+        [
+          1,
+          300,
+          312
+        ],
+        [
+          0,
+          360,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          300,
+          312
+        ],
+        [
+          0,
+          360,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 15,
+          "second": 2
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 12,
+          "second": 58
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 222,
+      "simpy_data": [
+        [
+          0,
+          300,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          300,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          622
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          622
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 12,
+          "second": 58
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 29,
+          "second": 48
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 223,
+      "simpy_data": [
+        [
+          1,
+          380,
+          312
+        ],
+        [
+          0,
+          640,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          380,
+          312
+        ],
+        [
+          0,
+          640,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          702
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          702
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 29,
+          "second": 48
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 16,
+          "second": 8
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 224,
+      "simpy_data": [
+        [
+          0,
+          380,
+          312
+        ],
+        [
+          1,
+          500,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          380,
+          312
+        ],
+        [
+          1,
+          500,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 16,
+          "second": 8
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 22,
+          "second": 10
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 225,
+      "simpy_data": [
+        [
+          0,
+          500,
+          312
+        ],
+        [
+          1,
+          600,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          500,
+          312
+        ],
+        [
+          1,
+          600,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 22,
+          "second": 10
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 27,
+          "second": 1
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 226,
+      "simpy_data": [
+        [
+          1,
+          220,
+          312
+        ],
+        [
+          0,
+          770,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          220,
+          312
+        ],
+        [
+          0,
+          770,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          542
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          542
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 27,
+          "second": 1
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 8,
+          "second": 7
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 227,
+      "simpy_data": [
+        [
+          0,
+          220,
+          312
+        ],
+        [
+          1,
+          480,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          220,
+          312
+        ],
+        [
+          1,
+          480,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          542
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          542
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 8,
+          "second": 7
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 21,
+          "second": 51
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 228,
+      "simpy_data": [
+        [
+          1,
+          260,
+          312
+        ],
+        [
+          0,
+          480,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          260,
+          312
+        ],
+        [
+          0,
+          480,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 21,
+          "second": 51
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 10,
+          "second": 16
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 229,
+      "simpy_data": [
+        [
+          0,
+          260,
+          312
+        ],
+        [
+          1,
+          280,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          260,
+          312
+        ],
+        [
+          1,
+          280,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 10,
+          "second": 16
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 11,
+          "second": 46
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 230,
+      "simpy_data": [
+        [
+          0,
+          280,
+          312
+        ],
+        [
+          1,
+          480,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          280,
+          312
+        ],
+        [
+          1,
+          480,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 11,
+          "second": 46
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 21,
+          "second": 23
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 231,
+      "simpy_data": [
+        [
+          1,
+          440,
+          312
+        ],
+        [
+          0,
+          480,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          440,
+          312
+        ],
+        [
+          0,
+          480,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 21,
+          "second": 23
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 19,
+          "second": 31
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 232,
+      "simpy_data": [
+        [
+          0,
+          440,
+          312
+        ],
+        [
+          1,
+          560,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          440,
+          312
+        ],
+        [
+          1,
+          560,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 19,
+          "second": 31
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 25,
+          "second": 23
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 233,
+      "simpy_data": [
+        [
+          1,
+          120,
+          312
+        ],
+        [
+          0,
+          730,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          120,
+          312
+        ],
+        [
+          0,
+          730,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          442
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          442
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 25,
+          "second": 23
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 3,
+          "second": 12
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 234,
+      "simpy_data": [
+        [
+          0,
+          120,
+          312
+        ],
+        [
+          1,
+          770,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          120,
+          312
+        ],
+        [
+          1,
+          770,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          442
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          442
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 3,
+          "second": 12
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 27,
+          "second": 39
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 235,
+      "simpy_data": [
+        [
+          1,
+          500,
+          312
+        ],
+        [
+          0,
+          600,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          500,
+          312
+        ],
+        [
+          0,
+          600,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 27,
+          "second": 39
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 22,
+          "second": 34
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 236,
+      "simpy_data": [
+        [
+          1,
+          260,
+          312
+        ],
+        [
+          0,
+          500,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          260,
+          312
+        ],
+        [
+          0,
+          500,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          582
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          582
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 22,
+          "second": 34
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 10,
+          "second": 1
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 237,
+      "simpy_data": [
+        [
+          0,
+          260,
+          312
+        ],
+        [
+          1,
+          790,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          260,
+          312
+        ],
+        [
+          1,
+          790,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          582
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          582
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 10,
+          "second": 1
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 28,
+          "second": 33
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 238,
+      "simpy_data": [
+        [
+          0,
+          620,
+          312
+        ],
+        [
+          1,
+          660,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          620,
+          312
+        ],
+        [
+          1,
+          660,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 28,
+          "second": 33
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 30,
+          "second": 48
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 239,
+      "simpy_data": [
+        [
+          1,
+          140,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          140,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          462
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          462
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 30,
+          "second": 48
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 4,
+          "second": 18
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 240,
+      "simpy_data": [
+        [
+          0,
+          140,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          140,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          462
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          462
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 4,
+          "second": 18
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 29,
+          "second": 3
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 241,
+      "simpy_data": [
+        [
+          1,
+          340,
+          312
+        ],
+        [
+          0,
+          640,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          340,
+          312
+        ],
+        [
+          0,
+          640,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          662
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          662
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 29,
+          "second": 3
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 14,
+          "second": 21
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 242,
+      "simpy_data": [
+        [
+          0,
+          340,
+          312
+        ],
+        [
+          1,
+          580,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          340,
+          312
+        ],
+        [
+          1,
+          580,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          662
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          662
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 14,
+          "second": 21
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 26,
+          "second": 26
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 243,
+      "simpy_data": [
+        [
+          1,
+          220,
+          312
+        ],
+        [
+          0,
+          750,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          220,
+          312
+        ],
+        [
+          0,
+          750,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          542
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          542
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 26,
+          "second": 26
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 8,
+          "second": 37
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 244,
+      "simpy_data": [
+        [
+          0,
+          220,
+          312
+        ],
+        [
+          1,
+          300,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          220,
+          312
+        ],
+        [
+          1,
+          300,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 8,
+          "second": 37
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 12,
+          "second": 25
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 245,
+      "simpy_data": [
+        [
+          0,
+          300,
+          312
+        ],
+        [
+          1,
+          340,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          300,
+          312
+        ],
+        [
+          1,
+          340,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 12,
+          "second": 25
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 14,
+          "second": 42
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 246,
+      "simpy_data": [
+        [
+          0,
+          340,
+          312
+        ],
+        [
+          1,
+          540,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          340,
+          312
+        ],
+        [
+          1,
+          540,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 14,
+          "second": 42
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 24,
+          "second": 39
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 247,
+      "simpy_data": [
+        [
+          1,
+          400,
+          312
+        ],
+        [
+          0,
+          540,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          400,
+          312
+        ],
+        [
+          0,
+          540,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 24,
+          "second": 39
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 17,
+          "second": 34
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 248,
+      "simpy_data": [
+        [
+          1,
+          280,
+          312
+        ],
+        [
+          0,
+          400,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          280,
+          312
+        ],
+        [
+          0,
+          400,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 17,
+          "second": 34
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 11,
+          "second": 32
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 249,
+      "simpy_data": [
+        [
+          1,
+          80,
+          312
+        ],
+        [
+          0,
+          280,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          80,
+          312
+        ],
+        [
+          0,
+          280,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 11,
+          "second": 32
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 1,
+          "second": 20
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 250,
+      "simpy_data": [
+        [
+          0,
+          80,
+          312
+        ],
+        [
+          1,
+          360,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          80,
+          312
+        ],
+        [
+          1,
+          360,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          402
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          402
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 1,
+          "second": 20
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 15,
+          "second": 19
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 251,
+      "simpy_data": [
+        [
+          1,
+          260,
+          312
+        ],
+        [
+          0,
+          360,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          260,
+          312
+        ],
+        [
+          0,
+          360,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 15,
+          "second": 19
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 10,
+          "second": 26
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 252,
+      "simpy_data": [
+        [
+          0,
+          260,
+          312
+        ],
+        [
+          1,
+          460,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          260,
+          312
+        ],
+        [
+          1,
+          460,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 10,
+          "second": 26
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 20,
+          "second": 55
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 253,
+      "simpy_data": [
+        [
+          1,
+          80,
+          312
+        ],
+        [
+          0,
+          630,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          80,
+          312
+        ],
+        [
+          0,
+          630,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          402
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          402
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 20,
+          "second": 55
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 1,
+          "second": 51
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 254,
+      "simpy_data": [
+        [
+          0,
+          80,
+          312
+        ],
+        [
+          1,
+          180,
+          312
+        ],
+        [
+          1,
+          802,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          80,
+          312
+        ],
+        [
+          1,
+          180,
+          312
+        ],
+        [
+          1,
+          802,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 1,
+          "second": 51
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 6,
+          "second": 4
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 255,
+      "simpy_data": [
+        [
+          0,
+          180,
+          312
+        ],
+        [
+          1,
+          320,
+          312
+        ],
+        [
+          0,
+          802,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          180,
+          312
+        ],
+        [
+          1,
+          320,
+          312
+        ],
+        [
+          0,
+          802,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 6,
+          "second": 4
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 13,
+          "second": 1
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 256,
+      "simpy_data": [
+        [
+          1,
+          260,
+          312
+        ],
+        [
+          0,
+          320,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          260,
+          312
+        ],
+        [
+          0,
+          320,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 13,
+          "second": 1
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 10,
+          "second": 48
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 257,
+      "simpy_data": [
+        [
+          0,
+          260,
+          312
+        ],
+        [
+          1,
+          520,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          260,
+          312
+        ],
+        [
+          1,
+          520,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          582
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          582
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 10,
+          "second": 48
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 23,
+          "second": 56
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 258,
+      "simpy_data": [
+        [
+          1,
+          440,
+          312
+        ],
+        [
+          0,
+          520,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          440,
+          312
+        ],
+        [
+          0,
+          520,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 23,
+          "second": 56
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 19,
+          "second": 49
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 259,
+      "simpy_data": [
+        [
+          0,
+          440,
+          312
+        ],
+        [
+          1,
+          560,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          440,
+          312
+        ],
+        [
+          1,
+          560,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 19,
+          "second": 49
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 25,
+          "second": 25
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 260,
+      "simpy_data": [
+        [
+          0,
+          560,
+          312
+        ],
+        [
+          1,
+          660,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          560,
+          312
+        ],
+        [
+          1,
+          660,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 25,
+          "second": 25
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 30,
+          "second": 4
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 261,
+      "simpy_data": [
+        [
+          1,
+          180,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          180,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          502
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          502
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 30,
+          "second": 4
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 6,
+          "second": 1
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 262,
+      "simpy_data": [
+        [
+          0,
+          180,
+          312
+        ],
+        [
+          1,
+          710,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          180,
+          312
+        ],
+        [
+          1,
+          710,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          502
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          502
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 6,
+          "second": 1
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 24,
+          "second": 57
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 263,
+      "simpy_data": [
+        [
+          1,
+          80,
+          312
+        ],
+        [
+          0,
+          710,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          80,
+          312
+        ],
+        [
+          0,
+          710,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          402
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          402
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 24,
+          "second": 57
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 1,
+          "second": 1
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 264,
+      "simpy_data": [
+        [
+          0,
+          80,
+          312
+        ],
+        [
+          1,
+          770,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          80,
+          312
+        ],
+        [
+          1,
+          770,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          402
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          402
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 1,
+          "second": 1
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 27,
+          "second": 11
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 265,
+      "simpy_data": [
+        [
+          1,
+          360,
+          312
+        ],
+        [
+          0,
+          600,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          360,
+          312
+        ],
+        [
+          0,
+          600,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          682
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          682
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 27,
+          "second": 11
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 15,
+          "second": 41
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 266,
+      "simpy_data": [
+        [
+          0,
+          360,
+          312
+        ],
+        [
+          1,
+          360,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          360,
+          312
+        ],
+        [
+          1,
+          360,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 15,
+          "second": 41
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 15,
+          "second": 22
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 267,
+      "simpy_data": [
+        [
+          1,
+          180,
+          312
+        ],
+        [
+          0,
+          360,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          180,
+          312
+        ],
+        [
+          0,
+          360,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 15,
+          "second": 22
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 6,
+          "second": 42
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 268,
+      "simpy_data": [
+        [
+          1,
+          140,
+          312
+        ],
+        [
+          0,
+          180,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          140,
+          312
+        ],
+        [
+          0,
+          180,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 6,
+          "second": 42
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 4,
+          "second": 29
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 269,
+      "simpy_data": [
+        [
+          0,
+          140,
+          312
+        ],
+        [
+          1,
+          710,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          140,
+          312
+        ],
+        [
+          1,
+          710,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          462
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          462
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 4,
+          "second": 29
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 24,
+          "second": 52
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 270,
+      "simpy_data": [
+        [
+          1,
+          280,
+          312
+        ],
+        [
+          0,
+          540,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          280,
+          312
+        ],
+        [
+          0,
+          540,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          602
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          602
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 24,
+          "second": 52
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 11,
+          "second": 4
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 271,
+      "simpy_data": [
+        [
+          0,
+          280,
+          312
+        ],
+        [
+          1,
+          790,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          280,
+          312
+        ],
+        [
+          1,
+          790,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          602
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          602
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 11,
+          "second": 4
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 28,
+          "second": 5
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 272,
+      "simpy_data": [
+        [
+          0,
+          620,
+          312
+        ],
+        [
+          1,
+          640,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          620,
+          312
+        ],
+        [
+          1,
+          640,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 28,
+          "second": 5
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 29,
+          "second": 18
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 273,
+      "simpy_data": [
+        [
+          1,
+          320,
+          312
+        ],
+        [
+          0,
+          640,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          320,
+          312
+        ],
+        [
+          0,
+          640,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          642
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          642
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 29,
+          "second": 18
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 13,
+          "second": 22
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 274,
+      "simpy_data": [
+        [
+          1,
+          240,
+          312
+        ],
+        [
+          0,
+          320,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          240,
+          312
+        ],
+        [
+          0,
+          320,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 13,
+          "second": 22
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 9,
+          "second": 28
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 275,
+      "simpy_data": [
+        [
+          1,
+          60,
+          312
+        ],
+        [
+          0,
+          240,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          60,
+          312
+        ],
+        [
+          0,
+          240,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 9,
+          "second": 28
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 0,
+          "second": 19
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 276,
+      "simpy_data": [
+        [
+          0,
+          60,
+          312
+        ],
+        [
+          1,
+          650,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          60,
+          312
+        ],
+        [
+          1,
+          650,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          382
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          382
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 0,
+          "second": 19
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 21,
+          "second": 2
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 277,
+      "simpy_data": [
+        [
+          0,
+          480,
+          312
+        ],
+        [
+          1,
+          520,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          480,
+          312
+        ],
+        [
+          1,
+          520,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 21,
+          "second": 2
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 23,
+          "second": 1
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 278,
+      "simpy_data": [
+        [
+          1,
+          80,
+          312
+        ],
+        [
+          0,
+          690,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          80,
+          312
+        ],
+        [
+          0,
+          690,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          402
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          402
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 23,
+          "second": 1
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 1,
+          "second": 52
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 279,
+      "simpy_data": [
+        [
+          0,
+          80,
+          312
+        ],
+        [
+          1,
+          590,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          80,
+          312
+        ],
+        [
+          1,
+          590,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          402
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          402
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 1,
+          "second": 52
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 18,
+          "second": 18
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 280,
+      "simpy_data": [
+        [
+          1,
+          360,
+          312
+        ],
+        [
+          0,
+          420,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          360,
+          312
+        ],
+        [
+          0,
+          420,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 18,
+          "second": 18
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 15,
+          "second": 4
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 281,
+      "simpy_data": [
+        [
+          0,
+          360,
+          312
+        ],
+        [
+          1,
+          400,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          360,
+          312
+        ],
+        [
+          1,
+          400,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 15,
+          "second": 4
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 17,
+          "second": 1
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 282,
+      "simpy_data": [
+        [
+          0,
+          400,
+          312
+        ],
+        [
+          1,
+          640,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          400,
+          312
+        ],
+        [
+          1,
+          640,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          722
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          722
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 17,
+          "second": 1
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 29,
+          "second": 54
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 283,
+      "simpy_data": [
+        [
+          1,
+          600,
+          312
+        ],
+        [
+          0,
+          640,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          600,
+          312
+        ],
+        [
+          0,
+          640,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 29,
+          "second": 54
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 27,
+          "second": 48
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 284,
+      "simpy_data": [
+        [
+          1,
+          400,
+          312
+        ],
+        [
+          0,
+          600,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          400,
+          312
+        ],
+        [
+          0,
+          600,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 27,
+          "second": 48
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 17,
+          "second": 60
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 285,
+      "simpy_data": [
+        [
+          0,
+          400,
+          312
+        ],
+        [
+          1,
+          480,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          400,
+          312
+        ],
+        [
+          1,
+          480,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 17,
+          "second": 60
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 21,
+          "second": 30
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 286,
+      "simpy_data": [
+        [
+          0,
+          480,
+          312
+        ],
+        [
+          1,
+          540,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          480,
+          312
+        ],
+        [
+          1,
+          540,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 21,
+          "second": 30
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 24,
+          "second": 9
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 287,
+      "simpy_data": [
+        [
+          1,
+          360,
+          312
+        ],
+        [
+          0,
+          540,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          360,
+          312
+        ],
+        [
+          0,
+          540,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 24,
+          "second": 9
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 15,
+          "second": 30
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 288,
+      "simpy_data": [
+        [
+          1,
+          160,
+          312
+        ],
+        [
+          0,
+          360,
+          312
+        ],
+        [
+          1,
+          742,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          160,
+          312
+        ],
+        [
+          0,
+          360,
+          312
+        ],
+        [
+          1,
+          742,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 15,
+          "second": 30
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 5,
+          "second": 2
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 289,
+      "simpy_data": [
+        [
+          0,
+          160,
+          312
+        ],
+        [
+          1,
+          770,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          160,
+          312
+        ],
+        [
+          1,
+          770,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          482
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          482
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 5,
+          "second": 2
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 27,
+          "second": 53
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 290,
+      "simpy_data": [
+        [
+          1,
+          100,
+          312
+        ],
+        [
+          0,
+          770,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          100,
+          312
+        ],
+        [
+          0,
+          770,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          422
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          422
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 27,
+          "second": 53
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 2,
+          "second": 60
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 291,
+      "simpy_data": [
+        [
+          0,
+          100,
+          312
+        ],
+        [
+          1,
+          380,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          100,
+          312
+        ],
+        [
+          1,
+          380,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          422
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          422
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 2,
+          "second": 60
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 16,
+          "second": 23
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 292,
+      "simpy_data": [
+        [
+          1,
+          180,
+          312
+        ],
+        [
+          0,
+          380,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          180,
+          312
+        ],
+        [
+          0,
+          380,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 16,
+          "second": 23
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 6,
+          "second": 35
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 293,
+      "simpy_data": [
+        [
+          0,
+          180,
+          312
+        ],
+        [
+          1,
+          280,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          180,
+          312
+        ],
+        [
+          1,
+          280,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 6,
+          "second": 35
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 11,
+          "second": 37
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 294,
+      "simpy_data": [
+        [
+          0,
+          280,
+          312
+        ],
+        [
+          1,
+          440,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          280,
+          312
+        ],
+        [
+          1,
+          440,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 11,
+          "second": 37
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 19,
+          "second": 22
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 295,
+      "simpy_data": [
+        [
+          1,
+          300,
+          312
+        ],
+        [
+          0,
+          440,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          300,
+          312
+        ],
+        [
+          0,
+          440,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 19,
+          "second": 22
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 12,
+          "second": 40
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 296,
+      "simpy_data": [
+        [
+          0,
+          300,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          300,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          622
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          622
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 12,
+          "second": 40
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 30,
+          "second": 35
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 297,
+      "simpy_data": [
+        [
+          1,
+          80,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          1,
+          80,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [
+        [
+          2,
+          402
+        ]
+      ],
+      "warp_hop_ack": [
+        [
+          2,
+          402
+        ]
+      ],
+      "gcs_delivered": 1,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 30,
+          "second": 35
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 1,
+          "second": 15
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 298,
+      "simpy_data": [
+        [
+          0,
+          80,
+          312
+        ],
+        [
+          1,
+          140,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          80,
+          312
+        ],
+        [
+          1,
+          140,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 1,
+          "second": 15
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 4,
+          "second": 13
+        }
+      ],
+      "pass": true
+    },
+    {
+      "seed": 299,
+      "simpy_data": [
+        [
+          0,
+          140,
+          312
+        ],
+        [
+          1,
+          160,
+          312
+        ]
+      ],
+      "warp_data": [
+        [
+          0,
+          140,
+          312
+        ],
+        [
+          1,
+          160,
+          312
+        ]
+      ],
+      "simpy_hop_ack": [],
+      "warp_hop_ack": [],
+      "gcs_delivered": 0,
+      "real_source_mt19937_draws": [
+        {
+          "uav_id": 0,
+          "source_backoff_slots_first": 4,
+          "second": 13
+        },
+        {
+          "uav_id": 1,
+          "source_backoff_slots_first": 5,
+          "second": 36
+        }
+      ],
+      "pass": true
+    }
+  ],
+  "does_not_prove_entire_DSDV_simpy_parity": true
+}

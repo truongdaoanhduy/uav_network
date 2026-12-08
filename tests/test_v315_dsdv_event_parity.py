@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 import warp as wp
 from zhang_xue.gpu.runtime_v67 import WarpCompressedRadioNetworkV67
-from zhang_xue.gpu.state_v67 import NEVER_US, ROUTE_TTL_US
+from zhang_xue.gpu.state_v67 import NEVER_US, ROUTE_TTL_US, DSDV_CTRL_CAP
 
 UP=Path(__file__).resolve().parents[1]/'third_party/UavNetSim'
 DEVICES=['cpu']+(['cuda:0'] if wp.is_cuda_available() else [])
@@ -292,10 +292,10 @@ def test_uavnetsim_infinite_metric_receipt_refreshes_purge_clock(device):
 
 @pytest.mark.parametrize('device',DEVICES)
 def test_bounded_gpu_control_fifo_fails_closed_instead_of_silent_packet_loss(device):
-    """Unlike original Python queue.Queue, Warp DSDV FIFO is finite (32).
+    """Unlike original Python queue.Queue, Warp DSDV FIFO is finite.
     Prove fail-closed overflow and machine-readable loss accounting."""
     net=make_net(device,radios=2)
-    put(net,'dsdv_ctrl_count',(0,0),32)
+    put(net,'dsdv_ctrl_count',(0,0),DSDV_CTRL_CAP)
     put(net,'dsdv_ctrl_head',(0,0),0)
     put(net,'hello_pending',(0,0),1)
     put(net,'hello_due',(0,0),0)
@@ -304,4 +304,4 @@ def test_bounded_gpu_control_fifo_fails_closed_instead_of_silent_packet_loss(dev
     net.step(duration_us=1,max_events=4096,check_host_guards=False)
     assert int(net.data['overflow'].numpy()[0])==1
     assert int(net.data['dsdv_control_lost'].numpy()[0])==1
-    assert int(net.data['dsdv_ctrl_count'].numpy()[0,0])==32
+    assert int(net.data['dsdv_ctrl_count'].numpy()[0,0])==DSDV_CTRL_CAP

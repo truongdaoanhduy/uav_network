@@ -14,7 +14,7 @@ from typing import Dict
 
 import numpy as np
 
-from .state_v67 import PDR_RING_V67, PDR_RING_V308, DSDV_SEEN_CAP, SOURCE_PHY_ACK_CAP
+from .state_v67 import PDR_RING_V67, PDR_RING_V308, DSDV_SEEN_CAP, DSDV_CTRL_CAP, SOURCE_PHY_ACK_CAP
 
 LAYOUT_ID_V251 = "v67_datamule_splitmix64_pdr_v251"
 
@@ -80,7 +80,7 @@ def make_shapes_v67(
         "dsdv_purge_due": (((4+SOURCE_PHY_ACK_CAP)*r_n,), np.int32),  # 0:R purge; R:2R waiting; 2R:3R TX; 3R:4R PHY ACK slot0; 4R:5R MAC ACK; slots1-7 at (4+slot)*R
         "dsdv_ctrl_count": ((r_n,), np.uint8),
         "dsdv_ctrl_head": ((r_n,), np.uint8),
-        "dsdv_ctrl_ids": ((r_n, 64), np.int32),  # [0:32] token; [32:64] source channel
+        "dsdv_ctrl_ids": ((r_n, 2*DSDV_CTRL_CAP), np.int32),  # [0:CAP] token; [CAP:2*CAP] source channel
         "dsdv_active_trigger_id": ((r_n,), np.int32),
         "dsdv_seen_ids": ((r_n, DSDV_SEEN_CAP), np.int32),
         "dsdv_seen_ptr": ((r_n,), np.uint8),

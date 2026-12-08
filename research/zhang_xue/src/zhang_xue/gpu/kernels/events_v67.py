@@ -66,7 +66,11 @@ if HAS_WARP:
         pos = int(0)
         while pos < int(s.q_count[e, r]):
             phys = int(s.q_order[e, r, pos])
-            if s.q_expiry[e, r, phys] <= t_min:
+            # Pinned Dsdv.check_waiting_list uses strict `now > expiry`.
+            # Do not delete a source DSDV packet at the exact deadline;
+            # it can be admitted to MAC when a route appears on that tick.
+            if (s.q_expiry[e, r, phys] < t_min or
+                    (dims.route_mode != 2 and s.q_expiry[e, r, phys] == t_min)):
                 if phys == int(s.active_slot[e, r]):
                     s.active_slot[e, r] = wp.int16(-1)
                     s.retries[e, r] = wp.uint8(0)
@@ -138,7 +142,8 @@ if HAS_WARP:
             if waiting_due == 0:
                 p += 1
                 continue
-            if s.q_expiry[e,r,phys] <= t:
+            # Source DSDV waiting list discards only after, not at, expiry.
+            if s.q_expiry[e,r,phys] < t:
                 _qpop_pos_v67(s,e,r,p)
                 wp.atomic_add(s.stats_ttl,e,1)
                 continue

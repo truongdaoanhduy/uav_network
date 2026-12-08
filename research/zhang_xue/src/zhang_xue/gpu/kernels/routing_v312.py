@@ -23,7 +23,9 @@ if HAS_WARP:
 
         token < 0 means periodic HELLO; token > 0 means forwarded or
         freshly-triggered DSDV 'immediate' HELLO with preserved packet ID.
-        UavNetSim's source queue is unbounded; this CUDA queue is 32 entries.
+        UavNetSim's source HELLO queue is unbounded; this CUDA queue
+        reserves 200 entries (matching source DATA max_queue_size, NOT a
+        claim of unbounded parity). Explicit overflow remains fail-closed.
         """
         count = int(s.dsdv_ctrl_count[e, r])
         if count >= DSDV_CTRL_CAP:

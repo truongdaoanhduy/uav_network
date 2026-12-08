@@ -14,13 +14,13 @@ from zhang_xue.gpu.state_v67 import NEVER_US
 
 DEVICES=['cpu']+(['cuda:0'] if wp.is_cuda_available() else [])
 
-def replay(device,seed=44):
+def replay(device,seed=44,stop_us=810):
     coords=[(-300.,0.,50.),(300.,0.,50.),(0.,0.,50.)]
     overrides={(0,1):False,(1,0):False}
     schedule=[{'src':i,'dst':2,'next_hop':2,'pid':i+1,'payload_bytes':20}
               for i in (0,1)]
     source=oracle.run_simpy_timeline(
-        coords=coords,schedule=schedule,seed=seed,duration_us=810,
+        coords=coords,schedule=schedule,seed=seed,duration_us=stop_us,
         use_feed_packet=True,next_hop_tables={0:{2:2},1:{2:2}},
         los_overrides=overrides)
     net=WarpCompressedRadioNetworkV67(
@@ -45,14 +45,14 @@ def replay(device,seed=44):
         rng[i]=oracle.warp_rng_preimage(first,second_slot=second)
     oracle._inject_warp_packets(net,[{'radio':i,'dst':2,'entries':1,
              'pid':i+1,'src':i,'seq':i+1} for i in (0,1)],rng_overrides=rng)
-    warp=oracle._trace_warp_events(net,stop_time_us=810)
+    warp=oracle._trace_warp_events(net,stop_time_us=stop_us)
     src_data=[(int(x['source']),int(x['time_us']),int(x['duration_us']))
               for x in source['data_tx']]
     gpu_data=[(int(x['radio']),int(x['time_us']),
                int(x['deadline_us']-x['time_us']))
-              for x in warp['tx_starts'] if x['state']=='TX']
+              for x in warp['tx_starts'] if x['state']=='TX' and x['time_us']<stop_us]
     src_ack=[(int(x['source']),int(x['time_us'])) for x in source['ack_tx']]
-    gpu_ack=[(int(x['radio']),int(x['time_us'])) for x in warp['tx_starts'] if x['state']=='TX_ACK']
+    gpu_ack=[(int(x['radio']),int(x['time_us'])) for x in warp['tx_starts'] if x['state']=='TX_ACK' and x['time_us']<stop_us]
     return src_data,gpu_data,src_ack,gpu_ack,source['delivered_unique'],warp['ending_stats']
 
 @pytest.mark.parametrize('device',DEVICES)

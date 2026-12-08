@@ -26,6 +26,7 @@ from .state_v67 import (
     UAVNETSIM_SNR_TH_LIN,
     UAVNETSIM_TX_POWER_W,
     UPSTREAM_DATA_HEADER_US,
+    SOURCE_PHY_ACK_CAP,
     wp,
 )
 
@@ -230,6 +231,18 @@ class WarpCompressedRadioNetworkV67:
             raise ValueError("window_per_destination must be 1, 2, or 4")
         if not (1 <= int(q_cap) <= Q_V67_MAX):
             raise ValueError(f"q_cap must lie in [1, {Q_V67_MAX}] (int8 active_slot limit)")
+        # A source DATA transmitter owns one MAC frame at a time; the
+        # minimum 802.11b DATA airtime exceeds the 130us (SIFS+ACK) PHY
+        # sidecar lifetime. Thus <= (R-1) simultaneous source ACKs can be
+        # outstanding toward any one receiver. Six UAV + GCS needs <=6,
+        # which fits the 8 slots. Larger source topologies need an explicit
+        # higher-capacity implementation, not a silent unproven truncation.
+        if source_multichannel and int(num_uavs) > SOURCE_PHY_ACK_CAP:
+            raise ValueError(
+                f"source PHY ACK requires >= {num_uavs} concurrent slots per radio; "
+                f"this build provides {SOURCE_PHY_ACK_CAP}. "
+                "Reduce the number of UAVs or increase verified ACK capacity."
+            )
         proto = CsmaProtocolConfig() if protocol is None else protocol
         if not isinstance(proto, CsmaProtocolConfig):
             raise ValueError("protocol must be a CsmaProtocolConfig instance")

@@ -3,7 +3,7 @@ import pytest
 import numpy as np
 import warp as wp
 from zhang_xue.gpu.runtime_v67 import WarpCompressedRadioNetworkV67
-from zhang_xue.gpu.state_v67 import NetworkBuffersV67,SimDimsV67,PKT_DATA,PKT_TTL_US
+from zhang_xue.gpu.state_v67 import NetworkBuffersV67,SimDimsV67,PKT_DATA,PKT_TTL_US,DSDV_CTRL_CAP
 from zhang_xue.gpu.kernels.mac_v67 import _qpush_v67
 from zhang_xue.gpu.kernels.routing_v312 import _v315_ctrl_enqueue
 
@@ -19,10 +19,10 @@ def check_v323_channel_ownership(s:NetworkBuffersV67,d:SimDimsV67,out:wp.array2d
     # Pinned Dsdv.broadcast_hello_packet gets fresh channel each generation.
     _v315_ctrl_enqueue(s,d,e,0,-901,0)
     control_slot=int(s.dsdv_ctrl_head[e,0])
-    hello_ch=int(s.dsdv_ctrl_ids[e,0,control_slot+32])
+    hello_ch=int(s.dsdv_ctrl_ids[e,0,control_slot+DSDV_CTRL_CAP])
     # Received triggered DSDV HELLO rebuilds a new packet, so new channel draw.
     _v315_ctrl_enqueue(s,d,e,1,902,0)
-    forwarded_ch=int(s.dsdv_ctrl_ids[e,1,int(s.dsdv_ctrl_head[e,1])+32])
+    forwarded_ch=int(s.dsdv_ctrl_ids[e,1,int(s.dsdv_ctrl_head[e,1])+DSDV_CTRL_CAP])
     s.dsdv_purge_due[e,0 + 2*d.n_radio]=wp.int32(data_ch)
     s.dsdv_purge_due[e,1 + 3*d.n_radio]=s.dsdv_purge_due[e,0 + 2*d.n_radio]
     out[e,0]=data_ch

@@ -193,7 +193,7 @@ def audit() -> dict:
         _entry("DSDV seq/HELLO/purge/waiting-list and relay",
                source="routing/dsdv/dsdv.py; routing/dsdv/dsdv_routing_table.py; routing/dsdv/dsdv_packet.py",
                choice="PORT_SOURCE_TO_WARP",reason="DSDV selected from real upstream protocol, not a custom HELLO-DV substitute",
-               distinction="Same periodic/triggered concept, queue32/seen1024/retry512 bounded fail-closed",
+               distinction=f"Same periodic/triggered concept, queue{DSDV_CTRL_CAP}/seen{DSDV_SEEN_CAP}/retry512 bounded fail-closed",
                remaining="Exact source event interleavings, >bound messages, same-time HELLO triggers",
                evidence="tests/test_v315_dsdv_event_parity.py; tests/test_v320_dsdv_exact_trigger_dedup.py"),
         _entry("A2A LoS/NLoS and 3D building radio occlusion",
@@ -264,7 +264,7 @@ def audit() -> dict:
         "source_policy":rows,
         "high_risk_remaining":[
             "SimPy simultaneous event ordering and source wait/ACK coroutine interleavings are not exhaustively equivalent",
-            "Original source unbounded queues/ACKs versus Warp bounded cap8 ACK, FIFO32, seen1024, attempt512 (fail closed)",
+            f"Original source unbounded control queue versus Warp cap{DSDV_CTRL_CAP} FIFO, ACK{SOURCE_PHY_ACK_CAP}, seen{DSDV_SEEN_CAP}, attempt512; fail-closed above capacity",
             "Python MT19937 per-node versus independent Warp SplitMix64; not bit-for-bit",
             "No measured A2G model for stationary GCS, no terrain mesh in flat mission",
             "DS payload and per-destination E2E ACK correctness not provided by UavNetSim and need own end-to-end invariants",

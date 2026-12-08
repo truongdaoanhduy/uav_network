@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from .state_v67 import DSDV_CTRL_CAP
+
 
 def read_production_metrics(net, *, terminal_worlds=None) -> dict:
     if net.routing_profile != 'dsdv' or net.dims.route_mode != 2:
@@ -117,7 +119,7 @@ def read_production_metrics(net, *, terminal_worlds=None) -> dict:
         'active_dsdv_control_pending': int(control_backlog[active].sum()),
         'active_dsdv_control_max_backlog': (
             int(control_backlog[active].max()) if active.any() else 0),
-        'control_fifo_capacity_per_radio': 32,
+        'control_fifo_capacity_per_radio': DSDV_CTRL_CAP,
         'active_episode_gcs_wire_bits': int(current_bits[active].sum()),
         'active_episode_received_delay_sum_us': int(current_delay[active].sum()),
         'all_at_stop_gcs_offered': overall_off,

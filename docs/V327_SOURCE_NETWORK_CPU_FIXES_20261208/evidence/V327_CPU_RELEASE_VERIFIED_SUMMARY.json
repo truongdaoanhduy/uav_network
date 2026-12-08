@@ -1,0 +1,40 @@
+{
+  "release": "V327_SOURCE_NETWORK_CPU_FIXED",
+  "created_utc": "2026-12-08T06:00:02.802475+00:00",
+  "base_commit_V326": "888aec2d500c2282dfb7a14337f58df231b88b57",
+  "upstream_source_pin": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
+  "CPU_current_tests": {
+    "pass": 291,
+    "skipped": 64,
+    "deselected": 2,
+    "failure_in_selected": 0
+  },
+  "original_uavnetsim_source_tests_passed": 28,
+  "source_config_numeric_checked": 30,
+  "source_component_groups_checked": 12,
+  "same_MT_random_backoff_simpy_warp_seeds": 150,
+  "same_MT_random_backoff_match_rate": "150/150",
+  "same_numeric_seed_source_vs_warp_channel_matches_out_of64": 23,
+  "CPU_64env_250steps": {
+    "integration_pass": true,
+    "replay_rows": 16000,
+    "learner_updates": 249,
+    "overflow_checked_steps": 250,
+    "dsdv_control_lost": 0
+  },
+  "CPU_64env_20steps": {
+    "integration_pass": true,
+    "reported_fifo_cap": 200,
+    "dsdv_control_lost": 0
+  },
+  "ack_slots_per_radio": 8,
+  "ack_sufficient_for_six_uavs_under_source_mac_contract": true,
+  "source_multichannel_num_uavs_over8_is_rejected": true,
+  "dsdv_control_fifo_capacity": 200,
+  "remaining_unbounded_original_queue_gap": true,
+  "DSDV_waiting_expiry_strict_fixed": true,
+  "DSP_simultaneous_event_order_exhaustively_proven": false,
+  "GPU_CUDA_tested": false,
+  "same_ai_self_review_not_independent": true,
+  "learner_20000_episodes_completed": false
+}
