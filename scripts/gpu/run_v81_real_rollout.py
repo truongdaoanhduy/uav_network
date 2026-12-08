@@ -57,6 +57,8 @@ def main() -> int:
                         help="Separate GCS RF antenna height above logical z=0; 1.5m is experiment, not source default")
     parser.add_argument("--canonical-v313", action="store_true",
                         help="Internal V313 one-flow provenance gate; public entrypoint is train_fullflow.py")
+    parser.add_argument("--canonical-v334", action="store_true",
+                        help="V334 peer65 vmax40m/s delta-v<=8m/s/tick, peer FoV200m")
     parser.add_argument("--canonical-v333", action="store_true",
                         help="V333 peer65, vmax40m/s, delta-v<=5m/s/tick, peer FoV200m")
     parser.add_argument("--canonical-v332", action="store_true",
@@ -128,12 +130,12 @@ def main() -> int:
     parser.add_argument("--allow-experimental-physics", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    if sum((bool(args.canonical_v313),bool(args.canonical_v331),bool(args.canonical_v332),bool(args.canonical_v333)))>1:
-        parser.error("V313/V331/V332/V333 scientific identities are mutually exclusive")
-    if args.actor_observation_mode == "zhang_obstacle_peer65" and not args.canonical_v333:
-        parser.error("65D peer FoV observation requires --canonical-v333")
-    if args.canonical_v333 and (args.actor_observation_mode!="zhang_obstacle_peer65" or args.learned_communication):
-        parser.error("V333 requires 65D peer FoV Actor and fixed application communication")
+    if sum((bool(args.canonical_v313),bool(args.canonical_v331),bool(args.canonical_v332),bool(args.canonical_v333),bool(args.canonical_v334)))>1:
+        parser.error("V313/V331/V332/V333/V334 scientific identities are mutually exclusive")
+    if args.actor_observation_mode == "zhang_obstacle_peer65" and not (args.canonical_v333 or args.canonical_v334):
+        parser.error("65D peer FoV observation requires --canonical-v333 or --canonical-v334")
+    if (args.canonical_v333 or args.canonical_v334) and (args.actor_observation_mode!="zhang_obstacle_peer65" or args.learned_communication):
+        parser.error("V333/V334 requires 65D peer FoV Actor and fixed application communication")
     if args.actor_observation_mode == "zhang_obstacle3_50" and not args.canonical_v332:
         parser.error("V332 50D obstacle Actor requires --canonical-v332")
     if args.canonical_v332 and (args.actor_observation_mode!="zhang_obstacle3_50" or args.learned_communication):
@@ -144,7 +146,7 @@ def main() -> int:
         args.actor_observation_mode != "zhang_eq26_footprint60" or args.learned_communication
     ):
         parser.error("V331 requires 60D Zhang footprint Actor and fixed network communication")
-    if args.v323_network_candidate and (args.canonical_v313 or args.canonical_v331 or args.canonical_v332 or args.canonical_v333 or not args.v323_source_multichannel):
+    if args.v323_network_candidate and (args.canonical_v313 or args.canonical_v331 or args.canonical_v332 or args.canonical_v333 or args.canonical_v334 or not args.v323_source_multichannel):
         parser.error("V323 networking experiment must be separate from V313 and turn on source multi-channel")
     if args.v323_source_multichannel and not (args.v323_network_candidate
             and args.v312_upstream_routing=='dsdv' and args.v311_uavnetsim_single_source):
@@ -153,7 +155,7 @@ def main() -> int:
         parser.error("Changing GCS antenna height requires V323 distinct experiment identity")
     if not math.isfinite(args.v323_gcs_rf_antenna_height_m) or not 0<=args.v323_gcs_rf_antenna_height_m<=30:
         parser.error("GCS RF antenna height must be finite in [0,30]")
-    if (args.canonical_v313 or args.canonical_v331 or args.canonical_v332 or args.canonical_v333 or args.v323_network_candidate) and args.v312_upstream_routing != 'dsdv':
+    if (args.canonical_v313 or args.canonical_v331 or args.canonical_v332 or args.canonical_v333 or args.canonical_v334 or args.v323_network_candidate) and args.v312_upstream_routing != 'dsdv':
         parser.error("V313 production requires exactly UavNetSim DSDV, not Greedy/legacy")
     if args.v312_upstream_routing and not args.v311_uavnetsim_single_source:
         parser.error("V312 routing requires V311 upstream single-source PHY/MAC")
@@ -182,8 +184,10 @@ def main() -> int:
         from scripts.gpu.run_v293_smaller_scenario import SCENARIO as V293_SCENARIO
         if args.uavnetsim_warp_a2a_v298:
             from scripts.gpu.run_v298_uavnetsim_warp_matd3 import SCENARIO as V298_SCENARIO
-            if args.canonical_v313 or args.canonical_v331 or args.canonical_v332 or args.canonical_v333 or args.v323_network_candidate:
-                if args.canonical_v333:
+            if args.canonical_v313 or args.canonical_v331 or args.canonical_v332 or args.canonical_v333 or args.canonical_v334 or args.v323_network_candidate:
+                if args.canonical_v334:
+                    from scripts.gpu.train_fullflow_v334 import SCENARIO as required_scenario
+                elif args.canonical_v333:
                     from scripts.gpu.train_fullflow_v333 import SCENARIO as required_scenario
                 elif args.canonical_v332:
                     from scripts.gpu.train_fullflow_v332 import SCENARIO as required_scenario
@@ -375,9 +379,9 @@ def main() -> int:
         "v295_reward_mode": "shared_team" if args.matd3_reference_v295 else None,
         "v295_actor_pre_tanh_regularization": 0.001 if args.matd3_reference_v295 else None,
         "ddpg_small_head_init_range": 0.003 if args.ddpg_small_head_v294 else None,
-        "v292_accel_limit_mps2": 10.0 if args.zhang_amax10_v292 and not args.canonical_v333 else None,
+        "v292_accel_limit_mps2": 10.0 if args.zhang_amax10_v292 and not (args.canonical_v333 or args.canonical_v334) else None,
         "v291_target_criterion": "mF_ge_0.95_only" if args.zhang_confirm95_v291 else None,
-        "v290_max_speed_mps": 50.0 if args.zhang_vmax50_v290 and not args.canonical_v333 else None,
+        "v290_max_speed_mps": 50.0 if args.zhang_vmax50_v290 and not (args.canonical_v333 or args.canonical_v334) else None,
         "v290_accel_limit_mps2": 5.0 if args.zhang_vmax50_v290 and not args.zhang_amax10_v292 else None,
         "actor_bn_policy": ("train_on_delayed_actor_grad_only__rollout_and_target_running_stats" if args.zhang_actor_hidden_bn_v289 else None),
         "zhang_cognitive_omega1":30.0 if args.zhang_reward_align_v288 else None,
@@ -522,6 +526,16 @@ def main() -> int:
             from scripts.gpu.train_fullflow import validate_effective_v313
             validate_effective_v313(params,args)
             result["v313_single_production_flow"]=True
+        if args.canonical_v334:
+            import os
+            if os.environ.get("UAV_V330_DYNAMIC_PHY_CPU","0") != "0":
+                raise ValueError("V334 forbids the experimental V330 dynamic-PHY override")
+            from scripts.gpu.train_fullflow_v334 import validate_effective_v334
+            validate_effective_v334(params,args)
+            result['v334_single_production_flow']=True
+            result['v334_max_speed_mps']=40.0
+            result['v334_max_delta_velocity_mps_per_step']=8.0
+            result['v334_peer_sensor_radius_m']=200.0
         if args.canonical_v333:
             import os
             if os.environ.get("UAV_V330_DYNAMIC_PHY_CPU","0") != "0":
@@ -552,7 +566,7 @@ def main() -> int:
             from scripts.gpu.v312_uavnetsim_routing_contract import verify_v312_routing_source
             result["v312_upstream_routing_contract"] = verify_v312_routing_source(ROOT, params)
             result["v312_routing_profile"] = params.routing_profile
-        if args.zhang_vmax50_v290 and not args.canonical_v333 and (params.v_max_mps != 50.0
+        if args.zhang_vmax50_v290 and not (args.canonical_v333 or args.canonical_v334) and (params.v_max_mps != 50.0
                or params.a_max_mps2 != (10.0 if args.zhang_amax10_v292 else 5.0)
                or params.dt_s != 1.0):
             raise ValueError('V290–V292 require v_max=50, dt=1 and isolated acceleration cap')
@@ -637,6 +651,9 @@ def main() -> int:
         if args.matd3_reference_v295:
             from uav_network.algorithms.baselines.benchmarl_matd3_reference import BenchMARLMATD3Reference
             learner_cls = BenchMARLMATD3Reference
+            if args.canonical_v334:
+                from uav_network.algorithms.baselines.benchmarl_matd3_peer65_v334 import BenchMARLMATD3Peer65V334
+                learner_cls = BenchMARLMATD3Peer65V334
             if args.canonical_v333:
                 from uav_network.algorithms.baselines.benchmarl_matd3_peer65_v333 import BenchMARLMATD3Peer65V333
                 learner_cls = BenchMARLMATD3Peer65V333
@@ -986,10 +1003,10 @@ def main() -> int:
             }
             result["zhang_penalty_total_from_events"]=float(-30*(entry+collision)-20*outside)
         result["mission_snapshot"] = mission_snapshot(world)
-        if args.canonical_v313 or args.canonical_v331 or args.canonical_v332 or args.canonical_v333 or args.v323_network_candidate:
+        if args.canonical_v313 or args.canonical_v331 or args.canonical_v332 or args.canonical_v333 or args.canonical_v334 or args.v323_network_candidate:
             from zhang_xue.gpu.metrics_v313 import read_production_metrics
             result["v313_episode_network_metrics"] = read_production_metrics(world.network)
-        if args.v312_upstream_routing and not (args.canonical_v313 or args.canonical_v331 or args.canonical_v332 or args.canonical_v333 or args.v323_network_candidate):
+        if args.v312_upstream_routing and not (args.canonical_v313 or args.canonical_v331 or args.canonical_v332 or args.canonical_v333 or args.canonical_v334 or args.v323_network_candidate):
             from zhang_xue.gpu.metrics_v312 import read_uavnetsim_gcs_metrics_v312
             net_metrics = read_uavnetsim_gcs_metrics_v312(world.network)
             rows=net_metrics.pop("rows")
@@ -1020,7 +1037,7 @@ def main() -> int:
                         zhang_reward_align_v288=bool(args.zhang_reward_align_v288),
                         uavnetsim_warp_a2a_v298=bool(args.uavnetsim_warp_a2a_v298),
                         e2e_window=int(args.e2e_window),
-                        production_v313=bool(args.canonical_v313 or args.canonical_v331 or args.canonical_v332 or args.canonical_v333),
+                        production_v313=bool(args.canonical_v313 or args.canonical_v331 or args.canonical_v332 or args.canonical_v333 or args.canonical_v334),
             )
             if args.matd3_actor_bn or args.matd3_actor_hidden_bn: result["actor_eval_diagnostics"] = learner.end_eval_diagnostics()
         if args.zhang_reward_align_v288:
