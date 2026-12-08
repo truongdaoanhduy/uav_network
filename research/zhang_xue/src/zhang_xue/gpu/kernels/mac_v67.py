@@ -281,7 +281,42 @@ if HAS_WARP:
         tot = float(0.0)
         wanted = int(1)
         if dims.source_multichannel != 0:
-            if s.hello_pending[e,r] != wp.uint8(0) and int(s.retries[e,r]) == 0:
+            if (dims.route_mode == 2 and s.hello_pending[e,r] != wp.uint8(0)
+                    and int(s.retries[e,r]) == 0):
+                # V352: SOURCE DSDV uses a single ordered HELLO/DATA FIFO.
+                # CCA must sense the CHANNEL of the frame actually selected
+                # later in events_v67, not automatically the pending HELLO's
+                # channel. An older routable DATA/E2E-ACK can go first.
+                selected = int(-1)
+                for p in range(int(s.q_count[e,r])):
+                    phys = int(s.q_order[e,r,p])
+                    if s.q_used[e,r,phys] == wp.uint8(0):
+                        continue
+                    # _select_routable_slot_v67 removes expired TX packets,
+                    # skips DSDV waiting-list packets, prioritizes E2E ACK.
+                    waiting = s.q_expiry[e,r,phys + dims.q_cap]
+                    expiry = s.q_expiry[e,r,phys]
+                    if waiting != 0 or expiry <= s.now[e]:
+                        continue
+                    dst = int(s.q_dst[e,r,phys])
+                    if dst < 0 or dst >= dims.n_radio:
+                        continue
+                    if (int(s.route_hop[e,r,dst]) < 0 or
+                            s.route_expiry[e,r,dst] <= s.now[e]):
+                        continue
+                    if int(s.q_type[e,r,phys]) == PKT_E2E_ACK:
+                        selected = phys
+                        break
+                    if selected < 0:
+                        selected = phys
+                head = int(s.dsdv_ctrl_head[e,r])
+                ctrl_channel = int(s.dsdv_ctrl_ids[e,r,head + DSDV_CTRL_CAP])
+                if (selected >= 0 and
+                        s.dsdv_ctrl_arrival[e,r,head] >= s.q_arrival[e,r,selected]):
+                    wanted = int(s.q_expiry[e,r,selected + 2*dims.q_cap])
+                else:
+                    wanted = ctrl_channel
+            elif s.hello_pending[e,r] != wp.uint8(0) and int(s.retries[e,r]) == 0:
                 wanted = int(s.dsdv_ctrl_ids[e,r,int(s.dsdv_ctrl_head[e,r]) + DSDV_CTRL_CAP])
             elif int(s.active_slot[e,r]) >= 0:
                 wanted = int(s.q_expiry[e,r,int(s.active_slot[e,r]) + 2*dims.q_cap])

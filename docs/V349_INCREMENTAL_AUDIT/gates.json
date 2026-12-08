@@ -28,7 +28,7 @@
       "status": "LOCKED_CPU",
       "locked_sha256": {
         "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v89_hello_peer.py": "413c21de9faab292510a5f427aef4554d36bd9088006ecd4a9ab2c85e1569c47",
-        "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "ab4bc810c1332d848b6804f36c75090548c467e018acfd854370bbcabcceb02c",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "f51d00b4b000f7e7af03059c3fa5b2b7af1bf07434d3c6d480161810d903a1a6",
         "research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py": "432b8b8834d02be7d07ff6b3de3242faeaf0f2c2717c444129a29fbced70069d",
         "research/zhang_xue/src/zhang_xue/gpu/kernels/reset_v67.py": "a6efcbb36c9995430e99a55ed963532269dc571d6ceb163fcefa665e074cbb88",
         "research/zhang_xue/src/zhang_xue/gpu/state_v67.py": "9997a9d16272d123b0d4fc80a6d608cb4d91ce9861b1d52d6df2853918628e01",
@@ -47,7 +47,9 @@
         "green_existing": "V327 1 PASS+1 CUDA SKIP; V339 6 PASS; V347 1 PASS",
         "environment": "Warp CPU, CUDA unavailable; no full-flow or PHY source parity claims",
         "reopen_rule": "Mark G02 REOPENED before changing any listed sha256 file; rerun G02-only tests and update hash only after they pass."
-      }
+      },
+      "reopen_reason": "G04 RED: PHY CCA chooses pending HELLO channel before earlier routable DATA / E2E ACK channel; mac_v67.py is G02-shared; reopen before editing and reverify G02 before locking again.",
+      "reopen_resolution_v352": "Reverified 8 G02 new HELLO, 6 V339 legacy HELLO, 1 V327 source shape CPU; 1 CUDA skipped. Updated ONLY mac_v67.py SHA."
     },
     {
       "id": "G03",
@@ -59,7 +61,8 @@
         "scripts/gpu/recipient_world_v341.py": "f01298c7c92f0a7d7e7154c9c03d422545c26ed5f230cfdc96f3a88e530adb62",
         "scripts/gpu/peer_ds_evidence_v340.py": "ddbea534a6f82212171e999d1c234984315f23be2edfcecb17efaad193a44793",
         "tests/test_v351_g03_recipient.py": "f3dc6656e07736b3c7310c17c538333162d608d0d9d9bf20326c0f37713702b4",
-        "tests/test_v351_g03_gate_lock.py": "b2541f0a2b3fbff03fd64bf36fab765b6ed762aa60bee5988401174babbaaea8"
+        "tests/test_v351_g03_gate_lock.py": "b2541f0a2b3fbff03fd64bf36fab765b6ed762aa60bee5988401174babbaaea8",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "f51d00b4b000f7e7af03059c3fa5b2b7af1bf07434d3c6d480161810d903a1a6"
       },
       "scope": "8-way DATA recipient mapping, decoded HELLO/DSDV/dirty mask, real application injection and exact recipient ledger provenance in 1-env CPU topology; NOT full PHY/MAC/DSDV parity",
       "evidence": {
@@ -68,13 +71,32 @@
         "green_existing": "6/6 original V341 tests PASS",
         "lock": "G01 and G02 unchanged by this gate; future shared-file edit must REOPEN G03",
         "cuda": "NOT_TESTED"
-      }
+      },
+      "reopen_reason": "G04 changed shared MAC CCA channel selection. G03 end-to-end recipient ledger delivery depends on MAC; reopen functional dependency and add MAC fingerprint after targeted G03 regression.",
+      "reopen_resolution_v352": "Reverified 9 G03 actual receiver ledger and 6 V341 recipient masks on MAC V352; registered MAC as additional SHA dependency."
     },
     {
       "id": "G04",
       "name": "PHY desired power, CCA, SINR and per-frame latch",
-      "status": "PENDING",
-      "locked_sha256": {}
+      "status": "LOCKED_CPU",
+      "locked_sha256": {
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "f51d00b4b000f7e7af03059c3fa5b2b7af1bf07434d3c6d480161810d903a1a6",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/phy_v67.py": "8664274179fc5065472a4f78553a6d84758aa5c89839ea0ab56dcd3742ac5ef5",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py": "432b8b8834d02be7d07ff6b3de3242faeaf0f2c2717c444129a29fbced70069d",
+        "research/zhang_xue/src/zhang_xue/gpu/state_v67.py": "9997a9d16272d123b0d4fc80a6d608cb4d91ce9861b1d52d6df2853918628e01",
+        "tests/test_v352_g04_phy_fifo_cca.py": "13ae05edc0518905f1aef7b825ba3e263a4853f499e8c4e75248c3a9e2a6dbc2",
+        "tests/test_v352_g04_gate_lock.py": "fc4e4df3b491e19b43d251f10b85cd3409744d0ba611c8485640157b98f45759",
+        "tests/test_v323_original_channel_cca_sinr.py": "a7d95eb291ee06b26c24cd2d6bedc08533e67c44469a2f64fa0f623364bd64a9",
+        "tests/test_v343_data_power_frame.py": "5622d4778877db6807d0dafff2428e9f1fa744ba872686584b4968b458ce01c6",
+        "tests/test_v337_tx_packet_power_audit.py": "14c89c250e9aeefeb7d964f08c3f4e4760f07005e872e8851ef3c773d21dbd99"
+      },
+      "scope": "Frame-specific power, channel CCA, source overlap SINR and mixed FIFO correct-channel selection on Warp CPU only; 1024env throughput/CUDA not verified.",
+      "evidence": {
+        "red": "2/3 initial mixed HELLO/DATA FIFO CCA tests FAIL before mac_v67.py fix",
+        "green": "10/10 G04 new; 9/9 V323 source channel CPU; 2/2 V343 real DATA PHY; 4/4 V337 HELLO/ACK",
+        "reopened": "G02 source MAC changed and G03 downstream delivery depends MAC: both retested and relocked; G01 unchanged.",
+        "unsupported": "CUDA, 1024 env MAC throughput, dynamic PHY parity, full source packet-trace parity."
+      }
     },
     {
       "id": "G05",
