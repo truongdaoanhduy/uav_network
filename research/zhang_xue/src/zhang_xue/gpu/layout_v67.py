@@ -36,7 +36,7 @@ ENV_SCALAR_FIELDS_V67 = frozenset((
     "v313_gcs_offered_total", "v313_gcs_received_total",
     "v313_gcs_delays_total_us", "v313_gcs_bits_total",
     "v313_gcs_hops_total", "v313_hello_generated_total",
-    "stats_ttl", "stats_loop", "pdr_gcs_requested", "pdr_gcs_admitted", "v329_gcs_requested_total", "v329_gcs_admitted_total", "pdr_gcs_offered", "pdr_gcs_received",
+    "stats_ttl", "stats_loop", "source_bench_enabled", "source_bench_generated", "source_bench_delivered", "pdr_gcs_requested", "pdr_gcs_admitted", "v329_gcs_requested_total", "v329_gcs_admitted_total", "pdr_gcs_offered", "pdr_gcs_received",
 ))
 
 
@@ -209,6 +209,10 @@ def make_shapes_v67(
         "v313_gcs_bits_total": ((1,), np.int64),
         "v313_gcs_hops_total": ((1,), np.int64),
         "v313_hello_generated_total": ((1,), np.int64),
+        # V330 source-only traffic benchmark, separate from RL GCS PDR.
+        "source_bench_enabled": ((1,), np.uint8),
+        "source_bench_generated": ((1,), np.int32),
+        "source_bench_delivered": ((1,), np.int32),
         "pdr_gcs_requested": ((1,), np.int32),
         "pdr_gcs_admitted": ((1,), np.int32),
         "v329_gcs_requested_total": ((1,), np.int64),

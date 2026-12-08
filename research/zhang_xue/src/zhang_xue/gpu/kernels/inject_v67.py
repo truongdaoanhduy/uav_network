@@ -381,6 +381,11 @@ if HAS_WARP:
                     break
         if cnt == 0:
             return
+        if s.source_bench_enabled[e] != wp.uint8(0):
+            # Never silently inject Actor DS traffic into source-generated
+            # DATA benchmark, even if the benchmark was enabled earlier.
+            s.overflow[e] = wp.uint8(1)
+            return
         pid = wp.atomic_add(s.next_pid, e, 1)
         seq = wp.atomic_add(s.next_seq, e, 1)
         if dims.enable_pdr_audit != 0 and dst == dims.gcs_id:

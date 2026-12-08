@@ -1,0 +1,61 @@
+{
+  "created_date_utc": "2026-12-08",
+  "source_reference_commit": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
+  "cpu_network_component_tests": {
+    "pass": 312,
+    "skip": 64,
+    "deselected_historic": 2,
+    "intentionally_excluded_test_file": "tests/test_v328_network_source_parity_counterexamples.py"
+  },
+  "pinned_original_source_tests": {
+    "pass": 28
+  },
+  "v330_specific_cpu_tests": {
+    "pass": 10,
+    "includes_dynamic_phy_on_demand_snapshot_sampling": true,
+    "includes_matching_generated_pdr_no_route_and_direct_phy": true,
+    "includes_local_account1_guard": true
+  },
+  "matd3_cpu_dynamic_phy": {
+    "status": "V84_ROLLOUT_COMPLETED",
+    "envs": 16,
+    "world_steps": 10,
+    "replay_rows_inserted": 160,
+    "updates": 3,
+    "overflow_checked_steps": 10,
+    "elapsed_s": 3.603
+  },
+  "matd3_cpu_network": {
+    "scientific_pdr_counter_valid": true,
+    "active_dsdv_control_lost": 0,
+    "all_at_stop_gcs_offered": 757,
+    "all_at_stop_gcs_received": 757
+  },
+  "kaggle_account1_only_local": true,
+  "historical_credential_backups_sanitized": 10,
+  "kaggle_execution_attempted": false,
+  "gpu_cuda_parity_tested": false,
+  "original_simpy_event_trace_equivalence_proven": false,
+  "original_random_mobility_equivalence_proven": false,
+  "remaining_unproven": [
+    "PHY gain source queries at arbitrary MAC/PHY event timestamps versus 10ms sampled probes",
+    "same motion model and same packet/channel RNG and traffic tape across original source and Warp",
+    "CUDA device parity and VRAM/performance"
+  ],
+  "matd3_cpu_dynamic_phy_1024_env": {
+    "status": "V84_ROLLOUT_COMPLETED",
+    "envs": 1024,
+    "world_steps": 5,
+    "replay_rows_inserted": 5120,
+    "updates": 5,
+    "overflow_checked_steps": 5,
+    "elapsed_s": 21.822
+  },
+  "matd3_cpu_dynamic_phy_1024_env_metrics": {
+    "scientific_pdr_counter_valid": true,
+    "active_dsdv_control_lost": 0,
+    "invalid_pdr_episode_count": 0,
+    "all_at_stop_gcs_offered": 24503,
+    "all_at_stop_gcs_received": 24503
+  }
+}

@@ -72,6 +72,9 @@ if HAS_WARP:
         s.dsdv_trigger_rebroadcast[e] = 0
         s.dsdv_control_enqueued[e] = 0
         s.dsdv_control_lost[e] = 0
+        s.source_bench_enabled[e] = wp.uint8(0)
+        s.source_bench_generated[e] = 0
+        s.source_bench_delivered[e] = 0
         s.pdr_gcs_requested[e] = 0
         s.pdr_gcs_admitted[e] = 0
         s.pdr_gcs_offered[e] = 0

@@ -552,6 +552,10 @@ if HAS_WARP:
         is_dup = (_v329_exact_delivered(s, e, rx, src, seq) if dims.route_mode == 2
                   else _dedup_seen_v67(s.delivered_seq, s.delivered_ptr, e, rx, src, seq))
         if is_dup == 0:
+            # Pinned Metrics.datapacket_arrived is destination-independent;
+            # count any unique DATA delivery in an explicit source traffic run.
+            if s.source_bench_enabled[e] != wp.uint8(0) and dims.route_mode == 2:
+                wp.atomic_add(s.source_bench_delivered, e, 1)
             if rx == dims.gcs_id:
                 wp.atomic_add(s.stats_gcs, e, 1)
                 if dims.route_mode != 0:
@@ -617,9 +621,13 @@ if HAS_WARP:
                     if gen > latest or (gen == latest and new_info != 0):
                         s.gcs_latest[e, cid] = wp.int16(gen)
                         s.gcs_last_rx_us[e, cid] = s.now[e]
-        pid = s.next_pid[e]
-        s.next_pid[e] = pid + 1
-        _qpush_v67(s, dims, e, rx, PKT_E2E_ACK, pid, rx, src, seq, s.now[e] + PKT_TTL_US, wp.uint32(1) << wp.uint32(rx), 0, 0)
+        if s.source_bench_enabled[e] == wp.uint8(0):
+            # Pinned UavNetSim only sends a hop-level AckPacket, handled
+            # separately by _v324_enqueue_source_phy_ack. It does NOT send
+            # the project's additional DS end-to-end application ACK.
+            pid = s.next_pid[e]
+            s.next_pid[e] = pid + 1
+            _qpush_v67(s, dims, e, rx, PKT_E2E_ACK, pid, rx, src, seq, s.now[e] + PKT_TTL_US, wp.uint32(1) << wp.uint32(rx), 0, 0)
 
     @wp.func
     def _deliver_e2e_ack_v67(s: NetworkBuffersV67, dims: SimDimsV67, e: int, rx: int, src: int, seq: int):
