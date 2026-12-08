@@ -10,6 +10,10 @@ def validate_v79_params(self) -> None:
             raise ValueError(f"{name} must be bool")
     if type(self.source_multichannel) is not bool:
         raise ValueError("source_multichannel must be boolean")
+    if type(self.zhang_max_fusion_v364) is not bool:
+        raise ValueError("zhang_max_fusion_v364 must be boolean")
+    if self.zhang_max_fusion_v364 and (not self.static_raw_count or self.ds_aoi_eta != 0.0):
+        raise ValueError("V364 Zhang Eq16 MAX requires nondecaying raw cumulative DS sensor counts")
     if self.source_multichannel and self.routing_profile != "dsdv":
         raise ValueError("V323 original channel port currently supports DSDV")
     if type(self.gcs_rf_antenna_height_m) not in (float,int) or (

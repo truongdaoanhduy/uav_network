@@ -327,6 +327,7 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
             float(p.continuous_aoi_penalty_w), float(p.t_ref_s), int(p.horizon),
             int(p.shared_coverage_reward), {"ds_ignorance": 0, "deng_entropy": 1, "first_visit": 2}[p.exploration_reward_mode],
             int(p.num_targets),
+            int(p.zhang_max_fusion_v364),
         ])
         if p.zhang_reward_no_shield:
             from zhang_xue.gpu.zhang_no_shield_v284 import _zhang_penalty_v284

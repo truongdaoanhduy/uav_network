@@ -74,3 +74,44 @@ def test_gcs_reward_pilot_real_actor_uses_only_new_evidence_not_pdr():
 
 def test_gcs_different_relay_same_origin_evidence_is_not_new():
     anti_spam.test_same_original_evidence_through_different_radio_relay_is_not_new()
+
+
+# V364 production: information reward follows the Zhang MAX count increases
+# at GCS/peer, never raw network packet count or fixed per-entry bonuses.
+from tests import test_v364_zhang_max_production_antispam as max_anti
+
+
+def test_v364_gcs_new_origin_below_max_never_mints_bonus():
+    max_anti.test_gcs_new_origin_below_existing_max_cannot_claim_reward()
+
+
+def test_v364_peer_same_packet_three_sequences_one_accepted_record():
+    max_anti.test_peer_retry_new_seq_does_not_get_second_information_bonus()
+
+
+def test_v364_peer_new_origin_below_max_never_mints_bonus():
+    max_anti.test_peer_new_origin_below_existing_max_cannot_claim_reward()
+
+
+def test_v364_gcs_split_packet_reward_same_as_single_latest_snapshot():
+    max_anti.test_gcs_reward_telescopes_same_final_max_whether_sent_once_or_split()
+
+
+def test_v364_peer_split_packet_reward_same_as_single_latest_snapshot():
+    max_anti.test_peer_reward_telescopes_same_final_max_whether_sent_once_or_split()
+
+
+def test_v364_max_gain_counters_selectively_reset():
+    max_anti.test_gcs_and_peer_max_counters_selective_reset()
+
+
+def test_v364_peer_exact_duplicate_is_reacked_without_bonus():
+    max_anti.test_peer_exact_packet_duplicate_is_reacked_without_extra_bonus()
+
+
+def test_v364_stale_gcs_generation_never_mints_bonus():
+    max_anti.test_gcs_max_counter_stale_version_has_no_new_bonus()
+
+
+def test_v364_peer_selective_reset_preserves_other_world_count():
+    max_anti.test_peer_max_gain_really_resets_only_selected_world()

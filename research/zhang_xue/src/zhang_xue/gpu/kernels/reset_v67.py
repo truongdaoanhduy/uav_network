@@ -90,6 +90,9 @@ if HAS_WARP:
                 s.pdr_seq[e, u, bucket] = 0
                 s.pdr_expiry[e, u, bucket] = 0
         s.stats_peer[e] = 0
+        s.peer_novel_evidence_v364[e] = 0
+        s.gcs_max_gain_v364[e] = 0
+        s.peer_max_gain_v364[e] = 0
         s.stats_mac_ack[e] = 0
         s.stats_e2e[e] = 0
         s.stats_retry[e] = 0

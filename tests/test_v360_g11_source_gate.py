@@ -55,3 +55,10 @@ def test_replay_execution_2d_force_projection_matches_critic():
 
 def test_replay_rejects_nonexecuted_outside_disk_action():
     v347.test_v347_replay_cannot_store_uncalibrated_xy_execution()
+
+
+from tests import test_v364_zhang_max_production_antispam as max_anti
+
+
+def test_v364_hybrid_runner_reports_max_reward_and_no_packet_bonuses():
+    max_anti.test_joint_reward_reports_novel_peer_not_packet_success()

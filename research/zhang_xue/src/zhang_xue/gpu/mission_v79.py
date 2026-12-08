@@ -76,6 +76,9 @@ class GPUWorldV79Params:
     ds_me: float = 0.80
     ds_aoi_eta: float = 0.02
     static_raw_count: bool = False
+    # V364: explicit opt-in; frozen V79/V288 worlds keep prior SUM semantics.
+    # Only the real V345 production factory turns on Zhang Eq.(16) MAX.
+    zhang_max_fusion_v364: bool = False
     sensor_revisit_cooldown_steps: int = 0  # optional DS sensitivity, 0 preserves canonical
     obs_schema_v2: bool = False
     emit_pooled_observation: bool = True  # V282 opt-out only for Zhang local55; DS ledger unchanged
@@ -358,7 +361,7 @@ class WarpParallelMissionV79:
             self._launch(_observe_map_v79, (self.envs, 6, 100), [
                 n.state, w["positions"], w["episode_step"], w["obs"],
                 self.logmf, self.logme, float(p.ds_aoi_eta), float(p.t_ref_s),
-                int(p.static_raw_count),
+                int(p.static_raw_count), int(p.zhang_max_fusion_v364),
             ])
         if p.obs_schema_v2:
             from zhang_xue.gpu.kernels.mission_v89_hello_peer import observe_hello_peers_v89
@@ -415,6 +418,7 @@ class WarpParallelMissionV79:
             float(p.w_blocked_motion), float(p.lambda_b), float(p.continuous_aoi_penalty_w),
             float(p.t_ref_s), int(p.horizon), int(p.shared_coverage_reward),
             {"ds_ignorance": 0, "deng_entropy": 1, "first_visit": 2}[p.exploration_reward_mode], int(p.num_targets),
+            int(p.zhang_max_fusion_v364),
         ])
         self._observe()
         return w["obs"], w["mask"], w["reward"], w["terminated"], w["truncated"], w["done"]

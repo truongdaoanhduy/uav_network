@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from zhang_xue.gpu.kernels.events_v67 import _step_v67_lane
-from zhang_xue.gpu.kernels.mission_v79_kernels import GRID, N_UAV, NUM_CELLS, _fuse_uq88_v79, _mix_seed_v103
+from zhang_xue.gpu.kernels.mission_v79_kernels import GRID, N_UAV, NUM_CELLS, _fuse_uq88_v364, _mix_seed_v103
 from zhang_xue.gpu.kernels.phy_v67 import _in_blackout_v67
 from zhang_xue.gpu.kernels.rect_geometry_v234 import _segment_hits_rect_xy_v234
 from zhang_xue.gpu.state_v67 import (
@@ -254,7 +254,7 @@ if HAS_WARP:
         net: NetworkBuffersV67, pos: wp.array3d(dtype=wp.float32),
         ep_step: wp.array(dtype=wp.int32), obs: wp.array3d(dtype=wp.float32),
         logmf: float, logme: float, eta: float, ref_age: float,
-        static_raw_count: int,
+        static_raw_count: int, zhang_max: int,
     ):
         e, u, bid = wp.tid()
         cy = bid // 10
@@ -267,7 +267,7 @@ if HAS_WARP:
         for yy in range(2):
             for xx in range(2):
                 cid = (2 * cy + yy) * 20 + 2 * cx + xx
-                ds = _fuse_uq88_v79(net, e, u, cid, now, logmf, logme, eta, static_raw_count)
+                ds = _fuse_uq88_v364(net, e, u, cid, now, logmf, logme, eta, static_raw_count, zhang_max)
                 t_max = wp.max(t_max, ds[0])
                 f_min = wp.min(f_min, ds[1])
                 u_avg += 0.25 * ds[2]

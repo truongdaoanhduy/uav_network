@@ -52,7 +52,8 @@ if HAS_WARP:
                                    crossings: wp.array2d(dtype=wp.uint8),
                                    blocked: wp.array(dtype=wp.uint8),
                                    failed: wp.array(dtype=wp.uint8),
-                                   logmf: float,logme:float,threshold:float):
+                                   logmf: float,logme:float,threshold:float,
+                                   zhang_max: int):
         e,c=wp.tid()
         deltas[e,c]=0.0
         crossings[e,c]=wp.uint8(0)
@@ -62,8 +63,14 @@ if HAS_WARP:
         n=float(0.0)
         for u in range(N_UAV):
             if net.ledger_gen[e,u,u,c] >= 0:
-                p+=float(net.ledger_pos[e,u,u,c])
-                n+=float(net.ledger_neg[e,u,u,c])
+                plus=float(net.ledger_pos[e,u,u,c])
+                minus=float(net.ledger_neg[e,u,u,c])
+                if zhang_max != 0:
+                    p=wp.max(p,plus)
+                    n=wp.max(n,minus)
+                else:
+                    p+=plus
+                    n+=minus
         ds=_ds_v79(p,n,logmf,logme)
         # Exact consecutive-step delta (may be negative with conflicting evidence).
         deltas[e,c]=prev_u[e,c]-ds[2]
@@ -115,7 +122,8 @@ def apply_zhang_reward_v288(world):
     world._launch(_compute_zhang_reward_v288,(world.envs,NUM_CELLS),[
         world.network.state,b['v288_prev_ignorance'],b['v288_was_above'],
         b['v288_u_delta'],b['v288_crossed'],b['post_step_blocked'],b['failed'],
-        float(world.logmf),float(world.logme),float(world.params.confirm_th)])
+        float(world.logmf),float(world.logme),float(world.params.confirm_th),
+        int(world.params.zhang_max_fusion_v364)])
     world._launch(_reduce_zhang_reward_v288,world.envs,[
         b['v288_u_delta'],b['v288_crossed'],b['reward'],b['reward_components'],
         b['v288_cognitive_bonus'],b['v288_discovery_bonus'],b['v288_discoveries'],

@@ -134,7 +134,9 @@ def test_real_joint_actor_world_reports_gcs_novelty_separately_from_pdr():
     assert rec['gcs_delivered']>0
     assert rec['gcs_novel_evidence']>0
     assert rec['gcs_information_reward_total']==2.0*rec['gcs_novel_evidence']
-    assert rec['gcs_novel_evidence']<=rec['gcs_delivered']*62
+    # V364 legacy output gcs_novel_evidence is a count-delta under MAX;
+    # packet capacity only bounds the separate number of accepted entries.
+    assert rec['gcs_accepted_entries']<=rec['gcs_delivered']*62
     assert rec['losses_finite'] and rec['mac_overflow_worlds']==0
     assert rec['zhang_eq27_28_integrated']
 

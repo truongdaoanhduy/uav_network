@@ -7,7 +7,7 @@ are used, so this works identically on CPU-Warp and CUDA-Warp worlds.
 from __future__ import annotations
 
 from zhang_xue.gpu.state_v67 import wp, HAS_WARP, NetworkBuffersV67
-from zhang_xue.gpu.kernels.mission_v79_kernels import _fuse_uq88_v79
+from zhang_xue.gpu.kernels.mission_v79_kernels import _fuse_uq88_v364
 
 if HAS_WARP:
     @wp.kernel
@@ -17,7 +17,7 @@ if HAS_WARP:
         ep_step: wp.array(dtype=wp.int32),
         out: wp.array3d(dtype=wp.float32),
         logmf: float, logme: float, eta: float, static_raw_count: int,
-        outside_is_unknown: int,
+        outside_is_unknown: int, zhang_max: int,
     ):
         e, u = wp.tid()
         # Under V284 no-shield, UAVs can leave 1km^2. Do not alias an
@@ -33,9 +33,9 @@ if HAS_WARP:
         cx = int(wp.clamp(wp.floor(pos[e, u, 0] / 50.0), 0.0, 19.0))
         cy = int(wp.clamp(wp.floor(pos[e, u, 1] / 50.0), 0.0, 19.0))
         cid = cy * 20 + cx
-        mass = _fuse_uq88_v79(
+        mass = _fuse_uq88_v364(
             net, e, u, cid, int(ep_step[e]),
-            logmf, logme, eta, static_raw_count,
+            logmf, logme, eta, static_raw_count, zhang_max,
         )
         out[e, u, 0] = mass[0]  # F: target-present mass
         out[e, u, 1] = mass[2]  # U: unresolved mass
@@ -65,5 +65,6 @@ def local_ds_from_world_v280(world, *, learner_device: str):
         float(world.logmf), float(world.logme),
         float(world.params.ds_aoi_eta), int(world.params.static_raw_count),
         int(getattr(world.params,"zhang_reward_no_shield",False)),
+        int(world.params.zhang_max_fusion_v364),
     ])
     return wp.to_torch(buf).to(device=learner_device, dtype=torch.float32)

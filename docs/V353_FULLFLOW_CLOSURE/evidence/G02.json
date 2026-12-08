@@ -1,7 +1,7 @@
 {
   "gate": "G02",
-  "utc": "2026-12-08T17:35:40.793275+00:00",
-  "base_commit": "107d965fbdcde836d2a01365b3fffb8a93d85659",
+  "utc": "2026-12-08T18:07:11.943572+00:00",
+  "base_commit": "1807726d362b897e0fa7929ef8e7729fd738ad3c",
   "result": "PASS_FULLFLOW_CPU",
   "from_reset_fresh_process": true,
   "device": "cpu",
@@ -9,25 +9,30 @@
   "long_training_20k": "NOT_TESTED",
   "exact_locked_source_sha256": {
     "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v89_hello_peer.py": "413c21de9faab292510a5f427aef4554d36bd9088006ecd4a9ab2c85e1569c47",
-    "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "f3a5659d0a43e32c020348024589f011cc35cac218a61fce155ac9dbcbc2379c",
+    "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "fbffb990ef794b242e54d715012efa9b2a58ac0f174e5f0c5821962f2b6a3a6c",
     "research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py": "432b8b8834d02be7d07ff6b3de3242faeaf0f2c2717c444129a29fbced70069d",
-    "research/zhang_xue/src/zhang_xue/gpu/kernels/reset_v67.py": "c32ac2754fc3f8db55f1e77db07b587673d37b2344ca40da0fdc4c563d29be8b",
-    "research/zhang_xue/src/zhang_xue/gpu/state_v67.py": "b581343839f9fc017110193692313cba3131842224c79dbaae95511c3e64d079",
+    "research/zhang_xue/src/zhang_xue/gpu/kernels/reset_v67.py": "2ea1db96fef2ba75f74977169f9229bf70a686664ae9a8a35ea7e111c1b96514",
+    "research/zhang_xue/src/zhang_xue/gpu/state_v67.py": "e1245c0644827a14d10ca82f8d4de7206fd631d8dcf9e9cf96762dacd402da25",
     "research/zhang_xue/src/zhang_xue/gpu/runtime_v67.py": "89cbbdd61d03caee0c99d306bbe97851cb61b0990c02db6d478933a07a5c597e",
-    "research/zhang_xue/src/zhang_xue/gpu/mission_v79.py": "cbf8eedf84c82ab5defcac91f11f80fe1a74b2f541b71190c73bd9c4efa2aad3",
-    "research/zhang_xue/src/zhang_xue/gpu/mission_v80.py": "9c5f92358b53da65eac9c0af2c36eb2d998c4e8a86e8db00e8450d960ea95ad5",
+    "research/zhang_xue/src/zhang_xue/gpu/mission_v79.py": "e3b4605c02ea79b68be6faf9fd365ae316be706d3ecd75a495525efc3ce9e0a1",
+    "research/zhang_xue/src/zhang_xue/gpu/mission_v80.py": "8e1f32562938f7a76b0af31582a301e3b1df49f04515bd83c177ea5f73029799",
     "scripts/gpu/hello_telemetry_world_v339.py": "c0919c5ba7ea35fcbc448ff8ccbf660957706e4236e97c7c4374e4daa45bfb18",
     "scripts/gpu/network_peer_observation_v347.py": "278914c6f411934b83293c84837e864fbc4d317fc07afc6b645f52570bcfb588",
     "tests/test_v350_g02_hello.py": "0cff55974e557c8e3d13b16f61e1d1b04740a133b0e5fc9c38d42326b2df806e",
     "tests/test_v350_g02_gate_lock.py": "5a4416a5151b186add8233baa502cec07a9e5e0be0eeda615e79db58a4c70842",
-    "scripts/gpu/radio_listen_world_v345.py": "ae06a068541a1fa935acc0e04242e6318afd7c59de9e52abd61fa06d2b599f85",
-    "scripts/gpu/train_joint_radio_v345.py": "b4be55d3ddd56cd2086f9b020ad78f05e6debd4c66347771282a71d984ab1b26",
-    "research/zhang_xue/src/zhang_xue/gpu/mission_v288.py": "d7dffff9be6c31262f64d177855d73f2eea597a4c845eddf651a795cb1bfb37d",
+    "scripts/gpu/radio_listen_world_v345.py": "7a5947a8d15f36293fcb42e8cb4cb32ceee9444c6c9c4a2834355cb23ca89a5a",
+    "scripts/gpu/train_joint_radio_v345.py": "6169e1d37e1e7d0ab63e307c264e617fc33e6c33ae12830eacd6c397b89cc4a1",
+    "research/zhang_xue/src/zhang_xue/gpu/mission_v288.py": "4f5820515a1abd83ca9db8f680a936a2ef8b7e13052f941c741ff36ee3cb6547",
     "research/zhang_xue/configs/production_uavnetsim_a2a_dsdv_v336_alt100_autofov.yaml": "a502277cb8af57649caaf6cfff4139749b5594b83e5e92906d6aabb217b351ca",
     "uav_network/algorithms/baselines/hybrid_matd3_v344.py": "6c1fb0c4219040136506c01d723e43da71efabc98d05d35565d3514425fbc214",
-    "research/zhang_xue/src/zhang_xue/gpu/layout_v67.py": "a13df3ba308a593c7473dbde7255100bc97532e36d6e13b2735a72a7bdafc28b"
+    "research/zhang_xue/src/zhang_xue/gpu/layout_v67.py": "7572758940f558cfb802d39652c30ec416c65ca70faeb8eda61f5381daf550b5",
+    "research/zhang_xue/src/zhang_xue/gpu/mission_v79_parameters.py": "a61347b92e61fee9a7caa1cd1517a0c3a1eb23754a3c96ea69bf1725002d80b1",
+    "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_kernels.py": "19fcca6967697b32c5ede86babb3123b9235f08d202081b7c7196dbfd78cb51c",
+    "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_reset_obs.py": "b84091fb0dbe7664a338b573ca7eff837143629edbddceae7ce4c59da36e080c",
+    "research/zhang_xue/src/zhang_xue/gpu/zhang_local_ds_v280.py": "269d20ff566870a6953dadc4515d72cf31c92e89ea66f63844a5a1a4a5f900bd",
+    "tests/test_v353_full_flow_gate.py": "6f5ba341f45b6961610c3bd3952d730b0b3480fbe53143771fde9086deff0e96"
   },
-  "fullflow_test_sha256": "dfaf4c2841e14942bf7416aa67657054b6213d539493e950aebb3ffb09c39b81",
+  "fullflow_test_sha256": "6f5ba341f45b6961610c3bd3952d730b0b3480fbe53143771fde9086deff0e96",
   "steps": [
     {
       "stage": "LOCAL_GATE",
@@ -51,7 +56,7 @@
         "tests/test_v353_full_flow_gate.py"
       ],
       "exit_code": 0,
-      "tail": "...                                                                      [100%]\n3 passed in 3.41s\n"
+      "tail": "...                                                                      [100%]\n3 passed in 3.46s\n"
     }
   ],
   "limitations": "Short deterministic CPU integration, not 20K training or packet-for-packet SimPy/CUDA parity"

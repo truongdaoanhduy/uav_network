@@ -72,3 +72,28 @@ def test_z_v288_reward_selective_reset_preserves_other_world():
 
 def test_obstacle_fov_matches_independent_numpy_oracle():
     footprint.test_randomized_gpu_kernel_matches_independent_numpy_geometry_oracle('cpu')
+
+
+# V364 Eq.(16) MAX must be the ACTUAL 95D Actor + GCS + Eq.(27)/(28)
+# reward path; source V288 SUM tests still pin backward compatibility.
+from tests import test_v364_zhang_max_production_antispam as max_anti
+
+
+def test_v364_actor_and_gcs_private_beliefs_both_apply_max_count_not_sum():
+    max_anti.test_belief_max_for_actor_and_gcs_not_sum_2_origins()
+
+
+def test_v364_eq27_eq28_real_team_uses_max_not_sum():
+    max_anti.test_zhang_eq27_eq28_real_team_uses_max_not_sum()
+
+
+def test_v364_legacy_sum_retained_for_comparable_ablation():
+    max_anti.test_legacy_sum_world_unchanged_for_comparison_and_frozen_baselines()
+
+
+def test_v364_real_sensor_revisits_still_count_new_observations_under_zhang():
+    max_anti.test_fresh_sensor_revisit_is_new_measurement_not_packet_replay()
+
+
+def test_v364_max_two_signs_have_distinct_source_count_maxima():
+    max_anti.test_max_positive_and_negative_are_independent_before_ds_mass()

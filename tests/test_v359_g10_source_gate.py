@@ -81,3 +81,10 @@ def test_v344_replay_refuses_forbidden_recipient():
 
 def test_v344_actor_gradient_updates_xy_hello_data_and_recipient_logits():
     source344.test_v344_discrete_recipient_head_receives_real_policy_gradient()
+
+
+from tests import test_v364_zhang_max_production_antispam as max_anti
+
+
+def test_v364_actor_native_f_u_95d_uses_max_and_preserves_receiver_privacy():
+    max_anti.test_belief_max_for_actor_and_gcs_not_sum_2_origins()

@@ -1,4 +1,4 @@
-"""V345 radio power world with V357 Zhang Eq27/28 reward in actual training.
+"""V345 radio power world; V364 production opts into Zhang MAX Eq16.
 
 V357 changes the training MDP/reward; old V345 pilot reward results and
 checkpoints are NOT directly comparable. CPU-only until CUDA parity is run.
@@ -81,13 +81,19 @@ class RadioListenWorldV345(DataPowerWorldV343):
 
 
 def make_radio_energy_world_v345(*,envs:int=2,seed:int=44,
-    rx_power_w:float=0.,idle_power_w:float=0.,enabled:bool=False):
+    rx_power_w:float=0.,idle_power_w:float=0.,enabled:bool=False,
+    zhang_max_fusion_v364:bool=True):
     if (enabled and (not math.isfinite(rx_power_w) or not math.isfinite(idle_power_w)
        or idle_power_w<0 or rx_power_w<idle_power_w)):
         raise ValueError('Invalid radio power profile: require finite RX >= IDLE >=0 W')
+    if type(zhang_max_fusion_v364) is not bool:
+        raise ValueError('zhang_max_fusion_v364 must be strictly bool')
     base=make_world_params(envs=envs,steps=12,seed=seed)
     params=replace(base,obs_schema_v2=True,enable_peer=True,
         enable_data_mule=True,decentralized_peer_select=True,
+        # V364: Zhang Eq.(16) MAX (separate positive/negative counts) in
+        # Actor, GCS, and Eq27/28. Freeze upstream scenario YAML unchanged.
+        zhang_max_fusion_v364=zhang_max_fusion_v364,
         data_power_control_v343=True,radio_listen_energy_v345=enabled,
         radio_rx_power_w_v345=float(rx_power_w),radio_idle_power_w_v345=float(idle_power_w))
     return RadioListenWorldV345(params)

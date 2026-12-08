@@ -116,8 +116,12 @@ def run_live_same_trace(*,envs:int,steps:int,seed:int):
     if envs<=0 or steps<=0 or steps>1000:raise ValueError('invalid rollout shape')
     torch.manual_seed(seed)
     np.random.seed(seed)
+    # V364 production defaults to MAX; historical V363 fixed-trace audit
+    # deliberately starts from the frozen SUM reference baseline, then
+    # post-hoc compares BOTH modes on identical sensed/networked data.
     world=make_radio_energy_world_v345(envs=envs,seed=seed,enabled=True,
-                                       idle_power_w=.20,rx_power_w=.25)
+                                       idle_power_w=.20,rx_power_w=.25,
+                                       zhang_max_fusion_v364=False)
     params=world.params
     assert params.static_raw_count and params.ds_aoi_eta==0 and params.confirm_th==THRESHOLD
     model=HybridMATD3V344(obs_dim=95,device='cpu',seed=seed)

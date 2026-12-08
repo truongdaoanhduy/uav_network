@@ -362,10 +362,16 @@ if HAS_WARP:
         )
 
     @wp.func
-    def _fuse_uq88_v79(
+    def _fuse_uq88_v364(
         net: NetworkBuffersV67, e: int, receiver: int, cid: int, t: int,
         logmf: float, logme: float, eta: float, static_raw_count: int,
+        zhang_max: int,
     ) -> wp.vec3:
+        # Zhang Eq.(16): two *separate* MAX aggregations of cumulative
+        # positive and negative observation counts over unique source UAVs.
+        # Original provenance is retained when data is relayed. MAX is NOT
+        # applied to already-fused DS masses, nor packet arrival counters.
+        # zhang_max==0 preserves the previously audited SUM-mode baselines.
         p = float(0.0)
         n = float(0.0)
         for org in range(N_UAV):
@@ -373,9 +379,24 @@ if HAS_WARP:
                 continue
             age = wp.max(0.0, float(t - int(net.ledger_gen[e, receiver, org, cid])))
             weight = 1.0 if static_raw_count != 0 else wp.exp(-eta * age) * (1.0 / 256.0)
-            p += float(net.ledger_pos[e, receiver, org, cid]) * weight
-            n += float(net.ledger_neg[e, receiver, org, cid]) * weight
+            positive = float(net.ledger_pos[e, receiver, org, cid]) * weight
+            negative = float(net.ledger_neg[e, receiver, org, cid]) * weight
+            if zhang_max != 0:
+                p = wp.max(p, positive)
+                n = wp.max(n, negative)
+            else:
+                p += positive
+                n += negative
         return _ds_v79(p, n, logmf, logme)
+
+    @wp.func
+    def _fuse_uq88_v79(
+        net: NetworkBuffersV67, e: int, receiver: int, cid: int, t: int,
+        logmf: float, logme: float, eta: float, static_raw_count: int,
+    ) -> wp.vec3:
+        # Backward-compatible direct callers (V89 source tests/legacy monitor)
+        # remain SUM; V364 main world uses the explicit mode-aware function.
+        return _fuse_uq88_v364(net,e,receiver,cid,t,logmf,logme,eta,static_raw_count,0)
 
     @wp.kernel
     def _reward_v79(
@@ -395,6 +416,7 @@ if HAS_WARP:
         safety_pen: float, w_aoi: float, w_loc: float, w_block: float,
         lambda_b: float, aoi_penalty: float, ref_age: float, horizon: int,
         shared_coverage_reward: int, explore_mode: int, num_targets: int,
+        zhang_max: int,
     ):
         e = wp.tid()
         if done[e] != wp.uint8(0):
@@ -414,8 +436,14 @@ if HAS_WARP:
                     continue
                 age = wp.max(0.0, float(t - int(net.ledger_gen[e, u, u, cid])))
                 discount = 1.0 if static_raw_count != 0 else wp.exp(-eta * age) * (1.0 / 256.0)
-                p += float(net.ledger_pos[e, u, u, cid]) * discount
-                n += float(net.ledger_neg[e, u, u, cid]) * discount
+                plus = float(net.ledger_pos[e, u, u, cid]) * discount
+                minus = float(net.ledger_neg[e, u, u, cid]) * discount
+                if zhang_max != 0:
+                    p = wp.max(p, plus)
+                    n = wp.max(n, minus)
+                else:
+                    p += plus
+                    n += minus
             if p + n > 0.0:
                 if explore_mode == 2:
                     u_cov = float(0.0)
@@ -427,7 +455,7 @@ if HAS_WARP:
                 if u_cov < prev_u[e, cid]:
                     loc += w_loc * (prev_u[e, cid] - u_cov)
                     prev_u[e, cid] = u_cov
-            m = _fuse_uq88_v79(net, e, N_UAV, cid, t, logmf, logme, eta, static_raw_count)
+            m = _fuse_uq88_v364(net, e, N_UAV, cid, t, logmf, logme, eta, static_raw_count, zhang_max)
             # Zhang Eq.(18),(28): when ceiling=1 the decision is ONLY m(F)>=tau.
             # Earlier variants keep the optional m(U)<=ceiling criterion.
             target_qualifies = m[0] >= confirm

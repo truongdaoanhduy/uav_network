@@ -678,15 +678,38 @@ if HAS_WARP:
                     if gen > old_g:
                         s.ledger_gen[e, rx, org, cid] = wp.int16(gen)
                         s.ledger_rx_age_s[e, rx, org, cid] = wp.float16(wp.max(0.0, rx_now_s - float(gen)))
-                if rx == dims.gcs_id:
-                    # V362: Packet PDR/stats_gcs count new packet sequence;
-                    # information reward counts ONLY accepted novel DS entries.
-                    # Preserve the source origin, cell, generation and counts:
-                    # retries or repackaging under another packet seq never
-                    # create a new observation. A gen-only bump without any
-                    # additional positive/negative count also gets zero.
-                    if new_info != 0 and (int(np_v) > old_pos or int(nn_v) > old_neg):
+                # V364: under Zhang MAX Eq.(16), receiving a new per-origin
+                # observation which does NOT exceed the previously held MAX
+                # for this receiver/cell must NOT create information reward.
+                # (E.g. GCS has origin0 pos=3, then origin1 pos=1.)
+                # Only inspect O(n_uav) other origin entries for *accepted*
+                # snapshots with increased original sensor counts. Keep three
+                # metrics separate: raw packets, newly accepted DS entries,
+                # and the number of actual increments in MAX counts.
+                if new_info != 0 and (int(np_v) > old_pos or int(nn_v) > old_neg):
+                    if rx == dims.gcs_id:
                         wp.atomic_add(s.gcs_novel_evidence_v362, e, 1)
+                    else:
+                        wp.atomic_add(s.peer_novel_evidence_v364, e, 1)
+                    prev_pmax = old_pos
+                    prev_nmax = old_neg
+                    for other in range(dims.n_uav):
+                        if other != org and int(s.ledger_gen[e, rx, other, cid]) >= 0:
+                            prev_pmax = wp.max(prev_pmax, int(s.ledger_pos[e, rx, other, cid]))
+                            prev_nmax = wp.max(prev_nmax, int(s.ledger_neg[e, rx, other, cid]))
+                    # V364: reward the actual increase in Zhang's cumulative
+                    # MAX N+ and N-, NOT a fixed bonus per new packet/entry.
+                    # Sending counts 1,2,3 in 3 packets and sending 3 once
+                    # must produce exactly the same cumulative bonus.
+                    gain_pos = wp.max(0, int(np_v) - prev_pmax)
+                    gain_neg = wp.max(0, int(nn_v) - prev_nmax)
+                    gain_counts = gain_pos + gain_neg
+                    if gain_counts > 0:
+                        if rx == dims.gcs_id:
+                            wp.atomic_add(s.gcs_max_gain_v364, e, gain_counts)
+                        else:
+                            wp.atomic_add(s.peer_max_gain_v364, e, gain_counts)
+                if rx == dims.gcs_id:
                     latest = int(s.gcs_latest[e, cid])
                     # Keep generation and receive time paired for the freshest
                     # cell sample. Another origin's older, novel evidence can

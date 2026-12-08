@@ -56,10 +56,11 @@ def _frame_radio_energy_j_per_world(world):
     return energy
 
 
-def _reward_from_novel_gcs_evidence_v362(mission,novel_entries,peer_packets,radio_energy,tries):
-    # One GCS information credit per accepted new origin/cell DS record.
-    # Packet PDR stays a separate network performance metric.
-    return mission + 2.*novel_entries + .2*peer_packets - 10.*radio_energy - .02*tries
+def _reward_from_novel_gcs_evidence_v362(mission,novel_entries,peer_novel_entries,radio_energy,tries):
+    # V364: Both GCS and peer information credit come only from positive
+    # INCREMENTS of Zhang MAX positive/negative counts. Packet PDR/stats_peer stay network metrics;
+    # retaining this helper name preserves legacy GCS anti-spam regression.
+    return mission + 2.*novel_entries + .2*peer_novel_entries - 10.*radio_energy - .02*tries
 
 
 def run_joint_radio_cpu_v345(*,envs:int=8,steps:int=12,seed:int=44,
@@ -78,9 +79,12 @@ def run_joint_radio_cpu_v345(*,envs:int=8,steps:int=12,seed:int=44,
     last_data=torch.full((envs,6),.1)
     replay=[];last={};counters=_counters(world)
     peer_before=world.network.data['stats_peer'].numpy().astype(np.int64).copy()
+    peer_novel_before=world.network.data['peer_novel_evidence_v364'].numpy().astype(np.int64).copy()
     gcs_novel_before=world.network.data['gcs_novel_evidence_v362'].numpy().astype(np.int64).copy()
+    peer_max_before=world.network.data['peer_max_gain_v364'].numpy().astype(np.int64).copy()
+    gcs_max_before=world.network.data['gcs_max_gain_v364'].numpy().astype(np.int64).copy()
     sent=np.zeros(8,dtype=np.int64)
-    totals={k:0 for k in ('gcs_delivered','gcs_novel_evidence','gcs_offered','peer_delivered','actual_hello_packets','mac_retries')}
+    totals={k:0 for k in ('gcs_delivered','gcs_accepted_entries','gcs_novel_evidence','gcs_offered','peer_delivered','peer_accepted_entries','peer_novel_evidence','actual_hello_packets','mac_retries')}
     hello_power_sum=data_power_sum=energy_sum=listen_energy_sum=0.;overflow=0
     cognitive_reward_sum=discovery_reward_sum=0.0
     metrics=[]
@@ -112,19 +116,33 @@ def run_joint_radio_cpu_v345(*,envs:int=8,steps:int=12,seed:int=44,
         delta_peer=peer_now-peer_before
         if bool((delta_peer<0).any()):raise RuntimeError('Nonmonotone peer delivery counter')
         peer_before=peer_now.copy()
+        peer_novel_now=world.network.data['peer_novel_evidence_v364'].numpy().astype(np.int64)
+        delta_peer_novel=peer_novel_now-peer_novel_before
+        if bool((delta_peer_novel<0).any()):
+            raise RuntimeError('Nonmonotone peer information credit counter')
+        peer_novel_before=peer_novel_now.copy()
         gcs_novel_now=world.network.data['gcs_novel_evidence_v362'].numpy().astype(np.int64)
         delta_gcs_novel=gcs_novel_now-gcs_novel_before
         if bool((delta_gcs_novel<0).any()):
             raise RuntimeError('Nonmonotone GCS information credit counter')
         gcs_novel_before=gcs_novel_now.copy()
-        novel=torch.as_tensor(delta_gcs_novel,dtype=torch.float32)
-        peer=torch.as_tensor(delta_peer,dtype=torch.float32)
+        peer_max_now=world.network.data['peer_max_gain_v364'].numpy().astype(np.int64)
+        gcs_max_now=world.network.data['gcs_max_gain_v364'].numpy().astype(np.int64)
+        delta_peer_max=peer_max_now-peer_max_before
+        delta_gcs_max=gcs_max_now-gcs_max_before
+        if bool((delta_peer_max<0).any()) or bool((delta_gcs_max<0).any()):
+            raise RuntimeError('Nonmonotone V364 MAX gain counters')
+        peer_max_before=peer_max_now.copy()
+        gcs_max_before=gcs_max_now.copy()
+        novel=torch.as_tensor(delta_gcs_max,dtype=torch.float32)
+        peer=torch.as_tensor(delta_peer_max,dtype=torch.float32)
         tries=torch.as_tensor(diff['stats_retry'],dtype=torch.float32)
         radio_energy=_frame_radio_energy_j_per_world(world)
         mission=wp.to_torch(world.buffers['reward']).float().clone()
-        # V362: Reward only NEW accepted GCS evidence; packet delivery still
-        # contributes to PDR/goodput, but not information shaping. Lost E2E ACK
-        # and new packet seq on unchanged DS can never earn this +2 again.
+        # V364: Reward actual delta of GCS/peer Zhang MAX positive/negative
+        # counts. Fresh but weaker peer/origin copies are
+        # accepted for provenance yet have zero bonus. Packet PDR, ACK, and
+        # real TX power/energy accounting remain completely separate.
         reward=_reward_from_novel_gcs_evidence_v362(mission,novel,peer,radio_energy,tries)
         terminated=wp.to_torch(world.buffers['terminated']).float().clone()
         done=wp.to_torch(world.buffers['done']).bool().clone()
@@ -138,10 +156,13 @@ def run_joint_radio_cpu_v345(*,envs:int=8,steps:int=12,seed:int=44,
                 last=model.update(_sample(replay,batch_size,rng))
                 metrics.append(last)
         totals['gcs_delivered']+=int(diff['pdr_gcs_received'].sum())
-        totals['gcs_novel_evidence']+=int(delta_gcs_novel.sum())
+        totals['gcs_accepted_entries']+=int(delta_gcs_novel.sum())
+        totals['gcs_novel_evidence']+=int(delta_gcs_max.sum())
         totals['gcs_offered']+=int(diff['pdr_gcs_offered'].sum())
         totals['actual_hello_packets']+=int(diff['stats_control_generated_v312'].sum())
         totals['peer_delivered']+=int(delta_peer.sum())
+        totals['peer_accepted_entries']+=int(delta_peer_novel.sum())
+        totals['peer_novel_evidence']+=int(delta_peer_max.sum())
         totals['mac_retries']+=int(diff['stats_retry'].sum())
         hello_power_sum+=float(p_hello.sum())
         data_power_sum+=float(p_data.sum())
@@ -153,20 +174,24 @@ def run_joint_radio_cpu_v345(*,envs:int=8,steps:int=12,seed:int=44,
             world.auto_reset_gpu()
             counters=_counters(world)
             peer_before=world.network.data['stats_peer'].numpy().astype(np.int64).copy()
+            peer_novel_before=world.network.data['peer_novel_evidence_v364'].numpy().astype(np.int64).copy()
             gcs_novel_before=world.network.data['gcs_novel_evidence_v362'].numpy().astype(np.int64).copy()
+            peer_max_before=world.network.data['peer_max_gain_v364'].numpy().astype(np.int64).copy()
+            gcs_max_before=world.network.data['gcs_max_gain_v364'].numpy().astype(np.int64).copy()
         last_hello=torch.where(done[:,None],torch.full_like(p_hello,.1),p_hello).detach()
         last_data=torch.where(done[:,None],torch.full_like(p_data,.1),p_data).detach()
     losses=[float(v[key]) for v in metrics for key in ('critic_loss','actor_loss') if v.get(key) is not None]
     if not all(np.isfinite(x) for x in losses):raise RuntimeError('Nonfinite hybrid loss')
     return {
-        'profile':'V362_JOINT_HYBRID_MATD3_GCS_NOVEL_DS_REWARD_CPU_PILOT',
+        'profile':'V364_ZHANG_EQ16_MAX_GCS_PEER_NOVEL_DS_REWARD_CPU_PILOT',
+        'ds_fusion_mode':'zhang_max' if world.params.zhang_max_fusion_v364 else 'sum',
         'envs':envs,'steps':steps,'seed':seed,
         'action_schema':'xy2+p_hello1+p_data1+dest8',
         'actor_obs_dim':95,'critic_state_dim':570,'critic_joint_action_dim':72,
         'zhang_eq27_28_integrated':True,
         'zhang_cognitive_reward_total':cognitive_reward_sum,
         'zhang_discovery_reward_total':discovery_reward_sum,
-        'mission_reward_semantics':'V357 V80 GCS/AoI + V288 Eq27/Eq28 + Zhang no-shield penalties; V362 hybrid replay rewards ONLY newly accepted origin/cell DS evidence at GCS (2/entry), still rewards peer packets (0.2/packet) and penalizes radio energy and MAC retries; NOT raw GCS packet deliveries',
+        'mission_reward_semantics':'V364 Zhang Eq16 MAX separately over positive/negative cumulative counts at Actor, GCS and team Eq27/28. GCS bonus +2 and peer bonus +0.2 per positive increment of that receiver/cell max(N+) or max(N-); sending one final snapshot or progressively increasing counts gives the same cumulative information bonus. No reward for duplicate/below-MAX information. Packet PDR/ACK kept separate; real radio energy/retries penalized.',
         'scenario_altitude_m':world.params.uav_alt_m,
         'scenario_fov_radius_m':world.params.fov_radius_m,
         'scenario_vmax_mps':world.params.v_max_mps,
@@ -174,9 +199,16 @@ def run_joint_radio_cpu_v345(*,envs:int=8,steps:int=12,seed:int=44,
         'algorithm':'hybrid CTDE MATD3 + straight-through Gumbel-Softmax categorical; not vanilla MATD3',
         'training_updates':model.updates,'last_loss':last,
         'gcs_delivered':totals['gcs_delivered'],
-        'gcs_novel_evidence':totals['gcs_novel_evidence'],
+        'gcs_accepted_entries':totals['gcs_accepted_entries'],
+        'gcs_novel_evidence':totals['gcs_novel_evidence'],  # sum of MAX count increments (legacy key)
+        'gcs_max_count_increase':totals['gcs_novel_evidence'],
         'gcs_information_reward_total':2.0*totals['gcs_novel_evidence'],
         'gcs_packet_reward_disabled_v362':True,
+        'peer_accepted_entries':totals['peer_accepted_entries'],
+        'peer_novel_evidence':totals['peer_novel_evidence'],  # sum of MAX count increments (legacy key)
+        'peer_max_count_increase':totals['peer_novel_evidence'],
+        'peer_information_reward_total':0.2*totals['peer_novel_evidence'],
+        'peer_packet_reward_disabled_v364':True,
         'gcs_offered':totals['gcs_offered'],
         'peer_delivered':totals['peer_delivered'],
         'actual_hello_packets':totals['actual_hello_packets'],

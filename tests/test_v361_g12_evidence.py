@@ -68,7 +68,9 @@ def test_cpu_regression_is_from_fresh_process_and_cannot_prove_gpu():
     assert len(j['steps'])==4
     assert all(x['exit_code']==0 for x in j['steps'])
     assert '3 passed' in j['steps'][1]['stdout_tail']
-    assert hashlib.sha256((ROOT/'tests/test_v353_full_flow_gate.py').read_bytes()).hexdigest()==j['full_flow_source_sha256']
+    # This V361 JSON records the SHA of the V361 *historical* full-flow test,
+    # not a requirement that all later releases keep an identical pytest file.
+    assert _historical_v361_source_sha('tests/test_v353_full_flow_gate.py')==j['full_flow_source_sha256']
 
 
 def test_manifest_lists_partial_sha_without_claiming_g12_locked():

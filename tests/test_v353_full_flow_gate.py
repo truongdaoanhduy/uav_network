@@ -29,6 +29,7 @@ def test_full_flow_stage_trace_and_selective_reset_from_fresh_world():
     assert world.network.dims.data_power_control == 1
     assert world.network.dims.radio_listen_energy == 1
     assert world.params.zhang_force_action and world.params.zhang_reward_no_shield
+    assert world.params.zhang_max_fusion_v364 and world.params.static_raw_count
     assert 'v288_prev_ignorance' in world.buffers
     assert world.params.exploration_reward_mode=='ds_ignorance' and world.params.w_loc_team==0.0
     assert np.all(net['now'].numpy()==600_000)
@@ -91,6 +92,8 @@ def test_full_flow_stage_trace_and_selective_reset_from_fresh_world():
     before_reset_t=net['now'].numpy().copy()
     before_other_battery=world.buffers['battery'].numpy()[1].copy()
     before_other_gcs=net['pdr_gcs_received'].numpy()[1]
+    before_other_max=net['gcs_max_gain_v364'].numpy()[1]
+    before_other_peer_max=net['peer_max_gain_v364'].numpy()[1]
     world.reset(np.array([1,0],dtype=np.uint8))
     assert int(net['now'].numpy()[0])==600_000
     assert int(net['now'].numpy()[1])==int(before_reset_t[1])
@@ -98,6 +101,10 @@ def test_full_flow_stage_trace_and_selective_reset_from_fresh_world():
     assert int(world.buffers['episode_step'].numpy()[1])==3
     assert int(net['pdr_gcs_received'].numpy()[0])==0
     assert int(net['pdr_gcs_received'].numpy()[1])==int(before_other_gcs)
+    assert int(net['gcs_max_gain_v364'].numpy()[0])==0
+    assert int(net['peer_max_gain_v364'].numpy()[0])==0
+    assert int(net['gcs_max_gain_v364'].numpy()[1])==int(before_other_max)
+    assert int(net['peer_max_gain_v364'].numpy()[1])==int(before_other_peer_max)
     np.testing.assert_array_equal(world.buffers['battery'].numpy()[1],before_other_battery)
     assert bool((wp.to_torch(world.buffers['v288_prev_ignorance'])[0]==1.0).all())
     assert float(wp.to_torch(world.buffers['v288_cognitive_bonus'])[0])==0.0
@@ -114,6 +121,12 @@ def test_full_flow_actor_replay_critic_update_with_real_network(seed):
     assert rec['envs']==4 and rec['steps']==10 and rec['seed']==seed
     assert rec['action_schema']=='xy2+p_hello1+p_data1+dest8'
     assert rec['zhang_eq27_28_integrated']
+    assert rec['profile'].startswith('V364_') and rec['ds_fusion_mode']=='zhang_max'
+    assert rec['gcs_packet_reward_disabled_v362'] and rec['peer_packet_reward_disabled_v364']
+    assert rec['gcs_max_count_increase']<=rec['gcs_accepted_entries']*65535*2
+    assert rec['peer_max_count_increase']<=rec['peer_accepted_entries']*65535*2
+    assert rec['gcs_information_reward_total']==2.*rec['gcs_max_count_increase']
+    assert rec['peer_information_reward_total']==.2*rec['peer_max_count_increase']
     assert rec['zhang_cognitive_reward_total']>0
     assert np.isfinite(rec['zhang_discovery_reward_total'])
     assert rec['scenario_altitude_m']==100.0 and rec['scenario_fov_radius_m']==100.0
