@@ -281,8 +281,8 @@ if HAS_WARP:
         tot = float(0.0)
         wanted = int(1)
         if dims.source_multichannel != 0:
-            if (dims.route_mode == 2 and s.hello_pending[e,r] != wp.uint8(0)
-                    and int(s.retries[e,r]) == 0):
+            if (dims.route_mode == 2 and int(s.retries[e,r]) == 0 and
+                    (s.hello_pending[e,r] != wp.uint8(0) or int(s.q_count[e,r]) > 0)):
                 # V352: SOURCE DSDV uses a single ordered HELLO/DATA FIFO.
                 # CCA must sense the CHANNEL of the frame actually selected
                 # later in events_v67, not automatically the pending HELLO's
@@ -309,13 +309,20 @@ if HAS_WARP:
                         break
                     if selected < 0:
                         selected = phys
-                head = int(s.dsdv_ctrl_head[e,r])
-                ctrl_channel = int(s.dsdv_ctrl_ids[e,r,head + DSDV_CTRL_CAP])
-                if (selected >= 0 and
-                        s.dsdv_ctrl_arrival[e,r,head] >= s.q_arrival[e,r,selected]):
+                if s.hello_pending[e,r] != wp.uint8(0):
+                    head = int(s.dsdv_ctrl_head[e,r])
+                    ctrl_channel = int(s.dsdv_ctrl_ids[e,r,head + DSDV_CTRL_CAP])
+                    if (selected >= 0 and
+                            s.dsdv_ctrl_arrival[e,r,head] >= s.q_arrival[e,r,selected]):
+                        wanted = int(s.q_expiry[e,r,selected + 2*dims.q_cap])
+                    else:
+                        wanted = ctrl_channel
+                elif selected >= 0:
+                    # G05: No HELLO pending is NOT equivalent to choosing
+                    # q_order[0]. E2E ACK has priority and DSDV waiting-list
+                    # slots are not ready. CCA must sense the eligible MAC
+                    # packet's channel, mirroring _select_routable_slot_v67.
                     wanted = int(s.q_expiry[e,r,selected + 2*dims.q_cap])
-                else:
-                    wanted = ctrl_channel
             elif s.hello_pending[e,r] != wp.uint8(0) and int(s.retries[e,r]) == 0:
                 wanted = int(s.dsdv_ctrl_ids[e,r,int(s.dsdv_ctrl_head[e,r]) + DSDV_CTRL_CAP])
             elif int(s.active_slot[e,r]) >= 0:

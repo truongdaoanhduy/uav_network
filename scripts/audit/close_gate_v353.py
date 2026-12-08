@@ -72,9 +72,9 @@ def validate_request(data,gate_id):
             break
         if prior['status']!='LOCKED_CPU':
             raise ValueError(f'{gate_id} BLOCKED_BY_PREVIOUS_GATE {prior["id"]}={prior["status"]}')
-    for other in data['gates']:
-        if other['id']!=gate_id and other['status']=='REOPENED':
-            raise ValueError(f'{gate_id} BLOCKED_BY_REOPENED_GATE {other["id"]}')
+    # Downstream reopened gates are EXPECTED after a shared-source edit.
+    # Block only unresolved *upstream* gates (checked above), so one can
+    # re-close G02, then G03, then G04 in dependency order.
     if gate['status'] not in ('CANDIDATE_CPU','LOCKED_CPU'):
         raise ValueError(f'{gate_id} NOT_READY status={gate["status"]}; review, produce SHA and mark CANDIDATE_CPU first')
     _check_fingerprints(gate)

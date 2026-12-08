@@ -1,7 +1,7 @@
 {
   "gate": "G02",
-  "utc": "2026-12-08T13:12:25.616490+00:00",
-  "base_commit": "b007b4116858706e4a73b70371f8be6c818eaf80",
+  "utc": "2026-12-08T15:32:28.597393+00:00",
+  "base_commit": "b7d79ec3db54a3a8a71cde6c4279923e4a53eafc",
   "result": "PASS_FULLFLOW_CPU",
   "from_reset_fresh_process": true,
   "device": "cpu",
@@ -9,7 +9,7 @@
   "long_training_20k": "NOT_TESTED",
   "exact_locked_source_sha256": {
     "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v89_hello_peer.py": "413c21de9faab292510a5f427aef4554d36bd9088006ecd4a9ab2c85e1569c47",
-    "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "f51d00b4b000f7e7af03059c3fa5b2b7af1bf07434d3c6d480161810d903a1a6",
+    "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "5a042ce0b0b480927dfc4221132df00cbfd344c25238c74dbb82d03ccf16e5d8",
     "research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py": "432b8b8834d02be7d07ff6b3de3242faeaf0f2c2717c444129a29fbced70069d",
     "research/zhang_xue/src/zhang_xue/gpu/kernels/reset_v67.py": "a6efcbb36c9995430e99a55ed963532269dc571d6ceb163fcefa665e074cbb88",
     "research/zhang_xue/src/zhang_xue/gpu/state_v67.py": "9997a9d16272d123b0d4fc80a6d608cb4d91ce9861b1d52d6df2853918628e01",
@@ -33,7 +33,7 @@
         "tests/test_v350_g02_hello.py"
       ],
       "exit_code": 0,
-      "tail": "........                                                                 [100%]\n8 passed in 1.33s\n"
+      "tail": "........                                                                 [100%]\n8 passed in 1.84s\n"
     },
     {
       "stage": "FROM_RESET_TO_REWARD_REPLAY_RESET",
@@ -45,7 +45,7 @@
         "tests/test_v353_full_flow_gate.py"
       ],
       "exit_code": 0,
-      "tail": "...                                                                      [100%]\n3 passed in 3.22s\n"
+      "tail": "...                                                                      [100%]\n3 passed in 4.97s\n"
     }
   ],
   "limitations": "Short deterministic CPU integration, not 20K training or packet-for-packet SimPy/CUDA parity"

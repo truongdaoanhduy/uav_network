@@ -26,7 +26,7 @@
         "result": "PASS_FULLFLOW_CPU",
         "fullflow_test_sha256": "b504a1278aecdd15fdf617e33032677c025bebce5d93f16efc445e4ad240d05d",
         "verified_source_sha256": "223ac01f40d8dec51b0e24d81507eb5d3d4005f7ba877e77fd36dccc95a6513e",
-        "verified_utc": "2026-12-08T13:12:18.157940+00:00"
+        "verified_utc": "2026-12-08T15:32:09.641369+00:00"
       },
       "closure_test": "tests/test_v349_g01_action_ingress.py"
     },
@@ -36,7 +36,7 @@
       "status": "LOCKED_CPU",
       "locked_sha256": {
         "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v89_hello_peer.py": "413c21de9faab292510a5f427aef4554d36bd9088006ecd4a9ab2c85e1569c47",
-        "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "f51d00b4b000f7e7af03059c3fa5b2b7af1bf07434d3c6d480161810d903a1a6",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "5a042ce0b0b480927dfc4221132df00cbfd344c25238c74dbb82d03ccf16e5d8",
         "research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py": "432b8b8834d02be7d07ff6b3de3242faeaf0f2c2717c444129a29fbced70069d",
         "research/zhang_xue/src/zhang_xue/gpu/kernels/reset_v67.py": "a6efcbb36c9995430e99a55ed963532269dc571d6ceb163fcefa665e074cbb88",
         "research/zhang_xue/src/zhang_xue/gpu/state_v67.py": "9997a9d16272d123b0d4fc80a6d608cb4d91ce9861b1d52d6df2853918628e01",
@@ -62,10 +62,12 @@
         "evidence_file": "docs/V353_FULLFLOW_CLOSURE/evidence/G02.json",
         "result": "PASS_FULLFLOW_CPU",
         "fullflow_test_sha256": "b504a1278aecdd15fdf617e33032677c025bebce5d93f16efc445e4ad240d05d",
-        "verified_source_sha256": "d06f5d3dd524592d1e2c20b4f7b3d4dd47f3897c65fbe4702d1f161075806db7",
-        "verified_utc": "2026-12-08T13:12:25.616490+00:00"
+        "verified_source_sha256": "01ca6b6cafdbcdd0c870d1de656dbeac3b8641b62352c279b4e30d5912aec7ce",
+        "verified_utc": "2026-12-08T15:32:28.597393+00:00"
       },
-      "closure_test": "tests/test_v350_g02_hello.py"
+      "closure_test": "tests/test_v350_g02_hello.py",
+      "reopen_reason_v354": "G05 actual RED tests: _busy_v67 uses q_order[0] channel when HELLO absent, ignoring earlier ACK priority or DSDV waiting queue; MAC shared with G02, G03, G04",
+      "reopen_resolution_v354": "Retest receiver-local HELLO after MAC G05 CCA eligibility fix; V353 closure must run full fresh world."
     },
     {
       "id": "G03",
@@ -78,7 +80,7 @@
         "scripts/gpu/peer_ds_evidence_v340.py": "ddbea534a6f82212171e999d1c234984315f23be2edfcecb17efaad193a44793",
         "tests/test_v351_g03_recipient.py": "f3dc6656e07736b3c7310c17c538333162d608d0d9d9bf20326c0f37713702b4",
         "tests/test_v351_g03_gate_lock.py": "b2541f0a2b3fbff03fd64bf36fab765b6ed762aa60bee5988401174babbaaea8",
-        "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "f51d00b4b000f7e7af03059c3fa5b2b7af1bf07434d3c6d480161810d903a1a6"
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "5a042ce0b0b480927dfc4221132df00cbfd344c25238c74dbb82d03ccf16e5d8"
       },
       "scope": "8-way DATA recipient mapping, decoded HELLO/DSDV/dirty mask, real application injection and exact recipient ledger provenance in 1-env CPU topology; NOT full PHY/MAC/DSDV parity",
       "evidence": {
@@ -94,17 +96,19 @@
         "evidence_file": "docs/V353_FULLFLOW_CLOSURE/evidence/G03.json",
         "result": "PASS_FULLFLOW_CPU",
         "fullflow_test_sha256": "b504a1278aecdd15fdf617e33032677c025bebce5d93f16efc445e4ad240d05d",
-        "verified_source_sha256": "b62b5b2cf4a33a9c5a01d070fc800ecbc45482051facc1276ba2972d522499f5",
-        "verified_utc": "2026-12-08T13:12:40.287365+00:00"
+        "verified_source_sha256": "e2ad63e767562f8d00813b99ba7757360f4a75660cdece2ca203884e7865a067",
+        "verified_utc": "2026-12-08T15:32:46.618699+00:00"
       },
-      "closure_test": "tests/test_v351_g03_recipient.py"
+      "closure_test": "tests/test_v351_g03_recipient.py",
+      "reopen_reason_v354": "G05 actual RED tests: _busy_v67 uses q_order[0] channel when HELLO absent, ignoring earlier ACK priority or DSDV waiting queue; MAC shared with G02, G03, G04",
+      "reopen_resolution_v354": "Real recipient delivery reverified after MAC DCF CCA change; fresh whole flow required by V353."
     },
     {
       "id": "G04",
       "name": "PHY desired power, CCA, SINR and per-frame latch",
       "status": "LOCKED_CPU",
       "locked_sha256": {
-        "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "f51d00b4b000f7e7af03059c3fa5b2b7af1bf07434d3c6d480161810d903a1a6",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "5a042ce0b0b480927dfc4221132df00cbfd344c25238c74dbb82d03ccf16e5d8",
         "research/zhang_xue/src/zhang_xue/gpu/kernels/phy_v67.py": "8664274179fc5065472a4f78553a6d84758aa5c89839ea0ab56dcd3742ac5ef5",
         "research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py": "432b8b8834d02be7d07ff6b3de3242faeaf0f2c2717c444129a29fbced70069d",
         "research/zhang_xue/src/zhang_xue/gpu/state_v67.py": "9997a9d16272d123b0d4fc80a6d608cb4d91ce9861b1d52d6df2853918628e01",
@@ -125,16 +129,44 @@
         "evidence_file": "docs/V353_FULLFLOW_CLOSURE/evidence/G04.json",
         "result": "PASS_FULLFLOW_CPU",
         "fullflow_test_sha256": "b504a1278aecdd15fdf617e33032677c025bebce5d93f16efc445e4ad240d05d",
-        "verified_source_sha256": "f7ba8c703a5a9791d792e7e40dd4b879e491c5c6d4550893e5e37245c2973859",
-        "verified_utc": "2026-12-08T13:12:46.505112+00:00"
+        "verified_source_sha256": "15658b35533126d42f323fc1247c210df0201857d93801d569d5f5899b661aee",
+        "verified_utc": "2026-12-08T15:33:03.263262+00:00"
       },
-      "closure_test": "tests/test_v352_g04_phy_fifo_cca.py"
+      "closure_test": "tests/test_v352_g04_phy_fifo_cca.py",
+      "reopen_reason_v354": "G05 actual RED tests: _busy_v67 uses q_order[0] channel when HELLO absent, ignoring earlier ACK priority or DSDV waiting queue; MAC shared with G02, G03, G04",
+      "reopen_resolution_v354": "G04 channel/signal math protected after G05 no-HELLO CCA candidate fix; fresh full flow per V353."
     },
     {
       "id": "G05",
       "name": "MAC DCF event order, retries and per-hop ACK",
-      "status": "PENDING",
-      "locked_sha256": {}
+      "status": "LOCKED_CPU",
+      "locked_sha256": {
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py": "5a042ce0b0b480927dfc4221132df00cbfd344c25238c74dbb82d03ccf16e5d8",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py": "432b8b8834d02be7d07ff6b3de3242faeaf0f2c2717c444129a29fbced70069d",
+        "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_rng_v251.py": "a9ee8a4f0806582bd6712a343eb9cbb57869d1c3a92046cf0292f484a7d6b48e",
+        "research/zhang_xue/src/zhang_xue/gpu/state_v67.py": "9997a9d16272d123b0d4fc80a6d608cb4d91ce9861b1d52d6df2853918628e01",
+        "research/zhang_xue/src/zhang_xue/gpu/runtime_v67.py": "89cbbdd61d03caee0c99d306bbe97851cb61b0990c02db6d478933a07a5c597e",
+        "third_party/UavNetSim/mac/csma_ca.py": "89bfcd382466043cbb460011e16c3c3168c89dc7a8263bcf74cde29cb07910c6",
+        "tests/test_v354_g05_dcf_channel.py": "fda67327b5efc63ef0f7b3dc91d599358bbdbc26b67ce12bcb405010b548059c",
+        "tests/test_v354_g05_dcf_source.py": "29a7a6a3e944d260b2c4595f0dd9906137de7b3c0af05c328dd84eb2dcdc89ff",
+        "tests/test_v308_upstream_simpy_timeline_parity.py": "10fbe0c0aa019132f6239fd08fb726d7b4eaa3e266dabf4391cdb8c10458aa01",
+        "tests/test_v315_mac_packet_trace_exact.py": "588996460b479fd072f56af8bb6d21d73136ff51c37f00d10228c2e6153acf08",
+        "tests/test_v324_source_frozen_backoff_50seeds.py": "07a2761468627e68c44016f66cd9b744318f395d019981a8b1280fed78baa46e"
+      },
+      "scope": "G05 DSDV/802.11b CPU MAC CCA eligibility, DIFS/BEB retry ACK SIFS, source original SimPy parity for controlled cases; NOT CUDA or all traffic/source parity",
+      "closure_test": "tests/test_v354_g05_dcf_source.py",
+      "evidence_v354": {
+        "red": "2 FAIL,2 PASS before fix for no-HELLO selected queue channel: E2E ACK priority, waiting-list first slot",
+        "green": "4/4 channel probes and 4/4 source-vs-Warp direct MAC/ACK suite PASS; V324 50-seed frozen backoff 1 pass, 1 CUDA skip; existing source S1-S6 focused tests PASS",
+        "reopened": "G02 G03 G04 earlier revalidated independently with fresh fullflow and SHA, G01 revalidated fresh without changing source"
+      },
+      "last_fullflow_cpu_attestation": {
+        "evidence_file": "docs/V353_FULLFLOW_CLOSURE/evidence/G05.json",
+        "result": "PASS_FULLFLOW_CPU",
+        "fullflow_test_sha256": "b504a1278aecdd15fdf617e33032677c025bebce5d93f16efc445e4ad240d05d",
+        "verified_source_sha256": "71f2cf6233fd956af69a59a952885d9a8e752be0f3618677466fabec41a132e4",
+        "verified_utc": "2026-12-08T15:33:24.294491+00:00"
+      }
     },
     {
       "id": "G06",

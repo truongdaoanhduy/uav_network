@@ -1,7 +1,7 @@
 {
   "gate": "G01",
-  "utc": "2026-12-08T13:12:18.157940+00:00",
-  "base_commit": "b007b4116858706e4a73b70371f8be6c818eaf80",
+  "utc": "2026-12-08T15:32:09.641369+00:00",
+  "base_commit": "b7d79ec3db54a3a8a71cde6c4279923e4a53eafc",
   "result": "PASS_FULLFLOW_CPU",
   "from_reset_fresh_process": true,
   "device": "cpu",
@@ -25,7 +25,7 @@
         "tests/test_v349_g01_action_ingress.py"
       ],
       "exit_code": 0,
-      "tail": ".............                                                            [100%]\n13 passed in 1.77s\n"
+      "tail": ".............                                                            [100%]\n13 passed in 13.27s\n"
     },
     {
       "stage": "FROM_RESET_TO_REWARD_REPLAY_RESET",
@@ -37,7 +37,7 @@
         "tests/test_v353_full_flow_gate.py"
       ],
       "exit_code": 0,
-      "tail": "...                                                                      [100%]\n3 passed in 3.24s\n"
+      "tail": "...                                                                      [100%]\n3 passed in 5.76s\n"
     }
   ],
   "limitations": "Short deterministic CPU integration, not 20K training or packet-for-packet SimPy/CUDA parity"
