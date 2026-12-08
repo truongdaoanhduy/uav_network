@@ -57,6 +57,19 @@ class HybridMATD3V342:
         return o,mask
 
     @staticmethod
+    def _project_executed_xy(continuous):
+        """Mirror V283 Zhang force-disk projection in *all* actor/Q paths.
+
+        The Warp world executes a=(ax,ay)/max(1,||a||) before applying
+        a_max, so the critic MUST see that same action, not the unexecuted
+        component-clipped square. Projection is differentiable for TD3.
+        Radio control dimensions are independent and are not normalized.
+        """
+        xy=continuous[...,:2]
+        xy=xy/torch.linalg.vector_norm(xy,dim=-1,keepdim=True).clamp_min(1.)
+        return torch.cat((xy,continuous[...,2:]),dim=-1)
+
+    @staticmethod
     def _logits(raw_logits,mask):
         return raw_logits.masked_fill(~mask,-1.e9)
 
@@ -69,6 +82,7 @@ class HybridMATD3V342:
         continuous=torch.tanh(raw[...,:CONT])
         if not deterministic and noise_std:
             continuous=(continuous+torch.randn_like(continuous)*noise_std).clamp(-1.,1.)
+        continuous=self._project_executed_xy(continuous)
         logits=self._logits(raw[...,CONT:],mask)
         choices=logits.argmax(-1)
         if not deterministic and epsilon>0:
@@ -104,6 +118,8 @@ class HybridMATD3V342:
             raise ValueError('Invalid hybrid replay shapes')
         if not all(bool(torch.isfinite(v).all()) for v in (c,d,r,t)):
             raise ValueError('Nonfinite hybrid replay')
+        if bool((torch.linalg.vector_norm(c[...,:2],dim=-1)>1.00001).any()):
+            raise ValueError('Replay contains unexecuted out-of-disk XY force')
         if bool((c.abs()>1.000001).any()) or not bool(((t==0)|(t==1)).all()):
             raise ValueError('Hybrid action or terminal flag out of bounds')
         if not bool((d.sum(-1)-1.).abs().max()<1e-5) or not bool(((d==0)|(d==1)).all()):
@@ -120,7 +136,7 @@ class HybridMATD3V342:
             raw=model(no[:,i])
             c=torch.tanh(raw[:,:CONT])
             noise=(torch.randn_like(c)*self.target_noise).clamp(-self.target_noise_clip,self.target_noise_clip)
-            c=(c+noise).clamp(-1.,1.)
+            c=self._project_executed_xy((c+noise).clamp(-1.,1.))
             c=c*(no[:,i,9:10]>.5)
             logits=self._logits(raw[:,CONT:],mask[:,i])
             idx=logits.argmax(-1)
@@ -158,7 +174,8 @@ class HybridMATD3V342:
                 q.requires_grad_(False)
                 try:
                     raw=actor(o[:,i])
-                    cont=torch.tanh(raw[:,:CONT])*(o[:,i,9:10]>.5)
+                    cont=self._project_executed_xy(torch.tanh(raw[:,:CONT]))
+                    cont=cont*(o[:,i,9:10]>.5)
                     mask=o[:,i,-D:]>.5
                     logits=self._logits(raw[:,CONT:],mask)
                     one=F.gumbel_softmax(logits,tau=self.gumbel_tau,hard=True,dim=-1)

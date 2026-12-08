@@ -80,7 +80,7 @@ if wp is not None:
     ):
         e = wp.tid()
         result = _project_uav_v80(e, 4, 0, pos, vel, candidate, safe, battery,
-                                   buildings, n_buildings, 1., 15., 5., 50.)
+                                   buildings, n_buildings, n_buildings, 1., 15., 5., 50.)
         out[e, 0] = result[0]
         out[e, 1] = result[1]
 
@@ -129,7 +129,7 @@ class TestV121ShieldTieBreak(unittest.TestCase):
                     building_wp = wp.array(np.asarray(buildings, np.float32), dtype=wp.float32, device=device)
                     out = wp.zeros((1, 2), dtype=wp.float32, device=device)
                     wp.launch(_candidate_v80, dim=(1, 6), inputs=[
-                        action_wp, vel_wp, candidate, 1., 15., 5.], device=device)
+                        action_wp, vel_wp, candidate, 1., 15., 5., 0, 0], device=device)
                     wp.copy(safe, candidate)
                     wp.launch(_project_four, dim=1, inputs=[
                         pos_wp, vel_wp, candidate, safe, battery, building_wp, len(buildings), out], device=device)

@@ -20,7 +20,12 @@ def test_flags_are_strictly_opt_in_and_memory_accounted():
     a=WarpCompressedRadioNetworkV67(1,num_uavs=2,grid_w=2,device="cpu")
     assert a.dims.overlap_weighted_sinr_optin==0
     assert a.dims.decouple_wait_ack==0
-    assert a.data["rx_interf_energy"].shape==(1,3)
+    # V323 adds eight independent PHY ACK sidecars per radio. Buffer
+    # dimensionality is the source-defined ABI even when optional SINR
+    # integration is disabled; do not expect the old V307 three floats.
+    from zhang_xue.gpu.state_v67 import SOURCE_PHY_ACK_CAP
+    r=a.dims.n_radio
+    assert a.data["rx_interf_energy"].shape==(1,r+(1+SOURCE_PHY_ACK_CAP)*r*r)
     assert a.data["wait_ack_deadline"].shape==(1,3)
     for name in ("overlap_weighted_sinr_optin","decouple_wait_ack"):
         with pytest.raises(ValueError,match=name):

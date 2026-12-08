@@ -29,6 +29,17 @@ class DataPowerWorldV343(HelloRecipientWorldV341):
             raise ValueError('DATA power must have shape (envs,6) with finite values')
         if not bool(((data_power_w>=MIN_POWER)&(data_power_w<=MAX_POWER)).all()):
             raise ValueError('DATA power outside [0.025,0.5] W')
+        # Validate BOTH controls (and device) before any host->Warp mutation.
+        # Otherwise an invalid HELLO raises only after DATA setting was copied.
+        if (not isinstance(hello_power_w,torch.Tensor) or
+            not hello_power_w.is_floating_point() or
+            hello_power_w.shape!=(self.envs,6) or
+            not bool(torch.isfinite(hello_power_w).all()) or
+            not bool(((hello_power_w>=MIN_POWER)&(hello_power_w<=MAX_POWER)).all())):
+            raise ValueError('HELLO power must be a finite (envs,6) floating tensor in [0.025,0.5] W')
+        device_type='cuda' if 'cuda' in self.device else 'cpu'
+        if data_power_w.device.type!=device_type or hello_power_w.device.type!=device_type:
+            raise ValueError('HELLO and DATA power must match the world device')
         with torch.no_grad():
             setting=torch.cat((data_power_w,torch.full_like(data_power_w[:,:1],.1)),dim=1).contiguous()
         wp.copy(self.network.data['data_power_setting'],wp.from_torch(setting))

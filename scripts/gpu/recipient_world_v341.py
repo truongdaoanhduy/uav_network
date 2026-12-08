@@ -41,6 +41,15 @@ def recipient_mask_v341(world:HelloRecipientWorldV341,*,learner_device:str='cpu'
     if not isinstance(world,HelloRecipientWorldV341):
         raise ValueError('V341 recipient masks require direct-destination world')
     n=world.network
+    # The prior simulation step injects DATA before performing sensing; its
+    # cached dirty_dest is therefore one sensor update behind the Actor.
+    # Refresh it from the *current local ledger/ACK state* before each new
+    # policy decision. This modifies only derived destination readiness, not
+    # evidence, routes or packet queues. Default compact3 runtimes unchanged.
+    from zhang_xue.gpu.kernels.inject_v67 import compute_dirty_dest_v67_unfailed
+    world._launch(compute_dirty_dest_v67_unfailed,(world.envs,6,7),[
+        n.state,n.dims,world.buffers['step_blocked'],
+    ])
     world._launch(mask_recipient8_v341,(world.envs,6),[
         n.state,n.dims,world.buffers['mask'],world._recipient8,
     ])

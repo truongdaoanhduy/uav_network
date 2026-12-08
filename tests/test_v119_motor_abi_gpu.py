@@ -24,7 +24,7 @@ def test_cpu_warp_candidate_parity_nonzero_prev_velocity():
         a = wp.array(controls[None], dtype=wp.float32, device=dev)
         v = wp.array(prev[None], dtype=wp.float32, device=dev)
         cand = wp.zeros((1, 6, 2), dtype=wp.float32, device=dev)
-        wp.launch(_candidate_v80, dim=(1, 6), inputs=[a, v, cand, 1., 15., 5.], device=dev)
+        wp.launch(_candidate_v80, dim=(1, 6), inputs=[a, v, cand, 1., 15., 5., 0, 0], device=dev)
         wp.synchronize_device(dev)
         actual = cand.numpy()[0]
         np.testing.assert_allclose(actual, expected, atol=2e-5, rtol=0)

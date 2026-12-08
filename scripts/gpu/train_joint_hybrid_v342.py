@@ -20,13 +20,13 @@ ROOT=Path(__file__).resolve().parents[2]
 sys.path[:0]=[str(ROOT),str(ROOT/'research/zhang_xue/src')]
 
 from scripts.gpu.hello_data_experiment_v338 import _counters,_fresh_stats
-from scripts.gpu.network_peer_observation_v339 import network_actor85_from_world_v339
+from scripts.gpu.network_peer_observation_v347 import network_actor85_by_recipient_id_v347
 from scripts.gpu.recipient_world_v341 import make_recipient_world_v341, recipient_mask_v341
 from uav_network.algorithms.baselines.hybrid_matd3_v342 import HybridMATD3V342
 
 
 def _obs93(world):
-    o=network_actor85_from_world_v339(world,learner_device='cpu')
+    o=network_actor85_by_recipient_id_v347(world,learner_device='cpu')
     mask=recipient_mask_v341(world,learner_device='cpu')
     return torch.cat((o,mask.float()),dim=-1).contiguous()
 
@@ -69,7 +69,7 @@ def run_joint_cpu_v342(*,envs:int=8,steps:int=12,seed:int=44,
         action=model.act(obs,epsilon=1. if t<learning_starts else epsilon)
         cont=action['continuous'].detach().clone()
         if t<learning_starts:
-            cont=torch.rand_like(cont)*2-1
+            cont=model._project_executed_xy(torch.rand_like(cont)*2-1)
             cont*= (obs[...,9:10]>.5)
         dest=action['destination'].detach().clone()
         sent+=np.bincount(dest.numpy().ravel(),minlength=8)
