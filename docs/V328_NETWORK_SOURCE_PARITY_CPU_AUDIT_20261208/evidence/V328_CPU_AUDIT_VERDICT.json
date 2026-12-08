@@ -1,0 +1,34 @@
+{
+  "audit": "V328_SOURCE_WARP_FULL_NETWORK_CPU",
+  "production_base_commit": "561748bc162fd361386643c389b1c2d0e8875d51",
+  "uavnetsim_pin": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
+  "purpose": "Find and classify discrepancies, NO source or production fixes",
+  "cpu_regression": {
+    "passed": 292,
+    "skipped": 64,
+    "deselected": 2
+  },
+  "upstream_original_test_pass": 28,
+  "scalar_source_checks": 30,
+  "source_component_groups": 12,
+  "counterexamples_confirmed": 7,
+  "cpu_256env_60steps": {
+    "replay": 15360,
+    "updates": 60,
+    "overflow_checked_steps": 60,
+    "dsdv_control_lost": 0,
+    "gcs_offered": 20614,
+    "gcs_received": 20553
+  },
+  "cpu_1024env_5steps": {
+    "replay": 5120,
+    "updates": 5,
+    "overflow_checked_steps": 5,
+    "dsdv_control_lost": 0
+  },
+  "gpu_tested": false,
+  "all_simpy_warp_parity_proven": false,
+  "unbounded_proof": false,
+  "production_changed": false,
+  "self_review_by_same_ai": true
+}
