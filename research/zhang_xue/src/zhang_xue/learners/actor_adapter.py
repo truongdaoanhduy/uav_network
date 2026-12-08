@@ -204,8 +204,12 @@ def step_normalized_xy_2d(env, norm_xy, destination, route_mask):
 # This changes only which *derived features* the neural policy consumes.
 def actor_observation_dim_v277(raw_dim: int, mode: str = 'full553', route_mask_dim: int = 3) -> int:
     """Return learner input size; reject unknown sensor or action schemas."""
-    if mode not in ('full553', 'ds_lean353', 'zhang_local55', 'zhang_local55_building_fov', 'zhang_eq26_local95', 'zhang_eq26_footprint95'):
+    if mode not in ('full553', 'ds_lean353', 'zhang_local55', 'zhang_local55_building_fov', 'zhang_eq26_local95', 'zhang_eq26_footprint95', 'zhang_eq26_footprint60'):
         raise ValueError(f'Unknown actor observation mode: {mode!r}')
+    if mode == 'zhang_eq26_footprint60':
+        if raw_dim != 514 or route_mask_dim != 3:
+            raise ValueError('zhang_eq26_footprint60 requires raw514 and a compact 3-way route mask')
+        return 60
     if mode in ('ds_lean353', 'zhang_local55', 'zhang_local55_building_fov', 'zhang_eq26_local95', 'zhang_eq26_footprint95'):
         if raw_dim != 549 or route_mask_dim != 3:
             raise ValueError(f'{mode} requires 549 raw features and three route-mask flags')
@@ -230,15 +234,19 @@ def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full
       building records before the final 3 communication-mask bits (155D).
     zhang_eq26_local95: 20x2 detected NFZ-center relative XY pairs packed
       before the final 3 communication-mask bits (95D, Zhang Eq.26).
+    zhang_eq26_footprint60: source HELLO90, 514D raw -> 60D learner;
+      14 own features + 2 private native-cell DS + 1 GCS distance +
+      40 FoV rectangle-center coordinates + 3 route mask values.
     zhang_eq26_footprint95: the same 95D ABI, except detection requires
       intersecting the rectangular footprint, not its center within FOV.
     """
-    if mode not in ('full553', 'ds_lean353', 'zhang_local55', 'zhang_local55_building_fov', 'zhang_eq26_local95', 'zhang_eq26_footprint95'):
+    if mode not in ('full553', 'ds_lean353', 'zhang_local55', 'zhang_local55_building_fov', 'zhang_eq26_local95', 'zhang_eq26_footprint95', 'zhang_eq26_footprint60'):
         raise ValueError(f'Unknown actor observation mode: {mode!r}')
     if mode != 'full553':
-        if raw_observation.shape[-1] != 549 or route_mask.shape[-1] != 3:
-            raise ValueError(f'{mode} requires raw549 and a compact 3-way route mask')
-    if mode in ('zhang_local55', 'zhang_local55_building_fov', 'zhang_eq26_local95', 'zhang_eq26_footprint95'):
+        required_dim = 514 if mode == 'zhang_eq26_footprint60' else 549
+        if raw_observation.shape[-1] != required_dim or route_mask.shape[-1] != 3:
+            raise ValueError(f'{mode} requires raw{required_dim} and a compact 3-way route mask')
+    if mode in ('zhang_local55', 'zhang_local55_building_fov', 'zhang_eq26_local95', 'zhang_eq26_footprint95', 'zhang_eq26_footprint60'):
         if local_ds is None or local_ds.shape != raw_observation.shape[:-1] + (2,):
             raise ValueError('zhang_local55 requires private native-cell [F,U] for each UAV')
     elif local_ds is not None:
@@ -246,7 +254,7 @@ def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full
     if mode == 'zhang_local55_building_fov':
         if building_fov is None or building_fov.shape != raw_observation.shape[:-1] + (100,):
             raise ValueError('V285 needs 20x5 locally visible building features')
-    elif mode in ('zhang_eq26_local95','zhang_eq26_footprint95'):
+    elif mode in ('zhang_eq26_local95','zhang_eq26_footprint95','zhang_eq26_footprint60'):
         if building_fov is None or building_fov.shape != raw_observation.shape[:-1] + (40,):
             raise ValueError('V286/V287 need 20x2 locally detected NFZ-center positions')
     elif building_fov is not None:
@@ -279,7 +287,7 @@ def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full
                 raise ValueError('V285 building FOV must mask every unseen record')
             return torch.cat((encoded[..., :14], local_ds.to(torch.float32), encoded[..., 514:-3],
                               building_fov.to(torch.float32), encoded[..., -3:]), dim=-1)
-        if mode in ('zhang_eq26_local95','zhang_eq26_footprint95'):
+        if mode in ('zhang_eq26_local95','zhang_eq26_footprint95','zhang_eq26_footprint60'):
             if not isinstance(building_fov, torch.Tensor) or building_fov.device != encoded.device:
                 raise ValueError('V286 NFZ-center sensor must be on the Actor device')
             pairs = building_fov.reshape(*building_fov.shape[:-1],20,2)
@@ -309,7 +317,7 @@ def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full
             raise ValueError('V285 building FOV must mask every unseen record')
         return np.concatenate((encoded[..., :14], masses, encoded[..., 514:-3],
                                rec.reshape(*rec.shape[:-2],100), encoded[..., -3:]), axis=-1)
-    if mode in ('zhang_eq26_local95','zhang_eq26_footprint95'):
+    if mode in ('zhang_eq26_local95','zhang_eq26_footprint95','zhang_eq26_footprint60'):
         pairs = np.asarray(building_fov,dtype=np.float32).reshape(*building_fov.shape[:-1],20,2)
         padding = np.all(pairs==1.0,axis=-1)
         if (not np.isfinite(pairs).all() or not np.all((pairs>=-1.0)&(pairs<=1.0))

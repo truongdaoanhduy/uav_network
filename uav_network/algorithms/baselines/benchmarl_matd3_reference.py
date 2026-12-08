@@ -30,6 +30,7 @@ class BenchMARLMATD3Reference:
     algorithm = 'matd3'
     checkpoint_format = 'v295_paper_maddpg_td3_ctde_xy2_fixedcomm95_sharedteam_fp32'
     baseline_mode = 'v295_matd3_continuous_2d_fixed_comm'
+    expected_obs_dim = 95  # frozen V295 ABI; V331 explicit subclass overrides
 
     def __init__(self, config, observation_dim: int, state_dim: int, device='cpu',
                  *, reward_mode='shared_team', actor_pre_tanh_regularization=1e-3):
@@ -41,8 +42,11 @@ class BenchMARLMATD3Reference:
         self.num_uavs=int(config.world.num_uavs)
         self.obs_dim=int(observation_dim)
         self.state_dim=int(state_dim)
-        if self.num_uavs!=6 or self.obs_dim!=95 or self.state_dim!=570:
-            raise ValueError('V295 locked to 6 UAV × 95D Actor, 570D joint state')
+        if (self.num_uavs!=6 or self.obs_dim!=self.expected_obs_dim
+                or self.state_dim!=6*self.expected_obs_dim):
+            raise ValueError(
+                f'{type(self).__name__} locked to 6 UAV × {self.expected_obs_dim}D Actor, '
+                f'{6*self.expected_obs_dim}D joint state')
         a=config.matd3
         self.gamma=float(a.gamma)
         self.tau=float(a.tau)
@@ -77,7 +81,7 @@ class BenchMARLMATD3Reference:
         with torch.no_grad():
             obs=torch.as_tensor(observations,dtype=torch.float32,device=self.device)
             if obs.ndim!=3 or tuple(obs.shape[1:])!=(self.num_uavs,self.obs_dim):
-                raise ValueError('V295 requires [B,6,95] local observations')
+                raise ValueError(f'{type(self).__name__} requires [B,6,{self.obs_dim}] local observations')
             z=torch.stack([actor(obs[:,i]) for i,actor in enumerate(self.actors)],dim=1)
             xy=torch.tanh(z)
             if not deterministic:
@@ -212,7 +216,8 @@ class BenchMARLMATD3Reference:
         from uav_network.algorithms.configuration.schema import LearnerConfig
         ckpt=torch.load(path,map_location=device,weights_only=True)
         if ckpt.get('format')!=cls.checkpoint_format:
-            raise ValueError('Not a V295 MATD3 reference checkpoint')
+            raise ValueError('Not a V295 MATD3 reference checkpoint' if cls is BenchMARLMATD3Reference
+                             else f'Not a {cls.__name__} checkpoint')
         obj=cls(LearnerConfig.from_dict(ckpt['config']),ckpt['obs_dim'],ckpt['state_dim'],device,
                 reward_mode=ckpt['reward_mode'],
                 actor_pre_tanh_regularization=ckpt['actor_pre_tanh_regularization'])

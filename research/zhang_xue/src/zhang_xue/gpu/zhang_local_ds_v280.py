@@ -50,8 +50,11 @@ def local_ds_from_world_v280(world, *, learner_device: str):
 
     if not HAS_WARP:
         raise RuntimeError("NVIDIA Warp is required for local DS extraction")
-    if not world.params.obs_schema_v2 or int(world.buffers["obs"].shape[-1]) != 549:
-        raise ValueError("Zhang local DS requires V277 549-dimensional sensor schema")
+    expected_raw_dim = 514 + (35 if world.params.obs_schema_v2 else 0)
+    if int(world.buffers["obs"].shape[-1]) != expected_raw_dim:
+        raise ValueError("Zhang local DS raw observation schema mismatch")
+    # Native-cell DS uses only the receiver-private ledger, not V89 HELLO
+    # peer telemetry. Valid for both source-sized 90B and extended 110B HELLO.
     buf = getattr(world, "_zhang_local_ds_scratch_v280", None)
     if buf is None:
         buf = wp.zeros((world.envs, 6, 2), dtype=wp.float32, device=world.device)
