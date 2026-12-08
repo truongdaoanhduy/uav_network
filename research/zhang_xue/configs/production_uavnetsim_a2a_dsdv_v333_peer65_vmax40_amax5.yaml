@@ -1,0 +1,66 @@
+# V333 Zhang Drones 2024 local peer 5x3 within 200m, building 10x3 within 50m, speed<=40m/s and delta-speed<=5m/s per 1s step, HELLO90.
+# Frozen V313 scenario remains unmodified for reproducibility.
+# All 802.11/A2A/PHY/MAC values come from UavNetSim original source (V311 generated snapshot).
+# Routing is fixed to DSDV by scripts/gpu/train_fullflow.py (NOT selected here).
+# Training batch/replay/episodes/seed also fixed in scripts/gpu/train_fullflow.py.
+# DS evidence + GCS are the project application layer, NOT upstream UavNetSim.
+num_uavs: 6
+scene_v240: true
+randomize_geometry: true
+randomize_sizes: true
+obstacle_shape: rectangle
+blackout_shape: circle_m
+blackout_radius_min_m: 100
+blackout_radius_max_m: 140
+uav_initialization: gcs_quarter_disk
+launch_radius_m: 150.0
+gcs_target_exclusion_m: 201.0
+num_buildings: 10
+num_blackouts: 3
+gcs_x_m: 0.0
+gcs_y_m: 0.0
+gcs_z_m: 0.0
+grid_w: 20
+comm_action_mode: compact_3
+enable_peer_dissemination: false
+enable_data_mule_forwarding: false
+scale_obstacles_with_map: true
+map_size_m: 1000.0
+uav_alt_m: 50.0
+rect_building_height_m: 110.0
+v_max_mps: 40.0
+a_max_mps2: 5.0
+sensor_fov_half_angle_deg: 45.0
+uav_safe_distance_m: 50.0
+safety_horizon_s: 1000
+num_targets: 15
+pd: 0.9
+pf: 0.1
+ds_mf: 0.8
+ds_me: 0.8
+confirm_th: 0.95
+ds_uncertainty_ceiling: 1.0
+ds_fusion_mode: sum
+ds_aoi_eta: 0.0
+static_evidence_mode: raw_u16_count
+obs_schema_v2: false  # V333: UavNetSim HELLO 90B, raw observation 514D
+aoi_ewma_end_to_end: true
+evidence_calibration: paper_fixed
+enable_tx_power_control: false
+enable_3d_sensing_occlusion: true
+enable_accel_energy: false
+energy_full_step_preflight: true
+enable_fp_unlatch: true
+enable_tp_unlatch: false
+obs_pool_mode: semantic
+peer_reward_mode: info_gain
+aoi_reward_mode: exponential
+e_max_j: 220000.0
+w_p2p: 0.0
+lambda_b: 0.0
+battery_termination_mode: all_depleted
+rf_obstacle_model: uavnetsim_a2a
+belief_inference_mode: dempster_shafer
+shared_coverage_reward: false
+exploration_reward_mode: ds_ignorance
+w_loc_team: 0.0

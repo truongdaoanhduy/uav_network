@@ -57,6 +57,8 @@ def main() -> int:
                         help="Separate GCS RF antenna height above logical z=0; 1.5m is experiment, not source default")
     parser.add_argument("--canonical-v313", action="store_true",
                         help="Internal V313 one-flow provenance gate; public entrypoint is train_fullflow.py")
+    parser.add_argument("--canonical-v333", action="store_true",
+                        help="V333 peer65, vmax40m/s, delta-v<=5m/s/tick, peer FoV200m")
     parser.add_argument("--canonical-v332", action="store_true",
                         help="V332 10x3 obstacle Actor50 HELLO90 provenance gate")
     parser.add_argument("--canonical-v331", action="store_true",
@@ -92,7 +94,7 @@ def main() -> int:
                         help="V289: V288 Zhang hybrid Actor Linear-BN-ReLU x2 (no output or critic BN)")
     parser.add_argument("--zhang-reward-align-v288", action="store_true",
                         help="V288 opt-in Eq27 delta uncertainty + Eq28 belief crossing + V284 penalty; keep GCS and AoI")
-    parser.add_argument("--actor-observation-mode", choices=["full553", "ds_lean353", "zhang_local55", "zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95", "zhang_eq26_footprint60", "zhang_obstacle3_50"], default="full553",
+    parser.add_argument("--actor-observation-mode", choices=["full553", "ds_lean353", "zhang_local55", "zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95", "zhang_eq26_footprint60", "zhang_obstacle3_50", "zhang_obstacle_peer65"], default="full553",
                         help="V277 opt-in actor input ablation; default preserves original 553-dimensional baseline")
     parser.add_argument("--matd3-actor-bn", action="store_true", help="Opt-in last hidden BatchNorm / sqrt(width); native canonical MATD3 only")
     parser.add_argument("--matd3-actor-hidden-bn", action="store_true", help="V255: Linear-BN-ReLU-Linear-BN-ReLU-Linear-tanh MATD3 actor; canonical CTDE only")
@@ -126,8 +128,12 @@ def main() -> int:
     parser.add_argument("--allow-experimental-physics", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    if sum((bool(args.canonical_v313),bool(args.canonical_v331),bool(args.canonical_v332)))>1:
-        parser.error("V313, V331 and V332 scientific identities are mutually exclusive")
+    if sum((bool(args.canonical_v313),bool(args.canonical_v331),bool(args.canonical_v332),bool(args.canonical_v333)))>1:
+        parser.error("V313/V331/V332/V333 scientific identities are mutually exclusive")
+    if args.actor_observation_mode == "zhang_obstacle_peer65" and not args.canonical_v333:
+        parser.error("65D peer FoV observation requires --canonical-v333")
+    if args.canonical_v333 and (args.actor_observation_mode!="zhang_obstacle_peer65" or args.learned_communication):
+        parser.error("V333 requires 65D peer FoV Actor and fixed application communication")
     if args.actor_observation_mode == "zhang_obstacle3_50" and not args.canonical_v332:
         parser.error("V332 50D obstacle Actor requires --canonical-v332")
     if args.canonical_v332 and (args.actor_observation_mode!="zhang_obstacle3_50" or args.learned_communication):
@@ -138,7 +144,7 @@ def main() -> int:
         args.actor_observation_mode != "zhang_eq26_footprint60" or args.learned_communication
     ):
         parser.error("V331 requires 60D Zhang footprint Actor and fixed network communication")
-    if args.v323_network_candidate and (args.canonical_v313 or args.canonical_v331 or args.canonical_v332 or not args.v323_source_multichannel):
+    if args.v323_network_candidate and (args.canonical_v313 or args.canonical_v331 or args.canonical_v332 or args.canonical_v333 or not args.v323_source_multichannel):
         parser.error("V323 networking experiment must be separate from V313 and turn on source multi-channel")
     if args.v323_source_multichannel and not (args.v323_network_candidate
             and args.v312_upstream_routing=='dsdv' and args.v311_uavnetsim_single_source):
@@ -147,7 +153,7 @@ def main() -> int:
         parser.error("Changing GCS antenna height requires V323 distinct experiment identity")
     if not math.isfinite(args.v323_gcs_rf_antenna_height_m) or not 0<=args.v323_gcs_rf_antenna_height_m<=30:
         parser.error("GCS RF antenna height must be finite in [0,30]")
-    if (args.canonical_v313 or args.canonical_v331 or args.canonical_v332 or args.v323_network_candidate) and args.v312_upstream_routing != 'dsdv':
+    if (args.canonical_v313 or args.canonical_v331 or args.canonical_v332 or args.canonical_v333 or args.v323_network_candidate) and args.v312_upstream_routing != 'dsdv':
         parser.error("V313 production requires exactly UavNetSim DSDV, not Greedy/legacy")
     if args.v312_upstream_routing and not args.v311_uavnetsim_single_source:
         parser.error("V312 routing requires V311 upstream single-source PHY/MAC")
@@ -176,8 +182,10 @@ def main() -> int:
         from scripts.gpu.run_v293_smaller_scenario import SCENARIO as V293_SCENARIO
         if args.uavnetsim_warp_a2a_v298:
             from scripts.gpu.run_v298_uavnetsim_warp_matd3 import SCENARIO as V298_SCENARIO
-            if args.canonical_v313 or args.canonical_v331 or args.canonical_v332 or args.v323_network_candidate:
-                if args.canonical_v332:
+            if args.canonical_v313 or args.canonical_v331 or args.canonical_v332 or args.canonical_v333 or args.v323_network_candidate:
+                if args.canonical_v333:
+                    from scripts.gpu.train_fullflow_v333 import SCENARIO as required_scenario
+                elif args.canonical_v332:
                     from scripts.gpu.train_fullflow_v332 import SCENARIO as required_scenario
                 elif args.canonical_v331:
                     from scripts.gpu.train_fullflow_v331 import SCENARIO as required_scenario
@@ -213,7 +221,7 @@ def main() -> int:
         if args.batch_size < 2:
             parser.error('V289 BatchNorm actor requires batch_size >= 2')
     if args.zhang_reward_align_v288:
-        if (args.algorithm!='matd3' or args.actor_observation_mode not in ('zhang_eq26_footprint95', 'zhang_eq26_footprint60', 'zhang_obstacle3_50')
+        if (args.algorithm!='matd3' or args.actor_observation_mode not in ('zhang_eq26_footprint95', 'zhang_eq26_footprint60', 'zhang_obstacle3_50', 'zhang_obstacle_peer65')
             or not (args.learned_communication or args.matd3_reference_v295) or not args.zhang_force_action
             or not args.zhang_reward_no_shield):
             parser.error('V288 requires MATD3 + V287 95D or V331 60D footprint Actor + Zhang force + no shield + MATD3 reference or learned communication')
@@ -224,16 +232,16 @@ def main() -> int:
         if any(x.split('=')[0] in ('w_loc_team','exploration_reward_mode') for x in args.scenario_set):
             parser.error('V288 reward parameters are locked; cannot supply scenario-set reward overrides')
         args.scenario_set.extend(['w_loc_team=0.0','exploration_reward_mode=ds_ignorance'])
-    if args.actor_observation_mode in ("ds_lean353", "zhang_local55", "zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95", "zhang_eq26_footprint60", "zhang_obstacle3_50") and args.baseline_mode != "canonical_continuous":
+    if args.actor_observation_mode in ("ds_lean353", "zhang_local55", "zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95", "zhang_eq26_footprint60", "zhang_obstacle3_50", "zhang_obstacle_peer65") and args.baseline_mode != "canonical_continuous":
         parser.error("V277 lean observation is a canonical continuous MATD3/MASAC ablation only")
     if args.learned_communication and (
-        args.algorithm != "matd3" or args.actor_observation_mode not in ("zhang_local55", "zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95", "zhang_eq26_footprint60", "zhang_obstacle3_50")
+        args.algorithm != "matd3" or args.actor_observation_mode not in ("zhang_local55", "zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95", "zhang_eq26_footprint60", "zhang_obstacle3_50", "zhang_obstacle_peer65")
         or args.baseline_mode != "canonical_continuous" or args.replay_action_mode != "raw"
         or args.matd3_actor_bn or args.matd3_actor_hidden_bn or args.resume
         or args.checkpoint_interval or args.state_checkpoint
     ):
         parser.error("V282 learned communication is a separate Zhang55 hybrid MATD3 experiment; no BN/resume")
-    if args.actor_observation_mode in ('zhang_local55_building_fov','zhang_eq26_local95','zhang_eq26_footprint95','zhang_eq26_footprint60', 'zhang_obstacle3_50') and not args.zhang_reward_no_shield:
+    if args.actor_observation_mode in ('zhang_local55_building_fov','zhang_eq26_local95','zhang_eq26_footprint95','zhang_eq26_footprint60', 'zhang_obstacle3_50', 'zhang_obstacle_peer65') and not args.zhang_reward_no_shield:
         parser.error('V285/V286/V287 obstacle-FOV actor requires V284 no-shield mode')
     if args.zhang_force_action and not (args.learned_communication or args.matd3_reference_v295):
         parser.error("V283 Zhang force requires separately identified Zhang55 learned-communication variant")
@@ -300,7 +308,7 @@ def main() -> int:
                           "v290_zhang_vmax50_hidden_bn_matd3" if args.zhang_vmax50_v290 else
                           "v289_zhang_reward_actor_hidden_bn_learned_comm" if args.zhang_actor_hidden_bn_v289 else
                           "zhang95_eq27_28_29_reward_augmented_learned_comm" if args.zhang_reward_align_v288 else
-                          "zhang95_eq26_footprint_force_reward_no_shield_learned_comm" if args.actor_observation_mode in ("zhang_eq26_footprint95", "zhang_eq26_footprint60", "zhang_obstacle3_50") else
+                          "zhang95_eq26_footprint_force_reward_no_shield_learned_comm" if args.actor_observation_mode in ("zhang_eq26_footprint95", "zhang_eq26_footprint60", "zhang_obstacle3_50", "zhang_obstacle_peer65") else
                           "zhang95_eq26_force_reward_no_shield_learned_comm" if args.actor_observation_mode == "zhang_eq26_local95" else
                           "zhang155_fov_force_reward_no_shield_learned_comm" if args.actor_observation_mode == "zhang_local55_building_fov" else
                           "zhang55_force_reward_no_shield_learned_comm" if args.zhang_reward_no_shield else
@@ -326,7 +334,7 @@ def main() -> int:
                               "v290_zhang_vmax50_hidden_bn_95d_matd3" if args.zhang_vmax50_v290 else
                               "v289_zhang_reward_hidden_bn_95d_matd3_learned_comm" if args.zhang_actor_hidden_bn_v289 else
                               "v288_zhang_analogy_reward_95d_matd3_learned_comm" if args.zhang_reward_align_v288 else
-                              "zhang95_eq26_footprint_matd3_learned_comm" if args.actor_observation_mode in ("zhang_eq26_footprint95", "zhang_eq26_footprint60", "zhang_obstacle3_50") else
+                              "zhang95_eq26_footprint_matd3_learned_comm" if args.actor_observation_mode in ("zhang_eq26_footprint95", "zhang_eq26_footprint60", "zhang_obstacle3_50", "zhang_obstacle_peer65") else
                               "zhang95_eq26_matd3_learned_comm" if args.actor_observation_mode == "zhang_eq26_local95" else
                               "zhang155_building_fov_matd3_learned_comm" if args.actor_observation_mode == "zhang_local55_building_fov" else
                               "zhang55_hybrid_matd3_learned_comm" if args.learned_communication
@@ -367,21 +375,22 @@ def main() -> int:
         "v295_reward_mode": "shared_team" if args.matd3_reference_v295 else None,
         "v295_actor_pre_tanh_regularization": 0.001 if args.matd3_reference_v295 else None,
         "ddpg_small_head_init_range": 0.003 if args.ddpg_small_head_v294 else None,
-        "v292_accel_limit_mps2": 10.0 if args.zhang_amax10_v292 else None,
+        "v292_accel_limit_mps2": 10.0 if args.zhang_amax10_v292 and not args.canonical_v333 else None,
         "v291_target_criterion": "mF_ge_0.95_only" if args.zhang_confirm95_v291 else None,
-        "v290_max_speed_mps": 50.0 if args.zhang_vmax50_v290 else None,
+        "v290_max_speed_mps": 50.0 if args.zhang_vmax50_v290 and not args.canonical_v333 else None,
         "v290_accel_limit_mps2": 5.0 if args.zhang_vmax50_v290 and not args.zhang_amax10_v292 else None,
         "actor_bn_policy": ("train_on_delayed_actor_grad_only__rollout_and_target_running_stats" if args.zhang_actor_hidden_bn_v289 else None),
         "zhang_cognitive_omega1":30.0 if args.zhang_reward_align_v288 else None,
         "zhang_target_omega2":10.0 if args.zhang_reward_align_v288 else None,
         "v288_cognitive_rule":('sum_cell_mU_previous_minus_current' if args.zhang_reward_align_v288 else None),
         "v288_target_rule":('team_belief_mF_upcross_tau_without_truth_check' if args.zhang_reward_align_v288 else None),
-        "zhang_footprint_intersection_detection": bool(args.actor_observation_mode in ("zhang_eq26_footprint95", "zhang_eq26_footprint60", "zhang_obstacle3_50")),
-        "obstacle_detection_assumption": ("footprint_intersection_exact_center_after_recognition" if args.actor_observation_mode in ("zhang_eq26_footprint95", "zhang_eq26_footprint60", "zhang_obstacle3_50") else
+        "zhang_footprint_intersection_detection": bool(args.actor_observation_mode in ("zhang_eq26_footprint95", "zhang_eq26_footprint60", "zhang_obstacle3_50", "zhang_obstacle_peer65")),
+        "local_peer_fov_schema": "5x(distance, self-minus-peer XY) within circular200m, padded zeros, peer-ID ordered" if args.actor_observation_mode == "zhang_obstacle_peer65" else None,
+        "obstacle_detection_assumption": ("footprint_intersection_exact_center_after_recognition" if args.actor_observation_mode in ("zhang_eq26_footprint95", "zhang_eq26_footprint60", "zhang_obstacle3_50", "zhang_obstacle_peer65") else
                                           "center_in_fov" if args.actor_observation_mode == "zhang_eq26_local95" else None),
-        "local_building_fov": bool(args.actor_observation_mode in ("zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95", "zhang_eq26_footprint60", "zhang_obstacle3_50")),
+        "local_building_fov": bool(args.actor_observation_mode in ("zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95", "zhang_eq26_footprint60", "zhang_obstacle3_50", "zhang_obstacle_peer65")),
         "zhang_eq26_center_observation": bool(args.actor_observation_mode in ("zhang_eq26_local95", "zhang_eq26_footprint95", "zhang_eq26_footprint60")),
-        "local_building_fov_schema": ("10x(d_to_rectangle_edge,uav_minus_center_xy), circular footprint FoV, nearest-center-first, pad(0,0,0)" if args.actor_observation_mode == "zhang_obstacle3_50" else
+        "local_building_fov_schema": ("10x(d_to_rectangle_edge,uav_minus_center_xy), circular footprint FoV, nearest-center-first, pad(0,0,0)" if args.actor_observation_mode in ("zhang_obstacle3_50", "zhang_obstacle_peer65") else
                                       "20x(uav_x-center_x,uav_y-center_y), footprint-detected, nearest-first, pad(1,1)" if args.actor_observation_mode in ("zhang_eq26_footprint95", "zhang_eq26_footprint60") else
                                       "20x(uav_x-center_x,uav_y-center_y), nearest-first, pad(1,1)" if args.actor_observation_mode == "zhang_eq26_local95" else
                                       "20x(center_dx,center_dy,half_width,half_length,visible)" if args.actor_observation_mode == "zhang_local55_building_fov" else None),
@@ -457,7 +466,7 @@ def main() -> int:
         np.random.seed(args.seed)
         torch.manual_seed(args.seed)
         overrides = {"strict_braking_terminate": bool(args.strict_braking_terminate),
-                     "emit_pooled_observation": args.actor_observation_mode not in ("zhang_local55", "zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95", "zhang_eq26_footprint60", "zhang_obstacle3_50"),
+                     "emit_pooled_observation": args.actor_observation_mode not in ("zhang_local55", "zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95", "zhang_eq26_footprint60", "zhang_obstacle3_50", "zhang_obstacle_peer65"),
                      "zhang_force_action": bool(args.zhang_force_action),
                      "zhang_reward_no_shield": bool(args.zhang_reward_no_shield),
                      "swept_penalty_optin": bool(args.v306_swept_penalty),
@@ -513,6 +522,16 @@ def main() -> int:
             from scripts.gpu.train_fullflow import validate_effective_v313
             validate_effective_v313(params,args)
             result["v313_single_production_flow"]=True
+        if args.canonical_v333:
+            import os
+            if os.environ.get("UAV_V330_DYNAMIC_PHY_CPU","0") != "0":
+                raise ValueError("V333 source HELLO90 forbids dynamic-PHY experimental override")
+            from scripts.gpu.train_fullflow_v333 import validate_effective_v333
+            validate_effective_v333(params,args)
+            result['v333_single_production_flow']=True
+            result['v333_max_speed_mps']=40.0
+            result['v333_max_delta_velocity_mps_per_step']=5.0
+            result['v333_peer_sensor_radius_m']=200.0
         if args.canonical_v332:
             import os
             if os.environ.get("UAV_V330_DYNAMIC_PHY_CPU","0") != "0":
@@ -533,7 +552,7 @@ def main() -> int:
             from scripts.gpu.v312_uavnetsim_routing_contract import verify_v312_routing_source
             result["v312_upstream_routing_contract"] = verify_v312_routing_source(ROOT, params)
             result["v312_routing_profile"] = params.routing_profile
-        if args.zhang_vmax50_v290 and (params.v_max_mps != 50.0
+        if args.zhang_vmax50_v290 and not args.canonical_v333 and (params.v_max_mps != 50.0
                or params.a_max_mps2 != (10.0 if args.zhang_amax10_v292 else 5.0)
                or params.dt_s != 1.0):
             raise ValueError('V290–V292 require v_max=50, dt=1 and isolated acceleration cap')
@@ -571,7 +590,7 @@ def main() -> int:
         from zhang_xue.learners.actor_adapter import actor_observation_dim_v277
         raw_dim = int(world.buffers["obs"].shape[-1])
         obs_dim = actor_observation_dim_v277(raw_dim, args.actor_observation_mode, int(world.buffers["mask"].shape[-1]))
-        if args.actor_observation_mode in ("ds_lean353", "zhang_local55", "zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95", "zhang_eq26_footprint60", "zhang_obstacle3_50") and int(world.buffers["mask"].shape[-1]) != 3:
+        if args.actor_observation_mode in ("ds_lean353", "zhang_local55", "zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95", "zhang_eq26_footprint60", "zhang_obstacle3_50", "zhang_obstacle_peer65") and int(world.buffers["mask"].shape[-1]) != 3:
             raise ValueError("Lean observations require 3-way compact communication mode")
         result["actor_observation_mode"] = args.actor_observation_mode
         result["actor_observation_dim"] = obs_dim
@@ -618,6 +637,9 @@ def main() -> int:
         if args.matd3_reference_v295:
             from uav_network.algorithms.baselines.benchmarl_matd3_reference import BenchMARLMATD3Reference
             learner_cls = BenchMARLMATD3Reference
+            if args.canonical_v333:
+                from uav_network.algorithms.baselines.benchmarl_matd3_peer65_v333 import BenchMARLMATD3Peer65V333
+                learner_cls = BenchMARLMATD3Peer65V333
             if args.canonical_v332:
                 from uav_network.algorithms.baselines.benchmarl_matd3_zhang3_v332 import BenchMARLMATD3Zhang3V332
                 learner_cls = BenchMARLMATD3Zhang3V332
@@ -641,7 +663,7 @@ def main() -> int:
         def encoded_obs():
             raw = wp.to_torch(world.buffers["obs"]).to(args.learner_device)
             masks = wp.to_torch(world.buffers["mask"]).to(args.learner_device, dtype=torch.float32)
-            if args.actor_observation_mode in ("zhang_local55", "zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95", "zhang_eq26_footprint60", "zhang_obstacle3_50"):
+            if args.actor_observation_mode in ("zhang_local55", "zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95", "zhang_eq26_footprint60", "zhang_obstacle3_50", "zhang_obstacle_peer65"):
                 from zhang_xue.gpu.zhang_local_ds_v280 import local_ds_from_world_v280
                 local = local_ds_from_world_v280(world, learner_device=args.learner_device)
                 if args.actor_observation_mode == "zhang_local55_building_fov":
@@ -649,6 +671,13 @@ def main() -> int:
                     local_buildings = building_fov_from_world_v285(world, learner_device=args.learner_device)
                     return encode_actor_observation_v277(raw, masks, args.actor_observation_mode,
                                                         local_ds=local, building_fov=local_buildings)
+                if args.actor_observation_mode == "zhang_obstacle_peer65":
+                    from zhang_xue.gpu.zhang_obstacle3_v332 import obstacle3_from_world_v332
+                    from zhang_xue.gpu.zhang_peer_fov_v333 import peer_fov_from_world_v333
+                    return encode_actor_observation_v277(raw,masks,args.actor_observation_mode,
+                        local_ds=local,
+                        building_fov=obstacle3_from_world_v332(world,learner_device=args.learner_device),
+                        peer_fov=peer_fov_from_world_v333(world,learner_device=args.learner_device))
                 if args.actor_observation_mode == "zhang_obstacle3_50":
                     from zhang_xue.gpu.zhang_obstacle3_v332 import obstacle3_from_world_v332
                     triples = obstacle3_from_world_v332(world,learner_device=args.learner_device)
@@ -957,10 +986,10 @@ def main() -> int:
             }
             result["zhang_penalty_total_from_events"]=float(-30*(entry+collision)-20*outside)
         result["mission_snapshot"] = mission_snapshot(world)
-        if args.canonical_v313 or args.canonical_v331 or args.canonical_v332 or args.v323_network_candidate:
+        if args.canonical_v313 or args.canonical_v331 or args.canonical_v332 or args.canonical_v333 or args.v323_network_candidate:
             from zhang_xue.gpu.metrics_v313 import read_production_metrics
             result["v313_episode_network_metrics"] = read_production_metrics(world.network)
-        if args.v312_upstream_routing and not (args.canonical_v313 or args.canonical_v331 or args.canonical_v332 or args.v323_network_candidate):
+        if args.v312_upstream_routing and not (args.canonical_v313 or args.canonical_v331 or args.canonical_v332 or args.canonical_v333 or args.v323_network_candidate):
             from zhang_xue.gpu.metrics_v312 import read_uavnetsim_gcs_metrics_v312
             net_metrics = read_uavnetsim_gcs_metrics_v312(world.network)
             rows=net_metrics.pop("rows")
@@ -991,7 +1020,7 @@ def main() -> int:
                         zhang_reward_align_v288=bool(args.zhang_reward_align_v288),
                         uavnetsim_warp_a2a_v298=bool(args.uavnetsim_warp_a2a_v298),
                         e2e_window=int(args.e2e_window),
-                        production_v313=bool(args.canonical_v313 or args.canonical_v331 or args.canonical_v332),
+                        production_v313=bool(args.canonical_v313 or args.canonical_v331 or args.canonical_v332 or args.canonical_v333),
             )
             if args.matd3_actor_bn or args.matd3_actor_hidden_bn: result["actor_eval_diagnostics"] = learner.end_eval_diagnostics()
         if args.zhang_reward_align_v288:

@@ -204,8 +204,12 @@ def step_normalized_xy_2d(env, norm_xy, destination, route_mask):
 # This changes only which *derived features* the neural policy consumes.
 def actor_observation_dim_v277(raw_dim: int, mode: str = 'full553', route_mask_dim: int = 3) -> int:
     """Return learner input size; reject unknown sensor or action schemas."""
-    if mode not in ('full553', 'ds_lean353', 'zhang_local55', 'zhang_local55_building_fov', 'zhang_eq26_local95', 'zhang_eq26_footprint95', 'zhang_eq26_footprint60', 'zhang_obstacle3_50'):
+    if mode not in ('full553', 'ds_lean353', 'zhang_local55', 'zhang_local55_building_fov', 'zhang_eq26_local95', 'zhang_eq26_footprint95', 'zhang_eq26_footprint60', 'zhang_obstacle3_50', 'zhang_obstacle_peer65'):
         raise ValueError(f'Unknown actor observation mode: {mode!r}')
+    if mode == 'zhang_obstacle_peer65':
+        if raw_dim != 514 or route_mask_dim != 3:
+            raise ValueError('V333 peer65 requires raw514 and 3-way route mask')
+        return 65
     if mode == 'zhang_obstacle3_50':
         if raw_dim != 514 or route_mask_dim != 3:
             raise ValueError('zhang_obstacle3_50 requires raw514 and three-way route mask')
@@ -226,7 +230,7 @@ def actor_observation_dim_v277(raw_dim: int, mode: str = 'full553', route_mask_d
     return raw_dim + 1 + route_mask_dim
 
 
-def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full553', *, local_ds=None, building_fov=None):
+def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full553', *, local_ds=None, building_fov=None, peer_fov=None):
     """Serialize policy features without introducing simulator truth or GCS oracle.
 
     full553: all five 10x10 maps.
@@ -238,6 +242,9 @@ def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full
       building records before the final 3 communication-mask bits (155D).
     zhang_eq26_local95: 20x2 detected NFZ-center relative XY pairs packed
       before the final 3 communication-mask bits (95D, Zhang Eq.26).
+    zhang_obstacle_peer65: 50D Zhang obstacle baseline + 5 UAV peers x 3D
+      [distance, self_x-peer_x, self_y-peer_y] gated by circular 200m FoV,
+      pad all three values by zero outside FoV, no HELLO pose telemetry.
     zhang_obstacle3_50: source HELLO90, 514D raw -> 50D learner;
       10x3 distance to rectangular boundary plus relative center xy, normalized;
       circular 50 m FOV and zero padding (Drones 2024, Sec. 4.2 adaptation).
@@ -247,13 +254,13 @@ def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full
     zhang_eq26_footprint95: the same 95D ABI, except detection requires
       intersecting the rectangular footprint, not its center within FOV.
     """
-    if mode not in ('full553', 'ds_lean353', 'zhang_local55', 'zhang_local55_building_fov', 'zhang_eq26_local95', 'zhang_eq26_footprint95', 'zhang_eq26_footprint60', 'zhang_obstacle3_50'):
+    if mode not in ('full553', 'ds_lean353', 'zhang_local55', 'zhang_local55_building_fov', 'zhang_eq26_local95', 'zhang_eq26_footprint95', 'zhang_eq26_footprint60', 'zhang_obstacle3_50', 'zhang_obstacle_peer65'):
         raise ValueError(f'Unknown actor observation mode: {mode!r}')
     if mode != 'full553':
-        required_dim = 514 if mode in ('zhang_eq26_footprint60','zhang_obstacle3_50') else 549
+        required_dim = 514 if mode in ('zhang_eq26_footprint60','zhang_obstacle3_50','zhang_obstacle_peer65') else 549
         if raw_observation.shape[-1] != required_dim or route_mask.shape[-1] != 3:
             raise ValueError(f'{mode} requires raw{required_dim} and a compact 3-way route mask')
-    if mode in ('zhang_local55', 'zhang_local55_building_fov', 'zhang_eq26_local95', 'zhang_eq26_footprint95', 'zhang_eq26_footprint60', 'zhang_obstacle3_50'):
+    if mode in ('zhang_local55', 'zhang_local55_building_fov', 'zhang_eq26_local95', 'zhang_eq26_footprint95', 'zhang_eq26_footprint60', 'zhang_obstacle3_50', 'zhang_obstacle_peer65'):
         if local_ds is None or local_ds.shape != raw_observation.shape[:-1] + (2,):
             raise ValueError('zhang_local55 requires private native-cell [F,U] for each UAV')
     elif local_ds is not None:
@@ -261,7 +268,7 @@ def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full
     if mode == 'zhang_local55_building_fov':
         if building_fov is None or building_fov.shape != raw_observation.shape[:-1] + (100,):
             raise ValueError('V285 needs 20x5 locally visible building features')
-    elif mode == 'zhang_obstacle3_50':
+    elif mode in ('zhang_obstacle3_50','zhang_obstacle_peer65'):
         if building_fov is None or building_fov.shape != raw_observation.shape[:-1] + (30,):
             raise ValueError('V332 requires (env,6,30) Zhang obstacle triples')
     elif mode in ('zhang_eq26_local95','zhang_eq26_footprint95','zhang_eq26_footprint60'):
@@ -269,7 +276,23 @@ def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full
             raise ValueError('V286/V287 need 20x2 locally detected NFZ-center positions')
     elif building_fov is not None:
         raise ValueError('Building features only belong in Zhang obstacle observation modes')
-    if mode == 'zhang_obstacle3_50':
+    if mode == 'zhang_obstacle_peer65':
+        if peer_fov is None or peer_fov.shape != raw_observation.shape[:-1] + (15,):
+            raise ValueError('V333 peer field needs 5x3 local FoV triples')
+        import torch as _torch
+        if isinstance(peer_fov, _torch.Tensor):
+            ok=bool(_torch.isfinite(peer_fov).all()) and bool((peer_fov.reshape(*peer_fov.shape[:-1],5,3)[...,0]>=0).all())
+            ok=ok and bool((peer_fov.reshape(*peer_fov.shape[:-1],5,3)[...,0]<=0.200001).all())
+            ok=ok and bool((peer_fov.reshape(*peer_fov.shape[:-1],5,3)[...,1:].abs()<=0.200001).all())
+        else:
+            arr=np.asarray(peer_fov,dtype=np.float32).reshape(*peer_fov.shape[:-1],5,3)
+            ok=(np.isfinite(arr).all() and np.all((arr[...,0]>=0)&(arr[...,0]<=0.200001))
+                and np.all(np.abs(arr[...,1:])<=0.200001))
+        if not ok:
+            raise ValueError('V333 peer triples must be finite and inside 200m FoV')
+    elif peer_fov is not None:
+        raise ValueError('Peer field only valid in V333 peer65 mode')
+    if mode in ('zhang_obstacle3_50','zhang_obstacle_peer65'):
         import torch as _torch
         if isinstance(building_fov, _torch.Tensor):
             triples=building_fov.reshape(*building_fov.shape[:-1],10,3)
@@ -311,6 +334,13 @@ def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full
                 raise ValueError('V285 building FOV must mask every unseen record')
             return torch.cat((encoded[..., :14], local_ds.to(torch.float32), encoded[..., 514:-3],
                               building_fov.to(torch.float32), encoded[..., -3:]), dim=-1)
+        if mode == 'zhang_obstacle_peer65':
+            if (not isinstance(building_fov,torch.Tensor) or building_fov.device!=encoded.device
+                    or not isinstance(peer_fov,torch.Tensor) or peer_fov.device!=encoded.device):
+                raise ValueError('V333 peer and building sensors must be on Actor device')
+            return torch.cat((encoded[...,:14],local_ds.to(torch.float32),encoded[...,514:-3],
+                              building_fov.to(torch.float32),peer_fov.to(torch.float32),
+                              encoded[...,-3:]),dim=-1)
         if mode == 'zhang_obstacle3_50':
             if not isinstance(building_fov, torch.Tensor) or building_fov.device != encoded.device:
                 raise ValueError('V332 obstacle tensor must be on the Actor device')
@@ -347,6 +377,10 @@ def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full
             raise ValueError('V285 building FOV must mask every unseen record')
         return np.concatenate((encoded[..., :14], masses, encoded[..., 514:-3],
                                rec.reshape(*rec.shape[:-2],100), encoded[..., -3:]), axis=-1)
+    if mode == 'zhang_obstacle_peer65':
+        return np.concatenate((encoded[...,:14],masses,encoded[...,514:-3],
+                               np.asarray(building_fov,dtype=np.float32),
+                               np.asarray(peer_fov,dtype=np.float32),encoded[...,-3:]),axis=-1)
     if mode == 'zhang_obstacle3_50':
         return np.concatenate((encoded[...,:14],masses,encoded[...,514:-3],
                                np.asarray(building_fov,dtype=np.float32),encoded[...,-3:]),axis=-1)
