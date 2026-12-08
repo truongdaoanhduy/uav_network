@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "base_commit": "ba3a35bb4132bd0e7f873d7997b4cc706243072d",
+  "policy": "ONE_GATE_AT_A_TIME; no mass pytest; only sha-sealed files considered locked; new bugs reopen then re-lock",
+  "gates": [
+    {
+      "id": "G01",
+      "name": "Full action ingress and independent HELLO/DATA RF settings",
+      "status": "LOCKED_CPU",
+      "scope": "ONLY DataPowerWorldV343.step_radio_power preflight/commit contract; no PHY/MAC guarantee",
+      "locked_sha256": {
+        "scripts/gpu/data_power_world_v343.py": "1c0eb502aedd834174fa82bd380b10c8684c8b89b0365ab3528ba546ae681448",
+        "tests/test_v349_g01_action_ingress.py": "fcd9b21128b2a3d54bbdf4fa55d65a1bc43e2ae701e674f1921d9196d5132d2f",
+        "scripts/audit/verify_gate_locks_v349.py": "9e37d915fe9c2bb370f409f9d4ef3cf1ebacd8951a4effcf514b8d2bd1471b78",
+        "tests/test_v349_gate_locks.py": "fff09dea24bd6b28c313bf7e3f6ed089adcff1393d71741f30d6c90616708e66"
+      },
+      "evidence": {
+        "red": "6/6 float16, float64, bfloat16 for HELLO/DATA rejected only after mutation in V348; six tests failed before fix",
+        "green_new": "13 gate-specific passing cases run in small batches (6 dtype+1 success+4 invalid watts+2 edge)",
+        "green_existing": "6 V348 malformed action, 4 V348 environment flag, 1 V343 invalid DATA watt regression",
+        "environment": "Warp 1.18.0 CPU, Torch FP32; NVIDIA CUDA driver unavailable"
+      },
+      "reopen_protocol": "Do not modify these files without marking G01 REOPENED in manifest, stating the reason, writing red test, fixing, rerunning gate 01 tests and updating sha in a separate commit."
+    },
+    {
+      "id": "G02",
+      "name": "HELLO schedule and receiver-local neighbor telemetry cache",
+      "status": "PENDING",
+      "locked_sha256": {}
+    },
+    {
+      "id": "G03",
+      "name": "DATA recipient mask and application injection into real queue",
+      "status": "PENDING",
+      "locked_sha256": {}
+    },
+    {
+      "id": "G04",
+      "name": "PHY desired power, CCA, SINR and per-frame latch",
+      "status": "PENDING",
+      "locked_sha256": {}
+    },
+    {
+      "id": "G05",
+      "name": "MAC DCF event order, retries and per-hop ACK",
+      "status": "PENDING",
+      "locked_sha256": {}
+    },
+    {
+      "id": "G06",
+      "name": "DSDV routing, expiry, dedup and multi-hop forwarding",
+      "status": "PENDING",
+      "locked_sha256": {}
+    },
+    {
+      "id": "G07",
+      "name": "DS per-origin evidence sharing, merge, E2E ACK and GCS AoI",
+      "status": "PENDING",
+      "locked_sha256": {}
+    },
+    {
+      "id": "G08",
+      "name": "Zhang diagonal force/movement, sensing FoV and no-shield penalties",
+      "status": "PENDING",
+      "locked_sha256": {}
+    },
+    {
+      "id": "G09",
+      "name": "UAV battery: propulsion, TX, RX and idle energy",
+      "status": "PENDING",
+      "locked_sha256": {}
+    },
+    {
+      "id": "G10",
+      "name": "Decentralized observation ABI, peer ID slots, local truth isolation",
+      "status": "PENDING",
+      "locked_sha256": {}
+    },
+    {
+      "id": "G11",
+      "name": "Hybrid MATD3: actor/critic/gradient, replay and optimizer",
+      "status": "PENDING",
+      "locked_sha256": {}
+    },
+    {
+      "id": "G12",
+      "name": "Full-flow CPU integration, source parity evidence, CUDA and long training",
+      "status": "PENDING",
+      "locked_sha256": {}
+    }
+  ]
+}

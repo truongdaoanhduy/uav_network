@@ -71,6 +71,11 @@ class DataPowerWorldV343(HelloRecipientWorldV341):
         self._preflight_v80_motion_flags()
         if not isinstance(data_power_w,torch.Tensor) or not data_power_w.is_floating_point():
             raise ValueError('DATA power must be a floating tensor')
+        # The Warp target arrays are float32. Accepting float16/bfloat16/float64
+        # allows a late wp.copy dtype exception AFTER the other power setting
+        # was committed, violating atomic validation of this 4-head action.
+        if data_power_w.dtype != torch.float32:
+            raise ValueError('DATA power must be torch.float32')
         if data_power_w.shape!=(self.envs,6) or not bool(torch.isfinite(data_power_w).all()):
             raise ValueError('DATA power must have shape (envs,6) with finite values')
         if not bool(((data_power_w>=MIN_POWER)&(data_power_w<=MAX_POWER)).all()):
@@ -83,6 +88,8 @@ class DataPowerWorldV343(HelloRecipientWorldV341):
             not bool(torch.isfinite(hello_power_w).all()) or
             not bool(((hello_power_w>=MIN_POWER)&(hello_power_w<=MAX_POWER)).all())):
             raise ValueError('HELLO power must be a finite (envs,6) floating tensor in [0.025,0.5] W')
+        if hello_power_w.dtype != torch.float32:
+            raise ValueError('HELLO power must be torch.float32')
         device_type='cuda' if 'cuda' in self.device else 'cpu'
         if data_power_w.device.type!=device_type or hello_power_w.device.type!=device_type:
             raise ValueError('HELLO and DATA power must match the world device')
