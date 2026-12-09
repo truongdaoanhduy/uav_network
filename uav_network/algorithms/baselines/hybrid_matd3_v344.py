@@ -27,12 +27,23 @@ def _mlp(inp:int,out:int):
 
 class HybridMATD3V344:
     def __init__(self,*,obs_dim:int=95,device:str='cpu',seed:int=44,
-                 fixed_hello_power_w:float|None=None):
+                 fixed_hello_power_w:float|None=None,
+                 max_learned_power_w:float=.5):
         # V370 opt-in only: 90D drops 5 redundant derived peer-distances
         # while keeping every decoded HELLO field, DSDV recipient mask and
         # both local previous RF settings. Frozen 95D remains the default.
         if type(obs_dim) is not int or obs_dim not in (95,90,60):
             raise ValueError('V344/V370 actor ABI requires 95D, compact90D, or DSDV90 no-peer60D')
+        if (not isinstance(max_learned_power_w,(float,int))
+            or not math.isfinite(max_learned_power_w)
+            or not .025<max_learned_power_w<=.5):
+            raise ValueError('max_learned_power_w must be finite in (.025,0.5]')
+        self.learned_power_max_w=float(max_learned_power_w)
+        # Mapping of learned tanh power head [-1,+1] into ORIGINAL critic
+        # radio-action coordinates [-1,-1+2*(P_CAP-.025)/(.5-.025)].
+        # Both actor policy/target/critic and physical PHY share this mapping;
+        # no hard-clamp with a fictional gradient outside the allowed range.
+        self._learned_power_scale=(self.learned_power_max_w-.025)/(.5-.025)
         self.obs_dim=obs_dim;self.device=torch.device(device)
         # V368 opt-in: retain the same 95D observation, 4D executed action
         # and critic input, but REMOVE the HELLO head from actor outputs.
@@ -85,6 +96,12 @@ class HybridMATD3V344:
         return torch.cat((xy,continuous[...,2:]),dim=-1)
 
     def _policy_to_executed_cont(self,policy_cont):
+        # V371: cap *both* learned PHY powers to the same 100mW ceiling.
+        # Affine compression is differentiable for MATD3 and applies to
+        # acting, target-policy smoothing and delayed actor updates.
+        if self._learned_power_scale!=1.:
+            radios=-1.+(policy_cont[...,2:]+1.)*self._learned_power_scale
+            policy_cont=torch.cat((policy_cont[...,:2],radios),dim=-1)
         # In fixed HELLO mode the learned DATA head is index 2, while the
         # executed/replay 4D ABI remains [XY, P_HELLO_FIXED, P_DATA].
         if self.fixed_hello_normalized is not None:

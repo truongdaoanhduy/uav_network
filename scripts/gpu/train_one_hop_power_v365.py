@@ -61,7 +61,10 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
      learning_starts:int=2,updates_per_step:int=1,epsilon:float=.3,
      power_mode:str='learned_both',idle_power_w:float=.2,rx_power_w:float=.25,
      learner_device:str='cpu',hello_frame_bytes:int=110,
-     peer_observation_mode:str='auto',actor_obs_mode:str='full95'):
+     peer_observation_mode:str='auto',actor_obs_mode:str='full95',
+     max_learned_power_w:float=.5):
+    if not isinstance(max_learned_power_w,(int,float)) or not np.isfinite(max_learned_power_w) or not P_MIN<max_learned_power_w<=P_MAX:
+        raise ValueError('max_learned_power_w must be in (0.025,0.5]')
     if actor_obs_mode not in ('full95','compact90','nopeer60'):
         raise ValueError('actor_obs_mode must be full95, compact90 or nopeer60')
     if actor_obs_mode=='nopeer60' and hello_frame_bytes!=90:
@@ -98,6 +101,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
     model=HybridMATD3V344(
         obs_dim=actor_obs_dim,device=learner_device,seed=seed,
         fixed_hello_power_w=POWER_REF if power_mode=='fixed_hello_learn_data' else None,
+        max_learned_power_w=float(max_learned_power_w),
     )
     prior_hello=torch.full((envs,6),POWER_REF)
     prior_data=prior_hello.clone()
@@ -107,12 +111,15 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
     previous={key:world.network.data[key].numpy().astype(np.int64).copy()
               for key in ('gcs_max_gain_v364','peer_max_gain_v364')}
     sum_fields={'gcs_packets':0,'peer_packets':0,'hello_packets':0,
+                'hello_tx_airtime_us':0,'data_tx_airtime_us':0,
+                'uav_total_tx_airtime_us':0,
                 'gcs_max_count_gain':0,'peer_max_count_gain':0,
                 'radio_energy_j':0.,'reward_total':0.,'mission_reward_total':0.,
                 'mac_retries':0,'replay_transitions_generated':0,
                 'candidate_peer_decisions':0,'candidate_gcs_decisions':0,
                 'candidate_silent_decisions':0,'allowed_active_peer_decisions':0}
     power_hello_sum=power_data_sum=0.
+    max_hello_setting=max_data_setting=0.
     bad_overflow=0
     for t in range(steps):
         obs=hop_observation95_v365(world,prior_hello,prior_data)
@@ -125,9 +132,16 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         action=model.act(obs,epsilon=1. if t<learning_starts else epsilon)
         act=action['continuous'].detach().clone()
         if t<learning_starts:
-            # Baseline random exploration in training warmup, keeping the
-            # same executed circular XY force projection as the old runner.
-            act=model._project_executed_xy(torch.rand_like(act)*2-1)
+            # Legacy .5W path retains RNG and exact prior exploration.
+            # V371 capped path samples learned heads first, then passes
+            # through SAME differentiable execution mapping as actor/target.
+            if float(max_learned_power_w)<P_MAX:
+                policy_random=torch.rand(
+                    (*act.shape[:2],model.actor_policy_cont_dim),device=act.device,
+                    dtype=act.dtype)*2-1
+                act=model._policy_to_executed_cont(policy_random)
+            else:
+                act=model._project_executed_xy(torch.rand_like(act)*2-1)
             act*=(obs[...,9:10].to(act.device)>.5)
             if power_mode=='fixed_hello_learn_data':
                 # Exploration may randomize XY/P_DATA, never the fixed HELLO
@@ -152,6 +166,17 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
            if power_mode=='fixed_hello_learn_data'
            else normalized_power_w_v365(executed[...,2]))
         d=normalized_power_w_v365(executed[...,3])
+        if float(max_learned_power_w)<P_MAX:
+            active=obs[...,9].detach().cpu()>.5
+            # Inactive actors execute zero action; avoid mapping '0'
+            # into an invalid 262.5mW radio configuration for a dead UAV.
+            if power_mode!='fixed_hello_learn_data':
+                h=torch.where(active,h,torch.full_like(h,P_MIN))
+            d=torch.where(active,d,torch.full_like(d,P_MIN))
+            if bool((h>max(POWER_REF,max_learned_power_w)+1e-6).any()) or bool((d>max_learned_power_w+1e-6).any()):
+                raise RuntimeError('Fair 100mW cap violated by actual radio commands')
+        max_hello_setting=max(max_hello_setting,float(h.max()))
+        max_data_setting=max(max_data_setting,float(d.max()))
         power_hello_sum+=float(h.sum())
         power_data_sum+=float(d.sum())
         world.step_radio_power(wp.from_torch(executed[...,:2].contiguous()),
@@ -195,6 +220,14 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         sum_fields['gcs_packets']+=int(diff['pdr_gcs_received'].sum())
         sum_fields['peer_packets']+=int(delta_peer.sum())
         sum_fields['hello_packets']+=int(diff['stats_control_generated_v312'].sum())
+        n=world.network.data
+        # Actual per-UAV on-air microseconds, not requested/queued frames.
+        # Separate DATA, HELLO, and ACK/other PHY; exclude grid index 6 GCS.
+        sum_fields['hello_tx_airtime_us']+=int(n['hello_tx_airtime_us'].numpy()[:,:6].sum())
+        sum_fields['data_tx_airtime_us']+=int(n['data_tx_airtime_us'].numpy()[:,:6].sum())
+        sum_fields['uav_total_tx_airtime_us']+=int(n['tx_airtime'].numpy()[:,:6].sum())
+        if sum_fields['hello_tx_airtime_us']+sum_fields['data_tx_airtime_us']>sum_fields['uav_total_tx_airtime_us']+10:
+            raise RuntimeError('HELLO+DATA airtime exceeds actual total TX airtime')
         sum_fields['gcs_max_count_gain']+=int(delta['gcs_max_gain_v364'].sum())
         sum_fields['peer_max_count_gain']+=int(delta['peer_max_gain_v364'].sum())
         sum_fields['mac_retries']+=int(diff['stats_retry'].sum())
@@ -231,6 +264,9 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             'actor_peer_observation_mode':observed_mode,
             'actor_obs_mode':actor_obs_mode,'actor_obs_dim':actor_obs_dim,
             'fixed_hello_power_w':POWER_REF if power_mode=='fixed_hello_learn_data' else None,
+            'max_learned_power_w':float(max_learned_power_w),
+            'max_p_hello_setting_w':max_hello_setting,
+            'max_p_data_setting_w':max_data_setting,
             'mean_p_hello_w':power_hello_sum/(envs*6*steps),
             'mean_p_data_w':power_data_sum/(envs*6*steps),
             'gcs_information_bonus':2.0*sum_fields['gcs_max_count_gain'],
@@ -252,21 +288,26 @@ def load_pilot_config_v365(path:Path)->dict:
     schema=raw.get('schema')
     if schema not in ('V365_OPTIONAL_APP_ONE_HOP_V1','V368_HELLO_POWER_COMPARISON_V1',
                       'V369_DSDV_HELLO_FRAME_ABLATION_V1',
-                      'V370_COMPACT_ACTOR_POWER_ABLATION_V1'):
+                      'V370_COMPACT_ACTOR_POWER_ABLATION_V1',
+                      'V371_FAIR_POWER_100MW_V1'):
         raise ValueError('Unexpected pilot configuration schema')
     keys=('envs','steps','seed','batch_size','learning_starts','updates_per_step',
           'epsilon','idle_power_w','rx_power_w','power_mode')
     if schema in ('V369_DSDV_HELLO_FRAME_ABLATION_V1',
-                  'V370_COMPACT_ACTOR_POWER_ABLATION_V1'):
+                  'V370_COMPACT_ACTOR_POWER_ABLATION_V1',
+                  'V371_FAIR_POWER_100MW_V1'):
         keys=(*keys,'hello_frame_bytes')
-    if schema=='V370_COMPACT_ACTOR_POWER_ABLATION_V1':
+    if schema in ('V370_COMPACT_ACTOR_POWER_ABLATION_V1','V371_FAIR_POWER_100MW_V1'):
         keys=(*keys,'actor_obs_mode')
+    if schema=='V371_FAIR_POWER_100MW_V1':
+        keys=(*keys,'max_learned_power_w')
     if not all(key in raw for key in keys):
         raise ValueError('Incomplete pilot config')
     modes=('learned_both','fixed_100mw') if schema=='V365_OPTIONAL_APP_ONE_HOP_V1' else (
         'learned_both','fixed_hello_learn_data','fixed_100mw')
     if schema in ('V369_DSDV_HELLO_FRAME_ABLATION_V1',
-                  'V370_COMPACT_ACTOR_POWER_ABLATION_V1'):
+                  'V370_COMPACT_ACTOR_POWER_ABLATION_V1',
+                  'V371_FAIR_POWER_100MW_V1'):
         if type(raw['hello_frame_bytes']) is not int or raw['hello_frame_bytes'] not in (90,110):
             raise ValueError('hello_frame_bytes must be 90 or 110')
     elif 'hello_frame_bytes' in raw and raw['hello_frame_bytes']!=110:
@@ -293,13 +334,19 @@ def load_pilot_config_v365(path:Path)->dict:
         raise ValueError('V365 opt-in config disabled: set enabled=true explicitly to use it')
     parsed={k:raw[k] for k in keys}
     if schema in ('V369_DSDV_HELLO_FRAME_ABLATION_V1',
-                  'V370_COMPACT_ACTOR_POWER_ABLATION_V1'):
+                  'V370_COMPACT_ACTOR_POWER_ABLATION_V1',
+                  'V371_FAIR_POWER_100MW_V1'):
         parsed['peer_observation_mode']=raw.get('peer_observation_mode','auto')
-    if schema=='V370_COMPACT_ACTOR_POWER_ABLATION_V1':
+    if schema in ('V370_COMPACT_ACTOR_POWER_ABLATION_V1','V371_FAIR_POWER_100MW_V1'):
         if parsed['actor_obs_mode'] not in ('compact90','nopeer60'):
             raise ValueError('V370 actor_obs_mode requires compact90 or nopeer60')
         if parsed['actor_obs_mode']=='nopeer60' and parsed['hello_frame_bytes']!=90:
             raise ValueError('V370 nopeer60 requires HELLO90')
+    if schema=='V371_FAIR_POWER_100MW_V1':
+        if type(parsed['max_learned_power_w']) not in (float,int) or parsed['max_learned_power_w']!=.1:
+            raise ValueError('V371 max_learned_power_w must equal 0.1 W')
+        if (parsed['hello_frame_bytes'],parsed['actor_obs_mode']) not in ((90,'nopeer60'),(110,'compact90')):
+            raise ValueError('V371 HELLO frame/Actor observation pairing invalid')
     return parsed
 
 
@@ -312,6 +359,8 @@ def main():
     p.add_argument('--learning-starts',type=int,default=2)
     p.add_argument('--updates-per-step',type=int,default=1)
     p.add_argument('--power-mode',choices=('learned_both','fixed_hello_learn_data','fixed_100mw'),default='learned_both')
+    p.add_argument('--max-learned-power-w',type=float,default=.5,
+                   help='V371 opt-in: set .1 to cap BOTH learned HELLO and DATA at 100mW')
     p.add_argument('--hello-frame-bytes',type=int,choices=(90,110),default=110,
                    help='V369 opt-in: DSDV 90B no peer telemetry, or V368 110B')
     p.add_argument('--peer-observation-mode',choices=('auto','decoded','unknown'),
@@ -337,6 +386,7 @@ def main():
         config['hello_frame_bytes']=a.hello_frame_bytes
         config['peer_observation_mode']=a.peer_observation_mode
         config['actor_obs_mode']=a.actor_obs_mode
+        config['max_learned_power_w']=a.max_learned_power_w
     r=run_one_hop_cpu_v365(**config)
     print(json.dumps(r,indent=2))
     if a.output:
