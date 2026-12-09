@@ -16,6 +16,7 @@ The legacy MAC records such blocked relays as `stats_loop` (visited guard).
 from __future__ import annotations
 
 from dataclasses import replace
+import math
 
 import torch
 import warp as wp
@@ -138,6 +139,15 @@ class OneHopWorldV365(RadioListenWorldV345):
         self._v365_hop_mask=wp.zeros((self.envs,6,8),dtype=wp.uint8,device=self.device)
 
     def _capture_hello_offers(self,failed=None):
+        # GCS DSDV HELLO must be set BEFORE initial 600ms warmup
+        # and again after V339 overwrites it with 100mW each step.
+        if self.params.gcs_hello_power_w_v373 != .1:
+            from zhang_xue.gpu.kernels.gcs_hello_power_v373 import set_gcs_hello_power_v373
+            self._launch(set_gcs_hello_power_v373,self.envs,[
+                self.network.state,self.network.dims,
+                failed if failed is not None else self.buffers['step_blocked'],
+                float(self.params.gcs_hello_power_w_v373),
+            ])
         # Required V80 hook happens right AFTER `inject_v67_unfailed`, prior
         # to any MAC event, so route changes during the 1-second event window
         # cannot silently convert selected one-hop DATA into DSDV multihop.
@@ -176,7 +186,15 @@ def hop_observation95_v365(world:OneHopWorldV365,prior_hello:torch.Tensor,prior_
 
 def make_one_hop_world_v365(*,envs:int=2,seed:int=44,
     rx_power_w:float=.25,idle_power_w:float=.2,enabled:bool=True,
-    hello_frame_bytes:int=110):
+    hello_frame_bytes:int=110,ack_power_w:float=0.1,
+    max_events_per_step:int|None=None,gcs_hello_power_w:float=.1):
+    if max_events_per_step is not None and (
+        type(max_events_per_step) is not int or not 4096<=max_events_per_step<=32768):
+        raise ValueError('max_events_per_step must be integer [4096,32768]')
+    if not isinstance(ack_power_w,(int,float)) or not math.isfinite(ack_power_w) or not .025<=ack_power_w<=.5:
+        raise ValueError('ack_power_w must be in [0.025,0.5] W')
+    if not isinstance(gcs_hello_power_w,(int,float)) or not math.isfinite(gcs_hello_power_w) or not .025<=gcs_hello_power_w<=.5:
+        raise ValueError('GCS HELLO power must be in [0.025,0.5] W')
     if not isinstance(envs,int) or envs<1:
         raise ValueError('Positive number of worlds required')
     if type(hello_frame_bytes) is not int or hello_frame_bytes not in (90,110):
@@ -187,7 +205,11 @@ def make_one_hop_world_v365(*,envs:int=2,seed:int=44,
         enable_data_mule=True,decentralized_peer_select=True,
         zhang_max_fusion_v364=True,hello90_only_v369=(hello_frame_bytes==90),
         data_power_control_v343=True,radio_listen_energy_v345=enabled,
+        ack_power_w_v373=float(ack_power_w),
+        gcs_hello_power_w_v373=float(gcs_hello_power_w),
         radio_rx_power_w_v345=float(rx_power_w),radio_idle_power_w_v345=float(idle_power_w))
+    if max_events_per_step is not None:
+        p=replace(p,max_events=max_events_per_step)
     # V369 applies the 90B / 110B radio mode BEFORE the initial 600ms
     # HELLO warmup. Therefore both modes start at episode ID 1 using
     # identical initial geometry/truth on the same seed.

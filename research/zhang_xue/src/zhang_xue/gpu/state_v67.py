@@ -105,6 +105,7 @@ if HAS_WARP:
         hello_power_control: wp.int32  # V337 opt-in: per-radio per-frame HELLO power
         data_power_control: wp.int32  # V343 opt-in: per-node per-frame DATA only
         radio_listen_energy: wp.int32  # V345 opt-in: RX-decode/idle listening
+        ack_tx_power_w: wp.float32  # V373 fixed shared ACK PHY power (direct+E2E); default 0.1W
         node_mask_all: wp.uint32
         difs_us: wp.int32
         sifs_us: wp.int32

@@ -62,7 +62,13 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
      power_mode:str='learned_both',idle_power_w:float=.2,rx_power_w:float=.25,
      learner_device:str='cpu',hello_frame_bytes:int=110,
      peer_observation_mode:str='auto',actor_obs_mode:str='full95',
-     max_learned_power_w:float=.5,fixed_hello_w_override:float|None=None):
+     max_learned_power_w:float=.5,fixed_hello_w_override:float|None=None,
+     ack_power_w:float=0.1,max_events_per_step:int|None=None,
+     gcs_hello_power_w:float=.1):
+    if type(ack_power_w) not in (int,float) or not np.isfinite(ack_power_w) or not .025<=ack_power_w<=.5:
+        raise ValueError('ack_power_w must be in [0.025,0.5] W')
+    if type(gcs_hello_power_w) not in (int,float) or not np.isfinite(gcs_hello_power_w) or not .025<=gcs_hello_power_w<=.5:
+        raise ValueError('gcs_hello_power_w must be in [0.025,0.5] W')
     if fixed_hello_w_override is not None and (
         power_mode!='fixed_hello_learn_data' or not isinstance(fixed_hello_w_override,(float,int))
         or not np.isfinite(fixed_hello_w_override)
@@ -99,7 +105,9 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
     rng=np.random.default_rng(seed)
     world=make_one_hop_world_v365(envs=envs,seed=seed,enabled=True,
                                  idle_power_w=idle_power_w,rx_power_w=rx_power_w,
-                                 hello_frame_bytes=hello_frame_bytes)
+                                 hello_frame_bytes=hello_frame_bytes,ack_power_w=ack_power_w,
+                                 max_events_per_step=max_events_per_step,
+                                 gcs_hello_power_w=gcs_hello_power_w)
     # CPU Warp is the verified V365 world. Only MATD3 gradients use CUDA.
     # V368 opt-in removes HELLO from trainable actor outputs and targets;
     # never simply clamp the simulated PHY while training a fictitious RF head.
@@ -118,14 +126,18 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
     counters=_counters(world)
     peer_counter=world.network.data['stats_peer'].numpy().astype(np.int64).copy()
     previous={key:world.network.data[key].numpy().astype(np.int64).copy()
-              for key in ('gcs_max_gain_v364','peer_max_gain_v364')}
+              for key in ('gcs_max_gain_v364','peer_max_gain_v364',
+                          'source_direct_ack_phy_ok','source_direct_ack_phy_fail',
+                          'stats_e2e')}
     sum_fields={'gcs_packets':0,'peer_packets':0,'hello_packets':0,
                 'hello_tx_airtime_us':0,'data_tx_airtime_us':0,
-                'uav_total_tx_airtime_us':0,
+                'ack_tx_airtime_us':0,'uav_total_tx_airtime_us':0,
+                'ack_phy_ok':0,'ack_phy_fail':0,'app_e2e_acks_accepted':0,
                 'gcs_max_count_gain':0,'peer_max_count_gain':0,
                 'radio_energy_j':0.,'reward_total':0.,'mission_reward_total':0.,
                 'energy_hello_tx_j':0.,'energy_data_tx_j':0.,
-                'energy_other_tx_j':0.,'energy_rx_idle_j':0.,
+                'energy_other_tx_j':0.,'energy_ack_tx_j':0.,
+                'energy_rx_idle_j':0.,
                 'energy_flight_j':0.,'energy_total_battery_drain_j':0.,
                 'total_uav_distance_m':0.,'active_uav_seconds':0.,
                 'mac_retries':0,'replay_transitions_generated':0,
@@ -206,6 +218,11 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         # physically charged frame TX (with PA corrections) and RX/IDLE.
         # We compute this BEFORE optional auto-reset, never on a new episode.
         n=world.network.data
+        if bool((n['overflow'].numpy()!=0).any()) or bool((world.buffers['step_blocked'].numpy()!=0).any()):
+            raise RuntimeError(f'V373 invalid MAC event transition at step {t}: '
+                               f'overflow={n["overflow"].numpy().tolist()}; '
+                               f'event budget={world.params.max_events}. '
+                               'No energy/replay metrics may be claimed for a failed world.')
         us=n['tx_airtime'].numpy()[:,:6].astype(np.float64)
         hu=n['hello_tx_airtime_us'].numpy()[:,:6].astype(np.float64)
         du=n['data_tx_airtime_us'].numpy()[:,:6].astype(np.float64)
@@ -214,7 +231,15 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         listen=n['radio_listen_energy_j'].numpy()[:,:6].astype(np.float64)
         hello_j=float((hu*1e-6+hx).sum())
         data_j=float((du*1e-6+dx).sum())
-        other_j=float(((us-hu-du)*1e-6).sum())
+        ack_us=(us-hu-du)
+        if bool((ack_us < -2).any()):
+            raise RuntimeError('Negative ACK/other PHY airtime in V373')
+        # Queued application E2E_ACK and source DSDV hop ACK are the
+        # only remaining transmitted frame kinds after DATA and HELLO.
+        # The baseline battery debit uses 1 W; V373 debits exact ACK
+        # PA correction (P_ACK-.1)/.2 * observed ACK airtime.
+        ack_j=float((ack_us*1e-6*(.5+ack_power_w/.2)).sum())
+        other_j=ack_j   # legacy output key retained as ACK actual DC energy
         listen_j=float(listen.sum())
         battery_post=world.buffers['battery'].numpy().astype(np.float64)
         drain=float((battery_pre-battery_post).sum())
@@ -223,10 +248,11 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             axis=-1).sum())
         propulsion_j=drain-(hello_j+data_j+other_j+listen_j)
         if min(hello_j,data_j,other_j,listen_j,propulsion_j)<-1e-3:
-            raise RuntimeError('V372 negative energy component')
+            raise RuntimeError(f'V373 negative energy: step={t}, ACK={ack_power_w}, drain={drain}, flt={propulsion_j}, hello={hello_j}, data={data_j}, ack={ack_j}, listen={listen_j}, ack_us={ack_us.sum()}, battery_min={battery_post.min()}, over={n['overflow'].numpy().tolist()}, blocked={world.buffers['step_blocked'].numpy().tolist()}, failed={world.buffers['failed'].numpy().tolist()}, done={world.buffers['done'].numpy().tolist()}')
         sum_fields['energy_hello_tx_j']+=hello_j
         sum_fields['energy_data_tx_j']+=data_j
         sum_fields['energy_other_tx_j']+=other_j
+        sum_fields['energy_ack_tx_j']+=ack_j
         sum_fields['energy_rx_idle_j']+=listen_j
         sum_fields['energy_flight_j']+=propulsion_j
         sum_fields['energy_total_battery_drain_j']+=drain
@@ -250,8 +276,18 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         if any(bool((v<0).any()) for v in delta.values()):
             raise RuntimeError('Nonmonotone MAX information counters')
         previous={key:arr.copy() for key,arr in cur.items()}
+        sum_fields['ack_phy_ok']+=int(delta['source_direct_ack_phy_ok'].sum())
+        sum_fields['ack_phy_fail']+=int(delta['source_direct_ack_phy_fail'].sum())
+        sum_fields['app_e2e_acks_accepted']+=int(delta['stats_e2e'].sum())
         mission=wp.to_torch(world.buffers['reward']).float().clone()
         joules=_frame_radio_energy_j_per_world(world)
+        if ack_power_w!=.1:
+            # Reward must see actual extra PA cost too. Legacy V372's
+            # radio-energy estimator includes only 0.1W ACK airtime.
+            extra_j=torch.as_tensor(
+                (ack_us*1.e-6*((ack_power_w-.1)/.2)).sum(axis=1),
+                dtype=joules.dtype,device=joules.device)
+            joules=joules+extra_j
         tries=torch.as_tensor(diff['stats_retry'],dtype=torch.float32)
         reward=_reward_from_novel_gcs_evidence_v362(mission,
             torch.as_tensor(delta['gcs_max_gain_v364'],dtype=torch.float32),
@@ -277,6 +313,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         sum_fields['hello_tx_airtime_us']+=int(n['hello_tx_airtime_us'].numpy()[:,:6].sum())
         sum_fields['data_tx_airtime_us']+=int(n['data_tx_airtime_us'].numpy()[:,:6].sum())
         sum_fields['uav_total_tx_airtime_us']+=int(n['tx_airtime'].numpy()[:,:6].sum())
+        sum_fields['ack_tx_airtime_us']+=int(ack_us.sum())
         if sum_fields['hello_tx_airtime_us']+sum_fields['data_tx_airtime_us']>sum_fields['uav_total_tx_airtime_us']+10:
             raise RuntimeError('HELLO+DATA airtime exceeds actual total TX airtime')
         sum_fields['gcs_max_count_gain']+=int(delta['gcs_max_gain_v364'].sum())
@@ -318,8 +355,12 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             'hello_peer_telemetry_available':hello_frame_bytes==110,
             'actor_peer_observation_mode':observed_mode,
             'actor_obs_mode':actor_obs_mode,'actor_obs_dim':actor_obs_dim,
-            'fixed_hello_power_w':POWER_REF if power_mode=='fixed_hello_learn_data' else None,
+            'fixed_hello_power_w':fixed_h,
+            'fixed_data_power_w':fixed_d,
             'max_learned_power_w':float(max_learned_power_w),
+            'ack_power_w':float(ack_power_w),
+            'gcs_hello_power_w':float(gcs_hello_power_w),
+            'max_events_per_step':world.params.max_events,
             'max_p_hello_setting_w':max_hello_setting,
             'max_p_data_setting_w':max_data_setting,
             'mean_p_hello_w':power_hello_sum/(envs*6*steps),
@@ -416,6 +457,11 @@ def main():
     p.add_argument('--power-mode',choices=('learned_both','fixed_hello_learn_data','fixed_both_learn_route','fixed_100mw'),default='learned_both')
     p.add_argument('--fixed-hello-w-override',type=float,default=None,
                    help='V372: fixed HELLO at current common RF cap, e.g. 0.5W')
+    p.add_argument('--max-events-per-step',type=int,default=None,
+                   help='V373 same event budget for both ACK arms, 4096 legacy or 16384 extended')
+    p.add_argument('--gcs-hello-power-w',type=float,default=.1)
+    p.add_argument('--ack-power-w',type=float,default=.1,
+                   help='V373 opt-in: fixed PHY RF power for BOTH DSDV direct and app E2E ACK')
     p.add_argument('--max-learned-power-w',type=float,default=.5,
                    help='V371 opt-in: set .1 to cap BOTH learned HELLO and DATA at 100mW')
     p.add_argument('--hello-frame-bytes',type=int,choices=(90,110),default=110,
@@ -445,6 +491,9 @@ def main():
         config['actor_obs_mode']=a.actor_obs_mode
         config['max_learned_power_w']=a.max_learned_power_w
         config['fixed_hello_w_override']=a.fixed_hello_w_override
+        config['ack_power_w']=a.ack_power_w
+        config['gcs_hello_power_w']=a.gcs_hello_power_w
+        config['max_events_per_step']=a.max_events_per_step
     r=run_one_hop_cpu_v365(**config)
     print(json.dumps(r,indent=2))
     if a.output:

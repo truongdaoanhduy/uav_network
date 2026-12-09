@@ -23,12 +23,18 @@ from scripts.gpu.one_hop_world_v365 import (
 
 def orbit_until_empty_v372(*,power_w:float,frame_bytes:int=90,
                            seed:int=44,extended_horizon:int=1800,
-                           step_limit:int=1800,speed_mps:float=3.0):
+                           step_limit:int=1800,speed_mps:float=3.0,
+                           ack_power_w:float=.1,max_events_per_step:int|None=None,
+                           gcs_hello_power_w:float=.1):
     if power_w not in (.1,.5) or frame_bytes not in (90,110):
         raise ValueError('Only matched paired 0.1W and 0.5W HELLO+DATA fixed trial')
     if speed_mps<=0 or speed_mps>=10 or step_limit<1:
         raise ValueError('Invalid commanded orbital speed / experiment bounds')
-    initial=make_one_hop_world_v365(envs=1,seed=seed,hello_frame_bytes=frame_bytes)
+    if type(ack_power_w) not in (float,int) or not math.isfinite(ack_power_w) or not .025<=ack_power_w<=.5:
+        raise ValueError('ACK power must lie in [0.025,0.5] W')
+    initial=make_one_hop_world_v365(envs=1,seed=seed,hello_frame_bytes=frame_bytes,
+        ack_power_w=ack_power_w,max_events_per_step=max_events_per_step,
+        gcs_hello_power_w=gcs_hello_power_w)
     p=replace(initial.params,horizon=extended_horizon,
         energy_full_step_preflight=False)
     w=OneHopWorldV365(p)
@@ -76,7 +82,9 @@ def orbit_until_empty_v372(*,power_w:float,frame_bytes:int=90,
         lis=frame['radio_listen_energy_j'].numpy()[0,:6].astype('float64')
         newhello=float((h_us*1e-6+hx).sum())
         newdata=float((d_us*1e-6+dx).sum())
-        newother=float(((t_us-h_us-d_us)*1e-6).sum())
+        # V373 actual ACK PA: source direct hop ACK + application E2E ACK.
+        # The baseline charge is 1W at 0.1W RF, corrected in mission kernel.
+        newother=float(((t_us-h_us-d_us)*1e-6*(.5+ack_power_w/.2)).sum())
         newlisten=float(lis.sum())
         newdrain=float((bpre-w.buffers['battery'].numpy()).sum())
         hello_energy+=newhello;data_energy+=newdata;other_energy+=newother
@@ -126,6 +134,11 @@ def orbit_until_empty_v372(*,power_w:float,frame_bytes:int=90,
         'schema':'V372_ACTUAL_FLIGHT_DATA_HELLO_TO_EXHAUSTION',
         'note':'Controlled identical orbital motion feedback+valid observed DSDV receiver; NOT an RL policy',
         'seed':seed,'frame_bytes':frame_bytes,'p_hello_w':power_w,'p_data_w':power_w,
+        'ack_power_w':ack_power_w,'gcs_hello_power_w':gcs_hello_power_w,
+        'max_events_per_step':w.params.max_events,
+        'ack_phy_ok':int(w.network.data['source_direct_ack_phy_ok'].numpy()[0]),
+        'ack_phy_fail':int(w.network.data['source_direct_ack_phy_fail'].numpy()[0]),
+        'mac_retries':int(w.network.data['stats_retry'].numpy()[0]),
         'status':status,'elapsed_steps':elapsed,'step_seconds':p.dt_s,
         'initial_positions':starting_positions[0].tolist(),
         'end_positions':w.buffers['positions'].numpy()[0].tolist(),

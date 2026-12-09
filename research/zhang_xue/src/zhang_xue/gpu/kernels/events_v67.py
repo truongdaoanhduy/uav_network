@@ -273,7 +273,7 @@ if HAS_WARP:
                 s.rx_interf_energy[e,idx]=0.0
         rx = int(s.direct_ack_dst[e,ack_index])
         if dims.route_mode != 2 and rx >= 0 and rx != tx and s.radio_alive[e, rx] != wp.uint8(0):
-            p_rx = tx_p * s.gain[e, tx, rx]
+            p_rx = dims.ack_tx_power_w * s.gain[e, tx, rx]
             rx_lock_th = cca_th if dims.rx_lock_on_cca != 0 else noise_w * snr_th
             if (int(s.rx_lock[e, rx]) < 0 and
                 int(s.state[e, rx]) != ST_TX and int(s.state[e, rx]) != ST_TX_ACK and

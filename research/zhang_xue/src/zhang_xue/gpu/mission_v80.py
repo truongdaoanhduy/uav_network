@@ -26,6 +26,8 @@ class GPUWorldV80Params(GPUWorldV79Params):
     hello_power_control_v337: bool = False  # opt-in HELLO per-UAV power learning; original V336 unaffected
     data_power_control_v343: bool = False  # opt-in DATA only, separate from HELLO/ACK
     radio_listen_energy_v345: bool = False  # hardware calibrated if used; default OFF
+    ack_power_w_v373: float = 0.1  # V373 opt-in fixed RF for both DSDV hop and E2E ACK
+    gcs_hello_power_w_v373: float = 0.1  # opt-in GCS DSDV HELLO RF
     radio_idle_power_w_v345: float = 0.0  # listening/CCA when not TX
     radio_rx_power_w_v345: float = 0.0  # absolute power on successfully decoded RX
 
@@ -51,6 +53,23 @@ class GPUWorldV80Params(GPUWorldV79Params):
             raise ValueError('V337 HELLO power switch must be boolean')
         if self.hello_power_control_v337 and (self.routing_profile!='dsdv' or self.source_dynamic_phy_v330 or self.tx_power_w!=0.1):
             raise ValueError('V337 HELLO power requires DSDV, fixed 0.1W DATA/ACK, and V330 disabled')
+        if (type(self.ack_power_w_v373) not in (float,int) or
+            not math.isfinite(self.ack_power_w_v373) or
+            not 0.025 <= self.ack_power_w_v373 <= 0.5):
+            raise ValueError('V373 ack_power_w_v373 must be in [0.025,0.5] W')
+        if self.ack_power_w_v373 != 0.1 and (
+            not self.hello_power_control_v337 or
+            not self.data_power_control_v343 or self.device != 'cpu' or
+            self.source_dynamic_phy_v330):
+            raise ValueError('V373 ACK opt-in requires CPU HELLO/DATA power controls, no moving PHY')
+        if (type(self.gcs_hello_power_w_v373) not in (float,int) or
+            not math.isfinite(self.gcs_hello_power_w_v373) or
+            not 0.025<=self.gcs_hello_power_w_v373<=0.5):
+            raise ValueError('V373 GCS HELLO power must be in [0.025,0.5] W')
+        if self.gcs_hello_power_w_v373!=.1 and (
+            not self.hello_power_control_v337 or self.device!='cpu' or
+            self.source_dynamic_phy_v330):
+            raise ValueError('V373 GCS HELLO opt-in requires CPU DSDV RF control')
         if type(self.radio_listen_energy_v345) is not bool:
             raise ValueError("V345 radio listen switch must be boolean")
         if self.radio_listen_energy_v345:
@@ -102,6 +121,7 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
             self.network.dims.hello_power_control=1
         if params.data_power_control_v343:
             self.network.dims.data_power_control=1
+        self.network.dims.ack_tx_power_w = float(params.ack_power_w_v373)
         if params.radio_listen_energy_v345:
             self.network.dims.radio_listen_energy=1
         if params.source_dynamic_phy_v330:
@@ -263,6 +283,12 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
             from zhang_xue.gpu.kernels.data_power_v343 import apply_data_extra_energy_v343
             self._launch(apply_data_extra_energy_v343,(self.envs,6),[
                 n.state,w["battery"],w["battery_comp"],w["step_blocked"],
+            ])
+        if p.ack_power_w_v373 != 0.1:
+            from zhang_xue.gpu.kernels.ack_power_v373 import apply_ack_extra_energy_v373
+            self._launch(apply_ack_extra_energy_v373,(self.envs,6),[
+                n.state,w['battery'],w['battery_comp'],w['step_blocked'],
+                float(p.ack_power_w_v373),
             ])
         if p.radio_listen_energy_v345:
             from zhang_xue.gpu.kernels.radio_listen_v345 import apply_radio_listen_energy_v345
