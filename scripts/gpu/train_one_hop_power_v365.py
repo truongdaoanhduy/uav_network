@@ -44,7 +44,8 @@ def normalized_power_w_v365(x:torch.Tensor)->torch.Tensor:
 
 def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16,
      learning_starts:int=2,updates_per_step:int=1,epsilon:float=.3,
-     power_mode:str='learned_both',idle_power_w:float=.2,rx_power_w:float=.25):
+     power_mode:str='learned_both',idle_power_w:float=.2,rx_power_w:float=.25,
+     learner_device:str='cpu'):
     if not isinstance(envs,int) or not 1<=envs<=1024 or not isinstance(steps,int) or not 1<=steps<=1000:
         raise ValueError('Only bounded CPU envs<=1024, 1<=steps<=1000 supported')
     if batch_size<1 or updates_per_step<0 or learning_starts<0 or not 0<=epsilon<=1:
@@ -53,11 +54,16 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         raise ValueError('Power mode must be learned_both or fixed_100mw')
     if power_mode=='fixed_100mw' and updates_per_step:
         raise ValueError('Fixed-power reference is eval-only; cannot update critic with unfrozen power heads')
+    if learner_device not in ('cpu','cuda:0'):
+        raise ValueError('learner_device must be cpu or cuda:0')
+    if learner_device=='cuda:0' and not torch.cuda.is_available():
+        raise RuntimeError('CUDA learner requested but no CUDA GPU is available')
     torch.manual_seed(seed);np.random.seed(seed)
     rng=np.random.default_rng(seed)
     world=make_one_hop_world_v365(envs=envs,seed=seed,enabled=True,
                                  idle_power_w=idle_power_w,rx_power_w=rx_power_w)
-    model=HybridMATD3V344(obs_dim=95,device='cpu',seed=seed)
+    # CPU Warp is the verified V365 world. Only MATD3 gradients use CUDA.
+    model=HybridMATD3V344(obs_dim=95,device=learner_device,seed=seed)
     prior_hello=torch.full((envs,6),POWER_REF)
     prior_data=prior_hello.clone()
     replay=[];last={}
@@ -81,12 +87,13 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             # Baseline random exploration in training warmup, keeping the
             # same executed circular XY force projection as the old runner.
             act=model._project_executed_xy(torch.rand_like(act)*2-1)
-            act*=(obs[...,9:10]>.5)
+            act*=(obs[...,9:10].to(act.device)>.5)
         if power_mode=='fixed_100mw':
             # No gradients/optimizer updates allowed in this evaluation mode.
             normalized=2.*(POWER_REF-P_MIN)/(P_MAX-P_MIN)-1.
             act[...,2:]=normalized
-        chosen=action['destination'].detach().to(torch.int32).contiguous()
+        # The discrete mask and Warp simulation remain CPU-based.
+        chosen=action['destination'].detach().to(device='cpu',dtype=torch.int32).contiguous()
         allowed=hop_mask_v365(world)
         if not bool(allowed.gather(-1,chosen.long().unsqueeze(-1)).all()):
             raise RuntimeError('Actor selected unknown/non-one-hop neighbor')
@@ -94,11 +101,12 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         sum_fields['candidate_gcs_decisions']+=int((chosen==7).sum())
         sum_fields['candidate_silent_decisions']+=int((chosen==0).sum())
         sum_fields['allowed_active_peer_decisions']+=int(allowed[...,1:7].sum())
-        h=normalized_power_w_v365(act[...,2])
-        d=normalized_power_w_v365(act[...,3])
+        executed=act.detach().cpu().contiguous()
+        h=normalized_power_w_v365(executed[...,2])
+        d=normalized_power_w_v365(executed[...,3])
         power_hello_sum+=float(h.sum())
         power_data_sum+=float(d.sum())
-        world.step_radio_power(wp.from_torch(act[...,:2].contiguous()),
+        world.step_radio_power(wp.from_torch(executed[...,:2].contiguous()),
                                wp.from_torch(chosen),h,d)
         next_obs=hop_observation95_v365(world,h,d).detach().clone()
         diff,counters=_fresh_stats(world,counters)
@@ -122,7 +130,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         done=wp.to_torch(world.buffers['done']).bool().clone()
         for e in range(envs):
             replay.append({'observation':obs[e].detach(),'next_observation':next_obs[e],
-                           'continuous':act[e].detach(),'one_hot':action['one_hot'][e].detach(),
+                           'continuous':executed[e],'one_hot':action['one_hot'][e].detach().cpu(),
                            'reward':reward[e].detach(),'terminated':terminated[e].detach()})
         sum_fields['replay_transitions_generated']+=envs
         if len(replay)>4096:
@@ -149,7 +157,10 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
                       for key in previous}
         prior_hello=torch.where(done[:,None],torch.full_like(h,POWER_REF),h).detach()
         prior_data=torch.where(done[:,None],torch.full_like(d,POWER_REF),d).detach()
-    result={'profile':'V365_OPTIONAL_HOP_BY_HOP_APP_DS_LEARNED_TWO_POWERS_CPU',
+    result={'profile':('V365_OPTIONAL_HOP_BY_HOP_APP_DS_LEARNED_TWO_POWERS_CPU'
+                       if learner_device=='cpu' else
+                       'V367_V365_CPU_WORLD_CUDA_MATD3_LEARNER_PILOT'),
+            'world_device':'cpu','learner_device':learner_device,
             'enabled_only_when_explicitly_invoked':True,
             'baseline_v364_source_unmodified':True,
             'semantics':'Actor chooses current receiver (one hop), receiver merges provenance; a later local Actor action may send onward; DSDV remains control plane for direct links/ACK, no implicit app-level GCS forwarding',
@@ -210,6 +221,8 @@ def main():
     p.add_argument('--learning-starts',type=int,default=2)
     p.add_argument('--updates-per-step',type=int,default=1)
     p.add_argument('--power-mode',choices=('learned_both','fixed_100mw'),default='learned_both')
+    p.add_argument('--learner-device',choices=('cpu','cuda:0'),default='cpu',
+                   help='V367 opt-in: use CUDA only for MATD3, networking/world stay CPU')
     p.add_argument('--config',type=Path,help='opt-in JSON; must set enabled=true')
     p.add_argument('--output',type=Path)
     a=p.parse_args()
@@ -221,6 +234,8 @@ def main():
         config=dict(envs=a.envs,steps=a.steps,seed=a.seed,batch_size=a.batch,
             learning_starts=a.learning_starts,updates_per_step=a.updates_per_step,
             power_mode=a.power_mode,epsilon=.3,idle_power_w=.2,rx_power_w=.25)
+    # Existing V365 configs still default to CPU; explicit CLI overrides only learner.
+    config['learner_device']=a.learner_device
     r=run_one_hop_cpu_v365(**config)
     print(json.dumps(r,indent=2))
     if a.output:

@@ -16,7 +16,9 @@ if HAS_WARP:
     wp.set_module_options({"enable_backward": False})
     from .mission_rng_v249 import _mission_seed_salt_v249, _target_rank_v249
 
-    @wp.kernel
+    # This one kernel includes the full MAC event-loop dependency graph.
+    # Isolate it from lightweight mission reset/observation CUDA modules.
+    @wp.kernel(module="unique", module_options={"enable_backward": False})
     def step_v67_masked(
         s: NetworkBuffersV67, dims: SimDimsV67, active_mask: wp.array(dtype=wp.uint8),
         dur_us: int, max_ev: int, tx_p: float, cca_th: float, noise_w: float, snr_th: float,
