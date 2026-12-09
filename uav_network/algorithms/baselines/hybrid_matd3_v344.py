@@ -33,8 +33,18 @@ class HybridMATD3V344:
         # V370 opt-in only: 90D drops 5 redundant derived peer-distances
         # while keeping every decoded HELLO field, DSDV recipient mask and
         # both local previous RF settings. Frozen 95D remains the default.
-        if type(obs_dim) is not int or obs_dim not in (95,90,60):
-            raise ValueError('V344/V370 actor ABI requires 95D, compact90D, or DSDV90 no-peer60D')
+        if type(obs_dim) is not int or obs_dim not in (95,94,93,90,89,88,60,59,58):
+            raise ValueError('V344/V370/V376 actor ABI requires canonical/compact fixed-radio observation (58–95D)')
+        # V376 pruned schemas are NOT interchangeable with learned-radio
+        # models: 58/88/93 have removed both previous RF settings;
+        # 59/89/94 have removed only previous HELLO setting.
+        # These schemas are valid at the frozen 0.1W physical baseline.
+        if obs_dim in (58,88,93) and not (
+            fixed_hello_power_w==.1 and fixed_data_power_w==.1):
+            raise ValueError('V376 2D-pruned observation requires fixed HELLO and DATA at 0.1W')
+        if obs_dim in (59,89,94) and not (
+            fixed_hello_power_w==.1 and fixed_data_power_w is None):
+            raise ValueError('V376 1D-pruned observation requires only fixed HELLO at 0.1W')
         if (not isinstance(max_learned_power_w,(float,int))
             or not math.isfinite(max_learned_power_w)
             or not .025<max_learned_power_w<=.5):

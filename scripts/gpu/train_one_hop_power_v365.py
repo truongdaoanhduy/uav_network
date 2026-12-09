@@ -30,6 +30,7 @@ from scripts.gpu.hello_data_experiment_v338 import _counters,_fresh_stats
 from scripts.gpu.train_joint_radio_v345 import _frame_radio_energy_j_per_world,_reward_from_novel_gcs_evidence_v362,_sample
 from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365,hop_observation95_v365,hop_mask_v365
 from scripts.gpu.compact_actor_obs_v370 import compact_peer_distance_v370,compact_no_peer_v370
+from scripts.gpu.local_power_obs_v376 import actor_obs_dim_v376,prune_fixed_radio_obs_v376
 from uav_network.algorithms.baselines.hybrid_matd3_v344 import HybridMATD3V344
 
 P_MIN=.025
@@ -64,7 +65,8 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
      peer_observation_mode:str='auto',actor_obs_mode:str='full95',
      max_learned_power_w:float=.1,fixed_hello_w_override:float|None=None,
      ack_power_w:float=0.1,max_events_per_step:int|None=None,
-     gcs_hello_power_w:float=.1):
+     gcs_hello_power_w:float=.1,
+     prune_fixed_power_obs_v376:bool=False):
     if type(ack_power_w) not in (int,float) or not np.isfinite(ack_power_w) or not .025<=ack_power_w<=.5:
         raise ValueError('ack_power_w must be in [0.025,0.5] W')
     if type(gcs_hello_power_w) not in (int,float) or not np.isfinite(gcs_hello_power_w) or not .025<=gcs_hello_power_w<=.5:
@@ -76,11 +78,26 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         raise ValueError('fixed_hello_w_override requires fixed-HELLO mode and valid RF cap')
     if not isinstance(max_learned_power_w,(int,float)) or not np.isfinite(max_learned_power_w) or not P_MIN<max_learned_power_w<=P_MAX:
         raise ValueError('max_learned_power_w must be in (0.025,0.5]')
+    if prune_fixed_power_obs_v376 and (
+        max_learned_power_w!=POWER_REF or ack_power_w!=POWER_REF or
+        gcs_hello_power_w!=POWER_REF or
+        (fixed_hello_w_override is not None and fixed_hello_w_override!=POWER_REF)):
+        # Critical for true information equivalence: reset initializes
+        # previous RF powers to 0.1W. If the fixed power were 0.5W
+        # those previous-power observations are NOT constant at the
+        # first step. The optimized ABI is only valid for fixed 0.1W.
+        raise ValueError('V376 compact fixed-power observation requires all RF control/reference at 0.1 W')
     if actor_obs_mode not in ('full95','compact90','nopeer60'):
         raise ValueError('actor_obs_mode must be full95, compact90 or nopeer60')
     if actor_obs_mode=='nopeer60' and hello_frame_bytes!=90:
         raise ValueError('nopeer60 requires DSDV90 without peer telemetry')
-    actor_obs_dim={'full95':95,'compact90':90,'nopeer60':60}[actor_obs_mode]
+    actor_obs_base_dim={'full95':95,'compact90':90,'nopeer60':60}[actor_obs_mode]
+    if type(prune_fixed_power_obs_v376) is not bool:
+        raise ValueError('prune_fixed_power_obs_v376 must be bool')
+    if prune_fixed_power_obs_v376 and power_mode=='fixed_100mw':
+        raise ValueError('V376 cannot prune a legacy eval-only actor with unfixed RF heads')
+    actor_obs_dim=(actor_obs_dim_v376(actor_obs_base_dim,power_mode)
+        if prune_fixed_power_obs_v376 else actor_obs_base_dim)
     if type(hello_frame_bytes) is not int or hello_frame_bytes not in (90,110):
         raise ValueError('hello_frame_bytes must be 90 or 110')
     if peer_observation_mode not in ('auto','decoded','unknown'):
@@ -156,6 +173,10 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             obs=compact_peer_distance_v370(obs)
         elif actor_obs_mode=='nopeer60':
             obs=compact_no_peer_v370(obs)
+        if prune_fixed_power_obs_v376:
+            obs=prune_fixed_radio_obs_v376(obs,power_mode)
+        if obs.shape!=(envs,6,actor_obs_dim):
+            raise RuntimeError(f'V376 Actor observation shape wrong: {obs.shape} != {(envs,6,actor_obs_dim)}')
         action=model.act(obs,epsilon=1. if t<learning_starts else epsilon)
         act=action['continuous'].detach().clone()
         if t<learning_starts:
@@ -265,6 +286,10 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             next_obs=compact_peer_distance_v370(next_obs)
         elif actor_obs_mode=='nopeer60':
             next_obs=compact_no_peer_v370(next_obs)
+        if prune_fixed_power_obs_v376:
+            next_obs=prune_fixed_radio_obs_v376(next_obs,power_mode)
+        if next_obs.shape!=(envs,6,actor_obs_dim):
+            raise RuntimeError('V376 next/replay Actor observation ABI mismatch')
         diff,counters=_fresh_stats(world,counters)
         peer_now=world.network.data['stats_peer'].numpy().astype(np.int64)
         delta_peer=peer_now-peer_counter
@@ -355,6 +380,9 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             'hello_peer_telemetry_available':hello_frame_bytes==110,
             'actor_peer_observation_mode':observed_mode,
             'actor_obs_mode':actor_obs_mode,'actor_obs_dim':actor_obs_dim,
+            'actor_obs_base_dim':actor_obs_base_dim,
+            'prune_fixed_power_obs_v376':prune_fixed_power_obs_v376,
+            'pruned_obs_dim_count':actor_obs_base_dim-actor_obs_dim,
             'fixed_hello_power_w':fixed_h,
             'fixed_data_power_w':fixed_d,
             'max_learned_power_w':float(max_learned_power_w),
