@@ -43,7 +43,8 @@ class HelloPeerEvidenceWorldV340(HelloTelemetryWorldV339):
         # V339 constructor intentionally rejects peer opt-in; the V340 subclass
         # validates peer policy first and then builds the same V80 base world.
         WarpParallelMissionV80.__init__(self,params)
-        if not self.network.dims.enable_peer_telemetry or not self.network.dims.decentralized_peer_select:
+        if ((not self.network.dims.enable_peer_telemetry and not params.hello90_only_v369)
+                or not self.network.dims.decentralized_peer_select):
             raise RuntimeError('Network discovery cannot be bypassed')
 
 

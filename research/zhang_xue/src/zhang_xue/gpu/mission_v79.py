@@ -142,7 +142,11 @@ class WarpParallelMissionV79:
             enable_data_mule=params.enable_data_mule,
             decentralized_peer_select=params.decentralized_peer_select,
             aoi_ewma=True, aoi_eta=params.ds_aoi_eta,
-            enable_peer_telemetry=params.obs_schema_v2,
+            # V369 explicit DSDV90 opt-in decouples 95D actor adapter
+            # from 20B radio telemetry at FIRST network initialization.
+            # Prevents an extra reset/episode-ID change in paired trials.
+            enable_peer_telemetry=(
+                params.obs_schema_v2 and not getattr(params,'hello90_only_v369',False)),
             enable_strongest_capture=params.enable_strongest_capture,
             cw_inclusive_upper=params.cw_inclusive_upper,
             data_frame_profile=params.data_frame_profile,

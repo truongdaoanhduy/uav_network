@@ -53,7 +53,15 @@ if HAS_WARP:
 
 
 def network_actor85_by_recipient_id_v347(world,*,learner_device='cpu'):
-    if not HAS_WARP or int(world.network.dims.enable_peer_telemetry)!=1:
+    if not HAS_WARP:
+        raise ValueError('V347 requires Warp')
+    if getattr(world,'_v369_hello90_baseline',False):
+        if int(world.network.dims.enable_peer_telemetry)!=0:
+            raise RuntimeError('V369 HELLO90 must disable peer telemetry at PHY')
+        # All peer slots are UNKNOWN, so no sender-ID sorting is needed.
+        return network_actor85_from_world_v339(
+            world,learner_device=learner_device,allow_hello90_no_peer=True)
+    if int(world.network.dims.enable_peer_telemetry)!=1:
         raise ValueError('V347 requires successfully decoded HELLO110 telemetry')
     if not world.params.hello_power_control_v337 or not world.params.obs_schema_v2:
         raise ValueError('V347 requires network actor HELLO110 opt-in')

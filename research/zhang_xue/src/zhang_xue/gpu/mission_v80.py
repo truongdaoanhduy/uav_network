@@ -22,6 +22,7 @@ class GPUWorldV80Params(GPUWorldV79Params):
     zhang_reward_no_shield: bool = False  # V284 Zhang Eq29-32 soft penalties
     swept_penalty_optin: bool = False  # V306: optional continuous swept-path diagnostic, not Zhang baseline
     source_dynamic_phy_v330: bool = False  # CPU-only 10ms moving PHY ablation, NOT exact SimPy
+    hello90_only_v369: bool = False  # Opt-in 90B DSDV airtime, NO pose/velocity fields; 95D adapter independent
     hello_power_control_v337: bool = False  # opt-in HELLO per-UAV power learning; original V336 unaffected
     data_power_control_v343: bool = False  # opt-in DATA only, separate from HELLO/ACK
     radio_listen_energy_v345: bool = False  # hardware calibrated if used; default OFF
@@ -39,6 +40,13 @@ class GPUWorldV80Params(GPUWorldV79Params):
             raise ValueError("zhang_reward_no_shield must be bool")
         if type(self.swept_penalty_optin) is not bool:
             raise ValueError("swept_penalty_optin must be bool")
+        if type(self.hello90_only_v369) is not bool:
+            raise ValueError('V369 HELLO90 switch must be boolean')
+        if self.hello90_only_v369 and (
+            not self.obs_schema_v2 or self.routing_profile != 'dsdv' or
+            not self.hello_power_control_v337
+        ):
+            raise ValueError('V369 HELLO90 requires DSDV and 95D network-actor opt-in')
         if type(self.hello_power_control_v337) is not bool:
             raise ValueError('V337 HELLO power switch must be boolean')
         if self.hello_power_control_v337 and (self.routing_profile!='dsdv' or self.source_dynamic_phy_v330 or self.tx_power_w!=0.1):

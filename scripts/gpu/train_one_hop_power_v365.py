@@ -42,10 +42,33 @@ def normalized_power_w_v365(x:torch.Tensor)->torch.Tensor:
     return (P_MIN+(P_MAX-P_MIN)*(x+1.)/2.).contiguous()
 
 
+def mask_actor_peer_telemetry_v369(obs:torch.Tensor)->torch.Tensor:
+    # Experimental ablation: keep the exact DSDV mask, radio traffic and
+    # replay shape, but make all peer pose/velocity slots UNKNOWN to the
+    # actor and centralized critic. This must NOT modify the raw network
+    # cache or fabricate a 90B HELLO containing telemetry.
+    if obs.ndim!=3 or obs.shape[1:]!=(6,95):
+        raise ValueError('Expected full 95D V369 actor observation')
+    out=obs.clone()
+    peers=out[...,47:82].reshape(out.shape[0],6,5,7)
+    peers[...,:5]=0.0
+    peers[...,5:]=1.0
+    return out.contiguous()
+
+
 def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16,
      learning_starts:int=2,updates_per_step:int=1,epsilon:float=.3,
      power_mode:str='learned_both',idle_power_w:float=.2,rx_power_w:float=.25,
-     learner_device:str='cpu'):
+     learner_device:str='cpu',hello_frame_bytes:int=110,
+     peer_observation_mode:str='auto'):
+    if type(hello_frame_bytes) is not int or hello_frame_bytes not in (90,110):
+        raise ValueError('hello_frame_bytes must be 90 or 110')
+    if peer_observation_mode not in ('auto','decoded','unknown'):
+        raise ValueError('peer_observation_mode must be auto, decoded or unknown')
+    observed_mode=('unknown' if hello_frame_bytes==90 else 'decoded'
+                   ) if peer_observation_mode=='auto' else peer_observation_mode
+    if hello_frame_bytes==90 and observed_mode!='unknown':
+        raise ValueError('Cannot decode 20B peer pose from DSDV HELLO90')
     if not isinstance(envs,int) or not 1<=envs<=1024 or not isinstance(steps,int) or not 1<=steps<=1000:
         raise ValueError('Only bounded CPU envs<=1024, 1<=steps<=1000 supported')
     if batch_size<1 or updates_per_step<0 or learning_starts<0 or not 0<=epsilon<=1:
@@ -61,7 +84,8 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
     torch.manual_seed(seed);np.random.seed(seed)
     rng=np.random.default_rng(seed)
     world=make_one_hop_world_v365(envs=envs,seed=seed,enabled=True,
-                                 idle_power_w=idle_power_w,rx_power_w=rx_power_w)
+                                 idle_power_w=idle_power_w,rx_power_w=rx_power_w,
+                                 hello_frame_bytes=hello_frame_bytes)
     # CPU Warp is the verified V365 world. Only MATD3 gradients use CUDA.
     # V368 opt-in removes HELLO from trainable actor outputs and targets;
     # never simply clamp the simulated PHY while training a fictitious RF head.
@@ -86,6 +110,8 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
     bad_overflow=0
     for t in range(steps):
         obs=hop_observation95_v365(world,prior_hello,prior_data)
+        if observed_mode=='unknown':
+            obs=mask_actor_peer_telemetry_v369(obs)
         action=model.act(obs,epsilon=1. if t<learning_starts else epsilon)
         act=action['continuous'].detach().clone()
         if t<learning_starts:
@@ -121,6 +147,8 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         world.step_radio_power(wp.from_torch(executed[...,:2].contiguous()),
                                wp.from_torch(chosen),h,d)
         next_obs=hop_observation95_v365(world,h,d).detach().clone()
+        if observed_mode=='unknown':
+            next_obs=mask_actor_peer_telemetry_v369(next_obs)
         diff,counters=_fresh_stats(world,counters)
         peer_now=world.network.data['stats_peer'].numpy().astype(np.int64)
         delta_peer=peer_now-peer_counter
@@ -184,6 +212,9 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             'data_power_learned':power_mode!='fixed_100mw',
             'actor_continuous_learned_dim':(0 if power_mode=='fixed_100mw' else 3 if power_mode=='fixed_hello_learn_data' else 4),
             'hello_always_periodic':True,
+            'hello_frame_bytes':hello_frame_bytes,
+            'hello_peer_telemetry_available':hello_frame_bytes==110,
+            'actor_peer_observation_mode':observed_mode,
             'fixed_hello_power_w':POWER_REF if power_mode=='fixed_hello_learn_data' else None,
             'mean_p_hello_w':power_hello_sum/(envs*6*steps),
             'mean_p_data_w':power_data_sum/(envs*6*steps),
@@ -204,14 +235,22 @@ def load_pilot_config_v365(path:Path)->dict:
     if not isinstance(raw,dict):
         raise ValueError('Unexpected pilot configuration type')
     schema=raw.get('schema')
-    if schema not in ('V365_OPTIONAL_APP_ONE_HOP_V1','V368_HELLO_POWER_COMPARISON_V1'):
+    if schema not in ('V365_OPTIONAL_APP_ONE_HOP_V1','V368_HELLO_POWER_COMPARISON_V1',
+                      'V369_DSDV_HELLO_FRAME_ABLATION_V1'):
         raise ValueError('Unexpected pilot configuration schema')
     keys=('envs','steps','seed','batch_size','learning_starts','updates_per_step',
           'epsilon','idle_power_w','rx_power_w','power_mode')
+    if schema=='V369_DSDV_HELLO_FRAME_ABLATION_V1':
+        keys=(*keys,'hello_frame_bytes')
     if not all(key in raw for key in keys):
         raise ValueError('Incomplete pilot config')
     modes=('learned_both','fixed_100mw') if schema=='V365_OPTIONAL_APP_ONE_HOP_V1' else (
         'learned_both','fixed_hello_learn_data','fixed_100mw')
+    if schema=='V369_DSDV_HELLO_FRAME_ABLATION_V1':
+        if type(raw['hello_frame_bytes']) is not int or raw['hello_frame_bytes'] not in (90,110):
+            raise ValueError('hello_frame_bytes must be 90 or 110')
+    elif 'hello_frame_bytes' in raw and raw['hello_frame_bytes']!=110:
+        raise ValueError('Old pilot config cannot silently change HELLO frame bytes')
     if tuple(raw.get('power_modes_available',[]))!=modes or raw['power_mode'] not in modes:
         raise ValueError('Pilot power mode contract mismatch')
     if raw.get('power_min_w')!=P_MIN or raw.get('power_max_w')!=P_MAX or raw.get('reference_power_w')!=POWER_REF:
@@ -232,7 +271,10 @@ def load_pilot_config_v365(path:Path)->dict:
             raise ValueError(f'Pilot {key} differs from implemented runtime')
     if raw.get('enabled') is not True:
         raise ValueError('V365 opt-in config disabled: set enabled=true explicitly to use it')
-    return {k:raw[k] for k in keys}
+    parsed={k:raw[k] for k in keys}
+    if schema=='V369_DSDV_HELLO_FRAME_ABLATION_V1':
+        parsed['peer_observation_mode']=raw.get('peer_observation_mode','auto')
+    return parsed
 
 
 def main():
@@ -244,6 +286,10 @@ def main():
     p.add_argument('--learning-starts',type=int,default=2)
     p.add_argument('--updates-per-step',type=int,default=1)
     p.add_argument('--power-mode',choices=('learned_both','fixed_hello_learn_data','fixed_100mw'),default='learned_both')
+    p.add_argument('--hello-frame-bytes',type=int,choices=(90,110),default=110,
+                   help='V369 opt-in: DSDV 90B no peer telemetry, or V368 110B')
+    p.add_argument('--peer-observation-mode',choices=('auto','decoded','unknown'),
+                   default='auto',help='V369: ablate peer35 while preserving HELLO110 PHY')
     p.add_argument('--learner-device',choices=('cpu','cuda:0'),default='cpu',
                    help='V367 opt-in: use CUDA only for MATD3, networking/world stay CPU')
     p.add_argument('--config',type=Path,help='opt-in JSON; must set enabled=true')
@@ -259,6 +305,9 @@ def main():
             power_mode=a.power_mode,epsilon=.3,idle_power_w=.2,rx_power_w=.25)
     # Existing V365 configs still default to CPU; explicit CLI overrides only learner.
     config['learner_device']=a.learner_device
+    if a.config is None:
+        config['hello_frame_bytes']=a.hello_frame_bytes
+        config['peer_observation_mode']=a.peer_observation_mode
     r=run_one_hop_cpu_v365(**config)
     print(json.dumps(r,indent=2))
     if a.output:

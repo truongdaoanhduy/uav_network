@@ -40,11 +40,14 @@ def _one_hop_allowed_v365(
     if neighbor==d.gcs_id and mission_mask[e,u,1]==wp.uint8(0):
         return False
     # No simulator ground-truth distances, gains or positions in the mask.
-    # A candidate MUST have a decoded, unexpired direct HELLO and current
-    # DSDV one-hop neighbor entry (not a multihop route to final destination).
-    last=int(s.hello_rx_at_us[e,u,neighbor])
-    if last<0 or s.now[e]<last or s.now[e]-last>=ROUTE_TTL_US:
-        return False
+    # 110B mode uses the successfully decoded telemetry TX timestamp.
+    # 90B native DSDV has NO serialized peer timestamp: the received, current
+    # direct 1-hop DSDV table entry is its independent neighbor evidence.
+    # Never manufacture a HELLO timestamp in the 90B packet cache.
+    if d.enable_peer_telemetry != 0:
+        last=int(s.hello_rx_at_us[e,u,neighbor])
+        if last<0 or s.now[e]<last or s.now[e]-last>=ROUTE_TTL_US:
+            return False
     if int(s.route_hop[e,u,neighbor])!=neighbor:
         return False
     if int(s.route_dist[e,u,neighbor])!=1:
@@ -129,6 +132,8 @@ class OneHopWorldV365(RadioListenWorldV345):
     def __init__(self,params):
         if not params.zhang_max_fusion_v364 or not params.enable_peer:
             raise ValueError('V365 requires Zhang MAX and peer networking')
+        # Class flag has to be set before super constructor's first reset.
+        self._v369_hello90_baseline=bool(params.hello90_only_v369)
         super().__init__(params)
         self._v365_hop_mask=wp.zeros((self.envs,6,8),dtype=wp.uint8,device=self.device)
 
@@ -170,14 +175,20 @@ def hop_observation95_v365(world:OneHopWorldV365,prior_hello:torch.Tensor,prior_
 
 
 def make_one_hop_world_v365(*,envs:int=2,seed:int=44,
-    rx_power_w:float=.25,idle_power_w:float=.2,enabled:bool=True):
+    rx_power_w:float=.25,idle_power_w:float=.2,enabled:bool=True,
+    hello_frame_bytes:int=110):
     if not isinstance(envs,int) or envs<1:
         raise ValueError('Positive number of worlds required')
+    if type(hello_frame_bytes) is not int or hello_frame_bytes not in (90,110):
+        raise ValueError('hello_frame_bytes must be 90 or 110')
     # Same exact V364 production scenario arguments, isolated world type.
     p=make_world_params(envs=envs,steps=12,seed=seed)
     p=replace(p,obs_schema_v2=True,enable_peer=True,
         enable_data_mule=True,decentralized_peer_select=True,
-        zhang_max_fusion_v364=True,
+        zhang_max_fusion_v364=True,hello90_only_v369=(hello_frame_bytes==90),
         data_power_control_v343=True,radio_listen_energy_v345=enabled,
         radio_rx_power_w_v345=float(rx_power_w),radio_idle_power_w_v345=float(idle_power_w))
+    # V369 applies the 90B / 110B radio mode BEFORE the initial 600ms
+    # HELLO warmup. Therefore both modes start at episode ID 1 using
+    # identical initial geometry/truth on the same seed.
     return OneHopWorldV365(p)
