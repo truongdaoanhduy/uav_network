@@ -15,6 +15,12 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import sys
+
+# Match the V364 runner: direct `python scripts/gpu/...py` must work without
+# an externally supplied PYTHONPATH; source modules are resolved locally.
+ROOT=Path(__file__).resolve().parents[2]
+sys.path[:0]=[str(ROOT),str(ROOT/'research/zhang_xue/src')]
 
 import numpy as np
 import torch
@@ -179,6 +185,17 @@ def load_pilot_config_v365(path:Path)->dict:
         raise ValueError('V365 radio bounds must match actual PHY validation, no config-only fake power bounds')
     if raw.get('hello_interval_seconds')!=.5:
         raise ValueError('HELLO interval is fixed by borrowed UavNetSim protocol, not a V365 learned action')
+    # These JSON keys describe compiled-in behavior; treating them as
+    # writable options without checking silently misrepresents an experiment.
+    # A routing/ABI change must be implemented and tested, not renamed in JSON.
+    frozen_semantics={
+        'routing_control_plane':'dsdv_hello_neighbors_and_reverse_ack',
+        'actor_action':'xy2 + learned_p_hello + learned_p_data + 8way_immediate_receiver',
+        'app_relay_semantics':'copy original DS provenance at receiver and wait for its later new Actor decision',
+    }
+    for key,expected in frozen_semantics.items():
+        if raw.get(key)!=expected:
+            raise ValueError(f'V365 {key} differs from implemented runtime; not a user-switchable algorithm option')
     if raw.get('enabled') is not True:
         raise ValueError('V365 opt-in config disabled: set enabled=true explicitly to use it')
     return {k:raw[k] for k in keys}
