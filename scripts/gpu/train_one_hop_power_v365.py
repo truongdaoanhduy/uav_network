@@ -50,8 +50,8 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         raise ValueError('Only bounded CPU envs<=1024, 1<=steps<=1000 supported')
     if batch_size<1 or updates_per_step<0 or learning_starts<0 or not 0<=epsilon<=1:
         raise ValueError('Invalid hybrid training parameters')
-    if power_mode not in ('learned_both','fixed_100mw'):
-        raise ValueError('Power mode must be learned_both or fixed_100mw')
+    if power_mode not in ('learned_both','fixed_hello_learn_data','fixed_100mw'):
+        raise ValueError('Power mode must be learned_both, fixed_hello_learn_data or fixed_100mw')
     if power_mode=='fixed_100mw' and updates_per_step:
         raise ValueError('Fixed-power reference is eval-only; cannot update critic with unfrozen power heads')
     if learner_device not in ('cpu','cuda:0'):
@@ -63,7 +63,12 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
     world=make_one_hop_world_v365(envs=envs,seed=seed,enabled=True,
                                  idle_power_w=idle_power_w,rx_power_w=rx_power_w)
     # CPU Warp is the verified V365 world. Only MATD3 gradients use CUDA.
-    model=HybridMATD3V344(obs_dim=95,device=learner_device,seed=seed)
+    # V368 opt-in removes HELLO from trainable actor outputs and targets;
+    # never simply clamp the simulated PHY while training a fictitious RF head.
+    model=HybridMATD3V344(
+        obs_dim=95,device=learner_device,seed=seed,
+        fixed_hello_power_w=POWER_REF if power_mode=='fixed_hello_learn_data' else None,
+    )
     prior_hello=torch.full((envs,6),POWER_REF)
     prior_data=prior_hello.clone()
     replay=[];last={}
@@ -88,6 +93,11 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             # same executed circular XY force projection as the old runner.
             act=model._project_executed_xy(torch.rand_like(act)*2-1)
             act*=(obs[...,9:10].to(act.device)>.5)
+            if power_mode=='fixed_hello_learn_data':
+                # Exploration may randomize XY/P_DATA, never the fixed HELLO
+                # head (also in the executed replay consumed by the critic).
+                ref=2.*(POWER_REF-P_MIN)/(P_MAX-P_MIN)-1.
+                act[...,2]=torch.where(obs[...,9].to(act.device)>.5,torch.full_like(act[...,2],ref),0.)
         if power_mode=='fixed_100mw':
             # No gradients/optimizer updates allowed in this evaluation mode.
             normalized=2.*(POWER_REF-P_MIN)/(P_MAX-P_MIN)-1.
@@ -102,7 +112,9 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         sum_fields['candidate_silent_decisions']+=int((chosen==0).sum())
         sum_fields['allowed_active_peer_decisions']+=int(allowed[...,1:7].sum())
         executed=act.detach().cpu().contiguous()
-        h=normalized_power_w_v365(executed[...,2])
+        h=(torch.full((envs,6),POWER_REF,dtype=torch.float32)
+           if power_mode=='fixed_hello_learn_data'
+           else normalized_power_w_v365(executed[...,2]))
         d=normalized_power_w_v365(executed[...,3])
         power_hello_sum+=float(h.sum())
         power_data_sum+=float(d.sum())
@@ -135,7 +147,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         sum_fields['replay_transitions_generated']+=envs
         if len(replay)>4096:
             replay=replay[-4096:]
-        if power_mode=='learned_both' and t>=learning_starts and len(replay)>=batch_size:
+        if power_mode in ('learned_both','fixed_hello_learn_data') and t>=learning_starts and len(replay)>=batch_size:
             for _ in range(updates_per_step):
                 last=model.update(_sample(replay,batch_size,rng))
         sum_fields['gcs_packets']+=int(diff['pdr_gcs_received'].sum())
@@ -168,6 +180,11 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             'updates_per_step':updates_per_step,'training_updates':model.updates,
             'power_mode':power_mode,'power_min_w':P_MIN,'power_max_w':P_MAX,
             'reference_power_w':POWER_REF,
+            'hello_power_learned':power_mode=='learned_both',
+            'data_power_learned':power_mode!='fixed_100mw',
+            'actor_continuous_learned_dim':(0 if power_mode=='fixed_100mw' else 3 if power_mode=='fixed_hello_learn_data' else 4),
+            'hello_always_periodic':True,
+            'fixed_hello_power_w':POWER_REF if power_mode=='fixed_hello_learn_data' else None,
             'mean_p_hello_w':power_hello_sum/(envs*6*steps),
             'mean_p_data_w':power_data_sum/(envs*6*steps),
             'gcs_information_bonus':2.0*sum_fields['gcs_max_count_gain'],
@@ -184,29 +201,35 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
 
 def load_pilot_config_v365(path:Path)->dict:
     raw=json.loads(path.read_text())
-    if not isinstance(raw,dict) or raw.get('schema')!='V365_OPTIONAL_APP_ONE_HOP_V1':
-        raise ValueError('Unexpected V365 configuration schema')
+    if not isinstance(raw,dict):
+        raise ValueError('Unexpected pilot configuration type')
+    schema=raw.get('schema')
+    if schema not in ('V365_OPTIONAL_APP_ONE_HOP_V1','V368_HELLO_POWER_COMPARISON_V1'):
+        raise ValueError('Unexpected pilot configuration schema')
     keys=('envs','steps','seed','batch_size','learning_starts','updates_per_step',
           'epsilon','idle_power_w','rx_power_w','power_mode')
     if not all(key in raw for key in keys):
-        raise ValueError('Incomplete V365 runner config')
-    if tuple(raw.get('power_modes_available',[]))!=('learned_both','fixed_100mw'):
-        raise ValueError('V365 power mode contract mismatch')
+        raise ValueError('Incomplete pilot config')
+    modes=('learned_both','fixed_100mw') if schema=='V365_OPTIONAL_APP_ONE_HOP_V1' else (
+        'learned_both','fixed_hello_learn_data','fixed_100mw')
+    if tuple(raw.get('power_modes_available',[]))!=modes or raw['power_mode'] not in modes:
+        raise ValueError('Pilot power mode contract mismatch')
     if raw.get('power_min_w')!=P_MIN or raw.get('power_max_w')!=P_MAX or raw.get('reference_power_w')!=POWER_REF:
-        raise ValueError('V365 radio bounds must match actual PHY validation, no config-only fake power bounds')
+        raise ValueError('Pilot radio bounds must match actual PHY validation')
     if raw.get('hello_interval_seconds')!=.5:
-        raise ValueError('HELLO interval is fixed by borrowed UavNetSim protocol, not a V365 learned action')
-    # These JSON keys describe compiled-in behavior; treating them as
-    # writable options without checking silently misrepresents an experiment.
-    # A routing/ABI change must be implemented and tested, not renamed in JSON.
+        raise ValueError('HELLO interval is fixed by borrowed UavNetSim protocol')
     frozen_semantics={
         'routing_control_plane':'dsdv_hello_neighbors_and_reverse_ack',
-        'actor_action':'xy2 + learned_p_hello + learned_p_data + 8way_immediate_receiver',
+        'actor_action':(
+            'xy2 + learned_p_hello + learned_p_data + 8way_immediate_receiver'
+            if schema=='V365_OPTIONAL_APP_ONE_HOP_V1' else
+            'xy2 + mode_selected_p_hello + learned_p_data + 8way_immediate_receiver'
+        ),
         'app_relay_semantics':'copy original DS provenance at receiver and wait for its later new Actor decision',
     }
     for key,expected in frozen_semantics.items():
         if raw.get(key)!=expected:
-            raise ValueError(f'V365 {key} differs from implemented runtime; not a user-switchable algorithm option')
+            raise ValueError(f'Pilot {key} differs from implemented runtime')
     if raw.get('enabled') is not True:
         raise ValueError('V365 opt-in config disabled: set enabled=true explicitly to use it')
     return {k:raw[k] for k in keys}
@@ -220,7 +243,7 @@ def main():
     p.add_argument('--batch',type=int,default=16)
     p.add_argument('--learning-starts',type=int,default=2)
     p.add_argument('--updates-per-step',type=int,default=1)
-    p.add_argument('--power-mode',choices=('learned_both','fixed_100mw'),default='learned_both')
+    p.add_argument('--power-mode',choices=('learned_both','fixed_hello_learn_data','fixed_100mw'),default='learned_both')
     p.add_argument('--learner-device',choices=('cpu','cuda:0'),default='cpu',
                    help='V367 opt-in: use CUDA only for MATD3, networking/world stay CPU')
     p.add_argument('--config',type=Path,help='opt-in JSON; must set enabled=true')

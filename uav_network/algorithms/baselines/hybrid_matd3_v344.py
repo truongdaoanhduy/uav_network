@@ -11,6 +11,7 @@ HELLO/DSDV-derived local observations and enforced again at Warp injection.
 from __future__ import annotations
 
 from copy import deepcopy
+import math
 import torch
 from torch import nn
 from torch.nn import functional as F
@@ -25,15 +26,26 @@ def _mlp(inp:int,out:int):
 
 
 class HybridMATD3V344:
-    def __init__(self,*,obs_dim:int=95,device:str='cpu',seed:int=44):
+    def __init__(self,*,obs_dim:int=95,device:str='cpu',seed:int=44,
+                 fixed_hello_power_w:float|None=None):
         if obs_dim!=95:
             raise ValueError('V344 ABI requires 85D HELLO observer + 2 local previous powers + 8-way mask = 95D')
         self.obs_dim=obs_dim;self.device=torch.device(device)
+        # V368 opt-in: retain the same 95D observation, 4D executed action
+        # and critic input, but REMOVE the HELLO head from actor outputs.
+        # The actor actually learns only XY2 + DATA_POWER1 + recipient8.
+        if fixed_hello_power_w is not None:
+            if not math.isfinite(fixed_hello_power_w) or not .025<=fixed_hello_power_w<=.5:
+                raise ValueError('fixed HELLO power must be finite in [0.025,0.5] W')
+            self.fixed_hello_normalized=2.*(fixed_hello_power_w-.025)/(.5-.025)-1.
+        else:
+            self.fixed_hello_normalized=None
+        self.actor_policy_cont_dim=3 if self.fixed_hello_normalized is not None else CONT
         self.gamma=.99;self.tau=.005;self.policy_delay=2
         self.target_noise=.2;self.target_noise_clip=.5;self.gumbel_tau=1.
         self.updates=0
         torch.manual_seed(seed)
-        self.actors=nn.ModuleList([_mlp(obs_dim,CONT+D) for _ in range(N)]).to(self.device)
+        self.actors=nn.ModuleList([_mlp(obs_dim,self.actor_policy_cont_dim+D) for _ in range(N)]).to(self.device)
         q_in=N*(obs_dim+CONT+D)
         self.critic1=nn.ModuleList([_mlp(q_in,1) for _ in range(N)]).to(self.device)
         self.critic2=nn.ModuleList([_mlp(q_in,1) for _ in range(N)]).to(self.device)
@@ -69,6 +81,14 @@ class HybridMATD3V344:
         xy=xy/torch.linalg.vector_norm(xy,dim=-1,keepdim=True).clamp_min(1.)
         return torch.cat((xy,continuous[...,2:]),dim=-1)
 
+    def _policy_to_executed_cont(self,policy_cont):
+        # In fixed HELLO mode the learned DATA head is index 2, while the
+        # executed/replay 4D ABI remains [XY, P_HELLO_FIXED, P_DATA].
+        if self.fixed_hello_normalized is not None:
+            fixed=torch.full_like(policy_cont[...,2:3],self.fixed_hello_normalized)
+            policy_cont=torch.cat((policy_cont[...,:2],fixed,policy_cont[...,2:3]),dim=-1)
+        return self._project_executed_xy(policy_cont)
+
     @staticmethod
     def _logits(raw_logits,mask):
         return raw_logits.masked_fill(~mask,-1.e9)
@@ -79,11 +99,12 @@ class HybridMATD3V344:
             raise ValueError('Invalid exploration parameters')
         o,mask=self._as_obs(obs)
         raw=torch.stack([m(o[:,i]) for i,m in enumerate(self.actors)],dim=1)
-        continuous=torch.tanh(raw[...,:CONT])
+        # Exploration noise is applied ONLY to learned heads, never HELLO fixed.
+        policy_cont=torch.tanh(raw[...,:self.actor_policy_cont_dim])
         if not deterministic and noise_std:
-            continuous=(continuous+torch.randn_like(continuous)*noise_std).clamp(-1.,1.)
-        continuous=self._project_executed_xy(continuous)
-        logits=self._logits(raw[...,CONT:],mask)
+            policy_cont=(policy_cont+torch.randn_like(policy_cont)*noise_std).clamp(-1.,1.)
+        continuous=self._policy_to_executed_cont(policy_cont)
+        logits=self._logits(raw[...,self.actor_policy_cont_dim:],mask)
         choices=logits.argmax(-1)
         if not deterministic and epsilon>0:
             # Sampling only from *observed* valid recipients, never oracle IDs.
@@ -126,6 +147,12 @@ class HybridMATD3V344:
             raise ValueError('Categorical replay must be one-hot')
         if bool(((d>.5)&(~m)).any()):
             raise ValueError('Replay contains forbidden recipient')
+        if self.fixed_hello_normalized is not None:
+            expected=torch.where(o[...,9]>.5,
+                torch.full_like(c[...,2],self.fixed_hello_normalized),
+                torch.zeros_like(c[...,2]))
+            if bool(((c[...,2]-expected).abs()>2e-6).any()):
+                raise ValueError('Replay fixed HELLO action differs from real policy')
         return o,no,c,d,r,t
 
     @torch.no_grad()
@@ -134,11 +161,12 @@ class HybridMATD3V344:
         out=[]
         for i,model in enumerate(self.target_actors):
             raw=model(no[:,i])
-            c=torch.tanh(raw[:,:CONT])
-            noise=(torch.randn_like(c)*self.target_noise).clamp(-self.target_noise_clip,self.target_noise_clip)
-            c=self._project_executed_xy((c+noise).clamp(-1.,1.))
+            policy_cont=torch.tanh(raw[:,:self.actor_policy_cont_dim])
+            noise=(torch.randn_like(policy_cont)*self.target_noise).clamp(
+                -self.target_noise_clip,self.target_noise_clip)
+            c=self._policy_to_executed_cont((policy_cont+noise).clamp(-1.,1.))
             c=c*(no[:,i,9:10]>.5)
-            logits=self._logits(raw[:,CONT:],mask[:,i])
+            logits=self._logits(raw[:,self.actor_policy_cont_dim:],mask[:,i])
             idx=logits.argmax(-1)
             idx=torch.where(no[:,i,9]>.5,idx,torch.zeros_like(idx))
             one=F.one_hot(idx,D).float()
@@ -181,10 +209,11 @@ class HybridMATD3V344:
                 q.requires_grad_(False)
                 try:
                     raw=actor(o[:,i])
-                    cont=self._project_executed_xy(torch.tanh(raw[:,:CONT]))
+                    cont=self._policy_to_executed_cont(
+                        torch.tanh(raw[:,:self.actor_policy_cont_dim]))
                     cont=cont*(o[:,i,9:10]>.5)
                     mask=o[:,i,-D:]>.5
-                    logits=self._logits(raw[:,CONT:],mask)
+                    logits=self._logits(raw[:,self.actor_policy_cont_dim:],mask)
                     one=F.gumbel_softmax(logits,tau=self.gumbel_tau,hard=True,dim=-1)
                     # Runtime act()/target_actions() force SILENT if SOC is
                     # depleted (local obs[9]==0). The differentiable actor
@@ -202,7 +231,7 @@ class HybridMATD3V344:
                     # this mask, an exhausted UAV receives a nonzero actor
                     # update even though every executed action is fixed.
                     active_weight=active.to(raw.dtype).squeeze(-1)
-                    reg=(raw[:,:CONT].square().mean(dim=-1)*active_weight).sum()/active_weight.sum().clamp_min(1.)
+                    reg=(raw[:,:self.actor_policy_cont_dim].square().mean(dim=-1)*active_weight).sum()/active_weight.sum().clamp_min(1.)
                     loss=-q(qinput).mean()+.001*reg
                     opt=self.actor_opt[i]
                     opt.zero_grad(set_to_none=True)
@@ -214,15 +243,17 @@ class HybridMATD3V344:
                     q.requires_grad_(True)
             result['actor_loss']=actor_loss_sum/N
             with torch.no_grad():
-                pred=torch.stack([actor(o[:,i])[:,:CONT] for i,actor in enumerate(self.actors)],dim=1)
+                pred=torch.stack([
+                    actor(o[:,i])[:,:self.actor_policy_cont_dim]
+                    for i,actor in enumerate(self.actors)],dim=1)
                 result['motion_tanh_saturation_fraction']=float((torch.tanh(pred[...,:2]).abs()>.99).float().mean())
-                result['hello_power_tanh_saturation_fraction']=float((torch.tanh(pred[...,2]).abs()>.99).float().mean())
-                # G11: the fourth continuous head chooses DATA RF power.
-                # It was previously invisible to saturation diagnostics even
-                # if its tanh pinned P_DATA at 25mW or 500mW. This diagnostic
-                # is read-only and does not alter actions/gradients/optimizers.
-                result['data_power_tanh_saturation_fraction']=float((torch.tanh(pred[...,3]).abs()>.99).float().mean())
-                result['data_power_pre_tanh_abs_mean']=float(pred[...,3].abs().mean())
+                result['hello_power_tanh_saturation_fraction']=(
+                    None if self.fixed_hello_normalized is not None
+                    else float((torch.tanh(pred[...,2]).abs()>.99).float().mean()))
+                # DATA is actor index 2 with fixed HELLO, index 3 otherwise.
+                data_index=self.actor_policy_cont_dim-1
+                result['data_power_tanh_saturation_fraction']=float((torch.tanh(pred[...,data_index]).abs()>.99).float().mean())
+                result['data_power_pre_tanh_abs_mean']=float(pred[...,data_index].abs().mean())
                 for src,dst in ((self.actors,self.target_actors),
                                 (self.critic1,self.target_critic1),
                                 (self.critic2,self.target_critic2)):
