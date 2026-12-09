@@ -29,6 +29,7 @@ import warp as wp
 from scripts.gpu.hello_data_experiment_v338 import _counters,_fresh_stats
 from scripts.gpu.train_joint_radio_v345 import _frame_radio_energy_j_per_world,_reward_from_novel_gcs_evidence_v362,_sample
 from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365,hop_observation95_v365,hop_mask_v365
+from scripts.gpu.compact_actor_obs_v370 import compact_peer_distance_v370,compact_no_peer_v370
 from uav_network.algorithms.baselines.hybrid_matd3_v344 import HybridMATD3V344
 
 P_MIN=.025
@@ -60,7 +61,12 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
      learning_starts:int=2,updates_per_step:int=1,epsilon:float=.3,
      power_mode:str='learned_both',idle_power_w:float=.2,rx_power_w:float=.25,
      learner_device:str='cpu',hello_frame_bytes:int=110,
-     peer_observation_mode:str='auto'):
+     peer_observation_mode:str='auto',actor_obs_mode:str='full95'):
+    if actor_obs_mode not in ('full95','compact90','nopeer60'):
+        raise ValueError('actor_obs_mode must be full95, compact90 or nopeer60')
+    if actor_obs_mode=='nopeer60' and hello_frame_bytes!=90:
+        raise ValueError('nopeer60 requires DSDV90 without peer telemetry')
+    actor_obs_dim={'full95':95,'compact90':90,'nopeer60':60}[actor_obs_mode]
     if type(hello_frame_bytes) is not int or hello_frame_bytes not in (90,110):
         raise ValueError('hello_frame_bytes must be 90 or 110')
     if peer_observation_mode not in ('auto','decoded','unknown'):
@@ -90,7 +96,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
     # V368 opt-in removes HELLO from trainable actor outputs and targets;
     # never simply clamp the simulated PHY while training a fictitious RF head.
     model=HybridMATD3V344(
-        obs_dim=95,device=learner_device,seed=seed,
+        obs_dim=actor_obs_dim,device=learner_device,seed=seed,
         fixed_hello_power_w=POWER_REF if power_mode=='fixed_hello_learn_data' else None,
     )
     prior_hello=torch.full((envs,6),POWER_REF)
@@ -112,6 +118,10 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         obs=hop_observation95_v365(world,prior_hello,prior_data)
         if observed_mode=='unknown':
             obs=mask_actor_peer_telemetry_v369(obs)
+        if actor_obs_mode=='compact90':
+            obs=compact_peer_distance_v370(obs)
+        elif actor_obs_mode=='nopeer60':
+            obs=compact_no_peer_v370(obs)
         action=model.act(obs,epsilon=1. if t<learning_starts else epsilon)
         act=action['continuous'].detach().clone()
         if t<learning_starts:
@@ -149,6 +159,10 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         next_obs=hop_observation95_v365(world,h,d).detach().clone()
         if observed_mode=='unknown':
             next_obs=mask_actor_peer_telemetry_v369(next_obs)
+        if actor_obs_mode=='compact90':
+            next_obs=compact_peer_distance_v370(next_obs)
+        elif actor_obs_mode=='nopeer60':
+            next_obs=compact_no_peer_v370(next_obs)
         diff,counters=_fresh_stats(world,counters)
         peer_now=world.network.data['stats_peer'].numpy().astype(np.int64)
         delta_peer=peer_now-peer_counter
@@ -215,6 +229,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             'hello_frame_bytes':hello_frame_bytes,
             'hello_peer_telemetry_available':hello_frame_bytes==110,
             'actor_peer_observation_mode':observed_mode,
+            'actor_obs_mode':actor_obs_mode,'actor_obs_dim':actor_obs_dim,
             'fixed_hello_power_w':POWER_REF if power_mode=='fixed_hello_learn_data' else None,
             'mean_p_hello_w':power_hello_sum/(envs*6*steps),
             'mean_p_data_w':power_data_sum/(envs*6*steps),
@@ -236,17 +251,22 @@ def load_pilot_config_v365(path:Path)->dict:
         raise ValueError('Unexpected pilot configuration type')
     schema=raw.get('schema')
     if schema not in ('V365_OPTIONAL_APP_ONE_HOP_V1','V368_HELLO_POWER_COMPARISON_V1',
-                      'V369_DSDV_HELLO_FRAME_ABLATION_V1'):
+                      'V369_DSDV_HELLO_FRAME_ABLATION_V1',
+                      'V370_COMPACT_ACTOR_POWER_ABLATION_V1'):
         raise ValueError('Unexpected pilot configuration schema')
     keys=('envs','steps','seed','batch_size','learning_starts','updates_per_step',
           'epsilon','idle_power_w','rx_power_w','power_mode')
-    if schema=='V369_DSDV_HELLO_FRAME_ABLATION_V1':
+    if schema in ('V369_DSDV_HELLO_FRAME_ABLATION_V1',
+                  'V370_COMPACT_ACTOR_POWER_ABLATION_V1'):
         keys=(*keys,'hello_frame_bytes')
+    if schema=='V370_COMPACT_ACTOR_POWER_ABLATION_V1':
+        keys=(*keys,'actor_obs_mode')
     if not all(key in raw for key in keys):
         raise ValueError('Incomplete pilot config')
     modes=('learned_both','fixed_100mw') if schema=='V365_OPTIONAL_APP_ONE_HOP_V1' else (
         'learned_both','fixed_hello_learn_data','fixed_100mw')
-    if schema=='V369_DSDV_HELLO_FRAME_ABLATION_V1':
+    if schema in ('V369_DSDV_HELLO_FRAME_ABLATION_V1',
+                  'V370_COMPACT_ACTOR_POWER_ABLATION_V1'):
         if type(raw['hello_frame_bytes']) is not int or raw['hello_frame_bytes'] not in (90,110):
             raise ValueError('hello_frame_bytes must be 90 or 110')
     elif 'hello_frame_bytes' in raw and raw['hello_frame_bytes']!=110:
@@ -272,8 +292,14 @@ def load_pilot_config_v365(path:Path)->dict:
     if raw.get('enabled') is not True:
         raise ValueError('V365 opt-in config disabled: set enabled=true explicitly to use it')
     parsed={k:raw[k] for k in keys}
-    if schema=='V369_DSDV_HELLO_FRAME_ABLATION_V1':
+    if schema in ('V369_DSDV_HELLO_FRAME_ABLATION_V1',
+                  'V370_COMPACT_ACTOR_POWER_ABLATION_V1'):
         parsed['peer_observation_mode']=raw.get('peer_observation_mode','auto')
+    if schema=='V370_COMPACT_ACTOR_POWER_ABLATION_V1':
+        if parsed['actor_obs_mode'] not in ('compact90','nopeer60'):
+            raise ValueError('V370 actor_obs_mode requires compact90 or nopeer60')
+        if parsed['actor_obs_mode']=='nopeer60' and parsed['hello_frame_bytes']!=90:
+            raise ValueError('V370 nopeer60 requires HELLO90')
     return parsed
 
 
@@ -290,6 +316,8 @@ def main():
                    help='V369 opt-in: DSDV 90B no peer telemetry, or V368 110B')
     p.add_argument('--peer-observation-mode',choices=('auto','decoded','unknown'),
                    default='auto',help='V369: ablate peer35 while preserving HELLO110 PHY')
+    p.add_argument('--actor-obs-mode',choices=('full95','compact90','nopeer60'),default='full95',
+                   help='V370 opt-in: compact90 drops 5 peer distances; nopeer60 drops all 35 DSDV90 peer slots')
     p.add_argument('--learner-device',choices=('cpu','cuda:0'),default='cpu',
                    help='V367 opt-in: use CUDA only for MATD3, networking/world stay CPU')
     p.add_argument('--config',type=Path,help='opt-in JSON; must set enabled=true')
@@ -308,6 +336,7 @@ def main():
     if a.config is None:
         config['hello_frame_bytes']=a.hello_frame_bytes
         config['peer_observation_mode']=a.peer_observation_mode
+        config['actor_obs_mode']=a.actor_obs_mode
     r=run_one_hop_cpu_v365(**config)
     print(json.dumps(r,indent=2))
     if a.output:

@@ -1,0 +1,31 @@
+{
+  "schema": "V370_COMPACT_ACTOR_POWER_ABLATION_V1",
+  "enabled": false,
+  "goal": "V370 minimal DSDV90 no 20B peer telemetry, 60D actor learns XY, P_DATA, recipient and optionally HELLO power; old versions untouched.",
+  "power_mode": "fixed_hello_learn_data",
+  "envs": 8,
+  "steps": 12,
+  "seed": 44,
+  "batch_size": 16,
+  "learning_starts": 2,
+  "updates_per_step": 1,
+  "epsilon": 0.3,
+  "idle_power_w": 0.2,
+  "rx_power_w": 0.25,
+  "power_min_w": 0.025,
+  "power_max_w": 0.5,
+  "reference_power_w": 0.1,
+  "hello_interval_seconds": 0.5,
+  "routing_control_plane": "dsdv_hello_neighbors_and_reverse_ack",
+  "actor_action": "xy2 + mode_selected_p_hello + learned_p_data + 8way_immediate_receiver",
+  "app_relay_semantics": "copy original DS provenance at receiver and wait for its later new Actor decision",
+  "power_modes_available": [
+    "learned_both",
+    "fixed_hello_learn_data",
+    "fixed_100mw"
+  ],
+  "caution": "90B/110B are simulator frame airtimes; DSDV table is not proven byte-serialized into nominal 32B payload. CPU Warp world, CUDA MATD3 learner optional.",
+  "hello_frame_bytes": 90,
+  "peer_observation_mode": "auto",
+  "actor_obs_mode": "nopeer60"
+}

@@ -28,8 +28,11 @@ def _mlp(inp:int,out:int):
 class HybridMATD3V344:
     def __init__(self,*,obs_dim:int=95,device:str='cpu',seed:int=44,
                  fixed_hello_power_w:float|None=None):
-        if obs_dim!=95:
-            raise ValueError('V344 ABI requires 85D HELLO observer + 2 local previous powers + 8-way mask = 95D')
+        # V370 opt-in only: 90D drops 5 redundant derived peer-distances
+        # while keeping every decoded HELLO field, DSDV recipient mask and
+        # both local previous RF settings. Frozen 95D remains the default.
+        if type(obs_dim) is not int or obs_dim not in (95,90,60):
+            raise ValueError('V344/V370 actor ABI requires 95D, compact90D, or DSDV90 no-peer60D')
         self.obs_dim=obs_dim;self.device=torch.device(device)
         # V368 opt-in: retain the same 95D observation, 4D executed action
         # and critic input, but REMOVE the HELLO head from actor outputs.
@@ -59,7 +62,7 @@ class HybridMATD3V344:
     def _as_obs(self,obs):
         o=torch.as_tensor(obs,dtype=torch.float32,device=self.device)
         if o.ndim!=3 or o.shape[1:]!=(N,self.obs_dim) or not bool(torch.isfinite(o).all()):
-            raise ValueError('Expected finite (B,6,95) local observation')
+            raise ValueError(f'Expected finite (B,6,{self.obs_dim}) local observation')
         mask=o[...,-D:]>.5
         if not bool(mask[...,0].all()):
             raise ValueError('SILENT must always be an allowed fallback')
