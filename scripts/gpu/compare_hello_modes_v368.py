@@ -36,7 +36,8 @@ def run_comparison(*,seeds:tuple[int,...],envs:int,steps:int,batch_size:int,
             trial=run_one_hop_cpu_v365(
                 envs=envs,steps=steps,seed=seed,batch_size=batch_size,
                 learning_starts=learning_starts,updates_per_step=updates_per_step,
-                learner_device=learner_device,power_mode=mode)
+                learner_device=learner_device,power_mode=mode,
+                max_learned_power_w=.5)
             record={k:trial[k] for k in FIELDS}
             record.update(seed=seed,power_mode=mode,
                 mean_p_hello_w=trial['mean_p_hello_w'],

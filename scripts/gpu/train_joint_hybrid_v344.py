@@ -64,7 +64,7 @@ def run_joint_cpu_v344(*,envs:int=8,steps:int=12,seed:int=44,
     torch.manual_seed(seed);np.random.seed(seed)
     rng=np.random.default_rng(seed)
     world=make_data_power_world_v343(envs=envs,seed=seed)
-    model=HybridMATD3V344(obs_dim=95,device='cpu',seed=seed)
+    model=HybridMATD3V344(obs_dim=95,device='cpu',seed=seed,max_learned_power_w=.5)
     last_hello=torch.full((envs,6),.1)
     last_data=torch.full((envs,6),.1)
     replay=[];last={};counters=_counters(world)

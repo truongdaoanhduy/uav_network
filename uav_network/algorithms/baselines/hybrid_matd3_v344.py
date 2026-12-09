@@ -28,7 +28,7 @@ def _mlp(inp:int,out:int):
 class HybridMATD3V344:
     def __init__(self,*,obs_dim:int=95,device:str='cpu',seed:int=44,
                  fixed_hello_power_w:float|None=None,
-                 max_learned_power_w:float=.5,
+                 max_learned_power_w:float=.1,
                  fixed_data_power_w:float|None=None):
         # V370 opt-in only: 90D drops 5 redundant derived peer-distances
         # while keeping every decoded HELLO field, DSDV recipient mask and

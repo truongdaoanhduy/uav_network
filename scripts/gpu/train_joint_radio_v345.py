@@ -74,7 +74,7 @@ def run_joint_radio_cpu_v345(*,envs:int=8,steps:int=12,seed:int=44,
     rng=np.random.default_rng(seed)
     world=make_radio_energy_world_v345(envs=envs,seed=seed,
          idle_power_w=radio_idle_power_w,rx_power_w=radio_rx_power_w,enabled=True)
-    model=HybridMATD3V344(obs_dim=95,device='cpu',seed=seed)
+    model=HybridMATD3V344(obs_dim=95,device='cpu',seed=seed,max_learned_power_w=.5)
     last_hello=torch.full((envs,6),.1)
     last_data=torch.full((envs,6),.1)
     replay=[];last={};counters=_counters(world)

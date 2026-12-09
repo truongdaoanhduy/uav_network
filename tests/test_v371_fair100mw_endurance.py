@@ -48,9 +48,11 @@ def test_fair_policy_actual_world_control_never_exceeds_100mw(mode):
         assert r['mean_p_hello_w']<.1
 
 
-def test_fair_policy_unrestricted_default_remains_500mw_and_errors_fail_closed():
+def test_v375_default_is_fair100mw_and_historical_500mw_requires_explicit_optin():
     m=HybridMATD3V344(obs_dim=60,seed=44)
-    assert m.learned_power_max_w==.5
+    assert m.learned_power_max_w==.1
+    old_500=HybridMATD3V344(obs_dim=60,seed=44,max_learned_power_w=.5)
+    assert old_500.learned_power_max_w==.5
     for v in (.01,.6,float('nan'),float('inf')):
         with pytest.raises(ValueError,match='max_learned_power_w'):
             HybridMATD3V344(obs_dim=60,max_learned_power_w=v)

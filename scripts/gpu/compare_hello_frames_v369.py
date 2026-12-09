@@ -37,7 +37,7 @@ def compare_hello_frame_v369(*,seeds,envs:int,steps:int,learner_device:str='cpu'
                 learning_starts=learning_starts,updates_per_step=1,
                 power_mode='fixed_hello_learn_data',hello_frame_bytes=size,
                 peer_observation_mode=observed_mode,
-                learner_device=learner_device)
+                learner_device=learner_device,max_learned_power_w=.5)
             assert r['hello_frame_bytes']==size and r['hello_always_periodic']
             assert r['hello_peer_telemetry_available']==(size==110)
             assert r['actor_peer_observation_mode']==observed_mode

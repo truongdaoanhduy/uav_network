@@ -45,7 +45,8 @@ def compare_actor_power_modes_v370(*,seeds:tuple[int,...],envs:int,steps:int,
                 learning_starts=learning_starts,updates_per_step=1,
                 learner_device=learner_device,hello_frame_bytes=hello_frame_bytes,
                 actor_obs_mode=actor_obs_mode,
-                power_mode=mode,epsilon=epsilon)
+                power_mode=mode,epsilon=epsilon,
+                max_learned_power_w=.5)
             if data['mac_overflow_worlds']:
                 raise RuntimeError(f'Invalid MAC overflow: {seed=} {mode=}')
             assert data['actor_obs_dim']=={'compact90':90,'full95':95,'nopeer60':60}[actor_obs_mode]

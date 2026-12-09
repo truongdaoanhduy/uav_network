@@ -62,7 +62,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
      power_mode:str='learned_both',idle_power_w:float=.2,rx_power_w:float=.25,
      learner_device:str='cpu',hello_frame_bytes:int=110,
      peer_observation_mode:str='auto',actor_obs_mode:str='full95',
-     max_learned_power_w:float=.5,fixed_hello_w_override:float|None=None,
+     max_learned_power_w:float=.1,fixed_hello_w_override:float|None=None,
      ack_power_w:float=0.1,max_events_per_step:int|None=None,
      gcs_hello_power_w:float=.1):
     if type(ack_power_w) not in (int,float) or not np.isfinite(ack_power_w) or not .025<=ack_power_w<=.5:
@@ -358,6 +358,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             'fixed_hello_power_w':fixed_h,
             'fixed_data_power_w':fixed_d,
             'max_learned_power_w':float(max_learned_power_w),
+            'effective_hello_data_power_ceiling_w':float(max_learned_power_w),
             'ack_power_w':float(ack_power_w),
             'gcs_hello_power_w':float(gcs_hello_power_w),
             'max_events_per_step':world.params.max_events,
@@ -456,14 +457,14 @@ def main():
     p.add_argument('--updates-per-step',type=int,default=1)
     p.add_argument('--power-mode',choices=('learned_both','fixed_hello_learn_data','fixed_both_learn_route','fixed_100mw'),default='learned_both')
     p.add_argument('--fixed-hello-w-override',type=float,default=None,
-                   help='V372: fixed HELLO at current common RF cap, e.g. 0.5W')
+                   help='Fixed HELLO override. Default is 0.1W; explicit higher values only for historical ablations')
     p.add_argument('--max-events-per-step',type=int,default=None,
                    help='V373 same event budget for both ACK arms, 4096 legacy or 16384 extended')
     p.add_argument('--gcs-hello-power-w',type=float,default=.1)
     p.add_argument('--ack-power-w',type=float,default=.1,
                    help='V373 opt-in: fixed PHY RF power for BOTH DSDV direct and app E2E ACK')
-    p.add_argument('--max-learned-power-w',type=float,default=.5,
-                   help='V371 opt-in: set .1 to cap BOTH learned HELLO and DATA at 100mW')
+    p.add_argument('--max-learned-power-w',type=float,default=.1,
+                   help='V375 default: both learned HELLO and DATA capped at 0.1W; use explicit override ONLY for historic ablation')
     p.add_argument('--hello-frame-bytes',type=int,choices=(90,110),default=110,
                    help='V369 opt-in: DSDV 90B no peer telemetry, or V368 110B')
     p.add_argument('--peer-observation-mode',choices=('auto','decoded','unknown'),
