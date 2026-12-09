@@ -1,0 +1,291 @@
+{
+  "schema": "V372_MOVING_AND_DATA_100MW_VS500MW_BOTH_RF",
+  "frame_bytes": 90,
+  "seed": 44,
+  "same_orbit_controller": true,
+  "same_power_for_hello_and_data": true,
+  "no_experimental_learned_policy": true,
+  "runs": [
+    {
+      "schema": "V372_ACTUAL_FLIGHT_DATA_HELLO_TO_EXHAUSTION",
+      "note": "Controlled identical orbital motion feedback+valid observed DSDV receiver; NOT an RL policy",
+      "seed": 44,
+      "frame_bytes": 90,
+      "p_hello_w": 0.1,
+      "p_data_w": 0.1,
+      "status": "all_batteries_physically_empty",
+      "elapsed_steps": 1274,
+      "step_seconds": 1.0,
+      "initial_positions": [
+        [
+          18.308956146240234,
+          129.90310668945312,
+          100.0
+        ],
+        [
+          50.12661361694336,
+          39.2113037109375,
+          100.0
+        ],
+        [
+          133.40806579589844,
+          64.5999526977539,
+          100.0
+        ],
+        [
+          70.98069763183594,
+          107.64494323730469,
+          100.0
+        ],
+        [
+          108.84980773925781,
+          16.37653160095215,
+          100.0
+        ],
+        [
+          13.847395896911621,
+          74.98880004882812,
+          100.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "end_positions": [
+        [
+          3.50797700881958,
+          138.97314453125,
+          100.0
+        ],
+        [
+          35.32563018798828,
+          48.28135681152344,
+          100.0
+        ],
+        [
+          118.60708618164062,
+          73.67000579833984,
+          100.0
+        ],
+        [
+          56.17971420288086,
+          116.71499633789062,
+          100.0
+        ],
+        [
+          94.048828125,
+          25.44658660888672,
+          100.0
+        ],
+        [
+          -0.9535821676254272,
+          84.05885314941406,
+          100.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "initial_battery_j_per_uav": [
+        220000.0,
+        220000.0,
+        220000.0,
+        220000.0,
+        220000.0,
+        220000.0
+      ],
+      "end_battery_j_per_uav": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "battery_j_at_step_1000_per_uav": [
+        47243.0625,
+        47243.03515625,
+        47242.9296875,
+        47242.921875,
+        47243.01171875,
+        47243.0546875
+      ],
+      "energy_total_battery_drain_j": 1320000.0,
+      "energy_components_j": {
+        "flight_propulsion_plus_avionics": 1318460.0442982924,
+        "radio_hello_tx": 5.4863999999999296,
+        "radio_data_tx": 5.107560000000005,
+        "radio_other_tx_ack": 1.0418400000000034,
+        "radio_rx_idle": 1528.3199017047882
+      },
+      "energy_component_percent": {
+        "flight_propulsion_plus_avionics": 99.88333668926458,
+        "radio_hello_tx": 0.00041563636363635826,
+        "radio_data_tx": 0.000386936363636364,
+        "radio_other_tx_ack": 7.892727272727299e-05,
+        "radio_rx_idle": 0.11578181073521122
+      },
+      "distance_total_m": 22931.996614866923,
+      "moving_steps": 1274,
+      "steps_with_actual_data_rf_transmission": 1273,
+      "non_silent_data_recipient_decisions": 7638,
+      "hello_airtime_us": 5486400,
+      "data_airtime_us": 5107560,
+      "other_tx_airtime_us": 1041840,
+      "gcs_delivered": 7638,
+      "peer_delivered": 0,
+      "hello_generated": 17780,
+      "original_horizon_steps": 1000,
+      "test_only_extended_horizon": 1800,
+      "test_only_reserve_disabled": true,
+      "full_training_completed": false
+    },
+    {
+      "schema": "V372_ACTUAL_FLIGHT_DATA_HELLO_TO_EXHAUSTION",
+      "note": "Controlled identical orbital motion feedback+valid observed DSDV receiver; NOT an RL policy",
+      "seed": 44,
+      "frame_bytes": 90,
+      "p_hello_w": 0.5,
+      "p_data_w": 0.5,
+      "status": "all_batteries_physically_empty",
+      "elapsed_steps": 1274,
+      "step_seconds": 1.0,
+      "initial_positions": [
+        [
+          18.308956146240234,
+          129.90310668945312,
+          100.0
+        ],
+        [
+          50.12661361694336,
+          39.2113037109375,
+          100.0
+        ],
+        [
+          133.40806579589844,
+          64.5999526977539,
+          100.0
+        ],
+        [
+          70.98069763183594,
+          107.64494323730469,
+          100.0
+        ],
+        [
+          108.84980773925781,
+          16.37653160095215,
+          100.0
+        ],
+        [
+          13.847395896911621,
+          74.98880004882812,
+          100.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "end_positions": [
+        [
+          3.50797700881958,
+          138.97314453125,
+          100.0
+        ],
+        [
+          35.32563018798828,
+          48.28135681152344,
+          100.0
+        ],
+        [
+          118.60708618164062,
+          73.67000579833984,
+          100.0
+        ],
+        [
+          56.17971420288086,
+          116.71499633789062,
+          100.0
+        ],
+        [
+          94.048828125,
+          25.44658660888672,
+          100.0
+        ],
+        [
+          -0.9535821676254272,
+          84.05885314941406,
+          100.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "initial_battery_j_per_uav": [
+        220000.0,
+        220000.0,
+        220000.0,
+        220000.0,
+        220000.0,
+        220000.0
+      ],
+      "end_battery_j_per_uav": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "battery_j_at_step_1000_per_uav": [
+        47240.421875,
+        47240.33203125,
+        47239.95703125,
+        47239.96875,
+        47240.26171875,
+        47240.41015625
+      ],
+      "energy_total_battery_drain_j": 1320000.0,
+      "energy_components_j": {
+        "flight_propulsion_plus_avionics": 1318438.8323733062,
+        "radio_hello_tx": 16.459200166287797,
+        "radio_data_tx": 15.34600792034795,
+        "radio_other_tx_ack": 1.0435200000000004,
+        "radio_rx_idle": 1528.3188986033201
+      },
+      "energy_component_percent": {
+        "flight_propulsion_plus_avionics": 99.88172972525047,
+        "radio_hello_tx": 0.0012469091035066512,
+        "radio_data_tx": 0.0011625763576021174,
+        "radio_other_tx_ack": 7.90545454545455e-05,
+        "radio_rx_idle": 0.11578173474267577
+      },
+      "distance_total_m": 22931.996614866923,
+      "moving_steps": 1274,
+      "steps_with_actual_data_rf_transmission": 1273,
+      "non_silent_data_recipient_decisions": 7638,
+      "hello_airtime_us": 5486400,
+      "data_airtime_us": 5115336,
+      "other_tx_airtime_us": 1043520,
+      "gcs_delivered": 7638,
+      "peer_delivered": 0,
+      "hello_generated": 17780,
+      "original_horizon_steps": 1000,
+      "test_only_extended_horizon": 1800,
+      "test_only_reserve_disabled": true,
+      "full_training_completed": false
+    }
+  ],
+  "comparison": {
+    "elapsed_steps_500mw_minus_100mw": 0,
+    "extra_rf_energy_if_same_100mw_trace_j": 21.18792,
+    "fraction_of_battery_capacity_percent_if_same_100mw_trace": 0.0016051454545454545
+  }
+}

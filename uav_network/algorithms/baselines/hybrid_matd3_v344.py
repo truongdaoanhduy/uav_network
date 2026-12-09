@@ -28,7 +28,8 @@ def _mlp(inp:int,out:int):
 class HybridMATD3V344:
     def __init__(self,*,obs_dim:int=95,device:str='cpu',seed:int=44,
                  fixed_hello_power_w:float|None=None,
-                 max_learned_power_w:float=.5):
+                 max_learned_power_w:float=.5,
+                 fixed_data_power_w:float|None=None):
         # V370 opt-in only: 90D drops 5 redundant derived peer-distances
         # while keeping every decoded HELLO field, DSDV recipient mask and
         # both local previous RF settings. Frozen 95D remains the default.
@@ -54,7 +55,20 @@ class HybridMATD3V344:
             self.fixed_hello_normalized=2.*(fixed_hello_power_w-.025)/(.5-.025)-1.
         else:
             self.fixed_hello_normalized=None
-        self.actor_policy_cont_dim=3 if self.fixed_hello_normalized is not None else CONT
+        # V372 opt-in: no radio heads at all in fixed HELLO+DATA control.
+        # Both XY and categorical next-hop remain trainable by actual MATD3.
+        if fixed_data_power_w is not None:
+            if fixed_hello_power_w is None:
+                raise ValueError('fixed_data requires fixed_hello: partial fixed DATA not supported')
+            if (not isinstance(fixed_data_power_w,(float,int))
+                or not math.isfinite(fixed_data_power_w)
+                or not .025<=fixed_data_power_w<=.5):
+                raise ValueError('fixed DATA power must be finite in [.025,.5] W')
+            self.fixed_data_normalized=2.*(fixed_data_power_w-.025)/(.5-.025)-1.
+        else:
+            self.fixed_data_normalized=None
+        self.actor_policy_cont_dim=(2 if self.fixed_data_normalized is not None
+            else 3 if self.fixed_hello_normalized is not None else CONT)
         self.gamma=.99;self.tau=.005;self.policy_delay=2
         self.target_noise=.2;self.target_noise_clip=.5;self.gumbel_tau=1.
         self.updates=0
@@ -105,8 +119,11 @@ class HybridMATD3V344:
         # In fixed HELLO mode the learned DATA head is index 2, while the
         # executed/replay 4D ABI remains [XY, P_HELLO_FIXED, P_DATA].
         if self.fixed_hello_normalized is not None:
-            fixed=torch.full_like(policy_cont[...,2:3],self.fixed_hello_normalized)
-            policy_cont=torch.cat((policy_cont[...,:2],fixed,policy_cont[...,2:3]),dim=-1)
+            fixed=torch.full_like(policy_cont[...,:1],self.fixed_hello_normalized)
+            policy_cont=torch.cat((policy_cont[...,:2],fixed,policy_cont[...,2:]),dim=-1)
+        if self.fixed_data_normalized is not None:
+            fixed_data=torch.full_like(policy_cont[...,:1],self.fixed_data_normalized)
+            policy_cont=torch.cat((policy_cont[...,:3],fixed_data),dim=-1)
         return self._project_executed_xy(policy_cont)
 
     @staticmethod
@@ -173,6 +190,12 @@ class HybridMATD3V344:
                 torch.zeros_like(c[...,2]))
             if bool(((c[...,2]-expected).abs()>2e-6).any()):
                 raise ValueError('Replay fixed HELLO action differs from real policy')
+        if self.fixed_data_normalized is not None:
+            expected_data=torch.where(o[...,9]>.5,
+                torch.full_like(c[...,3],self.fixed_data_normalized),
+                torch.zeros_like(c[...,3]))
+            if bool(((c[...,3]-expected_data).abs()>2e-6).any()):
+                raise ValueError('Replay fixed DATA action differs from real policy')
         return o,no,c,d,r,t
 
     @torch.no_grad()
@@ -272,8 +295,12 @@ class HybridMATD3V344:
                     else float((torch.tanh(pred[...,2]).abs()>.99).float().mean()))
                 # DATA is actor index 2 with fixed HELLO, index 3 otherwise.
                 data_index=self.actor_policy_cont_dim-1
-                result['data_power_tanh_saturation_fraction']=float((torch.tanh(pred[...,data_index]).abs()>.99).float().mean())
-                result['data_power_pre_tanh_abs_mean']=float(pred[...,data_index].abs().mean())
+                result['data_power_tanh_saturation_fraction']=(
+                    None if self.fixed_data_normalized is not None
+                    else float((torch.tanh(pred[...,data_index]).abs()>.99).float().mean()))
+                result['data_power_pre_tanh_abs_mean']=(
+                    None if self.fixed_data_normalized is not None
+                    else float(pred[...,data_index].abs().mean()))
                 for src,dst in ((self.actors,self.target_actors),
                                 (self.critic1,self.target_critic1),
                                 (self.critic2,self.target_critic2)):
