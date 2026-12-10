@@ -426,10 +426,6 @@ if HAS_WARP:
         # The active frame keeps these bytes even if flight advances next tick.
         if nh < 0 and is_ack == 0 and (dims.enable_peer_telemetry != 0 or dims.route_mode == 1):
             s.hello_active_at_us[e, tx] = s.now[e]
-            if dims.neighbor82_v377 != 0:
-                # 2B sequence field in *this transmitted* control header;
-                # receiver must NOT read the sender's live route_seq value.
-                s.hello_dv_seq[e, tx, tx] = s.route_seq[e,tx,tx]
             if dims.route_mode == 1:
                 for k in range(3):
                     s.hello_active_xyz[e, tx, k] = s.route_xyz[e, tx, k]

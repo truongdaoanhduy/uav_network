@@ -90,7 +90,7 @@ def make_shapes_v67(
         "dsdv_purge_due": (((4+SOURCE_PHY_ACK_CAP)*r_n,), np.int32),  # 0:R purge; R:2R waiting; 2R:3R TX; 3R:4R PHY ACK slot0; 4R:5R MAC ACK; slots1-7 at (4+slot)*R
         "dsdv_ctrl_count": ((r_n,), np.uint8),
         "dsdv_ctrl_head": ((r_n,), np.uint8),
-        "dsdv_ctrl_ids": ((r_n, 2*DSDV_CTRL_CAP), np.int32),  # [0:CAP] token; [CAP:2*CAP] source channel
+        "dsdv_ctrl_ids": ((r_n, 3*DSDV_CTRL_CAP), np.int32),  # token, channel, Neighbor82 packet sequence
         "dsdv_ctrl_arrival": ((r_n, DSDV_CTRL_CAP), np.int32),  # source-queue admission tickets
         "tx_arrival_next": ((r_n,), np.int32),
         "dsdv_active_trigger_id": ((r_n,), np.int32),

@@ -895,6 +895,8 @@ if HAS_WARP:
                             if dims.route_mode == 2:
                                 head = int(s.dsdv_ctrl_head[e,r])
                                 s.dsdv_purge_due[e,r + 2*dims.n_radio] = s.dsdv_ctrl_ids[e,r,head + DSDV_CTRL_CAP]
+                                if dims.neighbor82_v377 != 0:
+                                    s.hello_dv_seq[e,r,r]=s.dsdv_ctrl_ids[e,r,head+2*DSDV_CTRL_CAP]
                                 token = _v315_ctrl_pop(s, e, r)
                                 pid = wp.abs(token)
                                 s.dsdv_active_trigger_id[e, r] = token if token > 0 else 0

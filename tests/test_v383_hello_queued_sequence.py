@@ -1,0 +1,26 @@
+import warp as wp
+from zhang_xue.gpu.runtime_v67 import WarpCompressedRadioNetworkV67
+from zhang_xue.gpu.state_v67 import NetworkBuffersV67,SimDimsV67,NEVER_US,ST_TX
+from zhang_xue.gpu.kernels.routing_v312 import _v312_hello_due
+
+@wp.kernel
+def generate_backlog(s:NetworkBuffersV67,d:SimDimsV67):
+    e=wp.tid()
+    _v312_hello_due(s,d,e,0,0)
+    s.now[e]=500000
+    _v312_hello_due(s,d,e,0,500000)
+
+def test_distinct_queued_hello_packets_keep_their_generation_sequence_at_real_tx():
+    n=WarpCompressedRadioNetworkV67(1,num_uavs=1,grid_w=2,device='cpu',
+        routing_profile='neighbor82',neighbor82_v377=True,enable_peer_telemetry=True)
+    n.data['hello_due'].fill_(NEVER_US)
+    wp.launch(generate_backlog,dim=1,inputs=[n.state,n.dims],device='cpu')
+    assert n.data['dsdv_ctrl_count'].numpy()[0,0]==2
+    seen=[];frames=set()
+    for _ in range(100):
+        n.step(duration_us=40,max_events=10000)
+        if int(n.data['state'].numpy()[0,0])==ST_TX:
+            key=int(n.data['tx_pkt_id'].numpy()[0,0])
+            if key not in frames:
+                frames.add(key);seen.append(int(n.data['hello_dv_seq'].numpy()[0,0,0]))
+    assert seen==[1,2]

@@ -145,6 +145,7 @@ if HAS_WARP:
                 s.dsdv_ctrl_arrival[e, r, k] = 0
                 s.dsdv_ctrl_ids[e, r, k] = 0
                 s.dsdv_ctrl_ids[e,r,k + DSDV_CTRL_CAP] = wp.int32(1)
+                s.dsdv_ctrl_ids[e,r,k + 2*DSDV_CTRL_CAP] = wp.int32(-1)
             for k in range(DSDV_SEEN_CAP):
                 s.dsdv_seen_ids[e, r, k] = 0
             s.hello_active_at_us[e, r] = -1

@@ -34,6 +34,7 @@ if HAS_WARP:
             return
         tail = (int(s.dsdv_ctrl_head[e, r]) + count) % DSDV_CTRL_CAP
         s.dsdv_ctrl_ids[e, r, tail] = token
+        s.dsdv_ctrl_ids[e,r,tail+2*DSDV_CTRL_CAP] = s.route_seq[e,r,r] if dims.neighbor82_v377 != 0 else -1
         s.dsdv_ctrl_arrival[e, r, tail] = s.tx_arrival_next[e, r]
         s.tx_arrival_next[e, r] += 1
         if dims.source_multichannel == 0:
