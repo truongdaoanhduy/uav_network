@@ -1,0 +1,73 @@
+# V383 sequential CPU re-verification work in progress
+
+Baseline: 10403e81e139f701a79aff172b344faed553edb3.
+User sandbox worktree: /home/aduy/Downloads/UAV_NETWORK_V383_CPU_FIXES_20261210.
+Branch: audit/v383-sequential-cpu-fixes-20261210. Original V382 worktree and V379 preserved.
+CPU interpreter: /home/aduy/Documents/NCKH/uav_network/.venv/bin/python (3.13.2), Torch 2.7.1, Warp 1.18.0.
+No CUDA execution. No full training or convergence claim. No agents spawned; work is sequential and SELF-REVIEWED.
+
+Raw per-root RED/GREEN logs: /home/aduy/Downloads/V383_CPU_EVIDENCE_20261210.
+The sequence prefix in each log identifies the root-cause step. The logs must be included in the final ZIP.
+ORIGINAL_116_CLAIMS.csv preserves the supplied audit, including its own original classifications; these are claims, not this session's verdicts.
+ROOTS.json currently contains only the earliest progress checkpoint and must be refreshed from the commits/logs before final reporting.
+A complete 116-row adjudication matrix, broad CPU suite and final ZIP are still pending.
+
+## Independently verified counterevidence
+
+The original Zhang T-IV 2024 PDF exists at /home/aduy/Documents/NCKH/uav_research_paper/Enhancing_Multi-UAV_Reconnaissance_and_Search_Through_Double_Critic_DDPG_With_Belief_Probability_Maps.pdf.
+DOI: https://doi.org/10.1109/TIV.2024.3352581.
+Eq.(28) explicitly uses upward belief-threshold crossings, WITHOUT ground truth and WITHOUT an ever-found latch.
+Therefore V4-C03/V5-C02 proposals to add truth/latching are NOT repairs of Eq.(28); do not apply them under the current Zhang contract.
+Eq.(27) is a signed consecutive-time uncertainty difference. Global training reward is allowed; it is not itself an observation leak.
+tests/test_v383_zhang_claim_counterexamples.py verifies actor-zero observation is unchanged by unreceived remote evidence and verifies Eq.(28) recrossing behavior.
+RadioListenWorldV345 requires w_loc_team=0: do not claim the legacy cognitive reward is duplicated without inspecting this condition.
+Active Neighbor82 requires static_raw_count=True, eta=0.0 even though aoi_ewma=True. The latter flag does NOT mean counts are UQ8.8.
+Never apply unconditional /256 to the active raw-count pipeline; V3-C20's ACTIVE severity is overstated. Nonraw optional branches remain to review.
+Current obstacle3 module explicitly documents closest-center ordering, zero padding and ideal semantic recognition; those assumptions are not accidental implementation choices.
+Zhang Eq.(26) gives a local F/U pair; a missing full FoV/map input is not by itself a bug.
+
+Pinned UavNetSim source is present in third_party/UavNetSim (copied from baseline archive; Gitlink not initialized in this worktree).
+phy/channel.py _evaluate requests all channel estimates at decode time, then weights interference by time-overlap ratio.
+Its routing ACKs call Phy.unicast without requesting the main MAC resource; concurrent sidecars are deliberate source behavior.
+Do not silently serialize ACKs to half duplex or integrate desired signal over changing gain and claim source parity.
+
+## Completed commit sequence
+
+a572bef fix(v383): count live dirty GCS intents in active one-hop resolver
+f7dfe54 fix(v383): inherit legacy TX power for unspecified ACK RF setting
+64a09d0 fix(v383): apply explicit E2E ACK RF power without DATA learning
+7ec4a7b fix(v383): use allocated source ACK slots on single-channel mode two
+fb301f5 fix(v383): use actual ACK RF power in carrier sensing
+188b656 fix(v383): stop billing carried ACK airtime for dead radios
+a31a37f fix(v383): synchronize RF baseline independently of SINR implementation
+f0e10c5 fix(v383): require Neighbor82 packet and routing profiles to agree
+1db1aa8 fix(v383): clear complete ACK diagnostics and overlap state on selective reset
+8b30f37 fix(v383): snapshot preflight retirement and report unused reserve separately
+184a8a1 fix(v383): prevent signed PA corrections from reviving inactive batteries
+1fbb61b fix(v383): debit nonnegative actual radio energy in a single transaction
+9a2e09d fix(v383): keep masked hybrid categorical and vanilla SAC density math in FP32
+127d563 fix(v383): reject unsupported MASAC BatchNorm instead of silently dropping it
+d9f70a0 fix(v383): preserve disabled clipping and enforce optimizer finite-loss safety
+750bf5b fix(v383): preserve exact integer scalar metrics and empty reports
+62d63e5 fix(v383): implement schema-advertised BF16 autocast without a scaler
+f933da8 fix(v383): restore learner Adam and AMP state for exact next-update resume
+2a5ad01 fix(v383): exclude Gitlink directories from regular source-file inventory
+49cf090 fix(v383): replace pilot list replay with configurable uniform tensor ring
+c3857f1 feat(v383): resume exact CPU world replay learner and RNG training state
+a901337 fix(v383): align inactive RF actions across actor replay target and execution
+794ad3a fix(v383): report undefined Neighbor82 PDR and protocol-specific FIFO losses
+e2418ff fix(v383): wire Neighbor82 packet metric readers into active trainer output
+982f372 fix(v383): exclude warmup-only resets and retain historical control FIFO metrics
+49c2758 fix(v383): do not invalidate PDR when reusing a delivered cohort slot
+63703b0 fix(v383): keep independent critic objective scale invariant across clipping modes
+ff1c4b3 fix(v383): normalize hybrid actor objective over active samples consistently
+cb096c6 fix(v383): clear stale replay measurement tail before restoring smaller snapshots
+7f58525 fix(v383): preserve motion entropy target when RF coordinate is fixed
+eb4edf6 fix(v383): reject conflicting and degenerate neural normalization settings
+2a97d9e fix(v383): expose pruning epsilon and calibrated radio profile through CLI
+9f21827 fix(v383): apply Zhang collision penalty once per involved UAV
+2308fc1 fix(v383): clear violation diagnostics on selective reset and blocked steps
+d684a3a test(v383): verify Zhang crossing reward and distinguish actor privacy from team reward
+cf8c703 fix(v383): gate Neighbor82 telemetry cache updates on accepted sequence freshness
+511d023 fix(v383): snapshot Neighbor82 sequence per queued HELLO frame
+
