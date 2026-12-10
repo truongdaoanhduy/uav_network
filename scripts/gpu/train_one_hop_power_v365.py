@@ -121,12 +121,14 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         raise ValueError('Unknown power mode (learned_both, fixed_hello_learn_data, fixed_both_learn_route, fixed_100mw)')
     if power_mode=='fixed_100mw' and updates_per_step:
         raise ValueError('Fixed-power reference is eval-only; cannot update critic with unfrozen power heads')
-    if updates_per_step>0 and batch_size>min(replay_capacity,envs*steps):
-        raise ValueError('batch_size exceeds replay capacity or available transitions')
+    # Check target device first so a simultaneous replay-capacity error cannot
+    # hide an invalid (or unavailable) learner backend.
     if learner_device not in ('cpu','cuda:0'):
         raise ValueError('learner_device must be cpu or cuda:0')
     if learner_device=='cuda:0' and not torch.cuda.is_available():
         raise RuntimeError('CUDA learner requested but no CUDA GPU is available')
+    if updates_per_step>0 and batch_size>min(replay_capacity,envs*steps):
+        raise ValueError('batch_size exceeds replay capacity or available transitions')
     torch.manual_seed(seed);np.random.seed(seed)
     rng=np.random.default_rng(seed)
     world=make_one_hop_world_v365(envs=envs,seed=seed,enabled=True,
