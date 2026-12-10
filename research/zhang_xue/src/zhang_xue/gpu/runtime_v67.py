@@ -207,6 +207,12 @@ class WarpCompressedRadioNetworkV67:
             raise ValueError("Neighbor82 requires the source-compatible packet MAC/ACK ABI")
         if routing_profile == "neighbor82" and not neighbor82_v377:
             raise ValueError("Explicit neighbor82 routing profile requires Neighbor82 packet mode")
+        # An 82-byte HELLO always carries a 20-byte pose/timestamp payload.
+        # Without this snapshot enabled, HELLO packets are generated and
+        # decoded but direct-neighbor sequence/position state stays empty.
+        # Reject the invalid combination instead of silently losing links.
+        if neighbor82_v377 and enable_peer_telemetry is not True:
+            raise ValueError("Neighbor82 requires enable_peer_telemetry=True for HELLO82 decoding")
         if type(source_multichannel) is not bool:
             raise ValueError("source_multichannel must be bool")
         if source_multichannel and routing_profile != "dsdv":
