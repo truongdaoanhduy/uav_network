@@ -18,6 +18,12 @@ if HAS_WARP:
         e,u=wp.tid()
         if blocked[e] != wp.uint8(0):
             return
+        if net.radio_alive[e,u]==wp.uint8(0) or battery[e,u]<=0.0:
+            battery_comp[e,u]=0.0
+            if battery[e,u]<=0.0:
+                battery[e,u]=0.0
+                net.radio_alive[e,u]=wp.uint8(0)
+            return
         # This may be negative (lower HELLO Ptx than 100mW); it is the exact
         # correction to the base charge, not an extra discount/reward.
         delta=net.hello_extra_energy_j[e,u]
@@ -26,4 +32,5 @@ if HAS_WARP:
         battery_comp[e,u]=(t-battery[e,u])-y
         battery[e,u]=wp.max(0.0,t)
         if battery[e,u]<=0.0:
+            battery_comp[e,u]=0.0
             net.radio_alive[e,u]=wp.uint8(0)

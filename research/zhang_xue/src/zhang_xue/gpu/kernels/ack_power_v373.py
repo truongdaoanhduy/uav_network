@@ -20,6 +20,12 @@ if HAS_WARP:
         e,u=wp.tid()
         if blocked[e]!=wp.uint8(0):
             return
+        if net.radio_alive[e,u]==wp.uint8(0) or battery[e,u]<=0.0:
+            compensation[e,u]=0.0
+            if battery[e,u]<=0.0:
+                battery[e,u]=0.0
+                net.radio_alive[e,u]=wp.uint8(0)
+            return
         ack_us=net.tx_airtime[e,u]-net.hello_tx_airtime_us[e,u]-net.data_tx_airtime_us[e,u]
         if ack_us<0:
             # A corrupt/unsupported packet layout must not credit fake energy.
@@ -31,4 +37,5 @@ if HAS_WARP:
         compensation[e,u]=(t-battery[e,u])-y
         battery[e,u]=wp.max(0.0,t)
         if battery[e,u]<=0.0:
+            compensation[e,u]=0.0
             net.radio_alive[e,u]=wp.uint8(0)
