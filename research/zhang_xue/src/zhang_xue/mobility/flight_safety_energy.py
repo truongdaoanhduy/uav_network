@@ -164,14 +164,8 @@ def kinematic_safety_shield(
         if s <= 0.0 or dt_s <= 0.0:
             return 0.0
         step_dv = max(1e-6, a_rel * dt_s)
-        d1 = step_dv * dt_s
-        if s <= d1:
-            return s / dt_s
-        if s <= 3.0 * d1:
-            return (s / dt_s + step_dv) * 0.5
-        if s <= 6.0 * d1:
-            return (s / dt_s + 3.0 * step_dv) / 3.0
-        return (s / dt_s + 6.0 * step_dv) * 0.25
+        n=max(1,math.ceil((math.sqrt(1.0+8.0*s/(step_dv*dt_s))-1.0)*0.5))
+        return s/(n*dt_s)+step_dv*(n-1)*0.5
 
     # Build deterministic kinematic sample grid around v_prev for projection fallback
     angles = np.linspace(0.0, 2.0 * math.pi, 16, endpoint=False)

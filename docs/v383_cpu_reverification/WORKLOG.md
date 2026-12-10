@@ -79,3 +79,5 @@ cf8c703 fix(v383): gate Neighbor82 telemetry cache updates on accepted sequence 
 40. V2-C04: active HybridMATD3 now rejects nonfinite actor forward loss and actor/critic gradients before Adam/Polyak, and rejects replay RF actions beyond learned cap. Real gradient hooks RED 3; GREEN 7 including dead RF and exact resume. Fixed epsilon/noise/tau and target argmax are disclosed algorithm choices, not proof of a convergence bug; no unvalidated annealing or estimator substitution applied.
 
 41. V2-C23: increment FP16 completed-attempt count only after backward/unscale/norm collection succeeds, matching off/BF16 failure semantics. Real autograd exception followed by recovery: RED 1 FP16 failure/2 pass; GREEN 8 with precision and optimizer resume.
+
+42. V4-C24: replace four-step braking inverse with closed-form inverse of the complete discrete stopping-distance sum in Warp and NumPy. RED 3 failures for stopping distances needing >4 steps/4 pass; GREEN 7 analytic distance checks. Legacy shield only; active no-shield policy unchanged.
