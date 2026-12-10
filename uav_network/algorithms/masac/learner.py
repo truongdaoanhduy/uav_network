@@ -9,6 +9,7 @@ from torch import nn
 from torch.distributions import Categorical
 from torch.nn import functional as F
 
+from uav_network.algorithms.core.masked_adam_v383 import MaskedAdamV383
 from uav_network.algorithms.core.action_types import Action
 from uav_network.algorithms.core.action_utils import canonical_continuous, joint_action, valid_destinations
 from uav_network.algorithms.core.checkpoints import load_policy, save_policy
@@ -58,7 +59,7 @@ class MASAC(nn.Module):
             adam["fused"] = True
         self.actor_optimizers = [torch.optim.Adam(actor.parameters(), **adam) for actor in self.actors]
         self.critic_optimizer = torch.optim.Adam(self.critics.parameters(), **adam)
-        self.alpha_optimizer = torch.optim.Adam([self.log_alpha_continuous, self.log_alpha_discrete], **adam)
+        self.alpha_optimizer = MaskedAdamV383([self.log_alpha_continuous, self.log_alpha_discrete], lr=a.learning_rate)
         self.precision = MixedPrecision(config.runtime.amp_mode, self.device,
                                         ("critic", "actor", "alpha") if self.algorithm == "masac" else ("critic", "actor"))
         self.updates = self.actor_updates = 0
@@ -408,7 +409,13 @@ class MASAC(nn.Module):
             probe.__exit__(None, None, None)
             self.critics.requires_grad_(True)
         hc, hd, tc, td = (torch.stack(v) for v in (entropies_c, entropies_d, targets_c, targets_d))
-        before_c, before_d = self.log_alpha_continuous.detach().clone(), self.log_alpha_discrete.detach().clone()
+        available_c = (data["observation"][:, :, 9] > .5).any(0)
+        if a.mask_aware_discrete_entropy_target:
+            available_d = ((valid_destinations(data["observation"], self.destinations).sum(-1)>1)
+                           & (data["observation"][:,:,9]>.5)).any(0)
+        else:
+            available_d = available_c
+        self.alpha_optimizer.set_masks([available_c,available_d])
         # Hybrid-MASAC gives each agent its own J(alpha_i^c) and J(alpha_i^d).
         # Sum the independent objectives because all per-agent temperatures are
         # stored in one optimizer; averaging would silently divide every alpha
@@ -420,20 +427,10 @@ class MASAC(nn.Module):
         else:
             temperature_c = self.log_alpha_continuous
             temperature_d = self.log_alpha_discrete
-        alpha_loss = (temperature_c * (hc - tc) + temperature_d * (hd - td)).sum()
+        alpha_loss = (temperature_c * (hc - tc) * available_c + temperature_d * (hd - td) * available_d).sum()
         alpha_step = (lambda *args: self.precision.step("alpha", *args, grad_clip_mode=a.grad_clip_mode)) if self.precision.enabled else (lambda *args: step_optimizer(*args, grad_clip_mode=a.grad_clip_mode))
         alpha_grad = alpha_step(alpha_loss, self.alpha_optimizer,
                        [self.log_alpha_continuous, self.log_alpha_discrete], a.grad_clip_norm, collect_metrics)
-        with torch.no_grad():
-            available_c = (data["observation"][:, :, 9] > .5).any(0)
-            if a.mask_aware_discrete_entropy_target:
-                available_d = (valid_destinations(data["observation"], self.destinations).sum(-1) > 1).any(0)
-            else:
-                # Source behavior keeps optimizing alpha_d against the fixed
-                # target even if this particular batch/state has one valid action.
-                available_d = torch.ones(self.num_uavs, dtype=torch.bool, device=self.device)
-            self.log_alpha_continuous.copy_(torch.where(available_c, self.log_alpha_continuous, before_c))
-            self.log_alpha_discrete.copy_(torch.where(available_d, self.log_alpha_discrete, before_d))
         self.actor_updates += 1
         dense_sink = getattr(self, "_dense_loss_sink", None)
         if dense_sink is not None:
