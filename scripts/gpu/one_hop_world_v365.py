@@ -187,7 +187,8 @@ def hop_observation95_v365(world:OneHopWorldV365,prior_hello:torch.Tensor,prior_
 def make_one_hop_world_v365(*,envs:int=2,seed:int=44,
     rx_power_w:float=.25,idle_power_w:float=.2,enabled:bool=True,
     hello_frame_bytes:int=110,ack_power_w:float=0.1,
-    max_events_per_step:int|None=None,gcs_hello_power_w:float=.1):
+    max_events_per_step:int|None=None,gcs_hello_power_w:float=.1,
+    neighbor82_v377:bool=False):
     if max_events_per_step is not None and (
         type(max_events_per_step) is not int or not 4096<=max_events_per_step<=32768):
         raise ValueError('max_events_per_step must be integer [4096,32768]')
@@ -197,14 +198,17 @@ def make_one_hop_world_v365(*,envs:int=2,seed:int=44,
         raise ValueError('GCS HELLO power must be in [0.025,0.5] W')
     if not isinstance(envs,int) or envs<1:
         raise ValueError('Positive number of worlds required')
-    if type(hello_frame_bytes) is not int or hello_frame_bytes not in (90,110):
-        raise ValueError('hello_frame_bytes must be 90 or 110')
+    if type(hello_frame_bytes) is not int or hello_frame_bytes not in (82,90,110):
+        raise ValueError('hello_frame_bytes must be 82,90,110')
+    if type(neighbor82_v377) is not bool or (hello_frame_bytes==82)!=neighbor82_v377:
+        raise ValueError('V377 neighbor82 must be selected explicitly with 82B HELLO')
     # Same exact V364 production scenario arguments, isolated world type.
     p=make_world_params(envs=envs,steps=12,seed=seed)
     p=replace(p,obs_schema_v2=True,enable_peer=True,
         enable_data_mule=True,decentralized_peer_select=True,
         zhang_max_fusion_v364=True,hello90_only_v369=(hello_frame_bytes==90),
         data_power_control_v343=True,radio_listen_energy_v345=enabled,
+        neighbor82_v377=neighbor82_v377,
         ack_power_w_v373=float(ack_power_w),
         gcs_hello_power_w_v373=float(gcs_hello_power_w),
         radio_rx_power_w_v345=float(rx_power_w),radio_idle_power_w_v345=float(idle_power_w))

@@ -93,6 +93,10 @@ if HAS_WARP:
 
     @wp.func
     def _v315_snapshot_hello(s: NetworkBuffersV67, dims: SimDimsV67, e: int, r: int):
+        if dims.neighbor82_v377 != 0:
+            # The new 82B packet has NO distance-vector entries, no route
+            # advertisement, no flooding. DSDV snapshot is intentionally blank.
+            return
         for d in range(dims.n_radio):
             s.hello_dv_seq[e, r, d] = s.route_seq[e, r, d]
             s.hello_dv_hop[e, r, d] = s.route_hop[e, r, d]
@@ -107,7 +111,9 @@ if HAS_WARP:
         hop* infinity and increments each sequence number. Important: unlike
         periodic HELLO, triggered packet must not increment the self-sequence.
         """
-        if dims.route_mode != 2:
+        if dims.route_mode != 2 or dims.neighbor82_v377 != 0:
+            # Neighbor expiry is checked directly at action/MAC time,
+            # with no distance-vector poison or triggered rebroadcast.
             return
         broken = int(0)
         for dst in range(dims.n_radio):
@@ -149,6 +155,17 @@ if HAS_WARP:
         so route expiration is intentionally not performed in this function.
         """
         if dims.route_mode == 2:
+            if dims.neighbor82_v377 != 0:
+                # 2-byte HELLO neighbor sequence, no DSDV routing table
+                # payload. Receiver learns ONLY this direct sender.
+                s.route_seq[e, r, r] = (s.route_seq[e, r, r] + 1) % 65536
+                s.route_hop[e, r, r] = wp.int8(r)
+                s.route_dist[e, r, r] = wp.int8(0)
+                s.route_expiry[e, r, r] = NEVER_US
+                token = int(s.next_pid[e])
+                s.next_pid[e] = token + 1
+                _v315_ctrl_enqueue(s, dims, e, r, -token, 0)
+                return
             s.route_seq[e, r, r] = s.route_seq[e, r, r] + 2
             s.route_hop[e, r, r] = wp.int8(r)
             s.route_dist[e, r, r] = wp.int8(0)
@@ -245,7 +262,39 @@ if HAS_WARP:
                 s.route_expiry[e, rx, dst] = 0
 
     @wp.func
+    def _v377_receive_neighbor_only(s: NetworkBuffersV67, dims: SimDimsV67,
+                                    e: int, rx: int, tx: int):
+        # Called only after the FULL 82B frame passed PHY decoding.
+        # Never read simulator-true geometry or another UAV's route table.
+        # No two-hop paths and no implicit receive-time rebroadcast.
+        if rx == tx or s.radio_alive[e,rx] == wp.uint8(0):
+            return
+        fresh_seq=int(s.hello_dv_seq[e,tx,tx])
+        saved_seq=int(s.route_seq[e,rx,tx])
+        # Only update direct neighbors from a NEW successfully decoded HELLO.
+        # Modular uint16 comparison handles 65535->0 wrap without accepting
+        # a reordered old frame and extending an obsolete neighbor's TTL.
+        # Expired entries may rejoin with sequence reset after a UAV reboot.
+        if fresh_seq<0 or fresh_seq>65535:
+            return
+        if saved_seq>=0 and s.route_expiry[e,rx,tx]>s.now[e]:
+            distance=(fresh_seq-saved_seq+65536)%65536
+            if distance==0 or distance>=32768:
+                return
+        s.route_hop[e,rx,tx] = wp.int8(tx)
+        s.route_dist[e,rx,tx] = wp.int8(1)
+        s.route_mask[e,rx,tx] = (wp.uint32(1) << wp.uint32(rx)) | (wp.uint32(1) << wp.uint32(tx))
+        s.route_expiry[e,rx,tx] = s.now[e] + ROUTE_TTL_US
+        # Snapshot from the transmitted 82B control field, not live
+        # sender state or a DSDV distance-vector advertisement.
+        s.route_seq[e,rx,tx] = wp.int32(fresh_seq)
+        s.dsdv_last_nh[e,rx,tx] = wp.int8(tx)
+
+    @wp.func
     def _v312_handle_hello(s: NetworkBuffersV67, dims: SimDimsV67, e: int, rx: int, tx: int):
+        if dims.neighbor82_v377 != 0:
+            _v377_receive_neighbor_only(s,dims,e,rx,tx)
+            return
         if dims.route_mode == 2:
             _v312_receive_dsdv(s, dims, e, rx, tx)
             triggered_id = int(s.dsdv_active_trigger_id[e, tx])

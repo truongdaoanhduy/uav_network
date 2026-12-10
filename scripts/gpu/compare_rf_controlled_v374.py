@@ -27,9 +27,12 @@ SNR_THRESHOLD=SOURCE["sinr_linear"]
 NOISE_W=SOURCE["noise_w"]
 
 def simulate_case(*,seed:int,power_w:float,frame_bytes:int,steps:int,
-                  selection:str="gcs_only",speed_mps:float=3.,motion:str="orbit"):
-    if power_w not in (.1,.5) or frame_bytes not in (90,110):
-        raise ValueError("Only paired 0.1/0.5W and HELLO90/110 supported")
+                  selection:str="gcs_only",speed_mps:float=3.,motion:str="orbit",
+                  neighbor82_v377:bool=False):
+    if power_w not in (.025,.05,.075,.1,.2,.5) or frame_bytes not in (82,90,110):
+        raise ValueError("RF trial requires 25,50,75,100,200 or 500mW and HELLO82/90/110")
+    if type(neighbor82_v377) is not bool or (frame_bytes==82)!=neighbor82_v377:
+        raise ValueError("V377 82B implies neighbor-only; other frames imply source DSDV")
     if selection not in ("gcs_only","gcs_else_peer"):
         raise ValueError(selection)
     if motion not in ("orbit","radial"):
@@ -38,7 +41,7 @@ def simulate_case(*,seed:int,power_w:float,frame_bytes:int,steps:int,
         raise ValueError("Require bounded episode without automatic reset")
     base=make_one_hop_world_v365(envs=1,seed=seed,hello_frame_bytes=frame_bytes,
         ack_power_w=power_w,gcs_hello_power_w=power_w,
-        max_events_per_step=16384)
+        max_events_per_step=16384,neighbor82_v377=neighbor82_v377)
     # Production horizon and battery preflight remain unchanged.
     w=base
     powers=torch.full((1,6),power_w,dtype=torch.float32)
@@ -161,7 +164,8 @@ def simulate_case(*,seed:int,power_w:float,frame_bytes:int,steps:int,
         end_reason="completed_requested_steps"
     final=counters_per_step[-1]
     out=dict(seed=seed,power_w=power_w,frame_bytes=frame_bytes,
-        selection=selection,motion=motion,steps_executed=len(counters_per_step),
+        selection=selection,motion=motion,neighbor82_v377=neighbor82_v377,
+        steps_executed=len(counters_per_step),
         stop_reason=end_reason,position_sha256=traj_hash.hexdigest(),
         command_sha256=cmd_hash.hexdigest(),
         **totals,**final)

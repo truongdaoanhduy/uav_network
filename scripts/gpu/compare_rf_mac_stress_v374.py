@@ -21,7 +21,7 @@ def set_cells(n,name,items):
     wp.copy(n.data[name],wp.array(arr,dtype=n.data[name].dtype,device=n.device))
 
 def packet_pair(*,seed:int,p:float,scenario:str,time_us:int=10000):
-    if p not in (.1,.5):
+    if p not in (.025,.05,.075,.1,.2,.5):
         raise ValueError(p)
     if scenario not in ("strong_overlapping","cca_transition","hidden_terminals",
                         "nlos_100m_weak","nlos_120m_weak",
@@ -102,15 +102,17 @@ def packet_pair(*,seed:int,p:float,scenario:str,time_us:int=10000):
 
 def compare(*,seeds=tuple(range(44,64)),scenarios=(
      "strong_overlapping","cca_transition","hidden_terminals",
-     "nlos_100m_weak","nlos_120m_weak","nlos_150m_weak","nlos_200m_weak")):
+     "nlos_100m_weak","nlos_120m_weak","nlos_150m_weak","nlos_200m_weak"),powers=(.1,.5)):
+    if not powers or any(p not in (.025,.05,.075,.1,.2,.5) for p in powers):
+        raise ValueError("Explicit valid power levels required")
     rows=[]
     for scenario in scenarios:
         for seed in seeds:
-            for p in (.1,.5):
+            for p in powers:
                 rows.append(packet_pair(seed=seed,p=p,scenario=scenario))
     summary={}
     for scenario in scenarios:
-        for p in (.1,.5):
+        for p in powers:
             subset=[v for v in rows if v["scenario"]==scenario and v["power_w"]==p]
             key=f"{scenario}_{p}W"
             out={k:sum(v[k] for v in subset) for k in (
@@ -122,7 +124,7 @@ def compare(*,seeds=tuple(range(44,64)),scenarios=(
     return dict(schema="V374_PACKET_LEVEL_MAC_POWER_STRESS",
         packet_source="2 DATA packets at t=0 from 2 UAVs to common GCS on same channel",
         same_gain_and_generation_schedule=True,
-        seeds=list(seeds),scenarios=list(scenarios),powers=[.1,.5],
+        seeds=list(seeds),scenarios=list(scenarios),powers=list(powers),
         not_a_moving_world=True,
         sample_count_per_arm=len(seeds),
         note="Sampled backoff/frozen states every 40us, NOT event-integrated exact CCA time.",
@@ -134,9 +136,10 @@ if __name__=="__main__":
     p.add_argument("--scenarios",nargs="+",default=[
         "strong_overlapping","cca_transition","hidden_terminals",
         "nlos_100m_weak","nlos_120m_weak","nlos_150m_weak","nlos_200m_weak"])
+    p.add_argument("--powers",type=float,nargs="+",default=[.1,.5])
     p.add_argument("--output",type=Path,required=True)
     a=p.parse_args()
-    result=compare(seeds=tuple(a.seeds),scenarios=tuple(a.scenarios))
+    result=compare(seeds=tuple(a.seeds),scenarios=tuple(a.scenarios),powers=tuple(a.powers))
     if a.output.exists():raise ValueError("Refuse overwrite")
     a.output.parent.mkdir(parents=True,exist_ok=True)
     a.output.write_text(json.dumps(result,indent=2,ensure_ascii=False)+"\n")

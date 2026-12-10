@@ -22,6 +22,7 @@ class GPUWorldV80Params(GPUWorldV79Params):
     zhang_reward_no_shield: bool = False  # V284 Zhang Eq29-32 soft penalties
     swept_penalty_optin: bool = False  # V306: optional continuous swept-path diagnostic, not Zhang baseline
     source_dynamic_phy_v330: bool = False  # CPU-only 10ms moving PHY ablation, NOT exact SimPy
+    neighbor82_v377: bool = False  # New 82B HELLO, one-hop RX-only Neighbor Table, NOT DSDV DV
     hello90_only_v369: bool = False  # Opt-in 90B DSDV airtime, NO pose/velocity fields; 95D adapter independent
     hello_power_control_v337: bool = False  # opt-in HELLO per-UAV power learning; original V336 unaffected
     data_power_control_v343: bool = False  # opt-in DATA only, separate from HELLO/ACK
@@ -42,6 +43,14 @@ class GPUWorldV80Params(GPUWorldV79Params):
             raise ValueError("zhang_reward_no_shield must be bool")
         if type(self.swept_penalty_optin) is not bool:
             raise ValueError("swept_penalty_optin must be bool")
+        if type(self.neighbor82_v377) is not bool:
+            raise ValueError("V377 neighbor82_v377 must be bool")
+        if self.neighbor82_v377 and (
+                self.hello90_only_v369 or not self.obs_schema_v2 or
+                self.device!='cpu' or self.routing_profile!='dsdv' or
+                not self.hello_power_control_v337 or
+                self.source_dynamic_phy_v330):
+            raise ValueError("V377 neighbor82 requires CPU, 20B decoded HELLO telemetry, source-compatible MAC, Zhang actor")
         if type(self.hello90_only_v369) is not bool:
             raise ValueError('V369 HELLO90 switch must be boolean')
         if self.hello90_only_v369 and (

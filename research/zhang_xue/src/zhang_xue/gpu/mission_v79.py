@@ -157,6 +157,7 @@ class WarpParallelMissionV79:
             upstream_hello_jitter=params.upstream_hello_jitter,
             routing_profile=params.routing_profile,
             source_multichannel=params.source_multichannel,
+            neighbor82_v377=bool(getattr(params,'neighbor82_v377',False)),
             pdr_cohort_v308_optin=(params.pdr_cohort_v308_optin or params.routing_profile != "legacy"),
         )
         if params.routing_profile != "legacy":

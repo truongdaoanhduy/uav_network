@@ -24,6 +24,7 @@ from zhang_xue.gpu.state_v67 import (
     HAS_WARP,
     HELLO_INT_US,
     HELLO_V89_TX_US,
+    NEIGHBOR82_TX_US,
     E2E_ACK_FRAME_US,
     UPSTREAM_HELLO_US,
     HELLO_JITTER_MIN_US,
@@ -220,7 +221,7 @@ if HAS_WARP:
             return TX_MAC_ACK_US
         slot = int(s.active_slot[e, tx])
         if slot < 0:
-            return HELLO_V89_TX_US if dims.enable_peer_telemetry != 0 else UPSTREAM_HELLO_US
+            return NEIGHBOR82_TX_US if dims.neighbor82_v377 != 0 else (HELLO_V89_TX_US if dims.enable_peer_telemetry != 0 else UPSTREAM_HELLO_US)
         if int(s.q_type[e, tx, slot]) == PKT_E2E_ACK:
             return E2E_ACK_FRAME_US
         return dims.data_header_us + 32 * int(s.q_entries[e, tx, slot])
@@ -818,6 +819,8 @@ if HAS_WARP:
                     s.dsdv_purge_due[e, r + dims.n_radio] = t_min + DSDV_WAITING_POLL_US
                 if s.hello_due[e, r] <= t_min:
                     if dims.route_mode == 2:
+                        # For V377 the same FIFO emits 82B HELLO but NO DV
+                        # advertisement, trigger flood, or multihop routes.
                         # _v312_hello_due creates a real pending FIFO entry
                         # and accounts one generated source HELLO packet.
                         _v312_hello_due(s, dims, e, r, t_min)
@@ -826,15 +829,18 @@ if HAS_WARP:
                             wp.atomic_add(s.stats_control_generated_v312, e, 1)
                             _v312_hello_due(s, dims, e, r, t_min)
                         s.hello_pending[e, r] = wp.uint8(1)
-                    for d in range(dims.n_radio):
-                        if dims.route_mode == 0 and s.route_expiry[e, r, d] <= t_min:
-                            s.route_hop[e, r, d] = wp.int8(-1)
-                            s.route_dist[e, r, d] = wp.int8(127)
-                            s.route_mask[e, r, d] = wp.uint32(0)
-                            s.route_expiry[e, r, d] = 0
-                        s.hello_dv_hop[e, r, d] = s.route_hop[e, r, d]
-                        s.hello_dv_dist[e, r, d] = s.route_dist[e, r, d]
-                        s.hello_dv_mask[e, r, d] = s.route_mask[e, r, d]
+                    if dims.neighbor82_v377 == 0:
+                        # V377 has no advertised DV; do not populate any
+                        # hidden route-table snapshot in the 82B HELLO.
+                        for d in range(dims.n_radio):
+                            if dims.route_mode == 0 and s.route_expiry[e, r, d] <= t_min:
+                                s.route_hop[e, r, d] = wp.int8(-1)
+                                s.route_dist[e, r, d] = wp.int8(127)
+                                s.route_mask[e, r, d] = wp.uint32(0)
+                                s.route_expiry[e, r, d] = 0
+                            s.hello_dv_hop[e, r, d] = s.route_hop[e, r, d]
+                            s.hello_dv_dist[e, r, d] = s.route_dist[e, r, d]
+                            s.hello_dv_mask[e, r, d] = s.route_mask[e, r, d]
                     if dims.upstream_hello_jitter != 0:
                         # Upstream Greedy/DSDV: random.randint(1000, 2000) us each HELLO.
                         # Independent Warp RNG: same range, not Python Mersenne-Twister sequence.
@@ -897,7 +903,7 @@ if HAS_WARP:
                                 s.hello_pending[e, r] = wp.uint8(0)
                                 pid = s.next_pid[e]
                                 s.next_pid[e] = pid + 1
-                            _start_v67(s, dims, e, r, HELLO_V89_TX_US if dims.enable_peer_telemetry != 0 else UPSTREAM_HELLO_US, -1, 0, pid, tx_p, cca_th, noise_w, snr_th, ready_mask)
+                            _start_v67(s, dims, e, r, NEIGHBOR82_TX_US if dims.neighbor82_v377 != 0 else (HELLO_V89_TX_US if dims.enable_peer_telemetry != 0 else UPSTREAM_HELLO_US), -1, 0, pid, tx_p, cca_th, noise_w, snr_th, ready_mask)
                         elif phys0 >= 0:
                             dst = int(s.q_dst[e, r, phys0])
                             nh = int(s.route_hop[e, r, dst])

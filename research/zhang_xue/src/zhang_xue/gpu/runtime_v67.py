@@ -197,9 +197,14 @@ class WarpCompressedRadioNetworkV67:
         upstream_hello_jitter: bool = False,
         routing_profile: str = "legacy",
         source_multichannel: bool = False,
+        neighbor82_v377: bool = False,
     ):
         if not HAS_WARP:
             raise RuntimeError("warp-lang is required for WarpCompressedRadioNetworkV67")
+        if type(neighbor82_v377) is not bool:
+            raise ValueError("neighbor82_v377 must be bool")
+        if neighbor82_v377 and routing_profile!="dsdv":
+            raise ValueError("V377 direct-neighbor mode requires source DSDV-compatible PHY/MAC ABI")
         if type(source_multichannel) is not bool:
             raise ValueError("source_multichannel must be bool")
         if source_multichannel and routing_profile != "dsdv":
@@ -301,6 +306,8 @@ class WarpCompressedRadioNetworkV67:
         self.dims.upstream_hello_jitter = int(upstream_hello_jitter)
         self.routing_profile = routing_profile
         self.dims.route_mode = {"legacy": 0, "greedy": 1, "dsdv": 2}[routing_profile]
+        self.dims.neighbor82_v377 = int(neighbor82_v377)
+        self.neighbor82_v377 = neighbor82_v377
         # Source DSDV accepts advertised route metrics beyond the network
         # diameter; packet forwarding remains independently loop-guarded.
         if self.dims.route_mode == 2:

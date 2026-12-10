@@ -57,6 +57,7 @@ HELLO_INT_US: int = _US["hello_interval_us"]
 # Warp alone extends upstream's HELLO with the project-specific 20B pose telemetry.
 from zhang_xue.communication.common import HELLO_TELEMETRY_BYTES, E2E_ACK_FRAME_BYTES
 HELLO_V89_TX_US: int = _US["hello_airtime_us"] + HELLO_TELEMETRY_BYTES * _US["us_per_byte"]
+NEIGHBOR82_TX_US: int = 82 * _US["us_per_byte"]  # 58B PHY/MAC/IP + 4B neighbor control + 20B pose
 E2E_ACK_FRAME_US: int = E2E_ACK_FRAME_BYTES * _US["us_per_byte"]
 UPSTREAM_HELLO_US: int = _US["hello_airtime_us"]
 HELLO_JITTER_MIN_US: int = _US["hello_jitter_min_us"]
@@ -97,6 +98,7 @@ if HAS_WARP:
         # V312 explicit opt-in network-layer routing:
         # 0 legacy path-vector; 1 upstream Greedy; 2 upstream DSDV.
         route_mode: wp.int32
+        neighbor82_v377: wp.int32  # 1: direct neighbor only; DSDV mode2 MAC, no DV advertise/relay
         enable_pdr_audit: wp.int32
         rx_lock_on_cca: wp.int32
         overlap_weighted_sinr_optin: wp.int32  # V307 optional partial-overlap model

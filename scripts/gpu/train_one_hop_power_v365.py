@@ -66,7 +66,8 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
      max_learned_power_w:float=.1,fixed_hello_w_override:float|None=None,
      ack_power_w:float=0.1,max_events_per_step:int|None=None,
      gcs_hello_power_w:float=.1,
-     prune_fixed_power_obs_v376:bool=False):
+     prune_fixed_power_obs_v376:bool=False,
+     neighbor82_v377:bool=False):
     if type(ack_power_w) not in (int,float) or not np.isfinite(ack_power_w) or not .025<=ack_power_w<=.5:
         raise ValueError('ack_power_w must be in [0.025,0.5] W')
     if type(gcs_hello_power_w) not in (int,float) or not np.isfinite(gcs_hello_power_w) or not .025<=gcs_hello_power_w<=.5:
@@ -91,6 +92,10 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         raise ValueError('actor_obs_mode must be full95, compact90 or nopeer60')
     if actor_obs_mode=='nopeer60' and hello_frame_bytes!=90:
         raise ValueError('nopeer60 requires DSDV90 without peer telemetry')
+    if type(neighbor82_v377) is not bool or (hello_frame_bytes==82)!=neighbor82_v377:
+        raise ValueError('V377 82B Neighbor Table must be explicitly enabled only with 82B frame')
+    if neighbor82_v377 and actor_obs_mode=='nopeer60':
+        raise ValueError('Neighbor82 carries peer pose and requires 90/95D observed schema')
     actor_obs_base_dim={'full95':95,'compact90':90,'nopeer60':60}[actor_obs_mode]
     if type(prune_fixed_power_obs_v376) is not bool:
         raise ValueError('prune_fixed_power_obs_v376 must be bool')
@@ -98,8 +103,8 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         raise ValueError('V376 cannot prune a legacy eval-only actor with unfixed RF heads')
     actor_obs_dim=(actor_obs_dim_v376(actor_obs_base_dim,power_mode)
         if prune_fixed_power_obs_v376 else actor_obs_base_dim)
-    if type(hello_frame_bytes) is not int or hello_frame_bytes not in (90,110):
-        raise ValueError('hello_frame_bytes must be 90 or 110')
+    if type(hello_frame_bytes) is not int or hello_frame_bytes not in (82,90,110):
+        raise ValueError('hello_frame_bytes must be 82,90,110')
     if peer_observation_mode not in ('auto','decoded','unknown'):
         raise ValueError('peer_observation_mode must be auto, decoded or unknown')
     observed_mode=('unknown' if hello_frame_bytes==90 else 'decoded'
@@ -124,7 +129,8 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
                                  idle_power_w=idle_power_w,rx_power_w=rx_power_w,
                                  hello_frame_bytes=hello_frame_bytes,ack_power_w=ack_power_w,
                                  max_events_per_step=max_events_per_step,
-                                 gcs_hello_power_w=gcs_hello_power_w)
+                                 gcs_hello_power_w=gcs_hello_power_w,
+                                 neighbor82_v377=neighbor82_v377)
     # CPU Warp is the verified V365 world. Only MATD3 gradients use CUDA.
     # V368 opt-in removes HELLO from trainable actor outputs and targets;
     # never simply clamp the simulated PHY while training a fictitious RF head.
@@ -377,7 +383,9 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             'fixed_hello_power_w':fixed_h,'fixed_data_power_w':fixed_d,
             'hello_always_periodic':True,
             'hello_frame_bytes':hello_frame_bytes,
-            'hello_peer_telemetry_available':hello_frame_bytes==110,
+            'hello_peer_telemetry_available':hello_frame_bytes in (82,110),
+            'neighbor82_v377':neighbor82_v377,
+            'hello_size_bytes_actual':hello_frame_bytes,
             'actor_peer_observation_mode':observed_mode,
             'actor_obs_mode':actor_obs_mode,'actor_obs_dim':actor_obs_dim,
             'actor_obs_base_dim':actor_obs_base_dim,
@@ -493,8 +501,10 @@ def main():
                    help='V373 opt-in: fixed PHY RF power for BOTH DSDV direct and app E2E ACK')
     p.add_argument('--max-learned-power-w',type=float,default=.1,
                    help='V375 default: both learned HELLO and DATA capped at 0.1W; use explicit override ONLY for historic ablation')
-    p.add_argument('--hello-frame-bytes',type=int,choices=(90,110),default=110,
-                   help='V369 opt-in: DSDV 90B no peer telemetry, or V368 110B')
+    p.add_argument('--hello-frame-bytes',type=int,choices=(82,90,110),default=110,
+                   help='V377: 82B direct Neighbor Table + pose; 90B DSDV no pose; 110B DSDV + pose')
+    p.add_argument('--neighbor82-v377',action='store_true',
+                   help='Enable 82B peer-telemetry Neighbor Table, NO DSDV multihop DV')
     p.add_argument('--peer-observation-mode',choices=('auto','decoded','unknown'),
                    default='auto',help='V369: ablate peer35 while preserving HELLO110 PHY')
     p.add_argument('--actor-obs-mode',choices=('full95','compact90','nopeer60'),default='full95',
@@ -516,6 +526,7 @@ def main():
     config['learner_device']=a.learner_device
     if a.config is None:
         config['hello_frame_bytes']=a.hello_frame_bytes
+        config['neighbor82_v377']=a.neighbor82_v377
         config['peer_observation_mode']=a.peer_observation_mode
         config['actor_obs_mode']=a.actor_obs_mode
         config['max_learned_power_w']=a.max_learned_power_w
