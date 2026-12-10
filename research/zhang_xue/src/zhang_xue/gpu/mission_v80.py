@@ -143,6 +143,8 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
             self._v330_last_rx=wp.zeros((self.envs,7,7,3),dtype=wp.float32,device=self.device)
         if params.zhang_reward_no_shield:
             self.buffers["zhang_violations"]=wp.zeros((self.envs,3),dtype=wp.int32,device=self.device)
+        self.buffers["preflight_retire_v383"]=wp.zeros((self.envs,6),dtype=wp.uint8,device=self.device)
+        self.buffers["step_retired_writeoff_j"]=wp.zeros((self.envs,6),dtype=wp.float32,device=self.device)
         if params.energy_full_step_preflight:
             from zhang_xue.mobility.rotary_energy import steady_full_step_reserve_j
             self.full_step_reserve_j = steady_full_step_reserve_j(
@@ -254,7 +256,12 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
             raise ValueError("V218 acceleration space cannot combine with V215 projection or reward penalty")
         self._validate_application_actions(continuous,discrete)
         if p.energy_full_step_preflight:
-            from zhang_xue.gpu.kernels.mission_energy_v252 import commit_retirement_v252, mute_unfunded_v252
+            from zhang_xue.gpu.kernels.mission_energy_v252 import mute_unfunded_v252
+            from zhang_xue.gpu.kernels.energy_preflight_v383 import snapshot_preflight_v383, commit_retirement_v383
+            self._launch(snapshot_preflight_v383,(self.envs,6),[
+                w["battery"],w["step_blocked"],self.full_step_reserve_j,
+                w["preflight_retire_v383"],w["step_retired_writeoff_j"],
+            ])
             self._launch(mute_unfunded_v252, self.envs, [
                 n.state, w["battery"], w["step_blocked"], self.full_step_reserve_j,
             ])
@@ -307,8 +314,9 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
                 float(p.radio_rx_power_w_v345),
             ])
         if p.energy_full_step_preflight:
-            self._launch(commit_retirement_v252, (self.envs, 6), [
-                w["battery"], w["battery_comp"], w["step_blocked"], self.full_step_reserve_j,
+            self._launch(commit_retirement_v383, (self.envs, 6), [
+                w["battery"],w["battery_comp"],w["step_blocked"],
+                w["preflight_retire_v383"],w["step_retired_writeoff_j"],
             ])
         if not p.source_dynamic_phy_v330:
             self._launch(_candidate_v80_unfailed, (self.envs, 6), [

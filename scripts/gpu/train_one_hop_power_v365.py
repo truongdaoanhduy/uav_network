@@ -174,6 +174,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
                 'energy_other_tx_j':0.,'energy_ack_tx_j':0.,
                 'energy_rx_idle_j':0.,
                 'energy_flight_j':0.,'energy_total_battery_drain_j':0.,
+                'energy_retired_reserve_j':0.,'energy_total_consumed_j':0.,
                 'total_uav_distance_m':0.,'active_uav_seconds':0.,
                 'mac_retries':0,'replay_transitions_generated':0,
                 'candidate_peer_decisions':0,'candidate_gcs_decisions':0,
@@ -288,7 +289,8 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         distance=float(np.linalg.norm(
             world.buffers['positions'].numpy()[:,:,:2].astype(np.float64)-pos_pre,
             axis=-1).sum())
-        propulsion_j=drain-(hello_j+data_j+other_j+listen_j)
+        retired_j=float(world.buffers['step_retired_writeoff_j'].numpy().astype(np.float64).sum())
+        propulsion_j=drain-retired_j-(hello_j+data_j+other_j+listen_j)
         if min(hello_j,data_j,other_j,listen_j,propulsion_j)<-1e-3:
             raise RuntimeError(f"V373 negative energy: step={t}, ACK={ack_power_w}, drain={drain}, flt={propulsion_j}, hello={hello_j}, data={data_j}, ack={ack_j}, listen={listen_j}, ack_us={ack_us.sum()}, battery_min={battery_post.min()}, over={n['overflow'].numpy().tolist()}, blocked={world.buffers['step_blocked'].numpy().tolist()}, failed={world.buffers['failed'].numpy().tolist()}, done={world.buffers['done'].numpy().tolist()}")
         sum_fields['energy_hello_tx_j']+=hello_j
@@ -298,6 +300,8 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         sum_fields['energy_rx_idle_j']+=listen_j
         sum_fields['energy_flight_j']+=propulsion_j
         sum_fields['energy_total_battery_drain_j']+=drain
+        sum_fields['energy_retired_reserve_j']+=retired_j
+        sum_fields['energy_total_consumed_j']+=drain-retired_j
         sum_fields['total_uav_distance_m']+=distance
         sum_fields['active_uav_seconds']+=int((battery_pre>0).sum())
         next_obs=hop_observation95_v365(world,h,d).detach().clone()
