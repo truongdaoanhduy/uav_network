@@ -59,6 +59,10 @@ if HAS_WARP:
         s.episode[e] = s.episode[e] + 1
         s.overflow[e] = wp.uint8(0)
         s.event_count[e] = 0
+        s.source_direct_ack_phy_ok[e] = 0
+        s.source_direct_ack_phy_fail[e] = 0
+        for i in range(dims.n_radio + (1+SOURCE_PHY_ACK_CAP)*dims.n_radio*dims.n_radio):
+            s.rx_interf_energy[e,i] = 0.0
         s.next_pid[e] = 1
         s.next_seq[e] = 1
         s.tx_power_current[e] = UAVNETSIM_TX_POWER_W
@@ -100,6 +104,7 @@ if HAS_WARP:
         s.stats_ttl[e] = 0
         s.stats_loop[e] = 0
         for r in range(dims.n_radio):
+            s.source_direct_ack_last_sinr_db[e,r] = 0.0
             rng = mac_reset_key_v251(seed, e, r, s.episode[e])
             s.rng[e, r] = rng
             s.hello_rng[e, r] = mac_reset_key_v251(seed ^ 0x48334C4F, e, r, s.episode[e])
