@@ -248,6 +248,9 @@ class WarpParallelMissionV79:
         )
         w = self.buffers
         n = self.network
+        if "zhang_violations" in w:
+            from zhang_xue.gpu.kernels.diagnostic_reset_v383 import clear_violations_v383
+            self._launch(clear_violations_v383,(self.envs,3),[done_wp,w["zhang_violations"]])
         self._launch(reset_world_v67, self.envs, [n.state, n.dims, done_wp, int(self.params.seed)])
         self._launch(reset_cells_v67, (self.envs, 400), [n.state, n.dims, done_wp])
         if self.params.random_geometry:

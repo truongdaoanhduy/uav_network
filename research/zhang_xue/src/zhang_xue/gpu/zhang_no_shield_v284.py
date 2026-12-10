@@ -62,6 +62,7 @@ if HAS_WARP:
         blocked:wp.array(dtype=wp.uint8),omega3:float,omega4:float,
     ):
         e=wp.tid()
+        for k in range(3):violation_counts[e,k]=0
         if blocked[e]!=wp.uint8(0):
             return
         entry=int(0)
