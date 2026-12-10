@@ -351,4 +351,11 @@ class VanillaMATD3:
             for ps, pd in zip(src_p, dst_p):
                 pd.mul_(1.0 - self.tau).add_(ps, alpha=self.tau)
 
-from uav_network.algorithms.baselines.vanilla_masac import VanillaStochasticHybridActor, VanillaMASAC
+# Public backward-compatible MASAC re-exports must be lazy: eager import here
+# makes `import vanilla_masac` fail while vanilla_masac is importing the base
+# actor/critic utilities from this module (D2-C18).
+def __getattr__(name: str):
+    if name in ("VanillaStochasticHybridActor", "VanillaMASAC"):
+        from uav_network.algorithms.baselines import vanilla_masac
+        return getattr(vanilla_masac, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
