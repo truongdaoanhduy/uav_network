@@ -58,17 +58,17 @@ def _read_gcs_packet_metrics_common_v381(net) -> dict:
             'world':i,'time_us':int(now[i]),
             'generated_to_gcs':int(offered[i]),
             'delivered_to_gcs':int(delivered[i]),
-            'pdr_percent_at_cutoff':float(100.*delivered[i]/denom[i]),
-            'mean_e2e_delay_ms':float(delays[i]/ddenom[i]/1000.) if delivered[i] else None,
+            'pdr_percent_at_cutoff':float(100.*delivered[i]/offered[i]) if offered[i]>0 and not invalid[i] else None,
+            'mean_e2e_delay_ms':float(delays[i]/ddenom[i]/1000.) if delivered[i] and not invalid[i] else None,
             'gcs_delivered_wire_bits':int(bits[i]),
             # This is whole-window goodput, NOT the upstream mean per-packet rate.
             'window_goodput_kbps':float(bits[i]/(elapsed[i]/1e6)/1000.),
-            'average_forward_hops':float(hops[i]/ddenom[i]) if delivered[i] else None,
+            'average_forward_hops':float(hops[i]/ddenom[i]) if delivered[i] and not invalid[i] else None,
             'hello_generated':int(ctrl[i]),
-            'hello_only_routing_load':float(ctrl[i]/ddenom[i]) if delivered[i] else None,
+            'hello_only_routing_load':float(ctrl[i]/ddenom[i]) if delivered[i] and not invalid[i] else None,
             'cohort_invalid':bool(invalid[i]),
             'active_unmatured_cohorts_in_ring':int(unmatured[i]),
-            'pdr_matured_at_cutoff':bool(not invalid[i] and unmatured[i]==0),
+            'pdr_matured_at_cutoff':bool(offered[i]>0 and not invalid[i] and unmatured[i]==0),
             'pdr_definition':'received_unique_gcs_data/generated_unique_gcs_data',
         })
     return {

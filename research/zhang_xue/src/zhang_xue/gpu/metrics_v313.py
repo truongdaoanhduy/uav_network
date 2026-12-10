@@ -73,7 +73,7 @@ def _read_production_gcs_metrics_common_v381(net, *, terminal_worlds=None) -> di
     control_enqueued = get('dsdv_control_enqueued')
     control_lost = get('dsdv_control_lost')
     control_backlog = net.data['dsdv_ctrl_count'].numpy().astype(np.int64)
-    if np.any(control_lost > 0):
+    if np.any(control_lost > 0) and net.routing_profile == 'dsdv':
         raise RuntimeError('Bounded Warp DSDV control FIFO dropped packet(s); source parity INVALID')
     current_invalid = np.any(net.data['pdr_invalid'].numpy() != 0, axis=1)
     current_seq = net.data['pdr_seq_v308'].numpy().astype(np.int32)
