@@ -111,3 +111,7 @@ Confirmed on real CPU FP16 autograd/scalers for both MATD3 and MASAC (036: four 
 ### Root 016 — Y4-C19: transient state across selective reset
 
 All four mission buffers retain stale values after reset (041: four CPU assertion failures). Selective device-mask clearing now covers battery_pre_motion_v384, step_radio_energy_j, preflight_retire_v383 and step_retired_writeoff_j; unselected worlds keep their exact values. Allocation guards preserve construction order during the first parent reset. 042 caught a missing HAS_WARP import in the new helper, corrected before commit. 043 GREEN: **17 passed**, including bit-exact full-state resume, union energy and exhausted-battery tests. Network-side union/listening arrays already use the network reset path.
+
+### Root 017 — Y2-C24 actor BatchNorm subclaim
+
+Schema accepted MASAC actor_batch_norm=True while HybridActor has no BatchNorm layers (044: three failures, also invalid truthy strings/numbers). Explicitly reject this unsupported stochastic-actor option and validate both actor-normalization flags as actual booleans. Default models and checkpoints are unchanged. 045 GREEN: **18 passed**, including existing normalization/resume contracts and real MATD3/MASAC smoke. Live-view replay exports and generic checkpoint RNG subclaims still require separate review.

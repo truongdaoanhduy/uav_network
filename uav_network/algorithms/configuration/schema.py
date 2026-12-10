@@ -124,7 +124,7 @@ class LearnerConfig:
                 raise ValueError(f"{name} gamma/tau must not exceed one")
             if c.grad_clip_mode not in ("global", "per_parameter", "none"):
                 raise ValueError(f"{name}.grad_clip_mode is unsupported")
-            for key in ("critic_layer_norm", "critic_batch_norm", "sync_critic_loss_scale"):
+            for key in ("actor_layer_norm", "actor_batch_norm", "critic_layer_norm", "critic_batch_norm", "sync_critic_loss_scale"):
                 if type(getattr(c, key)) is not bool:
                     raise ValueError(f"{name}.{key} requires a boolean")
             if c.actor_layer_norm and c.actor_batch_norm:
@@ -137,6 +137,8 @@ class LearnerConfig:
                 raise ValueError(f"{name}.critic_huber_delta must be finite and nonnegative")
         if self.runtime.vectorize_critics and self.matd3.critic_batch_norm:
             raise ValueError("MATD3 critic_batch_norm cannot be combined with vectorize_critics: stateful BatchNorm buffers require sequential critic evaluation")
+        if self.masac.actor_batch_norm:
+            raise ValueError("MASAC actor_batch_norm is unsupported: stochastic actor has no BatchNorm implementation")
         if self.masac.critic_batch_norm:
             raise ValueError("MASAC critic_batch_norm is unsupported: actor-Q paths and target buffers require an explicit BatchNorm implementation")
         if self.masac.initial_alpha <= 0 or not math.isfinite(self.masac.initial_alpha):
