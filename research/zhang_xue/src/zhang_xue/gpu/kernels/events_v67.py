@@ -239,6 +239,8 @@ if HAS_WARP:
     @wp.func
     def _v316_direct_ack_airtime_carry(s: NetworkBuffersV67, dims: SimDimsV67, e: int, r: int) -> int:
         """All source direct PHY ACK airtime sidecars billed independently."""
+        if s.radio_alive[e,r] == wp.uint8(0):
+            return 0
         billed = int(0)
         for k in range(SOURCE_PHY_ACK_CAP):
             index = r + k*dims.n_radio
