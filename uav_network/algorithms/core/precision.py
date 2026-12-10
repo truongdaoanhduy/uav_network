@@ -61,13 +61,17 @@ def validate_precision_state(state, mode, groups):
             raise ValueError("Precision checkpoint scaler values are invalid")
 
 
-def _total_norm(gradients):
+def _total_norm(gradients, *, device):
+    # PyTorch's empty-list get_total_norm also defaults to a CPU scalar.
+    # A zero-gradient actor must still yield its norm on the learner device
+    # so torch.stack(norms) can mix it with active actors under CUDA AMP.
+    if not gradients:
+        return torch.zeros((),dtype=torch.float32,device=device)
     public = getattr(torch.nn.utils, "get_total_norm", None)
     if public is not None:
         return public(gradients, error_if_nonfinite=False).detach()
     # Torch 2.5 exposes clipping but not the split norm/clip helpers.
-    return (torch.linalg.vector_norm(torch.stack([torch.linalg.vector_norm(g) for g in gradients]))
-            if gradients else torch.tensor(0.))
+    return torch.linalg.vector_norm(torch.stack([torch.linalg.vector_norm(g) for g in gradients]))
 
 
 class MixedPrecision:
@@ -128,7 +132,7 @@ class MixedPrecision:
             for optimizer in optimizers:
                 scaler.unscale_(optimizer)
             gradients = [[p.grad for p in values if p.grad is not None] for values in parameters]
-            norms = [_total_norm(values)
+            norms = [_total_norm(values,device=self.device)
                      for values in gradients]
             # No actor step, including Adam clocks/moments, occurs before this
             # check has accepted every actor's independently clipped gradient.
