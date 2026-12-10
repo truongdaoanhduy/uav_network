@@ -271,7 +271,9 @@ class MATD3(MATD3DiagnosticsMixin, nn.Module):
                 loss = 0.5 * (l1 + l2) * (1 if self.share_critic_parameters else len(self.critics))
             else:
                 loss = l1 + l2
-                if a.grad_clip_mode == "per_parameter":
+                if not self.share_critic_parameters:
+                    # Each independent critic owns its own mean-squared objective.
+                    # Clipping policy must not change that objective's scale.
                     loss = loss * len(self.critics)
             critic_step = (lambda *args: self.precision.step("critic", *args, grad_clip_mode=a.grad_clip_mode)) if self.precision.enabled else (lambda *args: step_optimizer(*args, grad_clip_mode=a.grad_clip_mode))
             critic_grad = critic_step(loss, self.critic_optimizer,
