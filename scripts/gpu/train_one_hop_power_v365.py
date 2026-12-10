@@ -32,6 +32,7 @@ from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365,hop_observati
 from scripts.gpu.compact_actor_obs_v370 import compact_peer_distance_v370,compact_no_peer_v370
 from scripts.gpu.local_power_obs_v376 import actor_obs_dim_v376,prune_fixed_radio_obs_v376
 from uav_network.algorithms.baselines.hybrid_matd3_v344 import HybridMATD3V344
+from scripts.gpu.effective_runtime_manifest_v378 import make_effective_manifest_v378
 
 P_MIN=.025
 P_MAX=.5
@@ -369,7 +370,15 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             'world_device':'cpu','learner_device':learner_device,
             'enabled_only_when_explicitly_invoked':True,
             'baseline_v364_source_unmodified':True,
-            'semantics':'Actor chooses current receiver (one hop), receiver merges provenance; a later local Actor action may send onward; DSDV remains control plane for direct links/ACK, no implicit app-level GCS forwarding',
+            'semantics':(
+                'Actor chooses current receiver (one hop); successful Neighbor82 HELLO '
+                'discovers only the direct sender (NO DSDV distance-vector); '
+                'the peer merges source-provenanced DS and chooses a subsequent hop '
+                'only on a later Actor step; MAC hop ACK remains enabled'
+                if neighbor82_v377 else
+                'Actor chooses current receiver (one hop), receiver merges provenance; '
+                'a later local Actor action may send onward; DSDV remains control '
+                'plane for direct links/ACK, no implicit app-level GCS forwarding'),
             'worlds':envs,'steps':steps,'seed':seed,'batch_size':batch_size,
             'updates_per_step':updates_per_step,'training_updates':model.updates,
             'power_mode':power_mode,'power_min_w':P_MIN,'power_max_w':P_MAX,
@@ -408,6 +417,27 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             'cuda_parity_tested':False,'full_training_completed':False,
             'current_replay_capacity':4096,
             **sum_fields}
+    # V378: record the instantiated World, including opt-in overrides of
+    # frozen V336 YAML. Metadata only; no change to physics/reward/learning.
+    result['effective_config'] = make_effective_manifest_v378(
+        world, run_settings={
+            'envs': envs, 'steps': steps, 'seed': seed,
+            'batch_size': batch_size, 'learning_starts': learning_starts,
+            'updates_per_step': updates_per_step, 'epsilon': epsilon,
+            'power_mode': power_mode,
+            'idle_power_w': float(idle_power_w), 'rx_power_w': float(rx_power_w),
+            'hello_frame_bytes': hello_frame_bytes,
+            'neighbor82_v377': neighbor82_v377,
+            'actor_obs_mode': actor_obs_mode,
+            'peer_observation_mode': observed_mode,
+            'prune_fixed_power_obs_v376': prune_fixed_power_obs_v376,
+            'max_learned_power_w': float(max_learned_power_w),
+            'fixed_hello_w_override': fixed_hello_w_override,
+            'ack_power_w': float(ack_power_w),
+            'gcs_hello_power_w': float(gcs_hello_power_w),
+            'max_events_per_step_requested': max_events_per_step,
+            'learner_device': learner_device,
+        }, actor_obs_dim=actor_obs_dim)
     if any(not np.isfinite(x) for x in (result['reward_total'],result['radio_energy_j'],
         result['mean_p_hello_w'],result['mean_p_data_w'])):
         raise RuntimeError('Non-finite V365 measurements')
@@ -539,5 +569,8 @@ def main():
     if a.output:
         a.output.parent.mkdir(parents=True,exist_ok=True)
         a.output.write_text(json.dumps(r,indent=2)+'\n')
+        # Always keep provenance alongside the measured metrics for each run.
+        effective_path = a.output.with_name(a.output.stem + '.effective.json')
+        effective_path.write_text(json.dumps(r['effective_config'],indent=2)+'\n')
 
 if __name__=='__main__':main()
