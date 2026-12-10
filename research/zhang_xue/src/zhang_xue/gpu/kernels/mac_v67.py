@@ -130,7 +130,13 @@ if HAS_WARP:
     @wp.func
     def _v337_main_tx_w(s: NetworkBuffersV67, dims: SimDimsV67,
                         e: int, tx: int, base_w: float) -> float:
-        return s.frame_tx_power[e, tx] if dims.hello_power_control != 0 else base_w
+        # A source route (mode 2) always snapshots active HELLO/DATA/ACK
+        # power at TX start, even when only DATA power is controlled or
+        # ACK uses a fixed value different from the baseline.  Preserve
+        # legacy no-power-control fallback for mode-0/1 experiments.
+        return (s.frame_tx_power[e, tx]
+                if (dims.route_mode == 2 or dims.hello_power_control != 0
+                    or dims.data_power_control != 0) else base_w)
 
     @wp.func
     def _sum_interf_v67(
