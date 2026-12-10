@@ -127,6 +127,8 @@ class LearnerConfig:
             for key in ("critic_layer_norm", "critic_batch_norm", "sync_critic_loss_scale"):
                 if type(getattr(c, key)) is not bool:
                     raise ValueError(f"{name}.{key} requires a boolean")
+            if c.actor_layer_norm and c.actor_batch_norm:
+                raise ValueError(f"{name}: select one actor normalization")
             if c.critic_layer_norm and c.critic_batch_norm:
                 raise ValueError(f"{name}: select one critic normalization")
             if c.activation not in ("relu", "silu"):

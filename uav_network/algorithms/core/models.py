@@ -41,6 +41,10 @@ def _apply_activation(x, name="relu"):
 
 def mlp(input_dim, hidden_sizes, output_dim, layer_norm=False, batch_norm=False,
         norm_last_linear=True, activation="relu"):
+    if layer_norm and batch_norm:
+        raise ValueError("Select one normalization, not both layer_norm and batch_norm")
+    if (layer_norm or batch_norm) and norm_last_linear and output_dim == 1:
+        raise ValueError("Normalization of a scalar output is degenerate; set norm_last_linear=False")
     layers = []
     for width in hidden_sizes:
         layers.extend([nn.Linear(input_dim, width), _make_activation(activation)])
