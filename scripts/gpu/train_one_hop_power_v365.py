@@ -35,6 +35,7 @@ from scripts.gpu.local_power_obs_v376 import actor_obs_dim_v376,prune_fixed_radi
 from uav_network.algorithms.baselines.hybrid_matd3_v344 import HybridMATD3V344
 from scripts.gpu.effective_runtime_manifest_v378 import make_effective_manifest_v378
 from scripts.gpu.warmup_units_v380 import (resolve_learning_starts_v380, is_warmup_v380, may_update_v380)
+from scripts.gpu.v380_neighbor82_schema import SCHEMA as V380_SCHEMA, parse_v380_neighbor82_pilot_config
 
 P_MIN=.025
 P_MAX=.5
@@ -467,6 +468,9 @@ def load_pilot_config_v365(path:Path)->dict:
     if not isinstance(raw,dict):
         raise ValueError('Unexpected pilot configuration type')
     schema=raw.get('schema')
+    if schema==V380_SCHEMA:
+        return parse_v380_neighbor82_pilot_config(raw,power_min=P_MIN,
+            power_max=P_MAX,reference_power=POWER_REF)
     if schema not in ('V365_OPTIONAL_APP_ONE_HOP_V1','V368_HELLO_POWER_COMPARISON_V1',
                       'V369_DSDV_HELLO_FRAME_ABLATION_V1',
                       'V370_COMPACT_ACTOR_POWER_ABLATION_V1',

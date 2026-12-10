@@ -16,6 +16,7 @@ from scripts.gpu.local_power_obs_v376 import actor_obs_dim_v376
 from scripts.gpu.compare_rf100_learner_v375 import verify_100mw_run_v375
 
 SCHEMA="V376_LOCAL_RADIO_MODE_100MW_V1"
+NEIGHBOR82_SCHEMA="V380_LOCAL_RADIO_MODE_NEIGHBOR82_100MW_V1"
 REQUIRED={
     'schema','enabled','power_mode','hello_frame_bytes',
     'actor_obs_mode','actor_obs_dim','max_learned_power_w',
@@ -27,17 +28,22 @@ MODES=("fixed_both_learn_route","learned_both")
 
 def parse_v376_localobs_config(path:Path)->dict:
     data=json.loads(path.read_text())
-    if not isinstance(data,dict) or data.get('schema')!=SCHEMA:
-        raise ValueError('V376 strict schema required')
-    if set(data)!=REQUIRED:
-        raise ValueError(f'V376 fields must match strict schema: extra={set(data)-REQUIRED}, missing={REQUIRED-set(data)}')
+    if not isinstance(data,dict) or data.get('schema') not in (SCHEMA,NEIGHBOR82_SCHEMA):
+        raise ValueError('V376/V380 strict local-radio schema required')
+    neighbor82 = data['schema']==NEIGHBOR82_SCHEMA
+    required = REQUIRED | ({'neighbor82_v377'} if neighbor82 else set())
+    if set(data)!=required:
+        raise ValueError(f'V376/V380 fields must match strict schema: extra={set(data)-required}, missing={required-set(data)}')
+    if neighbor82 and data['neighbor82_v377'] is not True:
+        raise ValueError('V380 local-radio Neighbor82 must be explicitly enabled')
     if data['enabled'] is not True:
         raise ValueError('V376 config is disabled; explicit enabled=true required')
     if data['power_mode'] not in MODES:
         raise ValueError('V376 supports only fixed radio or both learned')
-    if (data['hello_frame_bytes'],data['actor_obs_mode']) not in (
-        (90,'nopeer60'),(110,'compact90')):
-        raise ValueError('V376 HELLO profile and obs mode mismatch')
+    expected_pairs = ((82,'compact90'),) if neighbor82 else (
+        (90,'nopeer60'),(110,'compact90'))
+    if (data['hello_frame_bytes'],data['actor_obs_mode']) not in expected_pairs:
+        raise ValueError('V376/V380 HELLO profile and obs mode mismatch')
     base=60 if data['hello_frame_bytes']==90 else 90
     expected=actor_obs_dim_v376(base,data['power_mode'])
     if data['actor_obs_dim']!=expected:
@@ -62,6 +68,8 @@ def run_single_v376(config:dict)->dict:
         'power_mode','hello_frame_bytes','actor_obs_mode','max_learned_power_w',
         'ack_power_w','gcs_hello_power_w','max_events_per_step',
         'prune_fixed_power_obs_v376')}
+    if config['schema']==NEIGHBOR82_SCHEMA:
+        kwargs['neighbor82_v377']=True
     x=run_one_hop_cpu_v365(**kwargs)
     verify_100mw_run_v375(x,mode=config['power_mode'],
         steps=config['steps'],envs=config['envs'])
