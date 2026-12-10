@@ -35,6 +35,7 @@ from scripts.gpu.local_power_obs_v376 import actor_obs_dim_v376,prune_fixed_radi
 from uav_network.algorithms.baselines.hybrid_matd3_v344 import HybridMATD3V344
 from uav_network.algorithms.core.one_hop_replay_v383 import JointTensorReplayV383
 from scripts.gpu.effective_runtime_manifest_v378 import make_effective_manifest_v378
+from scripts.gpu.one_hop_checkpoint_v383 import training_contract, save_one_hop_checkpoint, restore_one_hop_checkpoint
 from scripts.gpu.warmup_units_v380 import (resolve_learning_starts_v380, is_warmup_v380, may_update_v380)
 from scripts.gpu.v380_neighbor82_schema import SCHEMA as V380_SCHEMA, parse_v380_neighbor82_pilot_config
 
@@ -73,7 +74,15 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
      ack_power_w:float=0.1,max_events_per_step:int|None=None,
      gcs_hello_power_w:float=.1,
      prune_fixed_power_obs_v376:bool=False,
-     neighbor82_v377:bool=False,replay_capacity:int=500_000):
+     neighbor82_v377:bool=False,replay_capacity:int=500_000,
+     checkpoint_path:Path|str|None=None,resume_path:Path|str|None=None,
+     checkpoint_interval:int=0,stop_after_steps:int|None=None):
+    if type(checkpoint_interval) is not int or checkpoint_interval<0:
+        raise ValueError('checkpoint_interval must be a nonnegative integer')
+    if checkpoint_interval and checkpoint_path is None:
+        raise ValueError('checkpoint_interval requires checkpoint_path')
+    if stop_after_steps is not None and (type(stop_after_steps) is not int or stop_after_steps<1):
+        raise ValueError('stop_after_steps must be a positive integer')
     if type(ack_power_w) not in (int,float) or not np.isfinite(ack_power_w) or not .025<=ack_power_w<=.5:
         raise ValueError('ack_power_w must be in [0.025,0.5] W')
     if type(gcs_hello_power_w) not in (int,float) or not np.isfinite(gcs_hello_power_w) or not .025<=gcs_hello_power_w<=.5:
@@ -189,7 +198,28 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
     power_hello_sum=power_data_sum=0.
     max_hello_setting=max_data_setting=0.
     bad_overflow=0
-    for t in range(steps):
+    contract=training_contract(world,dict(batch_size=batch_size,
+        learning_starts=legacy_ls,learning_starts_transitions=transition_ls,
+        updates_per_step=updates_per_step,epsilon=epsilon,power_mode=power_mode,
+        actor_obs_dim=actor_obs_dim,peer_observation_mode=observed_mode,
+        fixed_hello_power_w=fixed_h,fixed_data_power_w=fixed_d,
+        max_learned_power_w=max_learned_power_w,learner_device=learner_device,
+        replay_capacity=replay_capacity,prune_fixed_power_obs_v376=prune_fixed_power_obs_v376))
+    start_step=0
+    if resume_path is not None:
+        # Materialize the same lazy observation scratch arrays as a running world.
+        hop_observation95_v365(world,prior_hello,prior_data)
+        saved=restore_one_hop_checkpoint(resume_path,world,model,replay,contract)
+        start_step=saved['next_step']
+        prior_hello,prior_data=saved['prior_hello'],saved['prior_data']
+        counters,peer_counter,previous=saved['counters'],saved['peer_counter'],saved['previous']
+        sum_fields=saved['sum_fields'];last=saved['last']
+        power_hello_sum,power_data_sum=saved['power_hello_sum'],saved['power_data_sum']
+        max_hello_setting,max_data_setting=saved['max_hello_setting'],saved['max_data_setting']
+        bad_overflow=saved['bad_overflow'];rng.bit_generator.state=saved['rng_state']
+    end_step=min(steps,stop_after_steps) if stop_after_steps is not None else steps
+    if start_step>=end_step:raise ValueError('Resume must request steps beyond the saved checkpoint')
+    for t in range(start_step,end_step):
         battery_pre=world.buffers['battery'].numpy().astype(np.float64).copy()
         pos_pre=world.buffers['positions'].numpy()[:,:,:2].astype(np.float64).copy()
         obs=hop_observation95_v365(world,prior_hello,prior_data)
@@ -389,6 +419,13 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
                       for key in previous}
         prior_hello=torch.where(done[:,None],torch.full_like(h,POWER_REF),h).detach()
         prior_data=torch.where(done[:,None],torch.full_like(d,POWER_REF),d).detach()
+        if checkpoint_path is not None and (t+1==end_step or (checkpoint_interval and (t+1)%checkpoint_interval==0)):
+            save_one_hop_checkpoint(checkpoint_path,world,model,replay,contract,dict(
+                next_step=t+1,prior_hello=prior_hello,prior_data=prior_data,
+                counters=counters,peer_counter=peer_counter,previous=previous,
+                sum_fields=sum_fields,last=last,power_hello_sum=power_hello_sum,
+                power_data_sum=power_data_sum,max_hello_setting=max_hello_setting,
+                max_data_setting=max_data_setting,bad_overflow=bad_overflow,rng_state=rng.bit_generator.state))
     result={'profile':('V365_OPTIONAL_HOP_BY_HOP_APP_DS_LEARNED_TWO_POWERS_CPU'
                        if learner_device=='cpu' else
                        'V367_V365_CPU_WORLD_CUDA_MATD3_LEARNER_PILOT'),
@@ -404,7 +441,8 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
                 'Actor chooses current receiver (one hop), receiver merges provenance; '
                 'a later local Actor action may send onward; DSDV remains control '
                 'plane for direct links/ACK, no implicit app-level GCS forwarding'),
-            'worlds':envs,'steps':steps,'seed':seed,'batch_size':batch_size,
+            'worlds':envs,'steps':end_step,'requested_steps':steps,
+            'resume_start_step':start_step,'steps_this_invocation':end_step-start_step,'seed':seed,'batch_size':batch_size,
             'updates_per_step':updates_per_step,'training_updates':model.updates,
             'power_mode':power_mode,'power_min_w':P_MIN,'power_max_w':P_MAX,
             'reference_power_w':POWER_REF,
@@ -434,8 +472,8 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             'max_events_per_step':world.params.max_events,
             'max_p_hello_setting_w':max_hello_setting,
             'max_p_data_setting_w':max_data_setting,
-            'mean_p_hello_w':power_hello_sum/(envs*6*steps),
-            'mean_p_data_w':power_data_sum/(envs*6*steps),
+            'mean_p_hello_w':power_hello_sum/(envs*6*end_step),
+            'mean_p_data_w':power_data_sum/(envs*6*end_step),
             'gcs_information_bonus':2.0*sum_fields['gcs_max_count_gain'],
             'peer_information_bonus':.2*sum_fields['peer_max_count_gain'],
             'mac_overflow_worlds':bad_overflow,'last_loss':last,
@@ -552,6 +590,10 @@ def main():
     p.add_argument('--seed',type=int,default=44)
     p.add_argument('--batch',type=int,default=16)
     p.add_argument('--replay-capacity',type=int,default=500_000)
+    p.add_argument('--checkpoint-path',type=Path)
+    p.add_argument('--resume',type=Path)
+    p.add_argument('--checkpoint-interval',type=int,default=0)
+    p.add_argument('--stop-after-steps',type=int)
     p.add_argument('--learning-starts',type=int,default=None,
                    help='Legacy number of vector steps; default is 2 for historical pilots')
     p.add_argument('--learning-starts-transitions',type=int,default=None,
@@ -584,7 +626,7 @@ def main():
         # Scientific flags from the CLI must never be silently ignored by JSON.
         # Derive the list from argparse so newly added scientific flags are
         # guarded automatically; only operational flags may accompany --config.
-        operational={'help','config','output','learner_device'}
+        operational={'help','config','output','learner_device','checkpoint_path','resume','checkpoint_interval','stop_after_steps'}
         scientific_flags={
             opt
             for action in p._actions if action.dest not in operational
@@ -610,6 +652,8 @@ def main():
             power_mode=a.power_mode,epsilon=.3,idle_power_w=.2,rx_power_w=.25)
     # Existing V365 configs still default to CPU; explicit CLI overrides only learner.
     config['learner_device']=a.learner_device
+    config.update(checkpoint_path=a.checkpoint_path,resume_path=a.resume,
+        checkpoint_interval=a.checkpoint_interval,stop_after_steps=a.stop_after_steps)
     if a.config is None:
         config['replay_capacity']=a.replay_capacity
         config['hello_frame_bytes']=a.hello_frame_bytes
