@@ -410,10 +410,9 @@ if HAS_WARP:
         nh: int, is_ack: int, pid: int, tx_p: float, cca_th: float, noise_w: float, snr_th: float,
         ready_mask: wp.uint32,
     ):
+        s.tx_power_current[e] = tx_p
         if dims.overlap_weighted_sinr_optin != 0:
-            # Flush all ongoing locks at precisely the event timestamp BEFORE
-            # changing the set of active transmitters.
-            s.tx_power_current[e] = tx_p
+            # Flush ongoing locks before changing active transmitters.
             for rx in range(dims.n_radio):
                 if int(s.rx_lock[e, rx]) >= 0:
                     _flush_rx_interf_v307(s,e,rx,s.now[e])

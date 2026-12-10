@@ -702,8 +702,7 @@ if HAS_WARP:
             s.overflow[e] = wp.uint8(1)
             return
         end_t = s.now[e] + dur_us
-        if dims.overlap_weighted_sinr_optin != 0:
-            s.tx_power_current[e] = tx_p
+        s.tx_power_current[e] = tx_p
         ev = int(0)
         completed = int(0)
         for r in range(dims.n_radio):
