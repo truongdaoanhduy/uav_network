@@ -204,7 +204,7 @@ if HAS_WARP:
         obs[e, u, 9] = wp.sqrt(dx * dx + dy * dy)
         valid_gcs = net.route_hop[e, u, N_UAV] >= 0 and net.route_expiry[e, u, N_UAV] > net.now[e]
         obs[e, u, 10] = 1.0 if valid_gcs else 0.0
-        # Exact continuous dirty_gcs fraction [0, 1] matching CPU observations.py:83
+        # Receiver-local dirty_gcs fraction [0, 1], scaled by eligible origin-cell capacity
         dirty_cnt = int(0)
         for org in range(N_UAV):
             if org != u and dims.enable_data_mule == 0:
@@ -213,7 +213,8 @@ if HAS_WARP:
             for cid in range(NUM_CELLS):
                 if int(net.ledger_gen[e, u, org, cid]) > int(net.ack_origin_gen[e, u, N_UAV, base + cid]):
                     dirty_cnt += 1
-        obs[e, u, 11] = wp.min(1.0, float(dirty_cnt) / float(NUM_CELLS))
+        dirty_capacity = N_UAV * NUM_CELLS if dims.enable_data_mule != 0 else NUM_CELLS
+        obs[e, u, 11] = wp.min(1.0, float(dirty_cnt) / float(dirty_capacity))
         # S10 fix: Exact ACK watermark fraction matching CPU observations.py
         wm_cnt = int(0)
         if dims.enable_data_mule != 0:
@@ -235,7 +236,7 @@ if HAS_WARP:
                 continue
             if net.route_hop[e, u, peer] >= 0 and net.route_expiry[e, u, peer] > net.now[e]:
                 rcount += 1
-        obs[e, u, 13] = float(rcount) / 7.0
+        obs[e, u, 13] = float(rcount) / float(N_UAV)
         mask[e, u, 0] = wp.uint8(1)
         mask[e, u, 1] = wp.uint8(1) if (own_radio != 0 and valid_gcs and net.dirty_dest[e, u, N_UAV] != wp.uint8(0)) else wp.uint8(0)
         allowed = wp.uint8(0)
