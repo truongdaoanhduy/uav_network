@@ -55,8 +55,14 @@ def decompose_step_energy_v386(world,battery_pre:np.ndarray,ack_power_w:float)->
     prop=drain-radio-retired
     if bool((prop<-2e-3).any()) or bool(((radio+retired-drain)>2e-3).any()):
         raise RuntimeError(f'V386 unfunded radio/retirement debit: min_flight={prop.min()}')
+    # Keep the signed diagnostic; expose bounded negative residuals separately
+    # so summing many individually allowed FP32 errors cannot create a false
+    # negative-flight abort. The per-UAV unfunded guard above is unchanged.
+    flight_physical=float(np.maximum(prop,0.).sum())
+    rounding=float(np.minimum(prop,0.).sum())
     return dict(hello_j=float(hh.sum()),data_j=float(dd.sum()),ack_j=float(aa.sum()),
         listen_j=float(l.sum()),flight_j=float(prop.sum()),
+        flight_physical_j=flight_physical,rounding_j=rounding,
         drain_j=float(drain.sum()),retired_j=float(retired.sum()),
         radio_per_uav=radio,ack_us=ack_us,hu=hu,du=du,us=us,
         funded_radio_j=float(radio.sum()),unattributed_radio_j=float(unattributed.sum()))

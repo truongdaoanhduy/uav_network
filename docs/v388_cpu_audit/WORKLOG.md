@@ -55,3 +55,11 @@ Correction: coalescing is explicitly opt-in, default False for every profile. De
 ## 017 full CPU gate after ACK policy correction
 
 Recovered after Sandbox reconnection: 1213 PASS, 0 FAIL, 74 SKIP, 20 pre-existing historical-SHA DESELECTED, 308.03s. Exact 242-file command and explicit PYTHONPATH in 017_full_cpu_command.json; machine-readable 017_full_cpu_regression.xml and full log retained. This verifies source at 10d680039138fa243bd8f14142d69b1764166884; it is not a claim that every remaining audit allegation has been independently reproduced or fixed.
+
+## 008: Y2-C04 — accumulated bounded FP32 residual must not become negative flight
+
+Reproduced with the actual radio-debit Warp kernel, 16 worlds x 6 UAVs: a 1mJ debit at 1000J is rounded in the visible FP32 battery, yielding about -2.25mJ signed team flight residual even though no flight occurred. Every individual residual is within the already existing 2mJ allowance, but the old trainer applies a separate 1mJ team abort. This proves the component inconsistency; no claim that ordinary funded-flight trajectories necessarily encounter it.
+
+Preserve legacy flight_j as a signed diagnostic (the V387 test remains unchanged). Add nonnegative flight_physical_j plus explicit signed rounding_j; trainer records energy_battery_rounding_j and uses the physical estimate. Visible battery drain = radio + physical flight + retirement + rounding, rather than silently hiding the discrepancy. Original per-UAV 2mJ unfunded-debit rejection is unchanged; a deliberate 3mJ unfunded UAV is rejected even when teammates pay extra flight.
+
+018 RED 1 fail/1 pass. 019 GREEN 8 includes actual radio rounding, material per-UAV fraud guard, old signed-energy/ACK-fallback tests, exact full checkpoint resume and 500-line gate. This does not close PA slope, Kahan exhaustion/reset, union-airtime or unattributed-energy subclaims.

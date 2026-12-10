@@ -172,6 +172,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
                 'energy_rx_idle_j':0.,
                 'energy_flight_j':0.,'energy_total_battery_drain_j':0.,
                 'energy_retired_reserve_j':0.,'energy_total_consumed_j':0.,
+                'energy_battery_rounding_j':0.,
                 'total_uav_distance_m':0.,'active_uav_seconds':0.,
                 'mac_retries':0,'replay_transitions_generated':0,
                 'candidate_peer_decisions':0,'candidate_gcs_decisions':0,
@@ -287,7 +288,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         ledger=decompose_step_energy_v386(world,battery_pre,ack_power_w)
         hello_j,data_j,ack_j,listen_j,propulsion_j=(
             ledger['hello_j'],ledger['data_j'],ledger['ack_j'],
-            ledger['listen_j'],ledger['flight_j'])
+            ledger['listen_j'],ledger['flight_physical_j'])
         other_j=ack_j
         drain,retired_j=ledger['drain_j'],ledger['retired_j']
         ack_us,hu,du,us=(ledger['ack_us'],ledger['hu'],ledger['du'],ledger['us'])
@@ -307,7 +308,8 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         sum_fields['energy_flight_j']+=propulsion_j
         sum_fields['energy_total_battery_drain_j']+=drain
         sum_fields['energy_retired_reserve_j']+=retired_j
-        sum_fields['energy_total_consumed_j']+=drain-retired_j
+        sum_fields['energy_total_consumed_j']+=drain-retired_j-ledger['rounding_j']
+        sum_fields['energy_battery_rounding_j']+=ledger['rounding_j']
         sum_fields['total_uav_distance_m']+=distance
         sum_fields['active_uav_seconds']+=int((battery_pre>0).sum())
         next_obs=hop_observation95_v365(world,h,d,max_power_w=max_learned_power_w).detach().clone()
