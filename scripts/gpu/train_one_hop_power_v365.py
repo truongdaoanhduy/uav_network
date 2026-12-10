@@ -479,6 +479,11 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             'replay_size':len(replay),'replay_storage':'cpu_fp32_tensor_ring',
             'replay_allocated_bytes':replay.allocated_bytes,
             **sum_fields}
+    if neighbor82_v377:
+        from zhang_xue.gpu.metrics_v312 import read_neighbor82_gcs_metrics_v381
+        from zhang_xue.gpu.metrics_v313 import read_neighbor82_production_metrics_v381
+        result['neighbor82_gcs_metrics']=read_neighbor82_gcs_metrics_v381(world.network)
+        result['neighbor82_production_metrics']=read_neighbor82_production_metrics_v381(world.network)
     # V378: record the instantiated World, including opt-in overrides of
     # frozen V336 YAML. Metadata only; no change to physics/reward/learning.
     result['effective_config'] = make_effective_manifest_v378(
