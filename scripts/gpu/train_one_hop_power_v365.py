@@ -277,7 +277,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             axis=-1).sum())
         propulsion_j=drain-(hello_j+data_j+other_j+listen_j)
         if min(hello_j,data_j,other_j,listen_j,propulsion_j)<-1e-3:
-            raise RuntimeError(f'V373 negative energy: step={t}, ACK={ack_power_w}, drain={drain}, flt={propulsion_j}, hello={hello_j}, data={data_j}, ack={ack_j}, listen={listen_j}, ack_us={ack_us.sum()}, battery_min={battery_post.min()}, over={n['overflow'].numpy().tolist()}, blocked={world.buffers['step_blocked'].numpy().tolist()}, failed={world.buffers['failed'].numpy().tolist()}, done={world.buffers['done'].numpy().tolist()}')
+            raise RuntimeError(f"V373 negative energy: step={t}, ACK={ack_power_w}, drain={drain}, flt={propulsion_j}, hello={hello_j}, data={data_j}, ack={ack_j}, listen={listen_j}, ack_us={ack_us.sum()}, battery_min={battery_post.min()}, over={n['overflow'].numpy().tolist()}, blocked={world.buffers['step_blocked'].numpy().tolist()}, failed={world.buffers['failed'].numpy().tolist()}, done={world.buffers['done'].numpy().tolist()}")
         sum_fields['energy_hello_tx_j']+=hello_j
         sum_fields['energy_data_tx_j']+=data_j
         sum_fields['energy_other_tx_j']+=other_j
