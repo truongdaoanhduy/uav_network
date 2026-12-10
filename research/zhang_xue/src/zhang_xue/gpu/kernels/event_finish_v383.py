@@ -1,0 +1,289 @@
+"""v6.7/v7.1 Parameterized Warp CSMA/CA Discrete-Event Step Kernel."""
+from __future__ import annotations
+from zhang_xue.gpu.kernels.ack_rf_v383 import ack_tx_w_v383
+
+from zhang_xue.gpu.kernels.mac_rng_v251 import mac_draw_v251, mac_next_state_v251
+from zhang_xue.gpu.kernels.mac_v67 import (
+    _busy_v67,
+    _deliver_data_v67,
+    _deliver_e2e_ack_v67,
+    _handle_hello_v67,
+    _promote_pos_v67,
+    _qpop_pos_v67,
+    _qpush_v67,
+    _rand_slot_v67,
+    _source_attempt_bucket_v318,
+    _start_v67,
+    _sum_interf_v67,
+    _source_overlap_energy_v319,
+    _source_frame_sinr_v319,
+    _flush_rx_interf_v307,
+    _refresh_interf_v307,
+    _v337_main_tx_w,
+)
+from zhang_xue.gpu.state_v67 import (
+    HAS_WARP,
+    HELLO_INT_US,
+    HELLO_V89_TX_US,
+    NEIGHBOR82_TX_US,
+    E2E_ACK_FRAME_US,
+    UPSTREAM_HELLO_US,
+    HELLO_JITTER_MIN_US,
+    HELLO_JITTER_MAX_US,
+    DSDV_PURGE_US,
+    DSDV_CTRL_CAP,
+    SOURCE_PHY_ACK_CAP,
+    DSDV_FEED_POLL_US,
+    DSDV_WAITING_POLL_US,
+    NEVER_US,
+    PKT_DATA,
+    PKT_E2E_ACK,
+    PKT_HELLO,
+    ST_BACKOFF,
+    ST_DIFS,
+    ST_IDLE,
+    ST_SIFS,
+    ST_TX,
+    ST_TX_ACK,
+    ST_WAIT_ACK,
+    TX_MAC_ACK_US,
+    NetworkBuffersV67,
+    SimDimsV67,
+    wp,
+)
+
+if HAS_WARP:
+    # The network simulation is forward-only; learner gradients are PyTorch.
+    # Avoid compiling unused Warp adjoints for the large event kernel.
+    wp.set_module_options({"enable_backward": False})
+    from zhang_xue.gpu.kernels.routing_v312 import (
+        _v312_hello_due, _v315_purge_dsdv, _v315_ctrl_pop,
+        _v315_snapshot_hello,
+    )
+
+    from .event_queue_v383 import (_select_routable_slot_v67, _v319_dsdv_poll_waiting_list, _arm_idle_v67, _frame_airtime_v67, _carry_airtime_v67, _v316_direct_ack_airtime_carry, _v316_start_source_direct_ack, _v316_finish_source_direct_ack, _v324_enqueue_source_phy_ack)
+
+    @wp.func
+    def _finish_tx_v67(
+        s: NetworkBuffersV67, dims: SimDimsV67, e: int, tx: int,
+        noise_w: float, snr_th: float,
+    ):
+        st = int(s.state[e, tx])
+        if dims.overlap_weighted_sinr_optin != 0:
+            # Include final time slice while tx still actively interferes.
+            for rx in range(dims.n_radio):
+                if int(s.rx_lock[e, rx]) >= 0:
+                    _flush_rx_interf_v307(s,e,rx,s.now[e])
+        finished_us=_frame_airtime_v67(s,dims,e,tx)
+        s.tx_airtime[e, tx] = s.tx_airtime[e, tx] + finished_us
+        if dims.data_power_control != 0 and st == ST_TX and s.next_hop[e,tx] >= 0:
+            slot=int(s.active_slot[e,tx])
+            if slot>=0 and int(s.q_type[e,tx,slot])==PKT_DATA:
+                s.data_tx_airtime_us[e,tx] += finished_us
+                s.data_extra_energy_j[e,tx] += (s.frame_tx_power[e,tx]-s.tx_power_current[e])*5.0e-6*float(finished_us)
+        if dims.hello_power_control != 0 and st == ST_TX and s.next_hop[e,tx] < 0:
+            s.hello_tx_airtime_us[e,tx] += finished_us
+            s.hello_extra_energy_j[e,tx] += (s.frame_tx_power[e,tx]-s.tx_power_current[e]) * 5.0e-6 * float(finished_us)
+        s.state[e, tx] = wp.int8(ST_IDLE)
+        s.deadline[e, tx] = NEVER_US
+        if st == ST_TX_ACK:
+            nh = int(s.next_hop[e, tx])
+            # ACK preambles lock every listener, including radios other than the
+            # destination. Every matching lock must end with the physical frame.
+            for rx in range(dims.n_radio):
+                if dims.route_mode == 2:
+                    if rx != nh:
+                        continue
+                elif int(s.rx_lock[e, rx]) != tx or s.rx_lock_direct_ack[e,rx] != wp.uint8(0):
+                    continue
+                sinr = s.rx_sig[e, rx] / (noise_w + s.rx_interf[e, rx])
+                if dims.route_mode == 2:
+                    sinr = _source_frame_sinr_v319(s,dims,e,tx,rx,0,_frame_airtime_v67(s,dims,e,tx),noise_w)
+                elif dims.overlap_weighted_sinr_optin != 0:
+                    duration = wp.max(1.0, float(s.rx_lock_dur_us[e,rx]))
+                    sinr = s.rx_sig_energy[e,rx] / (noise_w * duration + s.rx_interf_energy[e,rx])
+                ok = (dims.route_mode == 2 or s.rx_corrupt[e, rx] == wp.uint8(0)) and (sinr >= snr_th) and (s.gain[e, tx, rx] > 0.0)
+                s.rx_lock[e, rx] = wp.int8(-1)
+                s.rx_corrupt[e, rx] = wp.uint8(0)
+                if dims.overlap_weighted_sinr_optin != 0:
+                    s.rx_lock_dur_us[e,rx] = 0
+                    s.rx_interf_energy[e,rx] = 0.0
+                    s.rx_sig_energy[e,rx] = 0.0
+                    s.rx_interf_inst[e,rx] = 0.0
+                ack_match = int(0)
+                if dims.decouple_wait_ack != 0:
+                    if s.wait_ack_deadline[e, rx] != NEVER_US and int(s.wait_ack_pid[e, rx]) == int(s.ack_pid[e, tx]):
+                        ack_match = 1
+                elif int(s.state[e, rx]) == ST_WAIT_ACK and int(s.tx_pkt_id[e, rx]) == int(s.ack_pid[e, tx]):
+                    ack_match = 1
+                if dims.radio_listen_energy != 0 and rx == nh and ok:
+                    s.rx_decoded_airtime_us[e,rx] += finished_us
+                if rx == nh and ok and ack_match != 0:
+                    if dims.decouple_wait_ack != 0:
+                        s.wait_ack_deadline[e, nh] = NEVER_US
+                        s.wait_ack_pid[e, nh] = -1
+                        s.wait_ack_nh[e, nh] = wp.int8(-1)
+                        s.frozen[e, nh] = wp.uint8(0)
+                        s.backoff_rem[e, nh] = 0
+                    else:
+                        s.state[e, nh] = wp.int8(ST_IDLE)
+                        s.deadline[e, nh] = NEVER_US
+                    s.retries[e, nh] = wp.uint8(0)
+                    slot = int(s.active_slot[e, nh])
+                    if slot >= 0:
+                        for pos in range(int(s.q_count[e, nh])):
+                            if int(s.q_order[e, nh, pos]) == slot:
+                                _qpop_pos_v67(s, e, nh, pos)
+                                break
+                    s.active_slot[e, nh] = wp.int16(-1)
+                    wp.atomic_add(s.stats_mac_ack, e, 1)
+            if dims.overlap_weighted_sinr_optin != 0:
+                _refresh_interf_v307(s,dims,e,s.tx_power_current[e])
+            return
+
+        slot = int(s.active_slot[e, tx])
+        is_hello = 1 if slot < 0 else 0
+        nh = int(s.next_hop[e, tx])
+        for rx in range(dims.n_radio):
+            if rx == tx:
+                continue
+            if dims.route_mode == 2:
+                if is_hello == 0 and rx != nh:
+                    continue
+            elif int(s.rx_lock[e, rx]) != tx or s.rx_lock_direct_ack[e,rx] != wp.uint8(0):
+                continue
+            sinr = s.rx_sig[e, rx] / (noise_w + s.rx_interf[e, rx])
+            if dims.route_mode == 2:
+                sinr = _source_frame_sinr_v319(s,dims,e,tx,rx,0,_frame_airtime_v67(s,dims,e,tx),noise_w)
+            elif dims.overlap_weighted_sinr_optin != 0:
+                duration = wp.max(1.0, float(s.rx_lock_dur_us[e,rx]))
+                sinr = s.rx_sig_energy[e,rx] / (noise_w * duration + s.rx_interf_energy[e,rx])
+            ok = (dims.route_mode == 2 or s.rx_corrupt[e, rx] == wp.uint8(0)) and (sinr >= snr_th) and (s.gain[e, tx, rx] > 0.0)
+            s.rx_lock[e, rx] = wp.int8(-1)
+            s.rx_corrupt[e, rx] = wp.uint8(0)
+            if dims.overlap_weighted_sinr_optin != 0:
+                s.rx_lock_dur_us[e,rx] = 0
+                s.rx_interf_energy[e,rx] = 0.0
+                s.rx_sig_energy[e,rx] = 0.0
+                s.rx_interf_inst[e,rx] = 0.0
+            if not ok:
+                continue
+            if dims.radio_listen_energy != 0:
+                s.rx_decoded_airtime_us[e,rx] += finished_us
+            if is_hello == 1:
+                _handle_hello_v67(s, dims, e, rx, tx)
+                continue
+            if rx != nh:
+                continue
+            # UavNetSim Greedy/DSDV relay convention: ACK only after the
+            # destination has received the frame or the relay has admitted it.
+            # This is a simulator-defined hop admission ACK (NOT general
+            # IEEE 802.11 MAC ownership/custody semantics).
+            dst = int(s.q_dst[e, tx, slot])
+            src = int(s.q_src[e, tx, slot])
+            seq = int(s.q_seq[e, tx, slot])
+            ptype = int(s.q_type[e, tx, slot])
+            ack_eligible = int(0)
+            if dims.route_mode != 2 and s.now[e] >= s.q_expiry[e, tx, slot]:
+                # Keep historical PHY ACK for an already decoded but expired
+                # application frame. This explicitly does NOT imply custody.
+                wp.atomic_add(s.stats_ttl, e, 1)
+                ack_eligible = 1
+            elif dims.route_mode != 0 and ptype == PKT_DATA and int(s.q_upstream_ttl[e, tx, slot]) >= dims.n_radio + 1:
+                # entities/drone.py source: drop at TTL >= n_drones+1.
+                # No app delivery and no ACK (a MAC retry may follow).
+                wp.atomic_add(s.stats_ttl, e, 1)
+            elif dst == rx:
+                if ptype == PKT_DATA:
+                    _deliver_data_v67(s, dims, e, rx, tx, slot, src, seq)
+                else:
+                    _deliver_e2e_ack_v67(s, dims, e, rx, src, seq)
+                ack_eligible = 1
+            else:
+                hops = int(s.q_hops[e, tx, slot]) + 1
+                vis = s.q_visited[e, tx, slot]
+                if hops <= dims.max_hops and (vis & (wp.uint32(1) << wp.uint32(rx))) == wp.uint32(0):
+                    hop_pid = s.q_pid[e, tx, slot]
+                    seen = int(0)
+                    for k in range(16):
+                        if s.received_pid[e, rx, k] == hop_pid:
+                            seen = 1
+                            break
+                    if seen != 0 and dims.route_mode != 2:
+                        # Legacy extension deduplicates hop admission.
+                        # Original UavNetSim DSDV packet_reception(DATA)
+                        # enqueues EVERY successfully decoded retransmission,
+                        # including duplicates. Do not silently omit forwarded
+                        # DATA after an upstream MAC ACK was corrupted.
+                        ack_eligible = 1
+                    else:
+                        ent = int(s.q_entries[e, tx, slot])
+                        ns = _qpush_v67(
+                            s, dims, e, rx, ptype,
+                            (s.q_pid[e,tx,slot] if dims.route_mode == 2 and ptype == PKT_DATA else s.next_pid[e]),
+                            src, dst, seq,
+                            s.q_expiry[e, tx, slot],
+                            (vis | (wp.uint32(1) << wp.uint32(rx))) & dims.node_mask_all,
+                            hops, ent,
+                        )
+                        if ns >= 0:
+                            s.q_expiry[e,rx,ns + 2*dims.q_cap] = s.q_expiry[e,tx,slot + 2*dims.q_cap]
+                            if dims.route_mode != 0 and ptype == PKT_DATA:
+                                s.q_upstream_ttl[e, rx, ns] = s.q_upstream_ttl[e, tx, slot]
+                            s.q_expiry[e,rx,ns + 2*dims.q_cap] = s.q_expiry[e,tx,slot + 2*dims.q_cap]
+                            s.next_pid[e] = s.next_pid[e] + 1
+                            ptr = int(s.received_ptr[e, rx])
+                            s.received_pid[e, rx, ptr] = hop_pid
+                            s.received_ptr[e, rx] = wp.uint8((ptr + 1) & 15)
+                            if ptype == PKT_DATA:
+                                for k in range(ent):
+                                    s.q_word0[e, rx, ns, k] = s.q_word0[e, tx, slot, k]
+                                    s.q_word1[e, rx, ns, k] = s.q_word1[e, tx, slot, k]
+                            ack_eligible = 1
+                else:
+                    if (vis & (wp.uint32(1) << wp.uint32(rx))) != wp.uint32(0):
+                        wp.atomic_add(s.stats_loop, e, 1)
+                    else:
+                        wp.atomic_add(s.stats_ttl, e, 1)
+            if ack_eligible != 0:
+                rst = int(s.state[e, rx])
+                if dims.route_mode == 2:
+                    # Network layer ACK is transmitted directly through PHY.
+                    # A source-compatible ACK is independent of the DATA MAC
+                    # channel resource, including when sender is already TX.
+                    _v324_enqueue_source_phy_ack(
+                        s, dims, e, rx, tx, int(s.q_pid[e,tx,slot]),
+                        int(s.dsdv_purge_due[e,tx+2*dims.n_radio]),
+                    )
+                elif rst == ST_IDLE or rst == ST_DIFS or rst == ST_BACKOFF:
+                    if rst == ST_BACKOFF:
+                        rem = s.deadline[e, rx] - s.now[e]
+                        s.backoff_rem[e, rx] = rem if rem > 0 else 0
+                        s.frozen[e, rx] = wp.uint8(1)
+                    s.ack_dst[e, rx] = wp.int8(tx)
+                    s.ack_pid[e, rx] = s.q_pid[e, tx, slot]
+                    s.dsdv_purge_due[e,rx + 4*dims.n_radio] = s.dsdv_purge_due[e,tx + 2*dims.n_radio]
+                    s.state[e, rx] = wp.int8(ST_SIFS)
+                    s.deadline[e, rx] = s.now[e] + dims.sifs_us
+
+        if dims.overlap_weighted_sinr_optin != 0:
+            _refresh_interf_v307(s,dims,e,s.tx_power_current[e])
+        if is_hello == 0:
+            if dims.route_mode == 2 and int(s.retries[e,tx]) == 0:
+                # Source Drone.feed_packet() is blocked only on its own
+                # initial packet_coming(mac_send); a retry is originated by
+                # CsmaCa.wait_ack() and DOES NOT block or reset the continuing
+                # feed_packet() coroutine's 10us polling phase. Source SimPy
+                # instrumentation showed node1 polling 1502,1512,...,2202us
+                # through a retransmitted packet at 1752..2064us.
+                s.dsdv_feed_poll_phase[e, tx] = wp.uint8(
+                    (s.now[e] + dims.sifs_us + TX_MAC_ACK_US) % DSDV_FEED_POLL_US
+                )
+            if dims.decouple_wait_ack != 0:
+                s.wait_ack_deadline[e, tx] = s.now[e] + dims.ack_timeout_us
+                s.wait_ack_pid[e, tx] = s.tx_pkt_id[e, tx]
+                s.wait_ack_nh[e, tx] = s.next_hop[e, tx]
+            else:
+                s.state[e, tx] = wp.int8(ST_WAIT_ACK)
+                s.deadline[e, tx] = s.now[e] + dims.ack_timeout_us
+
