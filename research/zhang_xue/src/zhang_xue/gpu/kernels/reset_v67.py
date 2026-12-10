@@ -123,7 +123,8 @@ if HAS_WARP:
                 else int(mac_draw_v251(rng) % wp.uint32(20000))
             )
             s.hello_pending[e, r] = wp.uint8(0)
-            s.dsdv_purge_due[e, r] = DSDV_PURGE_US if dims.route_mode == 2 else NEVER_US
+            s.dsdv_purge_due[e, r] = (DSDV_PURGE_US if dims.route_mode == 2 and dims.neighbor82_v377 == 0
+                                     else NEVER_US)  # V379: no unused DSDV purge events in Neighbor82
             s.dsdv_purge_due[e, r + dims.n_radio] = DSDV_WAITING_POLL_US if dims.route_mode == 2 else NEVER_US
             s.dsdv_ctrl_head[e, r] = wp.uint8(0)
             s.dsdv_ctrl_count[e, r] = wp.uint8(0)

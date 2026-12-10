@@ -62,9 +62,9 @@ def network_actor85_by_recipient_id_v347(world,*,learner_device='cpu'):
         return network_actor85_from_world_v339(
             world,learner_device=learner_device,allow_hello90_no_peer=True)
     if int(world.network.dims.enable_peer_telemetry)!=1:
-        raise ValueError('V347 requires successfully decoded HELLO110 telemetry')
+        raise ValueError('V347 requires successfully decoded HELLO82/110 telemetry')
     if not world.params.hello_power_control_v337 or not world.params.obs_schema_v2:
-        raise ValueError('V347 requires network actor HELLO110 opt-in')
+        raise ValueError('V347 requires network actor decoded-HELLO opt-in')
     # Existing V339 helper validates local Zhang DS, obstacle, 85D schema.
     prior=network_actor85_from_world_v339(world,learner_device=learner_device)
     buf=getattr(world,'_v347_sender_id_peer_scratch',None)

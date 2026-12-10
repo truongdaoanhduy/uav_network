@@ -47,7 +47,7 @@ class GPUWorldV80Params(GPUWorldV79Params):
             raise ValueError("V377 neighbor82_v377 must be bool")
         if self.neighbor82_v377 and (
                 self.hello90_only_v369 or not self.obs_schema_v2 or
-                self.device!='cpu' or self.routing_profile!='dsdv' or
+                self.device!='cpu' or self.routing_profile not in ('dsdv','neighbor82') or
                 not self.hello_power_control_v337 or
                 self.source_dynamic_phy_v330):
             raise ValueError("V377 neighbor82 requires CPU, 20B decoded HELLO telemetry, source-compatible MAC, Zhang actor")
@@ -60,8 +60,8 @@ class GPUWorldV80Params(GPUWorldV79Params):
             raise ValueError('V369 HELLO90 requires DSDV and 95D network-actor opt-in')
         if type(self.hello_power_control_v337) is not bool:
             raise ValueError('V337 HELLO power switch must be boolean')
-        if self.hello_power_control_v337 and (self.routing_profile!='dsdv' or self.source_dynamic_phy_v330 or self.tx_power_w!=0.1):
-            raise ValueError('V337 HELLO power requires DSDV, fixed 0.1W DATA/ACK, and V330 disabled')
+        if self.hello_power_control_v337 and (self.routing_profile not in ('dsdv','neighbor82') or self.source_dynamic_phy_v330 or self.tx_power_w!=0.1):
+            raise ValueError('HELLO power requires mode-2 packet MAC (DSDV or Neighbor82), 0.1W reference and V330 disabled')
         if (type(self.ack_power_w_v373) not in (float,int) or
             not math.isfinite(self.ack_power_w_v373) or
             not 0.025 <= self.ack_power_w_v373 <= 0.5):

@@ -109,8 +109,10 @@ def validate_v79_params(self) -> None:
         "v300_legacy", "uavnetsim_header", "uavnetsim_plus_ds_app"
     ):
         raise ValueError("data_frame_profile must be v300_legacy, uavnetsim_header or uavnetsim_plus_ds_app")
-    if self.routing_profile not in ("legacy", "greedy", "dsdv"):
-        raise ValueError("V312 routing_profile must be legacy, greedy or dsdv")
+    if self.routing_profile not in ("legacy", "greedy", "dsdv", "neighbor82"):
+        raise ValueError("routing_profile must be legacy, greedy, dsdv or neighbor82")
+    if self.routing_profile == "neighbor82" and not self.neighbor82_v377:
+        raise ValueError("neighbor82 routing_profile requires neighbor82_v377 packet mode")
     if self.routing_profile != "legacy" and self.obstacle_model != "uavnetsim_a2a":
         raise ValueError("V312 upstream routing requires UavNetSim A2A PHY")
     if type(self.queue_capacity) is not int or not (1 <= self.queue_capacity <= 200):

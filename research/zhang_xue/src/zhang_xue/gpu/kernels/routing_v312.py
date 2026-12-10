@@ -288,7 +288,7 @@ if HAS_WARP:
         # Snapshot from the transmitted 82B control field, not live
         # sender state or a DSDV distance-vector advertisement.
         s.route_seq[e,rx,tx] = wp.int32(fresh_seq)
-        s.dsdv_last_nh[e,rx,tx] = wp.int8(tx)
+        # V379: no legacy DSDV next-hop bookkeeping for pure Neighbor82.
 
     @wp.func
     def _v312_handle_hello(s: NetworkBuffersV67, dims: SimDimsV67, e: int, rx: int, tx: int):

@@ -6,7 +6,9 @@ selected recipient is the application destination for THIS hop. A peer first
 accepts and merges original-source DS. ONLY a later learned action of that
 peer may repackage/retransmit its ledger to another peer or the GCS.
 
-DSDV still runs as the discovery/reverse-ACK control-plane baseline. An
+In legacy HELLO90/110 baseline, DSDV runs for discovery/reverse ACK. In
+V379 Neighbor82 there is NO distance-vector discovery, only direct neighbor
+HELLO; source-compatible mode-2 MAC/ACK code is retained. An
 optional per-packet visited-mask GUARD prevents the existing DSDV MAC from
 auto-forwarding in-flight DATA through an unselected intermediate receiver.
 This is per-step application-level relay, NOT a full per-packet policy embedded
@@ -204,7 +206,8 @@ def make_one_hop_world_v365(*,envs:int=2,seed:int=44,
         raise ValueError('V377 neighbor82 must be selected explicitly with 82B HELLO')
     # Same exact V364 production scenario arguments, isolated world type.
     p=make_world_params(envs=envs,steps=12,seed=seed)
-    p=replace(p,obs_schema_v2=True,enable_peer=True,
+    p=replace(p,routing_profile=('neighbor82' if neighbor82_v377 else 'dsdv'),
+        obs_schema_v2=True,enable_peer=True,
         enable_data_mule=True,decentralized_peer_select=True,
         zhang_max_fusion_v364=True,hello90_only_v369=(hello_frame_bytes==90),
         data_power_control_v343=True,radio_listen_energy_v345=enabled,

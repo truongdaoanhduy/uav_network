@@ -61,7 +61,8 @@ def make_effective_manifest_v378(world, *, run_settings: dict, actor_obs_dim: in
         'resolved_semantics': {
             'routing': ('neighbor82_direct_one_hop_no_distance_vector' if neighbor
                         else 'dsdv_distance_vector_with_direct_actor_recipient'),
-            'routing_profile_legacy_name': p['routing_profile'],
+            'routing_profile_runtime': p['routing_profile'],
+            'mac_ack_compatibility_mode': 'source_mode_2',
             'actor_selects_immediate_receiver': True,
             'data_mule_enabled': bool(p['enable_data_mule']),
             'peer_dissemination_enabled': bool(p['enable_peer']),

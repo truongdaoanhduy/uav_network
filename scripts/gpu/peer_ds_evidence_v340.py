@@ -37,9 +37,9 @@ class HelloPeerEvidenceWorldV340(HelloTelemetryWorldV339):
         if not params.enable_peer:
             raise ValueError('Peer dissemination must be enabled')
         if not params.decentralized_peer_select:
-            raise ValueError('V340 requires decentralized DSDV peer selection (no position oracle)')
-        if params.routing_profile!='dsdv' or abs(params.tx_power_w-.1)>1e-8:
-            raise ValueError('V340 requires DSDV and fixed 100mW DATA/ACK')
+            raise ValueError('V340 requires decentralized peer selection (no position oracle)')
+        if params.routing_profile not in ('dsdv','neighbor82') or abs(params.tx_power_w-.1)>1e-8:
+            raise ValueError('V340 requires mode-2 packet MAC (DSDV/Neighbor82) and 100mW reference power')
         # V339 constructor intentionally rejects peer opt-in; the V340 subclass
         # validates peer policy first and then builds the same V80 base world.
         WarpParallelMissionV80.__init__(self,params)

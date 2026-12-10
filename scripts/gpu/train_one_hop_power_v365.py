@@ -2,7 +2,8 @@
 """Optional V365 CPU pilot: learned ONE-HOP DS recipient and two RF powers.
 
 Does NOT change/replace V364's end-destination DSDV+HybridMATD3 runner.
-The same private 95D observation and V344 mixed continuous/categorical TD3
+V379 uses the compact 90D observation in Neighbor82 mode and V344 mixed
+continuous/categorical TD3
 is used, but its 8-way destination head selects an IMMEDIATE receiver. Every
 peer delivery ends that hop; peer independently decides what data to share
 on later steps, using original-source DS provenance.

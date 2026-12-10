@@ -203,8 +203,10 @@ class WarpCompressedRadioNetworkV67:
             raise RuntimeError("warp-lang is required for WarpCompressedRadioNetworkV67")
         if type(neighbor82_v377) is not bool:
             raise ValueError("neighbor82_v377 must be bool")
-        if neighbor82_v377 and routing_profile!="dsdv":
-            raise ValueError("V377 direct-neighbor mode requires source DSDV-compatible PHY/MAC ABI")
+        if neighbor82_v377 and routing_profile not in ("dsdv", "neighbor82"):
+            raise ValueError("Neighbor82 requires the source-compatible packet MAC/ACK ABI")
+        if routing_profile == "neighbor82" and not neighbor82_v377:
+            raise ValueError("Explicit neighbor82 routing profile requires Neighbor82 packet mode")
         if type(source_multichannel) is not bool:
             raise ValueError("source_multichannel must be bool")
         if source_multichannel and routing_profile != "dsdv":
@@ -215,8 +217,8 @@ class WarpCompressedRadioNetworkV67:
             raise ValueError("decouple_wait_ack must be bool")
         if type(upstream_hello_jitter) is not bool:
             raise ValueError("upstream_hello_jitter must be bool")
-        if routing_profile not in ("legacy", "greedy", "dsdv"):
-            raise ValueError("routing_profile must be legacy, greedy or dsdv")
+        if routing_profile not in ("legacy", "greedy", "dsdv", "neighbor82"):
+            raise ValueError("routing_profile must be legacy, greedy, dsdv or neighbor82")
         if type(pdr_cohort_v308_optin) is not bool:
             raise ValueError("pdr_cohort_v308_optin must be bool")
         for name, value in (("num_envs", num_envs), ("num_uavs", num_uavs), ("grid_w", grid_w)):
@@ -305,7 +307,9 @@ class WarpCompressedRadioNetworkV67:
         self.dims.decouple_wait_ack = int(decouple_wait_ack)
         self.dims.upstream_hello_jitter = int(upstream_hello_jitter)
         self.routing_profile = routing_profile
-        self.dims.route_mode = {"legacy": 0, "greedy": 1, "dsdv": 2}[routing_profile]
+        self.dims.route_mode = {"legacy": 0, "greedy": 1, "dsdv": 2, "neighbor82": 2}[routing_profile]
+        # Neighbor82 deliberately retains source-compatible mode-2 MAC/ACK,
+        # but has NO DSDV distance-vector computation or advertisements.
         self.dims.neighbor82_v377 = int(neighbor82_v377)
         self.neighbor82_v377 = neighbor82_v377
         # Source DSDV accepts advertised route metrics beyond the network
