@@ -288,6 +288,10 @@ if HAS_WARP:
         # Snapshot from the transmitted 82B control field, not live
         # sender state or a DSDV distance-vector advertisement.
         s.route_seq[e,rx,tx] = wp.int32(fresh_seq)
+        if dims.enable_peer_telemetry != 0 and s.hello_active_at_us[e,tx]>=0:
+            s.hello_rx_at_us[e,rx,tx]=s.hello_active_at_us[e,tx]
+            for k in range(4):
+                s.hello_rx_pose[e,rx,tx,k]=s.hello_active_pose[e,tx,k]
         # V379: no legacy DSDV next-hop bookkeeping for pure Neighbor82.
 
     @wp.func

@@ -568,6 +568,10 @@ if HAS_WARP:
 
     @wp.func
     def _handle_hello_v67(s: NetworkBuffersV67, dims: SimDimsV67, e: int, rx: int, tx: int):
+        if dims.neighbor82_v377 != 0:
+            # Neighbor validity gates BOTH the route and its telemetry snapshot.
+            _v312_handle_hello(s,dims,e,rx,tx)
+            return
         if dims.route_mode != 0:
             # Source DSDV route processing and the project-specific 20B pose
             # extension must BOTH commit after the SAME successful RF decode.
