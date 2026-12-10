@@ -268,6 +268,10 @@ if HAS_WARP:
 
         if dims.overlap_weighted_sinr_optin != 0:
             _refresh_interf_v307(s,dims,e,s.tx_power_current[e])
+        if is_hello != 0 and dims.route_mode == 2:
+            # Broadcast mac_send completes at HELLO TX end; feed_packet then
+            # resumes its 10us polling coroutine from this completion time.
+            s.dsdv_feed_poll_phase[e,tx]=wp.uint8(s.now[e] % DSDV_FEED_POLL_US)
         if is_hello == 0:
             if dims.route_mode == 2 and int(s.retries[e,tx]) == 0:
                 # Source Drone.feed_packet() is blocked only on its own

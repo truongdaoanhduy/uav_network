@@ -97,3 +97,5 @@ cf8c703 fix(v383): gate Neighbor82 telemetry cache updates on accepted sequence 
 49. V3-C11: Neighbor82 direct one-hop queue no longer enters/obeys DSDV's 600ms waiting-list gate after a newly available direct link. Full DSDV retains pinned poll semantics. RED neighbor failed/DSDV passed; GREEN 8 including accepted-HELLO freshness and exact resume. Periodic source-mode bookkeeping timer remains, but cannot hold Neighbor82 DATA.
 
 50. V3-C21: backoff exponent now belongs to actual mixed-FIFO frame; older HELLO ignores unrelated DATA attempt history, and new DATA ignores an unowned stale retry counter. One shared FIFO ownership helper is used by DIFS and TX selection. RED 2 actual RNG/backoff mismatches; GREEN 5 including queued HELLO sequence and exact resume.
+
+51. V3-C27: source-mode feed polling phase is re-anchored at broadcast HELLO TX completion (328us -> phase8), since pinned Drone.feed_packet yields mac_send then begins 10us polls. Unicast initial/retry phase semantics unchanged. RED actual finish function phase0; GREEN 5 with owner and full resume tests.
