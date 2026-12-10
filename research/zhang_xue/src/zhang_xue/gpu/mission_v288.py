@@ -53,7 +53,7 @@ if HAS_WARP:
                                    blocked: wp.array(dtype=wp.uint8),
                                    failed: wp.array(dtype=wp.uint8),
                                    logmf: float,logme:float,threshold:float,
-                                   zhang_max: int):
+                                   zhang_max: int, static_raw_count:int):
         e,c=wp.tid()
         deltas[e,c]=0.0
         crossings[e,c]=wp.uint8(0)
@@ -63,8 +63,9 @@ if HAS_WARP:
         n=float(0.0)
         for u in range(N_UAV):
             if net.ledger_gen[e,u,u,c] >= 0:
-                plus=float(net.ledger_pos[e,u,u,c])
-                minus=float(net.ledger_neg[e,u,u,c])
+                factor=1.0 if static_raw_count!=0 else 1.0/256.0
+                plus=float(net.ledger_pos[e,u,u,c])*factor
+                minus=float(net.ledger_neg[e,u,u,c])*factor
                 if zhang_max != 0:
                     p=wp.max(p,plus)
                     n=wp.max(n,minus)
@@ -123,7 +124,7 @@ def apply_zhang_reward_v288(world):
         world.network.state,b['v288_prev_ignorance'],b['v288_was_above'],
         b['v288_u_delta'],b['v288_crossed'],b['post_step_blocked'],b['failed'],
         float(world.logmf),float(world.logme),float(world.params.confirm_th),
-        int(world.params.zhang_max_fusion_v364)])
+        int(world.params.zhang_max_fusion_v364),int(world.params.static_raw_count)])
     world._launch(_reduce_zhang_reward_v288,world.envs,[
         b['v288_u_delta'],b['v288_crossed'],b['reward'],b['reward_components'],
         b['v288_cognitive_bonus'],b['v288_discovery_bonus'],b['v288_discoveries'],

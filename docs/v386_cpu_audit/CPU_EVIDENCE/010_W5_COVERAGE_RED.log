@@ -1,0 +1,40 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______ test_mean_target_coverage_denominator_only_counts_defined_episodes ______
+
+    def test_mean_target_coverage_denominator_only_counts_defined_episodes():
+        w=make_one_hop_world_v365(envs=2,hello_frame_bytes=82,neighbor82_v377=True)
+        truth=wp.to_torch(w.buffers['truth']);gcs=wp.to_torch(w.buffers['gcs_tp'])
+        truth.zero_();gcs.zero_();truth[0,1]=1;gcs[0,1]=1
+        wp.to_torch(w.buffers['done']).fill_(1)
+        state=new_episode_state(2)
+        capture_completed_episodes(w,torch.zeros(2),state)
+        s=episode_summary(state)
+        assert s['episodes']==2
+>       assert s['mean_target_coverage']==1.0, s
+E       AssertionError: {'episodes': 2, 'mean_length_steps': 0.0, 'mean_return': 0.0, 'mean_gcs_true_positives': 0.5, ...}
+E       assert 0.5 == 1.0
+
+tests/test_v386_w5_coverage_mean.py:17: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Warp 1.18.0 initialized:
+   CUDA Toolkit 13.4, CUDA driver not available (NVRTC compilation available)
+   Devices:
+     "cpu"      : "x86_64"
+   Kernel cache:
+     /home/aduy/.cache/warp/1.18.0
+Module zhang_xue.gpu.kernels.reset_v67 41bb45b load on device 'cpu' took 1.34 ms  (cached)
+Module zhang_xue.gpu.kernels.random_scene_v230 a5e42da load on device 'cpu' took 0.24 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_reset_obs a918ad6 load on device 'cpu' took 0.18 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v93_validation c4153a1 load on device 'cpu' took 0.17 ms  (cached)
+Module zhang_xue.gpu.kernels.gcs_rf_v323 ce45e95 load on device 'cpu' took 0.13 ms  (cached)
+Module zhang_xue.gpu.kernels.phy_v67 eb90d38 load on device 'cpu' took 0.15 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v89_hello_peer af42d0e load on device 'cpu' took 0.16 ms  (cached)
+Module scripts.gpu.one_hop_world_v365 4d41376 load on device 'cpu' took 0.15 ms  (cached)
+Module step_v67_masked_8d3c61d7 35955dc load on device 'cpu' took 6162.26 ms  (compiled)
+Module zhang_xue.gpu.kernels.inject_v67 2750944 load on device 'cpu' took 0.27 ms  (cached)
+----------------------------- Captured stderr call -----------------------------
+Warp CUDA warning: Could not find or load the NVIDIA CUDA driver. GPU execution will not be available.
+=========================== short test summary info ============================
+FAILED tests/test_v386_w5_coverage_mean.py::test_mean_target_coverage_denominator_only_counts_defined_episodes
+1 failed in 7.64s

@@ -75,7 +75,11 @@ if HAS_WARP:
         vis: wp.uint32, hops: int, ent: int,
     ) -> int:
         cnt = int(s.q_count[e, r])
-        if cnt >= dims.q_cap and ptype == PKT_E2E_ACK and dims.neighbor82_v377 != 0:
+        if (cnt >= dims.q_cap and ptype == PKT_E2E_ACK
+                and dims.neighbor82_v377 != 0
+                and int(s.state[e,r]) != ST_DIFS
+                and int(s.state[e,r]) != ST_BACKOFF
+                and int(s.state[e,r]) != ST_SIFS):
             # This is the project's application E2E ACK, not UavNetSim's
             # independent PHY hop AckPacket. With a full queue, sacrifice
             # the newest non-active DATA (never an in-flight MAC frame).
@@ -92,6 +96,22 @@ if HAS_WARP:
                     victim_phys = ph
                     break
             if victim_pos >= 0:
+                # The DATA packet never reached the application ACK; clear
+                # its producer-side pending snapshot or the source is blocked
+                # until the 10s E2E TTL. Do not falsely mark this packet as
+                # received in PDR: it remains a correctly measured loss.
+                if int(s.q_src[e,r,victim_phys]) == r:
+                    evicted_seq=int(s.q_seq[e,r,victim_phys])
+                    evicted_dst=int(s.q_dst[e,r,victim_phys])
+                    for pend in range(dims.p_cap):
+                        if (s.pending_valid[e,r,pend] != wp.uint8(0)
+                                and int(s.pending_seq[e,r,pend]) == evicted_seq
+                                and int(s.pending_dst[e,r,pend]) == evicted_dst):
+                            s.pending_valid[e,r,pend]=wp.uint8(0)
+                            s.pending_seq[e,r,pend]=0
+                            s.pending_expiry[e,r,pend]=0
+                            s.pending_entries[e,r,pend]=wp.uint8(0)
+                            s.pending_dst[e,r,pend]=wp.int8(-1)
                 s.q_used[e, r, victim_phys] = wp.uint8(0)
                 for p in range(victim_pos, cnt-1):
                     s.q_order[e, r, p] = s.q_order[e, r, p+1]

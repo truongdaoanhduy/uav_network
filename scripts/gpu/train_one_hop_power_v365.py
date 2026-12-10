@@ -29,6 +29,7 @@ from uav_network.algorithms.baselines.hybrid_matd3_v344 import HybridMATD3V344
 from uav_network.algorithms.core.one_hop_replay_v383 import JointTensorReplayV383
 from scripts.gpu.effective_runtime_manifest_v378 import make_effective_manifest_v378
 from scripts.gpu.one_hop_episode_metrics_v383 import new_episode_state, capture_completed_episodes, episode_summary
+from scripts.gpu.one_hop_energy_ledger_v386 import decompose_step_energy_v386,funded_idle_baseline_v386
 from scripts.gpu.one_hop_checkpoint_v383 import training_contract, save_one_hop_checkpoint, restore_one_hop_checkpoint
 from scripts.gpu.warmup_units_v380 import (resolve_learning_starts_v380, is_warmup_v380, may_update_v380)
 
@@ -278,33 +279,21 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
                                f'overflow={n["overflow"].numpy().tolist()}; '
                                f'event budget={world.params.max_events}. '
                                'No energy/replay metrics may be claimed for a failed world.')
-        us=n['tx_airtime'].numpy()[:,:6].astype(np.float64)
-        hu=n['hello_tx_airtime_us'].numpy()[:,:6].astype(np.float64)
-        du=n['data_tx_airtime_us'].numpy()[:,:6].astype(np.float64)
-        hx=n['hello_extra_energy_j'].numpy()[:,:6].astype(np.float64)
-        dx=n['data_extra_energy_j'].numpy()[:,:6].astype(np.float64)
-        listen=n['radio_listen_energy_j'].numpy()[:,:6].astype(np.float64)
-        hello_j=float((hu*1e-6+hx).sum())
-        data_j=float((du*1e-6+dx).sum())
-        ack_us=(us-hu-du)
-        if bool((ack_us < -2).any()):
-            raise RuntimeError('Negative ACK/other PHY airtime in V373')
-        # Queued application E2E_ACK and source DSDV hop ACK are the
-        # only remaining transmitted frame kinds after DATA and HELLO.
-        # The baseline battery debit uses 1 W; V373 debits exact ACK
-        # PA correction (P_ACK-.1)/.2 * observed ACK airtime.
-        ack_j=float((ack_us*1e-6*(.5+ack_power_w/.2)).sum())
-        other_j=ack_j   # legacy output key retained as ACK actual DC energy
-        listen_j=float(listen.sum())
-        battery_post=world.buffers['battery'].numpy().astype(np.float64)
-        drain=float((battery_pre-battery_post).sum())
+        ledger=decompose_step_energy_v386(world,battery_pre,ack_power_w)
+        hello_j,data_j,ack_j,listen_j,propulsion_j=(
+            ledger['hello_j'],ledger['data_j'],ledger['ack_j'],
+            ledger['listen_j'],ledger['flight_j'])
+        other_j=ack_j
+        drain,retired_j=ledger['drain_j'],ledger['retired_j']
+        ack_us,hu,du,us=(ledger['ack_us'],ledger['hu'],ledger['du'],ledger['us'])
+        # V380 D1-C16 lexical Python 3.11 diagnostic remains useful after
+        # the V386 funded-energy refactor: reject future nonfinite/negative
+        # flight ledgers and include all MAC/mission-state diagnostics.
+        if not np.isfinite(propulsion_j) or propulsion_j < -1e-3:
+            raise RuntimeError(f'V373 negative energy: propulsion={propulsion_j}; over={n["overflow"].numpy().tolist()}; blocked={world.buffers["step_blocked"].numpy().tolist()}; failed={world.buffers["failed"].numpy().tolist()}; done={world.buffers["done"].numpy().tolist()}')
         distance=float(np.linalg.norm(
             world.buffers['positions'].numpy()[:,:,:2].astype(np.float64)-pos_pre,
             axis=-1).sum())
-        retired_j=float(world.buffers['step_retired_writeoff_j'].numpy().astype(np.float64).sum())
-        propulsion_j=drain-retired_j-(hello_j+data_j+other_j+listen_j)
-        if min(hello_j,data_j,other_j,listen_j,propulsion_j)<-1e-3:
-            raise RuntimeError(f"V373 negative energy: step={t}, ACK={ack_power_w}, drain={drain}, flt={propulsion_j}, hello={hello_j}, data={data_j}, ack={ack_j}, listen={listen_j}, ack_us={ack_us.sum()}, battery_min={battery_post.min()}, over={n['overflow'].numpy().tolist()}, blocked={world.buffers['step_blocked'].numpy().tolist()}, failed={world.buffers['failed'].numpy().tolist()}, done={world.buffers['done'].numpy().tolist()}")
         sum_fields['energy_hello_tx_j']+=hello_j
         sum_fields['energy_data_tx_j']+=data_j
         sum_fields['energy_other_tx_j']+=other_j
@@ -342,18 +331,10 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         sum_fields['ack_phy_fail']+=int(delta['source_direct_ack_phy_fail'].sum())
         sum_fields['app_e2e_acks_accepted']+=int(delta['stats_e2e'].sum())
         mission=wp.to_torch(world.buffers['reward']).float().clone()
-        joules=_frame_radio_energy_j_per_world(world)
-        if ack_power_w!=.1:
-            # Reward must see actual extra PA cost too. Legacy V372's
-            # radio-energy estimator includes only 0.1W ACK airtime.
-            extra_j=torch.as_tensor(
-                (ack_us*1.e-6*((ack_power_w-.1)/.2)).sum(axis=1),
-                dtype=joules.dtype,device=joules.device)
-            joules=joules+extra_j
+        # Reward measures funded radio energy, never requested PA joules.
+        joules=torch.as_tensor(ledger['radio_per_uav'].sum(axis=-1),dtype=torch.float32)
         tries=torch.as_tensor(diff['stats_retry'],dtype=torch.float32)
-        # V385: the static radio-IDLE draw is not actor-controllable.
-        # Active-mask snapshot came from the observation BEFORE this step.
-        idle_baseline=active.to(torch.float32).sum(-1)*float(idle_power_w*world.params.dt_s)
+        idle_baseline=funded_idle_baseline_v386(world,active,idle_power_w)
         sum_fields['radio_idle_baseline_exempt_j']+=float(idle_baseline.sum())
         reward=_reward_from_novel_gcs_evidence_v362(mission,
             torch.as_tensor(delta['gcs_max_gain_v364'],dtype=torch.float32),

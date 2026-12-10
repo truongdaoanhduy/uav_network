@@ -50,6 +50,10 @@ def compute_channel_gain_v67_np(
     bo_arr = np.asarray(blackout_centers, dtype=np.int32)
 
     def _in_bo(x: float, y: float) -> bool:
+        # Mirror Warp _in_blackout_v67: the Manhattan mask is limited to
+        # grid cells; coordinates outside the world are not grid cell (0,0).
+        if blackout_shape == 'manhattan' and (x<0.0 or y<0.0 or x>=grid_w*cell_size_m or y>=grid_w*cell_size_m):
+            return False
         cx = max(0, min(grid_w - 1, int(math.floor(x / cell_size_m))))
         cy = max(0, min(grid_w - 1, int(math.floor(y / cell_size_m))))
         for m in range(len(bo_arr)):
@@ -185,7 +189,16 @@ if HAS_WARP:
             if _in_blackout_v67(xj, yj, grid_w, cell_size_m, blackout_xy, n_bo, blackout_r, e * bo_stride, bo_stride, blackout_shape_id) == 1:
                 gain[e, i, j] = 0.0
                 continue
-            dx, dy, dz = xj - xi, yj - yi, zj - zi
+            # Direction-sensitive FP32 slab/diffraction can give different
+            # losses for one reciprocal roof link. Canonical endpoint order
+            # is only necessary for the optional roof model (mode 3); keep
+            # all pinned UavNetSim A2A modes' arithmetic exactly unchanged.
+            ax,ay,az=float(xi),float(yi),float(zi)
+            bx1,by1,bz1=float(xj),float(yj),float(zj)
+            if obstacle_model_id == 3 and i > j:
+                ax,ay,az=float(xj),float(yj),float(zj)
+                bx1,by1,bz1=float(xi),float(yi),float(zi)
+            dx, dy, dz = bx1 - ax, by1 - ay, bz1 - az
             dist = wp.max(1.0, wp.sqrt(dx * dx + dy * dy + dz * dz))
             n_blocks = int(0)
             a = dx * dx + dy * dy
@@ -195,7 +208,7 @@ if HAS_WARP:
                 bx, by, br, bh = buildings[e * b_stride + b, 0], buildings[e * b_stride + b, 1], buildings[e * b_stride + b, 2], buildings[e * b_stride + b, 3]
                 if obstacle_model_id == 3:
                     if bh < 0.0:
-                        roof_db = wp.max(roof_db, _roof_loss_rect_v250(xi,yi,zi,dx,dy,dz,horizontal,bx,by,br,-bh,_rectangle_height_v251(buildings,e*b_stride+b)))
+                        roof_db = wp.max(roof_db, _roof_loss_rect_v250(ax,ay,az,dx,dy,dz,horizontal,bx,by,br,-bh,_rectangle_height_v251(buildings,e*b_stride+b)))
                     continue
                 if bh < 0.0:
                     if _segment_hits_rect3d_height_v251(xi,yi,zi,xj,yj,zj,bx,by,br,-bh,_rectangle_height_v251(buildings,e*b_stride+b))!=0:

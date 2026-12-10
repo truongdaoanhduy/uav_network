@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 
 def new_episode_state(envs):
-    return dict(returns=[0.0]*envs,episodes=0,totals={},termination_reasons={},recent=[])
+    return dict(returns=[0.0]*envs,episodes=0,totals={},counts={},termination_reasons={},recent=[])
 
 def capture_completed_episodes(world,reward,state):
     b=world.buffers
@@ -24,6 +24,9 @@ def capture_completed_episodes(world,reward,state):
         for key in ('length_steps','return','gcs_true_positives','gcs_false_positives','target_coverage'):
             if record[key] is not None:
                 state['totals'][key]=state['totals'].get(key,0.0)+record[key]
+                # Coverage has no sample if a world contains no targets;
+                # other metrics have one sample per completed episode.
+                state.setdefault('counts',{})[key]=state['counts'].get(key,0)+1
         reason=str(record['termination_reason'])
         state['termination_reasons'][reason]=state['termination_reasons'].get(reason,0)+1
         state['recent'].append(record)
@@ -34,6 +37,6 @@ def capture_completed_episodes(world,reward,state):
 def episode_summary(state):
     n=state['episodes']
     return dict(episodes=n,
-        **{'mean_'+key:(total/n if n else None) for key,total in state['totals'].items()},
+        **{'mean_'+key:(total/state.get('counts',{}).get(key,n) if state.get('counts',{}).get(key,n) else None) for key,total in state['totals'].items()},
         termination_reasons=dict(state['termination_reasons']),recent_episodes=list(state['recent']),
         scope='training rollouts; no held-out evaluation',recent_episode_limit=32)

@@ -20,6 +20,7 @@ import torch,warp as wp
 from scripts.gpu.one_hop_world_v365 import (
     make_one_hop_world_v365,OneHopWorldV365,hop_mask_v365
 )
+from scripts.gpu.one_hop_energy_ledger_v386 import decompose_step_energy_v386
 
 def orbit_until_empty_v372(*,power_w:float,frame_bytes:int=90,
                            seed:int=44,extended_horizon:int=1800,
@@ -42,7 +43,7 @@ def orbit_until_empty_v372(*,power_w:float,frame_bytes:int=90,
     radios=[torch.full((1,6),power_w,dtype=torch.float32) for _ in range(2)]
     hello_us=data_us=other_us=0
     hello_energy=data_energy=other_energy=listen_energy=0.
-    flight_energy=total_battery_drain=distance_total=0.
+    flight_energy=total_battery_drain=distance_total=retired_energy=0.
     gcs_packets=peer_packets=hello_generated=0
     nonzero_motion_steps=nonzero_data_tx_steps=nonzero_sent_decisions=0
     invalid_or_empty=0
@@ -74,25 +75,18 @@ def orbit_until_empty_v372(*,power_w:float,frame_bytes:int=90,
         if bool(w.network.data['overflow'].numpy().any()):
             raise RuntimeError(f'Network MAC overflow at {t=}')
         frame=w.network.data
-        t_us=frame['tx_airtime'].numpy()[0,:6].astype('float64')
-        h_us=frame['hello_tx_airtime_us'].numpy()[0,:6].astype('float64')
-        d_us=frame['data_tx_airtime_us'].numpy()[0,:6].astype('float64')
-        hx=frame['hello_extra_energy_j'].numpy()[0,:6].astype('float64')
-        dx=frame['data_extra_energy_j'].numpy()[0,:6].astype('float64')
-        lis=frame['radio_listen_energy_j'].numpy()[0,:6].astype('float64')
-        newhello=float((h_us*1e-6+hx).sum())
-        newdata=float((d_us*1e-6+dx).sum())
-        # V373 actual ACK PA: source direct hop ACK + application E2E ACK.
-        # The baseline charge is 1W at 0.1W RF, corrected in mission kernel.
-        newother=float(((t_us-h_us-d_us)*1e-6*(.5+ack_power_w/.2)).sum())
-        newlisten=float(lis.sum())
-        newdrain=float((bpre-w.buffers['battery'].numpy()).sum())
+        led=decompose_step_energy_v386(w,bpre,ack_power_w)
+        t_us=led['us'][0];h_us=led['hu'][0];d_us=led['du'][0]
+        newhello=led['hello_j'];newdata=led['data_j']
+        newother=led['ack_j'];newlisten=led['listen_j']
+        newdrain=led['drain_j']
         hello_energy+=newhello;data_energy+=newdata;other_energy+=newother
         listen_energy+=newlisten
-        flight_energy+=newdrain-(newhello+newdata+newother+newlisten)
+        flight_energy+=led['flight_j']
+        retired_energy+=led['retired_j']
         total_battery_drain+=newdrain
         hello_us+=int(h_us.sum());data_us+=int(d_us.sum())
-        other_us+=int((t_us-h_us-d_us).sum())
+        other_us+=int(led['ack_us'].sum())
         nonzero_data_tx_steps+=int(d_us.sum()>0)
         moved=float(np.linalg.norm(
             w.buffers['positions'].numpy()[:,:,:2]-pospre,axis=-1).sum())
@@ -128,7 +122,8 @@ def orbit_until_empty_v372(*,power_w:float,frame_bytes:int=90,
         'radio_hello_tx':hello_energy,
         'radio_data_tx':data_energy,
         'radio_other_tx_ack':other_energy,
-        'radio_rx_idle':listen_energy
+        'radio_rx_idle':listen_energy,
+        'retired_reserve_writeoff':retired_energy
     }
     return {
         'schema':'V372_ACTUAL_FLIGHT_DATA_HELLO_TO_EXHAUSTION',
@@ -147,7 +142,7 @@ def orbit_until_empty_v372(*,power_w:float,frame_bytes:int=90,
         'battery_j_at_step_1000_per_uav':battery_at_1000,
         'energy_total_battery_drain_j':total_battery_drain,
         'energy_components_j':parts,
-        'energy_component_percent':{k:100*v/total_battery_drain for k,v in parts.items()},
+        'energy_component_percent':{k:100*v/total_battery_drain if total_battery_drain>0 else 0. for k,v in parts.items()},
         'distance_total_m':distance_total,
         'moving_steps':nonzero_motion_steps,
         'steps_with_actual_data_rf_transmission':nonzero_data_tx_steps,

@@ -76,14 +76,21 @@ if HAS_WARP:
                     _flush_rx_interf_v307(s,e,rx,s.now[e])
         finished_us=_frame_airtime_v67(s,dims,e,tx)
         s.tx_airtime[e, tx] = s.tx_airtime[e, tx] + finished_us
-        if dims.data_power_control != 0 and st == ST_TX and s.next_hop[e,tx] >= 0:
+        # Classification MUST be independent of whether the actor learns
+        # transmit power: otherwise ordinary HELLO/DATA is billed as PHY ACK.
+        if st == ST_TX and s.next_hop[e,tx] >= 0:
+            # E2E ACK is a unicast control frame, not DATA. It stays in the
+            # residual ACK airtime (and uses ack_tx_power_w), even when DATA
+            # power learning is enabled. Classify only actual PKT_DATA here.
             slot=int(s.active_slot[e,tx])
             if slot>=0 and int(s.q_type[e,tx,slot])==PKT_DATA:
                 s.data_tx_airtime_us[e,tx] += finished_us
-                s.data_extra_energy_j[e,tx] += (s.frame_tx_power[e,tx]-s.tx_power_current[e])*5.0e-6*float(finished_us)
-        if dims.hello_power_control != 0 and st == ST_TX and s.next_hop[e,tx] < 0:
+                if dims.data_power_control != 0:
+                    s.data_extra_energy_j[e,tx] += (s.frame_tx_power[e,tx]-s.tx_power_current[e])*5.0e-6*float(finished_us)
+        if st == ST_TX and s.next_hop[e,tx] < 0:
             s.hello_tx_airtime_us[e,tx] += finished_us
-            s.hello_extra_energy_j[e,tx] += (s.frame_tx_power[e,tx]-s.tx_power_current[e]) * 5.0e-6 * float(finished_us)
+            if dims.hello_power_control != 0:
+                s.hello_extra_energy_j[e,tx] += (s.frame_tx_power[e,tx]-s.tx_power_current[e]) * 5.0e-6 * float(finished_us)
         s.state[e, tx] = wp.int8(ST_IDLE)
         s.deadline[e, tx] = NEVER_US
         if st == ST_TX_ACK:

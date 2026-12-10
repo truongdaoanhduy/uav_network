@@ -148,14 +148,16 @@ if HAS_WARP:
             # unfinished at the end of this window.
             carry_us=_carry_airtime_v67(s,dims,e,r)
             s.tx_airtime[e, r] -= carry_us
-            if dims.data_power_control != 0 and int(s.state[e,r])==ST_TX and s.next_hop[e,r]>=0:
-                slot=int(s.active_slot[e,r])
-                if slot>=0 and int(s.q_type[e,r,slot])==PKT_DATA:
+            if int(s.state[e,r])==ST_TX and s.next_hop[e,r]>=0:
+                active=int(s.active_slot[e,r])
+                if active>=0 and int(s.q_type[e,r,active])==PKT_DATA:
                     s.data_tx_airtime_us[e,r] -= carry_us
-                    s.data_extra_energy_j[e,r] -= (s.frame_tx_power[e,r]-tx_p)*5.0e-6*float(carry_us)
-            if dims.hello_power_control != 0 and int(s.state[e,r]) == ST_TX and s.next_hop[e,r] < 0:
+                    if dims.data_power_control != 0:
+                        s.data_extra_energy_j[e,r] -= (s.frame_tx_power[e,r]-tx_p)*5.0e-6*float(carry_us)
+            if int(s.state[e,r]) == ST_TX and s.next_hop[e,r] < 0:
                 s.hello_tx_airtime_us[e,r] -= carry_us
-                s.hello_extra_energy_j[e,r] -= (s.frame_tx_power[e,r]-tx_p) * 5.0e-6 * float(carry_us)
+                if dims.hello_power_control != 0:
+                    s.hello_extra_energy_j[e,r] -= (s.frame_tx_power[e,r]-tx_p) * 5.0e-6 * float(carry_us)
             if dims.route_mode == 2:
                 s.tx_airtime[e,r] -= _v316_direct_ack_airtime_carry(s,dims,e,r)
             # Movement can deplete a radio between MAC windows. The event
@@ -418,14 +420,16 @@ if HAS_WARP:
         for r in range(dims.n_radio):
             carry_us=_carry_airtime_v67(s,dims,e,r)
             s.tx_airtime[e,r]+=carry_us
-            if dims.data_power_control != 0 and int(s.state[e,r])==ST_TX and s.next_hop[e,r]>=0:
-                slot=int(s.active_slot[e,r])
-                if slot>=0 and int(s.q_type[e,r,slot])==PKT_DATA:
+            if int(s.state[e,r])==ST_TX and s.next_hop[e,r]>=0:
+                active=int(s.active_slot[e,r])
+                if active>=0 and int(s.q_type[e,r,active])==PKT_DATA:
                     s.data_tx_airtime_us[e,r] += carry_us
-                    s.data_extra_energy_j[e,r] += (s.frame_tx_power[e,r]-tx_p)*5.0e-6*float(carry_us)
-            if dims.hello_power_control != 0 and int(s.state[e,r]) == ST_TX and s.next_hop[e,r] < 0:
+                    if dims.data_power_control != 0:
+                        s.data_extra_energy_j[e,r] += (s.frame_tx_power[e,r]-tx_p)*5.0e-6*float(carry_us)
+            if int(s.state[e,r]) == ST_TX and s.next_hop[e,r] < 0:
                 s.hello_tx_airtime_us[e,r] += carry_us
-                s.hello_extra_energy_j[e,r] += (s.frame_tx_power[e,r]-tx_p) * 5.0e-6 * float(carry_us)
+                if dims.hello_power_control != 0:
+                    s.hello_extra_energy_j[e,r] += (s.frame_tx_power[e,r]-tx_p) * 5.0e-6 * float(carry_us)
             if dims.route_mode == 2:
                 s.tx_airtime[e,r] += _v316_direct_ack_airtime_carry(s,dims,e,r)
         s.event_count[e] = s.event_count[e] + ev
