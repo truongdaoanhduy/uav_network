@@ -32,8 +32,13 @@ if HAS_WARP:
         # V313: fold the completed episode's network metrics BEFORE counters
         # are wiped. Initial world reset has now==0 and must NOT count.
         # Only source-derived DSDV canonical routing is aggregated.
-        if dims.route_mode == 2 and s.now[e] > 0:
+        if dims.route_mode == 2 and s.now[e] > s.mission_epoch_us[e]:
             s.v313_completed_episodes[e] = s.v313_completed_episodes[e] + 1
+            s.v383_control_enqueued_total[e] += wp.int64(s.dsdv_control_enqueued[e])
+            s.v383_control_lost_total[e] += wp.int64(s.dsdv_control_lost[e])
+            s.v383_trigger_generated_total[e] += wp.int64(s.dsdv_trigger_generated[e])
+            s.v383_trigger_rx_total[e] += wp.int64(s.dsdv_trigger_rx[e])
+            s.v383_trigger_rebroadcast_total[e] += wp.int64(s.dsdv_trigger_rebroadcast[e])
             s.v329_gcs_requested_total[e] += wp.int64(s.pdr_gcs_requested[e])
             s.v329_gcs_admitted_total[e] += wp.int64(s.pdr_gcs_admitted[e])
             s.v313_gcs_offered_total[e] += wp.int64(s.pdr_gcs_offered[e])
