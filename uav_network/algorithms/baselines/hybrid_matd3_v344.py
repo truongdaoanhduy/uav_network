@@ -200,6 +200,10 @@ class HybridMATD3V344:
             raise ValueError('Categorical replay must be one-hot')
         if bool(((d>.5)&(~m)).any()):
             raise ValueError('Replay contains forbidden recipient')
+        cap=-1.0+2.0*self._learned_power_scale
+        for coordinate,fixed in ((2,self.fixed_hello_normalized),(3,self.fixed_data_normalized)):
+            if fixed is None and bool((c[...,coordinate]>cap+2e-6).any()):
+                raise ValueError('Replay learned RF action exceeds effective power cap')
         if self.fixed_hello_normalized is not None:
             expected=torch.where(o[...,9]>.5,
                 torch.full_like(c[...,2],self.fixed_hello_normalized),
@@ -249,7 +253,7 @@ class HybridMATD3V344:
             opt=self.critic_opt[i]
             opt.zero_grad(set_to_none=True)
             loss.backward()
-            nn.utils.clip_grad_norm_(list(q1.parameters())+list(q2.parameters()),10.)
+            nn.utils.clip_grad_norm_(list(q1.parameters())+list(q2.parameters()),10.,error_if_nonfinite=True)
             opt.step()
             critic_loss_sum+=float(loss.detach())
         self.updates+=1
@@ -294,10 +298,12 @@ class HybridMATD3V344:
                     reg=(raw[:,:self.actor_policy_cont_dim].square().mean(dim=-1)*active_weight).sum()/active_weight.sum().clamp_min(1.)
                     policy_q=(q(qinput).flatten()*active_weight).sum()/active_weight.sum().clamp_min(1.)
                     loss=-policy_q+.001*reg
+                    if not bool(torch.isfinite(loss)):
+                        raise FloatingPointError('Nonfinite hybrid actor')
                     opt=self.actor_opt[i]
                     opt.zero_grad(set_to_none=True)
                     loss.backward()
-                    nn.utils.clip_grad_norm_(actor.parameters(),10.)
+                    nn.utils.clip_grad_norm_(actor.parameters(),10.,error_if_nonfinite=True)
                     opt.step()
                     actor_loss_sum+=float(loss.detach())
                     optimized_actors+=1
