@@ -9,8 +9,7 @@ No CUDA execution. No full training or convergence claim. No agents spawned; wor
 Raw per-root RED/GREEN logs: /home/aduy/Downloads/V383_CPU_EVIDENCE_20261210.
 The sequence prefix in each log identifies the root-cause step. The logs must be included in the final ZIP.
 ORIGINAL_116_CLAIMS.csv preserves the supplied audit, including its own original classifications; these are claims, not this session's verdicts.
-ROOTS.json currently contains only the earliest progress checkpoint and must be refreshed from the commits/logs before final reporting.
-A complete 116-row adjudication matrix, broad CPU suite and final ZIP are still pending.
+ROOTS.json captures the earliest root checkpoint. The authoritative latest per-ID accounting is `116_ISSUE_V383_INDEPENDENT_ADJUDICATION.csv`; no row is implicitly marked repaired. See `CPU_V383_SUMMARY_AND_OPEN_WORK.md` for the regression run and open gates. The final source/evidence ZIP is a separate distribution artifact.
 
 ## Independently verified counterevidence
 
@@ -99,3 +98,14 @@ cf8c703 fix(v383): gate Neighbor82 telemetry cache updates on accepted sequence 
 50. V3-C21: backoff exponent now belongs to actual mixed-FIFO frame; older HELLO ignores unrelated DATA attempt history, and new DATA ignores an unowned stale retry counter. One shared FIFO ownership helper is used by DIFS and TX selection. RED 2 actual RNG/backoff mismatches; GREEN 5 including queued HELLO sequence and exact resume.
 
 51. V3-C27: source-mode feed polling phase is re-anchored at broadcast HELLO TX completion (328us -> phase8), since pinned Drone.feed_packet yields mac_send then begins 10us polls. Unicast initial/retry phase semantics unchanged. RED actual finish function phase0; GREEN 5 with owner and full resume tests.
+
+
+## V383 additional sequential verification (after the initial 51 roots)
+
+52. V3xx broad regression first pass: 1104 passed, 26 failed, 68 skipped; 20 failures historic SHA/ancestor locks, 5 bad synthetic multichannel CCA fixture inputs, 1 device-validation order. Original result retained untouched.
+53. Device validation order: explicitly reject unsupported learner backend before replay-capacity preflight. Commit `bc8dfbc`; focused 7 pass / 2 GPU skips.
+54. CCA test fixture: reproduced two mismatches in untouched V382, gave synthetic packet realistic unexpired route, 10 CPU pass / 10 skips. Commit `9570c76`. No production PHY changed for this fixture.
+55. Real CPU Neighbor82 1001-step eval: 1001 replay entries, one completed 529-step episode, overflow 0, no learning. Actual 4-env/16-step MATD3 learned radio pilot: 15 updates, 64 transitions, finite critic loss, zero MAC overflow.
+56. MATD3 shared categorical hybrid issue: CPU RED 2 on soft categorical critic/FP16, modified _relaxed_destination to ST one-hot FP32, CPU GREEN 21. Commit `6e93f62`.
+57. Fixed incidental 501-line style regression from device-order comment; 127/127 V383 tests green. Commit `6f05fb3`.
+58. The full 116-row matrix has explicit verdict/commit/log references, including 37 claims not independently verified. Historic SHA locks retained as designed.
