@@ -515,7 +515,7 @@ def load_pilot_config_v365(path:Path)->dict:
 
 
 def main():
-    p=argparse.ArgumentParser()
+    p=argparse.ArgumentParser(allow_abbrev=False)
     p.add_argument('--envs',type=int,default=8)
     p.add_argument('--steps',type=int,default=12)
     p.add_argument('--seed',type=int,default=44)
@@ -546,6 +546,24 @@ def main():
     p.add_argument('--output',type=Path)
     a=p.parse_args()
     if a.config is not None:
+        # Scientific flags from the CLI must never be silently ignored by JSON.
+        # Derive the list from argparse so newly added scientific flags are
+        # guarded automatically; only operational flags may accompany --config.
+        operational={'help','config','output','learner_device'}
+        scientific_flags={
+            opt
+            for action in p._actions if action.dest not in operational
+            for opt in action.option_strings
+        }
+        explicit={
+            arg.split('=',1)[0]
+            for arg in sys.argv[1:] if arg.startswith('--')
+        }
+        conflicts=sorted(scientific_flags & explicit)
+        if conflicts:
+            p.error('scientific CLI flags cannot be combined with --config: '
+                    +', '.join(conflicts)
+                    +'; edit the JSON file instead')
         config=load_pilot_config_v365(a.config)
     else:
         # Directly invoking this distinct experimental script is itself an
