@@ -26,8 +26,13 @@ def reset_gcs_info_v387(done:wp.array(dtype=wp.uint8),
 def update_gcs_info_v387(s:NetworkBuffersV67,d:SimDimsV67,
          minimum:wp.array2d(dtype=wp.float32),
          delta:wp.array2d(dtype=wp.float32),
-         logmf:float,logme:float,raw_count:int,zhang_max:int):
+         logmf:float,logme:float,raw_count:int,zhang_max:int,
+         failed:wp.array(dtype=wp.uint8),blocked:wp.array(dtype=wp.uint8),
+         post_blocked:wp.array(dtype=wp.uint8)):
     e,c=wp.tid()
+    delta[e,c]=0.0
+    if failed[e]!=wp.uint8(0) or blocked[e]!=wp.uint8(0) or post_blocked[e]!=wp.uint8(0) or s.overflow[e]!=wp.uint8(0):
+        return
     p=float(0.0)
     n=float(0.0)
     factor=1.0 if raw_count!=0 else 1.0/256.0
@@ -49,13 +54,17 @@ def update_gcs_info_v387(s:NetworkBuffersV67,d:SimDimsV67,
 
 
 def gcs_information_gain_v387(world)->torch.Tensor:
-    """Per-world nonnegative DS gain; max 400 units per 400-cell episode."""
+    """Per-world DS gain, bounded by the actual cell count per episode."""
     if not world.params.network_information_gain_reward_v387:
         raise ValueError('GCS information shaping is disabled in this ablation')
     b=world.buffers
-    world._launch(update_gcs_info_v387,(world.envs,400),[
+    cells=int(world.network.dims.num_cells)
+    if any(b[k].shape!=(world.envs,cells) for k in ('gcs_min_u_v387','gcs_info_delta_v387')):
+        raise ValueError('GCS information buffers must match the network grid')
+    world._launch(update_gcs_info_v387,(world.envs,cells),[
         world.network.state,world.network.dims,b['gcs_min_u_v387'],
         b['gcs_info_delta_v387'],float(world.logmf),float(world.logme),
-        int(world.params.static_raw_count),int(world.params.zhang_max_fusion_v364)])
+        int(world.params.static_raw_count),int(world.params.zhang_max_fusion_v364),
+        b['failed'],b['step_blocked'],b['post_step_blocked']])
     value=np.sum(b['gcs_info_delta_v387'].numpy().astype(np.float64),axis=1)
     return torch.as_tensor(value,dtype=torch.float32)

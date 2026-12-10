@@ -474,6 +474,8 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             'idle_power_w': float(idle_power_w), 'rx_power_w': float(rx_power_w),
             'hello_frame_bytes': hello_frame_bytes,
             'neighbor82_v377': neighbor82_v377,
+            'zhang_once_per_cell_v387':bool(world.params.zhang_once_per_cell_v387),
+            'network_information_gain_reward_v387':bool(world.params.network_information_gain_reward_v387),
             'actor_obs_mode': actor_obs_mode,
             'peer_observation_mode': observed_mode,
             'prune_fixed_power_obs_v376': prune_fixed_power_obs_v376,

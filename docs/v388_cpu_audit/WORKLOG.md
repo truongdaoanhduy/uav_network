@@ -21,3 +21,9 @@ Fix: target_c.sum()/count uses the identical live-row measure. Preserved target 
 Confirmed inject_v67.py has 550 physical lines, absent from the older four-file size gate. Moved four payload helpers to inject_payload_v388.py (412 and 144 lines respectively), preserving historical imports. This is a structural fix, not evidence that quota fairness or loop complexity is resolved.
 
 RED 1 size-gate failure. GREEN 18: size, actual own/peer payload filling, full replay/optimizer/world resume, legacy packet capacities. All four extracted function ASTs exactly match V387 (007_payload_ast_identity.log). Data-mule early exits and timer-based rotation remain separate subclaims.
+
+## 004: Y1-C06 / Y4-C09 / Y5-C01 — invalid-world information credit and grid bounds
+
+Confirmed actual OneHop world still updates GCS minima/credit while failed, step-blocked, or post-step-blocked. On a small real network the component launches literal 400 cells instead of its grid size. Now zero delta and preserve minimum for invalid worlds (also MAC overflow); validate buffer shapes and use network num_cells for allocation/update/reset. Added the two enabled reward-ablation flags to runtime settings. Preserved the opt-in DS objective; no AoI formula or reward weight changed.
+
+RED 4 fail; GREEN 9 with healthy-vs-blocked worlds, later valid credit recovery, four-cell actual Warp network, repeated-credit/selective-reset tests, full world/replay/optimizer resume and edited source line gate. This component guard does not imply the active trainer previously continued after its explicit overflow exception. AoI semantics and full manifest-discrepancy coverage remain separate.

@@ -143,14 +143,14 @@ class OneHopWorldV365(RadioListenWorldV345):
         self._v369_hello90_baseline=bool(params.hello90_only_v369)
         super().__init__(params)
         if params.network_information_gain_reward_v387:
-            self.buffers['gcs_min_u_v387']=wp.full((self.envs,400),1.0,dtype=wp.float32,device=self.device)
-            self.buffers['gcs_info_delta_v387']=wp.zeros((self.envs,400),dtype=wp.float32,device=self.device)
+            self.buffers['gcs_min_u_v387']=wp.full((self.envs,int(self.network.dims.num_cells)),1.0,dtype=wp.float32,device=self.device)
+            self.buffers['gcs_info_delta_v387']=wp.zeros((self.envs,int(self.network.dims.num_cells)),dtype=wp.float32,device=self.device)
         self._v365_hop_mask=wp.zeros((self.envs,6,8),dtype=wp.uint8,device=self.device)
 
     def _reset_with_device_mask(self,done_wp):
         if 'gcs_min_u_v387' in self.buffers:
             from scripts.gpu.gcs_information_gain_v387 import reset_gcs_info_v387
-            self._launch(reset_gcs_info_v387,(self.envs,400),[
+            self._launch(reset_gcs_info_v387,(self.envs,int(self.network.dims.num_cells)),[
                 done_wp,self.buffers['gcs_min_u_v387'],self.buffers['gcs_info_delta_v387']])
         return super()._reset_with_device_mask(done_wp)
 
