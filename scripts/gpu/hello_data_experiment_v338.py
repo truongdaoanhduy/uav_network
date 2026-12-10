@@ -27,6 +27,7 @@ from uav_network.algorithms.baselines.hello_power_matd3_v337 import (
     HelloPowerMATD3V337, HelloReplayV337, normalized_to_w,
 )
 from zhang_xue.gpu.mission_v80 import GPUWorldV80Params
+from scripts.gpu.warmup_units_v380 import (resolve_learning_starts_v380, is_warmup_v380, may_update_v380)
 
 # Existing audited packet counters; each counter is cumulative within an episode.
 COUNTERS=(
@@ -186,9 +187,17 @@ def run_traffic_rollout(params,controller,*,steps:int,motion_mode:str='patrol',d
 
 
 def train_with_real_data(*,envs:int=8,steps:int=16,seed:int=44,
-                         batch_size:int=32,learning_starts:int=4,
+                         batch_size:int=32,learning_starts:int|None=None,
+                         learning_starts_transitions:int|None=None,
                          updates_per_step:int=2,motion_mode:str='patrol'):
-    if batch_size<1 or learning_starts<0 or updates_per_step<0:
+    legacy_ls, transition_ls = resolve_learning_starts_v380(
+        learning_starts=learning_starts,
+        learning_starts_transitions=learning_starts_transitions,legacy_default=4)
+    if (transition_ls is not None and updates_per_step > 0
+            and transition_ls > envs * steps):
+        raise ValueError('learning_starts_transitions exceeds the number '
+                         'of transitions available in this pilot')
+    if batch_size<1 or updates_per_step<0:
         raise ValueError('invalid training hyperparameters')
     torch.manual_seed(seed);np.random.seed(seed)
     params=make_world_params(envs=envs,steps=steps,seed=seed)
@@ -202,7 +211,10 @@ def train_with_real_data(*,envs:int=8,steps:int=16,seed:int=44,
     stats=_empty_stats();eh_total=ed_total=0.;last_update={}
     for t in range(steps):
         obs,links_before=local_hello_obs_v337(world,last_power)
-        raw=(torch.rand((envs,6))*2-1) if t<learning_starts else learner.act(obs,noise_std=.15)
+        in_warmup = is_warmup_v380(
+            vector_step=t, transitions_before=t*envs,
+            legacy_steps=legacy_ls, transitions_threshold=transition_ls)
+        raw=(torch.rand((envs,6))*2-1) if in_warmup else learner.act(obs,noise_std=.15)
         power=normalized_to_w(raw)
         world.step_hello_power(movement_v337(world,motion_mode,xy),dest,power)
         change,before=_fresh_stats(world,before)
@@ -224,7 +236,8 @@ def train_with_real_data(*,envs:int=8,steps:int=16,seed:int=44,
         done=wp.to_torch(world.buffers['done']).bool()
         for e in range(envs):
             replay.add(obs[e],raw[e],reward[e],new_obs[e],done[e].float())
-        if t>=learning_starts and len(replay.samples)>=batch_size:
+        if may_update_v380(vector_step=t, transitions_after=(t+1)*envs,
+                          legacy_steps=legacy_ls, transitions_threshold=transition_ls) and len(replay.samples)>=batch_size:
             for _ in range(updates_per_step):
                 last_update=learner.update(*replay.sample(batch_size))
         if bool(done.any().item()):
@@ -254,14 +267,17 @@ def main():
     parser.add_argument('--seed',type=int,default=44)
     parser.add_argument('--motion-mode',choices=('stationary','patrol'),default='patrol')
     parser.add_argument('--batch-size',type=int,default=32)
-    parser.add_argument('--learning-starts',type=int,default=4)
+    parser.add_argument('--learning-starts',type=int,default=None)
+    parser.add_argument('--learning-starts-transitions',type=int,default=None)
     parser.add_argument('--updates-per-step',type=int,default=2)
     parser.add_argument('--output',type=Path,required=True)
     args=parser.parse_args()
     if args.output.exists():raise ValueError('Refuse to overwrite an existing report')
     record=train_with_real_data(envs=args.envs,steps=args.steps,seed=args.seed,
         motion_mode=args.motion_mode,batch_size=args.batch_size,
-        learning_starts=args.learning_starts,updates_per_step=args.updates_per_step)
+        learning_starts=args.learning_starts,
+        learning_starts_transitions=args.learning_starts_transitions,
+        updates_per_step=args.updates_per_step)
     args.output.write_text(json.dumps(record,indent=2,ensure_ascii=False)+'\n')
     print(json.dumps(record,indent=2,ensure_ascii=False))
 

@@ -34,6 +34,7 @@ from scripts.gpu.compact_actor_obs_v370 import compact_peer_distance_v370,compac
 from scripts.gpu.local_power_obs_v376 import actor_obs_dim_v376,prune_fixed_radio_obs_v376
 from uav_network.algorithms.baselines.hybrid_matd3_v344 import HybridMATD3V344
 from scripts.gpu.effective_runtime_manifest_v378 import make_effective_manifest_v378
+from scripts.gpu.warmup_units_v380 import (resolve_learning_starts_v380, is_warmup_v380, may_update_v380)
 
 P_MIN=.025
 P_MAX=.5
@@ -61,7 +62,8 @@ def mask_actor_peer_telemetry_v369(obs:torch.Tensor)->torch.Tensor:
 
 
 def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16,
-     learning_starts:int=2,updates_per_step:int=1,epsilon:float=.3,
+     learning_starts:int|None=None,learning_starts_transitions:int|None=None,
+     updates_per_step:int=1,epsilon:float=.3,
      power_mode:str='learned_both',idle_power_w:float=.2,rx_power_w:float=.25,
      learner_device:str='cpu',hello_frame_bytes:int=110,
      peer_observation_mode:str='auto',actor_obs_mode:str='full95',
@@ -115,7 +117,14 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         raise ValueError('Cannot decode 20B peer pose from DSDV HELLO90')
     if not isinstance(envs,int) or not 1<=envs<=1024 or not isinstance(steps,int) or not 1<=steps<=1000:
         raise ValueError('Only bounded CPU envs<=1024, 1<=steps<=1000 supported')
-    if batch_size<1 or updates_per_step<0 or learning_starts<0 or not 0<=epsilon<=1:
+    legacy_ls, transition_ls = resolve_learning_starts_v380(
+        learning_starts=learning_starts,
+        learning_starts_transitions=learning_starts_transitions,legacy_default=2)
+    if (transition_ls is not None and updates_per_step > 0
+            and transition_ls > envs * steps):
+        raise ValueError('learning_starts_transitions exceeds the number '
+                         'of transitions available in this pilot')
+    if batch_size<1 or updates_per_step<0 or not 0<=epsilon<=1:
         raise ValueError('Invalid hybrid training parameters')
     if power_mode not in ('learned_both','fixed_hello_learn_data','fixed_both_learn_route','fixed_100mw'):
         raise ValueError('Unknown power mode (learned_both, fixed_hello_learn_data, fixed_both_learn_route, fixed_100mw)')
@@ -185,9 +194,12 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             obs=prune_fixed_radio_obs_v376(obs,power_mode)
         if obs.shape!=(envs,6,actor_obs_dim):
             raise RuntimeError(f'V376 Actor observation shape wrong: {obs.shape} != {(envs,6,actor_obs_dim)}')
-        action=model.act(obs,epsilon=1. if t<learning_starts else epsilon)
+        in_warmup = is_warmup_v380(
+            vector_step=t, transitions_before=sum_fields['replay_transitions_generated'],
+            legacy_steps=legacy_ls, transitions_threshold=transition_ls)
+        action=model.act(obs,epsilon=1. if in_warmup else epsilon)
         act=action['continuous'].detach().clone()
-        if t<learning_starts:
+        if in_warmup:
             # Legacy .5W path retains RNG and exact prior exploration.
             # V371 capped path samples learned heads first, then passes
             # through SAME differentiable execution mapping as actor/target.
@@ -334,7 +346,10 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         sum_fields['replay_transitions_generated']+=envs
         if len(replay)>4096:
             replay=replay[-4096:]
-        if power_mode in ('learned_both','fixed_hello_learn_data','fixed_both_learn_route') and t>=learning_starts and len(replay)>=batch_size:
+        ready_for_update = may_update_v380(
+            vector_step=t, transitions_after=sum_fields['replay_transitions_generated'],
+            legacy_steps=legacy_ls, transitions_threshold=transition_ls)
+        if power_mode in ('learned_both','fixed_hello_learn_data','fixed_both_learn_route') and ready_for_update and len(replay)>=batch_size:
             for _ in range(updates_per_step):
                 last=model.update(_sample(replay,batch_size,rng))
         sum_fields['gcs_packets']+=int(diff['pdr_gcs_received'].sum())
@@ -423,7 +438,9 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
     result['effective_config'] = make_effective_manifest_v378(
         world, run_settings={
             'envs': envs, 'steps': steps, 'seed': seed,
-            'batch_size': batch_size, 'learning_starts': learning_starts,
+            'batch_size': batch_size, 'learning_starts': legacy_ls,
+            'learning_starts_transitions': transition_ls,
+            'learning_starts_unit': ('transitions' if transition_ls is not None else 'vector_steps_legacy'),
             'updates_per_step': updates_per_step, 'epsilon': epsilon,
             'power_mode': power_mode,
             'idle_power_w': float(idle_power_w), 'rx_power_w': float(rx_power_w),
@@ -520,7 +537,10 @@ def main():
     p.add_argument('--steps',type=int,default=12)
     p.add_argument('--seed',type=int,default=44)
     p.add_argument('--batch',type=int,default=16)
-    p.add_argument('--learning-starts',type=int,default=2)
+    p.add_argument('--learning-starts',type=int,default=None,
+                   help='Legacy number of vector steps; default is 2 for historical pilots')
+    p.add_argument('--learning-starts-transitions',type=int,default=None,
+                   help='Explicit number of environment transitions before learning; cannot combine with --learning-starts')
     p.add_argument('--updates-per-step',type=int,default=1)
     p.add_argument('--power-mode',choices=('learned_both','fixed_hello_learn_data','fixed_both_learn_route','fixed_100mw'),default='learned_both')
     p.add_argument('--fixed-hello-w-override',type=float,default=None,
@@ -569,7 +589,9 @@ def main():
         # Directly invoking this distinct experimental script is itself an
         # explicit opt-in. Never modify or auto-select the V364 train command.
         config=dict(envs=a.envs,steps=a.steps,seed=a.seed,batch_size=a.batch,
-            learning_starts=a.learning_starts,updates_per_step=a.updates_per_step,
+            learning_starts=a.learning_starts,
+            learning_starts_transitions=a.learning_starts_transitions,
+            updates_per_step=a.updates_per_step,
             power_mode=a.power_mode,epsilon=.3,idle_power_w=.2,rx_power_w=.25)
     # Existing V365 configs still default to CPU; explicit CLI overrides only learner.
     config['learner_device']=a.learner_device

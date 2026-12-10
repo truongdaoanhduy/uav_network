@@ -24,6 +24,7 @@ from scripts.gpu.network_peer_observation_v347 import network_actor85_by_recipie
 from scripts.gpu.recipient_world_v341 import recipient_mask_v341
 from scripts.gpu.radio_listen_world_v345 import make_radio_energy_world_v345
 from uav_network.algorithms.baselines.hybrid_matd3_v344 import HybridMATD3V344
+from scripts.gpu.warmup_units_v380 import (resolve_learning_starts_v380, is_warmup_v380, may_update_v380)
 
 
 def _obs95(world,last_hello,last_data):
@@ -64,10 +65,18 @@ def _reward_from_novel_gcs_evidence_v362(mission,novel_entries,peer_novel_entrie
 
 
 def run_joint_radio_cpu_v345(*,envs:int=8,steps:int=12,seed:int=44,
-                       batch_size:int=16,learning_starts:int=2,
+                       batch_size:int=16,learning_starts:int|None=None,
+                       learning_starts_transitions:int|None=None,
                        updates_per_step:int=1,epsilon:float=.3,
                        radio_idle_power_w:float,radio_rx_power_w:float):
-    if envs<1 or steps<1 or steps>1000 or batch_size<1 or learning_starts<0 or updates_per_step<0:
+    legacy_ls, transition_ls = resolve_learning_starts_v380(
+        learning_starts=learning_starts,
+        learning_starts_transitions=learning_starts_transitions,legacy_default=2)
+    if (transition_ls is not None and updates_per_step > 0
+            and transition_ls > envs * steps):
+        raise ValueError('learning_starts_transitions exceeds the number '
+                         'of transitions available in this pilot')
+    if envs<1 or steps<1 or steps>1000 or batch_size<1 or updates_per_step<0:
         raise ValueError('Invalid pilot parameters')
     if not 0<=epsilon<=1:raise ValueError('Invalid epsilon')
     torch.manual_seed(seed);np.random.seed(seed)
@@ -90,9 +99,12 @@ def run_joint_radio_cpu_v345(*,envs:int=8,steps:int=12,seed:int=44,
     metrics=[]
     for t in range(steps):
         obs=_obs95(world,last_hello,last_data).detach().clone()
-        action=model.act(obs,epsilon=1. if t<learning_starts else epsilon)
+        in_warmup = is_warmup_v380(
+            vector_step=t, transitions_before=t*envs,
+            legacy_steps=legacy_ls, transitions_threshold=transition_ls)
+        action=model.act(obs,epsilon=1. if in_warmup else epsilon)
         cont=action['continuous'].detach().clone()
-        if t<learning_starts:
+        if in_warmup:
             cont=model._project_executed_xy(torch.rand_like(cont)*2-1)
             cont*= (obs[...,9:10]>.5)
         dest=action['destination'].detach().clone()
@@ -151,7 +163,8 @@ def run_joint_radio_cpu_v345(*,envs:int=8,steps:int=12,seed:int=44,
                            'continuous':cont[e], 'one_hot':action['one_hot'][e],
                            'reward':reward[e], 'terminated':terminated[e]})
         if len(replay)>4096:replay=replay[-4096:]
-        if t>=learning_starts and len(replay)>=batch_size:
+        if may_update_v380(vector_step=t, transitions_after=(t+1)*envs,
+                          legacy_steps=legacy_ls, transitions_threshold=transition_ls) and len(replay)>=batch_size:
             for _ in range(updates_per_step):
                 last=model.update(_sample(replay,batch_size,rng))
                 metrics.append(last)
@@ -235,7 +248,8 @@ def main():
     p.add_argument('--steps',type=int,default=12)
     p.add_argument('--seed',type=int,default=44)
     p.add_argument('--batch-size',type=int,default=16)
-    p.add_argument('--learning-starts',type=int,default=2)
+    p.add_argument('--learning-starts',type=int,default=None)
+    p.add_argument('--learning-starts-transitions',type=int,default=None)
     p.add_argument('--updates-per-step',type=int,default=1)
     p.add_argument('--epsilon',type=float,default=.3)
     p.add_argument('--radio-idle-power-w',type=float,required=True)
@@ -245,6 +259,7 @@ def main():
     if a.output.exists():raise ValueError('Refuse to overwrite a prior report')
     r=run_joint_radio_cpu_v345(envs=a.envs,steps=a.steps,seed=a.seed,
         batch_size=a.batch_size,learning_starts=a.learning_starts,
+        learning_starts_transitions=a.learning_starts_transitions,
         updates_per_step=a.updates_per_step,epsilon=a.epsilon,
         radio_idle_power_w=a.radio_idle_power_w,radio_rx_power_w=a.radio_rx_power_w)
     a.output.write_text(json.dumps(r,indent=2,ensure_ascii=False)+'\n')
