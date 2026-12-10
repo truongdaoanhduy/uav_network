@@ -80,6 +80,8 @@ def step_optimizer(loss, optimizer, parameters, grad_clip, check_finite=True, gr
 
 def scalar_metrics(values):
     keys = list(values)
+    if not keys:
+        return {}
     # Metrics may mix Python/CPU scalars with learner scalars on CUDA. Move each
     # detached scalar to host before stacking; this is telemetry-only and does
     # not participate in the learner graph or optimizer step.
@@ -89,10 +91,10 @@ def scalar_metrics(values):
         # preserve the original implementation, including output key order.
         tensors = [torch.as_tensor(values[k]).detach() for k in keys]
         if (all(t.is_cuda and t.device == tensors[0].device
-                and t.shape == tensors[0].shape for t in tensors)):
+                and t.shape == tensors[0].shape and t.dtype == tensors[0].dtype for t in tensors)):
             return dict(zip(keys, torch.stack(tensors).cpu().tolist()))
     tensors = [torch.as_tensor(values[k]).detach().cpu() for k in keys]
-    return dict(zip(keys, torch.stack(tensors).tolist()))
+    return {key: tensor.item() for key,tensor in zip(keys,tensors)}
 
 
 def step_actor_optimizers(losses, optimizers, parameter_groups, grad_clip, check_finite=True,
