@@ -97,3 +97,9 @@ To preserve the 500-line module limit, two segment geometry functions and three 
 ### Root 014 — Y2-C21: AMP scale underflow
 
 Confirmed with actual CPU GradScaler and Adam: repeated finite individual gradients whose FP32 norm overflows eventually make scale zero, and validate_precision_state rejects the checkpoint (034 RED). Both scaler backoff paths now retain at least the smallest normal FP32 scale, without imposing an artificial floor of 1. The regression performs 170 real skipped attempts, checks that Adam never moves, validates each checkpoint, then proves a finite update recovers. 035 GREEN: **16 passed**. CPU arithmetic evidence does not establish CUDA behavior. Public scaler APIs follow PyTorch v2.7.1 official amp_examples.rst (https://github.com/pytorch/pytorch/blob/v2.7.1/docs/source/notes/amp_examples.rst).
+
+### Root 015 — Y2-C20: optimizer skips must reach learner scheduling
+
+Confirmed on real CPU FP16 autograd/scalers for both MATD3 and MASAC (036: four failing assertions). MixedPrecision now exposes the last applied status per group without altering checkpoint counter schemas. A skipped critic cannot advance the update clock, schedule a policy update, interpolate targets, or report gradient clipping as applied. A skipped actor cannot advance the actor/entropy schedule or update MASAC temperatures. MATD3 only updates delayed targets after an applied actor step. MASAC may still interpolate a successfully updated critic after an independently skipped actor; this reflects the parameter group that actually changed.
+
+037 additionally exposed a test recovery assumption: the default initial FP16 scale could naturally overflow again after the injected hook was removed. The recovery test now selects scale 16 using the public state API before injection; it verifies the next finite real update applies. 038 GREEN: **18 passed**, including resume, optimizer safety and size contracts. CPU FP16 tests do not certify CUDA AMP.

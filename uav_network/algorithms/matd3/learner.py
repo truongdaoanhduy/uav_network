@@ -281,6 +281,8 @@ class MATD3(MATD3DiagnosticsMixin, nn.Module):
                                       self.critics.parameters(), a.grad_clip_norm, collect_metrics)
             layer_metrics = layer_probe.metrics()
         batch_metrics = critic_metrics(q1, q2, target, data) if collect_metrics else {}
+        if self.precision.enabled and not self.precision.last_applied["critic"]:
+            return {"critic_optimizer_applied": 0., "critic_gradient_clipped": 0.}
         self.updates += 1
         # Passive: read already-computed optimizer scalars, no gradients/RNG/Adam changes.
         dense_sink = getattr(self, "_dense_loss_sink", None)
@@ -385,6 +387,8 @@ class MATD3(MATD3DiagnosticsMixin, nn.Module):
                 parameter_groups = [actor.parameters() for actor in self.actors]
             actor_grads = actor_step(step_losses, self.actor_optimizers, parameter_groups,
                                      a.grad_clip_norm, collect_metrics)
+            if self.precision.enabled and not self.precision.last_applied["actor"]:
+                return {"actor_optimizer_applied": 0., "policy_updated": 0.}
             actor_losses = [loss.detach() for loss in actor_losses]
             probe_metrics = {**grad_probe.metrics(), **layer_probe.metrics()}
         finally:
@@ -450,10 +454,13 @@ class MATD3(MATD3DiagnosticsMixin, nn.Module):
                         target_buffer.copy_(source_buffer)
 
     def update(self, batch, collect_metrics=True):
+        before = self.updates
         result = self.update_critic(batch, collect_metrics)
-        if self.updates % self.config.matd3.policy_delay == 0:
+        if self.updates != before and self.updates % self.config.matd3.policy_delay == 0:
+            actor_before = self.actor_updates
             result.update(self.update_actor(batch, collect_metrics))
-            self.update_targets()
+            if self.actor_updates != actor_before:
+                self.update_targets()
         return result
 
     def save(self, path, progress=None):

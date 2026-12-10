@@ -321,8 +321,9 @@ class MASAC(nn.Module):
             critic_loss = critic_loss * len(self.critics)
         critic_step = (lambda *args: self.precision.step("critic", *args, grad_clip_mode=a.grad_clip_mode)) if self.precision.enabled else (lambda *args: step_optimizer(*args, grad_clip_mode=a.grad_clip_mode))
         critic_grad = critic_step(critic_loss, self.critic_optimizer, self.critics.parameters(), a.grad_clip_norm, collect_metrics)
+        if self.precision.enabled and not self.precision.last_applied["critic"]:
+            return {"critic_optimizer_applied": 0., "critic_gradient_clipped": 0.}
         self.updates += 1
-        # Passive loss collector; original MASAC critic step is unchanged.
         dense_sink = getattr(self, "_dense_loss_sink", None)
         if dense_sink is not None:
             dense_sink.record("critic_loss", critic_loss)
@@ -426,6 +427,8 @@ class MASAC(nn.Module):
             actor_grads=step_grads if self.share_actor_parameters else [
                 step_grads[eligible.index(i)] if i in eligible else
                 torch.zeros_like(step_grads[0]) for i in range(self.num_uavs)]
+            if self.precision.enabled and not self.precision.last_applied["actor"]:
+                return {"actor_optimizer_applied": 0.}
             actor_losses = [loss.detach() for loss in actor_losses]
             probe_metrics = probe.metrics()
         finally:
@@ -460,7 +463,6 @@ class MASAC(nn.Module):
         self.actor_updates += 1
         dense_sink = getattr(self, "_dense_loss_sink", None)
         if dense_sink is not None:
-            # Actor and temperature objectives come from real completed updates.
             dense_sink.record("actor_loss", torch.stack(actor_losses)[active_mask.any(0)].mean())
             dense_sink.record("actor_grad_norm", torch.stack(actor_grads).mean())
             dense_sink.record("alpha_loss", alpha_loss)
@@ -481,7 +483,9 @@ class MASAC(nn.Module):
             target_parameter.lerp_(parameter, self.config.masac.tau)
 
     def update(self, batch, collect_metrics=True):
+        before = self.updates
         critic = self.update_critic(batch, collect_metrics)
+        if self.updates == before: return critic
         actor = self.update_actor(batch, collect_metrics)
         self.update_targets()
         return {**critic, **actor}

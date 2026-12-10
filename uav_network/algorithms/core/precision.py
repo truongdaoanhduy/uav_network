@@ -86,6 +86,7 @@ class MixedPrecision:
         self.enabled = mode != "off"
         self.scalers = {group: torch.amp.GradScaler(self.device.type) for group in self.groups} if mode == "fp16" else {}
         self.counts = {group: dict(attempted=0, applied=0, skipped=0) for group in self.groups}
+        self.last_applied = {group: False for group in self.groups}
         self.overflow_observer = None
         self.observer_errors = 0
 
@@ -109,6 +110,7 @@ class MixedPrecision:
         if not losses or len(losses) != len(optimizers) or len(losses) != len(parameters):
             raise ValueError("Precision optimizer losses and parameter groups must correspond")
         count = self.counts[group]
+        self.last_applied[group] = False
         if self.mode != "fp16":
             if group == "actor":
                 norms = step_actor_optimizers(losses, optimizers, parameters, grad_clip, check_finite,
@@ -118,6 +120,7 @@ class MixedPrecision:
                          for loss, optimizer, values in zip(losses, optimizers, parameters)]
             count["attempted"] += 1
             count["applied"] += 1
+            self.last_applied[group] = True
             return norms
         with torch.autocast(self.device.type, enabled=False):
             # A non-finite forward loss is a model failure, not a scaling overflow.
@@ -144,6 +147,7 @@ class MixedPrecision:
                 scaler.update()
                 self._positive_scale(scaler)
                 count["applied"] += 1
+                self.last_applied[group] = True
             else:
                 before = scaler.get_scale()
                 # unscale_ already recorded inf/nan checks for every optimizer.
