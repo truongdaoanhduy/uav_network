@@ -143,6 +143,8 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
             self._v330_last_rx=wp.zeros((self.envs,7,7,3),dtype=wp.float32,device=self.device)
         if params.zhang_reward_no_shield:
             self.buffers["zhang_violations"]=wp.zeros((self.envs,3),dtype=wp.int32,device=self.device)
+        self._actual_radio_v383=bool(params.hello_power_control_v337 or params.data_power_control_v343 or params.radio_listen_energy_v345 or params.ack_power_w_v373!=0.1)
+        self.buffers["step_radio_energy_j"]=wp.zeros((self.envs,6),dtype=wp.float32,device=self.device)
         self.buffers["preflight_retire_v383"]=wp.zeros((self.envs,6),dtype=wp.uint8,device=self.device)
         self.buffers["step_retired_writeoff_j"]=wp.zeros((self.envs,6),dtype=wp.float32,device=self.device)
         if params.energy_full_step_preflight:
@@ -287,31 +289,15 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
         self._launch(reject_mac_overflow_v248, self.envs, [
             n.data["overflow"], w["step_blocked"], w["failed"], w["safety_reason"],
         ])
-        # V337: apply the per-HELLO actual-airtime PA delta *before* checking
-        # post-MAC retirement; the regular motion kernel still charges baseline
-        # 0.1W once (exact, no double-counting). Failed worlds never commit.
-        if p.hello_power_control_v337:
-            from zhang_xue.gpu.kernels.hello_power_v337 import apply_hello_extra_energy_v337
-            self._launch(apply_hello_extra_energy_v337,(self.envs,6),[
-                n.state,w['battery'],w['battery_comp'],w['step_blocked'],
+        if self._actual_radio_v383:
+            from zhang_xue.gpu.kernels.radio_energy_v383 import debit_actual_radio_v383
+            self._launch(debit_actual_radio_v383,(self.envs,6),[
+                n.state,n.dims,w["battery"],w["battery_comp"],w["step_blocked"],
+                w["step_radio_energy_j"],float(p.dt_s),float(self.pa_dc_w),
+                float(p.radio_idle_power_w_v345),float(p.radio_rx_power_w_v345),
             ])
-        if p.data_power_control_v343:
-            from zhang_xue.gpu.kernels.data_power_v343 import apply_data_extra_energy_v343
-            self._launch(apply_data_extra_energy_v343,(self.envs,6),[
-                n.state,w["battery"],w["battery_comp"],w["step_blocked"],
-            ])
-        if p.ack_power_w_v373 != 0.1:
-            from zhang_xue.gpu.kernels.ack_power_v373 import apply_ack_extra_energy_v373
-            self._launch(apply_ack_extra_energy_v373,(self.envs,6),[
-                n.state,w['battery'],w['battery_comp'],w['step_blocked'],
-                float(p.ack_power_w_v373),
-            ])
-        if p.radio_listen_energy_v345:
-            from zhang_xue.gpu.kernels.radio_listen_v345 import apply_radio_listen_energy_v345
-            self._launch(apply_radio_listen_energy_v345,(self.envs,6),[
-                n.state,w["battery"],w["battery_comp"],w["step_blocked"],
-                float(p.dt_s),float(p.radio_idle_power_w_v345),
-                float(p.radio_rx_power_w_v345),
+            self._launch(reject_mac_overflow_v248,self.envs,[
+                n.data["overflow"],w["step_blocked"],w["failed"],w["safety_reason"],
             ])
         if p.energy_full_step_preflight:
             self._launch(commit_retirement_v383, (self.envs, 6), [
@@ -329,7 +315,7 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
             self._launch(_move_nominal_force_v284,self.envs,[
                 w["positions"],w["velocities"],w["candidates"],w["v_safe"],w["pos_xy"],
                 w["battery"],w["battery_comp"],n.state,w["failed"],w["unsafe_mask"],
-                w["intervention"],w["step_blocked"],float(p.dt_s),float(self.pa_dc_w),
+                w["intervention"],w["step_blocked"],float(p.dt_s),float(0.0 if self._actual_radio_v383 else self.pa_dc_w),
             ])
         else:
             self._launch(_move_v80_open, self.envs, [
@@ -337,7 +323,7 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
                 w["battery"], w["battery_comp"], self.build_wp, len(self.buildings), int(self.b_stride), n.state, w["failed"],
                 w["safety_reason"], w["unsafe_mask"], w["intervention"],
                 float(p.dt_s), float(p.v_max_mps), float(p.a_max_mps2),
-                float(p.uav_safe_distance_m), float(self.pa_dc_w),
+                float(p.uav_safe_distance_m), float(0.0 if self._actual_radio_v383 else self.pa_dc_w),
                 int(p.strict_braking_terminate), w["step_blocked"],
             ])
         self._launch(post_step_mask_v246, self.envs, [w["step_blocked"], w["failed"], w["post_step_blocked"]])
