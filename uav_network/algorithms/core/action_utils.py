@@ -23,8 +23,12 @@ def canonical_continuous(continuous, observation, destination, *, learn_power=Tr
     if continuous.shape[-1] == 2:
         # Motor-only Q1-Clean policy: last coordinate is vy, NOT a TX-power head.
         return continuous * active[..., None]
-    return torch.cat((continuous[..., :-1] * active[..., None],
-                      continuous[..., -1:] * (active * (destination != 0) * learn_power)[..., None]), -1)
+    # A pending frame can still transmit while no new recipient is selected.
+    # Keep the learned RF command for SILENT; exhausted radios use P_MIN.
+    power = (torch.where(active[..., None] > .5, continuous[..., -1:],
+                         torch.full_like(continuous[..., -1:], -1.))
+             if learn_power else continuous[..., -1:] * 0.)
+    return torch.cat((continuous[..., :-1] * active[..., None], power), -1)
 
 
 def joint_action(continuous, destination, destinations, *, learn_power=True):
