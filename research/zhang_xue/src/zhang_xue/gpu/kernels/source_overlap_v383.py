@@ -24,6 +24,8 @@ if HAS_WARP:
                     continue
                 frame=2*target if kind==0 else (2*target+1 if kind==1 else 2*n+(kind-2)*n+target)
                 for other in range(n):
+                    if s.radio_alive[e,other]==wp.uint8(0):
+                        continue
                     power=float(0.0)
                     st=int(s.state[e,other])
                     if st==ST_TX or st==ST_TX_ACK:
@@ -69,6 +71,8 @@ if HAS_WARP:
             p_ch6=float(0.0)
             p_ch11=float(0.0)
             for other in range(n):
+                if s.radio_alive[e,other]==wp.uint8(0):
+                    continue
                 main_w=_v337_main_tx_w(s,dims,e,other,tx_p)
                 rx_main=main_w if rx==other else main_w*s.gain[e,other,rx]
                 rx_ack=ack_tx_w_v383(dims,tx_p) if rx==other else ack_tx_w_v383(dims,tx_p)*s.gain[e,other,rx]
