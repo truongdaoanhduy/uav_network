@@ -75,8 +75,21 @@ if HAS_WARP:
         vis: wp.uint32, hops: int, ent: int,
     ) -> int:
         cnt = int(s.q_count[e, r])
+        if ptype == PKT_E2E_ACK and dims.route_mode == 2:
+            # Retransmitted DATA may request the same application ACK while
+            # the original ACK is queued or active. Reuse its exact identity;
+            # never discard an unrelated ACK to manufacture queue admission.
+            for pos in range(cnt):
+                existing=int(s.q_order[e,r,pos])
+                if (s.q_used[e,r,existing]!=wp.uint8(0)
+                    and int(s.q_type[e,r,existing])==PKT_E2E_ACK
+                    and int(s.q_src[e,r,existing])==src
+                    and int(s.q_dst[e,r,existing])==dst
+                    and int(s.q_seq[e,r,existing])==seq
+                    and s.q_expiry[e,r,existing]>s.now[e]):
+                    return existing
         if (cnt >= dims.q_cap and ptype == PKT_E2E_ACK
-                and dims.neighbor82_v377 != 0):
+                and dims.route_mode == 2):
             # This is the project's application E2E ACK, not UavNetSim's
             # independent PHY hop AckPacket. With a full queue, sacrifice
             # the newest non-active DATA (never an in-flight MAC frame).
@@ -91,7 +104,8 @@ if HAS_WARP:
                 # state intact, but other queued DATA are safe to evict.
                 protects_head=(int(s.state[e,r])==ST_DIFS or
                                int(s.state[e,r])==ST_BACKOFF or
-                               int(s.state[e,r])==ST_SIFS)
+                               int(s.state[e,r])==ST_SIFS or
+                               s.frozen[e,r]!=wp.uint8(0))
                 if (s.q_used[e, r, ph] != wp.uint8(0)
                         and int(s.q_type[e, r, ph]) == PKT_DATA
                         and ph != int(s.active_slot[e, r])

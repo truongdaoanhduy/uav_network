@@ -35,3 +35,11 @@ Confirmed public result reads after the final auto-reset, returning a fresh epis
 A cohort-invalid episode genuinely makes an ALL-episode PDR untrustworthy: keeping that value None is correct, so the proposal to silently discard those failures and report the subset as the full run is rejected. Added separately labelled valid-completed subset counts/PDR/weighted delay while retaining all raw counters, invalid-episode count, and nullable full-run estimates. Legacy state with invalid history cannot be reconstructed: flag it and report a subset only since migration rather than inventing old valid counts.
 
 RED 2 actual reader/integration failures; GREEN 6 includes completed-episode reader/reset, full world/replay/optimizer resume, and size gate. Active-seconds/null-power downstream are distinct subclaims, not closed by this patch.
+
+## 006: Y1-C03 / Y3-C01 — ACK queue ownership and incorrect GCS fix proposal
+
+Confirmed three behaviors: frozen ST_IDLE can evict its contention head; DSDV custom app-ACK path misses safe DATA-tail eviction; repeated identical GCS application ACKs occupy multiple slots. Protect frozen head while still permitting safe tail eviction, enable the custom app-ACK policy in mode2 DSDV, and coalesce exact live (src,dst,seq) ACK identities without changing an active frame or channel. PHY hop ACK path unchanged.
+
+Rejected synthesis B's proposed PKT_HELLO victim in GCS q_type: actual mode2 HELLO is generated into a separate dsdv_ctrl FIFO, so such a victim cannot solve ACK-only app queue saturation. New real control-enqueue test demonstrates q_count=0, ctrl_count=1. Existing V387 GCS test inserted synthetic DATA; it never proved actual GCS ACK-only behavior.
+
+RED 3 fail / 2 pass; GREEN 12 with real ACK-only queue, duplicate coalescing, frozen qcap1/2 ownership, DSDV, bounded unique-ACK overflow, prior custody tests and full resume. Distinct required ACKs exceeding finite capacity still produce an explicit drop; do not evict unrelated ACKs or claim unbounded guaranteed delivery. A durable outbox/reserved-capacity research policy is a separate remaining subclaim.
