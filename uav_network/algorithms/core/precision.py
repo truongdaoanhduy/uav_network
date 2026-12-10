@@ -18,8 +18,8 @@ _COUNT_FIELDS = {"attempted", "applied", "skipped"}
 
 
 def _configuration(mode, groups):
-    if mode not in {"off", "fp16"}:
-        raise ValueError("precision mode must be off or fp16")
+    if mode not in {"off", "fp16", "bf16"}:
+        raise ValueError("precision mode must be off, fp16 or bf16")
     groups = tuple(groups)
     if not groups or any(not isinstance(group, str) or not group for group in groups) or len(set(groups)) != len(groups):
         raise ValueError("precision groups must be distinct nonempty names")
@@ -83,15 +83,15 @@ class MixedPrecision:
     def __init__(self, mode: str, device, groups: tuple[str, ...]):
         self.groups = _configuration(mode, groups)
         self.mode, self.device = mode, torch.device(device)
-        self.enabled = mode == "fp16"
-        self.scalers = {group: torch.amp.GradScaler(self.device.type) for group in self.groups} if self.enabled else {}
+        self.enabled = mode != "off"
+        self.scalers = {group: torch.amp.GradScaler(self.device.type) for group in self.groups} if mode == "fp16" else {}
         self.counts = {group: dict(attempted=0, applied=0, skipped=0) for group in self.groups}
         self.overflow_observer = None
         self.observer_errors = 0
 
     def autocast(self):
         # A disabled context must preserve diagnostic callers' outer autocast.
-        return (torch.autocast(self.device.type, dtype=torch.float16, cache_enabled=False)
+        return (torch.autocast(self.device.type, dtype=torch.bfloat16 if self.mode == "bf16" else torch.float16, cache_enabled=False)
                 if self.enabled else nullcontext())
 
     def step(self, group, loss, optimizer, parameters, grad_clip, check_finite=True, grad_clip_mode="global"):
@@ -109,7 +109,7 @@ class MixedPrecision:
         if not losses or len(losses) != len(optimizers) or len(losses) != len(parameters):
             raise ValueError("Precision optimizer losses and parameter groups must correspond")
         count = self.counts[group]
-        if not self.enabled:
+        if self.mode != "fp16":
             if group == "actor":
                 norms = step_actor_optimizers(losses, optimizers, parameters, grad_clip, check_finite,
                                               grad_clip_mode)
@@ -190,7 +190,7 @@ class MixedPrecision:
         for group in (self.groups if groups is None else groups):
             values = self.counts[group]
             result.update({f"amp/{group}/{name}": value for name, value in values.items()})
-            result[f"amp/{group}/scale"] = self.scalers[group].get_scale() if self.enabled else 1.0
+            result[f"amp/{group}/scale"] = self.scalers[group].get_scale() if self.mode == "fp16" else 1.0
         return result
 
 
