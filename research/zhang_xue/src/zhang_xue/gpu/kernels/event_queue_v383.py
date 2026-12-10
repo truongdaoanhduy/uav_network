@@ -62,6 +62,13 @@ if HAS_WARP:
     )
 
     @wp.func
+    def _hello_first_v383(s:NetworkBuffersV67,dims:SimDimsV67,e:int,r:int,phys:int)->int:
+        retry_owns=int(s.retries[e,r])>0 and int(s.active_slot[e,r])>=0
+        head=int(s.dsdv_ctrl_head[e,r])
+        return int(s.hello_pending[e,r]!=wp.uint8(0) and (dims.route_mode!=2 or
+            (not retry_owns and (phys<0 or s.dsdv_ctrl_arrival[e,r,head]<s.q_arrival[e,r,phys]))))
+
+    @wp.func
     def _select_routable_slot_v67(
         s: NetworkBuffersV67, dims: SimDimsV67, e: int, r: int, t_min: int,
     ) -> int:

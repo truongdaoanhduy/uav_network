@@ -61,7 +61,7 @@ if HAS_WARP:
         _v315_snapshot_hello,
     )
 
-    from .event_queue_v383 import (_select_routable_slot_v67, _v319_dsdv_poll_waiting_list, _arm_idle_v67, _frame_airtime_v67, _carry_airtime_v67, _v316_direct_ack_airtime_carry, _v316_start_source_direct_ack, _v316_finish_source_direct_ack, _v324_enqueue_source_phy_ack)
+    from .event_queue_v383 import (_hello_first_v383, _select_routable_slot_v67, _v319_dsdv_poll_waiting_list, _arm_idle_v67, _frame_airtime_v67, _carry_airtime_v67, _v316_direct_ack_airtime_carry, _v316_start_source_direct_ack, _v316_finish_source_direct_ack, _v324_enqueue_source_phy_ack)
 
     from .event_finish_v383 import _finish_tx_v67
 
@@ -84,7 +84,11 @@ if HAS_WARP:
                         # Original shared per-packet per-radio attempt counter
                         # persists across shallow-copied relay duplicate DATA.
                         phys = _select_routable_slot_v67(s,dims,e,r,t)
-                        if phys >= 0 and int(s.q_type[e,r,phys]) == PKT_DATA:
+                        hello_first=_hello_first_v383(s,dims,e,r,phys)
+                        exponent=int(s.retries[e,r]) if phys>=0 and phys==int(s.active_slot[e,r]) else 0
+                        if hello_first!=0:
+                            exponent=0
+                        if hello_first==0 and phys >= 0 and int(s.q_type[e,r,phys]) == PKT_DATA:
                             org = int(s.q_src[e,r,phys])
                             seq = int(s.q_seq[e,r,phys])
                             if 0 <= org and org < dims.n_uav and seq > 0:
@@ -312,16 +316,7 @@ if HAS_WARP:
                         # Preserve enqueue order across DATA and DSDV HELLO;
                         # a MAC retransmit remains attached to its active frame.
                         phys0 = _select_routable_slot_v67(s, dims, e, r, t_min) if int(s.q_count[e, r]) > 0 else -1
-                        retry_owns = int(s.retries[e, r]) > 0 and int(s.active_slot[e, r]) >= 0
-                        ctrl_head = int(s.dsdv_ctrl_head[e, r])
-                        hello_first = s.hello_pending[e, r] != wp.uint8(0) and (
-                            dims.route_mode != 2 or (
-                                not retry_owns and (phys0 < 0 or (
-                                    s.dsdv_ctrl_arrival[e, r, ctrl_head] <
-                                    s.q_arrival[e, r, phys0]
-                                ))
-                            )
-                        )
+                        hello_first = _hello_first_v383(s,dims,e,r,phys0) != 0
                         if hello_first:
                             s.active_slot[e, r] = wp.int16(-1)
                             pid = int(0)
