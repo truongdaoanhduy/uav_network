@@ -110,14 +110,16 @@ def test_exhausted_actor_has_zero_executed_actions_and_skips_adam_step():
     prev=_snapshot(m.actors)
     exhausted=_obs(batch=4,alive=False)
     dead=_batch(m,exhausted)
-    assert bool((dead['continuous']==0).all())
+    assert bool((dead['continuous'][...,:2]==0).all())
+    assert bool((dead['continuous'][...,2:]==-1).all())
     assert bool((dead['one_hot'][...,0]==1).all())
     x=m.update(dead);assert x['actor_loss'] is None
     x=m.update(dead);assert x['actor_loss'] is not None
     assert _same(prev,m.actors)
     with torch.no_grad():
         zero=m._target_actions(exhausted)
-    assert bool((zero[...,:4]==0).all())
+    assert bool((zero[...,:2]==0).all())
+    assert bool((zero[...,2:4]==-1).all())
     assert bool((zero[...,4]==1).all())
 
 

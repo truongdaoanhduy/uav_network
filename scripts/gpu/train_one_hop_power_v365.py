@@ -264,6 +264,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             # No gradients/optimizer updates allowed in this evaluation mode.
             normalized=2.*(POWER_REF-P_MIN)/(P_MAX-P_MIN)-1.
             act[...,2:]=normalized
+        act=model._mask_inactive_cont(act,obs[...,9].to(act.device)>.5)
         # The discrete mask and Warp simulation remain CPU-based.
         chosen=action['destination'].detach().to(device='cpu',dtype=torch.int32).contiguous()
         allowed=hop_mask_v365(world)
@@ -278,16 +279,12 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
            if fixed_h is not None else normalized_power_w_v365(executed[...,2]))
         d=(torch.full((envs,6),fixed_d,dtype=torch.float32)
            if fixed_d is not None else normalized_power_w_v365(executed[...,3]))
-        if float(max_learned_power_w)<P_MAX:
-            active=obs[...,9].detach().cpu()>.5
-            # Inactive actors execute zero action; avoid mapping '0'
-            # into an invalid 262.5mW radio configuration for a dead UAV.
-            if fixed_h is None:
-                h=torch.where(active,h,torch.full_like(h,P_MIN))
-            if fixed_d is None:
-                d=torch.where(active,d,torch.full_like(d,P_MIN))
-            if bool((h>max(float(fixed_h or P_MIN),max_learned_power_w)+1e-6).any()) or bool((d>max_learned_power_w+1e-6).any()):
-                raise RuntimeError('Fair 100mW cap violated by actual radio commands')
+        active=obs[...,9].detach().cpu()>.5
+        # Inactive radio settings use normalized -1 (P_MIN), for every cap/mode.
+        h=torch.where(active,h,torch.full_like(h,P_MIN))
+        d=torch.where(active,d,torch.full_like(d,P_MIN))
+        if bool((h>max(float(fixed_h or P_MIN),max_learned_power_w)+1e-6).any()) or bool((d>max_learned_power_w+1e-6).any()):
+            raise RuntimeError('RF cap violated by actual radio commands')
         max_hello_setting=max(max_hello_setting,float(h.max()))
         max_data_setting=max(max_data_setting,float(d.max()))
         power_hello_sum+=float(h.sum())

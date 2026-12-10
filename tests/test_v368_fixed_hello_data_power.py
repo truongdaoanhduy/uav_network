@@ -29,7 +29,8 @@ def test_hello_head_is_removed_and_action_is_exactly_fixed():
     # Exhausted UAV never broadcasts even though configured P_HELLO is fixed.
     o[:,0,9]=0.
     a=model.act(o,epsilon=1.)
-    assert bool((a['continuous'][:,0,:]==0.).all())
+    assert bool((a['continuous'][:,0,:2]==0.).all())
+    assert bool((a['continuous'][:,0,2:]==-1.).all())
     assert bool((a['destination'][:,0]==0).all())
 
 

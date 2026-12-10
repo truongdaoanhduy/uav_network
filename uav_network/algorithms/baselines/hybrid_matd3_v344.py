@@ -137,6 +137,12 @@ class HybridMATD3V344:
         return self._project_executed_xy(policy_cont)
 
     @staticmethod
+    def _mask_inactive_cont(continuous,active):
+        inactive=torch.cat((torch.zeros_like(continuous[...,:2]),
+                            -torch.ones_like(continuous[...,2:])),dim=-1)
+        return torch.where(active.unsqueeze(-1),continuous,inactive)
+
+    @staticmethod
     def _logits(raw_logits,mask):
         return raw_logits.masked_fill(~mask,-1.e9)
 
@@ -160,7 +166,7 @@ class HybridMATD3V344:
             explore=torch.rand_like(choices.float())<epsilon
             choices=torch.where(explore,random_choice,choices)
         active=o[...,9]>.5
-        continuous=continuous*active.unsqueeze(-1)
+        continuous=self._mask_inactive_cont(continuous,active)
         choices=torch.where(active,choices,torch.zeros_like(choices))
         onehot=F.one_hot(choices,D).float()
         if not bool(mask.gather(-1,choices.unsqueeze(-1)).all()):
@@ -197,13 +203,13 @@ class HybridMATD3V344:
         if self.fixed_hello_normalized is not None:
             expected=torch.where(o[...,9]>.5,
                 torch.full_like(c[...,2],self.fixed_hello_normalized),
-                torch.zeros_like(c[...,2]))
+                -torch.ones_like(c[...,2]))
             if bool(((c[...,2]-expected).abs()>2e-6).any()):
                 raise ValueError('Replay fixed HELLO action differs from real policy')
         if self.fixed_data_normalized is not None:
             expected_data=torch.where(o[...,9]>.5,
                 torch.full_like(c[...,3],self.fixed_data_normalized),
-                torch.zeros_like(c[...,3]))
+                -torch.ones_like(c[...,3]))
             if bool(((c[...,3]-expected_data).abs()>2e-6).any()):
                 raise ValueError('Replay fixed DATA action differs from real policy')
         return o,no,c,d,r,t
@@ -218,7 +224,7 @@ class HybridMATD3V344:
             noise=(torch.randn_like(policy_cont)*self.target_noise).clamp(
                 -self.target_noise_clip,self.target_noise_clip)
             c=self._policy_to_executed_cont((policy_cont+noise).clamp(-1.,1.))
-            c=c*(no[:,i,9:10]>.5)
+            c=self._mask_inactive_cont(c,no[:,i,9]>.5)
             logits=self._logits(raw[:,self.actor_policy_cont_dim:],mask[:,i])
             idx=logits.argmax(-1)
             idx=torch.where(no[:,i,9]>.5,idx,torch.zeros_like(idx))
@@ -264,7 +270,7 @@ class HybridMATD3V344:
                     raw=actor(o[:,i])
                     cont=self._policy_to_executed_cont(
                         torch.tanh(raw[:,:self.actor_policy_cont_dim]))
-                    cont=cont*(o[:,i,9:10]>.5)
+                    cont=self._mask_inactive_cont(cont,o[:,i,9]>.5)
                     mask=o[:,i,-D:]>.5
                     logits=self._logits(raw[:,self.actor_policy_cont_dim:],mask)
                     one=F.gumbel_softmax(logits,tau=self.gumbel_tau,hard=True,dim=-1)
