@@ -275,6 +275,7 @@ if HAS_WARP:
                 else:
                     idx=dims.n_radio+2*dims.n_radio*dims.n_radio+((ack_slot-1)*dims.n_radio+tx)*dims.n_radio+other_rx
                 s.rx_interf_energy[e,idx]=0.0
+                s.rx_rf_exposure_v383[e,idx]=0.0
         rx = int(s.direct_ack_dst[e,ack_index])
         if dims.route_mode != 2 and rx >= 0 and rx != tx and s.radio_alive[e, rx] != wp.uint8(0):
             p_rx = ack_tx_w_v383(dims,tx_p) * s.gain[e, tx, rx]

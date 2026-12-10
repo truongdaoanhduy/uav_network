@@ -211,6 +211,7 @@ if HAS_WARP:
         rx_interf_last_us: wp.array2d(dtype=wp.int32)
         rx_lock_dur_us: wp.array2d(dtype=wp.int32)
         rx_interf_energy: wp.array2d(dtype=wp.float32)
+        rx_rf_exposure_v383: wp.array2d(dtype=wp.float32)
         rx_interf_inst: wp.array2d(dtype=wp.float32)
         rx_sig_energy: wp.array2d(dtype=wp.float32)
         rx_sig: wp.array2d(dtype=wp.float32)

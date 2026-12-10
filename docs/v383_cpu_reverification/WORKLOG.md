@@ -71,3 +71,5 @@ d684a3a test(v383): verify Zhang crossing reward and distinguish actor privacy f
 cf8c703 fix(v383): gate Neighbor82 telemetry cache updates on accepted sequence freshness
 511d023 fix(v383): snapshot Neighbor82 sequence per queued HELLO frame
 
+
+38. V3-C22: confirmed moving/cross-window interference mismatch, rejected proposed desired-signal integration because pinned Channel._evaluate queries all gains at decode time. Store RF overlap power*time per target frame/interferer, apply current gains at RX end including completed interferers. Added 1792 bytes/world at seven radios, exact layout accounting and selective reset/checkpoint preserved. RED 3 failures; source/static regressions 24 pass/3 CUDA skips; dynamic source-oracle/reset/layout/full-resume 11 pass. No CUDA execution.

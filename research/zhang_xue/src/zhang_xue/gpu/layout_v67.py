@@ -154,6 +154,7 @@ def make_shapes_v67(
         # main/PHY-sidecar overlap energies (2 * R * R) for source DSDV.
         # No new wp.array descriptor: CUDA Warp kernel stack stays bounded.
         "rx_interf_energy": ((r_n + (1+SOURCE_PHY_ACK_CAP) * r_n * r_n,), np.float32),
+        "rx_rf_exposure_v383": ((r_n + (1+SOURCE_PHY_ACK_CAP) * r_n * r_n,), np.float32),
         "rx_interf_inst": ((r_n,), np.float32),
         "rx_sig_energy": ((r_n,), np.float32),
         "rx_sig": ((r_n,), np.float32),

@@ -1,6 +1,8 @@
 """v6.7/v7.1 Parameterized Warp MAC Device Functions (Zero-Copy FIFO, Data-Mule, UavNetSim PHY)."""
 from __future__ import annotations
 from zhang_xue.gpu.kernels.ack_rf_v383 import ack_tx_w_v383
+from .frame_rf_v383 import _v337_main_tx_w
+from .source_overlap_v383 import _source_overlap_energy_v319, _source_frame_sinr_v319
 
 from .pdr_v251 import pdr_receive_v251, pdr_receive_source_v329
 
@@ -129,17 +131,6 @@ if HAS_WARP:
         s.q_order[e, r, 0] = phys
 
     @wp.func
-    def _v337_main_tx_w(s: NetworkBuffersV67, dims: SimDimsV67,
-                        e: int, tx: int, base_w: float) -> float:
-        # A source route (mode 2) always snapshots active HELLO/DATA/ACK
-        # power at TX start, even when only DATA power is controlled or
-        # ACK uses a fixed value different from the baseline.  Preserve
-        # legacy no-power-control fallback for mode-0/1 experiments.
-        return (s.frame_tx_power[e, tx]
-                if (dims.route_mode == 2 or dims.hello_power_control != 0
-                    or dims.data_power_control != 0) else base_w)
-
-    @wp.func
     def _sum_interf_v67(
         s: NetworkBuffersV67, dims: SimDimsV67, e: int, rx: int, excl: int, tx_p: float,
     ) -> float:
@@ -178,106 +169,6 @@ if HAS_WARP:
             locked_tx = int(s.rx_lock[e,rx])
             if locked_tx >= 0:
                 s.rx_interf_inst[e,rx] = _sum_interf_v67(s,dims,e,rx,locked_tx,tx_p)
-
-    @wp.func
-    def _source_overlap_energy_v319(
-        s: NetworkBuffersV67, dims: SimDimsV67, e: int, until_us: int, tx_p: float,
-    ):
-        """Pinned UavNetSim Channel._evaluate(): integrate every overlapping frame.
-
-        Original source resolves every receiver-target frame independently at
-        its end, and even decodes a stronger late arrival under weaker earlier
-        traffic. A single rx_lock makes that impossible. This forward-only
-        event integration needs only existing rx_interf_energy array storage.
-        Includes already-completed interferers, via accumulated power*time.
-        V323: every source frame retains a physical channel and independently
-        overlaps only transmissions with |channel-target-channel| < 5.
-        Up to 8 independent source direct PHY ACK sidecars per transmitter
-        are stored in existing Warp descriptor arrays (NOT 8 new descriptors).
-        """
-        prior = s.rx_interf_last_us[e,0]
-        dt = until_us-prior
-        if dt <= 0:
-            return
-        # Algebraically exact source Channel._evaluate overlap integral:
-        # sum of active co-channel frame powers at each RX, less the desired
-        # frame's own power. Cache the aggregate once per RX and channel.
-        # Avoid 8 ACK slots × 8 ACK slots × N^3 repeated scans.
-        frame_dt=float(dt)
-        n=dims.n_radio
-        ack_cap=SOURCE_PHY_ACK_CAP if dims.route_mode == 2 else 1
-        for rx in range(n):
-            if s.radio_alive[e,rx] == wp.uint8(0):
-                continue
-            p_ch1=float(0.0)
-            p_ch6=float(0.0)
-            p_ch11=float(0.0)
-            for other in range(n):
-                main_w=_v337_main_tx_w(s,dims,e,other,tx_p)
-                rx_main=main_w if rx==other else main_w*s.gain[e,other,rx]
-                rx_ack=ack_tx_w_v383(dims,tx_p) if rx==other else ack_tx_w_v383(dims,tx_p)*s.gain[e,other,rx]
-                if int(s.state[e,other]) == ST_TX or int(s.state[e,other]) == ST_TX_ACK:
-                    ch=int(s.dsdv_purge_due[e,other+2*n])
-                    if ch == SOURCE_CH_0:
-                        p_ch1+=rx_main
-                    elif ch == SOURCE_CH_1:
-                        p_ch6+=rx_main
-                    elif ch == SOURCE_CH_2:
-                        p_ch11+=rx_main
-                for k in range(ack_cap):
-                    ack_index=other+k*n
-                    if s.direct_ack_end[e,ack_index] != NEVER_US:
-                        ch_index=other+(3 if k==0 else 4+k)*n
-                        ch=int(s.dsdv_purge_due[e,ch_index])
-                        if ch == SOURCE_CH_0:
-                            p_ch1+=rx_ack
-                        elif ch == SOURCE_CH_1:
-                            p_ch6+=rx_ack
-                        elif ch == SOURCE_CH_2:
-                            p_ch11+=rx_ack
-            for target in range(n):
-                if target == rx:
-                    continue
-                desired_power=_v337_main_tx_w(s,dims,e,target,tx_p)*s.gain[e,target,rx]
-                if int(s.state[e,target]) == ST_TX or int(s.state[e,target]) == ST_TX_ACK:
-                    nh=int(s.next_hop[e,target])
-                    if nh < 0 or nh == rx:
-                        ch=int(s.dsdv_purge_due[e,target+2*n])
-                        aggregate=p_ch1 if ch == SOURCE_CH_0 else (p_ch6 if ch==SOURCE_CH_1 else p_ch11)
-                        interference=wp.max(0.0,aggregate-desired_power)
-                        idx=n+2*target*n+rx
-                        s.rx_interf_energy[e,idx]+=interference*frame_dt
-                for k in range(ack_cap):
-                    ack_index=target+k*n
-                    if s.direct_ack_end[e,ack_index] == NEVER_US or int(s.direct_ack_dst[e,ack_index]) != rx:
-                        continue
-                    ch_index=target+(3 if k==0 else 4+k)*n
-                    ch=int(s.dsdv_purge_due[e,ch_index])
-                    aggregate=p_ch1 if ch == SOURCE_CH_0 else (p_ch6 if ch==SOURCE_CH_1 else p_ch11)
-                    interference=wp.max(0.0,aggregate-ack_tx_w_v383(dims,tx_p)*s.gain[e,target,rx])
-                    if k==0:
-                        idx=n+(2*target+1)*n+rx
-                    else:
-                        idx=n+2*n*n+((k-1)*n+target)*n+rx
-                    s.rx_interf_energy[e,idx]+=interference*frame_dt
-        s.rx_interf_last_us[e,0]=until_us
-
-    @wp.func
-    def _source_frame_sinr_v319(
-        s: NetworkBuffersV67, dims: SimDimsV67, e: int,
-        tx: int, rx: int, kind: int, duration: int, noise_w: float,
-    ) -> float:
-        base = dims.n_radio
-        if kind <= 1:
-            idx = base + (2*tx+kind)*dims.n_radio + rx
-        else:
-            idx = base + 2*dims.n_radio*dims.n_radio + ((kind-2)*dims.n_radio+tx)*dims.n_radio + rx
-        duration_f = float(wp.max(1, duration))
-        effective_interference = s.rx_interf_energy[e,idx] / duration_f
-        desired_w = (_v337_main_tx_w(s,dims,e,tx,s.tx_power_current[e])
-                     if kind == 0 else ack_tx_w_v383(dims,s.tx_power_current[e]))
-        desired = desired_w * s.gain[e,tx,rx]
-        return desired / (noise_w + effective_interference)
 
     @wp.func
     def _busy_v67(
@@ -422,6 +313,7 @@ if HAS_WARP:
                 # other already-active frame, matching original Channel().
                 idx = dims.n_radio + 2 * tx * dims.n_radio + rx
                 s.rx_interf_energy[e, idx] = 0.0
+                s.rx_rf_exposure_v383[e, idx] = 0.0
         # Snapshot broadcast telemetry when the frame actually starts.
         # The active frame keeps these bytes even if flight advances next tick.
         if nh < 0 and is_ack == 0 and (dims.enable_peer_telemetry != 0 or dims.route_mode == 1):

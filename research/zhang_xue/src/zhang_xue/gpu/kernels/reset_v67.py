@@ -68,6 +68,7 @@ if HAS_WARP:
         s.source_direct_ack_phy_fail[e] = 0
         for i in range(dims.n_radio + (1+SOURCE_PHY_ACK_CAP)*dims.n_radio*dims.n_radio):
             s.rx_interf_energy[e,i] = 0.0
+            s.rx_rf_exposure_v383[e,i] = 0.0
         s.next_pid[e] = 1
         s.next_seq[e] = 1
         s.tx_power_current[e] = UAVNETSIM_TX_POWER_W
