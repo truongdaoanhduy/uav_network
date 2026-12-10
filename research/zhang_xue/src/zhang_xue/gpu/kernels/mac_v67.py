@@ -348,7 +348,7 @@ if HAS_WARP:
                     ack_idx=o+ack_slot*dims.n_radio
                     ch_idx=o+(3 if ack_slot==0 else 4+ack_slot)*dims.n_radio
                     if s.direct_ack_end[e,ack_idx] > s.now[e] and s.direct_ack_end[e,ack_idx] != NEVER_US and _channel_overlaps_v323(dims.source_multichannel,wanted,int(s.dsdv_purge_due[e,ch_idx])) != 0:
-                        tot += tx_p*s.gain[e,o,r]
+                        tot += ack_tx_w_v383(dims,tx_p)*s.gain[e,o,r]
         return 1 if tot >= cca_th else 0
 
     @wp.func
