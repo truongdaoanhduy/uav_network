@@ -121,8 +121,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         raise ValueError('Unknown power mode (learned_both, fixed_hello_learn_data, fixed_both_learn_route, fixed_100mw)')
     if power_mode=='fixed_100mw' and updates_per_step:
         raise ValueError('Fixed-power reference is eval-only; cannot update critic with unfrozen power heads')
-    # Check target device first so a simultaneous replay-capacity error cannot
-    # hide an invalid (or unavailable) learner backend.
+    # Validate learner backend before replay capacity to preserve failure cause.
     if learner_device not in ('cpu','cuda:0'):
         raise ValueError('learner_device must be cpu or cuda:0')
     if learner_device=='cuda:0' and not torch.cuda.is_available():
