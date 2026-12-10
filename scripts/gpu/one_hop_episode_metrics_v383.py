@@ -39,7 +39,7 @@ def capture_completed_episodes(world,reward,state):
                 # Coverage has no sample if a world contains no targets;
                 # other metrics have one sample per completed episode.
                 counts=state.setdefault('counts',{})
-                counts[key]=counts.get(key,int(state['episodes'])-1)+1
+                counts[key]=counts.get(key,0)+1
         reason=str(record['termination_reason'])
         state['termination_reasons'][reason]=state['termination_reasons'].get(reason,0)+1
         state['recent'].append(record)
