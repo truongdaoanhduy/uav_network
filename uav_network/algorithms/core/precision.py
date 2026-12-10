@@ -142,18 +142,20 @@ class MixedPrecision:
                 for optimizer in optimizers:
                     scaler.step(optimizer)
                 scaler.update()
+                self._positive_scale(scaler)
                 count["applied"] += 1
             else:
                 before = scaler.get_scale()
                 # unscale_ already recorded inf/nan checks for every optimizer.
                 # Normal overflow therefore resets GradScaler's growth clock.
                 scaler.update()
+                self._positive_scale(scaler)
                 if scaler.get_scale() >= before:
                     # An FP32 norm reduction can overflow even with finite
                     # individual gradients. Its skip needs the same backoff and
                     # growth reset, using only the public scaler state API.
                     state = scaler.state_dict()
-                    state["scale"] = before * state["backoff_factor"]
+                    state["scale"] = max(before * state["backoff_factor"], torch.finfo(torch.float32).tiny)
                     state["_growth_tracker"] = 0
                     scaler.load_state_dict(state)
                 count["skipped"] += 1
@@ -169,6 +171,16 @@ class MixedPrecision:
                     except Exception:
                         self.observer_errors += 1
             return norms
+
+    @staticmethod
+    def _positive_scale(scaler):
+        # The FP32 scale and its reciprocal must stay representable. Unlike a
+        # floor of 1, this still permits the sub-unit scales FP16 may require.
+        floor = torch.finfo(torch.float32).tiny
+        if scaler.get_scale() < floor:
+            state = scaler.state_dict()
+            state["scale"], state["_growth_tracker"] = floor, 0
+            scaler.load_state_dict(state)
 
     def state_dict(self):
         return {"mode": self.mode,
