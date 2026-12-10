@@ -73,3 +73,5 @@ cf8c703 fix(v383): gate Neighbor82 telemetry cache updates on accepted sequence 
 
 
 38. V3-C22: confirmed moving/cross-window interference mismatch, rejected proposed desired-signal integration because pinned Channel._evaluate queries all gains at decode time. Store RF overlap power*time per target frame/interferer, apply current gains at RX end including completed interferers. Added 1792 bytes/world at seven radios, exact layout accounting and selective reset/checkpoint preserved. RED 3 failures; source/static regressions 24 pass/3 CUDA skips; dynamic source-oracle/reset/layout/full-resume 11 pass. No CUDA execution.
+
+39. V5-C19 / V2-C05 partial: capture completed episode return, true/false GCS detections, coverage, length and terminal reason BEFORE reset. Online means and bounded last-32 records, per-world partial returns included in full checkpoint. RED KeyError on actual two-step terminal worlds; GREEN 3 pass including bit-exact split resume. Scope is training episodes, not held-out evaluation.

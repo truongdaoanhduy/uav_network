@@ -35,6 +35,7 @@ from scripts.gpu.local_power_obs_v376 import actor_obs_dim_v376,prune_fixed_radi
 from uav_network.algorithms.baselines.hybrid_matd3_v344 import HybridMATD3V344
 from uav_network.algorithms.core.one_hop_replay_v383 import JointTensorReplayV383
 from scripts.gpu.effective_runtime_manifest_v378 import make_effective_manifest_v378
+from scripts.gpu.one_hop_episode_metrics_v383 import new_episode_state, capture_completed_episodes, episode_summary
 from scripts.gpu.one_hop_checkpoint_v383 import training_contract, save_one_hop_checkpoint, restore_one_hop_checkpoint
 from scripts.gpu.warmup_units_v380 import (resolve_learning_starts_v380, is_warmup_v380, may_update_v380)
 from scripts.gpu.v380_neighbor82_schema import SCHEMA as V380_SCHEMA, parse_v380_neighbor82_pilot_config
@@ -205,6 +206,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         fixed_hello_power_w=fixed_h,fixed_data_power_w=fixed_d,
         max_learned_power_w=max_learned_power_w,learner_device=learner_device,
         replay_capacity=replay_capacity,prune_fixed_power_obs_v376=prune_fixed_power_obs_v376))
+    episode_state=new_episode_state(envs)
     start_step=0
     if resume_path is not None:
         # Materialize the same lazy observation scratch arrays as a running world.
@@ -214,6 +216,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         prior_hello,prior_data=saved['prior_hello'],saved['prior_data']
         counters,peer_counter,previous=saved['counters'],saved['peer_counter'],saved['previous']
         sum_fields=saved['sum_fields'];last=saved['last']
+        episode_state=saved['episode_state']
         power_hello_sum,power_data_sum=saved['power_hello_sum'],saved['power_data_sum']
         max_hello_setting,max_data_setting=saved['max_hello_setting'],saved['max_data_setting']
         bad_overflow=saved['bad_overflow'];rng.bit_generator.state=saved['rng_state']
@@ -408,6 +411,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         sum_fields['mission_reward_total']+=float(mission.sum())
         bad_overflow+=int(np.count_nonzero(world.network.data['overflow'].numpy()))
         if bad_overflow:raise RuntimeError('MAC overflow, invalid pilot')
+        capture_completed_episodes(world,reward,episode_state)
         if bool(done.any()):
             world.auto_reset_gpu()
             counters=_counters(world)
@@ -420,7 +424,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             save_one_hop_checkpoint(checkpoint_path,world,model,replay,contract,dict(
                 next_step=t+1,prior_hello=prior_hello,prior_data=prior_data,
                 counters=counters,peer_counter=peer_counter,previous=previous,
-                sum_fields=sum_fields,last=last,power_hello_sum=power_hello_sum,
+                sum_fields=sum_fields,last=last,episode_state=episode_state,power_hello_sum=power_hello_sum,
                 power_data_sum=power_data_sum,max_hello_setting=max_hello_setting,
                 max_data_setting=max_data_setting,bad_overflow=bad_overflow,rng_state=rng.bit_generator.state))
     result={'profile':('V365_OPTIONAL_HOP_BY_HOP_APP_DS_LEARNED_TWO_POWERS_CPU'
@@ -438,6 +442,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
                 'Actor chooses current receiver (one hop), receiver merges provenance; '
                 'a later local Actor action may send onward; DSDV remains control '
                 'plane for direct links/ACK, no implicit app-level GCS forwarding'),
+            'completed_episode_metrics':episode_summary(episode_state),
             'worlds':envs,'steps':end_step,'requested_steps':steps,
             'resume_start_step':start_step,'steps_this_invocation':end_step-start_step,'seed':seed,'batch_size':batch_size,
             'updates_per_step':updates_per_step,'training_updates':model.updates,
