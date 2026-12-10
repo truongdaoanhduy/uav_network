@@ -109,14 +109,14 @@ if HAS_WARP:
         best_pos = int(-1)
         for p in range(cnt):
             phys = int(s.q_order[e, r, p])
-            if dims.route_mode == 2 and s.q_expiry[e,r,phys+dims.q_cap] != 0:
+            if dims.route_mode == 2 and dims.neighbor82_v377 == 0 and s.q_expiry[e,r,phys+dims.q_cap] != 0:
                 # Already in source DSDV waiting_list, do NOT start DATA
                 # simply because a route becomes available mid-poll cycle.
                 continue
             dst = int(s.q_dst[e, r, phys])
             nh = int(s.route_hop[e, r, dst]) if s.route_expiry[e, r, dst] > t_min else -1
             if nh < 0:
-                if dims.route_mode == 2:
+                if dims.route_mode == 2 and dims.neighbor82_v377 == 0:
                     s.q_expiry[e,r,phys+dims.q_cap] = s.dsdv_purge_due[e,r+dims.n_radio]
                 continue
             if int(s.q_type[e, r, phys]) == PKT_E2E_ACK:
