@@ -127,7 +127,6 @@ class MixedPrecision:
             scaler = self.scalers[group]
             for optimizer in optimizers:
                 optimizer.zero_grad(set_to_none=True)
-            count["attempted"] += 1
             torch.autograd.backward([scaler.scale(loss) for loss in losses])
             for optimizer in optimizers:
                 scaler.unscale_(optimizer)
@@ -136,6 +135,7 @@ class MixedPrecision:
                      for values in gradients]
             # No actor step, including Adam clocks/moments, occurs before this
             # check has accepted every actor's independently clipped gradient.
+            count["attempted"] += 1
             if torch.isfinite(torch.stack(norms)).all():
                 norms = [gradient_norm_and_clip(values, grad_clip, grad_clip_mode, error_if_nonfinite=False)
                          for values in parameters]
