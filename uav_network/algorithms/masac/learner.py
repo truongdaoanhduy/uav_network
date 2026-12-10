@@ -288,7 +288,12 @@ class MASAC(nn.Module):
                 for i, critic in enumerate(self.target_critics):
                     q = (qs[:, i] if vectorized
                          else self._expected_q(critic, data["next_state"], joint, continuous[:, i], i))
-                    soft = (probs[:, i] * (q - alpha_d[i] * log_probs[:, i])).sum(-1) - alpha_c[i] * logs[:, i]
+                    # Independent critics regress the same team return as
+                    # the shared critic; parameter sharing must not change
+                    # the team's soft Bellman objective.
+                    entropy_bonus = -(alpha_d[None, :] * (probs * log_probs).sum(-1)
+                                      + alpha_c[None, :] * logs).sum(-1)
+                    soft = (probs[:, i] * q).sum(-1) + entropy_bonus
                     targets.append(soft_bellman_target(data["reward"], data["terminated"], soft, a.gamma))
                 target = torch.stack(targets, 1)
         replay_joint = joint_action(data["continuous"], data["destination"], self.destinations,
