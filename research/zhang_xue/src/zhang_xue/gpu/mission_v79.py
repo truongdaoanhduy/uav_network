@@ -257,6 +257,11 @@ class WarpParallelMissionV79:
         if "zhang_violations" in w:
             from zhang_xue.gpu.kernels.diagnostic_reset_v383 import clear_violations_v383
             self._launch(clear_violations_v383,(self.envs,3),[done_wp,w["zhang_violations"]])
+        from zhang_xue.gpu.kernels.diagnostic_reset_v383 import clear_float_rows_v388,clear_byte_rows_v388
+        for key in ("battery_pre_motion_v384","step_radio_energy_j","step_retired_writeoff_j","preflight_retire_v383"):
+            if key in w:
+                kernel=clear_byte_rows_v388 if key=="preflight_retire_v383" else clear_float_rows_v388
+                self._launch(kernel,(self.envs,w[key].shape[1]),[done_wp,w[key]])
         self._launch(reset_world_v67, self.envs, [n.state, n.dims, done_wp, int(self.params.seed)])
         self._launch(reset_cells_v67, (self.envs, 400), [n.state, n.dims, done_wp])
         if self.params.random_geometry:

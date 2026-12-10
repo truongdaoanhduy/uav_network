@@ -107,3 +107,7 @@ Confirmed on real CPU FP16 autograd/scalers for both MATD3 and MASAC (036: four 
 ### Regression checkpoint 039 and union fixture completion
 
 250-file CPU suite at 1bde058: **1239 passed, 1 failed, 74 skipped, 20 inherited ancestor-SHA exclusions**, 343.51 s. The sole failure was V386's manually constructed TX fixture: 400 ms main airtime but zero newly introduced TX union. Populate the same 400 ms non-overlapping union; all original funded-debit/pro-rata expectations remain unchanged. The actual-frame union tests already construct these accumulators via MAC events. 040 scoped rerun: **8 passed**. Full rerun remains required after subsequent roots; 039 is not reported as a clean suite.
+
+### Root 016 — Y4-C19: transient state across selective reset
+
+All four mission buffers retain stale values after reset (041: four CPU assertion failures). Selective device-mask clearing now covers battery_pre_motion_v384, step_radio_energy_j, preflight_retire_v383 and step_retired_writeoff_j; unselected worlds keep their exact values. Allocation guards preserve construction order during the first parent reset. 042 caught a missing HAS_WARP import in the new helper, corrected before commit. 043 GREEN: **17 passed**, including bit-exact full-state resume, union energy and exhausted-battery tests. Network-side union/listening arrays already use the network reset path.
