@@ -96,10 +96,8 @@ class MASAC(nn.Module):
         # float32.min * alpha>1 overflows, even though the destination has p=0.
         logs = logs.masked_fill(probs == 0, 0)
         active = (observation[:, 9] > .5).to(continuous.dtype)
-        continuous = continuous * active[:, None]
+        continuous = canonical_continuous(continuous, observation, 0, learn_power=self.learn_power)
         has_rf_head = self.continuous_dim > self.config.motion_dim
-        if not self.learn_power and has_rf_head:
-            continuous = torch.cat((continuous[:, :-1], continuous[:, -1:] * 0), -1)
         # No RF head -> include BOTH motor-axis log densities. Historical
         # RF head -> only include TX entropy when the link is actually used.
         motor_logp = parts[:, :-1].sum(-1) if has_rf_head else parts.sum(-1)
