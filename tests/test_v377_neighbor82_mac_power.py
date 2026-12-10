@@ -24,7 +24,7 @@ from scripts.gpu.train_one_hop_power_v365 import run_one_hop_cpu_v365
 
 def chain_network(*,neighbor82:bool):
     n=WarpCompressedRadioNetworkV67(num_envs=1,num_uavs=3,
-        grid_w=2,device='cpu',routing_profile='dsdv',
+        grid_w=2,device='cpu',routing_profile=('neighbor82' if neighbor82 else 'dsdv'),
         neighbor82_v377=neighbor82,enable_peer_telemetry=True,
         upstream_hello_jitter=True,decouple_wait_ack=True,
         overlap_weighted_sinr_optin=True)
@@ -118,7 +118,7 @@ def test_neighbor82_link_expires_without_new_hello():
 def test_neighbor82_airtime_is_328us_not_440us_for_same_periodic_hello_count():
     for neighbor,expected in ((True,328),(False,440)):
         n=WarpCompressedRadioNetworkV67(num_envs=1,num_uavs=3,
-            grid_w=2,device='cpu',routing_profile='dsdv',
+            grid_w=2,device='cpu',routing_profile=('neighbor82' if neighbor else 'dsdv'),
             neighbor82_v377=neighbor,enable_peer_telemetry=True,
             upstream_hello_jitter=True,decouple_wait_ack=True)
         gain=np.full((1,4,4),1e-8,np.float32)

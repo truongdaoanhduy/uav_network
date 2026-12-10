@@ -213,6 +213,8 @@ class WarpCompressedRadioNetworkV67:
         # Reject the invalid combination instead of silently losing links.
         if neighbor82_v377 and enable_peer_telemetry is not True:
             raise ValueError("Neighbor82 requires enable_peer_telemetry=True for HELLO82 decoding")
+        if neighbor82_v377 and routing_profile != "neighbor82":
+            raise ValueError("Neighbor82 packet mode requires routing_profile=neighbor82")
         if type(source_multichannel) is not bool:
             raise ValueError("source_multichannel must be bool")
         if source_multichannel and routing_profile not in ("dsdv", "neighbor82"):
