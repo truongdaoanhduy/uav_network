@@ -33,6 +33,7 @@ from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365,hop_observati
 from scripts.gpu.compact_actor_obs_v370 import compact_peer_distance_v370,compact_no_peer_v370
 from scripts.gpu.local_power_obs_v376 import actor_obs_dim_v376,prune_fixed_radio_obs_v376
 from uav_network.algorithms.baselines.hybrid_matd3_v344 import HybridMATD3V344
+from uav_network.algorithms.core.one_hop_replay_v383 import JointTensorReplayV383
 from scripts.gpu.effective_runtime_manifest_v378 import make_effective_manifest_v378
 from scripts.gpu.warmup_units_v380 import (resolve_learning_starts_v380, is_warmup_v380, may_update_v380)
 from scripts.gpu.v380_neighbor82_schema import SCHEMA as V380_SCHEMA, parse_v380_neighbor82_pilot_config
@@ -72,7 +73,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
      ack_power_w:float=0.1,max_events_per_step:int|None=None,
      gcs_hello_power_w:float=.1,
      prune_fixed_power_obs_v376:bool=False,
-     neighbor82_v377:bool=False):
+     neighbor82_v377:bool=False,replay_capacity:int=500_000):
     if type(ack_power_w) not in (int,float) or not np.isfinite(ack_power_w) or not .025<=ack_power_w<=.5:
         raise ValueError('ack_power_w must be in [0.025,0.5] W')
     if type(gcs_hello_power_w) not in (int,float) or not np.isfinite(gcs_hello_power_w) or not .025<=gcs_hello_power_w<=.5:
@@ -116,8 +117,12 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
                    ) if peer_observation_mode=='auto' else peer_observation_mode
     if hello_frame_bytes==90 and observed_mode!='unknown':
         raise ValueError('Cannot decode 20B peer pose from DSDV HELLO90')
-    if not isinstance(envs,int) or not 1<=envs<=1024 or not isinstance(steps,int) or not 1<=steps<=1000:
-        raise ValueError('Only bounded CPU envs<=1024, 1<=steps<=1000 supported')
+    if type(envs) is not int or not 1<=envs<=1024 or type(steps) is not int or steps<1:
+        raise ValueError('CPU envs must be integer [1,1024] and steps a positive integer')
+    if type(replay_capacity) is not int or replay_capacity<1:
+        raise ValueError('replay_capacity must be a positive integer')
+    if type(batch_size) is not int or type(updates_per_step) is not int:
+        raise ValueError('batch_size and updates_per_step must be integers')
     legacy_ls, transition_ls = resolve_learning_starts_v380(
         learning_starts=learning_starts,
         learning_starts_transitions=learning_starts_transitions,legacy_default=2)
@@ -131,6 +136,8 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         raise ValueError('Unknown power mode (learned_both, fixed_hello_learn_data, fixed_both_learn_route, fixed_100mw)')
     if power_mode=='fixed_100mw' and updates_per_step:
         raise ValueError('Fixed-power reference is eval-only; cannot update critic with unfrozen power heads')
+    if updates_per_step>0 and batch_size>min(replay_capacity,envs*steps):
+        raise ValueError('batch_size exceeds replay capacity or available transitions')
     if learner_device not in ('cpu','cuda:0'):
         raise ValueError('learner_device must be cpu or cuda:0')
     if learner_device=='cuda:0' and not torch.cuda.is_available():
@@ -157,7 +164,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
     )
     prior_hello=torch.full((envs,6),POWER_REF)
     prior_data=prior_hello.clone()
-    replay=[];last={}
+    replay=JointTensorReplayV383(replay_capacity,actor_obs_dim);last={}
     counters=_counters(world)
     peer_counter=world.network.data['stats_peer'].numpy().astype(np.int64).copy()
     previous={key:world.network.data[key].numpy().astype(np.int64).copy()
@@ -344,19 +351,16 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             torch.as_tensor(delta['peer_max_gain_v364'],dtype=torch.float32),joules,tries)
         terminated=wp.to_torch(world.buffers['terminated']).float().clone()
         done=wp.to_torch(world.buffers['done']).bool().clone()
-        for e in range(envs):
-            replay.append({'observation':obs[e].detach(),'next_observation':next_obs[e],
-                           'continuous':executed[e],'one_hot':action['one_hot'][e].detach().cpu(),
-                           'reward':reward[e].detach(),'terminated':terminated[e].detach()})
+        replay.add_batch({'observation':obs.detach(),'next_observation':next_obs,
+            'continuous':executed,'one_hot':action['one_hot'].detach().cpu(),
+            'reward':reward.detach(),'terminated':terminated.detach()})
         sum_fields['replay_transitions_generated']+=envs
-        if len(replay)>4096:
-            replay=replay[-4096:]
         ready_for_update = may_update_v380(
             vector_step=t, transitions_after=sum_fields['replay_transitions_generated'],
             legacy_steps=legacy_ls, transitions_threshold=transition_ls)
         if power_mode in ('learned_both','fixed_hello_learn_data','fixed_both_learn_route') and ready_for_update and len(replay)>=batch_size:
             for _ in range(updates_per_step):
-                last=model.update(_sample(replay,batch_size,rng))
+                last=model.update(replay.sample(batch_size,rng))
         sum_fields['gcs_packets']+=int(diff['pdr_gcs_received'].sum())
         sum_fields['peer_packets']+=int(delta_peer.sum())
         sum_fields['hello_packets']+=int(diff['stats_control_generated_v312'].sum())
@@ -436,14 +440,16 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             'peer_information_bonus':.2*sum_fields['peer_max_count_gain'],
             'mac_overflow_worlds':bad_overflow,'last_loss':last,
             'cuda_parity_tested':False,'full_training_completed':False,
-            'current_replay_capacity':4096,
+            'current_replay_capacity':replay.capacity,
+            'replay_size':len(replay),'replay_storage':'cpu_fp32_tensor_ring',
+            'replay_allocated_bytes':replay.allocated_bytes,
             **sum_fields}
     # V378: record the instantiated World, including opt-in overrides of
     # frozen V336 YAML. Metadata only; no change to physics/reward/learning.
     result['effective_config'] = make_effective_manifest_v378(
         world, run_settings={
             'envs': envs, 'steps': steps, 'seed': seed,
-            'batch_size': batch_size, 'learning_starts': legacy_ls,
+            'batch_size': batch_size, 'replay_capacity':replay.capacity, 'learning_starts': legacy_ls,
             'learning_starts_transitions': transition_ls,
             'learning_starts_unit': ('transitions' if transition_ls is not None else 'vector_steps_legacy'),
             'updates_per_step': updates_per_step, 'epsilon': epsilon,
@@ -545,6 +551,7 @@ def main():
     p.add_argument('--steps',type=int,default=12)
     p.add_argument('--seed',type=int,default=44)
     p.add_argument('--batch',type=int,default=16)
+    p.add_argument('--replay-capacity',type=int,default=500_000)
     p.add_argument('--learning-starts',type=int,default=None,
                    help='Legacy number of vector steps; default is 2 for historical pilots')
     p.add_argument('--learning-starts-transitions',type=int,default=None,
@@ -604,6 +611,7 @@ def main():
     # Existing V365 configs still default to CPU; explicit CLI overrides only learner.
     config['learner_device']=a.learner_device
     if a.config is None:
+        config['replay_capacity']=a.replay_capacity
         config['hello_frame_bytes']=a.hello_frame_bytes
         config['neighbor82_v377']=a.neighbor82_v377
         config['peer_observation_mode']=a.peer_observation_mode

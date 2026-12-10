@@ -40,7 +40,7 @@ def parse_v380_neighbor82_pilot_config(raw: dict, *, power_min: float,
         raise ValueError('V380 config must be a JSON object')
     if raw.get('schema')!=SCHEMA:
         raise ValueError('Unexpected V380 Neighbor82 schema')
-    if set(raw)!=REQUIRED:
+    if set(raw)-{'replay_capacity'}!=REQUIRED:
         raise ValueError('Unknown or missing V380 Neighbor82 fields: '
                          f'extra={sorted(set(raw)-REQUIRED)}, missing={sorted(REQUIRED-set(raw))}')
     if raw['enabled'] is not True:
@@ -49,7 +49,7 @@ def parse_v380_neighbor82_pilot_config(raw: dict, *, power_min: float,
                 'updates_per_step','max_events_per_step'):
         if type(raw[key]) is not int:
             raise ValueError(f'V380 {key} must be int, not bool or string')
-    if not (1 <= raw['envs'] <= 1024 and 1 <= raw['steps'] <= 1000
+    if not (1 <= raw['envs'] <= 1024 and 1 <= raw['steps']
             and raw['seed'] >= 0 and raw['batch_size'] >= 1
             and raw['learning_starts_transitions'] >= 0
             and 0 <= raw['updates_per_step'] <= 100
@@ -92,4 +92,9 @@ def parse_v380_neighbor82_pilot_config(raw: dict, *, power_min: float,
             raise ValueError('V380 fixed_hello_w_override only applies to fixed HELLO')
     for key,lo,hi in (('epsilon',0,1),('idle_power_w',0,10),('rx_power_w',0,10)):
         _finite_number(raw[key],key,low=lo,high=hi)
-    return {key:raw[key] for key in EXPORTED}
+    parsed={key:raw[key] for key in EXPORTED}
+    if 'replay_capacity' in raw:
+        if type(raw['replay_capacity']) is not int or raw['replay_capacity']<1:
+            raise ValueError('replay_capacity must be a positive integer')
+        parsed['replay_capacity']=raw['replay_capacity']
+    return parsed
