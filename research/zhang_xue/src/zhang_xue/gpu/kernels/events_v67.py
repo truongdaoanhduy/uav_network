@@ -1,5 +1,6 @@
 """v6.7/v7.1 Parameterized Warp CSMA/CA Discrete-Event Step Kernel."""
 from __future__ import annotations
+from zhang_xue.gpu.kernels.ack_rf_v383 import ack_tx_w_v383
 
 from zhang_xue.gpu.kernels.mac_rng_v251 import mac_draw_v251, mac_next_state_v251
 from zhang_xue.gpu.kernels.mac_v67 import (
@@ -274,7 +275,7 @@ if HAS_WARP:
                 s.rx_interf_energy[e,idx]=0.0
         rx = int(s.direct_ack_dst[e,ack_index])
         if dims.route_mode != 2 and rx >= 0 and rx != tx and s.radio_alive[e, rx] != wp.uint8(0):
-            p_rx = dims.ack_tx_power_w * s.gain[e, tx, rx]
+            p_rx = ack_tx_w_v383(dims,tx_p) * s.gain[e, tx, rx]
             rx_lock_th = cca_th if dims.rx_lock_on_cca != 0 else noise_w * snr_th
             if (int(s.rx_lock[e, rx]) < 0 and
                 int(s.state[e, rx]) != ST_TX and int(s.state[e, rx]) != ST_TX_ACK and

@@ -1,5 +1,6 @@
 """v6.7/v7.1 Parameterized Warp MAC Device Functions (Zero-Copy FIFO, Data-Mule, UavNetSim PHY)."""
 from __future__ import annotations
+from zhang_xue.gpu.kernels.ack_rf_v383 import ack_tx_w_v383
 
 from .pdr_v251 import pdr_receive_v251, pdr_receive_source_v329
 
@@ -158,7 +159,7 @@ if HAS_WARP:
                 ack_active=s.direct_ack_end[e,ack_idx] > s.now[e] and s.direct_ack_end[e,ack_idx] != NEVER_US
                 channel_idx=o+(3 if ack_k==0 else 4+ack_k)*dims.n_radio
                 if ack_active and _channel_overlaps_v323(dims.source_multichannel,int(s.dsdv_purge_due[e,excl+2*dims.n_radio]),int(s.dsdv_purge_due[e,channel_idx])) != 0 and (o != excl or s.rx_lock_direct_ack[e,rx] == wp.uint8(0) or ack_k != 0):
-                    tot += dims.ack_tx_power_w * s.gain[e,o,rx]
+                    tot += ack_tx_w_v383(dims,tx_p) * s.gain[e,o,rx]
         return tot
 
     @wp.func
@@ -214,7 +215,7 @@ if HAS_WARP:
             for other in range(n):
                 main_w=_v337_main_tx_w(s,dims,e,other,tx_p)
                 rx_main=main_w if rx==other else main_w*s.gain[e,other,rx]
-                rx_ack=dims.ack_tx_power_w if rx==other else dims.ack_tx_power_w*s.gain[e,other,rx]
+                rx_ack=ack_tx_w_v383(dims,tx_p) if rx==other else ack_tx_w_v383(dims,tx_p)*s.gain[e,other,rx]
                 if int(s.state[e,other]) == ST_TX or int(s.state[e,other]) == ST_TX_ACK:
                     ch=int(s.dsdv_purge_due[e,other+2*n])
                     if ch == SOURCE_CH_0:
@@ -253,7 +254,7 @@ if HAS_WARP:
                     ch_index=target+(3 if k==0 else 4+k)*n
                     ch=int(s.dsdv_purge_due[e,ch_index])
                     aggregate=p_ch1 if ch == SOURCE_CH_0 else (p_ch6 if ch==SOURCE_CH_1 else p_ch11)
-                    interference=wp.max(0.0,aggregate-dims.ack_tx_power_w*s.gain[e,target,rx])
+                    interference=wp.max(0.0,aggregate-ack_tx_w_v383(dims,tx_p)*s.gain[e,target,rx])
                     if k==0:
                         idx=n+(2*target+1)*n+rx
                     else:
@@ -274,7 +275,7 @@ if HAS_WARP:
         duration_f = float(wp.max(1, duration))
         effective_interference = s.rx_interf_energy[e,idx] / duration_f
         desired_w = (_v337_main_tx_w(s,dims,e,tx,s.tx_power_current[e])
-                     if kind == 0 else dims.ack_tx_power_w)
+                     if kind == 0 else ack_tx_w_v383(dims,s.tx_power_current[e]))
         desired = desired_w * s.gain[e,tx,rx]
         return desired / (noise_w + effective_interference)
 
@@ -475,7 +476,7 @@ if HAS_WARP:
         # Direct ACK sidecars use the same power in source-specific PHY paths.
         active_power=tx_p
         if is_ack == 1:
-            active_power=dims.ack_tx_power_w
+            active_power=ack_tx_w_v383(dims,tx_p)
         if dims.hello_power_control != 0 and nh < 0 and is_ack == 0:
             active_power=s.hello_power_setting[e,tx]
         elif dims.data_power_control != 0 and nh >= 0 and is_ack == 0:
@@ -485,7 +486,7 @@ if HAS_WARP:
             if active_slot>=0 and int(s.q_type[e,tx,active_slot])==PKT_DATA:
                 active_power=s.data_power_setting[e,tx]
             elif active_slot>=0 and int(s.q_type[e,tx,active_slot])==PKT_E2E_ACK:
-                active_power=dims.ack_tx_power_w
+                active_power=ack_tx_w_v383(dims,tx_p)
         s.frame_tx_power[e,tx]=active_power
         # HELLO tx_channel populated from control FIFO before _start.
         s.state[e, tx] = wp.int8(ST_TX_ACK if is_ack == 1 else ST_TX)

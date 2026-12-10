@@ -304,7 +304,7 @@ class WarpCompressedRadioNetworkV67:
         self.dims.hello_power_control = 0  # only explicit V337 pilot enables it
         self.dims.data_power_control = 0  # V343 separate opt-in
         self.dims.radio_listen_energy = 0  # V345 opt-in
-        self.dims.ack_tx_power_w = 0.1  # V373 opt-in: ACK stays source power unless requested
+        self.dims.ack_tx_power_w = 0.0  # inherit step TX power; mission wrappers set explicit ACK power
         self.dims.decentralized_peer_select = 1 if decentralized_peer_select else 0
         self.dims.aoi_ewma = 1 if aoi_ewma else 0
         self.dims.aoi_eta = float(aoi_eta)
