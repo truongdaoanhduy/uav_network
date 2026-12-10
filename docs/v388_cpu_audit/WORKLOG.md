@@ -9,3 +9,9 @@ Confirmed: fresh runs and mixed terminal-world batches infer previous coverage s
 Fix: increment each existing per-metric count from zero. Legacy checkpoint migration still reconstructs available historical counts and preserves its explicit approximation flag if history is incomplete. No change to coverage definition, truth counts, or target scenario.
 
 Evidence: 001_coverage_RED.log = 4 failed / 1 passed. 002_coverage_GREEN.log covers zero prefixes 0,1,9,33; JSON round-trip; mixed simultaneous terminal worlds; legacy migration; real episode-reset integration; complete world/replay/optimizer resume.
+
+## 002: Y1-C02 / Y2-C01 — matching active entropy denominators
+
+Confirmed: entropy is normalized over live rows but continuous target entropy is averaged over the full batch. For one live row in four, the default fixed-RF target becomes -0.5 instead of -2.0. The mismatch changes the alpha dual derivative; it does not by itself prove every training run reaches the +5 clamp.
+
+Fix: target_c.sum()/count uses the identical live-row measure. Preserved target definition, alpha clamp, dead-only skip, and learned-power conditional dimensionality. RED 4 fail / 2 pass with real MASAC actor/alpha backward across independent/shared actors and live fractions 1/4,1/2,1. GREEN tests also cover dead-agent freezing, separate-Adam oracle, team entropy and full learner optimizer/scaler restoration.

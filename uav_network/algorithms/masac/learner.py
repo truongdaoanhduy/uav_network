@@ -400,7 +400,7 @@ class MASAC(nn.Module):
                             else self.continuous_dim - int(self.continuous_dim > self.config.motion_dim))
                 target_c=(a.target_continuous_entropy / self.continuous_dim * controls * active
                           if self.learn_power else a.target_continuous_entropy * active)
-                targets_c.append(target_c.mean())
+                targets_c.append(target_c.sum()/count)
                 if a.mask_aware_discrete_entropy_target:
                     choices = valid_destinations(obs, self.destinations).sum(-1).float()
                     target_d = (target_discrete_ratio * choices.log()*active).sum()/count
