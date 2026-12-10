@@ -460,8 +460,6 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             'actor_obs_base_dim':actor_obs_base_dim,
             'prune_fixed_power_obs_v376':prune_fixed_power_obs_v376,
             'pruned_obs_dim_count':actor_obs_base_dim-actor_obs_dim,
-            'fixed_hello_power_w':fixed_h,
-            'fixed_data_power_w':fixed_d,
             'max_learned_power_w':float(max_learned_power_w),
             'effective_hello_data_power_ceiling_w':float(max_learned_power_w),
             'ack_power_w':float(ack_power_w),
@@ -601,6 +599,10 @@ def main():
     p.add_argument('--learning-starts-transitions',type=int,default=None,
                    help='Explicit number of environment transitions before learning; cannot combine with --learning-starts')
     p.add_argument('--updates-per-step',type=int,default=1)
+    p.add_argument('--epsilon',type=float,default=.3)
+    p.add_argument('--idle-power-w',type=float,default=.2)
+    p.add_argument('--rx-power-w',type=float,default=.25)
+    p.add_argument('--prune-fixed-power-obs-v376',action='store_true')
     p.add_argument('--power-mode',choices=('learned_both','fixed_hello_learn_data','fixed_both_learn_route','fixed_100mw'),default='learned_both')
     p.add_argument('--fixed-hello-w-override',type=float,default=None,
                    help='Fixed HELLO override. Default is 0.1W; explicit higher values only for historical ablations')
@@ -651,7 +653,8 @@ def main():
             learning_starts=a.learning_starts,
             learning_starts_transitions=a.learning_starts_transitions,
             updates_per_step=a.updates_per_step,
-            power_mode=a.power_mode,epsilon=.3,idle_power_w=.2,rx_power_w=.25)
+            power_mode=a.power_mode,epsilon=a.epsilon,idle_power_w=a.idle_power_w,rx_power_w=a.rx_power_w,
+            prune_fixed_power_obs_v376=a.prune_fixed_power_obs_v376)
     # Existing V365 configs still default to CPU; explicit CLI overrides only learner.
     config['learner_device']=a.learner_device
     config.update(checkpoint_path=a.checkpoint_path,resume_path=a.resume,
