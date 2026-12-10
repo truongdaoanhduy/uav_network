@@ -19,14 +19,14 @@ if HAS_WARP:
             slot = idx & PDR_RING_MASK_V308
             s.pdr_offer_idx[e, src] = idx + 1
             wp.atomic_add(s.pdr_gcs_offered, e, 1)
-            if seq <= 0 or idx < 0 or s.pdr_expiry_v308[e, src, slot] > born:
+            if seq <= 0 or idx < 0 or (s.pdr_seq_v308[e, src, slot] > 0 and s.pdr_expiry_v308[e, src, slot] > born):
                 s.pdr_invalid[e, src] = wp.uint8(1)
             s.pdr_seq_v308[e, src, slot] = seq
             s.pdr_expiry_v308[e, src, slot] = expiry
             return
         bucket = (born / PDR_BUCKET_US) % PDR_RING_V67
         wp.atomic_add(s.pdr_gcs_offered, e, 1)
-        if seq <= 0 or s.pdr_expiry[e, src, bucket] > born:
+        if seq <= 0 or (s.pdr_seq[e, src, bucket] > 0 and s.pdr_expiry[e, src, bucket] > born):
             s.pdr_invalid[e, src] = wp.uint8(1)
         s.pdr_seq[e, src, bucket] = seq
         s.pdr_expiry[e, src, bucket] = expiry
