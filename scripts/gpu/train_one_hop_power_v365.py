@@ -20,7 +20,8 @@ import torch
 import warp as wp
 
 from scripts.gpu.hello_data_experiment_v338 import _counters,_fresh_stats
-from scripts.gpu.train_joint_radio_v345 import _frame_radio_energy_j_per_world,_reward_from_novel_gcs_evidence_v362,_sample
+from scripts.gpu.train_joint_radio_v345 import _reward_from_novel_gcs_evidence_v362
+from scripts.gpu.one_hop_energy_stats_v388 import post_preflight_active_v388,accumulate_energy_stats_v388
 from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365,hop_observation95_v365,hop_mask_v365
 from scripts.gpu.compact_actor_obs_v370 import compact_peer_distance_v370,compact_no_peer_v370
 from scripts.gpu.local_power_obs_v376 import actor_obs_dim_v376,prune_fixed_radio_obs_v376
@@ -269,11 +270,6 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         d=torch.where(active,d,torch.full_like(d,P_MIN))
         if bool((h>max(float(fixed_h or P_MIN),max_learned_power_w)+1e-6).any()) or bool((d>max_learned_power_w+1e-6).any()):
             raise RuntimeError('RF cap violated by actual radio commands')
-        sh,sd,na,mh,md=powered_sample_v387(h,d,active)
-        power_hello_sum+=sh;power_data_sum+=sd
-        sum_fields['power_active_samples']+=na
-        max_hello_setting=max(max_hello_setting,mh)
-        max_data_setting=max(max_data_setting,md)
         world.step_radio_power(wp.from_torch(executed[...,:2].contiguous()),
                                wp.from_torch(chosen),h,d)
         # V372 measured battery accounting: propulsion is residual after
@@ -286,6 +282,12 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
                                f'event budget={world.params.max_events}. '
                                'No energy/replay metrics may be claimed for a failed world.')
         ledger=decompose_step_energy_v386(world,battery_pre,ack_power_w)
+        active=post_preflight_active_v388(world,active)
+        sh,sd,na,mh,md=powered_sample_v387(h,d,active)
+        power_hello_sum+=sh;power_data_sum+=sd
+        sum_fields['power_active_samples']+=na
+        max_hello_setting=max(max_hello_setting,mh)
+        max_data_setting=max(max_data_setting,md)
         hello_j,data_j,ack_j,listen_j,propulsion_j=(
             ledger['hello_j'],ledger['data_j'],ledger['ack_j'],
             ledger['listen_j'],ledger['flight_physical_j'])
@@ -297,21 +299,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         # flight ledgers and include all MAC/mission-state diagnostics.
         if not np.isfinite(propulsion_j) or propulsion_j < -1e-3:
             raise RuntimeError(f'V373 negative energy: propulsion={propulsion_j}; over={n["overflow"].numpy().tolist()}; blocked={world.buffers["step_blocked"].numpy().tolist()}; failed={world.buffers["failed"].numpy().tolist()}; done={world.buffers["done"].numpy().tolist()}')
-        distance=float(np.linalg.norm(
-            world.buffers['positions'].numpy()[:,:,:2].astype(np.float64)-pos_pre,
-            axis=-1).sum())
-        sum_fields['energy_hello_tx_j']+=hello_j
-        sum_fields['energy_data_tx_j']+=data_j
-        sum_fields['energy_other_tx_j']+=other_j
-        sum_fields['energy_ack_tx_j']+=ack_j
-        sum_fields['energy_rx_idle_j']+=listen_j
-        sum_fields['energy_flight_j']+=propulsion_j
-        sum_fields['energy_total_battery_drain_j']+=drain
-        sum_fields['energy_retired_reserve_j']+=retired_j
-        sum_fields['energy_total_consumed_j']+=drain-retired_j-ledger['rounding_j']
-        sum_fields['energy_battery_rounding_j']+=ledger['rounding_j']
-        sum_fields['total_uav_distance_m']+=distance
-        sum_fields['active_uav_seconds']+=int((battery_pre>0).sum())
+        accumulate_energy_stats_v388(world,sum_fields,battery_pre,pos_pre,ledger,active)
         next_obs=hop_observation95_v365(world,h,d,max_power_w=max_learned_power_w).detach().clone()
         if observed_mode=='unknown':
             next_obs=mask_actor_peer_telemetry_v369(next_obs)
