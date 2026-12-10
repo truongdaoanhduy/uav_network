@@ -479,14 +479,13 @@ if HAS_WARP:
             active_power=ack_tx_w_v383(dims,tx_p)
         if dims.hello_power_control != 0 and nh < 0 and is_ack == 0:
             active_power=s.hello_power_setting[e,tx]
-        elif dims.data_power_control != 0 and nh >= 0 and is_ack == 0:
-            # Only application DATA, not network-layer E2E ACK (or MAC ACK).
-            # Retransmissions re-snapshot the current setting at each TX start.
+        elif nh >= 0 and is_ack == 0:
             active_slot=int(s.active_slot[e,tx])
-            if active_slot>=0 and int(s.q_type[e,tx,active_slot])==PKT_DATA:
-                active_power=s.data_power_setting[e,tx]
-            elif active_slot>=0 and int(s.q_type[e,tx,active_slot])==PKT_E2E_ACK:
+            if active_slot>=0 and int(s.q_type[e,tx,active_slot])==PKT_E2E_ACK:
                 active_power=ack_tx_w_v383(dims,tx_p)
+            elif dims.data_power_control != 0 and active_slot>=0 and int(s.q_type[e,tx,active_slot])==PKT_DATA:
+                # Retransmissions snapshot the DATA setting at each TX start.
+                active_power=s.data_power_setting[e,tx]
         s.frame_tx_power[e,tx]=active_power
         # HELLO tx_channel populated from control FIFO before _start.
         s.state[e, tx] = wp.int8(ST_TX_ACK if is_ack == 1 else ST_TX)
