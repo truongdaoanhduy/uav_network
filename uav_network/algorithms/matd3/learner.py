@@ -304,14 +304,20 @@ class MATD3(MATD3DiagnosticsMixin, nn.Module):
             flat = observations.reshape(b * n, -1)
             ids = torch.arange(n, device=flat.device).expand(b, n).reshape(-1)
             penalties = self.actors[0].output_regularization(self._actor_input(flat, ids))
-            return penalties.reshape(b, n).mean(0)
-        return torch.stack([actor.output_regularization(observations[:, i]).mean()
-                            for i, actor in enumerate(self.actors)])
+            penalties = penalties.reshape(b, n)
+        else:
+            penalties = torch.stack([actor.output_regularization(observations[:, i])
+                                     for i, actor in enumerate(self.actors)], 1)
+        active = (observations[..., 9] > .5).to(penalties.dtype)
+        return (penalties * active).sum(0) / active.sum(0).clamp_min(1.)
 
 
     @autocast_update
     def update_actor(self, batch, collect_metrics=True):
         data, a = tensor_batch(batch, self.device), self.config.matd3
+        active = data["observation"][..., 9] > .5
+        if not bool(active.any()): return {"policy_updated": 0.}
+        eligible = active.any(0)
         vectorized = self.config.runtime.vectorize_critics
         actor_losses, actor_grads = [], []
         grad_probe = MATD3GradientProbe(
@@ -338,7 +344,7 @@ class MATD3(MATD3DiagnosticsMixin, nn.Module):
             layer_probe.__enter__()
             regularization = (self._actor_output_regularization(data["observation"])
                               if a.actor_output_regularization > 0 else None)
-            pre_tanh_pen = ([self._actor_at(i).pre_tanh_penalty(self._actor_input(data["observation"][:, i], i)).mean()
+            pre_tanh_pen = ([(self._actor_at(i).pre_tanh_penalty(self._actor_input(data["observation"][:, i], i))*active[:,i]).sum()/active[:,i].sum().clamp_min(1.)
                              for i in range(self.num_uavs)] if a.pre_tanh_reg > 0 else None)
             batched_q = None
             candidate_actions = None
@@ -372,7 +378,7 @@ class MATD3(MATD3DiagnosticsMixin, nn.Module):
                     joint[:, i] = own_action.to(joint.dtype)
                     q1, _ = chunked_critic_values(self.critics[i], data["state"], joint,
                                                    self.config.runtime.critic_chunk_size)
-                actor_loss = -q1.mean()
+                actor_loss = -(q1.reshape(-1)*active[:,i]).sum()/active[:,i].sum().clamp_min(1.)
                 if regularization is not None:
                     actor_loss = actor_loss + a.actor_output_regularization * regularization[i]
                 if pre_tanh_pen is not None:
@@ -380,12 +386,14 @@ class MATD3(MATD3DiagnosticsMixin, nn.Module):
                 actor_losses.append(actor_loss)
             actor_step = (lambda *args: self.precision.step_actors(*args, grad_clip_mode=a.grad_clip_mode)) if self.precision.enabled else (lambda *args: step_actor_optimizers(*args, grad_clip_mode=a.grad_clip_mode))
             if self.share_actor_parameters:
-                step_losses = [torch.stack(actor_losses).mean()]
+                step_losses = [torch.stack(actor_losses)[eligible].mean()]
                 parameter_groups = [self.actors[0].parameters()]
             else:
-                step_losses = actor_losses
-                parameter_groups = [actor.parameters() for actor in self.actors]
-            actor_grads = actor_step(step_losses, self.actor_optimizers, parameter_groups,
+                indices = [i for i in range(self.num_uavs) if bool(eligible[i])]
+                step_losses = [actor_losses[i] for i in indices]
+                parameter_groups = [self.actors[i].parameters() for i in indices]
+            optimizers = self.actor_optimizers if self.share_actor_parameters else [self.actor_optimizers[i] for i in indices]
+            actor_grads = actor_step(step_losses, optimizers, parameter_groups,
                                      a.grad_clip_norm, collect_metrics)
             if self.precision.enabled and not self.precision.last_applied["actor"]:
                 return {"actor_optimizer_applied": 0., "policy_updated": 0.}
@@ -397,7 +405,7 @@ class MATD3(MATD3DiagnosticsMixin, nn.Module):
             self.critics.requires_grad_(True)
             if a.critic_batch_norm and critic_was_training:
                 self.critics.train()
-        self._last_actor_metrics = {"actor_loss": torch.stack(actor_losses).mean(),
+        self._last_actor_metrics = {"actor_loss": torch.stack(actor_losses)[eligible].mean(),
                                     "actor_output_penalty": (a.actor_output_regularization * regularization.detach().mean()
                                                              if regularization is not None else torch.zeros((), device=self.device)),
                                     "actor_grad_norm": torch.stack(actor_grads).mean(),

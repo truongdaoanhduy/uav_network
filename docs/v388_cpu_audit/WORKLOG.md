@@ -131,3 +131,7 @@ A real one-step Neighbor82 run with positive but unfunded battery counted six ac
 ### Root 021 — Y2-C18 common RF canonicalization subclaim
 
 Confirmed two distinct common-core errors (056): SILENT discarded a still-valid requested RF setting, and a dead agent used normalized RF 0 rather than -1/P_MIN. canonical_continuous now preserves alive learned RF independently of new recipient selection, masks dead motion and emits minimum dead RF; fixed-power and motor-only ABIs stay unchanged. 057 GREEN: **14 passed**, including the historical SILENT semantic test, real MASAC soft targets and algorithm smoke. Core MATD3 inactive optimizer/regularizer handling remains a separate subclaim.
+
+### Root 022 — Y2-C18 core MATD3 inactive objectives/optimizers
+
+Three real Adam counterexamples (058) confirm that exhausted actor parameters drift under regularization and cached moments, in both shared/independent variants. Mask Q and both regularizers by live sample count, average shared objectives over eligible agents, and exclude fully dead independent optimizers. Fully dead batches do not advance the actor clock. 059 GREEN: **17 passed**, including real AMP skip clocks, critic scaling, hard categorical contracts and algorithm smoke. This does not assert critic values vanish when an agent dies: critics predict team return, which can remain nonzero for surviving teammates.
