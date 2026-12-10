@@ -376,7 +376,9 @@ class MASAC(nn.Module):
                 active = (obs[:, 9] > .5).float()
                 controls = (self.continuous_dim - probs[:, 0].detach() if self.learn_power
                             else self.continuous_dim - int(self.continuous_dim > self.config.motion_dim))
-                targets_c.append((a.target_continuous_entropy / self.continuous_dim * controls * active).mean())
+                target_c=(a.target_continuous_entropy / self.continuous_dim * controls * active
+                          if self.learn_power else a.target_continuous_entropy * active)
+                targets_c.append(target_c.mean())
                 if a.mask_aware_discrete_entropy_target:
                     choices = valid_destinations(obs, self.destinations).sum(-1).float()
                     target_d = (target_discrete_ratio * choices.log()).mean()
@@ -441,6 +443,7 @@ class MASAC(nn.Module):
                                "actor_loss": torch.stack(actor_losses).mean(),
                                "continuous_entropy": hc.mean(), "discrete_entropy": hd.mean(),
                                "target_discrete_entropy_ratio": target_discrete_ratio,
+                               "target_continuous_entropy":tc.mean(),
                                "alpha_continuous": self.log_alpha_continuous.exp().mean(),
                                "alpha_discrete": self.log_alpha_discrete.exp().mean()})
 
