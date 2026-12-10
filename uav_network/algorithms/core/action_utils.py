@@ -11,6 +11,7 @@ def valid_destinations(observation, destinations):
 
 
 def masked_log_probabilities(logits, mask=None):
+    logits = logits.float()
     if mask is not None:
         logits = logits.masked_fill(~mask, torch.finfo(logits.dtype).min)
     return F.log_softmax(logits, dim=-1)

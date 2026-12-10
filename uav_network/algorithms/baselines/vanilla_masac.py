@@ -47,10 +47,10 @@ class VanillaStochasticHybridActor(nn.Module):
         self, obs: torch.Tensor, action_mask: torch.Tensor, gumbel_tau: float = 1.0, deterministic: bool = False
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         h = F.relu(self.backbone(append_one_hot_agent_id(obs)))
-        mean = self.mean_head(h)
-        log_std = self.log_std_head(h).clamp(self.log_std_min, self.log_std_max)
+        mean = self.mean_head(h).float()
+        log_std = self.log_std_head(h).float().clamp(self.log_std_min, self.log_std_max)
         std = log_std.exp()
-        logits_disc = self.disc_head(h)
+        logits_disc = self.disc_head(h).float()
 
         if deterministic:
             u = mean
