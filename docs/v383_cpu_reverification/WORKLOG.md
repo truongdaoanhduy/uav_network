@@ -81,3 +81,5 @@ cf8c703 fix(v383): gate Neighbor82 telemetry cache updates on accepted sequence 
 41. V2-C23: increment FP16 completed-attempt count only after backward/unscale/norm collection succeeds, matching off/BF16 failure semantics. Real autograd exception followed by recovery: RED 1 FP16 failure/2 pass; GREEN 8 with precision and optimizer resume.
 
 42. V4-C24: replace four-step braking inverse with closed-form inverse of the complete discrete stopping-distance sum in Warp and NumPy. RED 3 failures for stopping distances needing >4 steps/4 pass; GREEN 7 analytic distance checks. Legacy shield only; active no-shield policy unchanged.
+
+43. V4-C13: legacy Manhattan grid blackout previously clamped off-map coordinates to a boundary cell, extending blockage indefinitely. Reject off-map points only for grid shape 0; physical circles retain their geometry. RED 1; boundary test passes; scoped regression 4 pass / 1 pre-existing 500-line policy failure (mission_v80_shield.py already 507 lines in baseline).

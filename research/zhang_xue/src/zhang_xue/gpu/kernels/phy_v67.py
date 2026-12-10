@@ -131,6 +131,8 @@ if HAS_WARP:
         x: float, y: float, grid_w: int, cell_size_m: float,
         blackout_xy: wp.array2d(dtype=wp.int32), n_bo: int, blackout_r: int, bo_off: int, bo_stride: int, blackout_shape_id: int,
     ) -> int:
+        if blackout_shape_id == 0 and (x<0.0 or y<0.0 or x>=float(grid_w)*cell_size_m or y>=float(grid_w)*cell_size_m):
+            return 0
         cx = wp.clamp(int(wp.floor(x / cell_size_m)), 0, grid_w - 1)
         cy = wp.clamp(int(wp.floor(y / cell_size_m)), 0, grid_w - 1)
         for m in range(n_bo):
