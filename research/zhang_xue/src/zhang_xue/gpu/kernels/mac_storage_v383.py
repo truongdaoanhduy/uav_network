@@ -75,6 +75,29 @@ if HAS_WARP:
         vis: wp.uint32, hops: int, ent: int,
     ) -> int:
         cnt = int(s.q_count[e, r])
+        if cnt >= dims.q_cap and ptype == PKT_E2E_ACK and dims.neighbor82_v377 != 0:
+            # This is the project's application E2E ACK, not UavNetSim's
+            # independent PHY hop AckPacket. With a full queue, sacrifice
+            # the newest non-active DATA (never an in-flight MAC frame).
+            # An ACK cannot guarantee delivery under full active congestion,
+            # but it may not be starved behind entirely queued DATA.
+            victim_pos = int(-1)
+            victim_phys = int(-1)
+            for p in range(cnt-1, -1, -1):
+                ph = int(s.q_order[e, r, p])
+                if (s.q_used[e, r, ph] != wp.uint8(0)
+                        and int(s.q_type[e, r, ph]) == PKT_DATA
+                        and ph != int(s.active_slot[e, r])):
+                    victim_pos = p
+                    victim_phys = ph
+                    break
+            if victim_pos >= 0:
+                s.q_used[e, r, victim_phys] = wp.uint8(0)
+                for p in range(victim_pos, cnt-1):
+                    s.q_order[e, r, p] = s.q_order[e, r, p+1]
+                cnt -= 1
+                s.q_count[e, r] = wp.uint8(cnt)
+                wp.atomic_add(s.stats_drop, e, 1)  # real DATA eviction
         if cnt >= dims.q_cap:
             wp.atomic_add(s.stats_drop, e, 1)
             return -1

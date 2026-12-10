@@ -27,14 +27,26 @@ from uav_network.algorithms.baselines.hybrid_matd3_v344 import HybridMATD3V344
 from scripts.gpu.warmup_units_v380 import (resolve_learning_starts_v380, is_warmup_v380, may_update_v380)
 
 
-def _obs95(world,last_hello,last_data):
+def _normalize_prior_power_v385(power, max_power_w:float):
+    # Actor sees the *executed* controllable span, not a frozen 0.5 W span.
+    # Fixed-power ablations have zero-width range and no learned RF action.
+    if (type(max_power_w) not in (int,float) or not np.isfinite(max_power_w)
+            or not .025 <= max_power_w <= .5):
+        raise ValueError('max_power_w power ceiling must be in [0.025,0.5] W')
+    if not bool(torch.isfinite(power).all()):
+        raise ValueError('Prior radio power must be finite')
+    if max_power_w == .025:
+        return torch.zeros_like(power)
+    return torch.clamp(2.*(power-.025)/(max_power_w-.025)-1.,-1.,1.)
+
+
+def _obs95(world,last_hello,last_data,*,max_power_w:float=.5):
     o=network_actor85_by_recipient_id_v347(world,learner_device='cpu')
     mask=recipient_mask_v341(world,learner_device='cpu')
     # Last selected local RF powers are known *to this UAV*, not peer oracle.
     # They are part of Markov observation as normalized actions in [-1,1].
-    lo=.025; delta=.5-.025
-    h=(2.*(last_hello-lo)/delta-1.).unsqueeze(-1)
-    d=(2.*(last_data-lo)/delta-1.).unsqueeze(-1)
+    h=_normalize_prior_power_v385(last_hello,max_power_w).unsqueeze(-1)
+    d=_normalize_prior_power_v385(last_data,max_power_w).unsqueeze(-1)
     return torch.cat((o,h,d,mask.float()),dim=-1).contiguous()
 
 
@@ -57,11 +69,21 @@ def _frame_radio_energy_j_per_world(world):
     return energy
 
 
-def _reward_from_novel_gcs_evidence_v362(mission,novel_entries,peer_novel_entries,radio_energy,tries,failed=None):
+def _reward_from_novel_gcs_evidence_v362(mission,novel_entries,peer_novel_entries,radio_energy,tries,failed=None,*,radio_idle_baseline_j=None):
     # V364: Both GCS and peer information credit come only from positive
     # INCREMENTS of Zhang MAX positive/negative counts. Packet PDR/stats_peer stay network metrics;
     # retaining this helper name preserves legacy GCS anti-spam regression.
-    shaping = 2.*novel_entries + .2*peer_novel_entries - 10.*radio_energy - .02*tries
+    avoidable_energy=radio_energy
+    if radio_idle_baseline_j is not None:
+        idle=torch.as_tensor(radio_idle_baseline_j,device=radio_energy.device,dtype=radio_energy.dtype)
+        if (idle.shape!=radio_energy.shape or not bool(torch.isfinite(idle).all())
+                or bool((idle<0).any())):
+            raise ValueError('radio_idle_baseline_j must be finite, nonnegative and per-world')
+        # Radio idle drain is unavoidable while the UAV is alive. Penalize
+        # avoidable TX/RX excess, not a constant that encourages early death.
+        # Actual battery energy still includes idle draw; only reward changes.
+        avoidable_energy=torch.clamp(radio_energy-idle,min=0.)
+    shaping = 2.*novel_entries + .2*peer_novel_entries - 10.*avoidable_energy - .02*tries
     if failed is not None:
         shaping = torch.where(failed.to(device=mission.device) == 0,
                               shaping, torch.zeros_like(shaping))
@@ -82,6 +104,11 @@ def run_joint_radio_cpu_v345(*,envs:int=8,steps:int=12,seed:int=44,
                          'of transitions available in this pilot')
     if envs<1 or steps<1 or steps>1000 or batch_size<1 or updates_per_step<0:
         raise ValueError('Invalid pilot parameters')
+    if (not np.isfinite(radio_idle_power_w) or not np.isfinite(radio_rx_power_w)
+            or radio_idle_power_w < 0 or radio_rx_power_w < radio_idle_power_w):
+        raise ValueError('Invalid radio RX/IDLE power profile')
+    if updates_per_step>0 and batch_size>min(4096,envs*steps):
+        raise ValueError('batch_size exceeds replay capacity or available transitions')
     if not 0<=epsilon<=1:raise ValueError('Invalid epsilon')
     torch.manual_seed(seed);np.random.seed(seed)
     rng=np.random.default_rng(seed)

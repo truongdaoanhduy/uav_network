@@ -182,8 +182,8 @@ def hop_mask_v365(world:OneHopWorldV365,*,learner_device:str='cpu'):
     return wp.to_torch(world._v365_hop_mask).to(learner_device,dtype=torch.bool).clone()
 
 
-def hop_observation95_v365(world:OneHopWorldV365,prior_hello:torch.Tensor,prior_data:torch.Tensor):
-    obs=_obs95(world,prior_hello,prior_data).clone()
+def hop_observation95_v365(world:OneHopWorldV365,prior_hello:torch.Tensor,prior_data:torch.Tensor,*,max_power_w:float=.5):
+    obs=_obs95(world,prior_hello,prior_data,max_power_w=max_power_w).clone()
     obs[...,-8:]=hop_mask_v365(world,learner_device=str(obs.device)).to(obs.dtype)
     if obs.shape!=(world.envs,6,95):
         raise RuntimeError('V365 actor ABI must remain (E,6,95)')

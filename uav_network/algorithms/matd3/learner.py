@@ -433,12 +433,21 @@ class MATD3(MATD3DiagnosticsMixin, nn.Module):
             for target_actor, source_actor in zip(self.target_actors, self.actors):
                 source_buffers = dict(source_actor.named_buffers())
                 for name, target_buffer in target_actor.named_buffers():
-                    target_buffer.copy_(source_buffers[name])
+                    source_buffer = source_buffers[name]
+                    if target_buffer.dtype.is_floating_point:
+                        target_buffer.lerp_(source_buffer, self.config.matd3.tau)
+                    else:
+                        # num_batches_tracked is an integer and cannot be Polyak averaged.
+                        target_buffer.copy_(source_buffer)
         if critic and self.config.matd3.critic_batch_norm:
             for target_critic, source_critic in zip(self.target_critics, self.critics):
                 source_buffers = dict(source_critic.named_buffers())
                 for name, target_buffer in target_critic.named_buffers():
-                    target_buffer.copy_(source_buffers[name])
+                    source_buffer = source_buffers[name]
+                    if target_buffer.dtype.is_floating_point:
+                        target_buffer.lerp_(source_buffer, self.config.matd3.tau)
+                    else:
+                        target_buffer.copy_(source_buffer)
 
     def update(self, batch, collect_metrics=True):
         result = self.update_critic(batch, collect_metrics)

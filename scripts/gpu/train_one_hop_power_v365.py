@@ -161,7 +161,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
                 'ack_tx_airtime_us':0,'uav_total_tx_airtime_us':0,
                 'ack_phy_ok':0,'ack_phy_fail':0,'app_e2e_acks_accepted':0,
                 'gcs_max_count_gain':0,'peer_max_count_gain':0,
-                'radio_energy_j':0.,'reward_total':0.,'mission_reward_total':0.,
+                'radio_energy_j':0.,'radio_idle_baseline_exempt_j':0.,'reward_total':0.,'mission_reward_total':0.,
                 'energy_hello_tx_j':0.,'energy_data_tx_j':0.,
                 'energy_other_tx_j':0.,'energy_ack_tx_j':0.,
                 'energy_rx_idle_j':0.,
@@ -185,7 +185,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
     start_step=0
     if resume_path is not None:
         # Materialize the same lazy observation scratch arrays as a running world.
-        hop_observation95_v365(world,prior_hello,prior_data)
+        hop_observation95_v365(world,prior_hello,prior_data,max_power_w=max_learned_power_w)
         saved=restore_one_hop_checkpoint(resume_path,world,model,replay,contract)
         start_step=saved['next_step']
         prior_hello,prior_data=saved['prior_hello'],saved['prior_data']
@@ -200,7 +200,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
     for t in range(start_step,end_step):
         battery_pre=world.buffers['battery'].numpy().astype(np.float64).copy()
         pos_pre=world.buffers['positions'].numpy()[:,:,:2].astype(np.float64).copy()
-        obs=hop_observation95_v365(world,prior_hello,prior_data)
+        obs=hop_observation95_v365(world,prior_hello,prior_data,max_power_w=max_learned_power_w)
         if observed_mode=='unknown':
             obs=mask_actor_peer_telemetry_v369(obs)
         if actor_obs_mode=='compact90':
@@ -316,7 +316,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         sum_fields['energy_total_consumed_j']+=drain-retired_j
         sum_fields['total_uav_distance_m']+=distance
         sum_fields['active_uav_seconds']+=int((battery_pre>0).sum())
-        next_obs=hop_observation95_v365(world,h,d).detach().clone()
+        next_obs=hop_observation95_v365(world,h,d,max_power_w=max_learned_power_w).detach().clone()
         if observed_mode=='unknown':
             next_obs=mask_actor_peer_telemetry_v369(next_obs)
         if actor_obs_mode=='compact90':
@@ -351,10 +351,14 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
                 dtype=joules.dtype,device=joules.device)
             joules=joules+extra_j
         tries=torch.as_tensor(diff['stats_retry'],dtype=torch.float32)
+        # V385: the static radio-IDLE draw is not actor-controllable.
+        # Active-mask snapshot came from the observation BEFORE this step.
+        idle_baseline=active.to(torch.float32).sum(-1)*float(idle_power_w*world.params.dt_s)
+        sum_fields['radio_idle_baseline_exempt_j']+=float(idle_baseline.sum())
         reward=_reward_from_novel_gcs_evidence_v362(mission,
             torch.as_tensor(delta['gcs_max_gain_v364'],dtype=torch.float32),
             torch.as_tensor(delta['peer_max_gain_v364'],dtype=torch.float32),joules,tries,
-            failed=wp.to_torch(world.buffers['failed']))
+            failed=wp.to_torch(world.buffers['failed']),radio_idle_baseline_j=idle_baseline)
         terminated=wp.to_torch(world.buffers['terminated']).float().clone()
         done=wp.to_torch(world.buffers['done']).bool().clone()
         replay.add_batch({'observation':obs.detach(),'next_observation':next_obs,
@@ -490,11 +494,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         result['mean_p_hello_w'],result['mean_p_data_w'])):
         raise RuntimeError('Non-finite V365 measurements')
     return result
-
-
 from scripts.gpu.one_hop_cli_v383 import load_pilot_config_v365, main as _cli_main_v383
-
 def main():
     return _cli_main_v383(run_one_hop_cpu_v365)
-
 if __name__=='__main__':main()
