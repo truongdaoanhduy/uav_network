@@ -412,7 +412,7 @@ class MASAC(nn.Module):
                 targets_d.append(target_d)
             actor_step = (lambda *args: self.precision.step_actors(*args, grad_clip_mode=a.grad_clip_mode)) if self.precision.enabled else (lambda *args: step_actor_optimizers(*args, grad_clip_mode=a.grad_clip_mode))
             if self.share_actor_parameters:
-                step_losses = [torch.stack(actor_losses).mean()]
+                step_losses = [torch.stack(actor_losses)[active_mask.any(0)].mean()]
                 parameter_groups = [self.actors[0].parameters()]
             else:
                 # Keep independent Adam moments frozen for fully dead agents.
@@ -461,14 +461,14 @@ class MASAC(nn.Module):
         dense_sink = getattr(self, "_dense_loss_sink", None)
         if dense_sink is not None:
             # Actor and temperature objectives come from real completed updates.
-            dense_sink.record("actor_loss", torch.stack(actor_losses).mean())
+            dense_sink.record("actor_loss", torch.stack(actor_losses)[active_mask.any(0)].mean())
             dense_sink.record("actor_grad_norm", torch.stack(actor_grads).mean())
             dense_sink.record("alpha_loss", alpha_loss)
         if not collect_metrics:
             return {}
         return scalar_metrics({**probe_metrics, "actor_grad_norm": torch.stack(actor_grads).mean(),
                                "alpha_grad_norm": alpha_grad,
-                               "actor_loss": torch.stack(actor_losses).mean(),
+                               "actor_loss": torch.stack(actor_losses)[active_mask.any(0)].mean(),
                                "continuous_entropy": hc.mean(), "discrete_entropy": hd.mean(),
                                "target_discrete_entropy_ratio": target_discrete_ratio,
                                "target_continuous_entropy":tc.mean(),

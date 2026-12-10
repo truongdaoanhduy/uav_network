@@ -75,3 +75,9 @@ A 300us main TX plus two overlapping 100us ACKs produces 500us additive TX but 3
 Confirmed raw RF overlap exposure and received-energy diagnostics both integrate a stale ST_TX/direct ACK after radio_alive becomes zero. Added liveness guards in both transmitter scans, preserving already accumulated overlap while alive. No channel model, desired decode-time gain or ACK duplex change.
 
 023 RED 4 failures: main/sidecar x dead-before-start/dies-halfway. 024 GREEN 24 covers expected analytic SINR and historical interference prefix, dynamic decode-time gains, union energy/window carry and ACK power. Does not claim source UavNetSim models battery depletion identically; this enforces the project's explicit radio_alive contract.
+
+## 011: Y2-C02 shared-actor objective dilution subpart
+
+Confirmed a shared actor optimizes loss/N over all six agents even if only one has any live samples. Filter the per-agent objectives by active_mask.any(0) before averaging; apply the same definition to dense and returned actor-loss telemetry. Independent actor step semantics unchanged.
+
+025 RED 2 fail/1 pass for 1,3,6 eligible agents using actual shared actor samples, zero-valued real critics, exact policy objective and real Adam first moments (gradient clipping disabled only in test oracle). 026 GREEN 18 including active entropy target, dead-alpha moments and learner checkpoint resume. Sampling and shared-critic-Q allegation subparts are separately reviewed next.
