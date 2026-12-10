@@ -86,8 +86,12 @@ def resolve_one_hop_v365(
     if blocked[e]!=wp.uint8(0):
         return
     code=int(actions[e,u])
-    if code==0:
+    if code==0 or s.radio_alive[e,u]==wp.uint8(0):
         return
+    # Requests are dirty application intents, before route/mask admission.
+    # Keep requested/offered/admitted/delivered as distinct measurements.
+    if code==7 and s.dirty_dest[e,u,d.gcs_id]!=wp.uint8(0):
+        wp.atomic_add(s.pdr_gcs_requested,e,1)
     if code<1 or code>7:
         return  # existing V341 validate_action marks invalid schema
     neighbor=d.gcs_id if code==7 else code-1
