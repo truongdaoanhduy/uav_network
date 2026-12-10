@@ -2,7 +2,7 @@
 from __future__ import annotations
 from zhang_xue.gpu.kernels.ack_rf_v383 import ack_tx_w_v383
 from .frame_rf_v383 import _v337_main_tx_w
-from .source_overlap_v383 import _source_overlap_energy_v319, _source_frame_sinr_v319
+from .source_overlap_v383 import _source_overlap_energy_v319, _source_overlap_energy_v384, _source_frame_sinr_v319
 
 from .pdr_v251 import pdr_receive_v251, pdr_receive_source_v329
 

@@ -1,9 +1,10 @@
 """V345 opt-in RX-decode and IDLE/CCA radio listening energy estimator.
 
 Radio is assumed awake between transmissions. TX baseline DC cost is already
-charged separately. RX time counts only successfully decoded PHY frames: failed
-RX/interference/busy preambles are assigned to IDLE rather than RX; therefore
-for P_RX>=P_IDLE this underestimates total RX energy. PA/idle power is a user
+charged separately. Mode-2 RX time is the union of RF-busy intervals above CCA (including failed
+frames and overhearing), clipped against TX time. Legacy mode keeps decoded-RX
+accounting. The historical array key is rx_decoded_airtime_us for checkpoint
+ABI compatibility; its mode-2 semantics changed in V384. PA/idle power is a user
 hardware profile, never a fictional universal Wi-Fi constant. No sleep model.
 """
 from zhang_xue.gpu.state_v67 import HAS_WARP,NetworkBuffersV67,wp
@@ -22,7 +23,7 @@ if HAS_WARP:
         listen_s=wp.max(0.0,dt_s-tx_s)
         decoded_rx_s=wp.min(listen_s,wp.max(0.0,float(net.rx_decoded_airtime_us[e,u])*1.e-6))
         # P_IDLE is the baseline for listening, including active carrier sensing.
-        # Successfully decoded frames cost additional (P_RX-P_IDLE).
+        # Busy PHY listening costs (P_RX-P_IDLE), including failed decodes in mode-2.
         joules=idle_w*listen_s+(rx_w-idle_w)*decoded_rx_s
         net.radio_listen_energy_j[e,u]=joules
         y=-joules-compensation[e,u]

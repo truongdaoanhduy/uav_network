@@ -37,6 +37,8 @@ def debit_actual_radio_v383(net:NetworkBuffersV67,dims:SimDimsV67,
     joules+=(ack_tx_w_v383(dims,net.tx_power_current[e])-net.tx_power_current[e])*5.e-6*float(ack_us)
     if dims.radio_listen_energy!=0:
         listen_s=wp.max(0.0,dt_s-float(total_us)*1.e-6)
+        # In mode-2 this is union-merged CCA-busy RX exposure, not merely
+        # successful PHY decode time. Keep key for checkpoint ABI.
         decoded_s=wp.min(listen_s,wp.max(0.0,float(net.rx_decoded_airtime_us[e,u])*1.e-6))
         listen_j=idle_w*listen_s+(rx_w-idle_w)*decoded_s
         net.radio_listen_energy_j[e,u]=listen_j

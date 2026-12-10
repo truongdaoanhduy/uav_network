@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from zhang_xue.gpu.kernels.mac_v67 import _qpush_v67
-from .pdr_v251 import pdr_offer_v251
+from .pdr_v251 import pdr_register_admitted_v384
 
 from zhang_xue.gpu.state_v67 import (
     FAULT_GENERATION,
@@ -280,6 +280,82 @@ if HAS_WARP:
         return cnt + 1
 
     @wp.func
+    def _pack_mule_tier_topk_v384(s: NetworkBuffersV67, dims: SimDimsV67,
+                                 e: int, u: int, dst: int, p_idx: int,
+                                 cnt: int, tier: int, limit: int) -> int:
+        # tier=0: own origin, tier=1: peer origins excluding destination.
+        # Normal <=limit path is linear; overflow selects most recent gen,
+        # ties rotate source order by packet sequence to avoid fixed-ID bias.
+        if limit <= 0:
+            return cnt
+        cap=cnt+limit
+        over=int(0)
+        for kk in range(dims.n_uav):
+            org=(kk+u+(int(s.now[e])//1000000)) % dims.n_uav if tier==1 else kk
+            if tier==0 and org!=u:
+                continue
+            if tier==1 and (org==u or org==dst):
+                continue
+            for cid in range(dims.num_cells):
+                g=int(s.ledger_gen[e,u,org,cid])
+                if g<0 or g<=int(s.ack_origin_gen[e,u,dst,org*dims.num_cells+cid]):
+                    continue
+                if _inflight_covers_v305(s,dims,e,u,dst,org,cid,g)!=0:
+                    continue
+                if cnt>=cap:
+                    over=1
+                    break
+                cnt=_pack_pending_entry_v276(s,dims,e,u,dst,p_idx,org,cid,cnt)
+            if over!=0:
+                break
+        if over==0:
+            return cnt
+        cnt=cap-limit
+        lo=int(0)
+        hi=int(32768)
+        for _ in range(16):
+            if hi<=lo+1:
+                break
+            mid=(lo+hi)//2
+            rank=int(0)
+            for org in range(dims.n_uav):
+                if tier==0 and org!=u:
+                    continue
+                if tier==1 and (org==u or org==dst):
+                    continue
+                for cid in range(dims.num_cells):
+                    g=int(s.ledger_gen[e,u,org,cid])
+                    if (g>=mid and g>int(s.ack_origin_gen[e,u,dst,org*dims.num_cells+cid])
+                            and _inflight_covers_v305(s,dims,e,u,dst,org,cid,g)==0):
+                        rank+=1
+            if rank>=limit:
+                lo=mid
+            else:
+                hi=mid
+        for pass_id in range(2):
+            for kk in range(dims.n_uav):
+                org=(kk+u+(int(s.now[e])//1000000)) % dims.n_uav if tier==1 else kk
+                if tier==0 and org!=u:
+                    continue
+                if tier==1 and (org==u or org==dst):
+                    continue
+                for jj in range(dims.num_cells):
+                    cid=(jj+(int(s.now[e])//1000000)) % dims.num_cells
+                    g=int(s.ledger_gen[e,u,org,cid])
+                    if pass_id==0 and g<=lo:
+                        continue
+                    if pass_id==1 and g!=lo:
+                        continue
+                    cnt=_pack_pending_entry_v276(s,dims,e,u,dst,p_idx,org,cid,cnt)
+                    if cnt>=cap:
+                        break
+                if cnt>=cap:
+                    break
+            if cnt>=cap:
+                break
+        return cnt
+
+    @wp.func
     def _inject_v67_lane(
         e: int, u: int,
         s: NetworkBuffersV67,
@@ -363,22 +439,54 @@ if HAS_WARP:
                     if cnt >= dims.k_entries:
                         break
         else:
-            # Preserve historical multi-origin priority for the optional
-            # data-mule experiment; V275 canonical disables this feature.
-            for pass_id in range(2):
-                for org in range(dims.n_uav):
-                    if pass_id == 0 and org != u:
-                        continue
-                    if pass_id == 1 and (org == u or org == dst):
-                        continue
-                    for cid in range(dims.num_cells):
-                        cnt = _pack_pending_entry_v276(s, dims, e, u, dst, p_idx, org, cid, cnt)
+            if dims.neighbor82_v377 == 0:
+                # Frozen V302/V340 legacy packet-order behavior.
+                for pass_id in range(2):
+                    for org in range(dims.n_uav):
+                        if pass_id == 0 and org != u:
+                            continue
+                        if pass_id == 1 and (org == u or org == dst):
+                            continue
+                        for cid in range(dims.num_cells):
+                            cnt = _pack_pending_entry_v276(s, dims, e, u, dst, p_idx, org, cid, cnt)
+                            if cnt >= dims.k_entries:
+                                break
                         if cnt >= dims.k_entries:
                             break
                     if cnt >= dims.k_entries:
                         break
-                if cnt >= dims.k_entries:
-                    break
+            else:
+                # Preserve byte-for-byte own-first layout when <=K eligible.
+                # The original stopped at K even if a newer cid>=K existed.
+                too_many=int(0)
+                for pass_id in range(2):
+                    for org in range(dims.n_uav):
+                        if pass_id==0 and org!=u:
+                            continue
+                        if pass_id==1 and (org==u or org==dst):
+                            continue
+                        for cid in range(dims.num_cells):
+                            g=int(s.ledger_gen[e,u,org,cid])
+                            if g<0 or g<=int(s.ack_origin_gen[e,u,dst,org*dims.num_cells+cid]):
+                                continue
+                            if _inflight_covers_v305(s,dims,e,u,dst,org,cid,g)!=0:
+                                continue
+                            if cnt>=dims.k_entries:
+                                too_many=1
+                                break
+                            cnt=_pack_pending_entry_v276(s,dims,e,u,dst,p_idx,org,cid,cnt)
+                        if too_many!=0:
+                            break
+                    if too_many!=0:
+                        break
+                if too_many!=0:
+                    # Bounded 1/4 peer quota ensures an always-dirty own map
+                    # cannot permanently starve upstream peer-origin evidence.
+                    # A reserved slot not used by peers returns to own origin.
+                    cnt=0
+                    peer_quota=wp.max(1,dims.k_entries//4)
+                    cnt=_pack_mule_tier_topk_v384(s,dims,e,u,dst,p_idx,cnt,1,peer_quota)
+                    cnt=_pack_mule_tier_topk_v384(s,dims,e,u,dst,p_idx,cnt,0,dims.k_entries-cnt)
         if cnt == 0:
             return
         if s.source_bench_enabled[e] != wp.uint8(0):
@@ -389,13 +497,14 @@ if HAS_WARP:
         pid = wp.atomic_add(s.next_pid, e, 1)
         seq = wp.atomic_add(s.next_seq, e, 1)
         if dims.enable_pdr_audit != 0 and dst == dims.gcs_id:
-            pdr_offer_v251(s, e, u, seq, now + PKT_TTL_US)
+            wp.atomic_add(s.pdr_gcs_offered, e, 1)
         slot = _qpush_v67(
             s, dims, e, u, PKT_DATA, pid, u, dst, seq,
             now + PKT_TTL_US, wp.uint32(1) << wp.uint32(u), 0, cnt,
         )
         if slot >= 0:
             if dims.enable_pdr_audit != 0 and dst == dims.gcs_id:
+                pdr_register_admitted_v384(s, e, u, seq, now + PKT_TTL_US)
                 wp.atomic_add(s.pdr_gcs_admitted,e,1)
             for k in range(cnt):
                 s.q_word0[e, u, slot, k] = s.pending_word0[e, u, p_idx, k]

@@ -136,7 +136,6 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
                                  max_events_per_step=max_events_per_step,
                                  gcs_hello_power_w=gcs_hello_power_w,
                                  neighbor82_v377=neighbor82_v377)
-    # CPU Warp is the verified V365 world. Only MATD3 gradients use CUDA.
     # V368 opt-in removes HELLO from trainable actor outputs and targets;
     # never simply clamp the simulated PHY while training a fictitious RF head.
     fixed_h=(float(max_learned_power_w) if power_mode=='fixed_both_learn_route'
@@ -272,7 +271,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
                                wp.from_torch(chosen),h,d)
         # V372 measured battery accounting: propulsion is residual after
         # physically charged frame TX (with PA corrections) and RX/IDLE.
-        # We compute this BEFORE optional auto-reset, never on a new episode.
+        # Snapshot before optional episode auto-reset.
         n=world.network.data
         if bool((n['overflow'].numpy()!=0).any()) or bool((world.buffers['step_blocked'].numpy()!=0).any()):
             raise RuntimeError(f'V373 invalid MAC event transition at step {t}: '
@@ -354,7 +353,8 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         tries=torch.as_tensor(diff['stats_retry'],dtype=torch.float32)
         reward=_reward_from_novel_gcs_evidence_v362(mission,
             torch.as_tensor(delta['gcs_max_gain_v364'],dtype=torch.float32),
-            torch.as_tensor(delta['peer_max_gain_v364'],dtype=torch.float32),joules,tries)
+            torch.as_tensor(delta['peer_max_gain_v364'],dtype=torch.float32),joules,tries,
+            failed=wp.to_torch(world.buffers['failed']))
         terminated=wp.to_torch(world.buffers['terminated']).float().clone()
         done=wp.to_torch(world.buffers['done']).bool().clone()
         replay.add_batch({'observation':obs.detach(),'next_observation':next_obs,

@@ -57,11 +57,15 @@ def _frame_radio_energy_j_per_world(world):
     return energy
 
 
-def _reward_from_novel_gcs_evidence_v362(mission,novel_entries,peer_novel_entries,radio_energy,tries):
+def _reward_from_novel_gcs_evidence_v362(mission,novel_entries,peer_novel_entries,radio_energy,tries,failed=None):
     # V364: Both GCS and peer information credit come only from positive
     # INCREMENTS of Zhang MAX positive/negative counts. Packet PDR/stats_peer stay network metrics;
     # retaining this helper name preserves legacy GCS anti-spam regression.
-    return mission + 2.*novel_entries + .2*peer_novel_entries - 10.*radio_energy - .02*tries
+    shaping = 2.*novel_entries + .2*peer_novel_entries - 10.*radio_energy - .02*tries
+    if failed is not None:
+        shaping = torch.where(failed.to(device=mission.device) == 0,
+                              shaping, torch.zeros_like(shaping))
+    return mission + shaping
 
 
 def run_joint_radio_cpu_v345(*,envs:int=8,steps:int=12,seed:int=44,
@@ -155,7 +159,8 @@ def run_joint_radio_cpu_v345(*,envs:int=8,steps:int=12,seed:int=44,
         # counts. Fresh but weaker peer/origin copies are
         # accepted for provenance yet have zero bonus. Packet PDR, ACK, and
         # real TX power/energy accounting remain completely separate.
-        reward=_reward_from_novel_gcs_evidence_v362(mission,novel,peer,radio_energy,tries)
+        reward=_reward_from_novel_gcs_evidence_v362(mission,novel,peer,radio_energy,tries,
+              failed=wp.to_torch(world.buffers['failed']))
         terminated=wp.to_torch(world.buffers['terminated']).float().clone()
         done=wp.to_torch(world.buffers['done']).bool().clone()
         for e in range(envs):

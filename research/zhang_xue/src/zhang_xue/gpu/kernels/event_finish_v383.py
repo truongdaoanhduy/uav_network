@@ -116,7 +116,7 @@ if HAS_WARP:
                         ack_match = 1
                 elif int(s.state[e, rx]) == ST_WAIT_ACK and int(s.tx_pkt_id[e, rx]) == int(s.ack_pid[e, tx]):
                     ack_match = 1
-                if dims.radio_listen_energy != 0 and rx == nh and ok:
+                if dims.radio_listen_energy != 0 and dims.route_mode != 2 and rx == nh and ok:
                     s.rx_decoded_airtime_us[e,rx] += finished_us
                 if rx == nh and ok and ack_match != 0:
                     if dims.decouple_wait_ack != 0:
@@ -168,7 +168,7 @@ if HAS_WARP:
                 s.rx_interf_inst[e,rx] = 0.0
             if not ok:
                 continue
-            if dims.radio_listen_energy != 0:
+            if dims.radio_listen_energy != 0 and dims.route_mode != 2:
                 s.rx_decoded_airtime_us[e,rx] += finished_us
             if is_hello == 1:
                 _handle_hello_v67(s, dims, e, rx, tx)

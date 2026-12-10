@@ -27,8 +27,19 @@ if HAS_WARP:
     def _ds_v79(p: float, n: float, logmf: float, logme: float) -> wp.vec3:
         if p + n <= 0.0:
             return wp.vec3(0.0, 0.0, 1.0)
-        a = p * logmf
-        b = n * logme
+        # Exact certainty (m_F == 1 or m_E == 1) maps to -inf logs.
+        # Check BEFORE multiplying: 0 * (-inf) becomes NaN in FP32.
+        certain_true = p > 0.0 and logmf < -1.0e30
+        certain_false = n > 0.0 and logme < -1.0e30
+        if certain_true and certain_false:
+            # Complete Dempster conflict follows CPU vacuous fallback.
+            return wp.vec3(0.0, 0.0, 1.0)
+        if certain_true:
+            return wp.vec3(1.0, 0.0, 0.0)
+        if certain_false:
+            return wp.vec3(0.0, 1.0, 0.0)
+        a = p * logmf if p > 0.0 else 0.0
+        b = n * logme if n > 0.0 else 0.0
         if wp.abs(logmf - logme) <= 1.0e-7:
             d = (p - n) * logmf
             if p <= n:

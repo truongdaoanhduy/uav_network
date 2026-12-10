@@ -1,6 +1,6 @@
 """Overlap RF exposure and decode-time gains, matching pinned UavNetSim."""
 from zhang_xue.gpu.state_v67 import (HAS_WARP, wp, NetworkBuffersV67, SimDimsV67,
-    SOURCE_PHY_ACK_CAP, NEVER_US, ST_TX, ST_TX_ACK, SOURCE_CH_0, SOURCE_CH_1, SOURCE_CH_2)
+    SOURCE_PHY_ACK_CAP, NEVER_US, ST_TX, ST_TX_ACK, SOURCE_CH_0, SOURCE_CH_1, SOURCE_CH_2, UAVNETSIM_CCA_W)
 from .frame_rf_v383 import _v337_main_tx_w
 from .ack_rf_v383 import ack_tx_w_v383
 
@@ -38,8 +38,8 @@ if HAS_WARP:
                     s.rx_rf_exposure_v383[e,n+frame*n+other]+=power*dt
 
     @wp.func
-    def _source_overlap_energy_v319(
-        s: NetworkBuffersV67, dims: SimDimsV67, e: int, until_us: int, tx_p: float,
+    def _source_overlap_energy_v384(
+        s: NetworkBuffersV67, dims: SimDimsV67, e: int, until_us: int, tx_p: float, cca_th: float,
     ):
         """Accumulate source overlaps before any transmission-set change.
 
@@ -62,6 +62,9 @@ if HAS_WARP:
         for rx in range(n):
             if s.radio_alive[e,rx] == wp.uint8(0):
                 continue
+            # Energy uses the UNION of RF-busy intervals. Main TX or ACK
+            # sidecar on this same radio suppresses receive-energy debit.
+            rx_txing = (int(s.state[e,rx]) == ST_TX or int(s.state[e,rx]) == ST_TX_ACK)
             p_ch1=float(0.0)
             p_ch6=float(0.0)
             p_ch11=float(0.0)
@@ -80,6 +83,8 @@ if HAS_WARP:
                 for k in range(ack_cap):
                     ack_index=other+k*n
                     if s.direct_ack_end[e,ack_index] != NEVER_US:
+                        if other == rx:
+                            rx_txing = True
                         ch_index=other+(3 if k==0 else 4+k)*n
                         ch=int(s.dsdv_purge_due[e,ch_index])
                         if ch == SOURCE_CH_0:
@@ -88,6 +93,13 @@ if HAS_WARP:
                             p_ch6+=rx_ack
                         elif ch == SOURCE_CH_2:
                             p_ch11+=rx_ack
+            if dims.radio_listen_energy != 0 and not rx_txing:
+                # One radio, one busy-listen debit per microsecond; never add
+                # per decoded packet. Covers failed RX and overheard frames.
+                busy_rf_w = (p_ch1 + p_ch6 + p_ch11 if dims.source_multichannel == 0
+                             else wp.max(p_ch1, wp.max(p_ch6, p_ch11)))
+                if busy_rf_w >= cca_th:
+                    s.rx_decoded_airtime_us[e,rx] += dt
             for target in range(n):
                 if target == rx:
                     continue
@@ -114,6 +126,14 @@ if HAS_WARP:
                         idx=n+2*n*n+((k-1)*n+target)*n+rx
                     s.rx_interf_energy[e,idx]+=interference*frame_dt
         s.rx_interf_last_us[e,0]=until_us
+
+    @wp.func
+    def _source_overlap_energy_v319(
+        s: NetworkBuffersV67, dims: SimDimsV67, e: int, until_us: int, tx_p: float,
+    ):
+        # Frozen V319 compatibility for source parity tests and callers.
+        # Runtime V384 calls _v384 with the live effective CCA threshold.
+        _source_overlap_energy_v384(s,dims,e,until_us,tx_p,float(UAVNETSIM_CCA_W))
 
     @wp.func
     def _source_frame_sinr_v319(

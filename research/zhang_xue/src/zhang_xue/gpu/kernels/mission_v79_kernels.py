@@ -249,6 +249,10 @@ if HAS_WARP:
             return
         x = pos[e, u, 0]
         y = pos[e, u, 1]
+        # A drone already outside the modeled AoI must not observe border
+        # cells from across the invisible outer boundary in no-shield mode.
+        if x < 0.0 or x > 1000.0 or y < 0.0 or y > 1000.0:
+            return
         z = pos[e, u, 2]
         cx = int(wp.floor(x / 50.0))
         cy = int(wp.floor(y / 50.0))

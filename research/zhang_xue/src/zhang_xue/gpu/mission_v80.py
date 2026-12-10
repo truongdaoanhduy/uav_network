@@ -136,6 +136,7 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
         if params.source_dynamic_phy_v330:
             # CPU-only independent A2A snapshot cache, per directed link.
             # Episode identity makes masked selective resets safe.
+            self._v330_events_start=wp.zeros((self.envs,),dtype=wp.int32,device=self.device)
             self._v330_scratch_gain=wp.zeros((self.envs,7,7),dtype=wp.float32,device=self.device)
             self._v330_last_sample_us=wp.full((self.envs,7,7),-1,dtype=wp.int32,device=self.device)
             self._v330_last_episode=wp.full((self.envs,7,7),-1,dtype=wp.int32,device=self.device)
@@ -143,6 +144,10 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
             self._v330_last_rx=wp.zeros((self.envs,7,7,3),dtype=wp.float32,device=self.device)
         if params.zhang_reward_no_shield:
             self.buffers["zhang_violations"]=wp.zeros((self.envs,3),dtype=wp.int32,device=self.device)
+            # The UAV may spend its last available joules DURING this tick.
+            # Snapshot after RF, before propulsion: violations and sensing
+            # represent that final executed movement instead of erasing it.
+            self.buffers["battery_pre_motion_v384"]=wp.zeros((self.envs,6),dtype=wp.float32,device=self.device)
         self._actual_radio_v383=bool(params.hello_power_control_v337 or params.data_power_control_v343 or params.radio_listen_energy_v345 or params.ack_power_w_v373!=0.1)
         self.buffers["step_radio_energy_j"]=wp.zeros((self.envs,6),dtype=wp.float32,device=self.device)
         self.buffers["preflight_retire_v383"]=wp.zeros((self.envs,6),dtype=wp.uint8,device=self.device)
@@ -166,6 +171,9 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
         )
         from zhang_xue.gpu.kernels.phy_v67 import compute_channel_gain_v67_unfailed
         w, n, p = self.buffers, self.network, self.params
+        # Preserve cumulative event_count (used by stats); the snapshot is
+        # only the budget origin for THIS one-second moving-PHY mission step.
+        wp.copy(self._v330_events_start, n.data['event_count'])
         for slice_index in range(100):
             self._launch(predict_rf_pose_v330, (self.envs, 7), [
                 w["positions"], w["candidates"], w["battery"], w["step_blocked"],
@@ -194,6 +202,8 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
                 tx_power_w=p.tx_power_w, cca_threshold_w=self.cca_w,
                 noise_w=p.noise_power_w, snr_threshold=self.snr_lin,
                 check_host_guards=False, failed=w["step_blocked"],
+                clear_accumulators=(slice_index == 0),
+                event_budget_baseline=self._v330_events_start,
             )
 
     # V341 opt-in extension points: source-compatible V80 behavior by default.
@@ -311,6 +321,7 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
                 disk_mode, accel_mode, w["step_blocked"],
             ])
         if p.zhang_reward_no_shield:
+            wp.copy(w["battery_pre_motion_v384"],w["battery"])
             from zhang_xue.gpu.zhang_no_shield_v284 import _move_nominal_force_v284
             self._launch(_move_nominal_force_v284,self.envs,[
                 w["positions"],w["velocities"],w["candidates"],w["v_safe"],w["pos_xy"],
@@ -338,7 +349,8 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
             sense_kernel = _sense_visible_radius_v267
         sense_args = [
             n.state, w["positions"], w["truth"], w["episode_step"], w["episode_id"],
-            w["battery"], w["unsafe_mask"], w["post_step_blocked"], self.build_wp, len(self.buildings), int(self.b_stride),
+            w["battery_pre_motion_v384"] if p.zhang_reward_no_shield else w["battery"],
+            w["unsafe_mask"], w["post_step_blocked"], self.build_wp, len(self.buildings), int(self.b_stride),
             int(p.seed), float(p.pd), float(p.pf), float(p.ds_aoi_eta),
             int(p.static_raw_count), int(p.sensor_revisit_cooldown_steps),
         ]
@@ -369,14 +381,14 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
         if p.zhang_reward_no_shield:
             from zhang_xue.gpu.zhang_no_shield_v284 import _zhang_penalty_v284
             self._launch(_zhang_penalty_v284,self.envs,[
-                w["positions"],w["battery"],self.build_wp,len(self.buildings),int(self.b_stride),
+                w["positions"],w["battery_pre_motion_v384"],self.build_wp,len(self.buildings),int(self.b_stride),
                 float(p.uav_safe_distance_m),w["reward"],w["reward_components"],w["safety_reason"],
                 w["zhang_violations"],w["step_blocked"],30.0,20.0,
             ])
             if p.swept_penalty_optin:
                 from zhang_xue.gpu.zhang_no_shield_v284 import _extra_swept_penalty_v306
                 self._launch(_extra_swept_penalty_v306, self.envs, [
-                    w["positions"],w["velocities"],w["battery"],
+                    w["positions"],w["velocities"],w["battery_pre_motion_v384"],
                     self.build_wp,len(self.buildings),int(self.b_stride),
                     float(p.uav_safe_distance_m),float(p.dt_s),
                     w["reward"],w["reward_components"],w["safety_reason"],

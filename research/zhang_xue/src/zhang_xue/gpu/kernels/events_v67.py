@@ -15,7 +15,7 @@ from zhang_xue.gpu.kernels.mac_v67 import (
     _source_attempt_bucket_v318,
     _start_v67,
     _sum_interf_v67,
-    _source_overlap_energy_v319,
+    _source_overlap_energy_v384,
     _source_frame_sinr_v319,
     _flush_rx_interf_v307,
     _refresh_interf_v307,
@@ -223,7 +223,7 @@ if HAS_WARP:
             if dims.route_mode == 2:
                 # Integrate all ongoing main and PHY sidecar frames up to the
                 # event instant BEFORE any TX/ACK begins/ends at that timestamp.
-                _source_overlap_energy_v319(s,dims,e,t_min,tx_p)
+                _source_overlap_energy_v384(s,dims,e,t_min,tx_p,cca_th)
             s.now[e] = t_min
             ev = ev + 1
             for r in range(dims.n_radio):
@@ -413,7 +413,7 @@ if HAS_WARP:
             s.overflow[e] = wp.uint8(1)
         else:
             if dims.route_mode == 2:
-                _source_overlap_energy_v319(s,dims,e,end_t,tx_p)
+                _source_overlap_energy_v384(s,dims,e,end_t,tx_p,cca_th)
             s.now[e] = end_t
         for r in range(dims.n_radio):
             carry_us=_carry_airtime_v67(s,dims,e,r)
@@ -455,15 +455,25 @@ if HAS_WARP:
         noise_w: float,
         snr_th: float,
         failed: wp.array(dtype=wp.uint8),
+        clear_accumulators: int,
+        event_budget_start: wp.array(dtype=wp.int32),
     ):
         e = wp.tid()
         if failed[e] == wp.uint8(0):
-            for r in range(dims.n_radio):
-                s.tx_airtime[e, r] = 0
-                s.hello_extra_energy_j[e, r] = 0.0
-                s.hello_tx_airtime_us[e,r] = 0
-                s.data_extra_energy_j[e,r] = 0.0
-                s.data_tx_airtime_us[e,r] = 0
-                s.rx_decoded_airtime_us[e,r] = 0
-                s.radio_listen_energy_j[e,r] = 0.0
-            _step_v67_lane(e, s, dims, dur_us, max_ev, tx_p, cca_th, noise_w, snr_th)
+            if clear_accumulators != 0:
+                for r in range(dims.n_radio):
+                    s.tx_airtime[e, r] = 0
+                    s.hello_extra_energy_j[e, r] = 0.0
+                    s.hello_tx_airtime_us[e,r] = 0
+                    s.data_extra_energy_j[e,r] = 0.0
+                    s.data_tx_airtime_us[e,r] = 0
+                    s.rx_decoded_airtime_us[e,r] = 0
+                    s.radio_listen_energy_j[e,r] = 0.0
+            # A mission tick may contain 100 PHY slices. Enforce ONE global
+            # event budget, not 100 independent per-slice budgets.
+            used = s.event_count[e] - event_budget_start[e]
+            if used < 0 or used > max_ev:
+                s.overflow[e] = wp.uint8(1)
+                return
+            _step_v67_lane(e, s, dims, dur_us, max_ev - used,
+                           tx_p, cca_th, noise_w, snr_th)

@@ -366,7 +366,7 @@ if HAS_WARP:
                 int(s.tx_pkt_id[e, rx]) == int(s.direct_ack_pid[e, ack_index])
             ):
                 ack_match = 1
-            if dims.radio_listen_energy != 0 and ok:
+            if dims.radio_listen_energy != 0 and dims.route_mode != 2 and ok:
                 s.rx_decoded_airtime_us[e,rx] += TX_MAC_ACK_US
             if ok and ack_match != 0:
                 if dims.decouple_wait_ack != 0:

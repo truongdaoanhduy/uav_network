@@ -12,24 +12,35 @@ from zhang_xue.gpu.state_v67 import (
 
 if HAS_WARP:
     @wp.func
-    def pdr_offer_v251(s: NetworkBuffersV67, e: int, src: int, seq: int, expiry: int):
+    def pdr_register_admitted_v384(s: NetworkBuffersV67, e: int, src: int,
+                                   seq: int, expiry: int):
+        """Track only MAC-admitted packets as receivable cohort identities.
+
+        Application queue-full offers still count in pdr_gcs_offered so losses
+        decrease end-to-end PDR, but cannot poison live ring dedup state.
+        """
         born = expiry - PKT_TTL_US
         if s.pdr_cohort_v308_enabled[e] != 0:
             idx = s.pdr_offer_idx[e, src]
             slot = idx & PDR_RING_MASK_V308
             s.pdr_offer_idx[e, src] = idx + 1
-            wp.atomic_add(s.pdr_gcs_offered, e, 1)
             if seq <= 0 or idx < 0 or (s.pdr_seq_v308[e, src, slot] > 0 and s.pdr_expiry_v308[e, src, slot] > born):
                 s.pdr_invalid[e, src] = wp.uint8(1)
             s.pdr_seq_v308[e, src, slot] = seq
             s.pdr_expiry_v308[e, src, slot] = expiry
             return
         bucket = (born / PDR_BUCKET_US) % PDR_RING_V67
-        wp.atomic_add(s.pdr_gcs_offered, e, 1)
         if seq <= 0 or (s.pdr_seq[e, src, bucket] > 0 and s.pdr_expiry[e, src, bucket] > born):
             s.pdr_invalid[e, src] = wp.uint8(1)
         s.pdr_seq[e, src, bucket] = seq
         s.pdr_expiry[e, src, bucket] = expiry
+
+    @wp.func
+    def pdr_offer_v251(s: NetworkBuffersV67, e: int, src: int, seq: int, expiry: int):
+        # Source benchmark and direct PDR fixtures use this legacy API for a
+        # guaranteed admitted offer. Caller accounts one generated offer.
+        wp.atomic_add(s.pdr_gcs_offered, e, 1)
+        pdr_register_admitted_v384(s, e, src, seq, expiry)
 
     @wp.func
     def pdr_receive_v251(s: NetworkBuffersV67, e: int, src: int, seq: int, expiry: int):
