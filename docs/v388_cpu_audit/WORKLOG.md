@@ -51,3 +51,7 @@ Full recorded V387 CPU command plus new tests: 014_full_cpu_regression.log = 120
 Correction: coalescing is explicitly opt-in, default False for every profile. Default DSDV DATA queue behavior is preserved; dsdv_app_ack_priority_v388 enables the alternative explicitly. Neighbor82 retains its existing DATA-tail priority with the frozen-head safety correction. Both flags are validated as strict booleans through runtime, world dataclass/factory, V380 JSON and CLI; recorded in effective runtime settings/world parameters and included in checkpoint contracts.
 
 015 focused regression: 68 PASS, including all four prior failures. 016 flag/CLI/world-manifest/full-resume/size tests: 12 PASS. Source files changed from V387 remain <=500 physical lines. A further full regression is required after this correction. This supersedes root006's broad default-policy wording; coalescing is an available experimental policy, not a proof of guaranteed delivery or unchanged DSDV semantics.
+
+## 017 full CPU gate after ACK policy correction
+
+Recovered after Sandbox reconnection: 1213 PASS, 0 FAIL, 74 SKIP, 20 pre-existing historical-SHA DESELECTED, 308.03s. Exact 242-file command and explicit PYTHONPATH in 017_full_cpu_command.json; machine-readable 017_full_cpu_regression.xml and full log retained. This verifies source at 10d680039138fa243bd8f14142d69b1764166884; it is not a claim that every remaining audit allegation has been independently reproduced or fixed.
