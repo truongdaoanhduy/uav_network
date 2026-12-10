@@ -153,7 +153,7 @@ if HAS_WARP:
             # contribute their own received power when their channels overlap.
             if main_active and _channel_overlaps_v323(dims.source_multichannel,int(s.dsdv_purge_due[e,excl + 2*dims.n_radio]),int(s.dsdv_purge_due[e,o + 2*dims.n_radio])) != 0 and (o != excl or s.rx_lock_direct_ack[e, rx] == wp.uint8(1)):
                 tot += _v337_main_tx_w(s, dims, e, o, tx_p) * s.gain[e, o, rx]
-            ack_cap = SOURCE_PHY_ACK_CAP if dims.source_multichannel != 0 else 1
+            ack_cap = SOURCE_PHY_ACK_CAP if dims.route_mode == 2 else 1
             for ack_k in range(ack_cap):
                 ack_idx=o+ack_k*dims.n_radio
                 ack_active=s.direct_ack_end[e,ack_idx] > s.now[e] and s.direct_ack_end[e,ack_idx] != NEVER_US
@@ -205,7 +205,7 @@ if HAS_WARP:
         # Avoid 8 ACK slots × 8 ACK slots × N^3 repeated scans.
         frame_dt=float(dt)
         n=dims.n_radio
-        ack_cap=SOURCE_PHY_ACK_CAP if dims.source_multichannel != 0 else 1
+        ack_cap=SOURCE_PHY_ACK_CAP if dims.route_mode == 2 else 1
         for rx in range(n):
             if s.radio_alive[e,rx] == wp.uint8(0):
                 continue
@@ -343,7 +343,7 @@ if HAS_WARP:
                     tot += _v337_main_tx_w(s,dims,e,o,tx_p) * s.gain[e, o, r]
                 # Original UavNetSim Channel.is_busy_for sees network-layer
                 # ACK direct Phy transmissions independently from MAC DATA.
-                ack_cap = SOURCE_PHY_ACK_CAP if dims.source_multichannel != 0 else 1
+                ack_cap = SOURCE_PHY_ACK_CAP if dims.route_mode == 2 else 1
                 for ack_slot in range(ack_cap):
                     ack_idx=o+ack_slot*dims.n_radio
                     ch_idx=o+(3 if ack_slot==0 else 4+ack_slot)*dims.n_radio

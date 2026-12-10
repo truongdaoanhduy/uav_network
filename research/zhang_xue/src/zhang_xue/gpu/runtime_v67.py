@@ -215,8 +215,8 @@ class WarpCompressedRadioNetworkV67:
             raise ValueError("Neighbor82 requires enable_peer_telemetry=True for HELLO82 decoding")
         if type(source_multichannel) is not bool:
             raise ValueError("source_multichannel must be bool")
-        if source_multichannel and routing_profile != "dsdv":
-            raise ValueError("Original source 1/6/11 port currently supports DSDV only")
+        if source_multichannel and routing_profile not in ("dsdv", "neighbor82"):
+            raise ValueError("Original source 1/6/11 port supports mode-2 profiles only")
         if type(overlap_weighted_sinr_optin) is not bool:
             raise ValueError("overlap_weighted_sinr_optin must be bool")
         if type(decouple_wait_ack) is not bool:
@@ -250,7 +250,7 @@ class WarpCompressedRadioNetworkV67:
         # outstanding toward any one receiver. Six UAV + GCS needs <=6,
         # which fits the 8 slots. Larger source topologies need an explicit
         # higher-capacity implementation, not a silent unproven truncation.
-        if source_multichannel and int(num_uavs) > SOURCE_PHY_ACK_CAP:
+        if routing_profile in ("dsdv", "neighbor82") and int(num_uavs) > SOURCE_PHY_ACK_CAP:
             raise ValueError(
                 f"source PHY ACK requires >= {num_uavs} concurrent slots per radio; "
                 f"this build provides {SOURCE_PHY_ACK_CAP}. "

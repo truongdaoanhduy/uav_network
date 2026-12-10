@@ -393,7 +393,7 @@ if HAS_WARP:
         independent in-flight ACK frames per radio. Fail CLOSED on overflow,
         leaving every previously admitted frame unchanged.
         """
-        maximum = SOURCE_PHY_ACK_CAP if dims.source_multichannel != 0 else 1
+        maximum = SOURCE_PHY_ACK_CAP if dims.route_mode == 2 else 1
         for slot in range(maximum):
             i = receiver + slot*dims.n_radio
             if s.direct_ack_due[e,i] == NEVER_US and s.direct_ack_end[e,i] == NEVER_US:

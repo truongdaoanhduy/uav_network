@@ -41,7 +41,7 @@ def test_direct_ack_cap_fail_closed_no_silent_packet_loss(device,source_multicha
     slots=wp.zeros((envs,SOURCE_PHY_ACK_CAP+1),dtype=wp.int32,device=device)
     wp.launch(_fill_direct_ack_cap,dim=envs,inputs=[s,net.dims,slots],device=device)
     a=slots.numpy()
-    bound=SOURCE_PHY_ACK_CAP if source_multichannel else 1
+    bound=SOURCE_PHY_ACK_CAP  # capacity is independent of channel count
     np.testing.assert_array_equal(a[:,:bound],np.arange(bound,dtype=np.int32)[None,:].repeat(envs,axis=0))
     np.testing.assert_array_equal(a[:,bound:],-1)
     assert set(net.data["overflow"].numpy().tolist())=={4}
