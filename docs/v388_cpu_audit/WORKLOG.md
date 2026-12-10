@@ -81,3 +81,9 @@ Confirmed raw RF overlap exposure and received-energy diagnostics both integrate
 Confirmed a shared actor optimizes loss/N over all six agents even if only one has any live samples. Filter the per-agent objectives by active_mask.any(0) before averaging; apply the same definition to dense and returned actor-loss telemetry. Independent actor step semantics unchanged.
 
 025 RED 2 fail/1 pass for 1,3,6 eligible agents using actual shared actor samples, zero-valued real critics, exact policy objective and real Adam first moments (gradient clipping disabled only in test oracle). 026 GREEN 18 including active entropy target, dead-alpha moments and learner checkpoint resume. Sampling and shared-critic-Q allegation subparts are separately reviewed next.
+
+## 012: Y2-C02 dead-recipient distribution and shared-Q counterevidence
+
+Confirmed shared/independent MASAC can sample non-SILENT recipients for a retired agent if the observation's link bits remain stale. Common valid_destinations now intersects local alive before retaining SILENT, consistently enforcing the physical constraint for MASAC/MATD3 callers. Motor/RF ABI otherwise unchanged.
+
+027 RED 2 fail/1 pass. 028 GREEN 23 includes actual policy probabilities/log-densities/actions, active shared actor moments, alpha target/moment tests and resume. Shared team-Q expected value is retained: with a dead policy correctly reduced to a point mass at SILENT, each conditional expectation estimates the same team Q. Multiplying Q by alive then retaining the N divisor would incorrectly scale a constant Q=5 to 5/N. A real constant-output twin-critic test verifies Q=5 survives with one live agent. Alternative survivor-normalized conditional averaging can change variance but is not required for correctness; no team-value discount introduced as a purported mask fix.

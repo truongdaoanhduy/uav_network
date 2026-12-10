@@ -6,6 +6,7 @@ from torch.nn import functional as F
 def valid_destinations(observation, destinations):
     mask = observation[..., -destinations:] > .5
     mask = mask.clone()
+    mask &= (observation[...,9]>.5).unsqueeze(-1)
     mask[..., 0] = True
     return mask
 
