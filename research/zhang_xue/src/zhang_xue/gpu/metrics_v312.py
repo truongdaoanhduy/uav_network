@@ -29,7 +29,9 @@ def read_uavnetsim_gcs_metrics_v312(net) -> dict:
     episode_start=net.data['mission_epoch_us'].numpy().astype(np.int64)
     cohort_exp=net.data['pdr_expiry_v308'].numpy().astype(np.int64)
     cohort_seq=net.data['pdr_seq_v308'].numpy().astype(np.int32)
-    unmatured=np.logical_and(cohort_seq!=0,cohort_exp>now[:,None,None]).sum(axis=(1,2))
+    # In the V308 cohort registry, positive seq means offered but not yet
+    # delivered, whereas negative seq marks successfully delivered packets.
+    unmatured=np.logical_and(cohort_seq>0,cohort_exp>now[:,None,None]).sum(axis=(1,2))
     denom=np.maximum(1,offered)
     ddenom=np.maximum(1,delivered)
     elapsed=np.maximum(1,now-episode_start)

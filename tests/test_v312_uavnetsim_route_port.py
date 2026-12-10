@@ -199,7 +199,7 @@ def test_v312_real_phy_multihop_data_arrival_and_pdr(device,mode):
     assert row['window_goodput_kbps']>0.0
     assert row['average_forward_hops']==2.0
     assert not row['cohort_invalid']
-    assert not row['pdr_matured_at_cutoff']  # generated at t=3s, TTL 10s
+    assert row['pdr_matured_at_cutoff']  # delivered packet is resolved even before its TTL expires
 
 
 @pytest.mark.parametrize('device',DEVICES)
