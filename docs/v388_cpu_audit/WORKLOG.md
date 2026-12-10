@@ -119,3 +119,7 @@ Schema accepted MASAC actor_batch_norm=True while HybridActor has no BatchNorm l
 ### Root 018 — Y4-C04 / Y5-C14: swept collision multiplicity
 
 Actual three-trajectory crossing charges six rather than three UAV collision indicators (046 RED). Track endpoint and swept participant bitmasks and charge each UAV at most once, excluding every UAV already charged by the endpoint kernel. 047: **17 passed, 4 CUDA skips**. Added a mixed endpoint-pair/third-crossing case to ensure deduplication applies per UAV, not merely per pair; 048 scoped result recorded. The existing swept_penalty_optin default remains unchanged: enabling continuous collision penalties by default is a scientific objective change, distinct from correcting the opt-in's arithmetic.
+
+### Root 019 — Y1-C04 / Y3-C03: data-mule tie rotation and bounded threshold scans
+
+Confirmed repeated equal-generation payload prefixes for different packet sequences at the same clock (049 actual inject_v67 RED). Tie offsets now advance with the next offer sequence while preserving the prior time rotation and sequence-one layout; no wire field or packet capacity changed. Quota and rank scans stop once their yes/no threshold is known, without changing which generations qualify. Existing work-conserving own/peer reserve and E2E-window tests remain intact. 050 was an invalid test-path invocation, not a run; corrected 051: **22 passed, 6 CUDA skips**. Module extraction was already verified in root 003.

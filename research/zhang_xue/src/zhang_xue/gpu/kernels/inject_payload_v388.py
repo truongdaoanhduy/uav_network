@@ -72,13 +72,15 @@ if HAS_WARP:
                                  cnt: int, tier: int, limit: int) -> int:
         # tier=0: own origin, tier=1: peer origins excluding destination.
         # Normal <=limit path is linear; overflow selects most recent gen,
-        # ties rotate source order by packet sequence to avoid fixed-ID bias.
+        # Ties rotate with each offer as well as mission time; a sub-second
+        # burst must not repeat the same prefix. next_seq starts at one.
         if limit <= 0:
             return cnt
+        rotation=int(s.now[e])//1000000+int(s.next_seq[e])-1
         cap=cnt+limit
         over=int(0)
         for kk in range(dims.n_uav):
-            org=(kk+u+(int(s.now[e])//1000000)) % dims.n_uav if tier==1 else kk
+            org=(kk+u+rotation) % dims.n_uav if tier==1 else kk
             if tier==0 and org!=u:
                 continue
             if tier==1 and (org==u or org==dst):
@@ -115,19 +117,23 @@ if HAS_WARP:
                     if (g>=mid and g>int(s.ack_origin_gen[e,u,dst,org*dims.num_cells+cid])
                             and _inflight_covers_v305(s,dims,e,u,dst,org,cid,g)==0):
                         rank+=1
+                        if rank>=limit:
+                            break
+                if rank>=limit:
+                    break
             if rank>=limit:
                 lo=mid
             else:
                 hi=mid
         for pass_id in range(2):
             for kk in range(dims.n_uav):
-                org=(kk+u+(int(s.now[e])//1000000)) % dims.n_uav if tier==1 else kk
+                org=(kk+u+rotation) % dims.n_uav if tier==1 else kk
                 if tier==0 and org!=u:
                     continue
                 if tier==1 and (org==u or org==dst):
                     continue
                 for jj in range(dims.num_cells):
-                    cid=(jj+(int(s.now[e])//1000000)) % dims.num_cells
+                    cid=(jj+rotation) % dims.num_cells
                     g=int(s.ledger_gen[e,u,org,cid])
                     if pass_id==0 and g<=lo:
                         continue

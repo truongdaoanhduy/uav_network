@@ -359,6 +359,8 @@ if HAS_WARP:
                         if _inflight_covers_v305(s,dims,e,u,dst,u,cid,g)!=0:
                             continue
                         own_eligible+=1
+                        if own_eligible>=dims.k_entries-peer_quota:
+                            break  # Only the quota threshold is needed.
                     if own_eligible<dims.k_entries-peer_quota:
                         peer_quota=dims.k_entries-own_eligible
                     cnt=_pack_mule_tier_topk_v384(s,dims,e,u,dst,p_idx,cnt,1,peer_quota)
