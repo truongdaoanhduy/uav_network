@@ -40,7 +40,7 @@ def parse_v380_neighbor82_pilot_config(raw: dict, *, power_min: float,
         raise ValueError('V380 config must be a JSON object')
     if raw.get('schema')!=SCHEMA:
         raise ValueError('Unexpected V380 Neighbor82 schema')
-    if set(raw)-{'replay_capacity'}!=REQUIRED:
+    if set(raw)-{'replay_capacity','dsdv_app_ack_priority_v388','coalesce_queued_app_ack_v388'}!=REQUIRED:
         raise ValueError('Unknown or missing V380 Neighbor82 fields: '
                          f'extra={sorted(set(raw)-REQUIRED)}, missing={sorted(REQUIRED-set(raw))}')
     if raw['enabled'] is not True:
@@ -97,4 +97,10 @@ def parse_v380_neighbor82_pilot_config(raw: dict, *, power_min: float,
         if type(raw['replay_capacity']) is not int or raw['replay_capacity']<1:
             raise ValueError('replay_capacity must be a positive integer')
         parsed['replay_capacity']=raw['replay_capacity']
+    if 'dsdv_app_ack_priority_v388' in raw:
+        if type(raw['dsdv_app_ack_priority_v388']) is not bool:raise ValueError('dsdv_app_ack_priority_v388 must be bool')
+        parsed['dsdv_app_ack_priority_v388']=raw['dsdv_app_ack_priority_v388']
+    if 'coalesce_queued_app_ack_v388' in raw:
+        if type(raw['coalesce_queued_app_ack_v388']) is not bool:raise ValueError('coalesce_queued_app_ack_v388 must be bool')
+        parsed['coalesce_queued_app_ack_v388']=raw['coalesce_queued_app_ack_v388']
     return parsed

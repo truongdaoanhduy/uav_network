@@ -75,7 +75,7 @@ if HAS_WARP:
         vis: wp.uint32, hops: int, ent: int,
     ) -> int:
         cnt = int(s.q_count[e, r])
-        if ptype == PKT_E2E_ACK and dims.route_mode == 2:
+        if ptype == PKT_E2E_ACK and dims.coalesce_queued_app_ack_v388 != 0:
             # Retransmitted DATA may request the same application ACK while
             # the original ACK is queued or active. Reuse its exact identity;
             # never discard an unrelated ACK to manufacture queue admission.
@@ -89,7 +89,7 @@ if HAS_WARP:
                     and s.q_expiry[e,r,existing]>s.now[e]):
                     return existing
         if (cnt >= dims.q_cap and ptype == PKT_E2E_ACK
-                and dims.route_mode == 2):
+                and (dims.neighbor82_v377 != 0 or dims.dsdv_app_ack_priority_v388 != 0)):
             # This is the project's application E2E ACK, not UavNetSim's
             # independent PHY hop AckPacket. With a full queue, sacrifice
             # the newest non-active DATA (never an in-flight MAC frame).

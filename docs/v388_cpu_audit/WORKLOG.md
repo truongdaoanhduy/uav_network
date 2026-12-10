@@ -43,3 +43,11 @@ Confirmed three behaviors: frozen ST_IDLE can evict its contention head; DSDV cu
 Rejected synthesis B's proposed PKT_HELLO victim in GCS q_type: actual mode2 HELLO is generated into a separate dsdv_ctrl FIFO, so such a victim cannot solve ACK-only app queue saturation. New real control-enqueue test demonstrates q_count=0, ctrl_count=1. Existing V387 GCS test inserted synthetic DATA; it never proved actual GCS ACK-only behavior.
 
 RED 3 fail / 2 pass; GREEN 12 with real ACK-only queue, duplicate coalescing, frozen qcap1/2 ownership, DSDV, bounded unique-ACK overflow, prior custody tests and full resume. Distinct required ACKs exceeding finite capacity still produce an explicit drop; do not evict unrelated ACKs or claim unbounded guaranteed delivery. A durable outbox/reserved-capacity research policy is a separate remaining subclaim.
+
+## 007: regression correction — preserve default DSDV ACK behavior
+
+Full recorded V387 CPU command plus new tests: 014_full_cpu_regression.log = 1206 PASS, 4 FAIL, 74 SKIP, 20 historical SHA DESELECTED (246.82s). The four unchanged tests caught root006 applying ACK coalescing/priority to default DSDV, violating the preserved legacy baseline. No tests were removed or expectations weakened.
+
+Correction: coalescing is explicitly opt-in, default False for every profile. Default DSDV DATA queue behavior is preserved; dsdv_app_ack_priority_v388 enables the alternative explicitly. Neighbor82 retains its existing DATA-tail priority with the frozen-head safety correction. Both flags are validated as strict booleans through runtime, world dataclass/factory, V380 JSON and CLI; recorded in effective runtime settings/world parameters and included in checkpoint contracts.
+
+015 focused regression: 68 PASS, including all four prior failures. 016 flag/CLI/world-manifest/full-resume/size tests: 12 PASS. Source files changed from V387 remain <=500 physical lines. A further full regression is required after this correction. This supersedes root006's broad default-policy wording; coalescing is an available experimental policy, not a proof of guaranteed delivery or unchanged DSDV semantics.

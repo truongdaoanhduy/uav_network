@@ -92,9 +92,16 @@ class WarpCompressedRadioNetworkV67:
         routing_profile: str = "legacy",
         source_multichannel: bool = False,
         neighbor82_v377: bool = False,
+        dsdv_app_ack_priority_v388: bool = False,
+        coalesce_queued_app_ack_v388: bool = False,
     ):
         if not HAS_WARP:
             raise RuntimeError("warp-lang is required for WarpCompressedRadioNetworkV67")
+        for key,value in (("dsdv_app_ack_priority_v388",dsdv_app_ack_priority_v388),
+                          ("coalesce_queued_app_ack_v388",coalesce_queued_app_ack_v388)):
+            if type(value) is not bool:raise ValueError(f'{key} must be bool')
+            if value and routing_profile not in ('dsdv','neighbor82'):
+                raise ValueError(f'{key} requires a mode2 routing profile')
         if type(neighbor82_v377) is not bool:
             raise ValueError("neighbor82_v377 must be bool")
         if neighbor82_v377 and routing_profile not in ("dsdv", "neighbor82"):
@@ -213,6 +220,8 @@ class WarpCompressedRadioNetworkV67:
         # Neighbor82 deliberately retains source-compatible mode-2 MAC/ACK,
         # but has NO DSDV distance-vector computation or advertisements.
         self.dims.neighbor82_v377 = int(neighbor82_v377)
+        self.dims.dsdv_app_ack_priority_v388 = int(dsdv_app_ack_priority_v388)
+        self.dims.coalesce_queued_app_ack_v388 = int(coalesce_queued_app_ack_v388)
         self.neighbor82_v377 = neighbor82_v377
         # Source DSDV accepts advertised route metrics beyond the network
         # diameter; packet forwarding remains independently loop-guarded.

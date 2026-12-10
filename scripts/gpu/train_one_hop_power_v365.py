@@ -7,7 +7,6 @@ Fixed-100mW mode is evaluation only. CUDA parity/full training are separate gate
 """
 from __future__ import annotations
 
-import json
 from pathlib import Path
 import sys
 
@@ -55,7 +54,8 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
      prune_fixed_power_obs_v376:bool=False,
      neighbor82_v377:bool=False,replay_capacity:int=500_000,
      checkpoint_path:Path|str|None=None,resume_path:Path|str|None=None,
-     checkpoint_interval:int=0,stop_after_steps:int|None=None):
+     checkpoint_interval:int=0,stop_after_steps:int|None=None,
+     dsdv_app_ack_priority_v388:bool=False,coalesce_queued_app_ack_v388:bool=False):
     if type(checkpoint_interval) is not int or checkpoint_interval<0:
         raise ValueError('checkpoint_interval must be a nonnegative integer')
     if checkpoint_interval and checkpoint_path is None:
@@ -139,6 +139,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
                                  max_events_per_step=max_events_per_step,
                                  gcs_hello_power_w=gcs_hello_power_w,
                                  neighbor82_v377=neighbor82_v377,
+                                 dsdv_app_ack_priority_v388=dsdv_app_ack_priority_v388,coalesce_queued_app_ack_v388=coalesce_queued_app_ack_v388,
                                  zhang_once_per_cell_v387=neighbor82_v377)
     # V368 opt-in removes HELLO from trainable actor outputs and targets;
     # never simply clamp the simulated PHY while training a fictitious RF head.
@@ -473,6 +474,8 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             'idle_power_w': float(idle_power_w), 'rx_power_w': float(rx_power_w),
             'hello_frame_bytes': hello_frame_bytes,
             'neighbor82_v377': neighbor82_v377,
+            'dsdv_app_ack_priority_v388': dsdv_app_ack_priority_v388,
+            'coalesce_queued_app_ack_v388': coalesce_queued_app_ack_v388,
             'zhang_once_per_cell_v387':bool(world.params.zhang_once_per_cell_v387),
             'network_information_gain_reward_v387':bool(world.params.network_information_gain_reward_v387),
             'actor_obs_mode': actor_obs_mode,

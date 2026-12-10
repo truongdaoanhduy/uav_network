@@ -19,13 +19,14 @@ def frozen_or_dsdv(s:NetworkBuffersV67,d:SimDimsV67,frozen:int,out:wp.array(dtyp
     s.state[0,0]=wp.int8(ST_IDLE);s.frozen[0,0]=wp.uint8(frozen);s.backoff_rem[0,0]=11
     out[0]=_qpush_v67(s,d,0,0,PKT_E2E_ACK,3,0,1,3,10000000,wp.uint32(1),0,0)
 
-def network(neighbor=True,qcap=2):
+def network(neighbor=True,qcap=2,priority=False,coalesce=False):
     return WarpCompressedRadioNetworkV67(1,num_uavs=2,grid_w=2,q_cap=qcap,device='cpu',
-        routing_profile='neighbor82' if neighbor else 'dsdv',neighbor82_v377=neighbor,enable_peer_telemetry=neighbor)
+        routing_profile='neighbor82' if neighbor else 'dsdv',neighbor82_v377=neighbor,enable_peer_telemetry=neighbor,
+        dsdv_app_ack_priority_v388=priority,coalesce_queued_app_ack_v388=coalesce)
 
 
 def test_gcs_duplicate_app_ack_is_coalesced_in_the_real_ack_only_queue():
-    n=network();out=wp.zeros(1,dtype=wp.int32,device='cpu')
+    n=network(coalesce=True);out=wp.zeros(1,dtype=wp.int32,device='cpu')
     wp.launch(queued_duplicate,1,inputs=[n.state,n.dims,1,out],device='cpu')
     assert out.numpy()[0]==0
     assert n.data['q_count'].numpy()[0,2]==1
@@ -41,7 +42,7 @@ def test_frozen_idle_preserves_contention_head_but_allows_safe_tail_eviction(qca
 
 
 def test_dsdv_custom_app_ack_can_evict_safe_data_tail():
-    n=network(neighbor=False);out=wp.zeros(1,dtype=wp.int32,device='cpu')
+    n=network(neighbor=False,priority=True);out=wp.zeros(1,dtype=wp.int32,device='cpu')
     wp.launch(frozen_or_dsdv,1,inputs=[n.state,n.dims,0,out],device='cpu')
     assert out.numpy()[0]==1
     assert n.data['q_seq'].numpy()[0,0,:2].tolist()==[1,3]
@@ -64,3 +65,8 @@ def test_source_gcs_hello_is_in_control_fifo_not_an_app_queue_victim():
     wp.launch(hello_fifo,1,inputs=[n.state,n.dims],device='cpu')
     assert n.data['dsdv_ctrl_count'].numpy()[0,2]==1
     assert n.data['q_count'].numpy()[0,2]==0
+
+@pytest.mark.parametrize('key',['dsdv_app_ack_priority_v388','coalesce_queued_app_ack_v388'])
+def test_new_ack_policy_flags_reject_numeric_boolean_aliases(key):
+    with pytest.raises(ValueError,match='bool'):
+        WarpCompressedRadioNetworkV67(1,num_uavs=2,grid_w=2,device='cpu',routing_profile='dsdv',**{key:1})

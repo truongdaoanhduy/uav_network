@@ -103,6 +103,8 @@ class GPUWorldV79Params:
     enable_data_mule: bool = True
     decentralized_peer_select: bool = True
     enable_strongest_capture: bool = False  # V165 opt-in; never change frozen V157 YAML
+    dsdv_app_ack_priority_v388: bool = False
+    coalesce_queued_app_ack_v388: bool = False
     cw_inclusive_upper: int = 1  # 0 = upstream UavNetSim [0,CW-1]; 1 = frozen V296 [0,CW]
 
     def validate(self) -> None:
@@ -160,6 +162,8 @@ class WarpParallelMissionV79:
             routing_profile=params.routing_profile,
             source_multichannel=params.source_multichannel,
             neighbor82_v377=bool(getattr(params,'neighbor82_v377',False)),
+            dsdv_app_ack_priority_v388=params.dsdv_app_ack_priority_v388,
+            coalesce_queued_app_ack_v388=params.coalesce_queued_app_ack_v388,
             pdr_cohort_v308_optin=(params.pdr_cohort_v308_optin or params.routing_profile != "legacy"),
         )
         if params.routing_profile != "legacy":

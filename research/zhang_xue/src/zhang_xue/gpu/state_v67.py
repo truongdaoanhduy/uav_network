@@ -99,6 +99,8 @@ if HAS_WARP:
         # 0 legacy path-vector; 1 upstream Greedy; 2 upstream DSDV.
         route_mode: wp.int32
         neighbor82_v377: wp.int32  # 1: direct neighbor only; DSDV mode2 MAC, no DV advertise/relay
+        dsdv_app_ack_priority_v388: wp.int32
+        coalesce_queued_app_ack_v388: wp.int32
         enable_pdr_audit: wp.int32
         rx_lock_on_cca: wp.int32
         overlap_weighted_sinr_optin: wp.int32  # V307 optional partial-overlap model

@@ -111,6 +111,8 @@ def main(run_one_hop_cpu_v365):
                    help='V375 default: both learned HELLO and DATA capped at 0.1W; use explicit override ONLY for historic ablation')
     p.add_argument('--hello-frame-bytes',type=int,choices=(82,90,110),default=110,
                    help='V377: 82B direct Neighbor Table + pose; 90B DSDV no pose; 110B DSDV + pose')
+    p.add_argument('--dsdv-app-ack-priority-v388',action='store_true')
+    p.add_argument('--coalesce-queued-app-ack-v388',action='store_true')
     p.add_argument('--neighbor82-v377',action='store_true',
                    help='Enable 82B peer-telemetry Neighbor Table, NO DSDV multihop DV')
     p.add_argument('--peer-observation-mode',choices=('auto','decoded','unknown'),
@@ -159,6 +161,8 @@ def main(run_one_hop_cpu_v365):
         config['replay_capacity']=a.replay_capacity
         config['hello_frame_bytes']=a.hello_frame_bytes
         config['neighbor82_v377']=a.neighbor82_v377
+        config['dsdv_app_ack_priority_v388']=a.dsdv_app_ack_priority_v388
+        config['coalesce_queued_app_ack_v388']=a.coalesce_queued_app_ack_v388
         config['peer_observation_mode']=a.peer_observation_mode
         config['actor_obs_mode']=a.actor_obs_mode
         config['max_learned_power_w']=a.max_learned_power_w

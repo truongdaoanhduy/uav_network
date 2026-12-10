@@ -32,7 +32,7 @@ def validate_v79_params(self) -> None:
         raise ValueError("seed must be an int in [0, 2147483647]")
     if type(self.device) is not str or not self.device.strip():
         raise ValueError("device must be a non-empty string")
-    for bname in ("enable_fp_unlatch", "enable_tp_unlatch", "enable_peer", "enable_data_mule", "decentralized_peer_select"):
+    for bname in ("dsdv_app_ack_priority_v388", "coalesce_queued_app_ack_v388", "enable_fp_unlatch", "enable_tp_unlatch", "enable_peer", "enable_data_mule", "decentralized_peer_select"):
         if type(getattr(self, bname)) is not bool:
             raise ValueError(f"{bname} must be boolean")
     if type(self.random_geometry) is not bool or type(self.randomize_sizes) is not bool or type(self.num_targets) is not int:

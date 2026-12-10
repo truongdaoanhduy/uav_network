@@ -205,7 +205,8 @@ def make_one_hop_world_v365(*,envs:int=2,seed:int=44,
     hello_frame_bytes:int=110,ack_power_w:float=0.1,
     max_events_per_step:int|None=None,gcs_hello_power_w:float=.1,
     neighbor82_v377:bool=False,zhang_once_per_cell_v387:bool|None=None,
-    network_information_gain_reward_v387:bool|None=None):
+    network_information_gain_reward_v387:bool|None=None,
+    dsdv_app_ack_priority_v388:bool=False,coalesce_queued_app_ack_v388:bool=False):
     if zhang_once_per_cell_v387 is None:
         # Default factory MUST preserve Zhang Eq.(28) upward recrossing.
         # One-shot discovery is a distinct Neighbor82 trainer ablation.
@@ -239,6 +240,8 @@ def make_one_hop_world_v365(*,envs:int=2,seed:int=44,
         neighbor82_v377=neighbor82_v377,
         zhang_once_per_cell_v387=zhang_once_per_cell_v387,
         network_information_gain_reward_v387=network_information_gain_reward_v387,
+        dsdv_app_ack_priority_v388=dsdv_app_ack_priority_v388,
+        coalesce_queued_app_ack_v388=coalesce_queued_app_ack_v388,
         ack_power_w_v373=float(ack_power_w),
         gcs_hello_power_w_v373=float(gcs_hello_power_w),
         radio_rx_power_w_v345=float(rx_power_w),radio_idle_power_w_v345=float(idle_power_w))
