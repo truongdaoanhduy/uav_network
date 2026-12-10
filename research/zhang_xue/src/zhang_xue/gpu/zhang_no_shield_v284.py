@@ -141,6 +141,8 @@ if HAS_WARP:
             return
         extra_building = int(0)
         extra_pair = int(0)
+        endpoint_mask = int(0)
+        swept_mask = int(0)
         for i in range(6):
             if battery[e, i] <= 0.0:
                 continue
@@ -185,6 +187,7 @@ if HAS_WARP:
                 end_dx = x1-pos[e,j,0]
                 end_dy = y1-pos[e,j,1]
                 if end_dx*end_dx+end_dy*end_dy < safe_distance*safe_distance:
+                    endpoint_mask = endpoint_mask | (1 << i) | (1 << j)
                     continue
                 start_dx = x0-(pos[e,j,0]-vel[e,j,0]*dt_s)
                 start_dy = y0-(pos[e,j,1]-vel[e,j,1]*dt_s)
@@ -197,7 +200,13 @@ if HAS_WARP:
                 mdx = start_dx+t*mov_dx
                 mdy = start_dy+t*mov_dy
                 if mdx*mdx+mdy*mdy < safe_distance*safe_distance:
-                    extra_pair += 2
+                    swept_mask = swept_mask | (1 << i) | (1 << j)
+        # Eq.(31) is one collision indicator per participating UAV, including
+        # every pair. A UAV already charged by the endpoint kernel is exempt.
+        for i in range(6):
+            bit = 1 << i
+            if (swept_mask & bit) != 0 and (endpoint_mask & bit) == 0:
+                extra_pair += 1
         if extra_building != 0:
             violation_counts[e,0] = violation_counts[e,0]+extra_building
         if extra_pair != 0:

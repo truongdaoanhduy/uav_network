@@ -115,3 +115,7 @@ All four mission buffers retain stale values after reset (041: four CPU assertio
 ### Root 017 — Y2-C24 actor BatchNorm subclaim
 
 Schema accepted MASAC actor_batch_norm=True while HybridActor has no BatchNorm layers (044: three failures, also invalid truthy strings/numbers). Explicitly reject this unsupported stochastic-actor option and validate both actor-normalization flags as actual booleans. Default models and checkpoints are unchanged. 045 GREEN: **18 passed**, including existing normalization/resume contracts and real MATD3/MASAC smoke. Live-view replay exports and generic checkpoint RNG subclaims still require separate review.
+
+### Root 018 — Y4-C04 / Y5-C14: swept collision multiplicity
+
+Actual three-trajectory crossing charges six rather than three UAV collision indicators (046 RED). Track endpoint and swept participant bitmasks and charge each UAV at most once, excluding every UAV already charged by the endpoint kernel. 047: **17 passed, 4 CUDA skips**. Added a mixed endpoint-pair/third-crossing case to ensure deduplication applies per UAV, not merely per pair; 048 scoped result recorded. The existing swept_penalty_optin default remains unchanged: enabling continuous collision penalties by default is a scientific objective change, distinct from correcting the opt-in's arithmetic.
