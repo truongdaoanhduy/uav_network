@@ -256,6 +256,7 @@ class HybridMATD3V344:
         result={'critic_loss':critic_loss_sum/N,'actor_loss':None,'updates':self.updates}
         if self.updates%self.policy_delay==0:
             actor_loss_sum=0.
+            optimized_actors=0
             for i in range(N):
                 actor=self.actors[i];q=self.critic1[i]
                 # If every sampled state has this UAV exhausted, neither
@@ -291,16 +292,19 @@ class HybridMATD3V344:
                     # update even though every executed action is fixed.
                     active_weight=active.to(raw.dtype).squeeze(-1)
                     reg=(raw[:,:self.actor_policy_cont_dim].square().mean(dim=-1)*active_weight).sum()/active_weight.sum().clamp_min(1.)
-                    loss=-q(qinput).mean()+.001*reg
+                    policy_q=(q(qinput).flatten()*active_weight).sum()/active_weight.sum().clamp_min(1.)
+                    loss=-policy_q+.001*reg
                     opt=self.actor_opt[i]
                     opt.zero_grad(set_to_none=True)
                     loss.backward()
                     nn.utils.clip_grad_norm_(actor.parameters(),10.)
                     opt.step()
                     actor_loss_sum+=float(loss.detach())
+                    optimized_actors+=1
                 finally:
                     q.requires_grad_(True)
-            result['actor_loss']=actor_loss_sum/N
+            result['actor_loss']=actor_loss_sum/max(1,optimized_actors)
+            result['actor_optimized_agents']=optimized_actors
             with torch.no_grad():
                 pred=torch.stack([
                     actor(o[:,i])[:,:self.actor_policy_cont_dim]
