@@ -9,6 +9,11 @@ def critic_values(critics, state, actions, vectorized=False, per_critic=False):
         values = [critic(state, actions[i] if per_critic else actions)
                   for i, critic in enumerate(critics)]
         return tuple(torch.stack([value[k] for value in values], 1) for k in (0, 1))
+    # Vectorized functional_call below stacks PARAMETERS only: stateful module
+    # buffers such as BatchNorm running_mean/var would be omitted or shared
+    # across critics, yielding invalid gradients/statistics. Fail closed.
+    if any(any(True for _ in c.named_buffers()) for c in critics):
+        raise ValueError("vectorized critics do not support stateful BatchNorm buffers; disable vectorize_critics or critic_batch_norm")
     # torch.stack retains paths to the original leaves and reads current weights
     # every call. stack_module_state instead creates unrelated new leaf tensors.
     states = [dict(critic.named_parameters()) for critic in critics]

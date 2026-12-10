@@ -133,6 +133,8 @@ class LearnerConfig:
                 raise ValueError(f"{name}.activation must be 'relu' or 'silu'")
             if not isinstance(c.critic_huber_delta, (int, float)) or isinstance(c.critic_huber_delta, bool) or not math.isfinite(c.critic_huber_delta) or c.critic_huber_delta < 0:
                 raise ValueError(f"{name}.critic_huber_delta must be finite and nonnegative")
+        if self.runtime.vectorize_critics and self.matd3.critic_batch_norm:
+            raise ValueError("MATD3 critic_batch_norm cannot be combined with vectorize_critics: stateful BatchNorm buffers require sequential critic evaluation")
         if self.masac.initial_alpha <= 0 or not math.isfinite(self.masac.initial_alpha):
             raise ValueError("MASAC alpha must be positive and finite")
         if self.matd3.initial_epsilon < 0 or self.matd3.final_epsilon < 0:
