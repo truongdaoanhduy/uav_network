@@ -11,6 +11,7 @@ def test_radio_listen_j_cannot_exceed_funded_radio_debit():
     n.dims.radio_listen_energy=1
     n.data['radio_alive'].fill_(1)
     n.data['tx_airtime'].fill_(400_000)
+    n.data['tx_union_airtime_us_v388'].fill_(400_000)  # One non-overlapping main TX interval.
     n.data['hello_tx_airtime_us'].fill_(400_000)
     n.data['rx_decoded_airtime_us'].fill_(250_000)
     battery=wp.full((1,3),0.05,dtype=wp.float32,device='cpu')
