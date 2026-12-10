@@ -23,6 +23,8 @@ class GPUWorldV80Params(GPUWorldV79Params):
     swept_penalty_optin: bool = False  # V306: optional continuous swept-path diagnostic, not Zhang baseline
     source_dynamic_phy_v330: bool = False  # CPU-only 10ms moving PHY ablation, NOT exact SimPy
     neighbor82_v377: bool = False  # New 82B HELLO, one-hop RX-only Neighbor Table, NOT DSDV DV
+    zhang_once_per_cell_v387: bool = False  # V387 opt-in Neighbor82 de-dup; Zhang repeated-crossing baseline preserved
+    network_information_gain_reward_v387: bool = False  # V387 opt-in GCS high-watermark DS shaping (not Zhang)
     hello90_only_v369: bool = False  # Opt-in 90B DSDV airtime, NO pose/velocity fields; 95D adapter independent
     hello_power_control_v337: bool = False  # opt-in HELLO per-UAV power learning; original V336 unaffected
     data_power_control_v343: bool = False  # opt-in DATA only, separate from HELLO/ACK
@@ -43,6 +45,10 @@ class GPUWorldV80Params(GPUWorldV79Params):
             raise ValueError("zhang_reward_no_shield must be bool")
         if type(self.swept_penalty_optin) is not bool:
             raise ValueError("swept_penalty_optin must be bool")
+        if type(self.zhang_once_per_cell_v387) is not bool:
+            raise ValueError('zhang_once_per_cell_v387 must be bool')
+        if type(self.network_information_gain_reward_v387) is not bool:
+            raise ValueError('network_information_gain_reward_v387 must be bool')
         if type(self.neighbor82_v377) is not bool:
             raise ValueError("V377 neighbor82_v377 must be bool")
         if self.neighbor82_v377 and (

@@ -53,7 +53,7 @@ if HAS_WARP:
                                    blocked: wp.array(dtype=wp.uint8),
                                    failed: wp.array(dtype=wp.uint8),
                                    logmf: float,logme:float,threshold:float,
-                                   zhang_max: int, static_raw_count:int):
+                                   zhang_max: int, static_raw_count:int, once_per_cell:int):
         e,c=wp.tid()
         deltas[e,c]=0.0
         crossings[e,c]=wp.uint8(0)
@@ -79,7 +79,13 @@ if HAS_WARP:
         currently_above=ds[0]>=threshold
         if currently_above and above[e,c]==wp.uint8(0):
             crossings[e,c]=wp.uint8(1)
-        above[e,c]=wp.uint8(1) if currently_above else wp.uint8(0)
+        # Neighbor82 opt-in: one paid discovery per cell/episode. Zhang's
+        # repeated-crossing formula is untouched when once_per_cell=0.
+        if once_per_cell != 0:
+            if currently_above:
+                above[e,c]=wp.uint8(1)
+        else:
+            above[e,c]=wp.uint8(1) if currently_above else wp.uint8(0)
 
     @wp.kernel
     def _reduce_zhang_reward_v288(
@@ -111,10 +117,11 @@ if HAS_WARP:
         discovery[e]=r2
         num_crossings[e]=k
         reward[e]+=r1+r2
-        # Preserve existing 8-component ABI and sum-to-total invariant.
-        # component0 = Zhang cognitive; component1 = GCS delivery + new crossing.
-        components[e,0]+=r1
-        components[e,1]+=r2
+        # Preserve 8-component ABI and exact reward sum. Component 0 is
+        # *local* information utility (r1+r2); component 1 remains strictly
+        # GCS-delivery credit; component 6 is airtime/energy and must NOT be
+        # repurposed, contrary to the suggested X5-C03 audit patch.
+        components[e,0]+=r1+r2
 
 
 def apply_zhang_reward_v288(world):
@@ -124,7 +131,8 @@ def apply_zhang_reward_v288(world):
         world.network.state,b['v288_prev_ignorance'],b['v288_was_above'],
         b['v288_u_delta'],b['v288_crossed'],b['post_step_blocked'],b['failed'],
         float(world.logmf),float(world.logme),float(world.params.confirm_th),
-        int(world.params.zhang_max_fusion_v364),int(world.params.static_raw_count)])
+        int(world.params.zhang_max_fusion_v364),int(world.params.static_raw_count),
+        int(world.params.zhang_once_per_cell_v387)])
     world._launch(_reduce_zhang_reward_v288,world.envs,[
         b['v288_u_delta'],b['v288_crossed'],b['reward'],b['reward_components'],
         b['v288_cognitive_bonus'],b['v288_discovery_bonus'],b['v288_discoveries'],

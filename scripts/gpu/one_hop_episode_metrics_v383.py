@@ -7,6 +7,18 @@ def new_episode_state(envs):
 
 def capture_completed_episodes(world,reward,state):
     b=world.buffers
+    # Upgrade V385 checkpoint state before incrementing episodes. Its old
+    # totals had no per-metric denominators; use the complete recent history
+    # when available, otherwise preserve the V385 (episode) denominator and
+    # flag the unresolvable historical coverage-count ambiguity explicitly.
+    if 'counts' not in state:
+        episodes=int(state.get('episodes',0))
+        recent=state.get('recent',[])
+        state['counts']={key:(sum(x.get('target_coverage') is not None for x in recent)
+            if key=='target_coverage' and len(recent)==episodes else episodes)
+            for key in state.get('totals',{})}
+        if len(recent)!=episodes and 'target_coverage' in state.get('totals',{}):
+            state['legacy_coverage_count_approximate']=True
     returns=np.asarray(state['returns'],dtype=np.float64)+reward.detach().cpu().numpy()
     done=b['done'].numpy().astype(bool)
     for e in np.flatnonzero(done):
@@ -26,7 +38,8 @@ def capture_completed_episodes(world,reward,state):
                 state['totals'][key]=state['totals'].get(key,0.0)+record[key]
                 # Coverage has no sample if a world contains no targets;
                 # other metrics have one sample per completed episode.
-                state.setdefault('counts',{})[key]=state['counts'].get(key,0)+1
+                counts=state.setdefault('counts',{})
+                counts[key]=counts.get(key,int(state['episodes'])-1)+1
         reason=str(record['termination_reason'])
         state['termination_reasons'][reason]=state['termination_reasons'].get(reason,0)+1
         state['recent'].append(record)
@@ -36,7 +49,13 @@ def capture_completed_episodes(world,reward,state):
 
 def episode_summary(state):
     n=state['episodes']
+    counts=state.get('counts',{})
+    keys=('length_steps','return','gcs_true_positives','gcs_false_positives','target_coverage')
+    means={}
+    for key in keys:
+        denom=counts.get(key,0 if key=='target_coverage' and key not in state['totals'] else n)
+        means['mean_'+key]=state['totals'].get(key,0.0)/denom if denom>0 else None
     return dict(episodes=n,
-        **{'mean_'+key:(total/state.get('counts',{}).get(key,n) if state.get('counts',{}).get(key,n) else None) for key,total in state['totals'].items()},
+        **means,legacy_coverage_count_approximate=bool(state.get('legacy_coverage_count_approximate',False)),
         termination_reasons=dict(state['termination_reasons']),recent_episodes=list(state['recent']),
         scope='training rollouts; no held-out evaluation',recent_episode_limit=32)

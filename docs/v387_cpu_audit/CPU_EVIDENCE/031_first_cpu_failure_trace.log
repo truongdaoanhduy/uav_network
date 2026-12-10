@@ -1,0 +1,23 @@
+.s.s...s.s.s.sF
+=================================== FAILURES ===================================
+_________ test_uavnetsim_numeric_contract_is_read_from_pinned_original _________
+
+    def test_uavnetsim_numeric_contract_is_read_from_pinned_original():
+        from scripts.gpu.v300_uavnetsim_network_contract import run
+>       result=run(require_pinned())
+                   ^^^^^^^^^^^^^^^^
+
+tests/test_v300_a2a_network_full_audit.py:53: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def require_pinned()->Path:
+        src=original_path()
+        if not (src/"phy/a2a.py").is_file():
+>           pytest.fail("Original submodule absent. Run git submodule update --init third_party/UavNetSim")
+E           Failed: Original submodule absent. Run git submodule update --init third_party/UavNetSim
+
+tests/test_v300_a2a_network_full_audit.py:28: Failed
+=========================== short test summary info ============================
+FAILED tests/test_v300_a2a_network_full_audit.py::test_uavnetsim_numeric_contract_is_read_from_pinned_original
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 8 passed, 6 skipped, 20 deselected in 19.88s

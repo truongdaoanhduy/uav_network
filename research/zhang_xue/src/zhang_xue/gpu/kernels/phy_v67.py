@@ -189,13 +189,12 @@ if HAS_WARP:
             if _in_blackout_v67(xj, yj, grid_w, cell_size_m, blackout_xy, n_bo, blackout_r, e * bo_stride, bo_stride, blackout_shape_id) == 1:
                 gain[e, i, j] = 0.0
                 continue
-            # Direction-sensitive FP32 slab/diffraction can give different
-            # losses for one reciprocal roof link. Canonical endpoint order
-            # is only necessary for the optional roof model (mode 3); keep
-            # all pinned UavNetSim A2A modes' arithmetic exactly unchanged.
+            # FP32 ray-vs-obstacle tests must be reciprocal even when the
+            # node indices are permuted. Sort by physical endpoint (not i/j)
+            # for ALL obstacle modes, including active UavNetSim A2A.
             ax,ay,az=float(xi),float(yi),float(zi)
             bx1,by1,bz1=float(xj),float(yj),float(zj)
-            if obstacle_model_id == 3 and i > j:
+            if xi>xj or (xi==xj and (yi>yj or (yi==yj and zi>zj))):
                 ax,ay,az=float(xj),float(yj),float(zj)
                 bx1,by1,bz1=float(xi),float(yi),float(zi)
             dx, dy, dz = bx1 - ax, by1 - ay, bz1 - az
@@ -211,12 +210,12 @@ if HAS_WARP:
                         roof_db = wp.max(roof_db, _roof_loss_rect_v250(ax,ay,az,dx,dy,dz,horizontal,bx,by,br,-bh,_rectangle_height_v251(buildings,e*b_stride+b)))
                     continue
                 if bh < 0.0:
-                    if _segment_hits_rect3d_height_v251(xi,yi,zi,xj,yj,zj,bx,by,br,-bh,_rectangle_height_v251(buildings,e*b_stride+b))!=0:
+                    if _segment_hits_rect3d_height_v251(ax,ay,az,bx1,by1,bz1,bx,by,br,-bh,_rectangle_height_v251(buildings,e*b_stride+b))!=0:
                         n_blocks += 1
                         if obstacle_model_id != 1:
                             break
                     continue
-                fx, fy = xi - bx, yi - by
+                fx, fy = ax - bx, ay - by
                 if a < 1.0e-9:
                     if fx * fx + fy * fy <= br * br and wp.min(zi, zj) <= bh and wp.max(zi, zj) >= 0.0:
                         n_blocks += 1
@@ -232,7 +231,7 @@ if HAS_WARP:
                 t_lo = wp.max(0.0, wp.min((-bb - sd) / (2.0 * a), (-bb + sd) / (2.0 * a)))
                 t_hi = wp.min(1.0, wp.max((-bb - sd) / (2.0 * a), (-bb + sd) / (2.0 * a)))
                 if t_lo <= t_hi:
-                    z_lo, z_hi = zi + t_lo * dz, zi + t_hi * dz
+                    z_lo, z_hi = az + t_lo * dz, az + t_hi * dz
                     if wp.min(z_lo, z_hi) <= bh and wp.max(z_lo, z_hi) >= 0.0:
                         n_blocks += 1
                         if obstacle_model_id != 1:

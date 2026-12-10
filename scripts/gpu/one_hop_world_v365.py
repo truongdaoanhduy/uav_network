@@ -142,7 +142,17 @@ class OneHopWorldV365(RadioListenWorldV345):
         # Class flag has to be set before super constructor's first reset.
         self._v369_hello90_baseline=bool(params.hello90_only_v369)
         super().__init__(params)
+        if params.network_information_gain_reward_v387:
+            self.buffers['gcs_min_u_v387']=wp.full((self.envs,400),1.0,dtype=wp.float32,device=self.device)
+            self.buffers['gcs_info_delta_v387']=wp.zeros((self.envs,400),dtype=wp.float32,device=self.device)
         self._v365_hop_mask=wp.zeros((self.envs,6,8),dtype=wp.uint8,device=self.device)
+
+    def _reset_with_device_mask(self,done_wp):
+        if 'gcs_min_u_v387' in self.buffers:
+            from scripts.gpu.gcs_information_gain_v387 import reset_gcs_info_v387
+            self._launch(reset_gcs_info_v387,(self.envs,400),[
+                done_wp,self.buffers['gcs_min_u_v387'],self.buffers['gcs_info_delta_v387']])
+        return super()._reset_with_device_mask(done_wp)
 
     def _capture_hello_offers(self,failed=None):
         # GCS DSDV HELLO must be set BEFORE initial 600ms warmup
@@ -194,7 +204,18 @@ def make_one_hop_world_v365(*,envs:int=2,seed:int=44,
     rx_power_w:float=.25,idle_power_w:float=.2,enabled:bool=True,
     hello_frame_bytes:int=110,ack_power_w:float=0.1,
     max_events_per_step:int|None=None,gcs_hello_power_w:float=.1,
-    neighbor82_v377:bool=False):
+    neighbor82_v377:bool=False,zhang_once_per_cell_v387:bool|None=None,
+    network_information_gain_reward_v387:bool|None=None):
+    if zhang_once_per_cell_v387 is None:
+        # Default factory MUST preserve Zhang Eq.(28) upward recrossing.
+        # One-shot discovery is a distinct Neighbor82 trainer ablation.
+        zhang_once_per_cell_v387=False
+    if type(zhang_once_per_cell_v387) is not bool:
+        raise ValueError('zhang_once_per_cell_v387 must be bool or None')
+    if network_information_gain_reward_v387 is None:
+        network_information_gain_reward_v387=neighbor82_v377
+    if type(network_information_gain_reward_v387) is not bool:
+        raise ValueError('network_information_gain_reward_v387 must be bool or None')
     if max_events_per_step is not None and (
         type(max_events_per_step) is not int or not 4096<=max_events_per_step<=32768):
         raise ValueError('max_events_per_step must be integer [4096,32768]')
@@ -216,6 +237,8 @@ def make_one_hop_world_v365(*,envs:int=2,seed:int=44,
         zhang_max_fusion_v364=True,hello90_only_v369=(hello_frame_bytes==90),
         data_power_control_v343=True,radio_listen_energy_v345=enabled,
         neighbor82_v377=neighbor82_v377,
+        zhang_once_per_cell_v387=zhang_once_per_cell_v387,
+        network_information_gain_reward_v387=network_information_gain_reward_v387,
         ack_power_w_v373=float(ack_power_w),
         gcs_hello_power_w_v373=float(gcs_hello_power_w),
         radio_rx_power_w_v345=float(rx_power_w),radio_idle_power_w_v345=float(idle_power_w))

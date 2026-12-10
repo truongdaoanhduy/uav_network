@@ -76,10 +76,7 @@ if HAS_WARP:
     ) -> int:
         cnt = int(s.q_count[e, r])
         if (cnt >= dims.q_cap and ptype == PKT_E2E_ACK
-                and dims.neighbor82_v377 != 0
-                and int(s.state[e,r]) != ST_DIFS
-                and int(s.state[e,r]) != ST_BACKOFF
-                and int(s.state[e,r]) != ST_SIFS):
+                and dims.neighbor82_v377 != 0):
             # This is the project's application E2E ACK, not UavNetSim's
             # independent PHY hop AckPacket. With a full queue, sacrifice
             # the newest non-active DATA (never an in-flight MAC frame).
@@ -89,9 +86,16 @@ if HAS_WARP:
             victim_phys = int(-1)
             for p in range(cnt-1, -1, -1):
                 ph = int(s.q_order[e, r, p])
+                # A DIFS/BACKOFF/SIFS contention has selected the *head*
+                # even if active_slot is -1. Keep that head and its backoff
+                # state intact, but other queued DATA are safe to evict.
+                protects_head=(int(s.state[e,r])==ST_DIFS or
+                               int(s.state[e,r])==ST_BACKOFF or
+                               int(s.state[e,r])==ST_SIFS)
                 if (s.q_used[e, r, ph] != wp.uint8(0)
                         and int(s.q_type[e, r, ph]) == PKT_DATA
-                        and ph != int(s.active_slot[e, r])):
+                        and ph != int(s.active_slot[e, r])
+                        and not (protects_head and p==0)):
                     victim_pos = p
                     victim_phys = ph
                     break

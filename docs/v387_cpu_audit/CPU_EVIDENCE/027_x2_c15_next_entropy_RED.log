@@ -1,0 +1,28 @@
+..F                                                                      [100%]
+=================================== FAILURES ===================================
+_____________ test_all_dead_next_team_has_zero_soft_entropy_bonus ______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7956783d9480>
+
+    def test_all_dead_next_team_has_zero_soft_entropy_bonus(monkeypatch):
+        from uav_network.algorithms.masac import learner
+        torch.set_num_threads(1);torch.manual_seed(44)
+        c=_config('masac')
+        m=MASAC(c,21,126)
+        for p in m.target_critics.parameters():p.data.zero_()
+        b=_batch();b['next_observation'][:,:,9]=0
+        observed=[]
+        original=learner.soft_bellman_target
+        def capture(reward,terminated,soft,gamma):
+            observed.append(soft.detach().clone())
+            return original(reward,terminated,soft,gamma)
+        monkeypatch.setattr(learner,'soft_bellman_target',capture)
+        m.update_critic(b)
+>       assert observed and all(torch.allclose(v,torch.zeros_like(v),atol=1e-6) for v in observed)
+E       assert ([tensor([2.3284, 2.3280, 2.3286, 2.3285]), tensor([2.3284, 2.3280, 2.3286, 2.3285]), tensor([2.3284, 2.3280, 2.3286, 2...([2.3284, 2.3280, 2.3286, 2.3285]), tensor([2.3284, 2.3280, 2.3286, 2.3285]), tensor([2.3284, 2.3280, 2.3286, 2.3285])] and False)
+E        +  where False = all(<generator object test_all_dead_next_team_has_zero_soft_entropy_bonus.<locals>.<genexpr> at 0x7956783e89a0>)
+
+tests/test_v387_x2_c15_masac_inactive.py:50: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_v387_x2_c15_masac_inactive.py::test_all_dead_next_team_has_zero_soft_entropy_bonus
+1 failed, 2 passed in 1.93s

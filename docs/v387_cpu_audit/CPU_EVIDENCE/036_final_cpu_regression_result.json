@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "cpu_passed": 1186,
+  "cpu_failed": 0,
+  "cpu_skipped": 74,
+  "ancestor_sha_deselected": 20,
+  "elapsed_seconds": 171.19,
+  "cuda_tested": false,
+  "matd3_smoke": {
+    "envs": 4,
+    "steps": 16,
+    "transitions": 64,
+    "gradient_updates": 15
+  },
+  "baseline_commit": "46660f358b8f4c9e66582015c936a8feddd9c839",
+  "uavnetsim_pin": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
+  "claims": {
+    "CPU_FIX_REPRODUCED": 13,
+    "PARTIAL_CPU_OR_RESEARCH_ALTERNATIVE": 14,
+    "RESEARCH_DESIGN_UNDECIDED": 11,
+    "NOT_INDEPENDENTLY_VERIFIED": 59
+  },
+  "full_log": "CPU_EVIDENCE/033_full_cpu_regression_v387_FINAL.log",
+  "full_command": "CPU_EVIDENCE/029_full_cpu_regression_command.json"
+}

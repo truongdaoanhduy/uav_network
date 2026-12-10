@@ -1,0 +1,40 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+___________ test_no_own_peer_fills_entire_k_without_duplicate_cells ____________
+
+    def test_no_own_peer_fills_entire_k_without_duplicate_cells():
+        n,got=_pack(0,150)
+>       assert len(got)==n.dims.k_entries==62,got
+E       AssertionError: [(1, 0), (1, 1), (1, 2), (1, 3), (1, 4), (1, 5), ...]
+E       assert 15 == 62
+E        +  where 15 = len([(1, 0), (1, 1), (1, 2), (1, 3), (1, 4), (1, 5), ...])
+E        +  and   62 = SimDimsV67(\n	n_uav=6,\n	n_radio=7,\n	gcs_id=6,\n	grid_w=20,\n	num_cells=400,\n	q_cap=8,\n	p_cap=6,\n	k_entries=62,\n	max_hops=...cw_min=31,\n	cw_inclusive_upper=1,\n	enable_strongest_capture=0,\n	max_retx=5,\n	ack_timeout_us=180,\n	data_header_us=280,\n).k_entries
+E        +    where SimDimsV67(\n	n_uav=6,\n	n_radio=7,\n	gcs_id=6,\n	grid_w=20,\n	num_cells=400,\n	q_cap=8,\n	p_cap=6,\n	k_entries=62,\n	max_hops=...cw_min=31,\n	cw_inclusive_upper=1,\n	enable_strongest_capture=0,\n	max_retx=5,\n	ack_timeout_us=180,\n	data_header_us=280,\n) = <zhang_xue.gpu.runtime_v67.WarpCompressedRadioNetworkV67 object at 0x7d67e967a120>.dims
+
+tests/test_v387_x3_c04_mule_work_conserving.py:27: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Warp 1.18.0 initialized:
+   CUDA Toolkit 13.4, CUDA driver not available (NVRTC compilation available)
+   Devices:
+     "cpu"      : "x86_64"
+   Kernel cache:
+     /home/aduy/.cache/warp/1.18.0
+Module zhang_xue.gpu.kernels.reset_v67 41bb45b load on device 'cpu' took 1.28 ms  (cached)
+Module zhang_xue.gpu.kernels.inject_v67 2750944 load on device 'cpu' took 0.22 ms  (cached)
+----------------------------- Captured stderr call -----------------------------
+Warp CUDA warning: Could not find or load the NVIDIA CUDA driver. GPU execution will not be available.
+_____________ test_few_own_peer_uses_all_slots_and_keeps_own_data ______________
+
+    def test_few_own_peer_uses_all_slots_and_keeps_own_data():
+        n,got=_pack(10,150)
+>       assert len(got)==n.dims.k_entries==62
+E       assert 25 == 62
+E        +  where 25 = len([(1, 0), (1, 1), (1, 2), (1, 3), (1, 4), (1, 5), ...])
+E        +  and   62 = SimDimsV67(\n	n_uav=6,\n	n_radio=7,\n	gcs_id=6,\n	grid_w=20,\n	num_cells=400,\n	q_cap=8,\n	p_cap=6,\n	k_entries=62,\n	max_hops=...cw_min=31,\n	cw_inclusive_upper=1,\n	enable_strongest_capture=0,\n	max_retx=5,\n	ack_timeout_us=180,\n	data_header_us=280,\n).k_entries
+E        +    where SimDimsV67(\n	n_uav=6,\n	n_radio=7,\n	gcs_id=6,\n	grid_w=20,\n	num_cells=400,\n	q_cap=8,\n	p_cap=6,\n	k_entries=62,\n	max_hops=...cw_min=31,\n	cw_inclusive_upper=1,\n	enable_strongest_capture=0,\n	max_retx=5,\n	ack_timeout_us=180,\n	data_header_us=280,\n) = <zhang_xue.gpu.runtime_v67.WarpCompressedRadioNetworkV67 object at 0x7d67d6b0c190>.dims
+
+tests/test_v387_x3_c04_mule_work_conserving.py:33: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_v387_x3_c04_mule_work_conserving.py::test_no_own_peer_fills_entire_k_without_duplicate_cells
+FAILED tests/test_v387_x3_c04_mule_work_conserving.py::test_few_own_peer_uses_all_slots_and_keeps_own_data
+2 failed in 0.41s

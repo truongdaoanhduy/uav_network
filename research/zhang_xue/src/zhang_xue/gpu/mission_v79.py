@@ -135,7 +135,9 @@ class WarpParallelMissionV79:
         self.envs = params.envs
         self.cca_w = 1e-3 * math.pow(10.0, params.cca_threshold_dbm / 10.0)
         self.snr_lin = math.pow(10.0, params.snr_threshold_db / 10.0)
-        self.pa_dc_w = 0.5 + params.tx_power_w / 0.20
+        self.pa_static_w = 0.5  # RF circuit fixed overhead (W)
+        self.pa_slope = 1.0 / 0.20  # DC W per RF W; shared with energy ledgers
+        self.pa_dc_w = self.pa_static_w + self.pa_slope * params.tx_power_w
         self.network = WarpCompressedRadioNetworkV67(
             params.envs, num_uavs=6, grid_w=20, device=params.device, seed=params.seed,
             q_cap=params.queue_capacity, enable_peer=params.enable_peer,

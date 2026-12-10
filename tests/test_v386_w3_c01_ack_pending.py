@@ -40,9 +40,11 @@ def test_ack_eviction_releases_exact_pending_snapshot():
     assert n.data['stats_drop'].numpy()[0]==1
 
 
-def test_contending_state_never_evicts_packet_without_explicit_active_slot():
+def test_contending_state_protects_head_but_releases_tail_for_ack():
+    # V386 rejected the ACK even though the contending head was untouched.
+    # V387 changes the expected behavior: protect queue head, not whole radio.
     for state in (ST_DIFS,ST_BACKOFF):
         n,ack,seqs=_run(state)
-        assert ack==-1 and seqs==[1,2]
-        assert n.data['pending_valid'].numpy()[0,0,0]==1
+        assert ack>=0 and seqs==[1,3]
+        assert n.data['pending_valid'].numpy()[0,0,0]==0
         assert n.data['stats_drop'].numpy()[0]==1

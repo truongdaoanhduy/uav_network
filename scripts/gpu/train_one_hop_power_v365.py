@@ -30,6 +30,8 @@ from uav_network.algorithms.core.one_hop_replay_v383 import JointTensorReplayV38
 from scripts.gpu.effective_runtime_manifest_v378 import make_effective_manifest_v378
 from scripts.gpu.one_hop_episode_metrics_v383 import new_episode_state, capture_completed_episodes, episode_summary
 from scripts.gpu.one_hop_energy_ledger_v386 import decompose_step_energy_v386,funded_idle_baseline_v386
+from scripts.gpu.gcs_information_gain_v387 import gcs_information_gain_v387
+from scripts.gpu.one_hop_metrics_v387 import powered_sample_v387,mean_active_power_v387,accumulate_neighbor82_completed_v387
 from scripts.gpu.one_hop_checkpoint_v383 import training_contract, save_one_hop_checkpoint, restore_one_hop_checkpoint
 from scripts.gpu.warmup_units_v380 import (resolve_learning_starts_v380, is_warmup_v380, may_update_v380)
 
@@ -136,7 +138,8 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
                                  hello_frame_bytes=hello_frame_bytes,ack_power_w=ack_power_w,
                                  max_events_per_step=max_events_per_step,
                                  gcs_hello_power_w=gcs_hello_power_w,
-                                 neighbor82_v377=neighbor82_v377)
+                                 neighbor82_v377=neighbor82_v377,
+                                 zhang_once_per_cell_v387=neighbor82_v377)
     # V368 opt-in removes HELLO from trainable actor outputs and targets;
     # never simply clamp the simulated PHY while training a fictitious RF head.
     fixed_h=(float(max_learned_power_w) if power_mode=='fixed_both_learn_route'
@@ -171,7 +174,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
                 'total_uav_distance_m':0.,'active_uav_seconds':0.,
                 'mac_retries':0,'replay_transitions_generated':0,
                 'candidate_peer_decisions':0,'candidate_gcs_decisions':0,
-                'candidate_silent_decisions':0,'allowed_active_peer_decisions':0}
+                'candidate_silent_decisions':0,'allowed_active_peer_decisions':0,'power_active_samples':0,'gcs_info_gain_v387':0.,'neighbor82_completed_gcs_v387':{}}
     power_hello_sum=power_data_sum=0.
     max_hello_setting=max_data_setting=0.
     bad_overflow=0
@@ -264,10 +267,11 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         d=torch.where(active,d,torch.full_like(d,P_MIN))
         if bool((h>max(float(fixed_h or P_MIN),max_learned_power_w)+1e-6).any()) or bool((d>max_learned_power_w+1e-6).any()):
             raise RuntimeError('RF cap violated by actual radio commands')
-        max_hello_setting=max(max_hello_setting,float(h.max()))
-        max_data_setting=max(max_data_setting,float(d.max()))
-        power_hello_sum+=float(h.sum())
-        power_data_sum+=float(d.sum())
+        sh,sd,na,mh,md=powered_sample_v387(h,d,active)
+        power_hello_sum+=sh;power_data_sum+=sd
+        sum_fields['power_active_samples']+=na
+        max_hello_setting=max(max_hello_setting,mh)
+        max_data_setting=max(max_data_setting,md)
         world.step_radio_power(wp.from_torch(executed[...,:2].contiguous()),
                                wp.from_torch(chosen),h,d)
         # V372 measured battery accounting: propulsion is residual after
@@ -336,9 +340,15 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         tries=torch.as_tensor(diff['stats_retry'],dtype=torch.float32)
         idle_baseline=funded_idle_baseline_v386(world,active,idle_power_w)
         sum_fields['radio_idle_baseline_exempt_j']+=float(idle_baseline.sum())
-        reward=_reward_from_novel_gcs_evidence_v362(mission,
-            torch.as_tensor(delta['gcs_max_gain_v364'],dtype=torch.float32),
-            torch.as_tensor(delta['peer_max_gain_v364'],dtype=torch.float32),joules,tries,
+        # Neighbor82 uses bounded GCS received DS information, not infinite
+        # raw-count hover/gossip credits. Retain old diagnostics for metrics.
+        novel=(gcs_information_gain_v387(world) if world.params.network_information_gain_reward_v387
+               else torch.as_tensor(delta['gcs_max_gain_v364'],dtype=torch.float32))
+        peer_novel=(torch.zeros_like(novel) if world.params.network_information_gain_reward_v387
+                    else torch.as_tensor(delta['peer_max_gain_v364'],dtype=torch.float32))
+        if world.params.network_information_gain_reward_v387:
+            sum_fields['gcs_info_gain_v387']+=float(novel.sum())
+        reward=_reward_from_novel_gcs_evidence_v362(mission,novel,peer_novel,joules,tries,
             failed=wp.to_torch(world.buffers['failed']),radio_idle_baseline_j=idle_baseline)
         terminated=wp.to_torch(world.buffers['terminated']).float().clone()
         done=wp.to_torch(world.buffers['done']).bool().clone()
@@ -374,6 +384,9 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         if bad_overflow:raise RuntimeError('MAC overflow, invalid pilot')
         capture_completed_episodes(world,reward,episode_state)
         if bool(done.any()):
+            if neighbor82_v377:
+                sum_fields['neighbor82_completed_gcs_v387']=accumulate_neighbor82_completed_v387(
+                    world.network,done,sum_fields['neighbor82_completed_gcs_v387'])
             world.auto_reset_gpu()
             counters=_counters(world)
             peer_counter=world.network.data['stats_peer'].numpy().astype(np.int64).copy()
@@ -433,10 +446,10 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             'max_events_per_step':world.params.max_events,
             'max_p_hello_setting_w':max_hello_setting,
             'max_p_data_setting_w':max_data_setting,
-            'mean_p_hello_w':power_hello_sum/(envs*6*end_step),
-            'mean_p_data_w':power_data_sum/(envs*6*end_step),
-            'gcs_information_bonus':2.0*sum_fields['gcs_max_count_gain'],
-            'peer_information_bonus':.2*sum_fields['peer_max_count_gain'],
+            'mean_p_hello_w':mean_active_power_v387(power_hello_sum,sum_fields['power_active_samples']),
+            'mean_p_data_w':mean_active_power_v387(power_data_sum,sum_fields['power_active_samples']),
+            'gcs_information_bonus':2.0*(sum_fields['gcs_info_gain_v387'] if world.params.network_information_gain_reward_v387 else sum_fields['gcs_max_count_gain']),
+            'peer_information_bonus':0.0 if world.params.network_information_gain_reward_v387 else .2*sum_fields['peer_max_count_gain'],
             'mac_overflow_worlds':bad_overflow,'last_loss':last,
             'cuda_parity_tested':False,'full_training_completed':False,
             'current_replay_capacity':replay.capacity,
@@ -472,7 +485,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             'learner_device': learner_device,
         }, actor_obs_dim=actor_obs_dim)
     if any(not np.isfinite(x) for x in (result['reward_total'],result['radio_energy_j'],
-        result['mean_p_hello_w'],result['mean_p_data_w'])):
+        result['mean_p_hello_w'] or 0.,result['mean_p_data_w'] or 0.)):
         raise RuntimeError('Non-finite V365 measurements')
     return result
 from scripts.gpu.one_hop_cli_v383 import load_pilot_config_v365, main as _cli_main_v383

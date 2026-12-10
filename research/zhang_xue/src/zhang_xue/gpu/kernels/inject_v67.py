@@ -485,6 +485,20 @@ if HAS_WARP:
                     # A reserved slot not used by peers returns to own origin.
                     cnt=0
                     peer_quota=wp.max(1,dims.k_entries//4)
+                    # The peer reservation is a *minimum*, not a hard cap.
+                    # Fill every unused own slot with peer entries when own
+                    # has fewer eligible cells, without duplicating ACKed or
+                    # in-flight cells (same guards as _pack_pending_entry).
+                    own_eligible=int(0)
+                    for cid in range(dims.num_cells):
+                        g=int(s.ledger_gen[e,u,u,cid])
+                        if g<0 or g<=int(s.ack_origin_gen[e,u,dst,u*dims.num_cells+cid]):
+                            continue
+                        if _inflight_covers_v305(s,dims,e,u,dst,u,cid,g)!=0:
+                            continue
+                        own_eligible+=1
+                    if own_eligible<dims.k_entries-peer_quota:
+                        peer_quota=dims.k_entries-own_eligible
                     cnt=_pack_mule_tier_topk_v384(s,dims,e,u,dst,p_idx,cnt,1,peer_quota)
                     cnt=_pack_mule_tier_topk_v384(s,dims,e,u,dst,p_idx,cnt,0,dims.k_entries-cnt)
         if cnt == 0:
