@@ -94,14 +94,15 @@ if HAS_WARP:
             if in_building!=0:
                 entry+=1
                 flags=flags|2
-            for j in range(i+1,6):
-                if battery[e,j]<=0.0:
+            for j in range(6):
+                if j==i or battery[e,j]<=0.0:
                     continue
                 dx=x-pos[e,j,0]
                 dy=y-pos[e,j,1]
                 if dx*dx+dy*dy<safe_distance*safe_distance:
-                    collision+=2
+                    collision+=1
                     flags=flags|4
+                    break  # Eq.(31) is one binary indicator per UAV
         violation_counts[e,0]=entry
         violation_counts[e,1]=collision
         violation_counts[e,2]=outside
