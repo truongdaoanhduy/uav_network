@@ -37,7 +37,12 @@ def debit_actual_radio_v383(net:NetworkBuffersV67,dims:SimDimsV67,
     joules+=(ack_tx_w_v383(dims,net.tx_power_current[e])-net.tx_power_current[e])*5.e-6*float(ack_us)
     listen_j=0.0
     if dims.radio_listen_energy!=0:
-        listen_s=wp.max(0.0,dt_s-float(total_us)*1.e-6)
+        # PA spend is additive; receiver unavailability is an interval union.
+        busy_us=net.tx_union_airtime_us_v388[e,u] if dims.route_mode==2 else total_us
+        if busy_us<0 or float(busy_us)>dt_s*1.e6+1.0:
+            net.overflow[e]=wp.uint8(1)
+            return
+        listen_s=wp.max(0.0,dt_s-float(busy_us)*1.e-6)
         # In mode-2 this is union-merged CCA-busy RX exposure, not merely
         # successful PHY decode time. Keep key for checkpoint ABI.
         decoded_s=wp.min(listen_s,wp.max(0.0,float(net.rx_decoded_airtime_us[e,u])*1.e-6))

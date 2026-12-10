@@ -13,6 +13,7 @@ def radio_only(envs=16,airtime=1000):
     b['battery'].fill_(1000.);b['battery_comp'].zero_();b['step_retired_writeoff_j'].zero_()
     for key in ('tx_airtime','hello_tx_airtime_us'):n[key].fill_(airtime)
     for key in ('data_tx_airtime_us','hello_extra_energy_j','data_extra_energy_j'):n[key].zero_()
+    if 'tx_union_airtime_us_v388' in n:n['tx_union_airtime_us_v388'].fill_(airtime)
     before=b['battery'].numpy().astype(np.float64).copy()
     wp.launch(debit_actual_radio_v383,(envs,6),inputs=[w.network.state,w.network.dims,
         b['battery'],b['battery_comp'],b['step_blocked'],b['step_radio_energy_j'],1.,w.pa_dc_w,0.,0.],device='cpu')

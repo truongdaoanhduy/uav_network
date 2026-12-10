@@ -75,7 +75,8 @@ def funded_idle_baseline_v386(world,pre_active:torch.Tensor,idle_w:float)->torch
     if 'preflight_retire_v383' in w:
         funded &= (wp.to_torch(w['preflight_retire_v383']).detach().cpu()==0)
     listen=wp.to_torch(n['radio_listen_energy_j']).detach().cpu()[:,:6].float()
-    tx_us=wp.to_torch(n['tx_airtime']).detach().cpu()[:,:6].float()
+    tx_key='tx_union_airtime_us_v388' if world.network.dims.route_mode==2 else 'tx_airtime'
+    tx_us=wp.to_torch(n[tx_key]).detach().cpu()[:,:6].float()
     non_tx_s=torch.clamp(float(world.params.dt_s)-tx_us*1e-6,min=0.)
     decoded_us=wp.to_torch(n['rx_decoded_airtime_us']).detach().cpu()[:,:6].float()
     decoded_s=torch.minimum(non_tx_s,torch.clamp(decoded_us*1e-6,min=0.))

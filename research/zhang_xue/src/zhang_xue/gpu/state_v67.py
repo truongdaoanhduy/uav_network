@@ -138,6 +138,7 @@ if HAS_WARP:
         data_extra_energy_j: wp.array2d(dtype=wp.float32)  # frame-snap DATA PA DC delta current tick
         data_tx_airtime_us: wp.array2d(dtype=wp.int32)  # actual DATA only TX airtime in tick
         rx_decoded_airtime_us: wp.array2d(dtype=wp.int32)  # successfully decoded RX airtime per tick
+        tx_union_airtime_us_v388: wp.array2d(dtype=wp.int32)
         radio_listen_energy_j: wp.array2d(dtype=wp.float32)  # RX/idle budget actually debited
         hello_tx_airtime_us: wp.array2d(dtype=wp.int32)  # actual HELLO TX airtime incl cross-window
         rng: wp.array2d(dtype=wp.uint64)

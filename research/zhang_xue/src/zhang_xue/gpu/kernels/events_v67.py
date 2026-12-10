@@ -472,6 +472,7 @@ if HAS_WARP:
                     s.data_extra_energy_j[e,r] = 0.0
                     s.data_tx_airtime_us[e,r] = 0
                     s.rx_decoded_airtime_us[e,r] = 0
+                    s.tx_union_airtime_us_v388[e,r] = 0
                     s.radio_listen_energy_j[e,r] = 0.0
             # A mission tick may contain 100 PHY slices. Enforce ONE global
             # event budget, not 100 independent per-slice budgets.

@@ -425,6 +425,7 @@ class WarpCompressedRadioNetworkV67:
             self.data["data_extra_energy_j"].zero_()
             self.data["data_tx_airtime_us"].zero_()
             self.data["rx_decoded_airtime_us"].zero_()
+            self.data["tx_union_airtime_us_v388"].zero_()
             self.data["radio_listen_energy_j"].zero_()
             self.data["hello_tx_airtime_us"].zero_()
         wp.launch(kernel, dim=self.envs, inputs=inputs, device=self.device)

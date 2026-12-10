@@ -10,6 +10,8 @@ def test_partial_radio_debit_exemption_is_proportional_to_idle_only():
         rx_power_w=.5,idle_power_w=.2)
     n=w.network.data
     n['tx_airtime'].fill_(0)
+    # Complete the zero-TX fixture for V388's independently measured union.
+    if 'tx_union_airtime_us_v388' in n:n['tx_union_airtime_us_v388'].zero_()
     n['rx_decoded_airtime_us'].fill_(600_000)
     # Requested listen=.2 +(.5-.2)*.6=.38J; actual paid 10%.
     n['radio_listen_energy_j'].fill_(.038)

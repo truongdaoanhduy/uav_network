@@ -93,6 +93,8 @@ if HAS_WARP:
                             p_ch6+=rx_ack
                         elif ch == SOURCE_CH_2:
                             p_ch11+=rx_ack
+            if rx_txing:
+                s.tx_union_airtime_us_v388[e,rx] += dt
             if dims.radio_listen_energy != 0 and not rx_txing:
                 # One radio, one busy-listen debit per microsecond; never add
                 # per decoded packet. Covers failed RX and overheard frames.
