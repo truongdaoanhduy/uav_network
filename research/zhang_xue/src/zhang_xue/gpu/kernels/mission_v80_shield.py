@@ -11,6 +11,8 @@ from zhang_xue.gpu.kernels.mission_v79_kernels import (
 )
 from zhang_xue.gpu.state_v67 import HAS_WARP, NetworkBuffersV67, wp
 if HAS_WARP:
+    from .battery_debit_v388 import debit_battery_v388
+    from .disk_penalty_v388 import _apply_disk_penalty_v215, _v215_post_reward_disk_excess, _v215_post_reward_disk_excess_open
     from zhang_xue.gpu.kernels.mission_v80_shield_math import (
         _clamp_vel_v80,
         _decode_disk_v215,
@@ -26,58 +28,6 @@ if HAS_WARP:
 
 if HAS_WARP:
     wp.set_module_options({"enable_backward": False, "max_unroll": 2})
-
-    @wp.func
-    def _apply_disk_penalty_v215(e: int,
-        act: wp.array3d(dtype=wp.float32),
-        reward: wp.array(dtype=wp.float32),
-        comps: wp.array2d(dtype=wp.float32),
-        per_env_penalty: wp.array(dtype=wp.float32),
-        weight: float, squared: int,
-    ):
-        penalty=float(0.0)
-        for i in range(N_UAV):
-            ax=wp.clamp(act[e,i,0],-1.0,1.0)
-            ay=wp.clamp(act[e,i,1],-1.0,1.0)
-            excess=wp.max(0.0,wp.sqrt(ax*ax+ay*ay)-1.0)
-            if squared!=0:
-                penalty=penalty+weight*excess*excess
-            else:
-                penalty=penalty+weight*excess
-        per_env_penalty[e]=penalty
-        reward[e]=reward[e]-penalty
-        # Existing V79 comps index 5 is the SAFETY-PENALTY channel.
-        # In V215 experiment only this value is TOTAL (shield + disk residual).
-        # Keep sum(components)==reward invariant; separate actual disk term
-        # in per_env_penalty for reporting. Do not label #5 shield-only.
-        comps[e,5]=comps[e,5]-penalty
-
-    @wp.kernel
-    def _v215_post_reward_disk_excess(
-        act: wp.array3d(dtype=wp.float32),
-        reward: wp.array(dtype=wp.float32),
-        comps: wp.array2d(dtype=wp.float32),
-        per_env_penalty: wp.array(dtype=wp.float32),
-        weight: float, squared: int, safety_reason: wp.array(dtype=wp.uint8),
-    ):
-        e=wp.tid()
-        if (safety_reason[e] & wp.uint8(16)) != wp.uint8(0):
-            per_env_penalty[e] = 0.0
-            return
-        _apply_disk_penalty_v215(e, act, reward, comps, per_env_penalty, weight, squared)
-
-    @wp.kernel
-    def _v215_post_reward_disk_excess_open(
-        act: wp.array3d(dtype=wp.float32),
-        reward: wp.array(dtype=wp.float32),
-        comps: wp.array2d(dtype=wp.float32),
-        per_env_penalty: wp.array(dtype=wp.float32),
-        weight: float, squared: int,
-        blocked: wp.array(dtype=wp.uint8),
-    ):
-        e = wp.tid()
-        if blocked[e] == wp.uint8(0):
-            _apply_disk_penalty_v215(e, act, reward, comps, per_env_penalty, weight, squared)
 
     @wp.func
     def __candidate_v80_lane(
@@ -311,6 +261,7 @@ if HAS_WARP:
         for u in range(N_UAV):
             unsafe_mask[e, u] = wp.uint8(0)
             if battery[e, u] <= 0.0:
+                battery_comp[e,u]=0.0
                 v_safe[e, u, 0] = 0.0
                 v_safe[e, u, 1] = 0.0
                 net.radio_alive[e, u] = wp.uint8(0)
@@ -467,10 +418,7 @@ if HAS_WARP:
             air_s = wp.float32(net.tx_airtime[e, u]) / 1.0e6
             # S09 Kahan compensated subtraction preserves sub-ULP RF PA energy over 900 steps
             step_j = (p_blade + p_ind + p_par + 15.0) * dt_s + pa_dc_w * air_s
-            y_k = -step_j - battery_comp[e, u]
-            t_k = battery[e, u] + y_k
-            battery_comp[e, u] = (t_k - battery[e, u]) - y_k
-            battery[e, u] = wp.max(0.0, t_k)
+            debit_battery_v388(battery,battery_comp,e,u,step_j)
             if battery[e, u] <= 0.0:
                 net.radio_alive[e, u] = wp.uint8(0)
         intervention[e] = interventions

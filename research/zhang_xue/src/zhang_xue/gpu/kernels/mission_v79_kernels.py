@@ -9,6 +9,8 @@ GRID = 20
 NUM_CELLS = 400
 
 if HAS_WARP:
+    from .battery_debit_v388 import debit_battery_v388
+    from .segment_geometry_v388 import _segment_dist2_v79, _segment_hits_cylinder_3d_v79
     from .mission_rng_v249 import _mission_seed_salt_v249, _sensor_uniform_v249
     from .mission_v79_ds import _deng_norm_v79, _ds_v79, _neg_expm1_v79
     @wp.func
@@ -19,45 +21,6 @@ if HAS_WARP:
         h = h * wp.uint32(73244475)
         h = h ^ (h >> wp.uint32(16))
         return int(h)
-    @wp.func
-    def _segment_dist2_v79(x0: float, y0: float, x1: float, y1: float, cx: float, cy: float) -> float:
-        dx = x1 - x0
-        dy = y1 - y0
-        den = wp.max(1.0e-12, dx * dx + dy * dy)
-        t = wp.clamp(((cx - x0) * dx + (cy - y0) * dy) / den, 0.0, 1.0)
-        ax = x0 + t * dx - cx
-        ay = y0 + t * dy - cy
-        return ax * ax + ay * ay
-    @wp.func
-    def _segment_hits_cylinder_3d_v79(
-        x0: float, y0: float, z0: float, x1: float, y1: float, z1: float,
-        bx: float, by: float, br: float, bh: float,
-    ) -> int:
-        dx = x1 - x0
-        dy = y1 - y0
-        dz = z1 - z0
-        fx = x0 - bx
-        fy = y0 - by
-        a = dx * dx + dy * dy
-        if a < 1.0e-9:
-            if fx * fx + fy * fy <= br * br and wp.min(z0, z1) <= bh and wp.max(z0, z1) >= 0.0:
-                return 1
-            return 0
-        bb = 2.0 * (fx * dx + fy * dy)
-        cc = fx * fx + fy * fy - br * br
-        disc = bb * bb - 4.0 * a * cc
-        if disc < 0.0:
-            return 0
-        sd = wp.sqrt(disc)
-        t_lo = wp.max(0.0, wp.min((-bb - sd) / (2.0 * a), (-bb + sd) / (2.0 * a)))
-        t_hi = wp.min(1.0, wp.max((-bb - sd) / (2.0 * a), (-bb + sd) / (2.0 * a)))
-        if t_lo <= t_hi:
-            z_lo = z0 + t_lo * dz
-            z_hi = z0 + t_hi * dz
-            if wp.min(z_lo, z_hi) <= bh and wp.max(z_lo, z_hi) >= 0.0:
-                return 1
-        return 0
-
     @wp.func
     def _safe_xy_v79(
         x: float, y: float, vx: float, vy: float,
@@ -146,6 +109,7 @@ if HAS_WARP:
         for u in range(N_UAV):
             unsafe_mask[e, u] = wp.uint8(0)
             if battery[e, u] <= 0.0:
+                battery_comp[e,u]=0.0
                 v_safe[e, u, 0] = 0.0
                 v_safe[e, u, 1] = 0.0
                 net.radio_alive[e, u] = wp.uint8(0)
@@ -226,10 +190,7 @@ if HAS_WARP:
             air_s = wp.float32(net.tx_airtime[e, u]) / 1.0e6
             # S09 Kahan compensated subtraction preserves sub-ULP RF PA energy over 900 steps
             step_j = (p_blade + p_ind + p_par + 15.0) + pa_dc_w * air_s
-            y_k = -step_j - battery_comp[e, u]
-            t_k = battery[e, u] + y_k
-            battery_comp[e, u] = (t_k - battery[e, u]) - y_k
-            battery[e, u] = wp.max(0.0, t_k)
+            debit_battery_v388(battery,battery_comp,e,u,step_j)
             if battery[e, u] <= 0.0:
                 net.radio_alive[e, u] = wp.uint8(0)
         intervention[e] = interventions

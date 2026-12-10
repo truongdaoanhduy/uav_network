@@ -2,6 +2,7 @@
 from zhang_xue.gpu.state_v67 import HAS_WARP, wp, NetworkBuffersV67
 
 if HAS_WARP:
+    from zhang_xue.gpu.kernels.battery_debit_v388 import debit_battery_v388
     @wp.kernel
     def _move_nominal_force_v284(
         pos:wp.array3d(dtype=wp.float32),vel:wp.array3d(dtype=wp.float32),
@@ -19,6 +20,7 @@ if HAS_WARP:
         for u in range(6):
             unsafe_mask[e,u]=wp.uint8(0)
             if battery[e,u]<=0.0:
+                battery_comp[e,u]=0.0
                 v_actual[e,u,0]=0.0
                 v_actual[e,u,1]=0.0
                 vel[e,u,0]=0.0
@@ -42,10 +44,7 @@ if HAS_WARP:
             p_par=0.5*0.6*1.225*0.05*0.503*v*v*v
             air_s=wp.float32(net.tx_airtime[e,u])/1.0e6
             step_j=(p_blade+p_ind+p_par+15.0)*dt_s+pa_dc_w*air_s
-            y_k=-step_j-battery_comp[e,u]
-            t_k=battery[e,u]+y_k
-            battery_comp[e,u]=(t_k-battery[e,u])-y_k
-            battery[e,u]=wp.max(0.0,t_k)
+            debit_battery_v388(battery,battery_comp,e,u,step_j)
             if battery[e,u]<=0.0:
                 net.radio_alive[e,u]=wp.uint8(0)
 

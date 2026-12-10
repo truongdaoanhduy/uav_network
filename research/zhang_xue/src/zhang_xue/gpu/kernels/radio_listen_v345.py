@@ -9,6 +9,7 @@ hardware profile, never a fictional universal Wi-Fi constant. No sleep model.
 """
 from zhang_xue.gpu.state_v67 import HAS_WARP,NetworkBuffersV67,wp
 if HAS_WARP:
+    from .battery_debit_v388 import debit_battery_v388
     @wp.kernel
     def apply_radio_listen_energy_v345(net:NetworkBuffersV67,
         battery:wp.array2d(dtype=wp.float32),
@@ -18,6 +19,7 @@ if HAS_WARP:
         e,u=wp.tid()
         if blocked[e]!=wp.uint8(0):return
         net.radio_listen_energy_j[e,u]=0.0
+        if battery[e,u]<=0.0:compensation[e,u]=0.0
         if net.radio_alive[e,u]==wp.uint8(0):return
         tx_s=wp.min(dt_s,wp.max(0.0,float(net.tx_airtime[e,u])*1.e-6))
         listen_s=wp.max(0.0,dt_s-tx_s)
@@ -26,9 +28,6 @@ if HAS_WARP:
         # Busy PHY listening costs (P_RX-P_IDLE), including failed decodes in mode-2.
         joules=idle_w*listen_s+(rx_w-idle_w)*decoded_rx_s
         net.radio_listen_energy_j[e,u]=joules
-        y=-joules-compensation[e,u]
-        value=battery[e,u]+y
-        compensation[e,u]=(value-battery[e,u])-y
-        battery[e,u]=wp.max(0.0,value)
+        debit_battery_v388(battery,compensation,e,u,joules)
         if battery[e,u]<=0.0:
             net.radio_alive[e,u]=wp.uint8(0)
