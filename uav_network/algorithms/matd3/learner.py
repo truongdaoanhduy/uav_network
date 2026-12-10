@@ -98,12 +98,13 @@ class MATD3(MATD3DiagnosticsMixin, nn.Module):
 
     @staticmethod
     def _relaxed_destination(probs):
-        # Ackermann MATD3 uses a soft categorical (Gumbel-Softmax) sample for
-        # differentiable discrete policies. Invalid masked choices stay outside
-        # the support by receiving the minimum finite logit.
-        tiny = torch.finfo(probs.dtype).tiny
-        logits = probs.clamp_min(tiny).log().masked_fill(probs == 0, torch.finfo(probs.dtype).min)
-        return F.gumbel_softmax(logits, tau=1.0, hard=False, dim=-1)
+        # Hybrid extension of continuous MATD3: critic replay stores hard
+        # one-hot next hops, so the forward categorical sample must be one-hot
+        # too. Straight-through Gumbel preserves differentiable actor updates.
+        # Do masked logits in FP32 even when actor probabilities are FP16.
+        logits = probs.float().clamp_min(1.0e-12).log()
+        logits = logits.masked_fill(probs == 0, -1.0e9)
+        return F.gumbel_softmax(logits, tau=1.0, hard=True, dim=-1)
 
     def _actor_action(self, actor, observation, relaxed_discrete=False, agent_index=0):
         actor_observation = self._actor_input(observation, agent_index)
