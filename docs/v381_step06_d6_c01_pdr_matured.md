@@ -4,7 +4,7 @@
 
 **RED**: synthetic 1-offer/1-delivery `seq=-7, expiry>now` returned `active_unmatured_cohorts_in_ring=1`, causing `pdr_matured_at_cutoff=False` although all outcomes are already known.
 
-**Fix**: use only `cohort_seq > 0` and `expiry>now`, matching the existing definition of positive sequence as pending. It does not change offered/delivered counters, on-wire packet behavior or cutoff PDR numerator/denominator. 
+**Fix**: use only `cohort_seq > 0` and `expiry>now`, matching the existing definition of positive sequence as pending. It does not change offered/delivered counters, on-wire packet behavior or cutoff PDR numerator/denominator.
 
 The existing `test_v312_real_phy_multihop_data_arrival_and_pdr` had a stale assertion that *already-delivered* packets remain unmatured until TTL expiry; it was updated to reflect the corrected meaning, while original packet delivery and delays remain asserted. Without updating that assertion, the regression would enforce the known bug.
 
