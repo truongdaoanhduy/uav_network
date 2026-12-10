@@ -1,0 +1,36 @@
+F.                                                                       [100%]
+=================================== FAILURES ===================================
+____ test_real_float32_radio_debit_roundoff_does_not_become_negative_flight ____
+
+    def test_real_float32_radio_debit_roundoff_does_not_become_negative_flight():
+        w,before=radio_only()
+        r=decompose_step_energy_v386(w,before,.1)
+        assert r['flight_j'] < -.001 # Signed diagnostic really reproduces old trainer failure.
+        physical=r.get('flight_physical_j',r['flight_j'])
+>       assert physical>=0
+E       assert -0.0022500045597553253 >= 0
+
+tests/test_v388_energy_rounding.py:27: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Warp 1.18.0 initialized:
+   CUDA Toolkit 13.4, CUDA driver not available (NVRTC compilation available)
+   Devices:
+     "cpu"      : "x86_64"
+   Kernel cache:
+     /home/aduy/.cache/warp/1.18.0
+Module zhang_xue.gpu.kernels.reset_v67 d6287e1 load on device 'cpu' took 1.91 ms  (cached)
+Module zhang_xue.gpu.kernels.random_scene_v230 a5e42da load on device 'cpu' took 0.32 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_reset_obs 02bdc27 load on device 'cpu' took 0.31 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v93_validation c4153a1 load on device 'cpu' took 0.38 ms  (cached)
+Module zhang_xue.gpu.kernels.gcs_rf_v323 ce45e95 load on device 'cpu' took 0.28 ms  (cached)
+Module zhang_xue.gpu.kernels.phy_v67 302e553 load on device 'cpu' took 0.24 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v89_hello_peer af42d0e load on device 'cpu' took 0.30 ms  (cached)
+Module scripts.gpu.one_hop_world_v365 e680230 load on device 'cpu' took 0.24 ms  (cached)
+Module step_v67_masked_0407c493 9fbaa5f load on device 'cpu' took 0.38 ms  (cached)
+Module zhang_xue.gpu.kernels.inject_v67 672c383 load on device 'cpu' took 0.37 ms  (cached)
+Module zhang_xue.gpu.kernels.radio_energy_v383 6315b39 load on device 'cpu' took 0.32 ms  (cached)
+----------------------------- Captured stderr call -----------------------------
+Warp CUDA warning: Could not find or load the NVIDIA CUDA driver. GPU execution will not be available.
+=========================== short test summary info ============================
+FAILED tests/test_v388_energy_rounding.py::test_real_float32_radio_debit_roundoff_does_not_become_negative_flight
+1 failed, 1 passed in 2.32s

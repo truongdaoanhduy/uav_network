@@ -465,7 +465,7 @@
     "V388_Root_Steps": "021,022,023",
     "V388_Evidence": "056-062 action canonicalization, exhausted MATD3 and MASAC; 062 GREEN 20",
     "V388_Remaining": "Other Y2-C18 subclaims require separate review.",
-    "V388_Full_CPU_Regression": "063_PASS_1258_74SKIP_20DESELECT"
+    "V388_Full_CPU_Regression": "068_PASS_1262_74SKIP_20DESELECT"
   },
   {
     "Domain": "Y2",
@@ -1541,11 +1541,11 @@
     "Prior_V386_ID": "X5-C09",
     "Detected_By": "Agent A + Agent B (`Y5-A-10` + `Y5-B-11`)",
     "File_Line": "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_reset_obs.py:208-238",
-    "V388_Review_Status": "FIXED_CPU_TARGETED",
+    "V388_Review_Status": "FIXED_CPU_FULL_GATE",
     "V388_Root_Steps": "024",
     "V388_Evidence": "064 RED two actual Warp failures; 065 RED three Warp+reference failures; 066 GREEN 3; 067 GREEN 14",
-    "V388_Remaining": "Full CPU regression after root 024 pending; trained checkpoint scale changed.",
-    "V388_Full_CPU_Regression": "PENDING_AFTER_024"
+    "V388_Remaining": "Observation feature semantics change: historical learner checkpoints are not behaviorally equivalent without a dedicated compatibility experiment.",
+    "V388_Full_CPU_Regression": "068_PASS_1262_74SKIP_20DESELECT"
   },
   {
     "Domain": "Y5",

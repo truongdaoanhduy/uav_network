@@ -1,0 +1,42 @@
+FF.                                                                      [100%]
+=================================== FAILURES ===================================
+_ test_dead_agent_stale_link_mask_cannot_create_recipient_distribution[False] __
+
+shared = False
+
+    @pytest.mark.parametrize('shared',[False,True])
+    def test_dead_agent_stale_link_mask_cannot_create_recipient_distribution(shared):
+        torch.set_num_threads(1);torch.manual_seed(44)
+        c=_config('masac');c.masac.share_actor_parameters=shared
+        m=learner.MASAC(c,21,126);o=torch.as_tensor(_batch()['observation']).clone()
+        o[:,1,9]=0 # HELLO/link bits intentionally remain stale and valid.
+        continuous,logs,probs,log_probs=m._sample_agents(o)
+>       assert probs[:,1,0].tolist()==[1.]*len(o)
+E       assert [0.1585467457...0322904586792] == [1.0, 1.0, 1.0, 1.0]
+E         
+E         At index 0 diff: 0.15854674577713013 != 1.0
+E         Use -v to get more diff
+
+tests/test_v388_dead_destination_policy.py:14: AssertionError
+__ test_dead_agent_stale_link_mask_cannot_create_recipient_distribution[True] __
+
+shared = True
+
+    @pytest.mark.parametrize('shared',[False,True])
+    def test_dead_agent_stale_link_mask_cannot_create_recipient_distribution(shared):
+        torch.set_num_threads(1);torch.manual_seed(44)
+        c=_config('masac');c.masac.share_actor_parameters=shared
+        m=learner.MASAC(c,21,126);o=torch.as_tensor(_batch()['observation']).clone()
+        o[:,1,9]=0 # HELLO/link bits intentionally remain stale and valid.
+        continuous,logs,probs,log_probs=m._sample_agents(o)
+>       assert probs[:,1,0].tolist()==[1.]*len(o)
+E       assert [0.1249045804...7887320518494] == [1.0, 1.0, 1.0, 1.0]
+E         
+E         At index 0 diff: 0.1249045804142952 != 1.0
+E         Use -v to get more diff
+
+tests/test_v388_dead_destination_policy.py:14: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_v388_dead_destination_policy.py::test_dead_agent_stale_link_mask_cannot_create_recipient_distribution[False]
+FAILED tests/test_v388_dead_destination_policy.py::test_dead_agent_stale_link_mask_cannot_create_recipient_distribution[True]
+2 failed, 1 passed in 2.71s

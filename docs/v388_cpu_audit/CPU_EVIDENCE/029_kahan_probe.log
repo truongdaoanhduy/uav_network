@@ -1,0 +1,25 @@
+Warp CUDA warning: Could not find or load the NVIDIA CUDA driver. GPU execution will not be available.
+Warp 1.18.0 initialized:
+   CUDA Toolkit 13.4, CUDA driver not available (NVRTC compilation available)
+   Devices:
+     "cpu"      : "x86_64"
+   Kernel cache:
+     /home/aduy/.cache/warp/1.18.0
+Module zhang_xue.gpu.kernels.reset_v67 d970368 load on device 'cpu' took 2.29 ms  (cached)
+Module zhang_xue.gpu.kernels.random_scene_v230 a5e42da load on device 'cpu' took 0.35 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_reset_obs 2e7277c load on device 'cpu' took 0.31 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v93_validation c4153a1 load on device 'cpu' took 0.26 ms  (cached)
+Module zhang_xue.gpu.kernels.gcs_rf_v323 ce45e95 load on device 'cpu' took 0.21 ms  (cached)
+Module zhang_xue.gpu.kernels.phy_v67 302e553 load on device 'cpu' took 0.23 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v89_hello_peer 6d2811b load on device 'cpu' took 0.34 ms  (cached)
+Module scripts.gpu.one_hop_world_v365 d562f96 load on device 'cpu' took 0.27 ms  (cached)
+Module step_v67_masked_05c10888 1a6347e load on device 'cpu' took 0.35 ms  (cached)
+Module zhang_xue.gpu.kernels.inject_v67 a1a1409 load on device 'cpu' took 0.38 ms  (cached)
+Module zhang_xue.gpu.zhang_no_shield_v284 ee54029 load on device 'cpu' took 0.30 ms  (cached)
+airtime_us 0 battery [0.0, 0.0, 0.0, 0.0, 0.0, 0.0] comp [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+airtime_us 1 battery [0.0, 0.0, 0.0, 0.0, 0.0, 0.0] comp [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+airtime_us 2 battery [0.0, 0.0, 0.0, 0.0, 0.0, 0.0] comp [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+airtime_us 3 battery [0.0, 0.0, 0.0, 0.0, 0.0, 0.0] comp [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+airtime_us 10 battery [0.0, 0.0, 0.0, 0.0, 0.0, 0.0] comp [1.52587890625e-05, 1.52587890625e-05, 1.52587890625e-05, 1.52587890625e-05, 1.52587890625e-05, 1.52587890625e-05]
+airtime_us 100 battery [0.0, 0.0, 0.0, 0.0, 0.0, 0.0] comp [1.52587890625e-05, 1.52587890625e-05, 1.52587890625e-05, 1.52587890625e-05, 1.52587890625e-05, 1.52587890625e-05]
+airtime_us 1000 battery [0.0, 0.0, 0.0, 0.0, 0.0, 0.0] comp [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
