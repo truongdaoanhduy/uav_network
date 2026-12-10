@@ -36,6 +36,13 @@ def save_policy(learner, path, progress=None, *, training=None):
         "updates":learner.updates,
         "actor_updates":learner.actor_updates
     }
+    state["learner_training_state"]={
+        "actor_optimizers":[o.state_dict() for o in learner.actor_optimizers],
+        "critic_optimizer":learner.critic_optimizer.state_dict(),
+        "precision":learner.precision.state_dict(),
+    }
+    if hasattr(learner,"alpha_optimizer"):
+        state["learner_training_state"]["alpha_optimizer"]=learner.alpha_optimizer.state_dict()
     if progress is not None:state["progress"]=progress
     if training is not None:state["training"]=training
     try:
@@ -56,4 +63,16 @@ def load_policy(path, device="cpu", expected_algorithm=None, *, payload=None):
     learner.load_state_dict(saved["model"])
     learner.updates=saved["updates"]
     learner.actor_updates=saved.get("actor_updates",0)
+    learner.training_state_restored=False
+    training=saved.get("learner_training_state")
+    if training is not None:
+        if len(training["actor_optimizers"])!=len(learner.actor_optimizers):
+            raise ValueError("Checkpoint actor optimizer count mismatch")
+        for opt,values in zip(learner.actor_optimizers,training["actor_optimizers"]):
+            opt.load_state_dict(values)
+        learner.critic_optimizer.load_state_dict(training["critic_optimizer"])
+        if hasattr(learner,"alpha_optimizer"):
+            learner.alpha_optimizer.load_state_dict(training["alpha_optimizer"])
+        learner.precision.load_state_dict(training["precision"])
+        learner.training_state_restored=True
     return learner
