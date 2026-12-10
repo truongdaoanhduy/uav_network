@@ -27,3 +27,11 @@ RED 1 size-gate failure. GREEN 18: size, actual own/peer payload filling, full r
 Confirmed actual OneHop world still updates GCS minima/credit while failed, step-blocked, or post-step-blocked. On a small real network the component launches literal 400 cells instead of its grid size. Now zero delta and preserve minimum for invalid worlds (also MAC overflow); validate buffer shapes and use network num_cells for allocation/update/reset. Added the two enabled reward-ablation flags to runtime settings. Preserved the opt-in DS objective; no AoI formula or reward weight changed.
 
 RED 4 fail; GREEN 9 with healthy-vs-blocked worlds, later valid credit recovery, four-cell actual Warp network, repeated-credit/selective-reset tests, full world/replay/optimizer resume and edited source line gate. This component guard does not imply the active trainer previously continued after its explicit overflow exception. AoI semantics and full manifest-discrepancy coverage remain separate.
+
+## 005: Y2-C06 / Y5-C06; Y1-C05 metric subpart
+
+Confirmed public result reads after the final auto-reset, returning a fresh episode instead of the just-completed one. Capture the final per-world GCS/production snapshot before reset, label its last-step scope explicitly; completed run aggregates remain separate and checkpointed.
+
+A cohort-invalid episode genuinely makes an ALL-episode PDR untrustworthy: keeping that value None is correct, so the proposal to silently discard those failures and report the subset as the full run is rejected. Added separately labelled valid-completed subset counts/PDR/weighted delay while retaining all raw counters, invalid-episode count, and nullable full-run estimates. Legacy state with invalid history cannot be reconstructed: flag it and report a subset only since migration rather than inventing old valid counts.
+
+RED 2 actual reader/integration failures; GREEN 6 includes completed-episode reader/reset, full world/replay/optimizer resume, and size gate. Active-seconds/null-power downstream are distinct subclaims, not closed by this patch.

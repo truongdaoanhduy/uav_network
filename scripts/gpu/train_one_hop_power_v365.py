@@ -383,6 +383,9 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         bad_overflow+=int(np.count_nonzero(world.network.data['overflow'].numpy()))
         if bad_overflow:raise RuntimeError('MAC overflow, invalid pilot')
         capture_completed_episodes(world,reward,episode_state)
+        if neighbor82_v377 and t+1==end_step:
+            from scripts.gpu.one_hop_metrics_v387 import neighbor82_snapshot_before_reset_v388
+            last_neighbor_snapshot=neighbor82_snapshot_before_reset_v388(world.network)
         if bool(done.any()):
             if neighbor82_v377:
                 sum_fields['neighbor82_completed_gcs_v387']=accumulate_neighbor82_completed_v387(
@@ -456,11 +459,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             'replay_size':len(replay),'replay_storage':'cpu_fp32_tensor_ring',
             'replay_allocated_bytes':replay.allocated_bytes,
             **sum_fields}
-    if neighbor82_v377:
-        from zhang_xue.gpu.metrics_v312 import read_neighbor82_gcs_metrics_v381
-        from zhang_xue.gpu.metrics_v313 import read_neighbor82_production_metrics_v381
-        result['neighbor82_gcs_metrics']=read_neighbor82_gcs_metrics_v381(world.network)
-        result['neighbor82_production_metrics']=read_neighbor82_production_metrics_v381(world.network)
+    if neighbor82_v377:result.update(last_neighbor_snapshot)
     # V378: record the instantiated World, including opt-in overrides of
     # frozen V336 YAML. Metadata only; no change to physics/reward/learning.
     result['effective_config'] = make_effective_manifest_v378(

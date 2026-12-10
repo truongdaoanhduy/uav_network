@@ -38,8 +38,22 @@ def accumulate_neighbor82_completed_v387(network,done_mask,old=None):
         delivered_to_gcs=0,wire_bits=0,hello_generated=0,invalid_episodes=0,
         unmatured_episodes=0,delivered_delay_ms_total=0.,
         mean_e2e_delay_ms=None,completed_pdr_percent=None)
+    if 'valid_completed_episodes' not in r:
+        # V387 checkpoints retain whole-run values, but an invalid history
+        # cannot be decomposed retroactively. Do not invent missing counts.
+        unknown=bool(old and r['invalid_episodes'])
+        r.update(valid_completed_episodes=0 if unknown else r['completed_episodes'],
+            valid_generated_to_gcs=0 if unknown else r['generated_to_gcs'],
+            valid_delivered_to_gcs=0 if unknown else r['delivered_to_gcs'],
+            valid_delivered_delay_ms_total=0. if unknown else r['delivered_delay_ms_total'],
+            legacy_valid_subset_unrecoverable=unknown)
     for x in completed_neighbor82_before_reset_v387(network,done_mask):
         r['completed_episodes']+=1
+        if not x['cohort_invalid']:
+            r['valid_completed_episodes']+=1
+            r['valid_generated_to_gcs']+=int(x['generated_to_gcs'])
+            r['valid_delivered_to_gcs']+=int(x['delivered_to_gcs'])
+            r['valid_delivered_delay_ms_total']+=float(x['mean_e2e_delay_ms'] or 0.)*int(x['delivered_to_gcs'])
         for source,dest in (('generated_to_gcs','generated_to_gcs'),
             ('delivered_to_gcs','delivered_to_gcs'),('gcs_delivered_wire_bits','wire_bits'),
             ('hello_generated','hello_generated')):
@@ -52,4 +66,19 @@ def accumulate_neighbor82_completed_v387(network,done_mask,old=None):
     r['mean_e2e_delay_ms']=r['delivered_delay_ms_total']/good if good and not r['invalid_episodes'] else None
     # Report cutoff PDR only; do not imply that missing packets had matured.
     r['completed_pdr_percent']=100.*good/sent if sent and not r['invalid_episodes'] else None
+    sent_valid=r['valid_generated_to_gcs'];good_valid=r['valid_delivered_to_gcs']
+    r['valid_completed_pdr_percent']=100.*good_valid/sent_valid if sent_valid else None
+    r['valid_mean_e2e_delay_ms']=r['valid_delivered_delay_ms_total']/good_valid if good_valid else None
+    r['valid_subset_scope']=('cohort_valid_completed_episodes_since_checkpoint_migration'
+        if r['legacy_valid_subset_unrecoverable'] else 'cohort_valid_completed_episodes')
     return r
+
+
+def neighbor82_snapshot_before_reset_v388(network):
+    """Per-world last-step snapshot, kept distinct from whole-run aggregates."""
+    from zhang_xue.gpu.metrics_v312 import read_neighbor82_gcs_metrics_v381
+    from zhang_xue.gpu.metrics_v313 import read_neighbor82_production_metrics_v381
+    gcs=read_neighbor82_gcs_metrics_v381(network)
+    production=read_neighbor82_production_metrics_v381(network)
+    for record in (gcs,production):record['snapshot_scope']='last_step_before_auto_reset'
+    return dict(neighbor82_gcs_metrics=gcs,neighbor82_production_metrics=production)
