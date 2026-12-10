@@ -18,6 +18,28 @@ from .state_v67 import DSDV_CTRL_CAP
 def read_production_metrics(net, *, terminal_worlds=None) -> dict:
     if net.routing_profile != 'dsdv' or net.dims.route_mode != 2:
         raise ValueError('Canonical production metrics require UavNetSim DSDV')
+    return _read_production_gcs_metrics_common_v381(net,terminal_worlds=terminal_worlds)
+
+
+def read_neighbor82_production_metrics_v381(net, *, terminal_worlds=None) -> dict:
+    if net.routing_profile != 'neighbor82' or net.dims.route_mode != 2:
+        raise ValueError('Neighbor82 production metrics require direct-neighbor routing_profile=neighbor82')
+    result = _read_production_gcs_metrics_common_v381(net,terminal_worlds=terminal_worlds)
+    result['contract'] = 'V381_NEIGHBOR82_ACTOR_SELECTED_GCS_PACKET_METRICS'
+    result['source'] = 'Neighbor82 actor-selected hops and real GCS DATA/ACK counters (not UavNetSim DSDV parity)'
+    result['routing_profile'] = 'neighbor82'
+    # These counters are storage inherited from DSDV's shared HELLO FIFO.
+    # Do not present legacy field names as DSDV trigger traffic for Neighbor82.
+    for key in list(result):
+        if key.startswith('active_dsdv_'):
+            result['legacy_storage_' + key[len('active_dsdv_'):]] = result.pop(key)
+    result['pdr_limitations'] = ('Neighbor82 sends DATA only via explicitly selected '
+        'next hop; requested/admitted/offered/received are different denominators. '
+        'Original DSDV source equivalence is NOT claimed. ' + result['pdr_limitations'])
+    return result
+
+
+def _read_production_gcs_metrics_common_v381(net, *, terminal_worlds=None) -> dict:
     if (net.dims.enable_pdr_audit != 1 or
             np.any(net.data['pdr_cohort_v308_enabled'].numpy() != 1)):
         raise RuntimeError('PDR event tracking is not enabled for all worlds')

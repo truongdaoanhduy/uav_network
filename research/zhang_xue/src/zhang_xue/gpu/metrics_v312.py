@@ -16,6 +16,20 @@ import numpy as np
 def read_uavnetsim_gcs_metrics_v312(net) -> dict:
     if getattr(net,'routing_profile','legacy') not in ('greedy','dsdv'):
         raise ValueError('V312 metrics require upstream-route mode (greedy/dsdv)')
+    return _read_gcs_packet_metrics_common_v381(net)
+
+
+def read_neighbor82_gcs_metrics_v381(net) -> dict:
+    if getattr(net,'routing_profile','legacy') != 'neighbor82':
+        raise ValueError('Neighbor82 GCS metrics require routing_profile=neighbor82')
+    record = _read_gcs_packet_metrics_common_v381(net)
+    record['source'] = 'Neighbor82 direct-neighbor application GCS packet counters; not UavNetSim DSDV parity'
+    record['caveat'] = ('Neighbor82 actor-selected next hops; not source-derived DSDV multihop. '
+                         'PDR at cutoff, with pending cohort maturity reported separately.')
+    return record
+
+
+def _read_gcs_packet_metrics_common_v381(net) -> dict:
     if net.dims.enable_pdr_audit != 1 or net.data['pdr_cohort_v308_enabled'].numpy().min() != 1:
         raise ValueError('V312 metrics require audited per-source PDR cohorts')
     offered=net.data['pdr_gcs_offered'].numpy().astype(np.int64)
