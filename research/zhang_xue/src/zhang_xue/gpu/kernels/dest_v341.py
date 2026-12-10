@@ -77,7 +77,9 @@ if HAS_WARP:
             return
         if code==7:
             g=d.gcs_id
-            if s.dirty_dest[e,u,g]!=wp.uint8(0) and source_action_mask[e,u,1]==wp.uint8(0):
+            # Count every dirty GCS request, whether the link is admitted
+            # or masked; admitted/PHY-offered/delivered remain separate stats.
+            if s.dirty_dest[e,u,g]!=wp.uint8(0):
                 wp.atomic_add(s.pdr_gcs_requested,e,1)
             if (source_action_mask[e,u,1]!=wp.uint8(0) and
                 s.dirty_dest[e,u,g]!=wp.uint8(0) and
