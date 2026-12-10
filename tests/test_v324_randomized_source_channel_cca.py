@@ -52,6 +52,11 @@ def _channel_cca_probe_128(s:NetworkBuffersV67,d:SimDimsV67,
     s.q_count[e,1]=wp.uint8(1)
     s.q_used[e,1,0]=wp.uint8(1)
     s.q_order[e,1,0]=wp.uint8(0)
+    # Include a valid next-hop and expiry; otherwise _busy_v67 correctly
+    # refuses to select the synthetic packet, defaulting to channel 1.
+    s.q_expiry[e,1,0]=wp.int32(200)
+    s.route_hop[e,1,0]=wp.int8(0)
+    s.route_expiry[e,1,0]=wp.int32(200)
     s.q_expiry[e,1,2*d.q_cap]=choices[e,0]
     if enabled[e,0]!=0:
         s.state[e,0]=wp.int8(ST_TX)

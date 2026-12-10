@@ -40,6 +40,10 @@ def exercise_source_multichannel(s:NetworkBuffersV67,d:SimDimsV67,ch_a:int,ch_b:
     s.q_count[e,1]=wp.uint8(1)
     s.q_order[e,1,0]=wp.uint8(0)
     s.q_used[e,1,0]=wp.uint8(1)
+    # A real queued packet must be live and routable to be the CCA owner.
+    s.q_expiry[e,1,0]=wp.int32(400)
+    s.route_hop[e,1,0]=wp.int8(0)
+    s.route_expiry[e,1,0]=wp.int32(400)
     s.q_expiry[e,1,0 + 2*d.q_cap]=wp.int32(ch_a)
     s.now[e]=0
     s.rx_interf_last_us[e,0]=0
