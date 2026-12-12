@@ -26,9 +26,6 @@
     "exit_code": 2,
     "source": "Exact archived text/patch copies include historical trailing whitespace. Preserved to retain source-byte provenance. This is not a clean diff-check claim.",
     "affected_paths": [
-      "++tests/test_v386_w5_uq88_count_reward.py",
-      "++tests/test_v388_episode_coverage_counts.py",
-      "++tests/test_v395_track2_legacy_hybrid_regressions.py",
       "audit/domain1/D1_OPTIMAL_FIX_PLAN_ORIGINAL.md",
       "audit/domain1/PATCH_V394_D1.diff",
       "audit/domain2/PATCH_V394_D2.diff",
@@ -130,5 +127,12 @@
     "replay_and_checkpoints_in_git": false
   },
   "external_receipts_directory": "/home/aduy/Downloads/UAV_GITHUB_SYNC_RECEIPTS_20261212",
-  "safe_restore_note": "Clone the backup branch; use repository root for --world-root and baselines/matd3_masac/src for PYTHONPATH. Obtain replay/logs from original release ZIPs."
+  "safe_restore_note": "Clone the backup branch; use repository root for --world-root and baselines/matd3_masac/src for PYTHONPATH. Obtain replay/logs from original release ZIPs.",
+  "independent_read_only_review": {
+    "result": "no blocker for backup push",
+    "scope": "Git index, receipts, README restore commands, learner/config/test coverage and required World imports; no independent test execution",
+    "learner_source_files": 13,
+    "learner_config_files": 16,
+    "learner_test_files": 6
+  }
 }
