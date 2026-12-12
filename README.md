@@ -1,8 +1,10 @@
 # MATD3 / MASAC — bản sao lưu source V399R1 và baseline seed 44
 
-Bản source này được đồng bộ ngày **12-12-2026** từ các ZIP đã kiểm SHA256 trên CPU Sandbox. Đây là nhánh sao lưu `backup/matd3-masac-v399r1-no-checkpoints-20261212`; `main` được giữ nguyên.
+Bản source này được đồng bộ ngày **12-12-2026** từ các ZIP đã kiểm SHA256 trên CPU Sandbox. Source V399R1 được giữ ở nhánh sao lưu `backup/matd3-masac-v399r1-no-checkpoints-20261212` và sau đó được đưa lên `main` bằng fast-forward cùng tài liệu onboarding/flow. Các báo cáo và metadata trước thời điểm này có thể vẫn mô tả trạng thái main lịch sử; đọc [luồng mới nhất đã kiểm chứng](docs/START_HERE_LATEST_FLOW_V399R1_VI.md) để tránh nhầm.
 
 ## Bắt đầu ở đâu?
+
+> **Bắt đầu từ đây nếu mới tham gia dự án:** [Giới thiệu dự án từ con số 0](docs/PROJECT_OVERVIEW_FOR_NEWCOMERS_VI.md). **Luồng V399R1/MATD3–MASAC gần nhất đã thực sự chạy trên CPU, sơ đồ và lệnh tái lập:** [START_HERE_LATEST_FLOW_V399R1_VI.md](docs/START_HERE_LATEST_FLOW_V399R1_VI.md). Đây là prototype seed 44; không nhầm với V254/V255 (main lịch sử) hoặc V313 GPU.
 
 - **Baseline MATD3/MASAC mới:** [baselines/matd3_masac](baselines/matd3_masac).
 - **Cấu hình vanilla và ablation A0–A8:** [configs](baselines/matd3_masac/configs).
