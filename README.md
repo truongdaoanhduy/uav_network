@@ -2,6 +2,23 @@
 
 Bản source này được đồng bộ ngày **12-12-2026** từ các ZIP đã kiểm SHA256 trên CPU Sandbox. Source V399R1 được giữ ở nhánh sao lưu `backup/matd3-masac-v399r1-no-checkpoints-20261212` và sau đó được đưa lên `main` bằng fast-forward cùng tài liệu onboarding/flow. Các báo cáo và metadata trước thời điểm này có thể vẫn mô tả trạng thái main lịch sử; đọc [luồng mới nhất đã kiểm chứng](docs/START_HERE_LATEST_FLOW_V399R1_VI.md) để tránh nhầm.
 
+## Chạy end-to-end từ nhánh `main`
+
+Launcher mới **không viết lại thuật toán**, chỉ nối đúng các runner V399R1 CPU và V395/V399 unified FP32 có sẵn. Xem [luồng E2E + lệnh chạy, input/action/output, giới hạn GPU](docs/END_TO_END_MAIN_V399R1_VI.md).
+
+```bash
+# Real World V399R1, CPU, MATD3; chạy smoke ngắn để xác nhận wiring.
+python scripts/run_e2e.py --backend cpu-world --algo matd3 --smoke
+
+# Luồng đầy đủ của prototype cùng seed44 (512 collector steps, 4 World).
+python scripts/run_e2e.py --backend cpu-world --algo matd3 --seed 44
+
+# Synthetic self-test của unified FP32, KHÔNG phải World thật.
+python scripts/run_e2e.py --backend fp32-unified --algo masac --self-test
+```
+
+Dùng `bash run_e2e.sh` như cách gọi tương đương; hoặc `--dry-run` để xem lệnh mà không chạy. Log và checkpoint được lưu **ngoài Git** tại `~/uav_e2e_runs/`. Luồng GPU real World có option riêng, chưa được chứng nhận full CUDA World PASS.
+
 ## Bắt đầu ở đâu?
 
 > **Bắt đầu từ đây nếu mới tham gia dự án:** [Giới thiệu dự án từ con số 0](docs/PROJECT_OVERVIEW_FOR_NEWCOMERS_VI.md). **Luồng V399R1/MATD3–MASAC gần nhất đã thực sự chạy trên CPU, sơ đồ và lệnh tái lập:** [START_HERE_LATEST_FLOW_V399R1_VI.md](docs/START_HERE_LATEST_FLOW_V399R1_VI.md). Đây là prototype seed 44; không nhầm với V254/V255 (main lịch sử) hoặc V313 GPU.

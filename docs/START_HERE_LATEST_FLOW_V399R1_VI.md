@@ -2,6 +2,8 @@
 
 > Ngày đối chiếu: 12-12-2026. Đây là **luồng mới nhất đã chạy thử và lưu bằng chứng**, không phải tuyên bố có một job huấn luyện đang chạy. Không có tiến trình train MATD3/MASAC nào chạy tại thời điểm kiểm tra trên Sandbox. Tài liệu tách rõ **baseline nghiên cứu ngắn trên CPU** với **các pipeline GPU/production lịch sử**.
 
+> **Launcher end-to-end mới trên `main`:** `python scripts/run_e2e.py --backend cpu-world --algo matd3 --smoke` dùng chính `run_world.py` bên dưới; xem [END_TO_END_MAIN_V399R1_VI.md](END_TO_END_MAIN_V399R1_VI.md). Các lệnh/hyperparameters của từng profile vẫn cần giữ riêng.
+
 ## 1. Đọc trong 2 phút
 
 Dự án mô phỏng **6 UAV + 1 trạm điều khiển mặt đất (GCS)**. UAV phải tìm mục tiêu, đo đạc, duy trì pin và truyền bằng chứng về GCS qua mạng không dây. Mỗi UAV chỉ nhận observation cục bộ khi hành động; trong quá trình học, critic có thể dùng dữ liệu chung của nhóm (CTDE: centralized training, decentralized execution).
