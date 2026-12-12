@@ -5,7 +5,7 @@ from typing import Dict, Sequence, Tuple
 
 import numpy as np
 
-from ..communication.common import CsmaProtocolConfig
+from ..communication.common import CsmaProtocolConfig, APP_HEADER_B, US_PER_BYTE
 from .host_masks import checked_reset_mask
 from .layout_v67 import (
     ENV_SCALAR_FIELDS_V67,
@@ -25,117 +25,13 @@ from .state_v67 import (
     UAVNETSIM_NOISE_W,
     UAVNETSIM_SNR_TH_LIN,
     UAVNETSIM_TX_POWER_W,
+    UPSTREAM_DATA_HEADER_US,
+    SOURCE_PHY_ACK_CAP,
     wp,
 )
 
 
-def resolve_compact3_actions_v67_np(
-    actions: np.ndarray,
-    positions_xy: np.ndarray,
-    alive_mask: np.ndarray,
-    enable_peer_dissemination: bool = True,
-    dirty_dest: np.ndarray | None = None,
-    can_tx: np.ndarray | None = None,
-) -> np.ndarray:
-    """Legacy global-position resolver, separate from Warp's default HELLO-local policy."""
-    act = np.asarray(actions, dtype=np.int32)
-    pos = np.asarray(positions_xy, dtype=np.float32)
-    alive = np.asarray(alive_mask, dtype=bool)
-    e_n, u_n = act.shape
-    gcs_id = u_n
-    tx_ok = alive if can_tx is None else (alive & np.asarray(can_tx, dtype=bool))
-    dirty = None if dirty_dest is None else np.asarray(dirty_dest, dtype=bool)
-    out = np.full((e_n, u_n), -1, dtype=np.int32)
-    gcs_mask = (act == 1) & tx_ok
-    if dirty is not None:
-        gcs_mask = gcs_mask & dirty[:, :, gcs_id]
-    out[gcs_mask] = gcs_id
-    if not enable_peer_dissemination:
-        return out
-    peer_mask = (act == 2) & tx_ok
-    if not np.any(peer_mask):
-        return out
-    diff = pos[:, :, None, :] - pos[:, None, :, :]
-    dist = np.linalg.norm(diff, axis=-1)
-    eye = np.eye(u_n, dtype=bool)[None, :, :]
-    invalid = eye | (~alive[:, None, :])
-    if dirty is not None:
-        invalid = invalid | (~dirty[:, :, :u_n])
-    dist = np.where(invalid, np.inf, dist)
-    nearest = np.argmin(dist, axis=-1)
-    min_d = np.take_along_axis(dist, nearest[..., None], axis=-1)[..., 0]
-    valid_peer = peer_mask & np.isfinite(min_d)
-    out[valid_peer] = nearest[valid_peer]
-    return out
-
-
-def normalize_sensing_inputs(cell_id, detected, t_s, *, envs: int, uavs: int, cells: int):
-    """Validate signed cell sentinel -1, binary/bool outcome and int16 generation."""
-    c = np.asarray(cell_id)
-    d = np.asarray(detected)
-    if c.shape != (envs, uavs) or d.shape != (envs, uavs):
-        raise ValueError("sense_batch requires (envs,uavs) cell and detection arrays")
-    if c.dtype.kind not in "iu" or d.dtype.kind not in "iub":
-        raise ValueError("cell must be integer and detection must be integer or bool")
-    d_int = d.astype(np.int32)
-    if np.any((c < -1) | (c >= cells)) or np.any((d_int < 0) | (d_int > 1)):
-        raise ValueError("cell_id out of bounds or nonbinary detected flag")
-    if isinstance(t_s, bool) or not isinstance(t_s, (int, np.integer)):
-        raise ValueError("t_s must be an integer in int16-generation range [0,32767]")
-    t_val = int(t_s)
-    if not (0 <= t_val <= 32767):
-        raise ValueError("t_s must fit int16-generation timestamp range [0,32767]")
-    return c.astype(np.int32), d_int, t_val
-
-
-def normalize_compact_actions(actions, pos_xy, *, envs: int, uavs: int):
-    """Validate compact_3 policy-to-network interface without silent casts."""
-    a, p = np.asarray(actions), np.asarray(pos_xy, dtype=np.float32)
-    if a.shape != (envs, uavs) or a.dtype.kind not in "iu" or np.any((a < 0) | (a > 2)):
-        raise ValueError("compact_3 actions must be integer (envs,uavs) in {0,1,2}")
-    if p.shape != (envs, uavs, 2) or not np.isfinite(p).all():
-        raise ValueError("pos_xy must be finite (envs,uavs,2)")
-    return a.astype(np.int32), p
-
-
-def pending_slot_available(valid: int, now_us: int, expiry_us: int) -> bool:
-    """A pending E2E ACK owns its destination slot until expiry or clear."""
-    return not bool(valid) or int(now_us) >= int(expiry_us)
-
-
-def normalize_phy_inputs(positions, buildings, blackout_centers, *, envs: int, radios: int):
-    """Fail closed on invalid shapes/NaN *before* allocating or launching GPU kernels."""
-    p = np.asarray(positions, dtype=np.float32)
-    if p.shape != (envs, radios, 3) or not np.isfinite(p).all():
-        raise ValueError(f"positions must be finite ({envs}, {radios}, 3)")
-    def geometry_matrix(values, widths, dtype, error):
-        try:
-            array = np.asarray(values, dtype=dtype)
-        except (TypeError, ValueError) as exc:
-            raise ValueError(error) from exc
-        if array.shape == (0,):
-            # Accept the legacy empty sequence, but never flatten malformed arrays.
-            return array.reshape((0, widths[0]))
-        if array.ndim != 2 or array.shape[1] not in widths:
-            raise ValueError(error)
-        return array
-
-    b = geometry_matrix(buildings, (4, 5), np.float32, "buildings require shape (N,4) or tagged rectangles (N,5)")
-    # This adapter has one global blackout_r, not a radius per circle.
-    bo = geometry_matrix(
-        blackout_centers, (2,), np.float64,
-        "blackout centers require shape (M,2); (M,3) per-circle radii are unsupported by this PHY runtime",
-    )
-    if not np.isfinite(b).all() or not np.isfinite(bo).all():
-        raise ValueError("buildings and blackout centers must be finite")
-    # Legacy cylinder: (cx,cy,radius,height>0); V234 rectangle:
-    # (cx,cy,half_width,-half_length). A negative final component is a
-    # tagged rectangle, NOT an invalid negative height.
-    if (b.shape[0] > 0 and (np.any(b[:, 2] <= 0.0) or np.any(b[:, 3] == 0.0))) or (bo.shape[0] > 0 and not np.all(bo == np.floor(bo))):
-        raise ValueError("building radius/halfwidth must be positive and height/negative-halfheight nonzero; blackout centers integers")
-    if b.shape[1] == 5 and (np.any(b[:, 3] >= 0.0) or np.any(b[:, 4] <= 0.0)):
-        raise ValueError("five-column buildings require tagged rectangles with positive roof heights")
-    return p, b, bo.astype(np.int32)
+from .runtime_inputs_v383 import (resolve_compact3_actions_v67_np, normalize_sensing_inputs, normalize_compact_actions, pending_slot_available, normalize_phy_inputs)
 
 
 class WarpCompressedRadioNetworkV67:
@@ -151,9 +47,13 @@ class WarpCompressedRadioNetworkV67:
 
     @staticmethod
     def active_soa_bytes_per_environment(
-        num_uavs: int = 6, grid_w: int = 20, q_cap: int = Q_V67
+        num_uavs: int = 6, grid_w: int = 20, q_cap: int = Q_V67,
+        *, k_entries: int = K_V67, pending_window: int = 1,
     ) -> int:
-        return backing_bytes_per_environment_v67(num_uavs=num_uavs, grid_w=grid_w, q_cap=q_cap)
+        return backing_bytes_per_environment_v67(
+            num_uavs=num_uavs, grid_w=grid_w, q_cap=q_cap,
+            k_entries=k_entries, pending_window=pending_window,
+        )
 
     @staticmethod
     def default_phy_params() -> Dict[str, float]:
@@ -182,22 +82,89 @@ class WarpCompressedRadioNetworkV67:
         enable_peer_telemetry: bool = False,
         q_cap: int = Q_V67,
         protocol: CsmaProtocolConfig | None = None,
+        data_frame_profile: str = "v300_legacy",
+        k_entries: int = K_V67,
+        window_per_destination: int = 1,
+        overlap_weighted_sinr_optin: bool = False,
+        decouple_wait_ack: bool = False,
+        pdr_cohort_v308_optin: bool | None = None,
+        upstream_hello_jitter: bool = False,
+        routing_profile: str = "legacy",
+        source_multichannel: bool = False,
+        neighbor82_v377: bool = False,
+        dsdv_app_ack_priority_v388: bool = False,
+        coalesce_queued_app_ack_v388: bool = False,
     ):
         if not HAS_WARP:
             raise RuntimeError("warp-lang is required for WarpCompressedRadioNetworkV67")
+        for key,value in (("dsdv_app_ack_priority_v388",dsdv_app_ack_priority_v388),
+                          ("coalesce_queued_app_ack_v388",coalesce_queued_app_ack_v388)):
+            if type(value) is not bool:raise ValueError(f'{key} must be bool')
+            if value and routing_profile not in ('dsdv','neighbor82'):
+                raise ValueError(f'{key} requires a mode2 routing profile')
+        if type(neighbor82_v377) is not bool:
+            raise ValueError("neighbor82_v377 must be bool")
+        if neighbor82_v377 and routing_profile not in ("dsdv", "neighbor82"):
+            raise ValueError("Neighbor82 requires the source-compatible packet MAC/ACK ABI")
+        if routing_profile == "neighbor82" and not neighbor82_v377:
+            raise ValueError("Explicit neighbor82 routing profile requires Neighbor82 packet mode")
+        # An 82-byte HELLO always carries a 20-byte pose/timestamp payload.
+        # Without this snapshot enabled, HELLO packets are generated and
+        # decoded but direct-neighbor sequence/position state stays empty.
+        # Reject the invalid combination instead of silently losing links.
+        if neighbor82_v377 and enable_peer_telemetry is not True:
+            raise ValueError("Neighbor82 requires enable_peer_telemetry=True for HELLO82 decoding")
+        if neighbor82_v377 and routing_profile != "neighbor82":
+            raise ValueError("Neighbor82 packet mode requires routing_profile=neighbor82")
+        if type(source_multichannel) is not bool:
+            raise ValueError("source_multichannel must be bool")
+        if source_multichannel and routing_profile not in ("dsdv", "neighbor82"):
+            raise ValueError("Original source 1/6/11 port supports mode-2 profiles only")
+        if type(overlap_weighted_sinr_optin) is not bool:
+            raise ValueError("overlap_weighted_sinr_optin must be bool")
+        if type(decouple_wait_ack) is not bool:
+            raise ValueError("decouple_wait_ack must be bool")
+        if type(upstream_hello_jitter) is not bool:
+            raise ValueError("upstream_hello_jitter must be bool")
+        if routing_profile not in ("legacy", "greedy", "dsdv", "neighbor82"):
+            raise ValueError("routing_profile must be legacy, greedy, dsdv or neighbor82")
+        if pdr_cohort_v308_optin is None:
+            pdr_cohort_v308_optin=routing_profile in ('dsdv','neighbor82')
+        elif type(pdr_cohort_v308_optin) is not bool:
+            raise ValueError('pdr_cohort_v308_optin must be bool or None')
+        elif routing_profile in ('dsdv','neighbor82') and not pdr_cohort_v308_optin:
+            raise ValueError('source-compatible mode2 requires PDR v308 cohorts enabled')
         for name, value in (("num_envs", num_envs), ("num_uavs", num_uavs), ("grid_w", grid_w)):
             if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
                 raise ValueError(f"{name} must be an integer")
         if int(num_envs) >= 1 << 27:
             raise ValueError("MAC RNG key supports fewer than 2**27 environments")
-        if not aoi_ewma:
-            raise NotImplementedError("generation-only ACK watermarks support only EWMA mode")
+        # Raw-count mode is safe with generation-only ACK watermarks when each
+        # source/cell generation is strictly increasing and its cumulative
+        # positive/negative counts are monotone; validator + sense_batch
+        # enforce the first property, the raw branch enforces the second.
         if not np.isfinite(aoi_eta) or aoi_eta < 0:
             raise ValueError("aoi_eta must be finite and non-negative")
         if isinstance(q_cap, (bool, np.bool_)) or not isinstance(q_cap, (int, np.integer)):
             raise ValueError("q_cap must be an integer")
+        if type(k_entries) is not int or not (1 <= k_entries <= K_V67):
+            raise ValueError(f"k_entries must be int in [1, {K_V67}]")
+        if type(window_per_destination) is not int or window_per_destination not in (1, 2, 4):
+            raise ValueError("window_per_destination must be 1, 2, or 4")
         if not (1 <= int(q_cap) <= Q_V67_MAX):
             raise ValueError(f"q_cap must lie in [1, {Q_V67_MAX}] (int8 active_slot limit)")
+        # A source DATA transmitter owns one MAC frame at a time; the
+        # minimum 802.11b DATA airtime exceeds the 130us (SIFS+ACK) PHY
+        # sidecar lifetime. Thus <= (R-1) simultaneous source ACKs can be
+        # outstanding toward any one receiver. Six UAV + GCS needs <=6,
+        # which fits the 8 slots. Larger source topologies need an explicit
+        # higher-capacity implementation, not a silent unproven truncation.
+        if routing_profile in ("dsdv", "neighbor82") and int(num_uavs) > SOURCE_PHY_ACK_CAP:
+            raise ValueError(
+                f"source PHY ACK requires >= {num_uavs} concurrent slots per radio; "
+                f"this build provides {SOURCE_PHY_ACK_CAP}. "
+                "Reduce the number of UAVs or increase verified ACK capacity."
+            )
         proto = CsmaProtocolConfig() if protocol is None else protocol
         if not isinstance(proto, CsmaProtocolConfig):
             raise ValueError("protocol must be a CsmaProtocolConfig instance")
@@ -213,6 +180,7 @@ class WarpCompressedRadioNetworkV67:
             assert_network_allocation_fits(
                 int(num_envs), int(num_uavs), int(grid_w),
                 free_bytes=int(warp_device.free_memory), q_cap=int(q_cap),
+                k_entries=k_entries, pending_window=window_per_destination,
             )
         from .state_v67 import NetworkBuffersV67, SimDimsV67
 
@@ -234,17 +202,43 @@ class WarpCompressedRadioNetworkV67:
         self.q_cap = int(q_cap)
         self.protocol = proto
         self.dims.q_cap = self.q_cap
-        self.dims.p_cap = max(1, self.num_uavs)
-        self.dims.k_entries = K_V67
+        self.dims.p_cap = max(1, self.num_uavs) * window_per_destination
+        self.window_per_destination = window_per_destination
+        self.dims.k_entries = int(k_entries)
         self.dims.max_hops = max(6, self.num_uavs)
         self.dims.scalable_wire = 1 if (self.num_uavs > 8 or self.num_cells > 512) else 0
         self.dims.enable_data_mule = 1 if enable_data_mule else 0
         self.dims.enable_peer = 1 if enable_peer else 0
         self.dims.enable_peer_telemetry = 1 if enable_peer_telemetry else 0
+        self.dims.hello_power_control = 0  # only explicit V337 pilot enables it
+        self.dims.data_power_control = 0  # V343 separate opt-in
+        self.dims.radio_listen_energy = 0  # V345 opt-in
+        self.dims.tx_power_w = 0.1
+        self.dims.gcs_hello_tx_power_w = 0.1
+        self.dims.ack_tx_power_w = 0.0  # inherit step TX power; mission wrappers set explicit ACK power
+        self.dims.ack_power_control_v392 = 0
+        self.dims.pa_slope = 5.0  # V392 opt-in only; all legacy source paths stay unchanged
         self.dims.decentralized_peer_select = 1 if decentralized_peer_select else 0
         self.dims.aoi_ewma = 1 if aoi_ewma else 0
         self.dims.aoi_eta = float(aoi_eta)
         self.dims.rx_lock_on_cca = 1 if rx_lock_on_cca else 0
+        self.dims.overlap_weighted_sinr_optin = int(overlap_weighted_sinr_optin)
+        self.dims.decouple_wait_ack = int(decouple_wait_ack)
+        self.dims.upstream_hello_jitter = int(upstream_hello_jitter)
+        self.routing_profile = routing_profile
+        self.dims.route_mode = {"legacy": 0, "greedy": 1, "dsdv": 2, "neighbor82": 2}[routing_profile]
+        # Neighbor82 deliberately retains source-compatible mode-2 MAC/ACK,
+        # but has NO DSDV distance-vector computation or advertisements.
+        self.dims.neighbor82_v377 = int(neighbor82_v377)
+        self.dims.dsdv_app_ack_priority_v388 = int(dsdv_app_ack_priority_v388)
+        self.dims.coalesce_queued_app_ack_v388 = int(coalesce_queued_app_ack_v388)
+        self.neighbor82_v377 = neighbor82_v377
+        # Source DSDV accepts advertised route metrics beyond the network
+        # diameter; packet forwarding remains independently loop-guarded.
+        if self.dims.route_mode == 2:
+            self.dims.max_hops = 126
+        self.dims.source_multichannel = int(source_multichannel)
+        self.source_multichannel = source_multichannel
         self.dims.node_mask_all = (1 << self.radio_n) - 1
         self.dims.difs_us = int(proto.difs_us)
         self.dims.sifs_us = int(proto.sifs_us)
@@ -258,6 +252,22 @@ class WarpCompressedRadioNetworkV67:
         self.dims.enable_strongest_capture = int(enable_strongest_capture)
         self.dims.max_retx = int(proto.max_retries)
         self.dims.ack_timeout_us = int(proto.ack_timeout_us)
+        if type(data_frame_profile) is not str or data_frame_profile not in (
+            "v300_legacy", "uavnetsim_header", "uavnetsim_plus_ds_app"
+        ):
+            raise ValueError("data_frame_profile must be v300_legacy, uavnetsim_header or uavnetsim_plus_ds_app")
+        # The upstream IP/MAC/PHY header contributes 232 us at 2 Mbps.
+        # Our evidence protocol has an ADDITIONAL 12-byte application header.
+        # Do not omit it merely to force total DATA airtime to upstream 232 us.
+        self.data_frame_profile = data_frame_profile
+        if data_frame_profile == "uavnetsim_header":
+            self.dims.data_header_us = UPSTREAM_DATA_HEADER_US
+        elif data_frame_profile == "uavnetsim_plus_ds_app":
+            self.dims.data_header_us = UPSTREAM_DATA_HEADER_US + APP_HEADER_B * US_PER_BYTE
+        else:
+            # Historical V300: 58B upstream + 12B DS application == 280 us.
+            # Same numeric value; the source of those borrowed 58B is now single-source.
+            self.dims.data_header_us = UPSTREAM_DATA_HEADER_US + APP_HEADER_B * US_PER_BYTE
 
         self.state = NetworkBuffersV67()
         self.data = {}
@@ -267,18 +277,21 @@ class WarpCompressedRadioNetworkV67:
             np.dtype(np.int16): wp.int16,
             np.dtype(np.uint16): wp.uint16,
             np.dtype(np.int32): wp.int32,
+            np.dtype(np.int64): wp.int64,
             np.dtype(np.uint32): wp.uint32,
             np.dtype(np.uint64): wp.uint64,
             np.dtype(np.float16): wp.float16,
             np.dtype(np.float32): wp.float32,
         }
-        shapes = make_shapes_v67(num_uavs=self.num_uavs, grid_w=self.grid_w, q_cap=self.q_cap)
+        shapes = make_shapes_v67(num_uavs=self.num_uavs, grid_w=self.grid_w, q_cap=self.q_cap, k_entries=k_entries, pending_window=window_per_destination)
         for name, (shape, dtype) in shapes.items():
             dt = dt_map[np.dtype(dtype)]
             full_shape = (self.envs,) if name in ENV_SCALAR_FIELDS_V67 else (self.envs, *shape)
             arr = wp.zeros(full_shape, dtype=dt, device=device)
             self.data[name] = arr
             setattr(self.state, name, arr)
+        wp.copy(self.data["pdr_cohort_v308_enabled"],
+                wp.full(self.envs, int(pdr_cohort_v308_optin), dtype=wp.int32, device=device))
         self._dest_buf = wp.zeros((self.envs, self.num_uavs), dtype=wp.int32, device=device)
         self.reset()
 
@@ -310,7 +323,7 @@ class WarpCompressedRadioNetworkV67:
         obstacle_model: str = "binary_nlos",
         per_building_loss_db: float = 12.0,
     ) -> None:
-        models = ("binary_nlos", "multi_obstacle", "rf_opaque", "rooftop_knife_edge")
+        models = ("binary_nlos", "multi_obstacle", "rf_opaque", "rooftop_knife_edge", "uavnetsim_a2a")
         if obstacle_model not in models:
             raise ValueError("unknown RF obstacle model")
         if not np.isfinite(per_building_loss_db) or per_building_loss_db < 0:
@@ -384,6 +397,8 @@ class WarpCompressedRadioNetworkV67:
         snr_threshold: float = UAVNETSIM_SNR_TH_LIN,
         check_host_guards: bool = True,
         failed=None,
+        clear_accumulators: bool = True,
+        event_budget_baseline = None,
     ) -> None:
         from .kernels.events_v67 import step_v67, step_v67_unfailed
         if type(duration_us) is not int or duration_us <= 0 or duration_us >= 2_000_000_000:
@@ -396,14 +411,41 @@ class WarpCompressedRadioNetworkV67:
                 raise ValueError(f"{name} must be finite and positive")
         if check_host_guards and np.any(self.data["now"].numpy().astype(np.int64) + duration_us >= 2_000_000_000):
             raise OverflowError("Network event clock approaching NEVER_US int32 sentinel")
+        if type(clear_accumulators) is not bool or (not clear_accumulators and failed is None):
+            raise ValueError('clear_accumulators=False requires explicit failed mask')
+        if not clear_accumulators and event_budget_baseline is None:
+            raise ValueError('sliced MAC steps require a shared event_budget_baseline')
+        if event_budget_baseline is not None and (not isinstance(event_budget_baseline, wp.array)
+                or event_budget_baseline.shape != (self.envs,)
+                or event_budget_baseline.dtype != wp.int32
+                or str(event_budget_baseline.device) != str(self.device)):
+            raise ValueError('event_budget_baseline must be CPU/device-local int32[envs]')
+        # One billed accumulator window has one PA base power. Do not
+        # mix slices with different base TX powers without settling the window.
+        if not clear_accumulators and hasattr(self,'_window_tx_power_w') and abs(
+                float(tx_power_w)-self._window_tx_power_w)>1.e-12:
+            raise ValueError('tx_power_w must remain constant within one billing window (clear_accumulators=False)')
+        if clear_accumulators:
+            self._window_tx_power_w=float(tx_power_w)
         inputs = [self.state, self.dims, int(duration_us), int(max_events),
                   float(tx_power_w), float(cca_threshold_w), float(noise_w), float(snr_threshold)]
         kernel = step_v67
         if failed is not None:
             kernel = step_v67_unfailed
-            inputs.append(failed)
+            if event_budget_baseline is None:
+                # Backwards compatible single-window budget; no host readback.
+                event_budget_baseline = self.data['event_count']
+            inputs.extend((failed, int(clear_accumulators), event_budget_baseline))
         else:
             self.data["tx_airtime"].zero_()
+            self.data["hello_extra_energy_j"].zero_()
+            self.data["data_extra_energy_j"].zero_()
+            self.data["ack_extra_energy_j_v392"].zero_()
+            self.data["data_tx_airtime_us"].zero_()
+            self.data["rx_decoded_airtime_us"].zero_()
+            self.data["tx_union_airtime_us_v388"].zero_()
+            self.data["radio_listen_energy_j"].zero_()
+            self.data["hello_tx_airtime_us"].zero_()
         wp.launch(kernel, dim=self.envs, inputs=inputs, device=self.device)
         if check_host_guards:
             faults = self.data["overflow"].numpy()
@@ -411,6 +453,10 @@ class WarpCompressedRadioNetworkV67:
                 raise ValueError("EWMA sensing generations must be strictly increasing per source/cell; reset invalid environments")
             if np.any(faults):
                 raise RuntimeError("Warp packet-event budget exceeded; invalid transition blocked")
+
+    def uavnetsim_metrics_v312(self) -> dict:
+        from .metrics_v312 import read_uavnetsim_gcs_metrics_v312
+        return read_uavnetsim_gcs_metrics_v312(self)
 
     def snapshot(self, names=("now", "overflow", "stats_gcs", "stats_peer", "stats_mac_ack", "stats_e2e", "q_count")):
         return {n: self.data[n].numpy().copy() for n in names}

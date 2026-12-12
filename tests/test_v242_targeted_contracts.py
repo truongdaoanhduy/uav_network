@@ -14,10 +14,10 @@ from zhang_xue.mobility.flight_safety_energy import ZengBatteryConfig,uav_step_e
 
 
 # An actual V67 SoA kernel; pass same state used by the full radio runtime.
-from zhang_xue.gpu.state_v67 import NetworkBuffersV67
+from zhang_xue.gpu.state_v67 import NetworkBuffersV67,SimDimsV67
 @wp.kernel
-def _probe_retx_slot(s:NetworkBuffersV67,out:wp.array(dtype=wp.int32)):
-    out[0]=_select_routable_slot_v67(s,0,0,0)
+def _probe_retx_slot(s:NetworkBuffersV67,d:SimDimsV67,out:wp.array(dtype=wp.int32)):
+    out[0]=_select_routable_slot_v67(s,d,0,0,0)
 
 @wp.kernel
 def _probe_rng(out:wp.array(dtype=wp.uint32)):
@@ -51,7 +51,7 @@ def test_retransmission_owns_original_queue_slot_over_new_e2e_ack_and_hello(devi
     _write(net,'active_slot',[[0,-1,-1]])
     _write(net,'retries',[[1,0,0]])
     out=wp.zeros(1,dtype=wp.int32,device=device)
-    wp.launch(_probe_retx_slot,dim=1,inputs=[net.state,out],device=device)
+    wp.launch(_probe_retx_slot,dim=1,inputs=[net.state,net.dims,out],device=device)
     assert int(out.numpy()[0])==0,'A later E2E_ACK may not steal DATA retry ownership'
 
 

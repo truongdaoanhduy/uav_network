@@ -1,0 +1,64 @@
+{
+  "version": "MATD3_ACTIVATION_OBSNORM_SEED44_V1_20261212",
+  "base_seed": 44,
+  "device": "cpu",
+  "source_scope": "Full focused MATD3/MASAC learners and adapters; external V399R1 World dependency",
+  "experiments": {
+    "offline_cases": 9,
+    "online_cases": 9,
+    "sequential": true,
+    "offline_critic_updates_each": 1000,
+    "online_critic_updates_each": 448
+  },
+  "verification": {
+    "tests": 26,
+    "passed": 26,
+    "failed": 0,
+    "receipt": "evidence/24_FINAL_REGRESSION_GREEN_RECEIPT.json",
+    "scope": "Focused package only; not all historical repo tests"
+  },
+  "baseline_archive_sha256": "28220c93a7fc016fe45f4ff424cd6d398c2e640c56726ef974d05ede2df9d69f",
+  "identities": {
+    "dataset_sha256": [
+      "7f63dea2283b05ca2ea485999ea8da54a26a5de0990a478c222de19ddf9afc6d"
+    ],
+    "schedule_sha256": [
+      "5f1ae4bf5eb7fb69a2aa51f49aaa248335b0b6451fb5b2fc14b574f89ce30443"
+    ],
+    "init_actor_sha256": [
+      "7303213656c76e378b0696ccf962e62d4b1375e1c23ebf83db2aa423e7b6a15a"
+    ],
+    "init_critic_sha256": [
+      "71154006f4de612105359b320bf7579e0b173f1037840170533d3e8392315d1b"
+    ],
+    "world_warmup_sha256": [
+      "625b32720de763847f4cf21efd40e1942aaaa4223ab20b36e5c7beec1be7bea6"
+    ],
+    "world_source_hash": [
+      "f8cd29a54de50a5d1a3b7d1e396cc06c55a5b17d07a9d5f282e0d06089b893c0"
+    ]
+  },
+  "checkpoint_scope": "CPU learner only; all18weights retained in Sandbox with CHECKPOINT_MANIFEST; no production/full World checkpoint compatibility claim",
+  "not_validated": [
+    "CUDA learner/World",
+    "multi-seed robustness",
+    "convergence",
+    "complete SimBa adaptive RSNorm/residual architecture",
+    "global/historical repository test closure"
+  ],
+  "source_files": {
+    "src/uav_baselines/__init__.py": "e26755d6a72ba5f4a116fbbb68b475b728729f7cec1a6bfe1340e1b65380d668",
+    "src/uav_baselines/activation_diagnostics.py": "e19c2a20e8903ae130b7829300f99ecba72ac94c692e98527b4a973353793c80",
+    "src/uav_baselines/common.py": "0a69946b2c1dedae5d08bad97f1b73f1312b10adc66c7415e9a79e77e40561b8",
+    "src/uav_baselines/config.py": "6c7d2b3a1282df41acd714a2522ae63da991825c4fab9c2916a34ccf3038bf22",
+    "src/uav_baselines/diagnostics.py": "4274457f495152b786b4bced6011b8649692fd57866c5892c35b1a5096981a30",
+    "src/uav_baselines/experiment.py": "1f95ec98b9dcfd976022a9b9c5db68373ae02e6e3c3a64b796f1656434ab0b74",
+    "src/uav_baselines/masac.py": "96de1838a4638381a0530ef8be5f6feb7ffbd04e9be9cf5bf139fb0b10a601cd",
+    "src/uav_baselines/matd3.py": "8248102c8e50a8d2d3badef254bd1b88d382badd850213da63a68d43e0bc87d4",
+    "src/uav_baselines/networks.py": "c83deeea71d24c0c6789cd24faf3556777572ac6070ba1cd89ab9c5359df86eb",
+    "src/uav_baselines/replay.py": "661a657f2f220458598e543661a8d21f976418426e9fec8ba3aa591f07255034",
+    "src/uav_baselines/run_replay.py": "6153907f096968e175e3ee7b72057bda008f0a6ad216e729ef0575705fef7f0e",
+    "src/uav_baselines/run_world.py": "e5b934668e03e2ce30fb019ca298d44eca00b1aaf2ac0db45f771495e59c5bb3",
+    "src/uav_baselines/world_adapter.py": "6b5fb220c7e2021089ff2c61bd13c0534edecab58180f02f75291136f0422334"
+  }
+}

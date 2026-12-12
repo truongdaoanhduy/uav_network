@@ -24,6 +24,10 @@ def tensor_batch(batch, device):
 def gradient_norm_and_clip(parameters, grad_clip, mode="global", *, error_if_nonfinite=True):
     """Apply clipping; report global norm or max tensor norm for per-parameter mode."""
     parameters = list(parameters)
+    if not any(p.grad is not None for p in parameters):
+        return torch.zeros((),device=parameters[0].device if parameters else "cpu")
+    if grad_clip == 0:
+        mode = "none"  # zero means disabled; finite gradients are still required
     if mode == "global" and _enabled("UAV_FAST_GRAD_CLIP"):
         # Avoid a duplicate full-gradient norm reduction. PyTorch computes the
         # global pre-clipping norm and applies exactly the same clip threshold.
@@ -64,7 +68,7 @@ def gradient_norm_and_clip(parameters, grad_clip, mode="global", *, error_if_non
 
 
 def step_optimizer(loss, optimizer, parameters, grad_clip, check_finite=True, grad_clip_mode="global"):
-    if check_finite and not torch.isfinite(loss):
+    if not torch.isfinite(loss):
         raise FloatingPointError("Non-finite learner loss")
     parameters = list(parameters)
     optimizer.zero_grad(set_to_none=True)
@@ -76,6 +80,8 @@ def step_optimizer(loss, optimizer, parameters, grad_clip, check_finite=True, gr
 
 def scalar_metrics(values):
     keys = list(values)
+    if not keys:
+        return {}
     # Metrics may mix Python/CPU scalars with learner scalars on CUDA. Move each
     # detached scalar to host before stacking; this is telemetry-only and does
     # not participate in the learner graph or optimizer step.
@@ -85,10 +91,10 @@ def scalar_metrics(values):
         # preserve the original implementation, including output key order.
         tensors = [torch.as_tensor(values[k]).detach() for k in keys]
         if (all(t.is_cuda and t.device == tensors[0].device
-                and t.shape == tensors[0].shape for t in tensors)):
+                and t.shape == tensors[0].shape and t.dtype == tensors[0].dtype for t in tensors)):
             return dict(zip(keys, torch.stack(tensors).cpu().tolist()))
     tensors = [torch.as_tensor(values[k]).detach().cpu() for k in keys]
-    return dict(zip(keys, torch.stack(tensors).tolist()))
+    return {key: tensor.item() for key,tensor in zip(keys,tensors)}
 
 
 def step_actor_optimizers(losses, optimizers, parameter_groups, grad_clip, check_finite=True,
@@ -98,7 +104,7 @@ def step_actor_optimizers(losses, optimizers, parameter_groups, grad_clip, check
     Peers in each loss must be detached. No actor Adam step occurs until every
     actor gradient is finite, including when scalar metrics are disabled.
     """
-    if check_finite and not torch.isfinite(torch.stack(losses)).all():
+    if not torch.isfinite(torch.stack(losses)).all():
         raise FloatingPointError("Non-finite actor loss")
     parameter_groups = [list(parameters) for parameters in parameter_groups]
     for optimizer in optimizers:

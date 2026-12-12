@@ -1,0 +1,223 @@
+{
+  "schema": "BASELINE_REFERENCE_PINNED_SOURCE_REVIEW",
+  "date": "2026-12-12",
+  "method": "GitHub connector GET; static source inspection only, no training or test execution.",
+  "benchmarl": {
+    "repository": "facebookresearch/BenchMARL",
+    "commit": "65d649d80e0bdcbdbe2c5d6a3f02dbfed8f0bec1",
+    "version": "1.5.2",
+    "sources": [
+      {
+        "path": "benchmarl/algorithms/maddpg.py",
+        "blob_sha": "ce3639146e462a0eaf02178786c148cd1fcf0209",
+        "url": "https://github.com/facebookresearch/BenchMARL/blob/65d649d80e0bdcbdbe2c5d6a3f02dbfed8f0bec1/benchmarl/algorithms/maddpg.py",
+        "local_path": "/workspace/scratch/8217c5b4c312/baseline_focus/reference/benchmarl/benchmarl/algorithms/maddpg.py",
+        "local_sha256": "19d6623969e7c59a8b9ec32da7cbe5a6090ca1160d23e07e3b8fea2074d47fa5",
+        "bytes": 9984,
+        "git_blob_verified": true
+      },
+      {
+        "path": "benchmarl/algorithms/masac.py",
+        "blob_sha": "c39b9addbb2e246d68139aca4c0fdb04e79b7555",
+        "url": "https://github.com/facebookresearch/BenchMARL/blob/65d649d80e0bdcbdbe2c5d6a3f02dbfed8f0bec1/benchmarl/algorithms/masac.py",
+        "local_path": "/workspace/scratch/8217c5b4c312/baseline_focus/reference/benchmarl/benchmarl/algorithms/masac.py",
+        "local_sha256": "e20ce2bc5af7fc0813a43c5fbc2b110faaddc8a351c1de63002e04c5884d5a1c",
+        "bytes": 23774,
+        "git_blob_verified": true
+      },
+      {
+        "path": "benchmarl/algorithms/__init__.py",
+        "blob_sha": "5b6d79ceb870a511e617606f8e938c3c57f1f421",
+        "url": "https://github.com/facebookresearch/BenchMARL/blob/65d649d80e0bdcbdbe2c5d6a3f02dbfed8f0bec1/benchmarl/algorithms/__init__.py",
+        "local_path": "/workspace/scratch/8217c5b4c312/baseline_focus/reference/benchmarl/benchmarl/algorithms/__init__.py",
+        "local_sha256": "a103cd37746843e866d908b1f7327dc02936d0f972ced20eb3f9aaa470d0ecfe",
+        "bytes": 1273,
+        "git_blob_verified": true
+      },
+      {
+        "path": "benchmarl/models/mlp.py",
+        "blob_sha": "55c66e8c1634474967a35c47fda7dfe6493bd870",
+        "url": "https://github.com/facebookresearch/BenchMARL/blob/65d649d80e0bdcbdbe2c5d6a3f02dbfed8f0bec1/benchmarl/models/mlp.py",
+        "local_path": "/workspace/scratch/8217c5b4c312/baseline_focus/reference/benchmarl/benchmarl/models/mlp.py",
+        "local_sha256": "f1688aa1229795ef287964c85eec7368c982834068f623bc56a730acbda760a4",
+        "bytes": 6481,
+        "git_blob_verified": true
+      },
+      {
+        "path": "benchmarl/conf/algorithm/maddpg.yaml",
+        "blob_sha": "ca0a210edc7935ac37439263e00a85ffd7ab3a64",
+        "url": "https://github.com/facebookresearch/BenchMARL/blob/65d649d80e0bdcbdbe2c5d6a3f02dbfed8f0bec1/benchmarl/conf/algorithm/maddpg.yaml",
+        "local_path": "/workspace/scratch/8217c5b4c312/baseline_focus/reference/benchmarl/benchmarl/conf/algorithm/maddpg.yaml",
+        "local_sha256": "b7e61b35200306ba7f3becd63fb8ecd241fcaa782382fa2024deae225fa9d6a4",
+        "bytes": 127,
+        "git_blob_verified": true
+      },
+      {
+        "path": "benchmarl/conf/algorithm/masac.yaml",
+        "blob_sha": "b05f26eb5e1986d1fabb798cd716d8980a631efe",
+        "url": "https://github.com/facebookresearch/BenchMARL/blob/65d649d80e0bdcbdbe2c5d6a3f02dbfed8f0bec1/benchmarl/conf/algorithm/masac.yaml",
+        "local_path": "/workspace/scratch/8217c5b4c312/baseline_focus/reference/benchmarl/benchmarl/conf/algorithm/masac.yaml",
+        "local_sha256": "8c9611eba85e144a1fedeabc198a229d1014fc6c896c33148e5d77139f8c4af2",
+        "bytes": 337,
+        "git_blob_verified": true
+      },
+      {
+        "path": "benchmarl/experiment/experiment.py",
+        "blob_sha": "df49737abcaaaa74ed9a60536edb240e9176a9c4",
+        "url": "https://github.com/facebookresearch/BenchMARL/blob/65d649d80e0bdcbdbe2c5d6a3f02dbfed8f0bec1/benchmarl/experiment/experiment.py",
+        "local_path": "/workspace/scratch/8217c5b4c312/baseline_focus/reference/benchmarl/benchmarl/experiment/experiment.py",
+        "local_sha256": "4325a6c05c00c36b198249b35c4b59db690aa13fd77b92119390fda5b9925e46",
+        "bytes": 41132,
+        "git_blob_verified": true
+      },
+      {
+        "path": "LICENSE",
+        "blob_sha": "b93be90515ccd0b9daedaa589e42bf5929693f1f",
+        "url": "https://github.com/facebookresearch/BenchMARL/blob/65d649d80e0bdcbdbe2c5d6a3f02dbfed8f0bec1/LICENSE",
+        "local_path": "/workspace/scratch/8217c5b4c312/baseline_focus/reference/benchmarl/LICENSE",
+        "local_sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93",
+        "bytes": 1088,
+        "git_blob_verified": true
+      },
+      {
+        "path": "benchmarl/conf/model/layers/mlp.yaml",
+        "blob_sha": "233d8cbeb200c5f26bbee92c39d50df5e085a052",
+        "url": "https://github.com/facebookresearch/BenchMARL/blob/65d649d80e0bdcbdbe2c5d6a3f02dbfed8f0bec1/benchmarl/conf/model/layers/mlp.yaml",
+        "local_path": "/workspace/scratch/8217c5b4c312/baseline_focus/reference/benchmarl/benchmarl/conf/model/layers/mlp.yaml",
+        "local_sha256": "f0de72c1b5f8d99fa94372680fd3a124226dc4ae5f47e51ce5ddb7b8c136cd67",
+        "bytes": 177,
+        "git_blob_verified": true
+      },
+      {
+        "path": "benchmarl/algorithms/common.py",
+        "blob_sha": "07ba94e49c2c3797fa0987b160a2f03ad2729c4b",
+        "url": "https://github.com/facebookresearch/BenchMARL/blob/65d649d80e0bdcbdbe2c5d6a3f02dbfed8f0bec1/benchmarl/algorithms/common.py",
+        "local_path": "/workspace/scratch/8217c5b4c312/baseline_focus/reference/benchmarl/benchmarl/algorithms/common.py",
+        "local_sha256": "e244184db58053a76d1986bb9858d7457d61189b58612cc74bf5170e75f0e118",
+        "bytes": 17405,
+        "git_blob_verified": true
+      }
+    ],
+    "license": "MIT; LICENSE saved"
+  },
+  "torchrl": {
+    "repository": "pytorch/rl",
+    "tag": "v0.10.0",
+    "commit": "bfb30efda634a2c2bddeebf7b97ce2e3c9c8aff3",
+    "sources": [
+      {
+        "path": "torchrl/objectives/ddpg.py",
+        "blob_sha": "f55adaa78f1bef69cb2228e9893e8d664cc3382b",
+        "url": "https://github.com/pytorch/rl/blob/bfb30efda634a2c2bddeebf7b97ce2e3c9c8aff3/torchrl/objectives/ddpg.py",
+        "commit": "bfb30efda634a2c2bddeebf7b97ce2e3c9c8aff3",
+        "local_path": "/workspace/scratch/8217c5b4c312/baseline_focus/reference/torchrl/torchrl/objectives/ddpg.py",
+        "local_sha256": "a24f4a41e628e26c03af6f8fcff5aecd4a79c60d7fce004d7a08ced18d04d3e2",
+        "bytes": 17780,
+        "git_blob_verified": true
+      },
+      {
+        "path": "torchrl/objectives/td3.py",
+        "blob_sha": "b5623774d82c36b7f68a16a6ac83f64004c43c63",
+        "url": "https://github.com/pytorch/rl/blob/bfb30efda634a2c2bddeebf7b97ce2e3c9c8aff3/torchrl/objectives/td3.py",
+        "commit": "bfb30efda634a2c2bddeebf7b97ce2e3c9c8aff3",
+        "local_path": "/workspace/scratch/8217c5b4c312/baseline_focus/reference/torchrl/torchrl/objectives/td3.py",
+        "local_sha256": "4679641b30414d8d0aadf44acadb056cdca8554cb61cb7f048be3ff584117a9f",
+        "bytes": 23190,
+        "git_blob_verified": true
+      },
+      {
+        "path": "torchrl/objectives/sac.py",
+        "blob_sha": "7a5e83073cad9256c2429cb916e75cc530763700",
+        "url": "https://github.com/pytorch/rl/blob/bfb30efda634a2c2bddeebf7b97ce2e3c9c8aff3/torchrl/objectives/sac.py",
+        "commit": "bfb30efda634a2c2bddeebf7b97ce2e3c9c8aff3",
+        "local_path": "/workspace/scratch/8217c5b4c312/baseline_focus/reference/torchrl/torchrl/objectives/sac.py",
+        "local_sha256": "db5011dc60bdb5cbd7025584e26d9a6e9d546600cac8b7a0103883f3e12325b4",
+        "bytes": 69232,
+        "git_blob_verified": true
+      },
+      {
+        "path": "torchrl/objectives/value/functional.py",
+        "blob_sha": "1615b8688cd85ba6c04e858fa79a0e35eb9718ec",
+        "url": "https://github.com/pytorch/rl/blob/bfb30efda634a2c2bddeebf7b97ce2e3c9c8aff3/torchrl/objectives/value/functional.py",
+        "commit": "bfb30efda634a2c2bddeebf7b97ce2e3c9c8aff3",
+        "local_path": "/workspace/scratch/8217c5b4c312/baseline_focus/reference/torchrl/torchrl/objectives/value/functional.py",
+        "local_sha256": "e8179f2560fe173be3feee9bc88f0266582b66d0ce2112b448c9754a8ec626e0",
+        "bytes": 49661,
+        "git_blob_verified": true
+      },
+      {
+        "path": "torchrl/modules/distributions/continuous.py",
+        "blob_sha": "6ac5a991ead9906e46778d9054c11ffbba7eb9f0",
+        "url": "https://github.com/pytorch/rl/blob/bfb30efda634a2c2bddeebf7b97ce2e3c9c8aff3/torchrl/modules/distributions/continuous.py",
+        "commit": "bfb30efda634a2c2bddeebf7b97ce2e3c9c8aff3",
+        "local_path": "/workspace/scratch/8217c5b4c312/baseline_focus/reference/torchrl/torchrl/modules/distributions/continuous.py",
+        "local_sha256": "bbd9d93c9496668a8b7fe350bbeac0e045028aaf456cd08bed0e7dbc7b593f5a",
+        "bytes": 25676,
+        "git_blob_verified": true
+      },
+      {
+        "path": "LICENSE",
+        "blob_sha": "426ba7a3fc3dacaa7bed9159c49b5a989654a14a",
+        "url": "https://github.com/pytorch/rl/blob/bfb30efda634a2c2bddeebf7b97ce2e3c9c8aff3/LICENSE",
+        "commit": "bfb30efda634a2c2bddeebf7b97ce2e3c9c8aff3",
+        "local_path": "/workspace/scratch/8217c5b4c312/baseline_focus/reference/torchrl/LICENSE",
+        "local_sha256": "c5d8d2e3fc64f88c272ee2050af4d84e5f58f1a5d17a3aa99a47b77466a6fe72",
+        "bytes": 1098,
+        "git_blob_verified": true
+      }
+    ],
+    "license": "MIT; LICENSE saved"
+  },
+  "original_matd3": {
+    "repository": "JohannesAck/MATD3implementation",
+    "commit": "fd6c7d0df4fc4effd4e0fa11abdbc7d12d8f01a1",
+    "sources": [
+      {
+        "path": "matd3/matd3/trainer/matd3.py",
+        "blob_sha": "daea23e6e1cd6ce50b9cf2f4c12009796c557386",
+        "url": "https://github.com/JohannesAck/MATD3implementation/blob/fd6c7d0df4fc4effd4e0fa11abdbc7d12d8f01a1/matd3/matd3/trainer/matd3.py",
+        "commit": "fd6c7d0df4fc4effd4e0fa11abdbc7d12d8f01a1"
+      },
+      {
+        "path": "matd3/train.py",
+        "blob_sha": "a8f9cb5ac54571b3a008e46ff400ac955d4521c0",
+        "url": "https://github.com/JohannesAck/MATD3implementation/blob/fd6c7d0df4fc4effd4e0fa11abdbc7d12d8f01a1/matd3/train.py",
+        "commit": "fd6c7d0df4fc4effd4e0fa11abdbc7d12d8f01a1"
+      },
+      {
+        "path": "readme.md",
+        "blob_sha": "f4ce67f011d1b77890c0b45c19f6fd2c604465a1",
+        "url": "https://github.com/JohannesAck/MATD3implementation/blob/fd6c7d0df4fc4effd4e0fa11abdbc7d12d8f01a1/readme.md",
+        "commit": "fd6c7d0df4fc4effd4e0fa11abdbc7d12d8f01a1"
+      }
+    ],
+    "raw_source_distributed": false,
+    "note": "No repository license file found in recursive tree; notes/URLs/SHAs only."
+  },
+  "authors_tf2": {
+    "repository": "JohannesAck/tf2multiagentrl",
+    "commit": "d5442f6b216abed27e6d4a8b02b3f736398cca1c",
+    "sources": [
+      {
+        "path": "tf2marl/agents/matd3.py",
+        "blob_sha": "3ca977a263154c45c0a6a4eca350f01f896310b4",
+        "url": "https://github.com/JohannesAck/tf2multiagentrl/blob/d5442f6b216abed27e6d4a8b02b3f736398cca1c/tf2marl/agents/matd3.py",
+        "commit": "d5442f6b216abed27e6d4a8b02b3f736398cca1c"
+      },
+      {
+        "path": "tf2marl/agents/masac.py",
+        "blob_sha": "645a5a0b2b87fbc04fe07b13f2542f790d69425c",
+        "url": "https://github.com/JohannesAck/tf2multiagentrl/blob/d5442f6b216abed27e6d4a8b02b3f736398cca1c/tf2marl/agents/masac.py",
+        "commit": "d5442f6b216abed27e6d4a8b02b3f736398cca1c"
+      },
+      {
+        "path": "tf2marl/agents/maddpg.py",
+        "blob_sha": "f9e16d4001474cee7921cad7965d7ba171cde4a5",
+        "url": "https://github.com/JohannesAck/tf2multiagentrl/blob/d5442f6b216abed27e6d4a8b02b3f736398cca1c/tf2marl/agents/maddpg.py",
+        "commit": "d5442f6b216abed27e6d4a8b02b3f736398cca1c"
+      }
+    ],
+    "raw_source_distributed": false,
+    "note": "No repository license file found in recursive tree; notes/URLs/SHAs only. Continuous MASAC Gaussian methods incomplete."
+  }
+}

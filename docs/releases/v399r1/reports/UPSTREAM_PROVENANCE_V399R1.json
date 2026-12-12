@@ -1,0 +1,31 @@
+{
+  "retrieved_on": "2026-12-12",
+  "sources": [
+    {
+      "key": "fasttd3_simba",
+      "url": "https://github.com/younggyoseo/FastTD3/blob/main/fast_td3/fast_td3_simbav2.py",
+      "blob_sha": "f5965498dcd8e120b980e2c24f52bf6a61052f9b"
+    },
+    {
+      "key": "benchmarl_mlp",
+      "url": "https://github.com/facebookresearch/BenchMARL/blob/main/benchmarl/models/mlp.py",
+      "blob_sha": "55c66e8c1634474967a35c47fda7dfe6493bd870"
+    },
+    {
+      "key": "flash_readme",
+      "url": "https://github.com/Holiday-Robot/FlashSAC/blob/main/README.md",
+      "blob_sha": "11082219836013d3cff61fe91b5926a1cf6f1358"
+    },
+    {
+      "key": "torch_determinism",
+      "url": "https://github.com/pytorch/pytorch/blob/v2.7.1/torch/__init__.py",
+      "blob_sha": "a531f80bae0528edde1cc3545cdf5f46e24c5563",
+      "notes": "Pinned v2.7.1; scatter_add_ CUDA listed as deterministic implementation when enabled."
+    },
+    {
+      "key": "upstream_dsdv",
+      "url": "https://github.com/Zihao-Felix-Zhou/UavNetSim/blob/master/routing/dsdv/dsdv.py",
+      "blob_sha": "942ca01cce0886445bbbb14a850d673573906197"
+    }
+  ]
+}

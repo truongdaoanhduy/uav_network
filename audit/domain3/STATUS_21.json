@@ -1,0 +1,233 @@
+[
+  {
+    "id": "D3-01",
+    "severity": "HIGH",
+    "title": "Decode-Time Gain Evaluation in `_source_frame_sinr_v319` Retroactively Erases Interference From Dead/Blackout Radios and Permits Mid-Frame Blackout Bypass",
+    "status": "CPU_PASS",
+    "root_cause": "Dùng gain tại thời điểm kết thúc khung làm mất nhiễu đã phát và có thể nhận dữ liệu sau blackout.",
+    "fix": "Tích phân P_rx(t)=P_tx,gain(t) theo mỗi lát PHY, tích phân nhiễu cùng kênh, fail-closed khi tín hiệu ngắt.",
+    "before_log": "P0_PHY_BEFORE_VALID.log",
+    "after_log": "P0_PHY_CROSS_AFTER2.log",
+    "evidence_limitations": "Test gain đổi trong khung và chồng lấn 3/7,3/8; không đồng nhất với pinned UavNetSim decode-time gain trên kênh động."
+  },
+  {
+    "id": "D3-02",
+    "severity": "HIGH",
+    "title": "`apply_source_snapshot_policy_v330` Caches Stale Non-Zero Gains Across Blackout-Zone Crossings and Radio Death for Up to 100 ms",
+    "status": "CPU_PASS",
+    "root_cause": "Snapshot 100 ms/1m giữ link cũ dù blackout/radio chết trong giữa khoảng làm mới.",
+    "fix": "Chuyển zero-gain/positive ngay, radio chết xóa gain và cache timestamp; duy trì lịch 10ms.",
+    "before_log": "P0_PHY_BEFORE_VALID.log",
+    "after_log": "P2_TOPOLOGY_AFTER.log",
+    "evidence_limitations": "Biên sự kiện kiểm tra ở 10ms thay vì event-by-event SimPy."
+  },
+  {
+    "id": "D3-03",
+    "severity": "HIGH",
+    "title": "`_source_overlap_energy_v384` Hardcodes `{1, 6, 11}` Buckets, Mis-Isolates Non-Multichannel Diagnostics, and Charges RX Listen Energy Across All 3 Channels Simultaneously",
+    "status": "CPU_PASS",
+    "root_cause": "Năng lượng nghe/CCA cộng cả 3 kênh và sai điều kiện chồng phổ khi các radio chọn kênh khác.",
+    "fix": "Dùng selected CCA channel và abs(ch1-ch2)<5, nhiễu RX chỉ cộng phát đúng kênh, giữ TX/RX half duplex.",
+    "before_log": "P0_PHY_BEFORE_VALID.log",
+    "after_log": "P0_PHY_CROSS_AFTER2.log",
+    "evidence_limitations": "Đã kiểm tra ch1, ch3/7 có chồng, ch3/8 không chồng, và busy RX theo một kênh."
+  },
+  {
+    "id": "D3-04",
+    "severity": "MEDIUM",
+    "title": "`_source_overlap_energy_v384` Subtracts Static `ack_tx_w_v383` Instead of Latched `ack_sidecar_w_v392`, Corrupting Diagnostic `rx_interf_energy`",
+    "status": "CPU_PASS",
+    "root_cause": "Năng lượng tín hiệu ACK sidecar bị tính theo công suất fallback chứ không phải công suất lúc bắt đầu.",
+    "fix": "`ack_sidecar_w_v392` đã chốt theo slot, dùng chính xác trong tích phân desired/interference.",
+    "before_log": "",
+    "after_log": "D3_04_21_14_GREEN.log",
+    "evidence_limitations": "ACK ở 0.5W x 0.01gain x100µs cho exposure 0.5, nhiễu0."
+  },
+  {
+    "id": "D3-05",
+    "severity": "MEDIUM",
+    "title": "`_v337_main_tx_w` Ignores Latched ACK Power in `s.frame_tx_power` in `route_mode in (0, 1)` Without HELLO/DATA Power Control",
+    "status": "CPU_PASS",
+    "root_cause": "Main ACK ST_TX_ACK trong route mode legacy đọc power thiết lập lại, không đọc frame latched.",
+    "fix": "`_v337_main_tx_w` dùng frame_tx_power khi ST_TX_ACK ở mọi route mode.",
+    "before_log": "",
+    "after_log": "P1_ENERGY_FOCUSED3.log",
+    "evidence_limitations": "Test legacy frame_tx_power 0.4W -> output 0.4W."
+  },
+  {
+    "id": "D3-06",
+    "severity": "HIGH",
+    "title": "Hardcoded PA Slope `5.0e-6` (`η = 0.20`) Across 11 Active Kernel Expressions Violates Energy Conservation if PA Efficiency or `pa_dc_w` Changes",
+    "status": "CPU_PASS",
+    "root_cause": "Hệ số chuyển công suất PA bị mã hóa cứng 5e-6 trong 11 đường PHY/MAC active.",
+    "fix": "Thêm pa_static_w,pa_slope cho params/SimDims, thay 11 vị trí dùng dims.pa_slope; validation số hữu hạn.",
+    "before_log": "",
+    "after_log": "P1_ENERGY_FOCUSED3.log",
+    "evidence_limitations": "Test slopes 1/5/7 có debit khác nhau; các kernel legacy không nhận SimDims còn là giới hạn D3-13."
+  },
+  {
+    "id": "D3-07",
+    "severity": "HIGH",
+    "title": "`phy_v67.py` `_in_blackout_v67` Uses `if bo_stride > 0:` Instead of Column Count, Causing OOB Memory Read on 2-Column Per-Env Arrays and Dropping Column 2 on Shared 3-Column Arrays",
+    "status": "CPU_PASS",
+    "root_cause": "_in_blackout_v67 kiểm tra bo_stride để đọc radius per-row, làm mất radius khi shared (M,3) stride0.",
+    "fix": "Dùng shape[1]>=3 để chọn radius per-row; giữ unit radius theo shape.",
+    "before_log": "P0_PHY_BEFORE_VALID.log",
+    "after_log": "P0_PHY_CROSS_AFTER2.log",
+    "evidence_limitations": "Shared 2x3 blackout test đúng; source validation shape."
+  },
+  {
+    "id": "D3-08",
+    "severity": "HIGH",
+    "title": "`roof_diffraction_v250.py` Uses 2D Horizontal Projection (Overestimating Fresnel `v` on Steep 3D Links), Returns `0.0 dB` Inside Building Footprints, and Hardcodes Wavelength",
+    "status": "CPU_PASS",
+    "root_cause": "Nhiễu xạ rooftop lấy 2D horizontal thay slant 3D, bỏ qua đoạn truyền qua nội thất mái.",
+    "fix": "Viết lại `roof_diffraction_v250.py`, slant ray, h_perp, λ nguồn UavNetSim, interior-footprint, Warp/NumPy parity.",
+    "before_log": "",
+    "after_log": "P0_ROOF_AFTER.log",
+    "evidence_limitations": "7 pass 1 CUDA skip; vẫn chỉ single-dominant-edge xấp xỉ, không chứng minh mô hình nhiều cạnh."
+  },
+  {
+    "id": "D3-09",
+    "severity": "MEDIUM",
+    "title": "`phy_v67.py` CPU/Warp Parity Divergence on `rooftop_knife_edge` With Cylinders and Missing Physical-Coordinate Endpoint Sorting in NumPy",
+    "status": "CPU_PASS",
+    "root_cause": "CPU/Warp rooftop có xử lý khác nhau với cylinder, hướng đầu mút khiến sai số float32.",
+    "fix": "Host rejects cylinder trong rooftop mode; Warp fail-closed cylinder; xếp thứ tự đầu mút trước geometry intersection.",
+    "before_log": "",
+    "after_log": "P3_LEGACY_PHY_IMPORT_CHECK.log",
+    "evidence_limitations": "Kiểm tra code reject và các rooftop reciprocal tests; CUDA parity chưa chạy."
+  },
+  {
+    "id": "D3-10",
+    "severity": "MEDIUM",
+    "title": "Legacy `phy.py` Warp Kernel Has Wrong `g0` (+0.0945%), Broken FP32 Reciprocity, Missing `z >= 0` Vertical Check, and Out-of-World Blackout Clamping",
+    "status": "CPU_PASS",
+    "root_cause": "`kernels/phy.py` legacy dùng gain g0 lệch pinned nguồn, clamp ngoài bản đồ và thiếu lower z/reciprocity.",
+    "fix": "Dùng source UavNetSim g0 và NLoS, reject outside blackout, thêm z>=0, sort XYZ đầu mút trước kiểm tra vật cản.",
+    "before_log": "",
+    "after_log": "P3_LEGACY_PHY_IMPORT_CHECK.log",
+    "evidence_limitations": "NumPy và Warp legacy 7 radio đối chiếu FP32/đảo đầu mút, 17 historical tests pass."
+  },
+  {
+    "id": "D3-11",
+    "severity": "MEDIUM",
+    "title": "CPU Reference `communication/channel.py` Deviates From UavNetSim-v1 PHY (Peak vs. Overlap SINR, Single-Lock RX, Single-Channel, Missing `radio_alive`, Unlatched TX Power)",
+    "status": "PARTIAL_CPU_PASS",
+    "root_cause": "CPU reference `communication/channel.py` không loại dead TX, power không chốt, chỉ một kênh và SINR nhiễu đỉnh.",
+    "fix": "Sửa radio_alive, channel overlap, tx-frame-power latch, ACK channel; giữ peak-lock legacy để tránh phá nghiệm thu cũ.",
+    "before_log": "",
+    "after_log": "D3_11_CPU_REFERENCE_PARTIAL.log",
+    "evidence_limitations": "Chưa port tích phân overlap 10% nhiều lock và source-multi-channel full parity cho NumPy reference; không tuyên bố tương đương UavNetSim."
+  },
+  {
+    "id": "D3-12",
+    "severity": "MEDIUM",
+    "title": "`radio_energy_v383.py:57` Computes `actual[e, u]` Without Kahan Compensation `comp[e, u]`, Causing Battery-Ledger Drift Near Depletion",
+    "status": "CPU_PASS",
+    "root_cause": "Radio actual spend bị min(battery,joules), bỏ qua số dư hiệu dụng Kahan compensation.",
+    "fix": "Giới hạn actual bằng max(0,battery-comp), funded RX fraction clamp 0..1.",
+    "before_log": "",
+    "after_log": "P1_ENERGY_FOCUSED3.log",
+    "evidence_limitations": "Test battery=.08 comp=.03 => actual=.05 và battery về 0."
+  },
+  {
+    "id": "D3-13",
+    "severity": "LOW",
+    "title": "Uncalled Legacy Energy Kernels (`radio_listen_v345.py`, `ack_power_v373.py`, `hello_power_v337.py`, `data_power_v343.py`) Remain Importable With Active Defects",
+    "status": "PARTIAL_CPU_PASS",
+    "root_cause": "4 kernel energy legacy không gọi ở đường active, nhưng dead battery, RX union và API thiếu giới hạn pin tối đa / PA scalar.",
+    "fix": "Thêm dead/overflow guard cho listen, TX union khi có, funded energy min, ACK âm airtime guard; giữ nguyên ABI 4 kernel.",
+    "before_log": "D3_13_LEGACY_ENERGY_GREEN.log",
+    "after_log": "D3_13_BACKWARD_COMPAT_FIX.log",
+    "evidence_limitations": "Các test legacy và API cũ pass; nhánh ACK legacy vẫn 5e-6 và không có e_max_j (không thể sửa đầy đủ mà không thêm API), đây là legacy-only."
+  },
+  {
+    "id": "D3-14",
+    "severity": "MEDIUM",
+    "title": "Hardcoded 6-UAV / `gcs_id == 6` Topology in `gcs_rf_v323.py`, `phy_motion_v330.py`, and `mission_v80.py`",
+    "status": "PARTIAL_CPU_PASS",
+    "root_cause": "Các kernel RF và launcher ghi cứng 6/7 radio dù MAC network có n_uav biến đổi.",
+    "fix": "GCS RF index shape-1, prediction kernel dùng radio_n, buffers dynamic/n_radio ở V80, 4/8 test.",
+    "before_log": "",
+    "after_log": "D3_04_21_14_GREEN.log",
+    "evidence_limitations": "Kernel standalone 4/8 pass; toàn kịch bản observation, reward, actor ABI vẫn thiết kế 6 UAV, chưa port toàn world."
+  },
+  {
+    "id": "D3-15",
+    "severity": "MEDIUM",
+    "title": "Missing `if HAS_WARP:` Guards in `ack_rf_v383.py`, `radio_energy_v383.py`, and `ack_carry_energy_v392.py` Crash Non-Warp Imports",
+    "status": "CPU_PASS",
+    "root_cause": "Import Warp-only symbols/decorators ở top-level làm import fail khi không cài Warp.",
+    "fix": "Dời imports của 8 modules vào if HAS_WARP, giữ state metadata guard; test subprocess force sys.modules[warp]=None.",
+    "before_log": "D3_15_GUARD_POST_REGRESSION.log",
+    "after_log": "P3_LEGACY_PHY_IMPORT_CHECK.log",
+    "evidence_limitations": "8/8 modules import thành công; chưa chứng minh mọi package trong repo import được không Warp."
+  },
+  {
+    "id": "D3-16",
+    "severity": "MEDIUM",
+    "title": "`phy_motion_v330.py` `predict_rf_pose_v330` Extrapolates Unclamped 2D Linear Positions Without World-Boundary or Acceleration-Profile Alignment",
+    "status": "CPU_PASS",
+    "root_cause": "RF moving pose nội suy XY không kiểm tra finite và clamp world bounds khi shield được bật.",
+    "fix": "Kernel `predict_rf_pose_clamped_v396` có isfinite, clamp nếu safety shield, giữ out-of-bounds khi Zhang no-shield.",
+    "before_log": "",
+    "after_log": "D3_04_21_14_GREEN.log",
+    "evidence_limitations": "Cấu hình 4/8 UAV: x995,v20,half -> clamp1000 vs no-shield1005. Một số nonfinite ở pos chưa phải scope."
+  },
+  {
+    "id": "D3-17",
+    "severity": "MEDIUM",
+    "title": "`_sum_interf_v67` Reads Main-Frame Channel Instead of Locked Direct-ACK Channel When `rx_lock_direct_ack == 1`",
+    "status": "CPU_PASS",
+    "root_cause": "Interference khi RX lock là ACK tra kênh main frame thay vì kênh ACK latched.",
+    "fix": "`_sum_interf_v67` chuyển wanted channel sang ACK khi rx_lock_direct_ack; các kênh phát khác xét overlap.",
+    "before_log": "",
+    "after_log": "P1_ENERGY_FOCUSED3.log",
+    "evidence_limitations": "Lock ACK ch6, interferer ch6 => nhận đúng 0.001W."
+  },
+  {
+    "id": "D3-18",
+    "severity": "MEDIUM",
+    "title": "`energy_full_step_preflight` Reserve (`full_step_reserve_j`) Under-Reserves Mode-2 Concurrent ACK Sidecars and Bare V80 `radio_rx_power_w_v345`",
+    "status": "CPU_PASS",
+    "root_cause": "Dự trữ điện năng cả bước không tính ACK sidecar đồng thời hoặc max(RX,TX) ở V80.",
+    "fix": "Thêm override `radio_power_w` cho conservative reserve; dùng max TX/RX + concurrent ACK slots, loại reserve trùng ở V345.",
+    "before_log": "",
+    "after_log": "P1_RESERVE_AFTER.log",
+    "evidence_limitations": "Có case RX10W, PA1, ACK slots >0; giới hạn có thể over-retire, chưa có exhaustive safety proof."
+  },
+  {
+    "id": "D3-19",
+    "severity": "MEDIUM",
+    "title": "`radio_energy_v383.py` & `ack_carry_energy_v392.py` Edge-Case Accounting Bugs (FP32 Tiny-Negative Sticky Overflow, Missing `radio_alive` Guard on Direct-ACK Carry, Cross-Window `tx_p` Drift)",
+    "status": "CPU_PASS",
+    "root_cause": "Báo overflow khi joules âm cỡ rounding, carry ACK từ radio chết, đổi TX power giữa slices của cùng window.",
+    "fix": "Tolerance -1e-6 clamp về 0, guard ACK radio_alive, reject mixed-window tx_power, Kahan funded debit.",
+    "before_log": "",
+    "after_log": "P1_ENERGY_FOCUSED3.log",
+    "evidence_limitations": "Tiny negative không overflow, -1e-4 fault; không thay base power không xóa accumulator."
+  },
+  {
+    "id": "D3-20",
+    "severity": "LOW",
+    "title": "`communication/common.py:is_in_blackout` Lacks Out-of-World Manhattan Bounds Guard Present in `phy_v67.py`",
+    "status": "CPU_PASS",
+    "root_cause": "`is_in_blackout` NumPy Manhattan clamp ngoài 1km vào ô biên tạo blackout giả.",
+    "fix": "Fail closed out-of-map [0,W*cell), dùng math.floor.",
+    "before_log": "",
+    "after_log": "D3_20_BORDER_PASS.log",
+    "evidence_limitations": "Ngoài rìa -10/1000m -> False, các ô đúng vẫn True."
+  },
+  {
+    "id": "D3-21",
+    "severity": "LOW",
+    "title": "`_accumulate_rf_v383` Lacks `radio_alive` Guard on `target` Loop",
+    "status": "CPU_PASS",
+    "root_cause": "Frame đã lưu exposure vẫn có thể decode nếu máy phát bị vô hiệu ở cuối frame.",
+    "fix": "Skip dead TX ở tích phân và _source_frame_sinr_v319 return0 nếu TX hoặc RX đã chết.",
+    "before_log": "D3_04_21_14_REPRO.log",
+    "after_log": "D3_04_21_14_GREEN.log",
+    "evidence_limitations": "Test RED 30000 SINR -> GREEN 0 sau chết TX, vẫn xử lý loss theo packet events."
+  }
+]

@@ -1,0 +1,87 @@
+{
+  "source_v275_commit": "1da15fba4063c2f17e89ab16e70fc42c51132f50",
+  "gpu": "NVIDIA RTX3060 12GiB; Warp1.18.0; V275 clone",
+  "ds_mass_100_cases_max_abs_err": 1.2280696970456972e-07,
+  "stopwait_dirty_gcs_timeline": [
+    {
+      "now_us": 0,
+      "dirty_gcs": 0
+    },
+    {
+      "now_us": 5000000,
+      "dirty_gcs": 0
+    },
+    {
+      "now_us": 9999999,
+      "dirty_gcs": 0
+    },
+    {
+      "now_us": 10000000,
+      "dirty_gcs": 1
+    }
+  ],
+  "baseline_starvation_last_high_acked": 0,
+  "fix_first_round_high_acked": 18,
+  "iid_negative_360_fp_by_visits": {
+    "2": 3.57421875,
+    "4": 4.26171875,
+    "8": 4.41015625,
+    "16": 4.423828125,
+    "32": 4.423828125,
+    "64": 4.423828125,
+    "128": 4.423828125
+  },
+  "actual_hover_32env_seed44_45_fp": {
+    "0": 0.09375,
+    "5": 0.15625
+  },
+  "geometry_targets": 12000,
+  "geometry_target_inside_building": 0,
+  "geometry_percent_within_2m_of_wall": 2.25,
+  "phy_ideal_a2a_6db_baseline_pct": 9.889322916666666,
+  "paired_oracle_600steps_32scenes": {
+    "return_home": {
+      "v275": {
+        "mean_gcs_targets_per_world": 39.90625,
+        "full40_worlds": 29,
+        "failed_total": 0,
+        "overflow_total": 0
+      },
+      "v276": {
+        "mean_gcs_targets_per_world": 39.90625,
+        "full40_worlds": 29,
+        "failed_total": 0,
+        "overflow_total": 0
+      }
+    },
+    "no_return": {
+      "v275": {
+        "mean_gcs_targets_per_world": 24.96875,
+        "full40_worlds": 0,
+        "failed_total": 0,
+        "overflow_total": 0
+      },
+      "v276": {
+        "mean_gcs_targets_per_world": 24.96875,
+        "full40_worlds": 0,
+        "failed_total": 0,
+        "overflow_total": 0
+      }
+    }
+  },
+  "oracle_cd5_return_home": {
+    "mean_gcs_targets": 37.875,
+    "full40_worlds": 3
+  },
+  "priority_bench_32env_6uav_80dirty_60rounds_ms": {
+    "v275": 0.14446093312775096,
+    "v276": 0.5504631514971455,
+    "ratio": 3.8104637674626893
+  },
+  "priority_bench_E1024_6uav_80dirty_24rounds_ms": {
+    "v275": 0.3629194591970493,
+    "v276": 1.3892705416462074,
+    "ratio": 3.8280409232393753
+  },
+  "limitations": "Oracle knows target truth; i.i.d. FP not full mission; local injection timings not full training; no GPU PyTorch learner."
+}

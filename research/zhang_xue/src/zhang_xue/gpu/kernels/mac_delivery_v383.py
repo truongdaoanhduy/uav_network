@@ -1,0 +1,278 @@
+"""v6.7/v7.1 Parameterized Warp MAC Device Functions (Zero-Copy FIFO, Data-Mule, UavNetSim PHY)."""
+from __future__ import annotations
+from zhang_xue.gpu.kernels.ack_rf_v383 import ack_tx_w_v383
+from .frame_rf_v383 import _v337_main_tx_w
+from .source_overlap_v383 import _source_overlap_energy_v319, _source_frame_sinr_v319
+
+from .pdr_v251 import pdr_receive_v251, pdr_receive_source_v329
+
+from zhang_xue.gpu.state_v67 import (
+    HAS_WARP,
+    HELLO_V89_TX_US,
+    E2E_ACK_FRAME_US,
+    NEVER_US,
+    PKT_DATA,
+    PKT_E2E_ACK,
+    PKT_TTL_US,
+    SOURCE_ATTEMPT_CAP,
+    V329_DELIVERED_WORDS,
+    SOURCE_PHY_ACK_CAP,
+    DSDV_CTRL_CAP,
+    SOURCE_CH_0, SOURCE_CH_1, SOURCE_CH_2,
+    SOURCE_CHANNEL_OVERLAP_LIMIT,
+    ROUTE_TTL_US,
+    ST_BACKOFF,
+    ST_DIFS,
+    ST_IDLE,
+    ST_SIFS,
+    ST_TX,
+    ST_TX_ACK,
+    ST_WAIT_ACK,
+    TX_MAC_ACK_US,
+    NetworkBuffersV67,
+    SimDimsV67,
+    wp,
+)
+
+if HAS_WARP:
+    from zhang_xue.gpu.kernels.mac_rng_v251 import mac_draw_v251, mac_next_state_v251
+    from zhang_xue.gpu.kernels.routing_v312 import _v312_handle_hello
+
+    from .mac_storage_v383 import _queued_app_ack_slot_v389
+    from .mac_storage_v383 import (_rand_slot_v67, _channel_next_v323, _channel_overlaps_v323, _qpush_v67, _qpop_pos_v67, _promote_pos_v67, _dedup_seen_v67, _v329_exact_delivered, _source_attempt_bucket_v318)
+
+    @wp.func
+    def _handle_hello_v67(s: NetworkBuffersV67, dims: SimDimsV67, e: int, rx: int, tx: int):
+        if dims.neighbor82_v377 != 0:
+            # Neighbor validity gates BOTH the route and its telemetry snapshot.
+            _v312_handle_hello(s,dims,e,rx,tx)
+            return
+        if dims.route_mode != 0:
+            # Source DSDV route processing and the project-specific 20B pose
+            # extension must BOTH commit after the SAME successful RF decode.
+            # DSDV-only HELLO routing previously returned before updating
+            # the receiver-local actor cache (a real V313 regression).
+            if dims.enable_peer_telemetry != 0 and s.hello_active_at_us[e, tx] >= 0:
+                s.hello_rx_at_us[e,rx,tx]=s.now[e]
+                for k in range(4):
+                    s.hello_rx_pose[e, rx, tx, k] = s.hello_active_pose[e, tx, k]
+            _v312_handle_hello(s, dims, e, rx, tx)
+            return
+        exp = s.now[e] + ROUTE_TTL_US
+        # Receiver sees only telemetry decoded in this successful RF HELLO.
+        # Do not read global peer truth from position buffers.
+        if dims.enable_peer_telemetry != 0 and s.hello_active_at_us[e, tx] >= 0:
+            s.hello_rx_at_us[e,rx,tx]=s.now[e]
+            for k in range(4):
+                s.hello_rx_pose[e, rx, tx, k] = s.hello_active_pose[e, tx, k]
+        s.route_hop[e, rx, tx] = wp.int8(tx)
+        s.route_dist[e, rx, tx] = wp.int8(1)
+        s.route_mask[e, rx, tx] = (wp.uint32(1) << wp.uint32(rx)) | (wp.uint32(1) << wp.uint32(tx))
+        s.route_expiry[e, rx, tx] = exp
+        for dst in range(dims.n_radio):
+            if dst == rx or dst == tx:
+                continue
+            if int(s.hello_dv_hop[e, tx, dst]) < 0:
+                if int(s.route_hop[e, rx, dst]) == tx:
+                    s.route_hop[e, rx, dst] = wp.int8(-1)
+                    s.route_expiry[e, rx, dst] = 0
+                continue
+            pm = s.hello_dv_mask[e, tx, dst]
+            if (pm & (wp.uint32(1) << wp.uint32(rx))) != wp.uint32(0):
+                if int(s.route_hop[e, rx, dst]) == tx:
+                    s.route_hop[e, rx, dst] = wp.int8(-1)
+                    s.route_expiry[e, rx, dst] = 0
+                continue
+            ch = int(s.hello_dv_dist[e, tx, dst]) + 1
+            if ch > dims.max_hops:
+                # A current next-hop must revoke its now overlong path.
+                # Keeping it until the old expiry would route into a dead end.
+                if int(s.route_hop[e, rx, dst]) == tx:
+                    s.route_hop[e, rx, dst] = wp.int8(-1)
+                    s.route_expiry[e, rx, dst] = 0
+                continue
+            rh = int(s.route_hop[e, rx, dst])
+            if rh < 0 or s.route_expiry[e, rx, dst] <= s.now[e] or ch < int(s.route_dist[e, rx, dst]) or rh == tx:
+                s.route_hop[e, rx, dst] = wp.int8(tx)
+                s.route_dist[e, rx, dst] = wp.int8(ch)
+                s.route_mask[e, rx, dst] = (pm | (wp.uint32(1) << wp.uint32(rx))) & dims.node_mask_all
+                s.route_expiry[e, rx, dst] = exp
+
+    @wp.func
+    def _deliver_data_v67(s: NetworkBuffersV67, dims: SimDimsV67, e: int, rx: int, tx_node: int, slot: int, src: int, seq: int):
+        if dims.enable_pdr_audit != 0 and rx == dims.gcs_id and 0 <= src and src < dims.n_uav:
+            if dims.route_mode == 2:
+                pdr_receive_source_v329(s, e, src, seq, s.q_expiry[e, tx_node, slot])
+            else:
+                pdr_receive_v251(s, e, src, seq, s.q_expiry[e, tx_node, slot])
+        is_dup = (_v329_exact_delivered(s, e, rx, src, seq) if dims.route_mode == 2
+                  else _dedup_seen_v67(s.delivered_seq, s.delivered_ptr, e, rx, src, seq))
+        if is_dup == 0:
+            # Pinned Metrics.datapacket_arrived is destination-independent;
+            # count any unique DATA delivery in an explicit source traffic run.
+            if s.source_bench_enabled[e] != wp.uint8(0) and dims.route_mode == 2:
+                wp.atomic_add(s.source_bench_delivered, e, 1)
+            if rx == dims.gcs_id:
+                wp.atomic_add(s.stats_gcs, e, 1)
+                if dims.route_mode != 0:
+                    # Each unique GCS arrival: use the packet's original birth
+                    # time from immutable TTL. The source UavNetSim metrics
+                    # records received creation_time and packet_length (bits).
+                    expiry = s.q_expiry[e, tx_node, slot]
+                    age = wp.max(0, s.now[e] - (expiry - PKT_TTL_US))
+                    bits = dims.data_header_us * 2 + 64 * int(s.q_entries[e, tx_node, slot])
+                    wp.atomic_add(s.stats_gcs_delivery_delay_us_v312, e, wp.int64(age))
+                    wp.atomic_add(s.stats_gcs_delivery_bits_v312, e, wp.int64(bits))
+                    # UavNetSim Metrics.average_hops uses Packet.get_current_ttl():
+                    # MAC retries count too, unlike pure relay-hop metrics.
+                    wp.atomic_add(s.stats_gcs_hops_v312, e, wp.int64(int(s.q_upstream_ttl[e, tx_node, slot])))
+            else:
+                wp.atomic_add(s.stats_peer, e, 1)
+            # The caller saved tx_node before clearing rx_lock; never index with -1.
+            ent = int(s.q_entries[e, tx_node, slot])
+            rx_now_s = float(wp.max(0, s.now[e] - s.mission_epoch_us[e])) * 1.0e-6
+            for k in range(dims.k_entries):
+                if k >= ent:
+                    break
+                w0 = s.q_word0[e, tx_node, slot, k]
+                w1 = s.q_word1[e, tx_node, slot, k]
+                if dims.scalable_wire == 0:
+                    org = int(w0 & wp.uint32(0x7))
+                    cid = int((w0 >> wp.uint32(3)) & wp.uint32(0x1FF))
+                    gen = int((w0 >> wp.uint32(12)) & wp.uint32(0xFFFFF))
+                else:
+                    org = int(w0 & wp.uint32(0x1F))
+                    cid = int((w0 >> wp.uint32(5)) & wp.uint32(0xFFF))
+                    gen = int((w0 >> wp.uint32(17)) & wp.uint32(0x7FFF))
+                np_v = wp.uint16(w1 & wp.uint32(0xFFFF))
+                nn_v = wp.uint16((w1 >> wp.uint32(16)) & wp.uint32(0xFFFF))
+                if org >= dims.n_uav or cid >= dims.num_cells:
+                    continue
+                if gen > 32767:
+                    gen = 32767
+                old_g = int(s.ledger_gen[e, rx, org, cid])
+                old_pos = int(s.ledger_pos[e, rx, org, cid])
+                old_neg = int(s.ledger_neg[e, rx, org, cid])
+                new_info = int(0)
+                if dims.aoi_ewma != 0:
+                    if gen > old_g:
+                        # New packet timestamp alone is not new DS evidence:
+                        # avoid paying novelty when both EWMA counts stay equal.
+                        new_info = 1 if (int(np_v)>old_pos or int(nn_v)>old_neg) else 0
+                        s.ledger_pos[e, rx, org, cid] = np_v
+                        s.ledger_neg[e, rx, org, cid] = nn_v
+                        s.ledger_gen[e, rx, org, cid] = wp.int16(gen)
+                        s.ledger_rx_age_s[e, rx, org, cid] = wp.max(0.0, rx_now_s - float(gen))
+                else:
+                    new_p=int(np_v)>old_pos
+                    new_n=int(nn_v)>old_neg
+                    if new_p or new_n:
+                        new_info=1
+                        if new_p:
+                            s.ledger_pos[e,rx,org,cid]=np_v
+                        if new_n:
+                            s.ledger_neg[e,rx,org,cid]=nn_v
+                        if gen>old_g or old_g<0:
+                            s.ledger_gen[e,rx,org,cid]=wp.int16(gen)
+                            s.ledger_rx_age_s[e,rx,org,cid]=wp.max(0.0,rx_now_s-float(gen))
+                # Accepted generation is novel even if EWMA decay lowered count.
+                if new_info!=0:
+                    if rx==dims.gcs_id:
+                        wp.atomic_add(s.gcs_novel_evidence_v362,e,1)
+                    else:
+                        wp.atomic_add(s.peer_novel_evidence_v364,e,1)
+                    unit=256 if dims.aoi_ewma!=0 else 1
+                    sat=8*unit
+                    cand_p=wp.min(sat,int(np_v))
+                    cand_n=wp.min(sat,int(nn_v))
+                    gain_p=int(0)
+                    gain_n=int(0)
+                    if rx==dims.gcs_id:
+                        hwm_p=int(s.gcs_max_pos_hwm[e,cid])
+                        hwm_n=int(s.gcs_max_neg_hwm[e,cid])
+                        gain_p=wp.max(0,cand_p-hwm_p)
+                        gain_n=wp.max(0,cand_n-hwm_n)
+                        if gain_p>0:
+                            s.gcs_max_pos_hwm[e,cid]=wp.uint16(cand_p)
+                        if gain_n>0:
+                            s.gcs_max_neg_hwm[e,cid]=wp.uint16(cand_n)
+                    else:
+                        prev_p=old_pos
+                        prev_n=old_neg
+                        for other in range(dims.n_uav):
+                            if other!=org and int(s.ledger_gen[e,rx,other,cid])>=0:
+                                prev_p=wp.max(prev_p,int(s.ledger_pos[e,rx,other,cid]))
+                                prev_n=wp.max(prev_n,int(s.ledger_neg[e,rx,other,cid]))
+                        gain_p=wp.max(0,cand_p-wp.min(sat,prev_p))
+                        gain_n=wp.max(0,cand_n-wp.min(sat,prev_n))
+                    gain_raw=gain_p+gain_n
+                    # Round only after accounting sub-count increments;
+                    # never award 256 raw UQ8.8 units as 256 observations.
+                    gain_counts=(gain_raw+128)//256 if dims.aoi_ewma!=0 else gain_raw
+                    if gain_counts>0:
+                        if rx==dims.gcs_id:
+                            wp.atomic_add(s.gcs_max_gain_v364,e,gain_counts)
+                        else:
+                            wp.atomic_add(s.peer_max_gain_v364,e,gain_counts)
+                if rx == dims.gcs_id:
+                    if new_info!=0:
+                        s.gcs_trigger_gen[e,cid]=wp.int16(gen)
+                        s.gcs_trigger_rx_us[e,cid]=s.now[e]
+                    latest = int(s.gcs_latest[e, cid])
+                    # Keep generation and receive time paired for the freshest
+                    # cell sample. Another origin's older, novel evidence can
+                    # improve DS belief without refreshing this AoI pair.
+                    if gen > latest or (gen == latest and new_info != 0):
+                        s.gcs_latest[e, cid] = wp.int16(gen)
+                        s.gcs_last_rx_us[e, cid] = s.now[e]
+        if (s.source_bench_enabled[e] == wp.uint8(0)
+                and _queued_app_ack_slot_v389(s, dims, e, rx, rx, src, seq) < 0):
+            # Pinned UavNetSim only sends a hop-level AckPacket, handled
+            # separately by _v324_enqueue_source_phy_ack. It does NOT send
+            # the project's additional DS end-to-end application ACK.
+            pid = s.next_pid[e]
+            s.next_pid[e] = pid + 1
+            _qpush_v67(s, dims, e, rx, PKT_E2E_ACK, pid, rx, src, seq, s.now[e] + PKT_TTL_US, wp.uint32(1) << wp.uint32(rx), 0, 0)
+
+    @wp.func
+    def _deliver_e2e_ack_v67(s: NetworkBuffersV67, dims: SimDimsV67, e: int, rx: int, src: int, seq: int):
+        # Project-only application ACK (not the source UavNetSim hop AckPacket).
+        # V326: Do not count or remember an unowned/wrong-destination/late ACK.
+        # Previously stats_e2e was incremented BEFORE checking pending, so a
+        # stray ACK could make delivery metrics claim success without a DATA
+        # snapshot. Source DSDV hop ACK does not authorize DS watermark updates.
+        if rx < 0 or rx >= dims.n_uav or src < 0 or src >= dims.n_radio:
+            return
+        for p in range(dims.p_cap):
+            if (s.pending_valid[e, rx, p] != wp.uint8(0)
+                    and s.pending_expiry[e, rx, p] > s.now[e]
+                    and s.pending_seq[e, rx, p] == seq
+                    and int(s.pending_dst[e, rx, p]) == src):
+                if _dedup_seen_v67(s.delivered_ack_seq, s.delivered_ack_ptr, e, rx, src, seq) != 0:
+                    return
+                wp.atomic_add(s.stats_e2e, e, 1)
+                # The E2E ACK source must be the DATA's intended destination;
+                # sequence numbers alone are insufficient across destinations.
+                dst = int(s.pending_dst[e, rx, p])
+                ent = int(s.pending_entries[e, rx, p])
+                for k in range(dims.k_entries):
+                    if k >= ent:
+                        break
+                    w0 = s.pending_word0[e, rx, p, k]
+                    if dims.scalable_wire == 0:
+                        org = int(w0 & wp.uint32(0x7))
+                        cid = int((w0 >> wp.uint32(3)) & wp.uint32(0x1FF))
+                        gen = int((w0 >> wp.uint32(12)) & wp.uint32(0xFFFFF))
+                    else:
+                        org = int(w0 & wp.uint32(0x1F))
+                        cid = int((w0 >> wp.uint32(5)) & wp.uint32(0xFFF))
+                        gen = int((w0 >> wp.uint32(17)) & wp.uint32(0x7FFF))
+                    if org >= dims.n_uav or cid >= dims.num_cells:
+                        continue
+                    if gen > 32767:
+                        gen = 32767
+                    idx = org * dims.num_cells + cid
+                    if gen > int(s.ack_origin_gen[e, rx, dst, idx]):
+                        s.ack_origin_gen[e, rx, dst, idx] = wp.int16(gen)
+                s.pending_valid[e, rx, p] = wp.uint8(0)
+                break

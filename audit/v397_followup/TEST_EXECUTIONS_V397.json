@@ -1,0 +1,553 @@
+[
+  {
+    "file": "evidence/FULL_CPU_INVENTORY.xml",
+    "sha256": "1d765b10095b97d6e829c90a47719ae0cc025806a4d3e3940bcdf62897a00141",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "292",
+        "skipped": "227",
+        "tests": "4327",
+        "time": "610.422",
+        "timestamp": "2026-12-11T23:30:54.500147+07:00",
+        "hostname": "aduy-HP-Pavilion-Laptop-15-eg0xxx"
+      }
+    ],
+    "pytest_summary": [
+      "292 failed, 3543 passed, 227 skipped, 7 warnings, 265 subtests passed in 610.47s (0:10:10)"
+    ]
+  },
+  {
+    "file": "evidence/FINAL_CPU_GATE.xml",
+    "sha256": "515bac80601003cee02bc4e4b42368fac8f49ab662da36fc9ddbc5654baad242",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "20",
+        "tests": "461",
+        "time": "119.013",
+        "timestamp": "2026-12-11T23:46:51.722335+07:00",
+        "hostname": "aduy-HP-Pavilion-Laptop-15-eg0xxx"
+      }
+    ],
+    "pytest_summary": [
+      "441 passed, 20 skipped in 119.02s (0:01:59)"
+    ]
+  },
+  {
+    "file": "evidence/FULL_CPU_FIRST_FAILURE.xml",
+    "sha256": "c629258a5dcb8bfefed1738a8869b7c041660c894288d920877c6278f66724f8",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "1",
+        "skipped": "0",
+        "tests": "1",
+        "time": "15.312",
+        "timestamp": "2026-12-11T23:23:41.502620+07:00",
+        "hostname": "aduy-HP-Pavilion-Laptop-15-eg0xxx"
+      }
+    ],
+    "pytest_summary": [
+      "1 failed, 7 warnings in 15.31s"
+    ]
+  },
+  {
+    "file": "evidence/FULL_CPU_SURVEY.xml",
+    "sha256": "0a4b2728cfdc2acc702551ead93a166c036237b3437cd9cab651fb4d1fc1e8fc",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "20",
+        "skipped": "12",
+        "tests": "399",
+        "time": "25.126",
+        "timestamp": "2026-12-11T23:27:27.395803+07:00",
+        "hostname": "aduy-HP-Pavilion-Laptop-15-eg0xxx"
+      }
+    ],
+    "pytest_summary": [
+      "20 failed, 284 passed, 12 skipped, 7 warnings, 83 subtests passed in 25.13s"
+    ]
+  },
+  {
+    "file": "evidence/GREEN_ACK_EXPOSURE_CPU.xml",
+    "sha256": "147ff5c91eca6f4a462e622ebb42ddf58d8cb8ec9c9f08c5671a08d39782b0c5",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "16",
+        "time": "9.888",
+        "timestamp": "2026-12-11T23:43:04.152647+07:00",
+        "hostname": "aduy-HP-Pavilion-Laptop-15-eg0xxx"
+      }
+    ],
+    "pytest_summary": [
+      "16 passed in 9.89s"
+    ]
+  },
+  {
+    "file": "evidence/GREEN_BACKOFF_VIEW_CPU.xml",
+    "sha256": "124370df13ec588ca1bbb4e65780f7d1d9ab22452e7b732f8652ec5a4a8bcc8d",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "17",
+        "time": "3.495",
+        "timestamp": "2026-12-11T23:55:00.987016+07:00",
+        "hostname": "aduy-HP-Pavilion-Laptop-15-eg0xxx"
+      }
+    ],
+    "pytest_summary": [
+      "17 passed in 3.50s"
+    ]
+  },
+  {
+    "file": "evidence/GREEN_BATCHNORM_CONTRACTS_CPU.xml",
+    "sha256": "a61fcc118396f0c04f221304a3f02f5a6087b1fa32f79da0fb9853cccc3a744c",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "8",
+        "time": "1.965",
+        "timestamp": "2026-12-12T00:12:54.802615+07:00",
+        "hostname": "aduy-HP-Pavilion-Laptop-15-eg0xxx"
+      }
+    ],
+    "pytest_summary": [
+      "8 passed in 2.05s"
+    ]
+  },
+  {
+    "file": "evidence/GREEN_CAUSAL_CONTRACTS_CPU.xml",
+    "sha256": "1a07b9a4a4910a7c9659bcab482763015a88fa7f61f880dc8135f152efc6425a",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "6",
+        "time": "1.927",
+        "timestamp": "2026-12-12T01:00:36.563301+07:00",
+        "hostname": "aduy-HP-Pavilion-Laptop-15-eg0xxx"
+      }
+    ],
+    "pytest_summary": [
+      "6 passed in 1.94s"
+    ]
+  },
+  {
+    "file": "evidence/GREEN_CAUSAL_GRADIENT_CONTRACTS_CPU.xml",
+    "sha256": "42abcba8b3f54fbbcba65f70c076deee7443ba5d14b3e0f2c505fd3beca0291f",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "10",
+        "time": "1.965",
+        "timestamp": "2026-12-12T01:29:41.273929+07:00",
+        "hostname": "aduy-HP-Pavilion-Laptop-15-eg0xxx"
+      }
+    ],
+    "pytest_summary": [
+      "10 passed in 1.97s"
+    ]
+  },
+  {
+    "file": "evidence/GREEN_DS_CALLER_ABI_CPU.xml",
+    "sha256": "174f0a471e932c4dc617f850535dadc1851ec2cdbcae121fb6dc2b0a4d4cbb03",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "1",
+        "skipped": "0",
+        "tests": "11",
+        "time": "6.330",
+        "timestamp": "2026-12-11T23:50:31.773967+07:00",
+        "hostname": "aduy-HP-Pavilion-Laptop-15-eg0xxx"
+      }
+    ],
+    "pytest_summary": [
+      "1 failed, 10 passed in 6.33s"
+    ]
+  },
+  {
+    "file": "evidence/GREEN_DS_CALLER_AND_REWARD_SCOPE_CPU.xml",
+    "sha256": "14cb7ad454b116c412eed84576612ff3e32f70d6d39cb65c5e48f493da2516e3",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "11",
+        "time": "2.753",
+        "timestamp": "2026-12-11T23:54:07.073586+07:00",
+        "hostname": "aduy-HP-Pavilion-Laptop-15-eg0xxx"
+      }
+    ],
+    "pytest_summary": [
+      "11 passed in 2.75s"
+    ]
+  },
+  {
+    "file": "evidence/GREEN_ENERGY_SCHEMA_CPU.xml",
+    "sha256": "fafcd9aa2a47fb0f23aee097e64ff5ff4d66d8ab241972106d2a4d7c75cdb709",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "20",
+        "time": "7.698",
+        "timestamp": "2026-12-11T23:56:14.238121+07:00",
+        "hostname": "aduy-HP-Pavilion-Laptop-15-eg0xxx"
+      }
+    ],
+    "pytest_summary": [
+      "20 passed in 7.70s"
+    ]
+  },
+  {
+    "file": "evidence/GREEN_HIDDEN_BATCHNORM_CONTRACTS_CPU.xml",
+    "sha256": "25c5b9220d3ec9a39fc51c895fe90a76dfaea4b701e461bb9aab737bc6820f77",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "8",
+        "time": "1.997",
+        "timestamp": "2026-12-12T00:16:22.489699+07:00",
+        "hostname": "aduy-HP-Pavilion-Laptop-15-eg0xxx"
+      }
+    ],
+    "pytest_summary": [
+      "8 passed in 2.00s"
+    ]
+  },
+  {
+    "file": "evidence/GREEN_RF_CPU.xml",
+    "sha256": "c01205651ea892c5be0164103440765679011724910e169d6b8aabd47d0839d6",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "83",
+        "time": "6.024",
+        "timestamp": "2026-12-11T23:20:28.018224+07:00",
+        "hostname": "aduy-HP-Pavilion-Laptop-15-eg0xxx"
+      }
+    ],
+    "pytest_summary": [
+      "83 passed in 6.03s"
+    ]
+  },
+  {
+    "file": "evidence/GREEN_TRIAL_OUTPUT_GUARDS_CPU.xml",
+    "sha256": "96533ff0f5f42dda950babadfe69ab80aaa0132d0331a0a46e8a2ae2ce3ef957",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "2",
+        "time": "1.019",
+        "timestamp": "2026-12-12T01:53:27.340427+07:00",
+        "hostname": "aduy-HP-Pavilion-Laptop-15-eg0xxx"
+      }
+    ],
+    "pytest_summary": [
+      "2 passed in 1.02s"
+    ]
+  },
+  {
+    "file": "evidence/MAINTAINED_CPU_FIRST_FAILURE.xml",
+    "sha256": "8e1b92cb651e28de395b8d8a1b1d6dc9f6d52eac665bf249b17d149225337453",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "1",
+        "skipped": "4",
+        "tests": "35",
+        "time": "5.771",
+        "timestamp": "2026-12-11T23:25:50.894077+07:00",
+        "hostname": "aduy-HP-Pavilion-Laptop-15-eg0xxx"
+      }
+    ],
+    "pytest_summary": [
+      "1 failed, 30 passed, 4 skipped, 7 warnings in 5.78s"
+    ]
+  },
+  {
+    "file": "evidence/RED_ACK_COALESCE_ISOLATED.xml",
+    "sha256": "1a81385a71c2463faf6b6c7434aa63c303b07b2698d6955e85101265bf5a517f",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "1",
+        "skipped": "0",
+        "tests": "2",
+        "time": "1.380",
+        "timestamp": "2026-12-11T23:41:47.963368+07:00",
+        "hostname": "aduy-HP-Pavilion-Laptop-15-eg0xxx"
+      }
+    ],
+    "pytest_summary": [
+      "1 failed, 1 passed in 1.38s"
+    ]
+  },
+  {
+    "file": "evidence/RED_BACKOFF_VIEW_CPU.xml",
+    "sha256": "b680b45386a97f5b0e023143bf28583e8843fa750bb0202d8287549b155540ad",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "5",
+        "skipped": "0",
+        "tests": "17",
+        "time": "2.364",
+        "timestamp": "2026-12-11T23:54:22.764080+07:00",
+        "hostname": "aduy-HP-Pavilion-Laptop-15-eg0xxx"
+      }
+    ],
+    "pytest_summary": [
+      "5 failed, 12 passed in 2.37s"
+    ]
+  },
+  {
+    "file": "evidence/RED_CAUSAL_CHECKPOINT_GUARD_CPU.xml",
+    "sha256": "e83c47847505dfd77bdf346b2b0163a741c8b9e76eadc9d0c3edc58587cd1635",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "1",
+        "skipped": "0",
+        "tests": "10",
+        "time": "1.970",
+        "timestamp": "2026-12-12T01:29:10.040913+07:00",
+        "hostname": "aduy-HP-Pavilion-Laptop-15-eg0xxx"
+      }
+    ],
+    "pytest_summary": [
+      "1 failed, 9 passed in 2.03s"
+    ]
+  },
+  {
+    "file": "evidence/RED_DS_CALLER_ABI_CPU.xml",
+    "sha256": "7b02534289fe607a1cdf81a0b5cc279e349bafe78fc87c86b769fa34052349a1",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "10",
+        "skipped": "0",
+        "tests": "10",
+        "time": "2.685",
+        "timestamp": "2026-12-11T23:49:28.290156+07:00",
+        "hostname": "aduy-HP-Pavilion-Laptop-15-eg0xxx"
+      }
+    ],
+    "pytest_summary": [
+      "10 failed in 2.69s"
+    ]
+  },
+  {
+    "file": "evidence/RED_ENERGY_SCHEMA_CPU.xml",
+    "sha256": "fc084731e4f645161ffb78af58f20a146332c27af83a4b78d2edc284f7c530ca",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "7",
+        "skipped": "0",
+        "tests": "14",
+        "time": "6.230",
+        "timestamp": "2026-12-11T23:55:20.890324+07:00",
+        "hostname": "aduy-HP-Pavilion-Laptop-15-eg0xxx"
+      }
+    ],
+    "pytest_summary": [
+      "7 failed, 7 passed in 6.23s"
+    ]
+  },
+  {
+    "file": "evidence/RED_NAIVE_BATCHNORM_CPU.xml",
+    "sha256": "199c6495b084dc43410747f9213195633563b3596f8595c314426c0d8792310a",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "6",
+        "skipped": "0",
+        "tests": "8",
+        "time": "2.077",
+        "timestamp": "2026-12-12T00:12:10.709371+07:00",
+        "hostname": "aduy-HP-Pavilion-Laptop-15-eg0xxx"
+      }
+    ],
+    "pytest_summary": [
+      "6 failed, 2 passed in 2.08s"
+    ]
+  },
+  {
+    "file": "evidence/RED_TRIAL_OUTPUT_GUARDS_CPU.xml",
+    "sha256": "219aa7dc34b0011e593f8e2854b4d31a01ef3a9500c1954a75be14e041709e45",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "1",
+        "skipped": "0",
+        "tests": "2",
+        "time": "1.032",
+        "timestamp": "2026-12-12T01:53:06.184258+07:00",
+        "hostname": "aduy-HP-Pavilion-Laptop-15-eg0xxx"
+      }
+    ],
+    "pytest_summary": [
+      "1 failed, 1 passed in 1.03s"
+    ]
+  },
+  {
+    "file": "evidence/REGRESSION_CPU.xml",
+    "sha256": "2f6e6c40af4cfd0f5a62b537e5206f9db7e4e856de7433fe8a0d9236c36010c6",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "412",
+        "time": "118.312",
+        "timestamp": "2026-12-11T23:21:14.616493+07:00",
+        "hostname": "aduy-HP-Pavilion-Laptop-15-eg0xxx"
+      }
+    ],
+    "pytest_summary": [
+      "412 passed in 118.32s (0:01:58)"
+    ]
+  },
+  {
+    "file": "evidence/gpu/GREEN_BATCHNORM_CONTRACTS_CUDA.xml",
+    "sha256": "296dd5b4f58b1a5c351bce6a8c5a6262adbd32d0a2f3e059e37d4b5f8ce37a5b",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "8",
+        "time": "4.596",
+        "timestamp": "2026-12-11T17:32:49.841764+00:00",
+        "hostname": "O-2568429"
+      }
+    ],
+    "pytest_summary": [
+      "8 passed in 4.59s"
+    ]
+  },
+  {
+    "file": "evidence/gpu/GREEN_HIDDEN_BATCHNORM_CONTRACTS_CUDA.xml",
+    "sha256": "e68fc04c64322dd1b0fd9a23e9ca5ed6046afe849fe31857f67d5feb7f77e772",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "8",
+        "time": "4.537",
+        "timestamp": "2026-12-11T17:32:55.649283+00:00",
+        "hostname": "O-2568429"
+      }
+    ],
+    "pytest_summary": [
+      "8 passed in 4.53s"
+    ]
+  },
+  {
+    "file": "evidence/gpu/GREEN_ZERO_RANGE_RF_CUDA.xml",
+    "sha256": "99eec0e72cd4e3adeb46e85500040a6e9b46d43bdd3c2de78150c95d91c98c14",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "40",
+        "time": "6.627",
+        "timestamp": "2026-12-11T17:32:32.354305+00:00",
+        "hostname": "O-2568429"
+      }
+    ],
+    "pytest_summary": [
+      "40 passed in 6.62s"
+    ]
+  },
+  {
+    "file": "evidence/CPU_INITIAL_FAILURES_RECHECK.xml",
+    "sha256": "40789bcb603e1fe6c3e2bdbac0155a51b6f554be5ecf2eb414a800a3870c5fe3",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "264",
+        "skipped": "0",
+        "tests": "296",
+        "time": "18.059",
+        "timestamp": "2026-12-12T00:27:17.108860+07:00",
+        "hostname": "aduy-HP-Pavilion-Laptop-15-eg0xxx"
+      }
+    ],
+    "pytest_summary": [
+      "264 failed, 32 passed in 18.08s"
+    ]
+  },
+  {
+    "file": "evidence/FINAL_CPU_GATE_V397.xml",
+    "sha256": "5f49efc3822b733e5306c7cf28c932f278e6ec4f20a2322867f1f9697a8ba36c",
+    "suite_attributes": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "22",
+        "tests": "513",
+        "time": "125.641",
+        "timestamp": "2026-12-12T00:28:26.344042+07:00",
+        "hostname": "aduy-HP-Pavilion-Laptop-15-eg0xxx"
+      }
+    ],
+    "pytest_summary": [
+      "491 passed, 22 skipped in 125.65s (0:02:05)"
+    ]
+  }
+]

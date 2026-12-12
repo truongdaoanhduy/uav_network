@@ -1,0 +1,58 @@
+{
+  "comparison": "V293 PyTorch default vs V294 DDPG ICLR16 small output heads",
+  "same_seed": 44,
+  "matched_envs": 1024,
+  "reward_and_scene_match": true,
+  "same_learner_configuration": true,
+  "changed_parameters": "Actor XY and twin critics final-layer initialization only, comm logits unchanged",
+  "V293": {
+    "world_steps": 1000,
+    "learner_updates": 3988,
+    "completed_train_episodes": 5120,
+    "actor_pre_tanh_abs_mean_last": 6.241075038909912,
+    "actor_tanh_abs_gt_099_percent_last": 94.47835683822632,
+    "heldout_return_mean": -16155.113194799982,
+    "heldout_episode_length_mean": 176.46875,
+    "heldout_coverage_percent_mean": 25.789062023162842,
+    "heldout_gcs_delivery_percent_mean": 11.041666666666666,
+    "heldout_full15_success_mean": 0.0,
+    "training_oob_fraction_of_scheduled_uav_steps": 0.8690948893229167,
+    "training_building_fraction_of_scheduled_uav_steps": 0.0076630859375,
+    "training_pair_violation_units_per_scheduled_uav_step": 0.1095478515625
+  },
+  "V294": {
+    "world_steps": 1000,
+    "learner_updates": 3988,
+    "completed_train_episodes": 5120,
+    "actor_pre_tanh_abs_mean_last": 5.0561370849609375,
+    "actor_tanh_abs_gt_099_percent_last": 85.73405146598816,
+    "heldout_return_mean": -17035.022293675225,
+    "heldout_episode_length_mean": 193.125,
+    "heldout_coverage_percent_mean": 27.648437023162842,
+    "heldout_gcs_delivery_percent_mean": 6.041666666666667,
+    "heldout_full15_success_mean": 0.0,
+    "training_oob_fraction_of_scheduled_uav_steps": 0.8874881184895833,
+    "training_building_fraction_of_scheduled_uav_steps": 0.005599446614583333,
+    "training_pair_violation_units_per_scheduled_uav_step": 0.04796419270833333
+  },
+  "V294_minus_V293": {
+    "completed_train_episodes": 0,
+    "actor_pre_tanh_abs_mean_last": -1.1849379539489746,
+    "actor_tanh_abs_gt_099_percent_last": -8.74430537223816,
+    "heldout_return_mean": -879.9090988752432,
+    "heldout_episode_length_mean": 16.65625,
+    "heldout_coverage_percent_mean": 1.859375,
+    "heldout_gcs_delivery_percent_mean": -4.999999999999999,
+    "heldout_full15_success_mean": 0.0,
+    "training_oob_fraction_of_scheduled_uav_steps": 0.018393229166666636,
+    "training_building_fraction_of_scheduled_uav_steps": -0.0020636393229166673,
+    "training_pair_violation_units_per_scheduled_uav_step": -0.061583658854166674
+  },
+  "cautions": [
+    "One train seed; heldout sample is not a confidence interval",
+    "Two initialization groups (actor XY and critic heads) changed together",
+    "Lower tanh saturation does not imply better coverage or return",
+    "Saturation can reappear after more optimization steps",
+    "Extra torch random draws during V294 head init mean equal seeds do NOT imply identical later noise streams"
+  ]
+}

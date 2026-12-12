@@ -245,7 +245,8 @@ def test_full_relay_queue_does_not_record_custody_before_admission():
         ("q_pid", np.arange(1_000, 1_032)),
     ):
         values = net.snapshot((name,))[name]
-        values[0, 1] = row
+        # q_expiry also stores waiting/channel sidecars after the first Q slots.
+        values[0, 1, :len(row)] = row
         _write(net, name, values)
     _write(net, "q_count", [[0, 32, 0]])
     net.inject_compact3([[1, 0]], np.zeros((1, 2, 2), dtype=np.float32))

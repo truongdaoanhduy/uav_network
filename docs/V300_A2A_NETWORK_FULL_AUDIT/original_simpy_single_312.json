@@ -1,0 +1,120 @@
+{
+  "status": "UPSTREAM_ACTUAL_SIMPY_PHY_MAC_PACKET_EVENTS_RECORDED",
+  "upstream_commit": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
+  "fixture_scope": "Real upstream Channel A2A, Phy, CsmaCa, DataPacket, Greedy.packet_reception, Drone.receive and packet_coming; minimal fixed-position fixture excludes mobility and routing timers",
+  "source_code_modified": false,
+  "num_senders": 1,
+  "gcs_id": 1,
+  "seed": 26,
+  "payload_bytes": 20,
+  "drop_ack": false,
+  "sim_duration_us": 200000,
+  "frame_bits": 624,
+  "data_airtime_us": 312.0,
+  "upstream_default_1024B": false,
+  "timeline_mac_logs": [
+    {
+      "time_us": 0.0,
+      "type": "UPSTREAM_LOG",
+      "message": "At time: 0 (us) ---- Packet: 1 starts waiting for UAV: 0 buffer resource"
+    },
+    {
+      "time_us": 0.0,
+      "type": "UPSTREAM_LOG",
+      "message": "At time: 0 (us) ---- Packet: 1 has been added to the buffer of UAV: 0, waiting time is: 0"
+    },
+    {
+      "time_us": 0.0,
+      "type": "UPSTREAM_LOG",
+      "message": "At time: 0 (us) ---- UAV: 0 sets its back-off counter as: 0"
+    },
+    {
+      "time_us": 50.0,
+      "type": "UPSTREAM_LOG",
+      "message": "At time: 50 (us) ---- UAV: 0 can send packet (pkd id: 1)"
+    },
+    {
+      "time_us": 362.0,
+      "type": "UPSTREAM_LOG",
+      "message": "At time: 362.0 (us) ---- UAV: 0 starts to wait ACK for packet: 1"
+    },
+    {
+      "time_us": 492.0,
+      "type": "UPSTREAM_LOG",
+      "message": "At time: 492.0 (us) ---- wait_ack process (id: wait_ack0_1) of UAV: 0 is interrupted by UAV: 1"
+    },
+    {
+      "time_us": 492.0,
+      "type": "UPSTREAM_LOG",
+      "message": "At time: 492.0 (us) ---- UAV: 0 receives the ACK for data packet: 1"
+    }
+  ],
+  "timeline_packet_events": [
+    {
+      "time_us": 50.0,
+      "type": "packet_tx_started",
+      "packet_id": 1,
+      "packet_type": "DataPacket",
+      "source": 0,
+      "destinations": [
+        1
+      ],
+      "duration_us": 312.0
+    },
+    {
+      "time_us": 362.0,
+      "type": "packet_rx_succeeded",
+      "packet_id": 1,
+      "packet_type": "DataPacket",
+      "source": 0,
+      "destination": 1,
+      "sinr_db": 49.441365482543944,
+      "reason": null,
+      "interferers": []
+    },
+    {
+      "time_us": 372.0,
+      "type": "packet_tx_started",
+      "packet_id": 20001,
+      "packet_type": "AckPacket",
+      "source": 1,
+      "destinations": [
+        0
+      ],
+      "duration_us": 120.0
+    },
+    {
+      "time_us": 492.0,
+      "type": "packet_rx_succeeded",
+      "packet_id": 20001,
+      "packet_type": "AckPacket",
+      "source": 1,
+      "destination": 0,
+      "sinr_db": 49.441365482543944,
+      "reason": null,
+      "interferers": []
+    }
+  ],
+  "summary": {
+    "data_tx": 1,
+    "mac_ack_tx": 1,
+    "data_rx_succeeded": 1,
+    "mac_ack_rx_succeeded": 1,
+    "phy_pass": 2,
+    "phy_fail": 0,
+    "phy_collided": 0,
+    "delivered_unique": 1,
+    "mean_mac_delay_ms": 0.492
+  },
+  "caution": "The actual full upstream Simulator with mobility, dynamic routing, SionnaRT is NOT used. Inferences must be limited to controlled fixed-position original MAC/PHY/packet methods.",
+  "case": "single_312",
+  "upstream_source_files_sha256": {
+    "mac/csma_ca.py": "89bfcd382466043cbb460011e16c3c3168c89dc7a8263bcf74cde29cb07910c6",
+    "phy/channel.py": "f8378e0577e755dcded69d10ca94ccba1ebbe98c9ec261e65cd6ef70af3a07a0",
+    "phy/phy.py": "0add9a5f349bdbc6643aab9aa624ae36c0dff8333164a8305eac0ffcbb4f9681",
+    "routing/greedy/greedy.py": "9a9d7e79ceaa342a7b012ea508393f4fefa4f6b1b5f198146aeabb2dbbebe264",
+    "entities/drone.py": "8469f974dfb17a2396618b3be8cd7b719b180812281a86301cd7a72d12cd1115",
+    "entities/packet.py": "3f000dfb7a5c479863e6e75e1a2e10df82749b355b76cb3286e56c04ffa082e3",
+    "utils/config.py": "a36d8599a5c2976a526d745cdce23402f858aa734817a0513392fcb005a2152d"
+  }
+}

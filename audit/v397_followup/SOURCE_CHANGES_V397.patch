@@ -1,0 +1,2390 @@
+--- a/baselines_clean/matd3_benchmarl_fp32.py
++++ b/baselines_clean/matd3_benchmarl_fp32.py
+@@ -118,7 +118,7 @@
+             else:
+                 fixed_normalized.append(None)
+         self.fixed_rf_normalized=tuple(fixed_normalized)
+-        self.learned_cont_mask=tuple([True]*self.motion_dim+[x is None for x in fixed_normalized])
++        self.learned_cont_mask=tuple([True]*self.motion_dim+[x is None and self.power_scale > 0.0 for x in fixed_normalized])
+ 
+     def get_alive_mask(
+         self,
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -17,3 +17,8 @@
+ [tool.setuptools.packages.find]
+ where = ["."]
+ include = ["uav_network*"]
++
++# Maintained suites. audit/ and audits/ retain immutable historical inputs.
++# Historical tests remain runnable by explicitly passing their path to pytest.
++[tool.pytest.ini_options]
++testpaths = ["tests", "baselines_clean", "research/zhang_xue/tests"]
+--- a/scripts/audit/compare_zhang_max_sum_v363.py
++++ b/scripts/audit/compare_zhang_max_sum_v363.py
+@@ -1,7 +1,7 @@
+ #!/usr/bin/env python3
+-"""V363 read-only, fixed-trajectory audit of Zhang Eq.(16) MAX vs V362 SUM.
+-
+-Uses *the real V362 Warp DS arithmetic*, real sensing and DSDV PHY/MAC worlds.
++"""Fixed-trajectory audit of Zhang Eq.(16) MAX versus origin-unique SUM.
++
++Uses current production Warp DS arithmetic, real sensing and DSDV PHY/MAC worlds.
+ No production fused DS kernel, Actor/critic, reward, replay, or locked gate is
+ modified. Counterfactual MAX/SUM only evaluate the *same* collected evidence.
+ """
+@@ -38,8 +38,8 @@
+     positive: wp.array(dtype=wp.float32),
+     negative: wp.array(dtype=wp.float32),
+     masses: wp.array2d(dtype=wp.float32),
+-    logmf: float,
+-    logme: float,
++    logmf: wp.float64,
++    logme: wp.float64,
+ ):
+     i = wp.tid()
+     m = _ds_v79(positive[i], negative[i], logmf, logme)
+@@ -49,7 +49,7 @@
+ 
+ 
+ def mass_via_real_warp_ds(positive: np.ndarray, negative: np.ndarray, logmf: float, logme: float) -> np.ndarray:
+-    """Calls V362 production Warp `_ds_v79` rather than a new approximation."""
++    """Calls the current production Warp `_ds_v79`."""
+     assert positive.shape == negative.shape
+     size = positive.size
+     p = wp.array(np.ascontiguousarray(positive.reshape(-1), dtype=np.float32), dtype=wp.float32, device='cpu')
+@@ -116,14 +116,17 @@
+     if envs<=0 or steps<=0 or steps>1000:raise ValueError('invalid rollout shape')
+     torch.manual_seed(seed)
+     np.random.seed(seed)
+-    # V364 production defaults to MAX; historical V363 fixed-trace audit
+-    # deliberately starts from the frozen SUM reference baseline, then
+-    # post-hoc compares BOTH modes on identical sensed/networked data.
++    # Opt into SUM solely for this historical MAX/SUM comparison. Other
++    # current world defaults (GCS scope, truth and once-per-cell) stay active.
+     world=make_radio_energy_world_v345(envs=envs,seed=seed,enabled=True,
+                                        idle_power_w=.20,rx_power_w=.25,
+                                        zhang_max_fusion_v364=False)
+     params=world.params
+     assert params.static_raw_count and params.ds_aoi_eta==0 and params.confirm_th==THRESHOLD
++    production_scope='gcs' if params.enforce_xue_blackout_c3_v395 else 'team'
++    production_above=np.zeros((envs,GRID_CELLS),dtype=bool)
++    production_check={'scope':production_scope,'mode':'sum','checked_env_steps':0,
++                      'cognitive_reward':0.,'discovery_reward':0.}
+     model=HybridMATD3V344(obs_dim=95,device='cpu',seed=seed)
+     last_hello=torch.full((envs,NUM_UAVS),.1)
+     last_data=last_hello.clone()
+@@ -168,14 +171,27 @@
+                 before=previous[scope][mode]
+                 delta=(before[:,:,2]-m[:,:,2]).sum(axis=1)*OMEGA1
+                 crossing=(np.logical_and(m[:,:,0]>=THRESHOLD,before[:,:,0]<THRESHOLD)).sum(axis=1)*OMEGA2
+-                if scope=='team' and mode=='sum':
+-                    # Ground the counterfactual audit in the PRODUCTION reward:
+-                    # the SUM case must match the actual V288 Eq27/28 kernels,
+-                    # including the blocked/failed world reward suppression.
+-                    np.testing.assert_allclose(delta[eligible],
+-                        world.buffers['v288_cognitive_bonus'].numpy()[eligible],atol=1.e-3,rtol=2.e-4)
+-                    np.testing.assert_allclose(crossing[eligible],
+-                        world.buffers['v288_discovery_bonus'].numpy()[eligible],atol=1.e-5,rtol=0.)
++                if scope==production_scope and mode=='sum':
++                    # The paper-style counterfactual crossing below is not
++                    # the current task reward: apply its actual truth/once
++                    # contract independently when checking the live kernel.
++                    found=m[:,:,0]>=THRESHOLD
++                    if params.zhang_require_truth_v395:
++                        found=found & truth
++                    discovery=(found & ~production_above).sum(axis=1)*OMEGA2
++                    expected_cognitive=np.where(eligible,delta,0.)
++                    expected_discovery=np.where(eligible,discovery,0.)
++                    np.testing.assert_allclose(expected_cognitive,
++                        world.buffers['v288_cognitive_bonus'].numpy(),atol=1.e-3,rtol=2.e-4)
++                    np.testing.assert_allclose(expected_discovery,
++                        world.buffers['v288_discovery_bonus'].numpy(),atol=1.e-5,rtol=0.)
++                    if params.zhang_once_per_cell_v387:
++                        production_above[eligible] |= found[eligible]
++                    else:
++                        production_above[eligible] = found[eligible]
++                    production_check['checked_env_steps'] += envs
++                    production_check['cognitive_reward'] += float(expected_cognitive.sum())
++                    production_check['discovery_reward'] += float(expected_discovery.sum())
+                 total[scope][mode]['cognitive_reward_equivalent']+=float(delta[eligible].sum())
+                 total[scope][mode]['crossing_reward_equivalent']+=float(crossing[eligible].sum())
+                 total[scope][mode]['changed_steps']+=int(np.count_nonzero(np.logical_and(eligible,np.any(np.abs(m-before)>1.e-6,axis=(1,2)))))
+@@ -191,11 +207,15 @@
+         latest_real=net['stats_gcs'].numpy()
+     gcs_delivery_total=int(np.sum(latest_real))
+     return {
+-        'profile':'V363_FIXED_REAL_V362_TRAJECTORY_POSTHOC_DS_COMPARISON',
++        'profile':'V397_CURRENT_WORLD_FIXED_TRAJECTORY_POSTHOC_DS_COMPARISON',
+         'envs':envs,'steps':steps,'seed':seed,
+         'scenario':{'ds_mf':params.ds_mf,'ds_me':params.ds_me,'confirm_threshold':THRESHOLD,
+                     'ds_aoi_eta':params.ds_aoi_eta,'static_raw_count':bool(params.static_raw_count),
+-                    'routing':'DSDV + UavNetSim-based PHY/MAC','reward_cognitive_coefficient':OMEGA1,'reward_crossing_coefficient':OMEGA2},
++                    'routing':'DSDV + UavNetSim-based PHY/MAC','reward_cognitive_coefficient':OMEGA1,'reward_crossing_coefficient':OMEGA2,
++                    'enforce_xue_blackout_c3':bool(params.enforce_xue_blackout_c3_v395),
++                    'require_truth':bool(params.zhang_require_truth_v395),
++                    'once_per_cell':bool(params.zhang_once_per_cell_v387)},
++        'production_reward_check':production_check,
+         'actual_gcs_packet_count_at_end':gcs_delivery_total,
+         'gcs_known_cells_at_end':snapshot_gcs_known,
+         'world_steps_with_eligible_reward':valid_steps,
+@@ -204,7 +224,7 @@
+         'team_cell_snapshots_with_two_or_more_original_sensors':cross_cells,
+         'team_cell_snapshots_with_max_not_equal_to_sum_count':different,
+         'results':total,
+-        'interpretation':'Both variants use identical, actual V362 origin-resolved sensors and network packet delivery. MAX vs SUM is evaluated post hoc using the production Warp DS function. Actions are generated by an UNTRAINED random-exploration Hybrid MATD3 actor using SUM-based observation; no actor updates or counterfactual MAX policy interaction.',
++        'interpretation':'Both variants use identical current-world origin-resolved sensors and network packet delivery. MAX vs SUM is evaluated post hoc using production Warp DS. The counterfactual crossing metric is ungated; production_reward_check separately checks the actual scope, truth, once-per-cell and blocked-world rules. This is not a frozen V362 reproduction. Actions come from an UNTRAINED random-exploration Hybrid MATD3 actor using SUM-based observation; no actor updates or counterfactual MAX policy interaction.',
+     }
+ 
+ 
+--- a/scripts/gpu/compare_rf_controlled_v374.py
++++ b/scripts/gpu/compare_rf_controlled_v374.py
+@@ -130,14 +130,17 @@
+ 
+         # These are end-of-second STATE SAMPLES, NOT event-integrated
+         # CCA-busy durations or complete collision counts.
+-        rem=n["backoff_rem"].numpy()[0]
++        # Only the first n_radio slots are backoff timers. The remaining
++        # packed slots hold ACK identity metadata, not extra radios.
++        n_radio=int(w.network.dims.n_radio)
++        rem=n["backoff_rem"].numpy()[0,:n_radio]
+         frozen=n["frozen"].numpy()[0]
+         states=n["state"].numpy()[0]
+         q_count=n["q_count"].numpy()[0]
+         totals["sampled_radio_backoff_or_frozen"]+=int(((rem>0)|(frozen!=0)).sum())
+         totals["sampled_radio_queue_nonempty"]+=int((q_count>0).sum())
+         totals["sampled_radio_busy_state"]+=int((states!=0).sum())
+-        totals["sampled_radio_observations"]+=7
++        totals["sampled_radio_observations"]+=n_radio
+ 
+         # SNR-only eligibility under actual dynamic geometry and blackout
+         # gain. This is NOT actual SINR during simultaneous transmit events.
+--- a/scripts/gpu/compare_rf_six_arm_v372.py
++++ b/scripts/gpu/compare_rf_six_arm_v372.py
+@@ -10,12 +10,17 @@
+ 
+ MODES=("fixed_both_learn_route","fixed_hello_learn_data","learned_both")
+ CAPS=(.1,.5)
++ENERGY_DRAIN_FIELDS=("energy_flight_j","energy_hello_tx_j","energy_data_tx_j",
++ "energy_ack_tx_j","energy_rx_idle_j","energy_radio_unattributed_j",
++ "energy_retired_reserve_j","energy_battery_rounding_j")
+ SUM_FIELDS=("gcs_packets","peer_packets","hello_packets","gcs_max_count_gain",
+  "peer_max_count_gain","mac_retries","radio_energy_j","reward_total",
+  "mission_reward_total","training_updates","candidate_peer_decisions",
+  "candidate_gcs_decisions","candidate_silent_decisions",
+- "energy_hello_tx_j","energy_data_tx_j","energy_other_tx_j",
++ "energy_hello_tx_j","energy_data_tx_j","energy_ack_tx_j",
+  "energy_rx_idle_j","energy_flight_j","energy_total_battery_drain_j",
++ "energy_radio_unattributed_j","energy_retired_reserve_j",
++ "energy_battery_rounding_j","energy_total_consumed_j",
+  "total_uav_distance_m","active_uav_seconds",
+  "hello_tx_airtime_us","data_tx_airtime_us","uav_total_tx_airtime_us")
+ def compare_six_v372(*,seeds=(44,55,66,77),envs=4,steps=40,
+@@ -62,14 +67,12 @@
+             out["max_p_data_setting_w"]=max(x["max_p_data_setting_w"] for x in group)
+             total=out["energy_total_battery_drain_j"]
+             out["battery_fraction_percent"]={
+-                k:100*out[k]/total for k in (
+-                "energy_flight_j","energy_hello_tx_j","energy_data_tx_j",
+-                "energy_other_tx_j","energy_rx_idle_j")
++                k:100*out[k]/total for k in ENERGY_DRAIN_FIELDS
+             }
+             out["battery_j_per_uav_second"]=total/(len(seeds)*envs*steps*6)
+             arm[mode]=out
+         by_cap_w[str(cap)]=arm
+-    return dict(schema="V372_SIX_POWER_MODES_REAL_MOVEMENT_AND_DATA",
++    return dict(schema="V397_SIX_POWER_MODES_CURRENT_ENERGY_LEDGER",
+         note="Ablation of 3 trained Actor modes x 2 common maximum RF power levels; no PDR parity or policy convergence claim.",
+         seeds=list(seeds),envs=envs,steps=steps,world_device="cpu",
+         learner_device=learner_device,hello_frame_bytes=hello_frame_bytes,
+@@ -77,6 +80,7 @@
+         data_and_hello_same_cap_within_each_trial=True,
+         active_control_modes=list(MODES),full_training_completed=False,
+         battery_measured_from_real_world_before_after_each_step=True,
++        battery_fraction_note="Drain includes physical consumption, retired reserve and signed FP32 battery rounding. ACK is counted once as energy_ack_tx_j; the deprecated energy_other_tx_j alias is not a second component.",
+         full_depletion_in_this_trial=False,
+         runs=runs,by_cap_w=by_cap_w)
+ def main():
+--- a/scripts/gpu/v178_ds_monitor.py
++++ b/scripts/gpu/v178_ds_monitor.py
+@@ -85,7 +85,7 @@
+         legal:wp.array(dtype=wp.int32),num_legal:int,
+         legal_mask:wp.array2d(dtype=wp.uint8),random_geometry:int,
+         out:wp.array2d(dtype=wp.float32),
+-        logmf:float,logme:float,eta:float,static_raw_count:int,
++        logmf:wp.float64,logme:wp.float64,eta:float,static_raw_count:int,
+         confirm:float,ceiling:float,
+     ):
+         e=wp.tid()
+--- a/tests/test_v101_energy_conservation.py
++++ b/tests/test_v101_energy_conservation.py
+@@ -60,11 +60,39 @@
+         flight_900s = (zeng_propulsion_power_w(10.0) + 15.0) * 900.0
+         self.assertLess(rf_900s / flight_900s, 0.005)
+ 
+-    def test_gpu_shield_source_enforces_nonnegative_battery_and_radio_shutoff(self):
+-        src = (ROOT / "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v80_shield.py").read_text(encoding="utf-8")
+-        self.assertIn("step_j = (p_blade + p_ind + p_par + 15.0) * dt_s + pa_dc_w * air_s", src)
+-        self.assertIn("battery[e, u] = wp.max(0.0, t_k)", src)
+-        self.assertIn("if battery[e, u] <= 0.0:\n                net.radio_alive[e, u] = wp.uint8(0)", src)
++    def test_warp_shield_cpu_enforces_energy_depletion_and_radio_shutoff(self):
++        import numpy as np
++        import warp as wp
++        from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365
++        from zhang_xue.gpu.kernels.mission_v80_shield import _move_v80_open
++
++        world = make_one_hop_world_v365(envs=1, device="cpu", seed=44,
++                                       hello_frame_bytes=82, neighbor82_v377=True)
++        b, net = world.buffers, world.network
++        b["velocities"].zero_()
++        b["candidates"].zero_()
++        b["failed"].zero_()
++        b["step_blocked"].zero_()
++        b["battery"].fill_(1000.)
++        b["battery_comp"].zero_()
++        net.data["radio_alive"].fill_(1)
++        net.data["tx_airtime"].fill_(100000)
++        args = [b["positions"], b["velocities"], b["candidates"], b["v_safe"],
++                b["pos_xy"], b["battery"], b["battery_comp"], world.build_wp,
++                len(world.buildings), world.b_stride, net.state, b["failed"],
++                b["safety_reason"], b["unsafe_mask"], b["intervention"],
++                1., 40., 8., 50., 1., 0, b["step_blocked"]]
++        wp.launch(_move_v80_open, 1, inputs=args, device="cpu")
++        # Hand oracle: 1000 - (79.86 + 88.63 + 15) - 1 W * .1 s.
++        np.testing.assert_allclose(b["battery"].numpy(), 816.41, rtol=0, atol=1.e-4)
++        self.assertTrue(np.all(net.data["radio_alive"].numpy()[:, :6] == 1))
++        b["battery"].fill_(1.)
++        b["battery_comp"].zero_()
++        wp.launch(_move_v80_open, 1, inputs=args, device="cpu")
++        self.assertFalse(b["battery"].numpy().any())
++        self.assertFalse(b["battery_comp"].numpy().any())
++        self.assertFalse(net.data["radio_alive"].numpy()[:, :6].any())
++
+ 
+ 
+ if __name__ == "__main__":
+--- a/tests/test_v103_ds_only_scenario.py
++++ b/tests/test_v103_ds_only_scenario.py
+@@ -33,6 +33,20 @@
+ from zhang_xue.configuration.loader import load_scenario
+ from zhang_xue.environment.core import ZhangXue7NodePacketEnv
+ from zhang_xue.gpu.mission_v79 import GPUWorldV79Params
++from zhang_xue.gpu.state_v67 import HAS_WARP, wp
++
++if HAS_WARP:
++    from zhang_xue.gpu.kernels.mission_v79_ds import _ds_v79
++
++    @wp.kernel
++    def ds_stability_v397(out: wp.array2d(dtype=wp.float32)):
++        for row in range(3):
++            p = 5000.0 if row < 2 else 0.0
++            n = 4998.0 if row == 0 else (5000.0 if row == 1 else 0.0)
++            m = _ds_v79(p, n, wp.float64(-1.6094379124341003),
++                        wp.float64(-1.6094379124341003))
++            for k in range(3):
++                out[row, k] = m[k]
+ 
+ 
+ class TestV103DsOnlyScenario(unittest.TestCase):
+@@ -162,7 +176,13 @@
+         ds_src = (ROOT / "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_ds.py").read_text(encoding="utf-8")
+         self.assertNotIn("_bayes_from_counts_v91", ds_src)
+         self.assertNotIn("_fuse_belief_v91", ds_src)
+-        self.assertIn("wp.abs(logmf - logme) <= 1.0e-7", ds_src)
++        if not HAS_WARP:
++            self.skipTest("Warp CPU is required for the numerical stability check")
++        result = wp.zeros((3, 3), dtype=wp.float32, device="cpu")
++        wp.launch(ds_stability_v397, dim=1, inputs=[result], device="cpu")
++        np.testing.assert_allclose(result.numpy(),
++            [[25.0 / 26.0, 1.0 / 26.0, 0.0], [.5, .5, 0.0], [0.0, 0.0, 1.0]],
++            rtol=2e-6, atol=2e-6)
+         self.assertIn("_mix_seed_v103", k_src)
+         self.assertIn("_mix_seed_v103", r_src)
+         self.assertIn("compute_dirty_dest_v67", m79_src)
+--- a/tests/test_v122_scenario_fixes_and_gates.py
++++ b/tests/test_v122_scenario_fixes_and_gates.py
+@@ -97,7 +97,10 @@
+         self.assertEqual(revisit_cooldown_horizon_s(0.0, 0.05), 0)
+ 
+         # Burst of 2 consecutive correlated FPs from same UAV must NOT confirm under cooldown=9
+-        mit = DSCorrelationMitigator(num_uavs=6, num_cells=400, mode="revisit_cooldown", cooldown_s=9)
++        # This experiment assumes independent origins and therefore requests SUM.
++        # The current Zhang MAX default is separately covered by the D2-17 tests.
++        mit = DSCorrelationMitigator(num_uavs=6, num_cells=400,
++            mode="revisit_cooldown", cooldown_s=9, fusion_mode="sum")
+         mit.record(uav_id=0, cell_id=10, det=True, step_s=1)
+         mit.record(uav_id=0, cell_id=10, det=True, step_s=2)  # suppressed by cooldown
+         m_t, _, m_u = mit.fused_cell(10, mf=0.80, me=0.80)
+--- a/tests/test_v134_ds_scenario_audit.py
++++ b/tests/test_v134_ds_scenario_audit.py
+@@ -68,10 +68,11 @@
+     assert first[0]<.90 and second[0]>=.90 and second[2]<.20
+ 
+ def test_two_sensor_parameters_are_not_identical_to_likelihood_mass_mapping():
+-    mf,me=sensor_likelihood_to_bba(.85,.03)
++    mf,me=sensor_likelihood_to_bba(.85,.03,max_mass=None)
+     assert mf==pytest.approx(1-.03/.85)
+     assert me==pytest.approx(1-.15/.97)
+     assert mf > .80 and me > .80  # Config mass=.8 is capped/design assumption
++    assert sensor_likelihood_to_bba(.85,.03)==pytest.approx((.80,.80))
+ 
+ def test_temporally_correlated_false_positive_risk_is_a_science_gate_not_a_code_fix():
+     pf=.03
+--- a/tests/test_v135_p3_silent_semantics.py
++++ b/tests/test_v135_p3_silent_semantics.py
+@@ -58,12 +58,15 @@
+     mask[...,7]=True
+     p3=recipient_heuristic(mask)
+     observation=torch.zeros(1,6,553,dtype=torch.float32)
++    observation[...,9]=1.0  # This route-choice comparison requires living UAVs.
+     observation[...,10]=0.0
+     observation[...,-3:]=torch.tensor([1.,1.,1.])
+     canonical=event_driven_comm_action_torch(observation)
+     assert bool(p3.eq(7).all())
+     assert bool(canonical.eq(2).all())
+     assert not torch.equal(p3,canonical)
++    observation[...,9]=0.0
++    assert bool(event_driven_comm_action_torch(observation).eq(0).all())
+ 
+ def test_peer100_controlled_network_arm_uses_native_legacy_send_logic():
+     """Ensure P3 100mW PEER comparator changes only topology/mule/noise flags.
+--- a/tests/test_v149_ds_reference.py
++++ b/tests/test_v149_ds_reference.py
+@@ -1,5 +1,6 @@
+ """V149 real CPU unit tests on bounded DS reference and separate Adam timesteps."""
+ import numpy as np
++from decimal import Decimal, localcontext
+ import sys
+ from pathlib import Path
+ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"research/zhang_xue/src"))
+@@ -8,7 +9,17 @@
+ def test_high_conflict_not_accidental_vacuous():
+     for p,n in ((25,25),(24,25),(65535,65535)):
+         mf,me,mu,k,y=ds_counts_stable(p,n)
+-        assert mf>0 and me>0 and 0<mu<1e-8 and not bool(y)
++        # A positive real mass can round to zero in the documented FP32 output.
++        # Decimal keeps the mathematical oracle representable even at 65535.
++        with localcontext() as context:
++            context.prec=60
++            a=Decimal('0.2')**p
++            b=Decimal('0.2')**n
++            den=a+b-a*b
++            expected=np.array([float((1-a)*b/den), float((1-b)*a/den),
++                               float(a*b/den)],dtype=np.float32)
++        np.testing.assert_allclose([mf,me,mu],expected,rtol=2e-6,atol=0)
++        assert mf>0 and me>0 and 0<=mu<1e-8 and not bool(y)
+         assert abs(float(mf+me+mu)-1)<1e-5
+ 
+ def test_yager_intentionally_transfers_conflict():
+--- a/tests/test_v363_zhang_max_sum_audit.py
++++ b/tests/test_v363_zhang_max_sum_audit.py
+@@ -67,12 +67,17 @@
+     np.testing.assert_allclose(m,independent,rtol=1.e-5,atol=1.e-6)
+ 
+ 
+-def test_real_v362_rollout_production_sum_parity_and_max_diff_without_source_changes():
++def test_current_rollout_production_sum_parity_and_max_diff_without_source_changes():
+     r=run_live_same_trace(envs=4,steps=3,seed=44)
+     assert r['team_cell_snapshots_with_two_or_more_original_sensors']>0
+     assert r['team_cell_snapshots_with_max_not_equal_to_sum_count']>0
+     assert r['results']['team']['sum']['cognitive_reward_equivalent'] > 0
+     assert r['actual_gcs_packet_count_at_end']>0
++    assert r['production_reward_check']['scope']=='gcs'
++    assert r['production_reward_check']['checked_env_steps']==12
++    assert r['scenario']['require_truth'] is True
++    assert r['scenario']['once_per_cell'] is True
++    assert r['scenario']['enforce_xue_blackout_c3'] is True
+ 
+ 
+ def test_actual_gcs_receiver_copy_from_other_relay_is_deduplicated_under_both_modes():
+--- a/tests/test_v372_six_way_power_flight.py
++++ b/tests/test_v372_six_way_power_flight.py
+@@ -40,10 +40,12 @@
+     assert r["gcs_packets"]+r["peer_packets"]>0
+     assert r["total_uav_distance_m"]>0
+     assert r["energy_total_battery_drain_j"]>0
+-    fractions=["energy_flight_j","energy_hello_tx_j","energy_data_tx_j",
+-        "energy_other_tx_j","energy_rx_idle_j"]
+-    assert all(r[k]>=-1e-4 for k in fractions)
+-    assert sum(r[k] for k in fractions)==pytest.approx(r["energy_total_battery_drain_j"],abs=.4)
++    physical=["energy_flight_j","energy_hello_tx_j","energy_data_tx_j",
++        "energy_ack_tx_j","energy_rx_idle_j","energy_radio_unattributed_j"]
++    assert all(r[k]>=-1e-4 for k in physical)
++    assert sum(r[k] for k in physical)==pytest.approx(r["energy_total_consumed_j"],abs=1e-5)
++    reconciled=sum(r[k] for k in physical)+r["energy_retired_reserve_j"]+r["energy_battery_rounding_j"]
++    assert reconciled==pytest.approx(r["energy_total_battery_drain_j"],abs=1e-5)
+     assert r["energy_flight_j"]/r["energy_total_battery_drain_j"]>.97
+     if not h_dim:
+         assert r["mean_p_hello_w"]==pytest.approx(cap,abs=1e-6)
+@@ -73,6 +75,10 @@
+         for row in rows:
+             assert row["energy_flight_j"]>0
+             assert row["total_uav_distance_m"]>0
++        for arm in r["by_cap_w"][str(cap)].values():
++            assert sum(arm["battery_fraction_percent"].values())==pytest.approx(100.,abs=1e-5)
++            assert "energy_ack_tx_j" in arm["battery_fraction_percent"]
++            assert "energy_other_tx_j" not in arm["battery_fraction_percent"]
+ 
+ 
+ @pytest.mark.parametrize("power", [.1,.5])
+--- a/tests/test_v374_power_comparison.py
++++ b/tests/test_v374_power_comparison.py
+@@ -18,6 +18,9 @@
+     assert b["uav_battery_j"]>a["uav_battery_j"]
+     assert a["stop_reason"]==b["stop_reason"]=="completed_requested_steps"
+     assert min(a["gcs_channel_nonzero_pair_steps"],b["gcs_channel_nonzero_pair_steps"])>=0
++    for result in (a,b):
++        assert result["sampled_radio_observations"]==7*result["steps_executed"]
++        assert 0<=result["sampled_radio_backoff_or_frozen"]<=result["sampled_radio_observations"]
+ 
+ @pytest.mark.parametrize("scenario",[
+     "strong_overlapping","cca_transition","hidden_terminals",
+--- a/tests/test_v389_ack_coalesce_identity.py
++++ b/tests/test_v389_ack_coalesce_identity.py
+@@ -1,16 +1,34 @@
+ """ACK coalescing preserves an existing frame, not a second admission."""
++import pytest
+ import warp as wp
+ 
+-from tests.test_v304_forwarding_ack_custody import _end_tx_v304, _set
++from tests.test_v304_forwarding_ack_custody import _set
+ from zhang_xue.gpu.kernels.mac_delivery_v383 import _deliver_data_v67
++from zhang_xue.gpu.kernels.mac_v67 import _start_v67
++from zhang_xue.gpu.kernels.event_finish_v383 import _finish_tx_v67
++from zhang_xue.gpu.kernels.source_overlap_v383 import _source_overlap_energy_v319
+ from zhang_xue.gpu.runtime_v67 import WarpCompressedRadioNetworkV67
+-from zhang_xue.gpu.state_v67 import NetworkBuffersV67, SimDimsV67, PKT_E2E_ACK, ST_TX
++from zhang_xue.gpu.state_v67 import (
++    NetworkBuffersV67, SimDimsV67, PKT_E2E_ACK, ST_IDLE, E2E_ACK_FRAME_US,
++)
+ 
+ 
+ @wp.kernel
+ def deliver_twice(s: NetworkBuffersV67, d: SimDimsV67):
+     _deliver_data_v67(s, d, 0, d.gcs_id, 0, 0, 0, 123)
+     _deliver_data_v67(s, d, 0, d.gcs_id, 0, 0, 0, 123)
++
++
++@wp.kernel
++def finish_relay_frame(s: NetworkBuffersV67, d: SimDimsV67, integrate_rf: int):
++    # The source-compatible PHY requires gain-weighted exposure over the frame.
++    # A decode-time rx_sig fixture alone intentionally cannot create reception.
++    _start_v67(s, d, 0, 0, E2E_ACK_FRAME_US, 1, 0, 17,
++               0.1, 1.0e-9, 1.0e-12, 3.9810717, wp.uint32(0))
++    s.now[0] = E2E_ACK_FRAME_US
++    if integrate_rf != 0:
++        _source_overlap_energy_v319(s, d, 0, s.now[0], 0.1)
++    _finish_tx_v67(s, d, 0, 0, 1.0e-12, 3.9810717)
+ 
+ 
+ def test_repeat_data_delivery_does_not_consume_a_second_ack_identity():
+@@ -24,12 +42,13 @@
+     assert s['next_pid'].numpy()[0] == start + 1
+ 
+ 
+-def test_relay_coalescing_preserves_original_metadata_and_still_hop_acks():
++@pytest.mark.parametrize("integrate_rf", [False, True])
++def test_relay_coalescing_preserves_original_metadata_and_still_hop_acks(integrate_rf):
+     n = WarpCompressedRadioNetworkV67(1, num_uavs=2, grid_w=2, q_cap=2,
+         device='cpu', routing_profile='dsdv', coalesce_queued_app_ack_v388=True)
+     s = n.data
+     for key, index, value in (
+-        ('now', (0,), 1000), ('state', (0, 0), ST_TX), ('active_slot', (0, 0), 0),
++        ('now', (0,), 0), ('state', (0, 0), ST_IDLE), ('active_slot', (0, 0), 0),
+         ('next_hop', (0, 0), 1), ('rx_lock', (0, 1), 0),
+         ('rx_sig', (0, 1), 10.), ('gain', (0, 0, 1), 1.),
+         ('next_pid', (0,), 100), ('q_visited', (0, 0, 0), 1),
+@@ -42,9 +61,11 @@
+         for key, val in (('q_used', 1), ('q_order', 0), ('q_pid', pid),
+             ('q_src', 0), ('q_dst', 2), ('q_type', PKT_E2E_ACK), ('q_seq', 123)):
+             _set(s, key, (0, radio, 0), val)
+-    wp.launch(_end_tx_v304, 1, inputs=[n.state, n.dims], device='cpu')
++    wp.launch(finish_relay_frame, 1, inputs=[n.state, n.dims, int(integrate_rf)], device='cpu')
+     assert s['q_count'].numpy()[0, 1] == 1
+-    assert 17 in s['direct_ack_pid'].numpy()[0]
++    assert bool(17 in s['direct_ack_pid'].numpy()[0]) == integrate_rf
++    exposure = s['rx_rf_exposure_v383'].numpy()[0, int(n.dims.n_radio) + 1]
++    assert float(exposure) == pytest.approx(.1 * E2E_ACK_FRAME_US if integrate_rf else 0.)
+     assert s['q_pid'].numpy()[0, 1, 0] == 23
+     assert s['q_expiry'].numpy()[0, 1, 0] == 9_000_000
+     assert s['q_expiry'].numpy()[0, 1, 4] == 6
+--- a/tests/test_v89_static_packet_semantics.py
++++ b/tests/test_v89_static_packet_semantics.py
+@@ -10,7 +10,7 @@
+     @wp.kernel
+     def _probe_static_fusion_v89(
+         net: NetworkBuffersV67, receiver: int, cell: int, time_s: int,
+-        logmf: float, logme: float, eta: float, static_mode: int,
++        logmf: wp.float64, logme: wp.float64, eta: float, static_mode: int,
+         out: wp.array(dtype=wp.float32),
+     ):
+         ds = _fuse_uq88_v79(net, 0, receiver, cell, time_s, logmf, logme, eta, static_mode)
+--- /dev/null
++++ b/audit/v397_followup/actor_batch_norm_trial.py
+@@ -0,0 +1,139 @@
++"""Audit-only MATD3 BatchNorm trial requested by the user.
++
++One affine BatchNorm1d is placed after the last hidden ReLU and before the
++shared continuous/discrete output layer. Only alive, valid replay rows update
++batch statistics. Acting and targets use evaluation statistics; target
++running buffers are copied exactly on delayed actor updates (SB3 TD3 policy).
++
++This intentionally does not claim a zero-sync path, independent-actor support,
++or a production checkpoint format. Defaults in the production learner stay
++unchanged. The normalization policy is recorded explicitly by the V397 probe.
++"""
++import copy
++from collections import OrderedDict
++import torch
++from torch import nn
++from torch.nn import functional as F
++from baselines_clean.matd3_benchmarl_fp32 import CanonicalMATD3FP32
++from baselines_clean.zero_drift_adam_fp32 import ZeroDriftMaskedAdamFP32
++
++
++class ActiveBatchNorm1d(nn.BatchNorm1d):
++    valid_rows = None
++
++    def forward(self, features):
++        if not self.training:
++            return super().forward(features)
++        mask=self.valid_rows
++        if mask is None:
++            mask=torch.ones(features.shape[0],dtype=torch.bool,device=features.device)
++        if mask.shape != features.shape[:1]:
++            raise ValueError('BatchNorm active-row mask does not match flattened shared actor')
++        selected=features[mask]
++        # This audit path uses boolean indexing and a host shape decision.
++        # A singleton cannot supply an unbiased running variance.
++        if selected.shape[0]>=2:
++            normalized=super().forward(selected)
++        else:
++            normalized=F.batch_norm(selected,self.running_mean,self.running_var,
++                self.weight,self.bias,training=False,momentum=0.,eps=self.eps)
++        result=torch.zeros_like(features)
++        result[mask]=normalized
++        return result
++
++
++class BatchNormMATD3Trial(CanonicalMATD3FP32):
++    def __init__(self, *args, bn_placement='penultimate', **kwargs):
++        super().__init__(*args, **kwargs)
++        if not self.share_actor or self.cfg.actor_feature_norm:
++            raise ValueError('BatchNorm trial requires shared actor without unit feature norm')
++        if bn_placement not in ('penultimate','hidden'):
++            raise ValueError('unsupported BatchNorm placement')
++        self.bn_placement=bn_placement
++        layers=list(self.actor.mlp.net.named_children())
++        def new_bn(width):
++            return ActiveBatchNorm1d(width,eps=1e-5,momentum=.1,
++                affine=True,track_running_stats=True).to(self.device)
++        if bn_placement=='penultimate':
++            entries=layers[:-1]+[('batch_norm',new_bn(layers[-1][1].in_features))]+layers[-1:]
++        else:
++            entries=[]
++            for name,layer in layers:
++                entries.append((name,layer))
++                if isinstance(layer,nn.Linear) and layer is not layers[-1][1]:
++                    entries.append(('batch_norm_'+name,new_bn(layer.out_features)))
++        self.actor.mlp.net=nn.Sequential(OrderedDict(entries))
++        self.target_actor=copy.deepcopy(self.actor)
++        self.target_actor.requires_grad_(False)
++        self.actor_opt=ZeroDriftMaskedAdamFP32(self.actor.parameters(),
++            lr=float(self.cfg.actor_lr),num_agents=0)
++        self._actor_params=tuple(self.actor.parameters())
++        self._target_actor_params=tuple(self.target_actor.parameters())
++        self.actor.eval()
++        self.target_actor.eval()
++
++    @property
++    def actor_bn(self):
++        return self.actor_bns[-1]
++
++    @property
++    def target_actor_bn(self):
++        return self.target_actor_bns[-1]
++
++    @property
++    def actor_bns(self):
++        return tuple(m for m in self.actor.modules() if isinstance(m,ActiveBatchNorm1d))
++
++    @property
++    def target_actor_bns(self):
++        return tuple(m for m in self.target_actor.modules() if isinstance(m,ActiveBatchNorm1d))
++
++    def train(self,mode=True):
++        super().train(mode)
++        # Update() is the only place where replay BN statistics may change.
++        self.actor.eval()
++        self.target_actor.eval()
++        return self
++
++    @torch.no_grad()
++    def act(self,*args,**kwargs):
++        previous=self.actor.training
++        self.actor.eval()
++        try:
++            return super().act(*args,**kwargs)
++        finally:
++            self.actor.train(previous)
++
++    def update(self,batch):
++        alive=self.adapter.get_alive_mask(batch['obs'],batch.get('alive_mask'))
++        valid=batch.get('valid_mask')
++        if valid is not None:
++            alive=alive & valid.bool().unsqueeze(-1)
++        for bn in self.actor_bns:
++            bn.valid_rows=alive.reshape(-1)
++        self.actor.train()
++        self.target_actor.eval()
++        try:
++            result=super().update(batch)
++            if self.update_steps % int(self.cfg.policy_delay)==0:
++                with torch.no_grad():
++                    for source,target in zip(self.actor_bns,self.target_actor_bns):
++                        for name in ('running_mean','running_var','num_batches_tracked'):
++                            getattr(target,name).copy_(getattr(source,name))
++            return result
++        finally:
++            for bn in self.actor_bns:
++                bn.valid_rows=None
++            self.actor.eval()
++            self.target_actor.eval()
++
++    def save(self,*args,**kwargs):
++        raise RuntimeError('BatchNorm audit-only trial has no production checkpoint contract')
++
++    def load(self,*args,**kwargs):
++        raise RuntimeError('BatchNorm audit-only trial has no production checkpoint contract')
++
++
++class HiddenBatchNormMATD3Trial(BatchNormMATD3Trial):
++    def __init__(self,*args,**kwargs):
++        super().__init__(*args,bn_placement='hidden',**kwargs)
+--- /dev/null
++++ b/audit/v397_followup/audit_replay_v397.py
+@@ -0,0 +1,60 @@
++"""Inspect numerical and transition semantics of a time-major Neighbor82 NPZ."""
++from __future__ import annotations
++import argparse
++import hashlib
++import json
++from pathlib import Path
++import numpy as np
++
++
++def audit(path):
++    path = Path(path)
++    with np.load(path, allow_pickle=False) as archive:
++        data = {key: archive[key] for key in archive.files}
++    obs, next_obs = data['obs'], data['next_obs']
++    action, route = data['act_cont'], data['act_disc'].astype(int)
++    assert obs.shape == next_obs.shape and obs.ndim == 4
++    assert action.shape[:3] == obs.shape[:3]
++    assert route.shape == obs.shape[:3]
++    mask = obs[..., -8:] > .5
++    mask[..., 0] = True
++    selected = np.take_along_axis(mask, route[..., None], axis=-1)[..., 0]
++    done = data['terminated'].astype(bool) | data['truncated'].astype(bool)
++    nonterminal = ~done[:-1]
++    continuity = np.max(np.abs(next_obs[:-1] - obs[1:]), axis=(-1, -2))
++    flat = obs.reshape(-1, obs.shape[-1])
++    report = {
++        'schema': 'V397_REAL_REPLAY_AUDIT',
++        'dataset': str(path), 'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
++        'statistics': {key: {'shape': list(value.shape), 'dtype': str(value.dtype),
++            'all_finite': bool(np.isfinite(value).all()), 'min': float(value.min()),
++            'max': float(value.max()), 'mean': float(value.mean()), 'std': float(value.std())}
++            for key, value in data.items()},
++        'observation_constant_feature_indices': np.flatnonzero(np.ptp(flat, axis=0) == 0).tolist(),
++        'reward_quantiles_p0_p1_p5_p50_p95_p99_p100': np.quantile(data['reward'], [0, .01, .05, .5, .95, .99, 1]).tolist(),
++        'alive_fraction': float((obs[..., 9] > .5).mean()),
++        'xy_norm_max': float(np.linalg.norm(action[..., :2], axis=-1).max()),
++        'xy_outside_unit_disk_count': int((np.linalg.norm(action[..., :2], axis=-1) > 1.000001).sum()),
++        'route_invalid_count': int((~selected).sum()),
++        'route_counts': np.bincount(route.ravel(), minlength=8).tolist(),
++        'nonterminal_continuity_rows': int(nonterminal.sum()),
++        'nonterminal_continuity_exact_equal_rows': int((continuity[nonterminal] == 0).sum()),
++        'nonterminal_continuity_max_abs_error': float(continuity[nonterminal].max()) if nonterminal.any() else None,
++        'unique_world_observation_rows': int(np.unique(obs.reshape(-1, obs.shape[-2] * obs.shape[-1]), axis=0).shape[0]),
++        'terminated_count': int(data['terminated'].sum()),
++        'truncated_count': int(data['truncated'].sum()),
++        'world_transition_count': int(obs.shape[0] * obs.shape[1]),
++        'scope': 'Numeric and structural checks only; no proof of reward correctness, adequate coverage or Markov state sufficiency.',
++    }
++    return report
++
++
++if __name__ == '__main__':
++    parser = argparse.ArgumentParser()
++    parser.add_argument('--dataset', type=Path, required=True)
++    parser.add_argument('--out', type=Path, required=True)
++    args = parser.parse_args()
++    result = audit(args.dataset)
++    args.out.parent.mkdir(parents=True, exist_ok=True)
++    args.out.write_text(json.dumps(result, indent=2, allow_nan=False) + '\n')
++    print(json.dumps(result, indent=2), flush=True)
+--- /dev/null
++++ b/audit/v397_followup/build_evidence_index.py
+@@ -0,0 +1,153 @@
++"""Build a reviewable index from raw files; never promote historical claims.
++
++Run after downloading the complete V397 CPU/GPU evidence. The issue table
++distinguishes a matching named regression from a scientific closure proof.
++"""
++from pathlib import Path
++import csv
++import hashlib
++import json
++import re
++import xml.etree.ElementTree as ET
++
++HERE=Path(__file__).resolve().parent
++ROOT=HERE.parents[1]
++
++
++def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
++
++
++def write_json(name,data):
++    (HERE/name).write_text(json.dumps(data,indent=2,ensure_ascii=False)+'\n')
++
++
++def experiments():
++    rows=[]
++    for p in sorted((HERE/'evidence').rglob('*.json')):
++        try:d=json.loads(p.read_text())
++        except (ValueError,UnicodeError):continue
++        if not isinstance(d,dict) or not d.get('trajectory') or 'effective_learner_config' not in d:continue
++        t=d['trajectory'];last=t[-1];a=d['args'];c=d['effective_learner_config']
++        row=dict(case=p.stem,evidence=p.relative_to(HERE).as_posix(),sha256=sha(p),
++            schema=d['schema'],mode=a['mode'],device=d['device'],world_device=d.get('world_device'),
++            gpu_learner=d['gpu_learner'],gpu_world=d['gpu_world'],strict_fp32=d['strict_fp32'],
++            seed=a['seed'],updates=last['update'],measurement_interval=a['every'],
++            batch_size=a['batch'],reward_scale=a.get('reward_scale',1.0),
++            actor_lr=c['actor_lr'],critic_lr=c['critic_lr'],
++            pre_tanh_l2_weight=c['pre_tanh_l2_weight'],feature_norm=c['actor_feature_norm'],
++            batch_norm=d.get('trial_configuration',{}).get('placement','off'),
++            torchrl_safe_tanh=d.get('causal_overrides',{}).get('torchrl_safe_tanh',False),
++            counterfactual_actor=c.get('counterfactual_actor',False),
++            replay_transitions=d.get('transitions'),
++            saturation_population=('all supplied fixed replay observations' if a['mode']=='offline'
++                                   else 'sampled training replay minibatches; not every update'),
++            final_saturation_pct=last['tanh099_pct_active'],
++            sampled_peak_saturation_pct=max(x['tanh099_pct_active'] for x in t if x['tanh099_pct_active'] is not None),
++            final_max_abs_z=last['abs_z_max'],final_mean_tanh_derivative=last['derivative_mean_active'],
++            final_feature_norm_mean=last['penultimate_feature_norm']['mean'],
++            last_training_minibatch_saturation=last.get('last_training_minibatch_tanh099_pct_active'),
++            dataset_sha256=d.get('dataset_sha256'),
++            base_matd3_sha256=d.get('base_matd3_sha256',d['matd3_sha256']),
++            implementation_sha256=d.get('causal_probe_sha256',
++                d.get('batch_norm_trial_sha256',d['matd3_sha256'])),
++            wall_s=d['wall_s'],peak_cuda_allocated_mib=d.get('peak_cuda_allocated_mib'),
++            convergence_proven=d['convergence_proven'])
++        for key,value in last.get('critic_comparison',{}).items():
++            if isinstance(value,(str,int,float,bool,type(None))):row['critic_comparison_'+key]=value
++        for key,value in last.get('gradient_pressure',{}).items():
++            if isinstance(value,(str,int,float,bool,type(None))):row['gradient_pressure_'+key]=value
++        summary=d.get('run_summary',{}).get('last_eval',{})
++        for key,value in summary.items():
++            if key.startswith('eval_') and isinstance(value,(str,int,float,bool,type(None))):row[key]=value
++        rows.append(row)
++    write_json('EXPERIMENTS_V397.json',rows)
++    if rows:
++        fields=list(dict.fromkeys(k for row in rows for k in row))
++        with (HERE/'EXPERIMENTS_V397.csv').open('w',newline='') as f:
++            writer=csv.DictWriter(f,fields);writer.writeheader();writer.writerows(rows)
++    return rows
++
++
++def test_index():
++    files=[];latest={}
++    # Inventory is the starting point; subsequent focused executions override
++    # only their exact node identities. Logs remain separate and unmodified.
++    priorities={'FULL_CPU_INVENTORY.xml':0,'FINAL_CPU_GATE.xml':1,
++                'CPU_INITIAL_FAILURES_RECHECK.xml':3,'FINAL_CPU_GATE_V397.xml':4}
++    paths=sorted((HERE/'evidence').rglob('*.xml'),key=lambda p:(priorities.get(p.name,2),str(p)))
++    for p in paths:
++        tree=ET.parse(p)
++        suites=list(tree.getroot().iter('testsuite'))
++        log=p.with_suffix('.log')
++        summaries=[]
++        if log.exists():
++            summaries=[line.strip('= ') for line in log.read_text(errors='replace').splitlines()
++                if re.search(r'\d+ (?:passed|failed|skipped)',line) and ' in ' in line]
++        files.append({'file':p.relative_to(HERE).as_posix(),'sha256':sha(p),
++            'suite_attributes':[s.attrib for s in suites],'pytest_summary':summaries[-1:]})
++        if 'gpu' in p.relative_to(HERE).parts:continue
++        if any(x in p.name for x in ('RED_','FAIL_','FIRST_FAILURE','SURVEY')):continue
++        for case in tree.iter('testcase'):
++            key=case.get('classname','')+'::'+case.get('name','')
++            failed=case.find('failure');error=case.find('error');skip=case.find('skipped')
++            outcome='failed' if failed is not None else 'error' if error is not None else 'skipped' if skip is not None else 'passed'
++            latest[key]={'test':key,'outcome':outcome,'evidence':p.relative_to(HERE).as_posix()}
++    write_json('TEST_EXECUTIONS_V397.json',files)
++    return latest
++
++
++def historical_records(latest):
++    records=[]
++    sources=[('domain','audit/master_domains_1_to_5/MASTER_111_ISSUES_FULL.json'),
++             ('track1','audit/track1/TRACK1_21_STATUS_AFTER_CPU.json'),
++             ('track2','audit/track2/TRACK2_31_STATUS_AFTER_CPU.json')]
++    direct={}
++    for value in latest.values():
++        for match in re.finditer(r'(?:^|_)d([1-5])_(\d{2}(?:_\d{2})*)(?:_|$)',value['test'].split('::')[-1]):
++            for num in match[2].split('_'):
++                direct.setdefault(f'D{match[1]}-{num}',[]).append(value)
++    unique_evidence={}
++    for group,name in sources:
++        for original in json.loads((ROOT/name).read_text()):
++            ident=original.get('bug_id',original.get('id'))
++            paths=original.get('evidence_paths',original.get('evidence',original.get('evidence_files',[])))
++            checked=[]
++            for item in paths:
++                p=ROOT/item
++                entry={'path':item,'exists':p.is_file(),'sha256':sha(p) if p.is_file() else None}
++                unique_evidence[item]=entry;checked.append(entry)
++            tests=direct.get(ident,[])
++            note=('Matching named regression cases are listed with their actual outcomes. '
++                  'A passing bounded CPU test does not close GPU, scale, legacy or scientific-parity limitations.') if tests else (
++                  'No one-to-one issue ID in current test names. Historical evidence is preserved and checked for availability; '
++                  'this row is not claimed to be independently re-proved or fully closed in V397.')
++            records.append({'record_key':f'{group}:{ident}','issue_id':ident,'source_record':name,
++                'original_record_unmodified':original,'historical_evidence_checked':checked,
++                'v397_named_regression_cases':tests,'v397_adjudication_note':note,
++                'blanket_closure_claimed':False})
++    assert len(records)==163
++    assert len({r['issue_id'] for r in records})==142
++    write_json('AUDIT_RECORDS_163_RECHECK_V397.json',records)
++    write_json('HISTORICAL_EVIDENCE_AVAILABILITY_V397.json',{
++        'record_count':len(records),'unique_issue_ids':142,'unique_evidence_paths':len(unique_evidence),
++        'missing':[x for x in unique_evidence.values() if not x['exists']],
++        'issues_with_named_current_tests':sorted(direct),'files':list(unique_evidence.values()),
++        'limitation':'Availability and hashes are provenance evidence, not scientific correctness proofs.'})
++    with (HERE/'ISSUES_142_V397.csv').open('w',newline='') as f:
++        writer=csv.writer(f);writer.writerow(['issue_id','historical_states','v397_named_tests','v397_passed','v397_failed','note'])
++        for ident in sorted({r['issue_id'] for r in records}):
++            group=[r for r in records if r['issue_id']==ident]
++            states=[]
++            for r in group:
++                o=r['original_record_unmodified'];states.append(o.get('normalized_status',o.get('state',o.get('status',''))))
++            tests=direct.get(ident,[])
++            writer.writerow([ident,' | '.join(states),len(tests),sum(x['outcome']=='passed' for x in tests),
++                sum(x['outcome'] in ('failed','error') for x in tests),group[0]['v397_adjudication_note']])
++
++
++def main():
++    rows=experiments();latest=test_index();historical_records(latest)
++    print(json.dumps({'experiments':len(rows),'indexed_test_identities':len(latest),'historical_records':163,'unique_issues':142}))
++
++
++if __name__=='__main__':main()
+--- /dev/null
++++ b/audit/v397_followup/build_source_review.py
+@@ -0,0 +1,70 @@
++"""Build exact V396-to-V397 code review material from the immutable source ZIP."""
++from pathlib import Path
++import argparse
++import ast
++import difflib
++import hashlib
++import json
++import zipfile
++
++HERE = Path(__file__).resolve().parent
++ROOT = HERE.parents[1]
++EXPECTED_BASE = 'b8ba5ca4cde72266b2cf962f21761c237b628f94c5a0277cf7e9191b68ac0d40'
++
++
++def digest(data):
++    return hashlib.sha256(data).hexdigest()
++
++
++def main():
++    parser = argparse.ArgumentParser()
++    parser.add_argument('--baseline', type=Path, required=True)
++    args = parser.parse_args()
++    assert digest(args.baseline.read_bytes()) == EXPECTED_BASE
++    with zipfile.ZipFile(args.baseline) as archive:
++        old = {item.filename: archive.read(item) for item in archive.infolist()
++               if not item.is_dir()}
++    missing = [name for name in old if not (ROOT / name).is_file()]
++    assert not missing, missing
++    changed = [name for name, data in old.items() if (ROOT / name).read_bytes() != data]
++    code_existing = sorted(name for name in changed if Path(name).suffix in ('.py', '.toml'))
++    new_code = []
++    for path in ROOT.rglob('*.py'):
++        name = path.relative_to(ROOT).as_posix()
++        if name in old or any(part in path.parts for part in ('__pycache__', 'before', 'research_sources')):
++            continue
++        new_code.append(name)
++    new_code.sort()
++    chunks = []
++    entries = []
++    for name in code_existing + new_code:
++        before = old.get(name, b'')
++        after = (ROOT / name).read_bytes()
++        if Path(name).suffix == '.py':
++            ast.parse(after.decode('utf-8'), filename=name)
++        chunks.extend(difflib.unified_diff(before.decode('utf-8').splitlines(keepends=True),
++            after.decode('utf-8').splitlines(keepends=True),
++            fromfile='a/' + name if name in old else '/dev/null', tofile='b/' + name))
++        entries.append({'path': name, 'kind': 'modified' if name in old else 'new',
++                        'before_sha256': digest(before) if name in old else None,
++                        'after_sha256': digest(after), 'after_bytes': len(after)})
++    patch = HERE / 'SOURCE_CHANGES_V397.patch'
++    patch.write_text(''.join(chunks))
++    report = {
++        'schema': 'V397_SOURCE_DELTA_AGAINST_IMMUTABLE_V396',
++        'baseline_zip_sha256': EXPECTED_BASE,
++        'original_files': len(old), 'missing_original_paths': missing,
++        'code_files': entries, 'code_patch': patch.relative_to(ROOT).as_posix(),
++        'code_patch_sha256': digest(patch.read_bytes()),
++        'scope': 'Existing changed Python/TOML and new V397 Python, excluding before/ and licensed research-source snapshots.',
++        'all_existing_content_changes_at_generation': sorted(changed),
++        'new_noncode_artifacts': 'Full ZIP and external contents manifest include evidence, fixtures, reports and plots.',
++        'syntax_parse': 'passed for each Python file in code_files',
++        'note': 'Packaging manifest refreshes happen after independent review. This is a code delta, not a claim every legacy file was scientifically audited.'}
++    (HERE / 'SOURCE_CHANGES_V397.json').write_text(json.dumps(report, indent=2) + '\n')
++    print(json.dumps({'modified_code': len(code_existing), 'new_code': len(new_code),
++                      'patch_bytes': patch.stat().st_size, 'original_paths_retained': len(old)}))
++
++
++if __name__ == '__main__':
++    main()
+--- /dev/null
++++ b/audit/v397_followup/collect_replay_v397.py
+@@ -0,0 +1,101 @@
++"""Collect a reproducible random-action real CPU World replay and its prefix.
++
++This is a data-coverage intervention, not an on-policy convergence experiment.
++The prefix and long dataset share identical initial transitions. True next_obs
++is saved separately from reset_obs, using the production runner contract.
++"""
++from __future__ import annotations
++import argparse
++from dataclasses import asdict
++import hashlib
++import inspect
++import json
++from pathlib import Path
++import time
++import numpy as np
++import torch
++from baselines_clean import unified_e2e_train_eval_2xt4 as runner
++from baselines_clean.matd3_benchmarl_fp32 import Neighbor82ActionAdapter
++from audit.v397_followup.audit_replay_v397 import audit
++
++
++def digest(path):
++    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
++
++
++def main():
++    parser = argparse.ArgumentParser()
++    parser.add_argument('--steps', type=int, default=1024)
++    parser.add_argument('--envs', type=int, default=8)
++    parser.add_argument('--horizon', type=int, default=128)
++    parser.add_argument('--prefix-steps', type=int, default=64)
++    parser.add_argument('--seed', type=int, default=44)
++    parser.add_argument('--out-prefix', type=Path, required=True)
++    parser.add_argument('--compare-prefix', type=Path)
++    args = parser.parse_args()
++    if not 1 <= args.prefix_steps <= args.steps:
++        parser.error('Require 1 <= prefix_steps <= steps')
++    full_path = args.out_prefix.with_suffix('.npz')
++    prefix_path = args.out_prefix.with_name(args.out_prefix.name + '_prefix').with_suffix('.npz')
++    meta_path = args.out_prefix.with_suffix('.json')
++    if any(path.exists() for path in (full_path, prefix_path, meta_path)):
++        raise FileExistsError('Refusing to replace an existing dataset')
++    full_path.parent.mkdir(parents=True, exist_ok=True)
++    runner.configure_strict_fp32()
++    torch.set_num_threads(2)
++    torch.manual_seed(args.seed)
++    started = time.perf_counter()
++    env = runner.WarpOneHopZeroSyncAdapter(num_envs=args.envs, device='cpu', seed=args.seed,
++        horizon=args.horizon, reward_mode='zhang_oracle_v392')
++    obs = env.reset(seed=args.seed)
++    adapter = Neighbor82ActionAdapter(cont_dim=4, disc_dim=8, project_xy=True,
++        power_cap_w=.1, p_min_w=.025, p_max_w=.1)
++    rows = {key: [] for key in ('obs', 'next_obs', 'act_cont', 'act_disc',
++        'reward', 'terminated', 'truncated', 'valid_mask')}
++    for step in range(args.steps):
++        cont, disc = runner.sample_uniform_warmup_actions(obs, adapter, 8, xy_geometry='box')
++        next_obs, reward, terminated, truncated, done, info = env.step(cont, disc, auto_reset=True)
++        if (info['overflow'] != 0).any() or not torch.isfinite(reward).all():
++            raise RuntimeError(f'Invalid World output at step {step}')
++        values = dict(obs=obs, next_obs=next_obs, act_cont=cont, act_disc=disc,
++            reward=reward, terminated=terminated, truncated=truncated,
++            valid_mask=torch.ones(args.envs, dtype=torch.bool))
++        for key, value in values.items():
++            rows[key].append(value.detach().cpu().clone().numpy())
++        obs = info['reset_obs']
++        if (step + 1) % 128 == 0:
++            print('COLLECT_PROGRESS', step + 1, 'wall_s', time.perf_counter() - started, flush=True)
++    arrays = {key: np.stack(value) for key, value in rows.items()}
++    prefix = {key: value[:args.prefix_steps] for key, value in arrays.items()}
++    np.savez_compressed(full_path, **arrays)
++    np.savez_compressed(prefix_path, **prefix)
++    report = {
++        'schema': 'V397_REAL_CPU_WORLD_RANDOM_REPLAY',
++        'args': {key: str(value) if isinstance(value, Path) else value for key, value in vars(args).items()},
++        'collector_sha256': digest(__file__),
++        'runner_sha256': digest(inspect.getfile(runner)),
++        'world_source_sha256': digest(inspect.getfile(type(env.world))),
++        'world_config': asdict(env.world.params),
++        'behavior': 'independent uniform box, then XY unit-disk projection, uniform valid routes',
++        'full_audit': audit(full_path), 'prefix_audit': audit(prefix_path),
++        'wall_s': time.perf_counter() - started,
++        'prefix_relationship': 'all prefix arrays exactly equal corresponding leading full arrays',
++        'scope': 'Different sampling coverage and sample reuse; fixed replay does not prove policy convergence.',
++    }
++    if args.compare_prefix:
++        with np.load(args.compare_prefix, allow_pickle=False) as old:
++            report['comparison_with_historical_prefix'] = {
++                'path': str(args.compare_prefix), 'sha256': digest(args.compare_prefix),
++                'per_array_equal': {key: key in old.files and np.array_equal(value, old[key])
++                    for key, value in prefix.items()},
++            }
++    meta_path.write_text(json.dumps(report, indent=2, allow_nan=False) + '\n')
++    print('DATASET_COMPLETED', json.dumps({'full': str(full_path), 'prefix': str(prefix_path),
++        'count': report['full_audit']['world_transition_count'],
++        'truncated': report['full_audit']['truncated_count'],
++        'continuity_error': report['full_audit']['nonterminal_continuity_max_abs_error'],
++        'metadata': str(meta_path), 'wall_s': report['wall_s']}), flush=True)
++
++
++if __name__ == '__main__':
++    main()
+--- /dev/null
++++ b/audit/v397_followup/index_remaining_failures.py
+@@ -0,0 +1,71 @@
++"""Retain every remaining historical failure without treating a label as a fix.
++
++Categories describe the observed failure, not a blanket root-cause verdict.
++The raw assertion and traceback stay attached to each row for independent
++review. Multiple unittest subtest failures can share one testcase identity.
++"""
++from pathlib import Path
++from collections import Counter
++import csv
++import json
++import re
++import xml.etree.ElementTree as ET
++
++HERE = Path(__file__).resolve().parent
++SOURCE = HERE / "evidence/CPU_INITIAL_FAILURES_RECHECK.xml"
++
++
++def category(name, message, detail):
++    combined = message + "\n" + detail
++    if "CUDA GPU required" in combined:
++        return "requires_cuda", "This CPU invocation stopped at its explicit CUDA prerequisite; no GPU behavior verdict follows."
++    if any(x in combined for x in ("Pinned UavNetSim missing", "Pinned original source missing", "Original submodule absent", "UavNetSim source pin changed", "Original UavNetSim pin mismatched", "UavNetSim checkout", "V312 wrong upstream pin")):
++        return "upstream_checkout_metadata", "The source archive lacks the required upstream checkout metadata or resolves the parent repository HEAD. Do not fabricate .git or replace the expected upstream pin."
++    if any(x in combined for x in ("Frozen checksum mismatch", "Frozen canonical learner SHA changed", "frozen SHA mismatch", "Frozen source SHA mismatch", "Frozen scenario/algorithm SHA drift", "SOURCE_CHANGED", "BLOCKED_NOT_FROZEN")):
++        return "historical_frozen_source_guard", "The current source differs from the historical frozen experiment. Resealing its hash would not prove scientific equivalence; the old guard remains visible."
++    if re.search(r"[0-9a-f]{40,64}", message) and ("==" in message or "!=" in message):
++        return "hash_or_pin_assertion", "Observed hash/pin inequality. This row requires source/provenance adjudication before updating any expected digest."
++    if "CalledProcessError" in message and "git" in message and any(x in message for x in ("show", "diff")):
++        return "historical_git_object_unavailable", "The requested historical Git object cannot be read in this checkout. A portable source archive does not contain the complete Git object database."
++    if "Error launching kernel" in combined and "arguments but kernel requires" in combined:
++        return "legacy_kernel_call_abi", "A historical caller has an argument-count mismatch with the current kernel. Its intended semantics must be checked before adapting the call."
++    if "V288 locks no shield" in combined:
++        return "legacy_configuration_lock", "The caller requests a configuration forbidden by its V288 lock. The historical lock was not silently disabled."
++    if ("FileNotFoundError" in combined or "does not exist" in combined) and ("gpu_evidence" in combined or "/Downloads/" in combined):
++        return "external_evidence_missing", "The expected external evidence path is absent. Source code alone cannot recreate the historical experiment result."
++    if "manifest" in name.lower() or "SOURCE_SHA256_MANIFEST.json" in message:
++        return "manifest_or_inventory_contract", "The historical manifest/inventory check failed. The V397 portable package receives its own freshly verified manifest; historical manifests are preserved."
++    if any(x in message for x in ("45 != 30", "45 == 30", "exceeded 500 lines", "not less than or equal to 500", "not less than or equal to 450")) or re.search(r"\b\d+ <= (450|500)\b", message) or "requirements_layout" in name:
++        return "historical_layout_or_size_contract", "An old exact layout/file-count/line-budget contract differs from the current tree. This is retained separately from a behavioral failure."
++    if ("not found in" in message or ("assert '" in message and " in '" in message)):
++        return "source_text_contract", "The check asserts a source spelling or substring. Its failure is observed, but equivalent or changed runtime behavior must be judged separately."
++    return "behavior_or_other_needs_adjudication", "Unresolved assertion retained with its complete traceback. It is not automatically considered obsolete, harmless, or a confirmed current-production defect."
++
++
++def main():
++    rows = []
++    for case in ET.parse(SOURCE).iter("testcase"):
++        name = case.get("classname", "") + "::" + case.get("name", "")
++        for ordinal, element in enumerate([*case.findall("failure"), *case.findall("error")], 1):
++            message = element.get("message", "")
++            detail = element.text or ""
++            label, reason = category(name, message, detail)
++            rows.append({"test": name, "failure_ordinal": ordinal,
++                         "observed_category": label, "status": "REMAINS_FAILING_IN_CPU_RECHECK",
++                         "interpretation_limit": reason, "message": message,
++                         "raw_detail": detail, "evidence": str(SOURCE.relative_to(HERE))})
++    counts = dict(sorted(Counter(r["observed_category"] for r in rows).items()))
++    result = {"failure_elements": len(rows), "failed_testcase_identities": len({r["test"] for r in rows}),
++              "scope": "Original full-suite failures re-run after V397 fixes; not a second complete suite.",
++              "classification_is_not_a_fix_or_blanket_root_cause_proof": True,
++              "counts": counts, "failures": rows}
++    (HERE / "REMAINING_CPU_FAILURES_V397.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
++    with (HERE / "REMAINING_CPU_FAILURES_V397.csv").open("w", newline="") as stream:
++        fields = [k for k in rows[0] if k != "raw_detail"]
++        writer = csv.DictWriter(stream, fields, extrasaction="ignore")
++        writer.writeheader(); writer.writerows(rows)
++    print(json.dumps({k: v for k, v in result.items() if k != "failures"}, indent=2))
++
++
++if __name__ == "__main__":
++    main()
+--- /dev/null
++++ b/audit/v397_followup/measure_batch_norm_v397.py
+@@ -0,0 +1,111 @@
++"""Run the existing causal probe with the explicit shared-actor BatchNorm trial.
++
++CLI is the same as audit/v396_matd3_followup/measure_matd3.py. This is an
++ablation harness, not a new production default or checkpoint architecture.
++Primary saturation is measured in deployment/eval mode using running stats.
++"""
++from __future__ import annotations
++import argparse
++import hashlib
++import inspect
++import json
++from pathlib import Path
++import sys
++import torch
++from baselines_clean import matd3_benchmarl_fp32 as learner_module
++
++sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'v396_matd3_followup'))
++from audit.v396_matd3_followup import measure_matd3 as probe
++from audit.v397_followup.actor_batch_norm_trial import BatchNormMATD3Trial, HiddenBatchNormMATD3Trial
++
++
++def main():
++    parser=argparse.ArgumentParser(add_help=False)
++    parser.add_argument('--out',type=Path,required=True)
++    parser.add_argument('--bn-placement',choices=('penultimate','hidden'),default='penultimate')
++    options,remaining=parser.parse_known_args()
++    if '--actor-feature-norm' in sys.argv or '--experimental-actor-feature-norm' in sys.argv:
++        raise ValueError('BatchNorm and unit feature norm are separate controlled trials')
++    base_class=probe.CanonicalMATD3FP32
++    base_stats=probe.actor_stats
++    base_trace=probe.Trace
++    original_runner_class=learner_module.CanonicalMATD3FP32
++    trial_class=HiddenBatchNormMATD3Trial if options.bn_placement=='hidden' else BatchNormMATD3Trial
++    original_argv=sys.argv[:]
++
++    def measured_stats(agent,obs,valid=None):
++        assert not agent.actor.training and not agent.target_actor.training
++        before=int(agent.actor_bn.num_batches_tracked)
++        result=base_stats(agent,obs,valid)
++        after=int(agent.actor_bn.num_batches_tracked)
++        assert before==after,'diagnostic forward changed running statistics'
++        result['batch_norm']={
++            'measurement_mode':'eval_running_statistics',
++            'num_batches_tracked':after,
++            'target_num_batches_tracked':int(agent.target_actor_bn.num_batches_tracked),
++            'running_mean_abs_max':agent.actor_bn.running_mean.abs().max().item(),
++            'running_var_min':agent.actor_bn.running_var.min().item(),
++            'running_var_max':agent.actor_bn.running_var.max().item(),
++            'gamma_abs_max':agent.actor_bn.weight.abs().max().item(),
++            'beta_abs_max':agent.actor_bn.bias.abs().max().item(),
++            'layer_count':len(agent.actor_bns),
++            'target_running_stats_equal':all(torch.equal(getattr(source,k),getattr(target,k))
++                for source,target in zip(agent.actor_bns,agent.target_actor_bns)
++                for k in ('running_mean','running_var','num_batches_tracked')),
++        }
++        return result
++
++    class BatchNormTrace(base_trace):
++        def add(self,batch,result=None):
++            super().add(batch,result)
++            raw=self.last_raw
++            if raw is not None and raw.grad is not None:
++                z=raw[...,:self.agent.cont_dim].detach().reshape(*batch['obs'].shape[:2],self.agent.cont_dim)
++                active=self.agent.adapter.get_alive_mask(batch['obs'])
++                if 'valid_mask' in batch:
++                    active=active & batch['valid_mask'].bool().unsqueeze(-1)
++                mask=active.unsqueeze(-1) & self.agent._pre_tanh_learned_mask.bool().view(1,1,-1)
++                selected=z[mask]
++                value=(100*(selected.tanh().abs()>.99).float().mean()).item() if selected.numel() else None
++                self.rows[-1]['last_training_minibatch_tanh099_pct_active']=value
++                print('BATCHNORM_TRAIN_DIAGNOSTIC',json.dumps({'update':self.agent.update_steps,
++                    'last_training_minibatch_tanh099_pct_active':value}),flush=True)
++
++    probe.CanonicalMATD3FP32=trial_class
++    # Runner build_agent imports this class locally; a runner attribute would
++    # not affect the factory actually used by online training/evaluation.
++    learner_module.CanonicalMATD3FP32=trial_class
++    probe.actor_stats=measured_stats
++    probe.Trace=BatchNormTrace
++    sys.argv=[original_argv[0],'--out',str(options.out),*remaining]
++    try:
++        probe.main()
++    finally:
++        probe.CanonicalMATD3FP32=base_class
++        learner_module.CanonicalMATD3FP32=original_runner_class
++        probe.actor_stats=base_stats
++        probe.Trace=base_trace
++        sys.argv=original_argv
++    report=json.loads(options.out.read_text())
++    report['schema']='V397_BATCHNORM_MATD3_MEASURED_TRIAL'
++    report['base_matd3_sha256']=probe.digest(inspect.getfile(base_class))
++    report['batch_norm_wrapper_sha256']=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
++    report['batch_norm_trial_sha256']=probe.digest(inspect.getfile(BatchNormMATD3Trial))
++    report['trial_configuration']={
++        'placement':options.bn_placement,
++        'placement_definition':('one BatchNorm1d after final hidden ReLU, before shared continuous/discrete final affine'
++            if options.bn_placement=='penultimate' else 'Linear -> BatchNorm1d -> ReLU at each hidden layer; output Linear unchanged'),
++        'affine':True,'eps':1e-5,'momentum':.1,'track_running_stats':True,
++        'actor_sharing':'shared only','critic_normalization':'unchanged, no BatchNorm',
++        'batch_statistics_population':'alive and valid replay agent rows only',
++        'singleton_policy':'use running statistics; do not update buffers',
++        'target_statistics':'eval mode, exact copy on delayed actor updates',
++        'primary_saturation_mode':'eval with running statistics',
++        'last_training_minibatch_metric':'pre-optimizer forward on the last actor update; different population from offline eval',
++        'production_checkpoint_supported':False,'zero_sync_claim':False,
++    }
++    options.out.write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
++    print('BATCHNORM_PROBE_COMPLETED',options.out,flush=True)
++
++
++if __name__=='__main__':main()
+--- /dev/null
++++ b/audit/v397_followup/measure_causal_v397.py
+@@ -0,0 +1,220 @@
++"""Single-hypothesis MATD3 trials; production defaults remain unchanged.
++
++--torchrl-safe-tanh reproduces TanhDelta's FP32 safe transform, not the whole
++BenchMARL algorithm. --counterfactual uses the existing replay-teammate actor
++objective. At most one structural change is permitted per run.
++Extra Q comparisons use identical replay minibatches, deterministic route
++argmax and no random draws. They measure a policy/replay Q gap, NOT true Q bias.
++"""
++from __future__ import annotations
++import argparse
++import inspect
++import json
++from pathlib import Path
++import sys
++import torch
++import torch.nn.functional as F
++from baselines_clean import matd3_benchmarl_fp32 as learner_module
++from baselines_clean.matd3_benchmarl_fp32 import CanonicalMATD3FP32 as BaseMATD3
++from audit.v397_followup.torchrl_safetanh_reference import safetanh_noeps
++
++sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'v396_matd3_followup'))
++from audit.v396_matd3_followup import measure_matd3 as probe
++
++
++def install_safe_tanh(actor):
++    original_forward = actor.forward
++
++    def forward(obs, *, return_pre_tanh=False):
++        _, logits, z = original_forward(obs, return_pre_tanh=True)
++        continuous = safetanh_noeps(z)
++        return (continuous, logits, z) if return_pre_tanh else (continuous, logits)
++
++    actor.forward = forward
++
++
++class CausalMATD3Trial(BaseMATD3):
++    use_safe_tanh = False
++    use_counterfactual = False
++
++    def __init__(self, *args, **kwargs):
++        safe_tanh = bool(type(self).use_safe_tanh)
++        counterfactual = bool(type(self).use_counterfactual)
++        if counterfactual:
++            kwargs['counterfactual_actor'] = True
++        super().__init__(*args, **kwargs)
++        # Keep this instance's architecture guard after the factory flags reset.
++        self.use_safe_tanh = safe_tanh
++        self.use_counterfactual = counterfactual
++        if safe_tanh:
++            install_safe_tanh(self.actor)
++            install_safe_tanh(self.target_actor)
++
++    def save(self, *args, **kwargs):
++        if self.use_safe_tanh:
++            raise RuntimeError('SafeTanh trial is not a production checkpoint architecture')
++        return super().save(*args, **kwargs)
++
++    def load(self, *args, **kwargs):
++        if self.use_safe_tanh:
++            raise RuntimeError('SafeTanh trial is not a production checkpoint architecture')
++        return super().load(*args, **kwargs)
++
++
++@torch.no_grad()
++def critic_comparison(agent, batch):
++    obs = batch['obs'].float()
++    alive = agent.adapter.get_alive_mask(obs, batch.get('alive_mask'))
++    active = alive.any(-1)
++    if 'valid_mask' in batch:
++        active = active & batch['valid_mask'].bool()
++    cont, logits = agent.actor(obs)
++    executed = agent.adapter.apply_continuous(cont, alive)
++    if agent.disc_dim:
++        valid = agent.adapter.get_valid_disc_mask(obs, alive, batch.get('valid_disc_mask'))
++        indices = logits.masked_fill(~valid, -1e9).argmax(-1)
++        pi_oh = F.one_hot(indices, agent.disc_dim).float()
++        pi_oh, _ = agent.adapter.apply_discrete_dead_mask(pi_oh, indices, alive)
++        replay_oh = F.one_hot(batch['act_disc'].long(), agent.disc_dim).float()
++    else:
++        pi_oh = replay_oh = None
++    state = agent._build_state(obs, batch.get('privileged'))
++    q_pi = agent.critic(torch.cat([state, agent._pack_joint_action(executed, pi_oh)], -1))
++    q_replay = agent.critic(torch.cat([state, agent._pack_joint_action(batch['act_cont'], replay_oh)], -1))
++    selected = lambda x: x[active]
++    mean = lambda x: selected(x).mean().item() if active.any() else None
++    return {
++        'population': 'current replay minibatch; post-update networks; deterministic joint policy',
++        'active_worlds': int(active.sum()),
++        'q1_policy': mean(q_pi[0]), 'q2_policy': mean(q_pi[1]),
++        'q1_replay': mean(q_replay[0]), 'q2_replay': mean(q_replay[1]),
++        'q1_policy_minus_replay': mean(q_pi[0] - q_replay[0]),
++        'twin_disagreement_policy': mean((q_pi[0] - q_pi[1]).abs()),
++        'twin_disagreement_replay': mean((q_replay[0] - q_replay[1]).abs()),
++        'continuous_policy_replay_mse': mean((executed - batch['act_cont']).square().mean((1, 2))),
++        'true_overestimation_measured': False,
++    }
++
++
++@torch.no_grad()
++def gradient_pressure(agent, batch, raw, continuous):
++    """Check the actual actor backward chain, without inferring true Q accuracy."""
++    if raw is None or raw.grad is None or continuous is None or continuous.grad is None:
++        return None
++    z = raw.detach()[..., :agent.cont_dim]
++    g = raw.grad.detach()[..., :agent.cont_dim]
++    if agent.share_actor:
++        z = z.reshape(*batch['obs'].shape[:2], agent.cont_dim)
++        g = g.reshape_as(z)
++    else:
++        z, g = z.transpose(0, 1), g.transpose(0, 1)
++    alive = agent.adapter.get_alive_mask(batch['obs'], batch.get('alive_mask'))
++    if 'valid_mask' in batch:
++        alive = alive & batch['valid_mask'].bool().unsqueeze(-1)
++    mask = alive.unsqueeze(-1) & agent._pre_tanh_learned_mask.bool().view(1, 1, -1)
++    denominator = mask.sum().clamp_min(1)
++    reg = 2 * agent.cfg.pre_tanh_l2_weight * z * mask / denominator
++    q_component = g - reg
++    dloss_da = continuous.grad.detach()
++    jacobian = 1 - continuous.detach().square()
++    predicted = dloss_da * jacobian
++    selected = q_component[mask]
++    nonzero = mask & (q_component.abs() > 1e-10)
++    pressure = -q_component * z
++    return {
++        'population': 'last actual pre-optimizer actor minibatch; active learned axes',
++        'active_values': int(mask.sum()),
++        'q_gradient_nonzero_values_gt1e_minus_10': int(nonzero.sum()),
++        'outward_q_gradient_pct_all_active': float(100 * (pressure[mask] > 0).float().mean()) if selected.numel() else None,
++        'outward_q_gradient_pct_nonzero': float(100 * (pressure[nonzero] > 0).float().mean()) if nonzero.any() else None,
++        'dloss_da_mean_abs': float(dloss_da[mask].abs().mean()) if selected.numel() else None,
++        'dloss_dz_q_mean_abs': float(selected.abs().mean()) if selected.numel() else None,
++        'dloss_dz_regularizer_mean_abs': float(reg[mask].abs().mean()) if selected.numel() else None,
++        'chain_rule_max_abs_error': float((q_component - predicted)[mask].abs().max()) if selected.numel() else None,
++        'tanh_derivative_mean': float(jacobian[mask].mean()) if selected.numel() else None,
++        'per_channel_outward_q_gradient_pct': [float(100 * (pressure[..., k][mask[..., k]] > 0).float().mean())
++            if mask[..., k].any() else None for k in range(agent.cont_dim)],
++        'gradient_direction_is_true_action_value_proof': False,
++    }
++
++
++def main():
++    parser = argparse.ArgumentParser(add_help=False)
++    parser.add_argument('--out', type=Path, required=True)
++    group = parser.add_mutually_exclusive_group()
++    group.add_argument('--torchrl-safe-tanh', action='store_true')
++    group.add_argument('--counterfactual', action='store_true')
++    options, remaining = parser.parse_known_args()
++    if options.out.exists():
++        raise FileExistsError(options.out)
++    original_argv = sys.argv[:]
++    original_trace = probe.Trace
++    original_class = probe.CanonicalMATD3FP32
++    original_runner_class = learner_module.CanonicalMATD3FP32
++    CausalMATD3Trial.use_safe_tanh = options.torchrl_safe_tanh
++    CausalMATD3Trial.use_counterfactual = options.counterfactual
++
++    class CausalTrace(original_trace):
++        def __init__(self, *args, **kwargs):
++            super().__init__(*args, **kwargs)
++            self.last_continuous = None
++            self.continuous_handle = self.agent.actor.register_forward_hook(self.capture_continuous)
++
++        def capture_continuous(self, module, inputs, output):
++            continuous = output[0]
++            if continuous.requires_grad:
++                continuous.retain_grad()
++                self.last_continuous = continuous
++
++        def update(self, batch):
++            self.last_continuous = None
++            try:
++                return super().update(batch)
++            finally:
++                self.last_continuous = None
++
++        def add(self, batch, result=None):
++            super().add(batch, result)
++            self.rows[-1]['critic_comparison'] = critic_comparison(self.agent, batch)
++            pressure = gradient_pressure(self.agent, batch, self.last_raw, self.last_continuous)
++            if pressure is not None:
++                self.rows[-1]['gradient_pressure'] = pressure
++                print('GRADIENT_PRESSURE', json.dumps({'update': self.agent.update_steps, **pressure}), flush=True)
++            print('CRITIC_COMPARISON', json.dumps({'update': self.agent.update_steps,
++                **self.rows[-1]['critic_comparison']}), flush=True)
++
++        def close(self):
++            super().close()
++            self.continuous_handle.remove()
++
++    probe.CanonicalMATD3FP32 = CausalMATD3Trial
++    learner_module.CanonicalMATD3FP32 = CausalMATD3Trial
++    probe.Trace = CausalTrace
++    sys.argv = [original_argv[0], '--out', str(options.out), *remaining]
++    try:
++        probe.main()
++    finally:
++        probe.CanonicalMATD3FP32 = original_class
++        learner_module.CanonicalMATD3FP32 = original_runner_class
++        probe.Trace = original_trace
++        CausalMATD3Trial.use_safe_tanh = CausalMATD3Trial.use_counterfactual = False
++        sys.argv = original_argv
++    report = json.loads(options.out.read_text())
++    report['schema'] = 'V397_MATD3_CAUSAL_TRIAL'
++    report['base_matd3_sha256'] = probe.digest(inspect.getfile(BaseMATD3))
++    report['causal_probe_sha256'] = probe.digest(__file__)
++    report['safe_tanh_reference_sha256'] = probe.digest(Path(__file__).with_name('torchrl_safetanh_reference.py'))
++    report['causal_overrides'] = {
++        'torchrl_safe_tanh': options.torchrl_safe_tanh,
++        'counterfactual_actor': options.counterfactual,
++        'safe_tanh_source': 'pytorch/rl v0.10.1, _SafeTanhNoEps; utils.py blob a64d55276c3d11929421f245aa456f59243beaed',
++        'whole_benchmarl_reproduction': False,
++        'zero_sync_claim': False,
++        'q_gap_is_overestimation_proof': False,
++    }
++    options.out.write_text(json.dumps(report, indent=2, allow_nan=False) + '\n')
++    print('CAUSAL_PROBE_COMPLETED', options.out, flush=True)
++
++
++if __name__ == '__main__':
++    main()
+--- /dev/null
++++ b/audit/v397_followup/plot_measured_results.py
+@@ -0,0 +1,108 @@
++"""Plot measured V397 points, preserving the experiment populations and budgets."""
++from pathlib import Path
++import hashlib
++import json
++import matplotlib
++matplotlib.use('Agg')
++import matplotlib.pyplot as plt
++
++HERE = Path(__file__).resolve().parent
++OUT = HERE.parents[1] / 'docs/v397_root_cause'
++SOURCES = {}
++
++
++def read(case):
++    matches = list((HERE / 'evidence').rglob(case + '.json'))
++    assert len(matches) == 1, case
++    path = matches[0]
++    SOURCES[case] = {'path': path.relative_to(HERE.parents[1]).as_posix(),
++                     'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
++    data = json.loads(path.read_text())
++    assert data['strict_fp32'] and data['args']['seed'] == 44
++    return data['trajectory']
++
++
++def curve(ax, case, label, field='tanh099_pct_active', **style):
++    rows = read(case)
++    ax.plot([r['update'] for r in rows], [r[field] for r in rows],
++            marker='o', markersize=3, linewidth=1.7, label=label, **style)
++
++
++def finish(fig, name):
++    for ax in fig.axes:
++        ax.grid(alpha=.2)
++        ax.spines[['top', 'right']].set_visible(False)
++        ax.legend(fontsize=8, frameon=False)
++        ax.set_xlabel('Critic updates')
++    fig.savefig(OUT / (name + '.png'), dpi=180, bbox_inches='tight')
++    fig.savefig(OUT / (name + '.svg'), bbox_inches='tight')
++    plt.close(fig)
++
++
++def main():
++    OUT.mkdir(parents=True, exist_ok=True)
++    plt.rcParams.update({'font.family': 'DejaVu Sans', 'font.size': 10})
++    fig, axes = plt.subplots(2, 2, figsize=(12, 8), layout='constrained')
++    ax = axes[0, 0]
++    for case, label in [
++        ('CPU_OFFLINE_BASELINE_1000', 'Baseline'),
++        ('CPU_OFFLINE_HIDDEN_BATCHNORM_1000', 'Actor hidden BatchNorm'),
++        ('CPU_CAUSAL_TORCHRL_SAFETANH_1000', 'TorchRL SafeTanh'),
++        ('CPU_OFFLINE_L2_100_CONTROL_1000', 'Pre-tanh L2 = 100')]:
++        curve(ax, case, label)
++    ax.set_title('CPU: same 512-transition replay, 1,000 updates')
++    ax = axes[0, 1]
++    for case, label in [
++        ('CPU_OFFLINE_FEATURE_NORM_STRESS_10000', 'Feature norm'),
++        ('CPU_OFFLINE_NORM_L2_01_STRESS_10000', 'Feature norm + L2 = 0.1'),
++        ('CPU_OFFLINE_NORM_L2_20_STRESS_10000', 'Feature norm + L2 = 20'),
++        ('CPU_OFFLINE_HIDDEN_BATCHNORM_L2_20_STRESS_10000', 'Hidden BN + L2 = 20')]:
++        curve(ax, case, label)
++    ax.set_title('CPU: normalization needs a longer stress test')
++    ax = axes[1, 0]
++    curve(ax, 'GPU_OFFLINE_BASELINE_1000', 'Baseline')
++    curve(ax, 'GPU_OFFLINE_HIDDEN_BATCHNORM_1000', 'Actor hidden BatchNorm')
++    ax.set_title('RTX 3060 learner: same replay, 1,000 updates')
++    ax = axes[1, 1]
++    curve(ax, 'GPU_OFFLINE_L2_100_CONTROL_STRESS_10000', 'L2 = 100; no BN', 'abs_z_max')
++    curve(ax, 'GPU_OFFLINE_HIDDEN_BATCHNORM_L2_100_STRESS_10000',
++          'Hidden BN + L2 = 100', 'abs_z_max')
++    ax.axhline(2.6466524123622457, color='#a02020', linestyle='--',
++               linewidth=1.2, label='abs(tanh(z)) = 0.99 threshold')
++    ax.set_title('RTX 3060: 10,000 updates, maximum raw logit')
++    ax.set_ylabel('Maximum |z|')
++    for ax in [axes[0, 0], axes[0, 1], axes[1, 0]]:
++        ax.set_ylabel('Active learned values with |tanh(z)| > 0.99 (%)')
++        ax.set_ylim(-2, 102)
++    fig.suptitle('V397 measured ablations — seed 44, FP32, batch 128', fontsize=15)
++    fig.supxlabel('Markers are recorded checkpoints, not every training update. '
++                  'These runs do not establish convergence or multi-seed superiority.', fontsize=9)
++    finish(fig, 'V397_SATURATION_ABLATIONS')
++
++    fig, axes = plt.subplots(1, 2, figsize=(11, 4), layout='constrained')
++    for case, label in [('CPU_CAUSAL_BASELINE_GRADIENT_1000', 'Baseline'),
++                        ('CPU_CAUSAL_L2_100_GRADIENT_1000', 'Pre-tanh L2 = 100')]:
++        rows = read(case)
++        axes[0].plot([r['update'] for r in rows],
++                     [r['penultimate_feature_norm']['mean'] for r in rows],
++                     marker='o', markersize=3, label=label)
++        axes[1].plot([r['update'] for r in rows], [r['abs_z_max'] for r in rows],
++                     marker='o', markersize=3, label=label)
++    axes[0].set_title('Penultimate feature growth')
++    axes[0].set_ylabel('Mean L2 norm across the fixed replay')
++    axes[1].set_title('Raw actor logits before tanh')
++    axes[1].set_ylabel('Maximum |z| across the fixed replay')
++    axes[1].axhline(2.6466524123622457, color='#a02020', linestyle='--',
++                    label='0.99 saturation threshold')
++    fig.suptitle('CPU mechanism check — same replay and seed; diagnostic hooks preserve all previous values', fontsize=12)
++    finish(fig, 'V397_FEATURE_AND_LOGIT_GROWTH')
++    (OUT / 'PLOT_INPUTS_V397.json').write_text(json.dumps({
++        'schema': 'V397_PLOT_SOURCE_PROVENANCE', 'sources': SOURCES,
++        'script_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
++        'interpretation': 'Lines join measured checkpoints only. No interpolation is an additional experiment.'
++    }, indent=2) + '\n')
++    print(json.dumps({'plots': 4, 'source_experiments': len(SOURCES), 'output': str(OUT)}))
++
++
++if __name__ == '__main__':
++    main()
+--- /dev/null
++++ b/audit/v397_followup/recheck_initial_failures.py
+@@ -0,0 +1,51 @@
++"""Sequential recheck of the exact failures from the complete CPU inventory.
++
++Keeps historical frozen-source/CUDA/external-evidence failures visible. Does
++not change pytest marks, expected hashes, or production scientific settings.
++"""
++from pathlib import Path
++import json
++import subprocess
++import sys
++import time
++import xml.etree.ElementTree as ET
++
++ROOT=Path(__file__).resolve().parents[2]
++EVIDENCE=Path(__file__).resolve().parent/'evidence'
++
++
++def main():
++    tree=ET.parse(EVIDENCE/'FULL_CPU_INVENTORY.xml')
++    selected=[]
++    rename={'test_real_v362_rollout_production_sum_parity_and_max_diff_without_source_changes':
++            'test_current_rollout_production_sum_parity_and_max_diff_without_source_changes'}
++    mappings=[]
++    for case in tree.iter('testcase'):
++        if case.find('failure') is None and case.find('error') is None:
++            continue
++        parts=case.attrib['classname'].split('.')
++        for cut in range(len(parts),0,-1):
++            path=Path(*parts[:cut]).with_suffix('.py')
++            if (ROOT/path).is_file():break
++        else:raise RuntimeError(f'Cannot resolve {case.attrib}')
++        old=case.attrib['name'];name=rename.get(old,old)
++        node='::'.join([path.as_posix(),*parts[cut:],name])
++        selected.append(node)
++        if old!=name:mappings.append({'old':old,'current':name})
++    command=[sys.executable,'-m','pytest','-q','--tb=line',*selected,
++             f'--junitxml={EVIDENCE / "CPU_INITIAL_FAILURES_RECHECK.xml"}']
++    log=EVIDENCE/'CPU_INITIAL_FAILURES_RECHECK.log'
++    if log.exists():raise FileExistsError(log)
++    start=time.time()
++    with log.open('w') as out:
++        result=subprocess.run(command,cwd=ROOT,stdout=out,stderr=subprocess.STDOUT,timeout=900)
++    receipt={'scope':'recheck initially failing cases; not a second complete suite',
++        'selected_count':len(selected),'command':command,'renamed_cases':mappings,
++        'exit_code':result.returncode,'wall_s':time.time()-start}
++    (EVIDENCE/'CPU_INITIAL_FAILURES_RECHECK_RECEIPT.json').write_text(json.dumps(receipt,indent=2)+'\n')
++    print(json.dumps({k:v for k,v in receipt.items() if k!='command'},indent=2),flush=True)
++    print('\n'.join(log.read_text().splitlines()[-12:]),flush=True)
++    return result.returncode
++
++
++if __name__=='__main__':raise SystemExit(main())
+--- /dev/null
++++ b/audit/v397_followup/run_cuda_world_warm_trial.py
+@@ -0,0 +1,101 @@
++"""Bounded continuation of the existing isolated V396 noinline-all trial.
++
++The production tree is not rewritten. A warm cache is permitted; all trial
++Python source hashes and exact process arguments are retained in the receipt.
++Passing eight steps is a smoke result, not parity or convergence evidence.
++"""
++from pathlib import Path
++import argparse
++import hashlib
++import json
++import os
++import signal
++import subprocess
++import sys
++import time
++
++
++def main():
++    parser = argparse.ArgumentParser()
++    parser.add_argument("--trial-root", type=Path, required=True)
++    parser.add_argument("--cache-dir", type=Path, required=True)
++    parser.add_argument("--budget-s", type=int, default=600)
++    parser.add_argument("--out-prefix", type=Path, required=True)
++    parser.add_argument("--forward-only", action="store_true")
++    parser.add_argument("--max-unroll", type=int)
++    parser.add_argument("--cuda-output", choices=("ptx", "cubin"))
++    args = parser.parse_args()
++    root = args.trial_root.resolve()
++    assert root.is_dir() and args.cache_dir.is_dir()
++    command = [sys.executable, "-u", str(root / "probe_world_startup_v396.py"),
++               "--device", "cuda:0", "--cache-dir", str(args.cache_dir.resolve())]
++    if args.forward_only:
++        command.append("--forward-only")
++    if args.max_unroll is not None:
++        if args.max_unroll < 0:
++            parser.error("max-unroll must be nonnegative")
++        command.extend(["--max-unroll", str(args.max_unroll)])
++    if args.cuda_output is not None:
++        command.extend(["--cuda-output", args.cuda_output])
++    prefix = args.out_prefix.resolve()
++    prefix.parent.mkdir(parents=True, exist_ok=True)
++    log = prefix.with_suffix(".log")
++    receipt_path = prefix.with_suffix(".json")
++    if log.exists() or receipt_path.exists():
++        raise FileExistsError(prefix)
++    source_hashes = {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
++                     for p in sorted(root.rglob("*.py")) if "__pycache__" not in p.parts}
++    env = os.environ.copy()
++    env["PYTHONPATH"] = str(root) + ":" + str(root / "research/zhang_xue/src")
++    env["OMP_NUM_THREADS"] = "2"
++    env["MKL_NUM_THREADS"] = "2"
++    start = time.perf_counter()
++    timed_out = False
++    with log.open("w") as stream:
++        proc = subprocess.Popen(command, cwd=root, env=env, stdout=stream,
++                                stderr=subprocess.STDOUT, start_new_session=True)
++        try:
++            code = proc.wait(timeout=args.budget_s)
++        except subprocess.TimeoutExpired:
++            timed_out = True
++            os.killpg(proc.pid, signal.SIGTERM)
++            try:
++                proc.wait(timeout=10)
++            except subprocess.TimeoutExpired:
++                os.killpg(proc.pid, signal.SIGKILL)
++                proc.wait()
++            code = 124
++    lines = log.read_text(errors="replace").splitlines()
++    def events(marker):
++        result = []
++        for line in lines:
++            if line.startswith(marker + " "):
++                try:
++                    result.append(json.loads(line[len(marker) + 1:]))
++                except ValueError:
++                    result.append(line)
++        return result
++    receipt = {"schema": "V397_BOUNDED_CUDA_WORLD_TRIAL", "command": command,
++               "cwd": str(root), "cache_dir": str(args.cache_dir),
++               "warm_cache_allowed": True, "budget_s": args.budget_s,
++               "forward_only": args.forward_only,
++               "max_unroll": args.max_unroll,
++               "cuda_output": args.cuda_output,
++               "launcher_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
++               "wall_s": time.perf_counter() - start, "exit_code": code,
++               "timed_out": timed_out, "source_hashes": source_hashes,
++               "world_pass_markers": events("REAL_NEIGHBOR82_CUDA_WORLD_PASS"),
++               "cuda_steps_observed": sum(line.startswith("REAL_CUDA_STEP ") for line in lines),
++               "build_starts": events("CUDA_BUILD_START"),
++               "build_ends": events("CUDA_BUILD_END"),
++               "production_source_modified_by_this_launcher": False,
++               "scientific_parity_proven": False, "convergence_proven": False,
++               "log_sha256": hashlib.sha256(log.read_bytes()).hexdigest()}
++    receipt_path.write_text(json.dumps(receipt, indent=2) + "\n")
++    print(json.dumps({k: v for k, v in receipt.items()
++                      if k not in ("source_hashes", "build_starts", "build_ends")}, indent=2), flush=True)
++    return code
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+--- /dev/null
++++ b/audit/v397_followup/run_final_cpu_gate.py
+@@ -0,0 +1,52 @@
++"""Re-run the prior maintained CPU gate and every new V397 audit contract."""
++from pathlib import Path
++import json
++import subprocess
++import sys
++import time
++import xml.etree.ElementTree as ET
++
++ROOT = Path(__file__).resolve().parents[2]
++EVIDENCE = Path(__file__).resolve().parent / "evidence"
++
++
++def main():
++    selected = []
++    for case in ET.parse(EVIDENCE / "FINAL_CPU_GATE.xml").iter("testcase"):
++        parts = case.attrib["classname"].split(".")
++        for cut in range(len(parts), 0, -1):
++            path = Path(*parts[:cut]).with_suffix(".py")
++            if (ROOT / path).is_file():
++                break
++        else:
++            raise RuntimeError(case.attrib)
++        selected.append("::".join([path.as_posix(), *parts[cut:], case.attrib["name"]]))
++    selected = list(dict.fromkeys(selected))
++    selected += [
++        "tests/test_v397_actor_batch_norm_trial.py",
++        "tests/test_v397_ds_caller_precision.py",
++        "tests/test_v363_zhang_max_sum_audit.py",
++        "tests/test_v374_power_comparison.py",
++        "tests/test_v372_six_way_power_flight.py",
++        "tests/test_v89_static_packet_semantics.py",
++    ]
++    command = [sys.executable, "-m", "pytest", "-q", "--tb=short", *selected,
++               f"--junitxml={EVIDENCE / 'FINAL_CPU_GATE_V397.xml'}"]
++    log = EVIDENCE / "FINAL_CPU_GATE_V397.log"
++    if log.exists():
++        raise FileExistsError(log)
++    start = time.time()
++    with log.open("w") as stream:
++        result = subprocess.run(command, cwd=ROOT, stdout=stream,
++                                stderr=subprocess.STDOUT, timeout=900)
++    receipt = {"scope": "maintained CPU regression gate, not the full historical suite",
++               "command": command, "exit_code": result.returncode,
++               "wall_s": time.time() - start}
++    (EVIDENCE / "FINAL_CPU_GATE_V397_RECEIPT.json").write_text(
++        json.dumps(receipt, indent=2) + "\n")
++    print("\n".join(log.read_text().splitlines()[-15:]), flush=True)
++    return result.returncode
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+--- /dev/null
++++ b/audit/v397_followup/summarize_cuda_world_v397.py
+@@ -0,0 +1,60 @@
++"""Summarize completed CUDA World trial receipts without claiming parity."""
++from pathlib import Path
++import json
++
++HERE = Path(__file__).resolve().parent
++ROOT = HERE.parents[1]
++
++
++def main():
++    cases = []
++    for path in sorted((HERE / 'evidence/gpu').glob('GPU_FULL_WORLD*.json')):
++        data = json.loads(path.read_text())
++        if data.get('schema') != 'V397_BOUNDED_CUDA_WORLD_TRIAL':
++            continue
++        cases.append((path, data))
++    lines = ['# V397 — trạng thái các lượt thử full CUDA World', '',
++        'Bảng này được sinh từ receipt đã hoàn tất. Build hoàn tất, smoke chạy được '
++        'và scientific parity là ba mức bằng chứng khác nhau.', '',
++        '| Lượt | Thời gian s | Exit code của child | Bước CUDA đã quan sát | Pass marker |',
++        '|---|---:|---:|---:|---|']
++    for path, data in cases:
++        link = '../../' + path.relative_to(ROOT).as_posix()
++        lines.append(f"| [{path.stem}]({link}) | {data['wall_s']:.3f} | "
++                     f"{data['exit_code']} | {data['cuda_steps_observed']} | "
++                     f"{'có' if data['world_pass_markers'] else 'không'} |")
++    passed = [path.stem for path, data in cases if data['exit_code'] == 0
++              and data['cuda_steps_observed'] >= 8 and data['world_pass_markers']]
++    lines += ['', f'**Số lượt đạt smoke 8 bước: {len(passed)}.**', '',
++        'Các lượt noinline-all nằm trong cây thử nghiệm V396 cô lập. Source gốc, '
++        'patch 39 file/156 function và manifest của cây thử có trong '
++        '`audit/v396_matd3_followup/evidence/gpu/TRY_NOINLINE_ALL.patch` và manifest cùng tên. '
++        'Receipt ghi hash các Python file thật được dùng. Không promote các tùy chọn compiler '
++        'hay noinline vào World production.', '',
++        'Lượt WARM cho phép cache, nhưng đường cache thực tế là '
++        '`/workspace/v396-warp-cu12-cache/1.18.0/1.18.0`; có cache miss. '
++        'Không dùng tên file để gọi nó là benchmark warm cache.', '',
++        'Lượt forward-only bị dừng chủ động sau khi đọc source xác nhận MAC đã tắt '
++        'backward sẵn và dùng cùng PTX. Child exit -15 do SIGTERM, tương ứng launcher '
++        'exit 241 ở shell; xem STOP_REASON.json. Không ghi lượt này thành timeout tự nhiên.', '',
++        'Tắt unroll giảm source CUDA 1.071.283 → 977.361 byte, nhưng PTX chỉ giảm '
++        '57.647.501 → 57.626.801 byte. Lượt này vẫn timeout 600 giây tại load/JIT. '
++        'Đó là bằng chứng rằng thay đổi unroll đã thử chưa giải quyết nút thắt.', '',
++        'CUBIN được thử để chuyển phần biên dịch GPU ra khỏi driver PTX JIT khi nạp. '
++        'Nếu timeout ở build_cuda, việc đổi định dạng chỉ chuyển công việc sang bước build, '
++        'chưa giải quyết độ phức tạp compiler. Các tùy chọn optimization-level, nếu có, '
++        'được ghi riêng trong command/receipt.', '',
++        '**Scientific parity, hiệu năng production và hội tụ: chưa chứng minh.** '
++        'Ngay cả một smoke pass chỉ chứng minh số bước cụ thể trong receipt. '
++        'Kết quả online learner của báo cáo chính vẫn là CPU World + CUDA learner.', '',
++        'Tái chạy launcher với --trial-root trỏ tới một bản sao cô lập đã áp đúng patch, '
++        '--cache-dir là thư mục cache được tạo trước, và --out-prefix mới. '
++        'Giữ log và receipt; không ghi đè evidence cũ.', '']
++    out = ROOT / 'docs/v397_root_cause/GPU_WORLD_STATUS_V397.md'
++    out.write_text('\n'.join(lines))
++    print(json.dumps({'completed_trials': len(cases), 'smoke_pass_cases': passed,
++                      'scientific_parity_proven': False}))
++
++
++if __name__ == '__main__':
++    main()
+--- /dev/null
++++ b/audit/v397_followup/torchrl_safetanh_reference.py
+@@ -0,0 +1,31 @@
++# Copyright (c) Meta Platforms, Inc. and affiliates.
++# MIT License; see research_sources/torchrl/LICENSE.
++# Exact _SafeTanhNoEps from TorchRL v0.10.1, utils.py blob a64d55276c3d11929421f245aa456f59243beaed.
++# This extracted reference is used only by the V397 controlled trial.
++import torch
++from torch import autograd
++
++class _SafeTanhNoEps(autograd.Function):
++    generate_vmap_rule = True
++
++    @staticmethod
++    def forward(input):
++        output = input.tanh()
++        eps = torch.finfo(input.dtype).resolution
++        lim = 1.0 - eps
++        output = output.clamp(-lim, lim)
++        return output
++
++    @staticmethod
++    def setup_context(ctx, inputs, output):
++        ctx.save_for_backward(output)
++
++    @staticmethod
++    def backward(ctx, *grad):
++        grad = grad[0]
++        (output,) = ctx.saved_tensors
++        return (grad * (1 - output.pow(2)),)
++
++
++safetanh_noeps = _SafeTanhNoEps.apply
++
+--- /dev/null
++++ b/audit/v397_followup/verify_evidence_v397.py
+@@ -0,0 +1,68 @@
++"""Verify bundled experiment provenance and local report links without training."""
++from pathlib import Path
++import hashlib
++import json
++import re
++
++HERE = Path(__file__).resolve().parent
++ROOT = HERE.parents[1]
++HASH_FIELDS = ('dataset_sha256', 'matd3_sha256', 'probe_sha256', 'runner_sha256',
++    'base_matd3_sha256', 'batch_norm_wrapper_sha256', 'batch_norm_trial_sha256',
++    'causal_probe_sha256', 'safe_tanh_reference_sha256', 'cpu_target_guard_sha256')
++
++
++def sha(path):
++    return hashlib.sha256(path.read_bytes()).hexdigest()
++
++
++def main():
++    by_hash = {}
++    for path in ROOT.rglob('*'):
++        if path.is_file() and path.suffix in ('.py', '.npz') and '__pycache__' not in path.parts:
++            by_hash.setdefault(sha(path), []).append(path.relative_to(ROOT).as_posix())
++    rows = json.loads((HERE / 'EXPERIMENTS_V397.json').read_text())
++    matches = []
++    for row in rows:
++        path = HERE / row['evidence']
++        assert sha(path) == row['sha256'], path
++        assert path.with_suffix('.log').is_file(), path
++        data = json.loads(path.read_text())
++        assert data['strict_fp32'] and not data['convergence_proven'], path
++        assert all(point['finite'] for point in data['trajectory']), path
++        assert row['final_saturation_pct'] == data['trajectory'][-1]['tanh099_pct_active'], path
++        for key in HASH_FIELDS:
++            if data.get(key):
++                locations = by_hash.get(data[key], [])
++                assert locations, (row['case'], key, data[key])
++                matches.append({'case': row['case'], 'field': key, 'sha256': data[key],
++                                'matching_bundled_files': locations})
++    historical = json.loads((HERE / 'HISTORICAL_EVIDENCE_AVAILABILITY_V397.json').read_text())
++    assert not historical['missing']
++    for item in historical['files']:
++        assert sha(ROOT / item['path']) == item['sha256'], item
++    local_links = []
++    docs = [ROOT / 'START_HERE_V397_ROOT_CAUSE_VI.md',
++            ROOT / 'docs/v397_root_cause/BAO_CAO_NGUYEN_NHAN_V397_VI.md',
++            ROOT / 'docs/v397_root_cause/GPU_WORLD_STATUS_V397.md']
++    for doc in docs:
++        assert doc.is_file(), doc
++        for target in re.findall(r'\]\(([^)]+)\)', doc.read_text()):
++            if target.startswith(('http:', 'https:', '#')):
++                continue
++            resolved = (doc.parent / target.split('#', 1)[0]).resolve()
++            assert resolved.is_relative_to(ROOT.resolve()) and resolved.is_file(), (doc, target)
++            local_links.append({'document': doc.relative_to(ROOT).as_posix(), 'target': target})
++    report = {'schema': 'V397_BUNDLED_EVIDENCE_VERIFICATION', 'passed': True,
++        'learner_experiments': len(rows), 'individual_hash_references_checked': len(matches),
++        'unique_referenced_hashes': len({m['sha256'] for m in matches}),
++        'historical_evidence_files_checked': len(historical['files']),
++        'local_links_checked': len(local_links), 'hash_matches': matches,
++        'local_links': local_links,
++        'limits': ['Verifies provenance and consistency, not scientific correctness of every legacy claim.',
++                   'Repeated references are not unique source files or independent experimental seeds.']}
++    (HERE / 'BUNDLED_EVIDENCE_VERIFICATION_V397.json').write_text(json.dumps(report, indent=2) + '\n')
++    print(json.dumps({k: v for k, v in report.items() if k not in ('hash_matches', 'local_links')}))
++
++
++if __name__ == '__main__':
++    main()
+--- /dev/null
++++ b/tests/test_v397_actor_batch_norm_trial.py
+@@ -0,0 +1,123 @@
++"""Real BatchNorm contracts before testing saturation; CPU then explicit CUDA."""
++import copy
++import os
++import pytest
++import torch
++from audit.v397_followup.actor_batch_norm_trial import ActiveBatchNorm1d, BatchNormMATD3Trial
++from baselines_clean.unified_e2e_train_eval_2xt4 import configure_strict_fp32
++
++DEVICE=os.environ.get('V397_TEST_DEVICE','cpu')
++PLACEMENT=os.environ.get('V397_BN_PLACEMENT','penultimate')
++
++
++def make(**kw):
++    configure_strict_fp32()
++    torch.manual_seed(17)
++    return BatchNormMATD3Trial(num_agents=2,obs_dim=16,cont_dim=4,disc_dim=8,
++        hidden_dims=(32,32),share_param=True,device=DEVICE,alive_obs_idx=0,
++        power_cap_w=.1,p_min_w=.025,p_max_w=.1,policy_delay=2,bn_placement=PLACEMENT,**kw)
++
++
++def batch():
++    torch.manual_seed(5)
++    obs=torch.randn(12,2,16,device=DEVICE).clamp(-1,1)
++    obs[...,0]=1;obs[...,-8:]=1
++    return dict(obs=obs,next_obs=obs.clone(),act_cont=torch.rand(12,2,4,device=DEVICE)*2-1,
++        act_disc=torch.zeros(12,2,dtype=torch.uint8,device=DEVICE),
++        reward=torch.randn(12,device=DEVICE),terminated=torch.zeros(12,device=DEVICE),
++        valid_mask=torch.ones(12,dtype=torch.bool,device=DEVICE))
++
++
++def test_masked_bn_mean_variance_and_dead_gradient_match_independent_oracle():
++    bn=ActiveBatchNorm1d(2,eps=1e-5,momentum=.1).to(DEVICE)
++    x=torch.tensor([[1.,2.],[3.,6.],[1000.,-1000.]],device=DEVICE,requires_grad=True)
++    bn.valid_rows=torch.tensor([True,True,False],device=DEVICE)
++    y=bn(x)
++    expected=torch.tensor([[-1.,-2.],[1.,2.]],device=DEVICE)/torch.sqrt(torch.tensor([1.,4.],device=DEVICE)+1e-5)
++    torch.testing.assert_close(y[:2],expected)
++    torch.testing.assert_close(y[2],torch.zeros(2,device=DEVICE))
++    torch.testing.assert_close(bn.running_mean,torch.tensor([.2,.4],device=DEVICE))
++    torch.testing.assert_close(bn.running_var,torch.tensor([1.1,1.7],device=DEVICE))
++    y.square().sum().backward()
++    assert torch.equal(x.grad[2],torch.zeros(2,device=DEVICE))
++
++
++def test_target_uses_eval_and_exact_copied_stats_only_after_actor_update():
++    a=make();b=batch()
++    assert len(a.actor_bns)==(2 if PLACEMENT=='hidden' else 1)
++    assert not a.actor.training and not a.target_actor.training
++    a.update(b)
++    assert int(a.actor_bn.num_batches_tracked)==int(a.target_actor_bn.num_batches_tracked)==0
++    a.update(b)
++    assert int(a.actor_bn.num_batches_tracked)==int(a.target_actor_bn.num_batches_tracked)==1
++    for source,target in zip(a.actor_bns,a.target_actor_bns):
++        assert int(source.num_batches_tracked)==1
++        for key in ('running_mean','running_var','num_batches_tracked'):
++            assert torch.equal(getattr(source,key),getattr(target,key))
++    before=copy.deepcopy(a.target_actor.state_dict())
++    a.target_actor(b['next_obs'])
++    for key,value in a.target_actor.state_dict().items():
++        assert torch.equal(value,before[key]),key
++
++
++@pytest.mark.parametrize('kind',['invalid','dead'])
++def test_all_inactive_keeps_parameters_optimizer_and_bn_buffers_after_momentum(kind):
++    a=make();b=batch();a.update(b);a.update(b)
++    before=copy.deepcopy(a.state_dict())
++    opt_before=copy.deepcopy(a.actor_opt.state_dict())
++    if kind=='invalid': b['valid_mask'].zero_()
++    else: b['obs'][...,0]=0;b['next_obs'][...,0]=0
++    a.update(b);a.update(b)
++    for key,value in a.state_dict().items():
++        assert torch.equal(value,before[key]),key
++    def compare(left,right):
++        if isinstance(left,torch.Tensor):assert torch.equal(left,right)
++        elif isinstance(left,dict):
++            assert left.keys()==right.keys()
++            for k in left:compare(left[k],right[k])
++        elif isinstance(left,(list,tuple)):
++            assert len(left)==len(right)
++            for x,y in zip(left,right):compare(x,y)
++        else:assert left==right
++    compare(opt_before,a.actor_opt.state_dict())
++
++
++def test_eval_action_is_independent_of_other_worlds_and_does_not_update_stats():
++    a=make();b=batch();a.update(b);a.update(b)
++    # Even a caller's train() must not turn action collection into BN training.
++    a.train()
++    before=copy.deepcopy(a.actor.state_dict())
++    one=a.act(b['obs'][:1],explore=False)
++    other=b['obs'][1:].clone()*100
++    many=a.act(torch.cat((b['obs'][:1],other)),explore=False)
++    torch.testing.assert_close(one[0],many[0][:1],atol=2e-6,rtol=2e-5)
++    assert torch.equal(one[1],many[1][:1])
++    for key,value in a.actor.state_dict().items():
++        assert torch.equal(value,before[key]),key
++
++
++def test_single_active_row_uses_running_statistics_without_updating_them():
++    bn=ActiveBatchNorm1d(2).to(DEVICE)
++    bn.valid_rows=torch.tensor([True,False],device=DEVICE)
++    x=torch.tensor([[2.,4.],[1000.,-1000.]],device=DEVICE)
++    old=copy.deepcopy(bn.state_dict());y=bn(x)
++    torch.testing.assert_close(y[0],x[0]/(1+bn.eps)**.5)
++    assert torch.equal(y[1],torch.zeros(2,device=DEVICE))
++    for key,value in bn.state_dict().items():assert torch.equal(value,old[key]),key
++
++
++def test_bn_affine_parameters_are_optimized_and_target_is_not_trainable():
++    a=make();b=batch();old=a.actor_bn.weight.detach().clone()
++    a.update(b);a.update(b)
++    assert not torch.equal(old,a.actor_bn.weight)
++    assert all(not p.requires_grad for p in a.target_actor.parameters())
++    assert all(p.dtype==torch.float32 for p in a.parameters())
++
++
++def test_trial_rejects_unsupported_architecture_and_checkpoint(tmp_path):
++    with pytest.raises(ValueError,match='shared actor'):
++        make(share_actor=False)
++    with pytest.raises(ValueError,match='feature norm'):
++        make(actor_feature_norm=True)
++    with pytest.raises(RuntimeError,match='audit-only'):
++        make().save(tmp_path/'bad.pt')
+--- /dev/null
++++ b/tests/test_v397_causal_trials.py
+@@ -0,0 +1,124 @@
++"""Independent math and invariance contracts for the reference ablations."""
++import pytest
++import torch
++from audit.v397_followup.measure_causal_v397 import CausalMATD3Trial, critic_comparison, gradient_pressure
++from audit.v397_followup.torchrl_safetanh_reference import safetanh_noeps
++from baselines_clean.matd3_benchmarl_fp32 import CanonicalMATD3FP32
++
++
++@pytest.fixture(autouse=True)
++def reset_trial_flags():
++    CausalMATD3Trial.use_safe_tanh = CausalMATD3Trial.use_counterfactual = False
++    yield
++    CausalMATD3Trial.use_safe_tanh = CausalMATD3Trial.use_counterfactual = False
++
++
++def make(cls):
++    return cls(device='cpu', num_agents=2, obs_dim=12, disc_dim=2,
++        cont_dim=4, hidden_dims=(16, 16), p_min_w=.025, p_max_w=.1, power_cap_w=.1)
++
++
++def batch():
++    generator = torch.Generator().manual_seed(224)
++    obs = torch.randn(8, 2, 12, generator=generator)
++    obs[..., 9] = 1
++    obs[..., -2:] = 1
++    return dict(obs=obs, next_obs=obs + 0., act_cont=torch.zeros(8, 2, 4),
++        act_disc=torch.zeros(8, 2, dtype=torch.uint8), reward=torch.ones(8),
++        terminated=torch.zeros(8), truncated=torch.zeros(8), valid_mask=torch.ones(8, dtype=torch.bool))
++
++
++def test_safe_tanh_prevents_exact_boundary_but_not_near_boundary_saturation():
++    z = torch.tensor([-100., -3., 0., 3., 100.], requires_grad=True)
++    a = safetanh_noeps(z)
++    a.sum().backward()
++    assert (a.abs() < 1).all()
++    assert (a[[0, 1, 3, 4]].abs() > .99).all()
++    assert (z.grad > 0).all()
++    assert z.grad[0] < 3e-6 and z.grad[-1] < 3e-6
++    raw = z.detach().clone().requires_grad_(True)
++    raw.tanh().sum().backward()
++    assert raw.grad[0] == 0 and raw.grad[-1] == 0
++
++
++def test_safe_tanh_matches_analytic_interior_gradient():
++    z = torch.tensor([-.8, -.2, 0., .4, .9], requires_grad=True)
++    a = safetanh_noeps(z)
++    a.sum().backward()
++    assert torch.equal(a, z.detach().tanh())
++    assert torch.allclose(z.grad, 1 / z.detach().cosh().square(), rtol=1e-6, atol=1e-7)
++
++
++def test_no_override_preserves_updates_and_diagnostics_preserve_rng():
++    torch.manual_seed(44)
++    baseline = make(CanonicalMATD3FP32)
++    torch.manual_seed(44)
++    trial = make(CausalMATD3Trial)
++    data = batch()
++    before = torch.get_rng_state().clone()
++    diag = critic_comparison(trial, data)
++    assert torch.equal(before, torch.get_rng_state())
++    assert diag['true_overestimation_measured'] is False
++    for step in range(4):
++        torch.manual_seed(60 + step)
++        expected = baseline.update(data)
++        torch.manual_seed(60 + step)
++        actual = trial.update(data)
++        assert all(torch.equal(actual[k], expected[k]) for k in actual)
++    assert all(torch.equal(x, y) for x, y in zip(baseline.parameters(), trial.parameters()))
++
++
++def test_safe_actor_and_target_apply_reference_without_breaking_dead_mask():
++    CausalMATD3Trial.use_safe_tanh = True
++    agent = make(CausalMATD3Trial)
++    with torch.no_grad():
++        for actor in (agent.actor, agent.target_actor):
++            actor.mlp.net[-1].weight.zero_()
++            actor.mlp.net[-1].bias[:4].fill_(100.)
++    obs = batch()['obs']
++    for actor in (agent.actor, agent.target_actor):
++        a, _, z = actor(obs, return_pre_tanh=True)
++        assert (a.abs() < 1).all() and (a > .99).all()
++        assert (z == 100).all()
++    obs[:, 0, 9] = 0
++    cont, disc = agent.act(obs, explore=False)
++    assert torch.equal(cont[:, 0, :2], torch.zeros_like(cont[:, 0, :2]))
++    assert torch.equal(cont[:, 0, 2:], -torch.ones_like(cont[:, 0, 2:]))
++    assert (disc[:, 0] == 0).all()
++
++
++def test_counterfactual_reuses_explicit_existing_configuration():
++    CausalMATD3Trial.use_counterfactual = True
++    agent = make(CausalMATD3Trial)
++    assert agent.cfg.counterfactual_actor is True
++    for _ in range(2):
++        result = agent.update(batch())
++    assert all(torch.isfinite(x) for x in result.values())
++
++
++def test_safe_trial_rejects_incompatible_production_checkpoint(tmp_path):
++    CausalMATD3Trial.use_safe_tanh = True
++    agent = make(CausalMATD3Trial)
++    CausalMATD3Trial.use_safe_tanh = False  # the harness resets factory defaults on exit
++    with pytest.raises(RuntimeError, match='checkpoint'):
++        agent.save(tmp_path / 'safe.pt')
++
++
++@pytest.mark.parametrize('weight', [0., .3])
++@pytest.mark.parametrize('direction', [-1., 1.])
++def test_gradient_probe_separates_known_q_direction_from_regularizer(weight, direction):
++    agent = make(CausalMATD3Trial)
++    agent.cfg.pre_tanh_l2_weight = weight
++    data = batch()
++    raw = torch.ones(16, 6, requires_grad=True)
++    cont = raw[:, :4].reshape(8, 2, 4).tanh()
++    cont.retain_grad()
++    loss = direction * cont.sum() + weight * raw[:, :4].square().mean()
++    loss.backward()
++    metrics = gradient_pressure(agent, data, raw, cont)
++    assert metrics['active_values'] == 64
++    assert metrics['outward_q_gradient_pct_all_active'] == (100. if direction < 0 else 0.)
++    assert metrics['dloss_da_mean_abs'] == 1.
++    assert metrics['chain_rule_max_abs_error'] < 1e-7
++    assert metrics['dloss_dz_regularizer_mean_abs'] == pytest.approx(2 * weight / 64)
++    assert metrics['gradient_direction_is_true_action_value_proof'] is False
+--- /dev/null
++++ b/tests/test_v397_ds_caller_precision.py
+@@ -0,0 +1,19 @@
++"""Audit callers must retain the existing DS kernel's FP64 log-parameter ABI."""
++import math
++
++import numpy as np
++
++from scripts.audit.compare_zhang_max_sum_v363 import mass_via_real_warp_ds
++from zhang_xue.belief.dempster_shafer import counts_to_canonical_ds_stable
++
++
++def test_audit_caller_preserves_asymmetric_large_count_precision():
++    positive = np.array([10000., 5000., 0.], dtype=np.float32)
++    negative = np.array([13684., 4998., 0.], dtype=np.float32)
++    result = mass_via_real_warp_ds(positive, negative,
++                                  math.log1p(-.8), math.log1p(-.9))
++    expected = np.array([counts_to_canonical_ds_stable(int(p), int(n), .8, .9)
++                         for p, n in zip(positive, negative)])
++    assert result.dtype == np.float32
++    assert np.isfinite(result).all()
++    np.testing.assert_allclose(result, expected, rtol=2e-6, atol=1e-6)
+--- /dev/null
++++ b/tests/test_v397_trial_output_guards.py
+@@ -0,0 +1,23 @@
++"""A repeated CLI output path must not destroy the prior experiment evidence."""
++import sys
++import pytest
++from audit.v397_followup import measure_batch_norm_v397, measure_causal_v397
++
++
++@pytest.mark.parametrize('module', [measure_batch_norm_v397, measure_causal_v397])
++def test_existing_report_is_rejected_before_entering_training(module, tmp_path, monkeypatch):
++    output = tmp_path / 'measured.json'
++    sentinel = b'{"original_evidence": 397}\n'
++    output.write_bytes(sentinel)
++    calls = []
++
++    def simulated_training():
++        calls.append('training_entered')
++        output.write_text('{}')
++
++    monkeypatch.setattr(sys, 'argv', [module.__file__, '--out', str(output)])
++    monkeypatch.setattr(module.probe, 'main', simulated_training)
++    with pytest.raises(FileExistsError):
++        module.main()
++    assert calls == []
++    assert output.read_bytes() == sentinel
+--- /dev/null
++++ b/tests/test_v397_zero_range_rf.py
+@@ -0,0 +1,124 @@
++"""Zero-width RF controls must match physically equivalent explicit fixed controls."""
++import math
++
++import pytest
++import torch
++
++from baselines_clean.matd3_benchmarl_fp32 import (
++    CanonicalMATD3FP32, Neighbor82ActionAdapter,
++)
++from baselines_clean.masac_benchmarl_fp32 import CanonicalMASACFP32
++from baselines_clean.flash_masac_dist_fp32 import FlashMASACDistFP32
++
++
++@pytest.fixture(params=["cpu", "cuda:0"])
++def device(request):
++    if request.param.startswith("cuda") and not torch.cuda.is_available():
++        pytest.skip("CUDA device unavailable")
++    from baselines_clean.unified_e2e_train_eval_2xt4 import configure_strict_fp32
++    configure_strict_fp32()
++    return torch.device(request.param)
++
++
++def samples(device="cpu"):
++    obs = torch.zeros(4, 2, 24)
++    obs[..., 0] = 1
++    obs[..., -8:] = 1
++    batch = dict(obs=obs, next_obs=obs.clone(), act_cont=torch.zeros(4, 2, 4),
++                act_disc=torch.zeros(4, 2, dtype=torch.uint8), reward=torch.zeros(4),
++                terminated=torch.ones(4), truncated=torch.zeros(4),
++                valid_mask=torch.ones(4, dtype=torch.bool))
++    return {key: value.to(device) for key, value in batch.items()}
++
++
++def make(algo, shared, fixed=None, geometry="box", device="cpu"):
++    torch.manual_seed(397)
++    common = dict(device=device, num_agents=2, obs_dim=24, cont_dim=4,
++                  disc_dim=8, alive_obs_idx=0, share_param=shared,
++                  p_min_w=.025, p_max_w=.1, power_cap_w=.025,
++                  fixed_rf_power_w=fixed)
++    if algo == "matd3":
++        return CanonicalMATD3FP32(**common, hidden_dims=(16, 16),
++                                 policy_delay=1, pre_tanh_l2_weight=.1)
++    if algo == "masac":
++        return CanonicalMASACFP32(**common, hidden_dims=(16, 16),
++                                 xy_geometry=geometry)
++    return FlashMASACDistFP32(**common, actor_hidden_dim=16, critic_hidden_dim=16,
++                             actor_num_blocks=1, critic_num_blocks=1,
++                             expansion=2, num_atoms=11, num_envs=4,
++                             xy_geometry=geometry)
++
++
++@pytest.mark.parametrize("fixed", [None, (.025, None), (None, .025)])
++def test_constant_rf_action_has_zero_jacobian_and_is_not_learned(fixed, device):
++    adapter = Neighbor82ActionAdapter(cont_dim=4, power_cap_w=.025,
++                                     p_min_w=.025, p_max_w=.1,
++                                     fixed_rf_power_w=fixed)
++    raw = torch.tensor([[[.2, -.3, .4, -.5]]], device=device, requires_grad=True)
++    out = adapter.apply_continuous(raw, torch.ones(1, 1, device=device, dtype=torch.bool))
++    assert torch.equal(out[..., 2:], torch.full_like(out[..., 2:], -1.))
++    out.sum().backward()
++    assert torch.equal(raw.grad[..., 2:], torch.zeros_like(raw.grad[..., 2:]))
++    assert adapter.learned_cont_mask == (True, True, False, False)
++
++
++@pytest.mark.parametrize("cap", [.1, math.nextafter(.025, math.inf)])
++def test_positive_rf_range_remains_learned_even_when_tiny(cap):
++    adapter = Neighbor82ActionAdapter(cont_dim=4, power_cap_w=cap,
++                                     p_min_w=.025, p_max_w=.1,
++                                     fixed_rf_power_w=(None, .025))
++    assert adapter.learned_cont_mask == (True, True, True, False)
++
++
++@pytest.mark.parametrize("shared", [True, False])
++def test_l2_excludes_zero_range_rf_from_penalty_and_gradient(shared, device):
++    model = make("matd3", shared, device=device)
++    with torch.no_grad():
++        for p in model.actor.parameters():
++            p.zero_()
++        head = model.actor.mlp.net[-1]
++        head.bias[..., :4].copy_(torch.tensor([2., 4., 10., 20.]))
++        for p in model.critic.parameters():
++            p.zero_()
++        for p in model.target_critic.parameters():
++            p.zero_()
++    before = head.bias.detach().clone()
++    result = model.update(samples(device))
++    # Hand oracle: (2**2 + 4**2)/2 = 10; RF values 10 and 20 are irrelevant.
++    assert result["pre_tanh_l2_penalty"].item() == pytest.approx(10.)
++    assert torch.equal(head.bias.grad[..., 2:4], torch.zeros_like(head.bias.grad[..., 2:4]))
++    assert torch.equal(head.bias[..., 2:4], before[..., 2:4])
++    assert torch.all(head.bias[..., :2] < before[..., :2])
++
++
++@pytest.mark.parametrize("algo", ["masac", "flash"])
++@pytest.mark.parametrize("shared", [True, False])
++@pytest.mark.parametrize("geometry", ["box", "radial_disk"])
++def test_sac_entropy_matches_equivalent_explicit_fixed_rf(algo, shared, geometry, device):
++    implicit = make(algo, shared, geometry=geometry, device=device)
++    explicit = make(algo, shared, fixed=(.025, .025), geometry=geometry, device=device)
++    b = samples(device)
++    alive = implicit.adapter.get_alive_mask(b["obs"])
++    torch.manual_seed(77)
++    left = implicit._sample_policy(b["obs"], b["obs"], alive) if algo == "flash" else implicit._sample_policy(b["obs"], alive)
++    torch.manual_seed(77)
++    right = explicit._sample_policy(b["obs"], b["obs"], alive) if algo == "flash" else explicit._sample_policy(b["obs"], alive)
++    assert torch.equal(left[0], right[0])  # physical actions are already identical
++    assert torch.equal(left[1], right[1])  # their learned-space log density must agree
++    assert implicit.target_entropy_c == explicit.target_entropy_c == -2.
++
++
++@pytest.mark.parametrize("algo", ["matd3", "masac", "flash"])
++@pytest.mark.parametrize("shared", [True, False])
++def test_zero_range_and_explicit_fixed_have_identical_learner_updates(algo, shared, device):
++    implicit = make(algo, shared, device=device)
++    explicit = make(algo, shared, fixed=(.025, .025), device=device)
++    for step in range(3):
++        torch.manual_seed(700 + step)
++        left = implicit.update(samples(device))
++        torch.manual_seed(700 + step)
++        right = explicit.update(samples(device))
++        for name in left:
++            assert torch.equal(left[name], right[name]), (step, name)
++        for name, value in implicit.state_dict().items():
++            assert torch.equal(value, explicit.state_dict()[name]), (step, name)

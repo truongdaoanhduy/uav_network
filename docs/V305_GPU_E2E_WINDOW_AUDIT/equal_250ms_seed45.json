@@ -1,0 +1,190 @@
+{
+  "rows": [
+    {
+      "w": 1,
+      "envs": 1024,
+      "seed": 45,
+      "device": "cuda:0",
+      "k": 62,
+      "tick_us": 1000,
+      "steps": 250,
+      "per_uav_dirty_initial": 400,
+      "total_initial_evidence": 2457600,
+      "received_origin_cell_pairs": 2457600,
+      "pending_active": 0,
+      "elapsed_wall_s": 0.4643,
+      "network_buffer_mib": 585.155,
+      "timeline": [
+        {
+          "t_us": 10000,
+          "offered_seq": 7557,
+          "delivered_data": 2766,
+          "acked_e2e": 432,
+          "retries": 900,
+          "drops": 0,
+          "overflow_worlds": 0
+        },
+        {
+          "t_us": 25000,
+          "offered_seq": 9701,
+          "delivered_data": 6796,
+          "acked_e2e": 2798,
+          "retries": 2114,
+          "drops": 0,
+          "overflow_worlds": 0
+        },
+        {
+          "t_us": 50000,
+          "offered_seq": 16943,
+          "delivered_data": 14069,
+          "acked_e2e": 10038,
+          "retries": 3082,
+          "drops": 0,
+          "overflow_worlds": 0
+        },
+        {
+          "t_us": 100000,
+          "offered_seq": 31725,
+          "delivered_data": 28889,
+          "acked_e2e": 24843,
+          "retries": 4975,
+          "drops": 0,
+          "overflow_worlds": 0
+        },
+        {
+          "t_us": 250000,
+          "offered_seq": 44032,
+          "delivered_data": 43008,
+          "acked_e2e": 43008,
+          "retries": 6408,
+          "drops": 0,
+          "overflow_worlds": 0
+        }
+      ]
+    },
+    {
+      "w": 2,
+      "envs": 1024,
+      "seed": 45,
+      "device": "cuda:0",
+      "k": 62,
+      "tick_us": 1000,
+      "steps": 250,
+      "per_uav_dirty_initial": 400,
+      "total_initial_evidence": 2457600,
+      "received_origin_cell_pairs": 2457600,
+      "pending_active": 0,
+      "elapsed_wall_s": 1.7808,
+      "network_buffer_mib": 602.979,
+      "timeline": [
+        {
+          "t_us": 10000,
+          "offered_seq": 13623,
+          "delivered_data": 2832,
+          "acked_e2e": 327,
+          "retries": 953,
+          "drops": 0,
+          "overflow_worlds": 0
+        },
+        {
+          "t_us": 25000,
+          "offered_seq": 14376,
+          "delivered_data": 7156,
+          "acked_e2e": 1126,
+          "retries": 2826,
+          "drops": 0,
+          "overflow_worlds": 0
+        },
+        {
+          "t_us": 50000,
+          "offered_seq": 18403,
+          "delivered_data": 14886,
+          "acked_e2e": 5366,
+          "retries": 4618,
+          "drops": 0,
+          "overflow_worlds": 0
+        },
+        {
+          "t_us": 100000,
+          "offered_seq": 32782,
+          "delivered_data": 29871,
+          "acked_e2e": 19781,
+          "retries": 6435,
+          "drops": 0,
+          "overflow_worlds": 0
+        },
+        {
+          "t_us": 250000,
+          "offered_seq": 44032,
+          "delivered_data": 43008,
+          "acked_e2e": 43008,
+          "retries": 7802,
+          "drops": 0,
+          "overflow_worlds": 0
+        }
+      ]
+    },
+    {
+      "w": 4,
+      "envs": 1024,
+      "seed": 45,
+      "device": "cuda:0",
+      "k": 62,
+      "tick_us": 1000,
+      "steps": 250,
+      "per_uav_dirty_initial": 400,
+      "total_initial_evidence": 2457600,
+      "received_origin_cell_pairs": 2457600,
+      "pending_active": 0,
+      "elapsed_wall_s": 5.0405,
+      "network_buffer_mib": 638.628,
+      "timeline": [
+        {
+          "t_us": 10000,
+          "offered_seq": 25908,
+          "delivered_data": 2840,
+          "acked_e2e": 324,
+          "retries": 961,
+          "drops": 0,
+          "overflow_worlds": 0
+        },
+        {
+          "t_us": 25000,
+          "offered_seq": 26541,
+          "delivered_data": 7169,
+          "acked_e2e": 1004,
+          "retries": 2946,
+          "drops": 0,
+          "overflow_worlds": 0
+        },
+        {
+          "t_us": 50000,
+          "offered_seq": 28055,
+          "delivered_data": 15224,
+          "acked_e2e": 2530,
+          "retries": 6042,
+          "drops": 0,
+          "overflow_worlds": 0
+        },
+        {
+          "t_us": 100000,
+          "offered_seq": 35398,
+          "delivered_data": 31683,
+          "acked_e2e": 10656,
+          "retries": 9913,
+          "drops": 0,
+          "overflow_worlds": 0
+        },
+        {
+          "t_us": 250000,
+          "offered_seq": 44032,
+          "delivered_data": 43008,
+          "acked_e2e": 43008,
+          "retries": 11217,
+          "drops": 0,
+          "overflow_worlds": 0
+        }
+      ]
+    }
+  ]
+}

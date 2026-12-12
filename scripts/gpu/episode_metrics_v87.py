@@ -255,20 +255,63 @@ def evaluate_policy_heldout(
     learner_device: str,
     strict_braking_terminate: bool = False,
     include_local_ds_metrics: bool = False,
+    actor_observation_mode: str = "full553",
+    zhang_force_action: bool = False,
+    zhang_reward_no_shield: bool = False,
+    zhang_reward_align_v288: bool = False,
+    uavnetsim_warp_a2a_v298: bool = False,
+    e2e_window: int = 1,
+    production_v313: bool = False,
+    shared_height_fov_v336: bool = False,
 ) -> Dict[str, object]:
     """Run deterministic policy evaluation on independent held-out worlds (no training updates)."""
     import torch
     import warp as wp
     from zhang_xue.gpu.mission_v80 import GPUWorldV80Params, WarpParallelMissionV80
 
+    extra_network={
+        'cw_inclusive_upper':0,'enable_strongest_capture':True,
+        'e2e_window_per_destination':e2e_window,
+    } if uavnetsim_warp_a2a_v298 else {}
+    if production_v313:
+        from scripts.gpu.train_fullflow import canonical_network_overrides
+        extra_network=canonical_network_overrides()
     params = GPUWorldV80Params.from_yaml(
         scenario_path, envs=int(episodes), device=world_device, seed=int(eval_seed),
         scenario_overrides=tuple(scenario_overrides),
         horizon=int(horizon), strict_braking_terminate=bool(strict_braking_terminate),
+        emit_pooled_observation=(actor_observation_mode not in ("zhang_local55", "zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95", "zhang_eq26_footprint60", "zhang_obstacle3_50", "zhang_obstacle_peer65")),
+        zhang_force_action=bool(zhang_force_action),
+        zhang_reward_no_shield=bool(zhang_reward_no_shield),
+        **extra_network,
     )
+    if zhang_reward_align_v288:
+        from dataclasses import replace as _replace_v288
+        params=_replace_v288(params,r_tp=0.0,
+            enforce_xue_blackout_c3_v395=False,
+            zhang_require_truth_v395=False,
+            zhang_once_per_cell_v387=False)
+    if production_v313:
+        from pathlib import Path
+        from scripts.gpu.v311_uavnetsim_single_source import verify_v311_single_source
+        from scripts.gpu.v312_uavnetsim_routing_contract import verify_v312_routing_source
+        root=Path(__file__).resolve().parents[2]
+        if (params.routing_profile!='dsdv' or params.enable_peer or
+            params.enable_data_mule or params.queue_capacity!=200):
+            raise ValueError('V313 heldout network must exactly match canonical training')
+        verify_v311_single_source(root,params)
+        verify_v312_routing_source(root,params)
+    if uavnetsim_warp_a2a_v298 and (
+        params.obstacle_model != "uavnetsim_a2a"
+        or params.cw_inclusive_upper != 0
+        or not params.enable_strongest_capture
+    ):
+        raise ValueError("V298 held-out evaluation requires verified UavNetSim A2A/CW/capture mode")
     # The standalone evaluator can run before any Warp world or launcher exists.
     # Initialize Warp before converting the first Torch CUDA stream.
     wp.init()
+    if zhang_reward_align_v288:
+        from zhang_xue.gpu.mission_v288 import WarpParallelMissionV288
 
     # V162: even initial Warp kernel launches (world reset, buffers and observation)
     # must follow the active Torch stream when the evaluator is entered under a
@@ -280,20 +323,63 @@ def evaluate_policy_heldout(
     )
     if _init_stream is not None:
         with wp.ScopedStream(_init_stream):
-            world = WarpParallelMissionV80(params)
+            world = (WarpParallelMissionV288(params) if zhang_reward_align_v288
+                     else WarpParallelMissionV80(params))
     else:
-        world = WarpParallelMissionV80(params)
+        world = (WarpParallelMissionV288(params) if zhang_reward_align_v288
+                 else WarpParallelMissionV80(params))
     tracker = CompletedEpisodeTracker(int(episodes), e_max_j=float(params.e_max_j),
                                      num_targets=int(params.num_targets),include_local_ds=include_local_ds_metrics)
     finished = np.zeros(int(episodes), dtype=bool)
 
-    from zhang_xue.learners.actor_adapter import encode_actor_input_torch
+    if zhang_reward_align_v288:
+        from zhang_xue.gpu.mission_v288 import WarpParallelMissionV288
+    from zhang_xue.learners.actor_adapter import encode_actor_observation_v277
 
     def _obs():
         raw = wp.to_torch(world.buffers["obs"]).to(learner_device)
         masks = wp.to_torch(world.buffers["mask"]).to(learner_device, dtype=torch.float32)
-        return encode_actor_input_torch(raw, masks)
+        if actor_observation_mode in ("zhang_local55", "zhang_local55_building_fov", "zhang_eq26_local95", "zhang_eq26_footprint95", "zhang_eq26_footprint60", "zhang_obstacle3_50", "zhang_obstacle_peer65"):
+            from zhang_xue.gpu.zhang_local_ds_v280 import local_ds_from_world_v280
+            local = local_ds_from_world_v280(world, learner_device=learner_device)
+            if actor_observation_mode == "zhang_local55_building_fov":
+                from zhang_xue.gpu.zhang_building_fov_v285 import building_fov_from_world_v285
+                features = building_fov_from_world_v285(world, learner_device=learner_device)
+                return encode_actor_observation_v277(raw, masks, actor_observation_mode,
+                                                    local_ds=local, building_fov=features)
+            if actor_observation_mode == "zhang_obstacle_peer65":
+                from zhang_xue.gpu.zhang_obstacle3_v332 import obstacle3_from_world_v332
+                if shared_height_fov_v336:
+                    from zhang_xue.gpu.zhang_peer_fov_v336 import peer_fov_from_world_v336
+                    peer = peer_fov_from_world_v336(world,learner_device=learner_device)
+                    peer_radius = float(world.params.fov_radius_m)
+                else:
+                    from zhang_xue.gpu.zhang_peer_fov_v333 import peer_fov_from_world_v333
+                    peer = peer_fov_from_world_v333(world,learner_device=learner_device)
+                    peer_radius = 200.0
+                return encode_actor_observation_v277(raw,masks,actor_observation_mode,
+                    local_ds=local,
+                    building_fov=obstacle3_from_world_v332(world,learner_device=learner_device),
+                    peer_fov=peer,peer_fov_radius_m=peer_radius)
+            if actor_observation_mode == "zhang_obstacle3_50":
+                from zhang_xue.gpu.zhang_obstacle3_v332 import obstacle3_from_world_v332
+                features = obstacle3_from_world_v332(world,learner_device=learner_device)
+                return encode_actor_observation_v277(raw,masks,actor_observation_mode,
+                                                    local_ds=local,building_fov=features)
+            if actor_observation_mode in ("zhang_eq26_footprint95", "zhang_eq26_footprint60"):
+                from zhang_xue.gpu.zhang_eq26_footprint_v287 import eq26_footprint_from_world_v287
+                centers = eq26_footprint_from_world_v287(world, learner_device=learner_device)
+                return encode_actor_observation_v277(raw, masks, actor_observation_mode,
+                                                    local_ds=local, building_fov=centers)
+            if actor_observation_mode == "zhang_eq26_local95":
+                from zhang_xue.gpu.zhang_eq26_nfz_v286 import eq26_obstacles_from_world_v286
+                centers = eq26_obstacles_from_world_v286(world, learner_device=learner_device)
+                return encode_actor_observation_v277(raw, masks, actor_observation_mode,
+                                                    local_ds=local, building_fov=centers)
+            return encode_actor_observation_v277(raw, masks, actor_observation_mode, local_ds=local)
+        return encode_actor_observation_v277(raw, masks, actor_observation_mode)
 
+    zhang_penalty_totals=torch.zeros(3,dtype=torch.int64,device=learner_device) if zhang_reward_no_shield else None
     overflow_checked_steps = 0
     for step_idx in range(int(horizon)):
         if finished.all():
@@ -310,6 +396,11 @@ def evaluate_policy_heldout(
                 world.step(wp.from_torch(act_cont, dtype=wp.float32), wp.from_torch(act_dest, dtype=wp.int32))
         else:
             world.step(wp.from_torch(act_cont, dtype=wp.float32), wp.from_torch(act_dest, dtype=wp.int32))
+        if zhang_reward_no_shield:
+            active=torch.as_tensor((~finished).astype(np.int64),device=learner_device)
+            counts=wp.to_torch(world.buffers["zhang_violations"]).to(
+                learner_device,dtype=torch.int64)
+            zhang_penalty_totals+=(counts*active.unsqueeze(-1)).sum(dim=0)
         # V167 N002: fail closed on Warp sticky MAC event overflow during held-out evaluation.
         if hasattr(world, "network") and hasattr(world.network, "data") and "overflow" in world.network.data:
             ov = wp.to_torch(world.network.data["overflow"]).to(learner_device)
@@ -334,5 +425,19 @@ def evaluate_policy_heldout(
     out["eval_seed"] = int(eval_seed)
     out["eval_episodes_requested"] = int(episodes)
     out["deterministic"] = True
+    out["world_params_zhang_force_action"] = bool(params.zhang_force_action)
+    out["world_params_zhang_reward_no_shield"]=bool(params.zhang_reward_no_shield)
+    if zhang_reward_no_shield:
+        entry,collision,outside=zhang_penalty_totals.cpu().tolist()
+        out["zhang_penalty_event_counts"]={
+            "building_entry":int(entry),"pair_agent_violations":int(collision),
+            "outside_AoI":int(outside),
+        }
     out["overflow_checked_steps"] = int(overflow_checked_steps)
+    if production_v313:
+        from zhang_xue.gpu.metrics_v313 import read_production_metrics
+        out["network_profile"]="V313_DSDV_A2A_CANONICAL"
+        out["network_episode_metrics"]=read_production_metrics(
+            world.network, terminal_worlds=finished,
+        )
     return out

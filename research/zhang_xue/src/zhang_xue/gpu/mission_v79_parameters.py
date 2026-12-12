@@ -5,17 +5,34 @@ import math
 import numpy as np
 
 def validate_v79_params(self) -> None:
+    for name in ("overlap_weighted_sinr_optin", "decouple_wait_ack", "pdr_cohort_v308_optin", "upstream_hello_jitter"):
+        if type(getattr(self, name)) is not bool:
+            raise ValueError(f"{name} must be bool")
+    if type(self.source_multichannel) is not bool:
+        raise ValueError("source_multichannel must be boolean")
+    if type(self.zhang_max_fusion_v364) is not bool:
+        raise ValueError("zhang_max_fusion_v364 must be boolean")
+    if self.zhang_max_fusion_v364 and not self.static_raw_count:
+        raise ValueError("Zhang MAX requires static_raw_count=True; AoI is upload-delay mass discount")
+    if self.source_multichannel and self.routing_profile != "dsdv":
+        raise ValueError("V323 original channel port currently supports DSDV")
+    if type(self.gcs_rf_antenna_height_m) not in (float,int) or (
+        not math.isfinite(self.gcs_rf_antenna_height_m) or not 0.0 <= self.gcs_rf_antenna_height_m <= 30.0
+    ):
+        raise ValueError("gcs_rf_antenna_height_m must be finite height above logical GCS in [0,30]")
     if type(self.enable_strongest_capture) is not bool:
         raise ValueError("enable_strongest_capture must be boolean (opt-in experimental mode)")
     # V167 N001: strict type & finiteness checks (reject bool-as-int, float-as-int, NaN, invalid str)
     if type(self.envs) is not int or type(self.horizon) is not int or not (1 <= self.envs <= 8192 and 1 <= self.horizon <= 1999):
         raise ValueError("envs must be int in [1, 8192] and horizon must be int in [1, 1999] (int32 NEVER_US=2e9 us ceiling)")
+    if type(self.fov_radius_m) not in (float, int) or not math.isfinite(self.fov_radius_m) or not 0 < self.fov_radius_m <= 250.0:
+        raise ValueError("fov_radius_m must be finite in (0,250] for bounded Warp sensing")
     # V168 N007: Warp int32 seed wraps modulo 2**32; reject colliding seeds.
     if type(self.seed) is not int or not 0 <= self.seed <= 2**31-1:
         raise ValueError("seed must be an int in [0, 2147483647]")
     if type(self.device) is not str or not self.device.strip():
         raise ValueError("device must be a non-empty string")
-    for bname in ("enable_fp_unlatch", "enable_tp_unlatch", "enable_peer", "enable_data_mule", "decentralized_peer_select"):
+    for bname in ("dsdv_app_ack_priority_v388", "coalesce_queued_app_ack_v388", "enable_fp_unlatch", "enable_tp_unlatch", "enable_peer", "enable_data_mule", "decentralized_peer_select"):
         if type(getattr(self, bname)) is not bool:
             raise ValueError(f"{bname} must be boolean")
     if type(self.random_geometry) is not bool or type(self.randomize_sizes) is not bool or type(self.num_targets) is not int:
@@ -55,12 +72,12 @@ def validate_v79_params(self) -> None:
     if self.scene_v240:
         if not (self.random_geometry and self.randomize_sizes and self.rectangular_buildings
                 and self.uav_initialization_id == 1
-                and self.blackout_shape_id == 2 and self.num_buildings in (15, 20)
-                and self.num_blackouts == 7 and (self.num_buildings, self.num_targets) in ((15, 30), (20, 30), (20, 40))
+                and self.blackout_shape_id == 2
+                and (self.num_buildings, self.num_targets, self.num_blackouts) in ((15, 30, 7), (20, 30, 7), (20, 40, 7), (10, 15, 3))
                 and self.launch_radius_m == 150.0 and self.gcs_target_exclusion_m == 201.0
                 and self.blackout_radius_min_m == 100 and self.blackout_radius_max_m == 140
                 and (self.gcs_x_m,self.gcs_y_m,self.gcs_z_m)==(0.0,0.0,0.0)):
-            raise ValueError("V240 invalid geometry: require U6 quarter-disk R150 launch, 15 or 20 buildings, 7 blackouts, 30 or 40 targets GCS exclusion 201m")
+            raise ValueError("V240/V293 invalid geometry: allowed (buildings,targets,blackouts) tuples (15,30,7), (20,30,7), (20,40,7), (10,15,3); GCS exclusion 201m and spawn R150m")
     else:
         if self.gcs_target_exclusion_m != 0.0:
             raise ValueError("gcs_target_exclusion_m unsupported without scene_v240")
@@ -76,10 +93,30 @@ def validate_v79_params(self) -> None:
         raise ValueError("enable_data_mule=True requires enable_peer=True")
     if self.obstacle_model == "rooftop_knife_edge" and not (self.scene_v240 and self.rectangular_buildings):
         raise ValueError("rooftop_knife_edge requires the V240-family rectangular scene")
-    if self.obstacle_model not in ("binary_nlos", "multi_obstacle", "rf_opaque", "rooftop_knife_edge"):
+    if self.obstacle_model not in ("binary_nlos", "multi_obstacle", "rf_opaque", "rooftop_knife_edge", "uavnetsim_a2a"):
         raise ValueError(f"Unsupported obstacle_model: {self.obstacle_model!r}")
-    if type(self.queue_capacity) is not int or not (1 <= self.queue_capacity <= 127):
-        raise ValueError("queue_capacity must be int in [1, 127]")
+    if type(self.cw_inclusive_upper) is not int or self.cw_inclusive_upper not in (0, 1):
+        raise ValueError("cw_inclusive_upper must be exactly int 0 or 1")
+    if self.obstacle_model == "uavnetsim_a2a" and (
+        self.cw_inclusive_upper != 0 or not self.enable_strongest_capture
+    ):
+        raise ValueError("uavnetsim_a2a requires upstream CW endpoint and opt-in strongest capture")
+    if type(self.e2e_window_per_destination) is not int or self.e2e_window_per_destination not in (1, 2, 4):
+        raise ValueError("e2e_window_per_destination must be one of 1, 2, 4")
+    if type(self.packet_entries_per_frame) is not int or not (1 <= self.packet_entries_per_frame <= 62):
+        raise ValueError("packet_entries_per_frame must be int in [1, 62]")
+    if type(self.data_frame_profile) is not str or self.data_frame_profile not in (
+        "v300_legacy", "uavnetsim_header", "uavnetsim_plus_ds_app"
+    ):
+        raise ValueError("data_frame_profile must be v300_legacy, uavnetsim_header or uavnetsim_plus_ds_app")
+    if self.routing_profile not in ("legacy", "greedy", "dsdv", "neighbor82"):
+        raise ValueError("routing_profile must be legacy, greedy, dsdv or neighbor82")
+    if self.routing_profile == "neighbor82" and not self.neighbor82_v377:
+        raise ValueError("neighbor82 routing_profile requires neighbor82_v377 packet mode")
+    if self.routing_profile != "legacy" and self.obstacle_model != "uavnetsim_a2a":
+        raise ValueError("V312 upstream routing requires UavNetSim A2A PHY")
+    if type(self.queue_capacity) is not int or not (1 <= self.queue_capacity <= 200):
+        raise ValueError("queue_capacity must be int in [1, 200]")
     if type(self.per_building_loss_db) not in (int, float) or not math.isfinite(self.per_building_loss_db) or self.per_building_loss_db < 0.0:
         raise ValueError("per_building_loss_db must be finite non-negative")
     # V166 RF parameter fail-closed: NaN in CCA/SINR silently disables
@@ -100,10 +137,17 @@ def validate_v79_params(self) -> None:
         x = getattr(self, name)
         if type(x) not in (int, float) or not math.isfinite(x) or x <= 0.0:
             raise ValueError(f"{name} must be finite and strictly positive")
-    for name in ("pd", "pf", "ds_mf", "ds_me", "confirm_th", "ds_uncertainty_ceiling"):
+    for name in ("pd", "pf", "ds_mf", "ds_me", "confirm_th"):
         x = getattr(self, name)
         if type(x) not in (int, float) or not math.isfinite(x) or not 0.0 < x < 1.0:
             raise ValueError(f"{name} must be strictly in (0, 1)")
+    # 1.0 explicitly disables the optional uncertainty filter in Zhang V291:
+    # every valid DS mass has 0<=m(U)<=1.  V290 and all earlier YAMLs remain
+    # unchanged; no risk of silently changing those historical experiments.
+    if (type(self.ds_uncertainty_ceiling) not in (int,float)
+            or not math.isfinite(self.ds_uncertainty_ceiling)
+            or not 0.0 < self.ds_uncertainty_ceiling <= 1.0):
+        raise ValueError('ds_uncertainty_ceiling must lie in (0,1]')
     if self.pf >= self.pd:
         raise ValueError("pf must be smaller than pd")
     if type(self.max_events) is not int or self.max_events < 1 or self.max_events > 1_000_000:
@@ -127,17 +171,24 @@ def validate_v79_params(self) -> None:
         raise ValueError("Cannot combine shared_coverage_reward with non-default exploration_reward_mode")
     if type(self.obs_schema_v2) is not bool:
         raise ValueError("obs_schema_v2 must be boolean")
+    for key,value in (('pa_static_w',self.pa_static_w),('pa_slope',self.pa_slope)):
+        if type(value) not in (int,float) or not math.isfinite(value) or value<0.0:
+            raise ValueError(f'{key} must be finite and nonnegative')
     if type(self.energy_full_step_preflight) is not bool:
         raise ValueError("energy_full_step_preflight must be bool")
     if self.energy_full_step_preflight and not hasattr(self, "strict_braking_terminate"):
         raise ValueError("full-step energy preflight requires the Warp V80 runtime")
+    if (type(self.blackout_theta_f_s) not in (int,float) or not math.isfinite(self.blackout_theta_f_s) or self.blackout_theta_f_s<=0.0):
+        raise ValueError('blackout_theta_f_s must be finite positive')
+    if (type(self.w_blackout_aoi_v395) not in (int,float) or not math.isfinite(self.w_blackout_aoi_v395) or self.w_blackout_aoi_v395<0.0):
+        raise ValueError('w_blackout_aoi_v395 must be finite nonnegative')
     if type(self.static_raw_count) is not bool:
         raise ValueError("static_raw_count must be boolean")
     if (type(self.sensor_revisit_cooldown_steps) is not int or
             not 0 <= self.sensor_revisit_cooldown_steps <= self.horizon):
         raise ValueError('GPU sensor cooldown must lie in [0, horizon]')
-    if self.static_raw_count and self.ds_aoi_eta != 0.0:
-        raise ValueError("raw uint16 counts cannot be decayed; AoI uses timestamps")
+    if not self.static_raw_count and self.ds_aoi_eta == 0.0:
+        raise ValueError("UQ8.8 mode requires positive ds_aoi_eta; use raw counts when eta=0")
 
 
 
@@ -162,7 +213,7 @@ def from_scenario_v79(cls, scenario, *, envs: int = 4, device: str = "cpu", seed
             f"V103 Warp runtime is DS-only; got belief_inference_mode={scenario.belief_inference_mode!r}"
         )
     if scenario.randomize_geometry:
-        allowed_counts = ((30, 15, 7), (30, 20, 7), (40, 20, 7)) if scenario.scene_v240 else ((25, 10, 5),)
+        allowed_counts = ((30, 15, 7), (30, 20, 7), (40, 20, 7), (15, 10, 3)) if scenario.scene_v240 else ((25, 10, 5),)
         if ((scenario.num_targets, scenario.num_buildings, scenario.num_blackouts) not in allowed_counts
                 or (scenario.gcs_x_m, scenario.gcs_y_m, scenario.gcs_z_m) != (0., 0., 0.)):
             raise ValueError(f"V240/V230 geometry requires counts in {allowed_counts} and GCS=(0,0,0)")
@@ -172,7 +223,7 @@ def from_scenario_v79(cls, scenario, *, envs: int = 4, device: str = "cpu", seed
     # Fail closed: the GPU kernels are not general-purpose interpreters of EnvConfigV54.
     # Quietly accepting an unsupported YAML knob silently changes the scientific experiment.
     required_exact = {
-        "dt_s": 1.0, "fov_radius_m": 50.0,
+        "dt_s": 1.0,
         "obs_map_side": 10, "obs_pool_mode": "semantic",
         "ds_fusion_mode": "sum", "evidence_calibration": "paper_fixed",
         "safety_mode": "kinematic_shield", "enable_3d_sensing_occlusion": True,
@@ -186,6 +237,10 @@ def from_scenario_v79(cls, scenario, *, envs: int = 4, device: str = "cpu", seed
         "mac_difs_us": 50, "mac_sifs_us": 10, "mac_slot_us": 20,
         "mac_cw_min": 31, "mac_max_retries": 5, "mac_ack_timeout_us": 180,
     }
+    if scenario.sensor_fov_half_angle_deg is None:
+        required_exact["fov_radius_m"] = 50.0  # preserve legacy GPU fixed-radius contract
+    elif not scenario.scene_v240 or scenario.fov_radius_m > 250.0:
+        raise ValueError("Formula-derived FoV requires V240 scene and radius <=250m")
     for field, expected in required_exact.items():
         actual = getattr(scenario, field)
         if actual != expected:
@@ -224,6 +279,7 @@ def from_scenario_v79(cls, scenario, *, envs: int = 4, device: str = "cpu", seed
         snr_threshold_db=float(scenario.mac_snr_threshold_db),
         horizon=int(scenario.safety_horizon_s),
         uav_alt_m=float(scenario.uav_alt_m),
+        fov_radius_m=float(scenario.fov_radius_m),
         v_max_mps=float(scenario.v_max_mps),
         a_max_mps2=float(scenario.a_max_mps2),
         uav_safe_distance_m=float(scenario.uav_safe_distance_m),

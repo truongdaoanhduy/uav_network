@@ -1,0 +1,10 @@
+{
+  "source_url": "https://github.com/sfujim/TD3/blob/master/TD3.py",
+  "blob_sha": "0b953d34412d86b398329afff5d4bb47f18ec5fb",
+  "read_date": "2026-12-12",
+  "pinned_commit": "34770ccdcb51df6f6c7d85c1ba7e40d71b940d16",
+  "pinned_source_url": "https://github.com/sfujim/TD3/blob/34770ccdcb51df6f6c7d85c1ba7e40d71b940d16/TD3.py",
+  "sha256": "70bec1b3b9e7c623e732c1f81d95fb30618a550919bfcbaeea31c82d54754df0",
+  "exact_git_blob_verified": true,
+  "transport_note": "Removed one connector-added trailing newline only after verifying expected Git blob SHA."
+}

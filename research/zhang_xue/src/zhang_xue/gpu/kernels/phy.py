@@ -18,12 +18,13 @@ except ImportError:
     wp = None
     HAS_WARP = False
 
-# 2.4 GHz constants matching uav_v54_7radio_csmaca_sim.py
-C_LIGHT_MPS = 299_792_458.0
-FREQ_HZ = 2.4e9
-LAMBDA_M = C_LIGHT_MPS / FREQ_HZ
-G0_1M = (LAMBDA_M / (4.0 * math.pi)) ** 2
-EXCESS_NLOS_LIN = 10.0 ** (-12.0 / 10.0)  # -12 dB
+# Single pinned source for the static v5.7 legacy A2A kernel.
+from zhang_xue.communication.uavnetsim_borrowed_v311 import SOURCE as _SOURCE
+C_LIGHT_MPS=float(_SOURCE['light_speed_m_s'])
+FREQ_HZ=float(_SOURCE['frequency_hz'])
+LAMBDA_M=C_LIGHT_MPS/FREQ_HZ
+G0_1M=float(_SOURCE['a2a_reference_gain_1m'])
+EXCESS_NLOS_LIN=float(_SOURCE['a2a_nlos_loss_linear'])
 MAX_RANGE_M = 500.0
 CELL_SIZE_M = 50.0
 BLACKOUT_MANHATTAN_RADIUS = 3
@@ -64,8 +65,10 @@ def compute_channel_gain_3d_nlos_numpy(
     for e in range(e_n):
         in_blk = np.zeros(7, dtype=bool)
         for r in range(7):
-            cx = int(np.clip(pos[e, r, 0] // CELL_SIZE_M, 0, 19))
-            cy = int(np.clip(pos[e, r, 1] // CELL_SIZE_M, 0, 19))
+            if not (0.0<=float(pos[e,r,0])<1000.0 and 0.0<=float(pos[e,r,1])<1000.0):
+                continue
+            cx = int(np.clip(math.floor(float(pos[e,r,0]) / CELL_SIZE_M), 0, 19))
+            cy = int(np.clip(math.floor(float(pos[e,r,1]) / CELL_SIZE_M), 0, 19))
             for k in range(2):
                 if abs(cx - int(BLACKOUTS_2_NP[k, 0])) + abs(cy - int(BLACKOUTS_2_NP[k, 1])) <= BLACKOUT_MANHATTAN_RADIUS:
                     in_blk[r] = True
@@ -75,9 +78,9 @@ def compute_channel_gain_3d_nlos_numpy(
             for j in range(i + 1, 7):
                 if alive[e, j] == 0 or in_blk[j]:
                     continue
-                dx = float(pos[e, j, 0] - pos[e, i, 0])
-                dy = float(pos[e, j, 1] - pos[e, i, 1])
-                dz = float(pos[e, j, 2] - pos[e, i, 2])
+                ai=tuple(float(x) for x in pos[e,i,:3]);bj=tuple(float(x) for x in pos[e,j,:3])
+                ax,ay,az=sorted((ai,bj))[0];bx1,by1,bz1=sorted((ai,bj))[1]
+                dx=bx1-ax;dy=by1-ay;dz=bz1-az
                 dist = math.sqrt(dx * dx + dy * dy + dz * dz)
                 if dist < 1.0:
                     dist = 1.0
@@ -89,11 +92,11 @@ def compute_channel_gain_3d_nlos_numpy(
                         float(BUILDINGS_5_NP[b, 2]),
                         float(BUILDINGS_5_NP[b, 3]),
                     )
-                    fx = float(pos[e, i, 0]) - bx
-                    fy = float(pos[e, i, 1]) - by
+                    fx = ax - bx
+                    fy = ay - by
                     a = dx * dx + dy * dy
                     if a < 1e-9:
-                        if fx * fx + fy * fy <= br * br and min(float(pos[e, i, 2]), float(pos[e, j, 2])) <= bh and max(float(pos[e, i, 2]), float(pos[e, j, 2])) >= 0.0:
+                        if fx * fx + fy * fy <= br * br and min(az,bz1) <= bh and max(az,bz1) >= 0.0:
                             nlos = True
                             break
                         continue
@@ -108,8 +111,8 @@ def compute_channel_gain_3d_nlos_numpy(
                     t_lo = max(0.0, min(t1, t2))
                     t_hi = min(1.0, max(t1, t2))
                     if t_lo <= t_hi:
-                        z_lo = float(pos[e, i, 2]) + t_lo * dz
-                        z_hi = float(pos[e, i, 2]) + t_hi * dz
+                        z_lo = az + t_lo * dz
+                        z_hi = az + t_hi * dz
                         if min(z_lo, z_hi) <= bh and max(z_lo, z_hi) >= 0.0:
                             nlos = True
                             break
@@ -163,6 +166,8 @@ if HAS_WARP:
 
     @wp.func
     def _is_blackout_wp(px: float, py: float) -> int:
+        if px<0.0 or py<0.0 or px>=1000.0 or py>=1000.0:
+            return 0
         cx = wp.clamp(wp.int32(wp.floor(px / 50.0)), 0, 19)
         cy = wp.clamp(wp.int32(wp.floor(py / 50.0)), 0, 19)
         if wp.abs(cx - 15) + wp.abs(cy - 5) <= 3:
@@ -184,7 +189,7 @@ if HAS_WARP:
         fy = y0 - by
         a = dx * dx + dy * dy
         if a < 1.0e-9:
-            if fx * fx + fy * fy <= br * br and wp.min(z0, z1) <= bh:
+            if fx * fx + fy * fy <= br * br and wp.min(z0, z1) <= bh and wp.max(z0,z1)>=0.0:
                 return 1
             return 0
         b = 2.0 * (fx * dx + fy * dy)
@@ -227,6 +232,10 @@ if HAS_WARP:
         if _is_blackout_wp(x0, y0) != 0 or _is_blackout_wp(x1, y1) != 0:
             gain_out[e, i, j] = 0.0
             return
+        if x0>x1 or (x0==x1 and (y0>y1 or (y0==y1 and z0>z1))):
+            px=x0;py=y0;pz=z0
+            x0=x1;y0=y1;z0=z1
+            x1=px;y1=py;z1=pz
         dx = x1 - x0
         dy = y1 - y0
         dz = z1 - z0
@@ -240,8 +249,8 @@ if HAS_WARP:
                 buildings[b, 0], buildings[b, 1], buildings[b, 2], buildings[b, 3]
             ) != 0:
                 nlos = 1
-        g0 = float(9.8902975e-5)  # (c / (4 * pi * 2.4e9))^2
+        g0 = float(G0_1M)  # exact upstream UavNetSim 1-m reference
         if nlos != 0:
-            gain_out[e, i, j] = g0 / (dist * dist * dist) * float(0.063095734)
+            gain_out[e, i, j] = g0 / (dist * dist * dist) * float(EXCESS_NLOS_LIN)
         else:
             gain_out[e, i, j] = g0 / (dist * dist)

@@ -1,0 +1,136 @@
+{
+  "schema": "V398_MATD3_SEQUENTIAL_METHOD_TRIALS_FULL_SOURCE",
+  "date_local": "2026-12-12",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "state": "UNCOMMITTED_WORKTREE_SNAPSHOT",
+  "base_commit": "5ac7855d0ea54c669b00ffde9e2da625785af3ed",
+  "branch": "audit/v395-matd3-gpu-tanh-3060-20261211",
+  "new_commit_created": false,
+  "pushed": false,
+  "baseline_archive_sha256": "b8ba5ca4cde72266b2cf962f21761c237b628f94c5a0277cf7e9191b68ac0d40",
+  "contains_full_source": true,
+  "contains_git_object_database": false,
+  "contains_virtual_environment": false,
+  "historical_audit_records": 163,
+  "historical_unique_issue_ids": 142,
+  "full_repository_execution_pass_claimed": false,
+  "full_cuda_world_pass": false,
+  "online_cpu_world_cuda_learner_pass": true,
+  "new_static_review_finding_unfixed": 0,
+  "git_status_provenance": "audit/v396_matd3_followup/evidence/WORKTREE_BEFORE_HANDOFF.json",
+  "start_here": "START_HERE_V398_METHOD_TRIALS_VI.md",
+  "handoff_prompt": null,
+  "source_index_note": "SOURCE_GIT_TRACKED_PATHS.txt describes the baseline index only; new files remain uncommitted",
+  "full_cuda_world_status": "see docs/v397_root_cause/GPU_WORLD_STATUS_V397.md",
+  "v396_rf_zero_range_finding": "fixed with RED/GREEN CPU and CUDA evidence",
+  "v397_learner_experiments": 36,
+  "v397_selected_cpu_gate": {
+    "passed": 491,
+    "skipped": 22,
+    "log": "audit/v397_followup/evidence/FINAL_CPU_GATE_V397.log"
+  },
+  "v397_additional_causal_contracts": {
+    "passed": 10,
+    "log": "audit/v397_followup/evidence/GREEN_CAUSAL_GRADIENT_CONTRACTS_CPU.log"
+  },
+  "v397_initial_full_suite": {
+    "failed": 292,
+    "passed": 3543,
+    "skipped": 227,
+    "log": "audit/v397_followup/evidence/FULL_CPU_INVENTORY.log"
+  },
+  "v397_recheck_initial_failures": {
+    "failure_elements": 264,
+    "failed_testcase_identities": 259,
+    "passed": 32,
+    "log": "audit/v397_followup/evidence/CPU_INITIAL_FAILURES_RECHECK.log",
+    "second_complete_suite": false
+  },
+  "production_defaults": {
+    "pre_tanh_l2_weight": 0,
+    "actor_feature_norm": false,
+    "changed_by_v397": false,
+    "changed_by_v398": false
+  },
+  "manifest_policies": {
+    "root_json_excludes": [
+      "SOURCE_SHA256_MANIFEST.json",
+      "research/zhang_xue/SHA256_MANIFEST.json"
+    ],
+    "txt_excludes": [
+      "SOURCE_SHA256_MANIFEST.json",
+      "SOURCE_SHA256_MANIFEST.txt",
+      "research/zhang_xue/SHA256_MANIFEST.json"
+    ],
+    "inventory_implementation": "scripts/maintenance/source_inventory.py",
+    "zip_all_entry_manifest": "external release receipt; source manifests intentionally exclude generated dependency/cache folders"
+  },
+  "v397_sandbox_start_state": "audit/v397_followup/evidence/START_STATE.json",
+  "v397_clore_start_state": "audit/v397_followup/evidence/gpu/CLORE_START_STATE.json",
+  "v397_output_guard_tests": {
+    "passed": 2,
+    "log": "audit/v397_followup/evidence/GREEN_TRIAL_OUTPUT_GUARDS_CPU.log"
+  },
+  "v398_cpu_offline_cases": 34,
+  "v398_cpu_online_cases": 4,
+  "v398_trial_scope": "Shared Neighbor82 actor/critic audit adapters; production defaults retained; production checkpoint use rejected by trial architectures",
+  "v398_cuda_contract_tests": {
+    "passed": 9,
+    "skipped": 0,
+    "source": "tests/test_v398_cuda_contracts.py",
+    "log": "audit/v398_method_trials/evidence/CUDA_CONTRACTS_V1.log"
+  },
+  "v398_research_provenance": "audit/v398_method_trials/RESEARCH_PROVENANCE_V398.json",
+  "v398_experiments_index": "audit/v398_method_trials/EXPERIMENTS_V398.json",
+  "v398_main_report": "docs/v398_method_trials/BAO_CAO_THU_TUNG_PHUONG_PHAP_V398_VI.md",
+  "candidate_v397": {
+    "pre_tanh_l2_weight": 100,
+    "batch_norm_required_for_observed_zero_saturation": false,
+    "gpu_stress_critic_updates": 10000,
+    "zero_saturation_scope": "sampled recorded checkpoints only",
+    "optimal_coefficient_proven": false,
+    "convergence_proven": false
+  },
+  "candidate_v398": {
+    "fast_head_bias_aware_radius": 2.5,
+    "mathematical_precondition": "feature norm <=1; bias included; deterministic pre-noise continuous actor output",
+    "policy_optimality_proven": false,
+    "convergence_proven": false,
+    "production_default_changed": false,
+    "gpu_stress_critic_updates": 10000,
+    "gpu_stress_actor_updates": 5000,
+    "sampled_sat99_pct_max": 0.0,
+    "final_sat95_pct": 2.9052734375,
+    "final_raw_logit_max": 2.404742956161499,
+    "task_performance_superiority_proven": false
+  },
+  "v398_cpu_contract_tests": {
+    "passed": 19,
+    "skipped": 0,
+    "log": "audit/v398_method_trials/evidence/CPU_CONTRACTS_V3.log",
+    "source": "tests/test_v398_method_trials.py"
+  },
+  "v398_learner_experiments": 47,
+  "v398_cuda_offline_cases": 6,
+  "v398_cuda_online_executions": 3,
+  "v398_cuda_online_distinct_variants": 2,
+  "v398_independent_training_seeds": 1,
+  "v398_online_same_seed_repeatability": "recorded trajectories and evaluation outcomes differ; cause not localized to a particular kernel or RNG",
+  "v398_online_repeatability_evidence": "audit/v398_method_trials/GPU_ONLINE_REPEATABILITY_V398.json",
+  "independent_review_status": "LGTM within reviewed scope: one fresh-context reviewer, one Round1 P2 resolved and verified in follow-up; does not certify all legacy code or scientific performance.",
+  "independent_review_round1": "docs/v398_method_trials/INDEPENDENT_REVIEW_V398_ROUND1.md",
+  "v398_review_fix": "docs/v398_method_trials/REVIEW_FIX_V398_VI.md",
+  "v398_probe_provenance_contract_tests": {
+    "passed": 3,
+    "skipped": 0,
+    "source": "tests/test_v398_cuda_probe_provenance.py",
+    "log": "audit/v398_method_trials/evidence/REVIEW_PROBE_GREEN_V2_CPU.log",
+    "cuda_world_executed": false
+  },
+  "v398_cuda_world_probe_hashes_recovered": 5,
+  "v398_cuda_world_recorded_launcher_hashes_verified": 3,
+  "independent_review_followup": "docs/v398_method_trials/INDEPENDENT_REVIEW_V398.md",
+  "independent_reviewers": 1,
+  "reviewed_active_code_config_files": 51,
+  "reviewed_patch_sha256": "914ce38764ce4ff80d2e7eadff3b9945a142ddffc2e3996810cc20578e2ea649"
+}

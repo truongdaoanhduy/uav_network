@@ -41,6 +41,42 @@ if HAS_WARP:
         return 1
 
     @wp.func
+    def _segment_corner_dist2_v394(x0:float,y0:float,x1:float,y1:float,cx:float,cy:float)->float:
+        dx=x1-x0
+        dy=y1-y0
+        den=wp.max(1.0e-12,dx*dx+dy*dy)
+        t=wp.clamp(((cx-x0)*dx+(cy-y0)*dy)/den,0.0,1.0)
+        ex=x0+t*dx-cx
+        ey=y0+t*dy-cy
+        return ex*ex+ey*ey
+
+    @wp.func
+    def _segment_hits_rounded_rect_xy_v394(
+        x0:float,y0:float,x1:float,y1:float,
+        cx:float,cy:float,hw:float,hh:float,margin:float,
+    )->int:
+        # Exact 2D Minkowski sum: rectangle swept by a radius-margin disk.
+        if _segment_hits_rect_xy_v234(x0,y0,x1,y1,cx,cy,hw+margin,hh+margin)==0:
+            return 0
+        if margin<=0.0 or _segment_hits_rect_xy_v234(x0,y0,x1,y1,cx,cy,hw,hh)!=0:
+            return 1
+        r2=margin*margin
+        dx0=wp.max(wp.abs(x0-cx)-hw,0.0)
+        dy0=wp.max(wp.abs(y0-cy)-hh,0.0)
+        if dx0*dx0+dy0*dy0<=r2:
+            return 1
+        dx1=wp.max(wp.abs(x1-cx)-hw,0.0)
+        dy1=wp.max(wp.abs(y1-cy)-hh,0.0)
+        if dx1*dx1+dy1*dy1<=r2:
+            return 1
+        if (_segment_corner_dist2_v394(x0,y0,x1,y1,cx-hw,cy-hh)<=r2 or
+            _segment_corner_dist2_v394(x0,y0,x1,y1,cx+hw,cy-hh)<=r2 or
+            _segment_corner_dist2_v394(x0,y0,x1,y1,cx-hw,cy+hh)<=r2 or
+            _segment_corner_dist2_v394(x0,y0,x1,y1,cx+hw,cy+hh)<=r2):
+            return 1
+        return 0
+
+    @wp.func
     def _segment_hits_rect3d_height_v251(
         x0: float, y0: float, z0: float,
         x1: float, y1: float, z1: float,

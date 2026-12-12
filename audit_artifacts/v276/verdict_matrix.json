@@ -1,0 +1,289 @@
+{
+  "v275_base_commit": "1da15fba4063c2f17e89ab16e70fc42c51132f50",
+  "verdict_scope": "Only user-pasted claims, not unseen upstream 24-row artifact",
+  "gpu": "Vast RTX3060 Warp1.18.0, clean V275 clone then isolated V276 patch",
+  "rows": [
+    {
+      "id": "C01",
+      "claim": "AoI không làm decay DS trong static_raw_u16",
+      "verdict": "SOURCE_CONFIRMED_INTENTIONAL",
+      "code": "environment/configuration.py:345-347; mission_v79_kernels.py:364-378",
+      "evidence": [
+        "v276_claim_probe_cuda.json"
+      ],
+      "decision": "Giữ tĩnh DS theo quyết định nghiên cứu; mô tả phân biệt AoI đo lường và DS decay"
+    },
+    {
+      "id": "C02",
+      "claim": "aoi_ewma_end_to_end=true nhưng use_uq88_ewma=False",
+      "verdict": "SOURCE_CONFIRMED_NAMING",
+      "code": "environment/configuration.py:345-347; mission_v79_parameters.py:160-161",
+      "evidence": [],
+      "decision": "Giải thích flag hạ tầng và data encoding; chưa có lỗi crash"
+    },
+    {
+      "id": "C03",
+      "claim": "DS confirm và uncertainty tương đương n_pos-n_neg>=2",
+      "verdict": "GPU_CONFIRMED",
+      "code": "mission_v79_ds.py:26-50; mission_v79_kernels.py:430-432",
+      "evidence": [
+        "v276_claim_probe_cuda.json"
+      ],
+      "decision": "Không thay toán; giữ và công bố ngưỡng đếm"
+    },
+    {
+      "id": "C04",
+      "claim": "3.5-4.4 FP/episode của V275",
+      "verdict": "PARTIAL_ONLY_ALL_360_NEGATIVE_CELLS_SAMPLED",
+      "code": "mission_v79_kernels.py:430-444",
+      "evidence": [
+        "v276_fp_iid_gpu.json",
+        "v276_h1000_actual_gpu.json"
+      ],
+      "decision": "Không gán kết quả iid all-cells thành FP thực tế của policy"
+    },
+    {
+      "id": "C05",
+      "claim": "Cảm biến sample tương quan, cooldown=0",
+      "verdict": "SOURCE_CONFIRMED_RISK_BUT_NO_GPU_BUG",
+      "code": "environment/configuration.py:85; mission_v79_parameters.py:243",
+      "evidence": [
+        "v276_oracle_cd5_return_home_s44.json",
+        "v276_oracle_cd5_return_home_s45.json"
+      ],
+      "decision": "Không bật cooldown5 do 40/40 giảm mạnh"
+    },
+    {
+      "id": "C06",
+      "claim": "Pd=.9 Pf=.1 ghép DS mf=me=.8 là mâu thuẫn",
+      "verdict": "UNPROVEN_SCIENTIFIC_CONFLICT",
+      "code": "scenario_v275...yaml:43-53",
+      "evidence": [
+        "v276_claim_probe_cuda.json"
+      ],
+      "decision": "Cần calibration/sensitivity; không tự thay constants"
+    },
+    {
+      "id": "C07",
+      "claim": "Năng lượng Zeng hoàn toàn không tác dụng ở 1000 step",
+      "verdict": "PARTIAL_NONBINDING_NOT_DEAD",
+      "code": "rotary_energy.py:33-53; mission_v80_shield.py:445-455",
+      "evidence": [
+        "v276_h1000_actual_gpu.json"
+      ],
+      "decision": "Giữ H1000 và 220kJ; báo rõ budget khiến pin không chạm 0 ở tests"
+    },
+    {
+      "id": "C08",
+      "claim": "energy_full_step_preflight và all_depleted là dead code",
+      "verdict": "NOT_A_DEMONSTRATED_BUG",
+      "code": "mission_energy_v252.py:8-38; mission_v80.py:82-104",
+      "evidence": [
+        "v276_h1000_actual_gpu.json"
+      ],
+      "decision": "Giữ guard năng lượng, không xóa bảo vệ"
+    },
+    {
+      "id": "C09",
+      "claim": "Actor553 không nhận bản đồ tòa nhà, blackout global",
+      "verdict": "SOURCE_CONFIRMED_PARTIAL_OBSERVABILITY",
+      "code": "mission_v79_reset_obs.py:173-247",
+      "evidence": [
+        "v276_h1000_actual_gpu.json"
+      ],
+      "decision": "POMDP hợp lệ; actor có own blackout indicator; không đưa oracle geometry vào obs"
+    },
+    {
+      "id": "C10",
+      "claim": "Reward first_visit mâu thuẫn DS cần 2 positive",
+      "verdict": "SOURCE_CONFIRMED_SHAPING_TENSION",
+      "code": "mission_v79_kernels.py:419-430; scenario_v275...yaml",
+      "evidence": [
+        "v276_claim_probe_cuda.json"
+      ],
+      "decision": "Giữ reward, khảo sát ablation về incentive nếu policy không hội tụ"
+    },
+    {
+      "id": "C11",
+      "claim": "MARL không học communication",
+      "verdict": "SOURCE_CONFIRMED_BY_DESIGN",
+      "code": "scenario_v275...yaml:13-17; run_v81_real_rollout.py:123",
+      "evidence": [],
+      "decision": "Giữ 2 continuous XY action; không thêm communications action"
+    },
+    {
+      "id": "C12",
+      "claim": "Replay capacity 524288/1024=512 gây catastrophic forgetting",
+      "verdict": "ARITHMETIC_CONFIRMED_CAUSAL_CLAIM_UNPROVEN",
+      "code": "train_matd3_20k.sh:36-38; v196_cuda_compact_replay.py",
+      "evidence": [],
+      "decision": "Không nâng 1M khi Kaggle T4 16GB chưa đủ VRAM FP32"
+    },
+    {
+      "id": "C13",
+      "claim": "BatchNorm chạy copy running stats thẳng sang target",
+      "verdict": "SOURCE_CONFIRMED_VALID_DESIGN_CHOICE",
+      "code": "matd3_actor_bn.py:83-93; matd3_actor_hidden_bn.py:33-39",
+      "evidence": [],
+      "decision": "Bất biến target-buffer là intentional; không gọi là bug khi chưa có chứng cứ learning"
+    },
+    {
+      "id": "C14",
+      "claim": "Rooftop single-edge GPU tương đương 100% rf_opaque",
+      "verdict": "GPU_DISPROVED_EXACT_EQUIVALENCE",
+      "code": "phy_v67.py:188-229",
+      "evidence": [
+        "v276_claim_probe_cuda.json"
+      ],
+      "decision": "Giữ rooftop approx và đánh dấu ITU double-edge/RT validation; một link gain>0 nhưng SNR thấp"
+    },
+    {
+      "id": "C15",
+      "claim": "Góc diffraction 65.6deg mọi link trái ITU",
+      "verdict": "UNVERIFIED_GENERAL_CLAIM",
+      "code": "roof_diffraction_v250.py",
+      "evidence": [
+        "v276_phy_snapshot_1024.json"
+      ],
+      "decision": "Không áp 1 góc cho mọi link; cần case-specific link distribution, reference RT"
+    },
+    {
+      "id": "C16",
+      "claim": "Tỷ lệ ideal A2A 6dB khoảng 9.89%",
+      "verdict": "GPU_CONFIRMED_AS_IDEAL_LINK_SNR_ONLY",
+      "code": "phy_v67.py; scripts/audits/v271_sinr_link_snapshot.py",
+      "evidence": [
+        "v276_phy_snapshot_1024.json"
+      ],
+      "decision": "Không diễn giải thành MAC-PDR hoặc 100% mất kết nối"
+    },
+    {
+      "id": "C17",
+      "claim": "Lost E2E ACK cấm gửi mới tới cùng destination 10s",
+      "verdict": "GPU_CONFIRMED_SCOPE_BOUNDED",
+      "code": "inject_v67.py:94-99,254-257; state_v67.py:41",
+      "evidence": [
+        "v276_claim_probe_cuda.json"
+      ],
+      "decision": "Chưa đổi stop-and-wait khi thiếu test duplicate/reorder; là tradeoff throughput/ACK integrity"
+    },
+    {
+      "id": "C18",
+      "claim": "GPU ưu tiên cid nhỏ gây starvation cho cid lớn",
+      "verdict": "GPU_CONFIRMED_AND_PATCHED_V276",
+      "code": "inject_v67.py:221-235,258-324; communication/ledger.py:114-118",
+      "evidence": [
+        "v276_repeated_priority_gpu.json",
+        "v276_fixed_priority_gpu.json"
+      ],
+      "decision": "Bản V276 ưu tiên freshest K khi backlog>K; giữ V275 gốc để đối chứng"
+    },
+    {
+      "id": "C19",
+      "claim": "GPU bit32 viability bật, CPU config default tắt",
+      "verdict": "SOURCE_CONFIRMED_DIFFERENT_BASELINES",
+      "code": "mission_v80_shield.py:407-426; environment/configuration.py:80",
+      "evidence": [],
+      "decision": "Không phải lỗi nội tại Warp; nếu so sánh CPU–GPU phải bật cờ tương đương"
+    },
+    {
+      "id": "C20",
+      "claim": "Shield can thiệp từ 140m quá sớm",
+      "verdict": "UNPROVEN",
+      "code": "mission_v80_shield.py:289-426; mission_v96_backup.py",
+      "evidence": [],
+      "decision": "Không sửa safety khi chưa có paired counterexample"
+    },
+    {
+      "id": "C21",
+      "claim": "Pass-3 0.5*wsum*a_max chắc chắn bug",
+      "verdict": "UNPROVEN_FORMULA_INTERPRETATION",
+      "code": "mission_v96_backup.py:145-161",
+      "evidence": [],
+      "decision": "Cần thiết kế chứng minh bất biến safety và GPU counterexample trước sửa"
+    },
+    {
+      "id": "C22",
+      "claim": "TTL route2.0s phải giảm xuống1.2s",
+      "verdict": "UNPROVEN_TUNING_ADVICE",
+      "code": "state_v67.py:46; mac_v67.py:202-240",
+      "evidence": [],
+      "decision": "Không sửa tùy tiện; cần ablation churn/pdr/control overhead"
+    },
+    {
+      "id": "C23",
+      "claim": "2.26% target trong buffer sát building=không thể tiếp cận",
+      "verdict": "GPU_CONFIRMED_GEOMETRY_DISPROVES_UNREACHABLE",
+      "code": "mission_v79_reset_obs.py:64-81; random_scene_v230.py",
+      "evidence": [
+        "v276_geometry_300.json"
+      ],
+      "decision": "270/12000 cách vách<2m nhưng zero inside building; FoV50m cho phép từ xa"
+    },
+    {
+      "id": "C24",
+      "claim": "IEEE/UavNetSim 100% giống về mọi công thức",
+      "verdict": "UNVERIFIED_OVERCLAIM",
+      "code": "mac_v67.py; phy_v67.py",
+      "evidence": [
+        "v276_phy_snapshot_1024.json"
+      ],
+      "decision": "Ghi rõ DCF surrogate, rooftop approximation, HELLO-DV heuristic"
+    },
+    {
+      "id": "C25",
+      "claim": "Cả 5 bài báo ghép là mâu thuẫn khoa học bắt buộc sửa",
+      "verdict": "UNPROVEN_BROAD_CLAIM",
+      "code": "configuration/loader.py; scenario_v275...yaml",
+      "evidence": [
+        "v276_oracle_return_home_s44.json",
+        "v276_oracle_return_home_s45.json"
+      ],
+      "decision": "Định nghĩa explicit assumptions, không buộc copy nguyên kịch bản từ paper"
+    },
+    {
+      "id": "C26",
+      "claim": "V275 không thể hoàn thành 40/40 GCS",
+      "verdict": "GPU_DISPROVED_AS_UNIVERSAL",
+      "code": "v268_oracle_route_gpu.py",
+      "evidence": [
+        "v276_oracle_return_home_s44.json",
+        "v276_oracle_return_home_s45.json"
+      ],
+      "decision": "Oracle return-home đạt 29/32 world; trained MATD3/MASAC vẫn chưa chứng minh"
+    },
+    {
+      "id": "C27",
+      "claim": "Bật cooldown5 là sửa FP và cải thiện mission",
+      "verdict": "GPU_DISPROVED_FOR_TESTED_CONTROLLERS",
+      "code": "mission_v79.py:~70; mission_v79_kernels.py:359-362",
+      "evidence": [
+        "v276_oracle_cd5_return_home_s44.json",
+        "v276_oracle_cd5_return_home_s45.json"
+      ],
+      "decision": "Không bật cooldown5; gcs_full40 29/32→3/32"
+    },
+    {
+      "id": "C28",
+      "claim": "V276 packet-freshness fix không ảnh hưởng kết quả khi không backlog",
+      "verdict": "GPU_CONFIRMED_IN_PAIRED_ORACLE",
+      "code": "inject_v67.py:258-324",
+      "evidence": [
+        "v276_fixed_oracle_return_home_s44.json",
+        "v276_fixed_oracle_return_home_s45.json"
+      ],
+      "decision": "32 world A* paired diff GCS 0; chưa chứng minh full training"
+    },
+    {
+      "id": "C29",
+      "claim": "V276 newest-K có chi phí performance",
+      "verdict": "GPU_CONFIRMED_LOCAL_KERNEL_BENCH",
+      "code": "inject_v67.py:275-307",
+      "evidence": [
+        "v276_priority_bench_old.json",
+        "v276_priority_bench_new_opt80.json"
+      ],
+      "decision": "80 dirty, 32env x6senders, injection benchmark .144→.550ms; không suy ra whole-training slowdown"
+    }
+  ]
+}

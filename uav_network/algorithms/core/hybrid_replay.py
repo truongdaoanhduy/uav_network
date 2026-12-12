@@ -242,6 +242,8 @@ class HybridMeasuredReplay:
         self.collections, self.inserted, self.sample_uses = saved["collections"], saved["inserted"], saved["sample_uses"]
         for name in ("overwritten", "unsampled", "age_sum", "age_max", "age_count", "measured_evictions", "known_rows"):
             setattr(self, name, int(saved[name]))
+        self.born.fill_(-1)
+        self.seen.zero_()
         self.born[:self.size].copy_(saved["born"])
         self.seen[:self.size].copy_(saved["seen"])
         for name in self.cpu_data:

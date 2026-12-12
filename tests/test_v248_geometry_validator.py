@@ -17,7 +17,7 @@ LEGACY = ROOT / "research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.y
 ])
 def test_v240_rejects_fixed_launch_override_before_allocating_gpu_state(update):
     p = GPUWorldV80Params.from_yaml(FINAL, envs=1, device="cpu", seed=44)
-    with pytest.raises(ValueError, match="quarter-disk"):
+    with pytest.raises(ValueError, match="V240/V293 invalid geometry"):
         WarpParallelMissionV80(replace(p, **update))
 
 

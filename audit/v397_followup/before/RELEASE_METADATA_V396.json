@@ -1,0 +1,33 @@
+{
+  "schema": "V396_RESEARCH_HANDOFF_FULL_SOURCE",
+  "date_local": "2026-12-11",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "state": "UNCOMMITTED_WORKTREE_SNAPSHOT",
+  "base_commit": "5ac7855d0ea54c669b00ffde9e2da625785af3ed",
+  "branch": "audit/v395-matd3-gpu-tanh-3060-20261211",
+  "new_commit_created": false,
+  "pushed": false,
+  "baseline_archive_sha256": "29574a243676ab041409d0b5aa4fe6b9213c4f7dc8a9ea37c79c7ef4fbbcbb0c",
+  "contains_full_source": true,
+  "contains_git_object_database": false,
+  "contains_virtual_environment": false,
+  "historical_audit_records": 163,
+  "historical_unique_issue_ids": 142,
+  "fresh_selected_cpu_tests_passed": 391,
+  "full_repository_collection_count": 3920,
+  "full_repository_execution_pass_claimed": false,
+  "real_four_algo_cpu_smoke_pass": 4,
+  "real_four_algo_cpu_split_resume_pass": 4,
+  "full_cuda_world_pass": false,
+  "online_cpu_world_cuda_learner_pass": true,
+  "new_static_review_finding_unfixed": "RF learned-axis mask when power_cap_w equals p_min_w",
+  "git_status_provenance": "audit/v396_matd3_followup/evidence/WORKTREE_BEFORE_HANDOFF.json",
+  "last_remote_metadata_attempt": "Sandbox connector returned intermittent Internal error; last successful completed-job evidence is retained",
+  "start_here": "START_HERE_V396_HANDOFF.md",
+  "handoff_prompt": "audit/v396_matd3_followup/PROMPT_BAN_GIAO_DAY_DU_V396.md",
+  "source_index_note": "SOURCE_GIT_TRACKED_PATHS.txt describes the baseline index only; new files remain uncommitted",
+  "manifest_self_exclusions": [
+    "SOURCE_SHA256_MANIFEST.json",
+    "SOURCE_SHA256_MANIFEST.txt"
+  ]
+}

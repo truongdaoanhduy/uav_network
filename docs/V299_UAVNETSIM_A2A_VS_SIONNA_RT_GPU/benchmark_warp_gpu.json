@@ -1,0 +1,59 @@
+{
+  "gpu": "NVIDIA RTX 3060 12 GiB",
+  "warp": "1.18.0",
+  "method": "per-launch python wall clock including wp.synchronize_device, preallocated buffers, warmed CUDA",
+  "layouts": {
+    "v298_spawn": {
+      "1": {
+        "median_ms": 0.07179699605330825,
+        "p95_ms": 0.08932688506320119,
+        "min_ms": 0.06924598710611463,
+        "n": 70,
+        "links_computed": 42,
+        "gcs_gain_to_uav_0": 5.013163217881811e-09
+      },
+      "128": {
+        "median_ms": 0.07354200351983309,
+        "p95_ms": 0.07926259422674775,
+        "min_ms": 0.07238402031362057,
+        "n": 70,
+        "links_computed": 5376,
+        "gcs_gain_to_uav_0": 5.013163217881811e-09
+      },
+      "1024": {
+        "median_ms": 0.0761629780754447,
+        "p95_ms": 0.0892466166988015,
+        "min_ms": 0.07359497249126434,
+        "n": 70,
+        "links_computed": 43008,
+        "gcs_gain_to_uav_0": 5.013163217881811e-09
+      }
+    },
+    "spread": {
+      "1": {
+        "median_ms": 0.07745050243102014,
+        "p95_ms": 0.09398833499290049,
+        "min_ms": 0.07598899537697434,
+        "n": 70,
+        "links_computed": 42,
+        "gcs_gain_to_uav_0": 2.5078579213300145e-09
+      },
+      "128": {
+        "median_ms": 0.08062351844273508,
+        "p95_ms": 0.08822658855933696,
+        "min_ms": 0.07961300434544683,
+        "n": 70,
+        "links_computed": 5376,
+        "gcs_gain_to_uav_0": 2.5078579213300145e-09
+      },
+      "1024": {
+        "median_ms": 0.08121848804876208,
+        "p95_ms": 0.08685659558977932,
+        "min_ms": 0.08003995753824711,
+        "n": 70,
+        "links_computed": 43008,
+        "gcs_gain_to_uav_0": 2.5078579213300145e-09
+      }
+    }
+  }
+}

@@ -1,0 +1,245 @@
+[
+  {
+    "id": "D5-01",
+    "priority": "P0",
+    "stage": "CONSENSUS_CONFIRMED",
+    "original_finding": "Khóa cứng CPU-only và hardcode thiết bị CPU xuyên suốt Runtime, Factory, Trainer, Checkpoint và Metrics",
+    "status": "PARTIAL_CPU_PASS",
+    "verification": "Bỏ một số CPU-only guard và thêm device ở factory; trainer vẫn tạo CPU World; V330 cố ý chỉ CPU; CUDA chưa chạy.",
+    "evidence": "D5_01_CPU_NON_CUDA.log"
+  },
+  {
+    "id": "D5-02",
+    "priority": "P0",
+    "stage": "CONSENSUS_CONFIRMED",
+    "original_finding": "Bão đồng bộ Host-Device (`.numpy()` / `.cpu()` / `bool(...all())`) mỗi bước và trả về tensor CPU bắt buộc",
+    "status": "PARTIAL_CPU_PASS",
+    "verification": "Energy ledger, idle baseline và GCS delta giữ tensor trên thiết bị; trainer vẫn sync và snapshot host ở một số bước.",
+    "evidence": "D5_02_LEDGER_GREEN.log"
+  },
+  {
+    "id": "D5-03",
+    "priority": "P0",
+    "stage": "CONSENSUS_CONFIRMED",
+    "original_finding": "Aliasing zero-copy bộ đệm scratch làm hỏng quan sát đã lưu ở cả 4 hàm Zhang FOV",
+    "status": "CPU_PASS",
+    "verification": "Bốn helper Zhang FOV trả tensor copy=True, không alias scratch của Warp; kiểm chứng sentinel/đột biến scratch.",
+    "evidence": "P0_D5_03_GREEN.log"
+  },
+  {
+    "id": "D5-04",
+    "priority": "P1",
+    "stage": "CONSENSUS_CONFIRMED",
+    "original_finding": "`ledger_rx_age_s` dùng FP16 (`wp.float16` / `np.float16`), vi phạm chuẩn FP32",
+    "status": "CPU_PASS",
+    "verification": "Age ledger FP32 xuyên suốt layout, state, reset, sensing, MAC delivery; kiểm chứng 700.125s.",
+    "evidence": "D5_P1P2_GREEN2.log"
+  },
+  {
+    "id": "D5-05",
+    "priority": "P1",
+    "stage": "CONSENSUS_CONFIRMED",
+    "original_finding": "Nhập nhằng `0.0` trong Peer FOV, hiển thị UAV đã chết, ngược dấu Building FOV & lệch trần bán kính FOV",
+    "status": "CPU_PASS",
+    "verification": "Peer không thấy dead UAV, điểm trùng 0m khác sentinel vô hình; building X/Y sign và giới hạn bán kính; CPU test.",
+    "evidence": "D5_05_FOV_CPU.log"
+  },
+  {
+    "id": "D5-06",
+    "priority": "P1",
+    "stage": "CONSENSUS_CONFIRMED",
+    "original_finding": "Thiếu `prior_ack` trong quan sát Actor khi học công suất ACK & sai giá trị khởi tạo/reset của fixed-power prior",
+    "status": "CPU_PASS",
+    "verification": "Learned ACK có prior_ack trong Actor 96D/91D, cập nhật prior sau step/auto-reset và checkpoint, replay shape/Mask; training 6-step.",
+    "evidence": "D5_06_ACK_OBS_CPU.log"
+  },
+  {
+    "id": "D5-07",
+    "priority": "P1",
+    "stage": "CONSENSUS_CONFIRMED",
+    "original_finding": "Thiếu hệ số suy giảm theo thời gian `exp(-eta * age)` trong `_compute_zhang_reward_v288` và `update_gcs_info_v387`",
+    "status": "PARTIAL_CPU_PASS",
+    "verification": "Xue upload decay một lần theo rx_age và GCS fusion đã có từ D2; default eta=0 đúng baseline Zhang; chưa chứng minh trọn parity reward mọi mode.",
+    "evidence": "FINAL_D1_D2_D3_D4_D5_CPU_REGRESSIONS.log"
+  },
+  {
+    "id": "D5-08",
+    "priority": "P1",
+    "stage": "CONSENSUS_CONFIRMED",
+    "original_finding": "Rò rỉ trạng thái khi selective reset, chạy full-batch không mask & `gcs_hello_power_w_v373` vô hiệu ở V80",
+    "status": "CPU_PASS",
+    "verification": "Reset chọn lọc giữ world sibling, xóa payload queue/pending và scratch theo mask; GCS HELLO power chạy trước warmup ở V80.",
+    "evidence": "D5_08_21_24_CPU.log"
+  },
+  {
+    "id": "D5-09",
+    "priority": "P2",
+    "stage": "CONSENSUS_CONFIRMED",
+    "original_finding": "`accumulate_energy_stats_v388` tính cả GCS & env bị block vào quãng đường + trùng khóa `energy_other_tx_j`",
+    "status": "CPU_PASS",
+    "verification": "Distance/active UAV-second chỉ cộng UAV sống và world không blocked; bỏ double-count other-TX trong ledger mới.",
+    "evidence": "D5_09_20_22_CPU.log"
+  },
+  {
+    "id": "D5-10",
+    "priority": "P2",
+    "stage": "CONSENSUS_CONFIRMED",
+    "original_finding": "Decorator `@wp.kernel` / `@wp.func` không có guard `if HAS_WARP:`",
+    "status": "DEFERRED",
+    "verification": "Một số file vẫn dùng @wp.kernel/@wp.func không HAS_WARP guard; phụ thuộc Warp hợp lệ ở môi trường hiện hành, chưa xây dựng fallback import-only.",
+    "evidence": "not_tested"
+  },
+  {
+    "id": "D5-11",
+    "priority": "P2",
+    "stage": "CONSENSUS_CONFIRMED",
+    "original_finding": "Trôi lệch Schema/Manifest V378–V394 và đọc `os.environ` mỗi bước trong `mission_v80.py`",
+    "status": "PARTIAL_CPU_PASS",
+    "verification": "Manifest ghi cờ radio, ACK và env ablation; schema tùy chọn được đồng bộ một phần; chưa cache os.environ trong step để tránh đổi nghiệm runtime.",
+    "evidence": "D5_11_SCHEMA_MANIFEST_CPU.log"
+  },
+  {
+    "id": "D5-12",
+    "priority": "P2",
+    "stage": "CONSENSUS_CONFIRMED",
+    "original_finding": "Tính toán công suất đẩy FP32 thừa (dead code) trong `_move_nominal_force_accel_v393`",
+    "status": "NOT_REPRODUCED",
+    "verification": "Đoạn code công suất đẩy thừa được nêu trong kế hoạch không còn tồn tại trong HEAD D4; đã dùng _zeng_accel_power_w_v393, không cần patch tương ứng.",
+    "evidence": "source_inspection"
+  },
+  {
+    "id": "D5-13",
+    "priority": "P2",
+    "stage": "CONSENSUS_CONFIRMED",
+    "original_finding": "Hardcode biên bản đồ `1000.0` trong `_zhang_penalty_v284` & hằng số cứng `6` UAV / `7` Radio / `20×20` lưới",
+    "status": "DEFERRED",
+    "verification": "World hiện cố định 6 UAV, 7 radio, 20×20 và map 1000m; generalized layout/ABI đổi lớn cần benchmark và CUDA độc lập.",
+    "evidence": "not_tested"
+  },
+  {
+    "id": "D5-14",
+    "priority": "P0",
+    "stage": "ADJUDICATOR_CONFIRMED",
+    "original_finding": "Thứ tự `__init__` chạy warmup 600 ms trước khi cờ `dims` & buffer lớp con tồn tại",
+    "status": "CPU_PASS",
+    "verification": "Hook super pre-reset đảm bảo mọi cờ radio, GCS info cache và mask đã khởi tạo trước warmup Episode 0.",
+    "evidence": "P0_D5_14_GREEN.log"
+  },
+  {
+    "id": "D5-15",
+    "priority": "P0",
+    "stage": "ADJUDICATOR_CONFIRMED",
+    "original_finding": "Race condition ghi đè pin giữa các UAV cùng môi trường khi overflow trong `debit_actual_radio_v383`",
+    "status": "CPU_PASS",
+    "verification": "Validate tất cả UAV theo environment trước khi commit pin; barrier Warp giữa hai kernel, giữ compatibility ABI serial safe.",
+    "evidence": "P0_D5_15_GREEN.log"
+  },
+  {
+    "id": "D5-16",
+    "priority": "P1",
+    "stage": "ADJUDICATOR_CONFIRMED",
+    "original_finding": "`reset_world_v67` hardcode công suất `0.1 W`, làm sai lệch warmup & cấu hình fixed-power khác `0.1 W`",
+    "status": "CPU_PASS",
+    "verification": "Reset sử dụng dims.tx_power_w, ack_tx_power_w, gcs_hello_tx_power_w, không hardcode 0.1W.",
+    "evidence": "D5_P1P2_GREEN2.log"
+  },
+  {
+    "id": "D5-17",
+    "priority": "P1",
+    "stage": "ADJUDICATOR_CONFIRMED",
+    "original_finding": "`full_step_reserve_j` không đủ chặn trên khi ACK sidecar chồng lấn trong Mode-2",
+    "status": "PARTIAL_CPU_PASS",
+    "verification": "V80 dự trù ACK sidecar SOURCE_PHY_ACK_CAP và radio bound; chưa có chứng minh upper-bound mọi lịch ACK/chunk và CUDA.",
+    "evidence": "source_inspection"
+  },
+  {
+    "id": "D5-18",
+    "priority": "P2",
+    "stage": "ADJUDICATOR_CONFIRMED",
+    "original_finding": "`violation_counts` bị xóa trắng cho env đã `blocked`/`done` trong `_zhang_penalty_v284`",
+    "status": "CPU_PASS",
+    "verification": "World blocked không xóa violations cuối episode; chỉ selective reset xóa evidence, test cũ cập nhật minh bạch.",
+    "evidence": "D5_18_SEMANTICS_CHANGED.log"
+  },
+  {
+    "id": "D5-19",
+    "priority": "P2",
+    "stage": "ADJUDICATOR_CONFIRMED",
+    "original_finding": "Thiếu bù Kahan trong `actual` radio debit và retirement writeoff khi cạn pin",
+    "status": "CPU_PASS",
+    "verification": "Bù Kahan trong writeoff và giới hạn actual fund, CPU epsilon/retirement regression.",
+    "evidence": "D5_19_27_KAHAN_SLOPE_CPU.log"
+  },
+  {
+    "id": "D5-20",
+    "priority": "P2",
+    "stage": "ADJUDICATOR_CONFIRMED",
+    "original_finding": "Hàm legacy `_frame_radio_energy_j_per_world` thiếu năng lượng ACK và hardcode `pa_dc_w = 1.0`",
+    "status": "CPU_PASS",
+    "verification": "Thống kê radio ưu tiên step_radio_energy_j đã funded thay vì tái dựng PA/ACK sai.",
+    "evidence": "D5_09_20_22_CPU.log"
+  },
+  {
+    "id": "D5-21",
+    "priority": "P2",
+    "stage": "ADJUDICATOR_CONFIRMED",
+    "original_finding": "`safety_reason` bị ghi đè bằng `=` thay vì `|=`",
+    "status": "CPU_PASS",
+    "verification": "Các cờ safety_reason từ swept/overflow dùng phép OR, không mất cờ đã có.",
+    "evidence": "D5_08_21_24_CPU.log"
+  },
+  {
+    "id": "D5-22",
+    "priority": "P2",
+    "stage": "ADJUDICATOR_CONFIRMED",
+    "original_finding": "Sổ cái năng lượng tin `ack_power_w` từ caller và dung thứ airtime ACK âm (`>= -2 us`)",
+    "status": "CPU_PASS",
+    "verification": "Bác mọi airtime ACK âm, kiểm tra công suất ACK caller khớp dims (trừ learned mode).",
+    "evidence": "D5_09_20_22_CPU.log"
+  },
+  {
+    "id": "D5-23",
+    "priority": "P2",
+    "stage": "ADJUDICATOR_CONFIRMED",
+    "original_finding": "`metrics_v313.py` bỏ qua `control_lost > 0` với `neighbor82`",
+    "status": "REJECTED_CONFLICT",
+    "verification": "Giữ Neighbor82 không có DSDV source-parity exception; loss vẫn được ghi metrics. Nếu đổi theo plan sẽ phá contract D4.",
+    "evidence": "D5_23_CONFLICT_ADJUDICATED.log"
+  },
+  {
+    "id": "D5-24",
+    "priority": "P2",
+    "stage": "ADJUDICATOR_CONFIRMED",
+    "original_finding": "`min_ack_setting` (`0.1`) và `max_*_setting` (`0.0`) trả giá trị giả khi `power_active_samples == 0`",
+    "status": "CPU_PASS",
+    "verification": "Không có sample hoạt động thì min/max power None, không phát số giả.",
+    "evidence": "D5_08_21_24_CPU.log"
+  },
+  {
+    "id": "D5-25",
+    "priority": "P2",
+    "stage": "ADJUDICATOR_CONFIRMED",
+    "original_finding": "Mâu thuẫn kiểm tra `routing_profile` giữa `mission_v80.py` và `runtime_v67.py`",
+    "status": "CPU_PASS",
+    "verification": "Mọi Neighbor82 production cần routing_profile=neighbor82; legacy DSDV không được đưa trở lại.",
+    "evidence": "D5_P1P2_GREEN2.log"
+  },
+  {
+    "id": "D5-26",
+    "priority": "P2",
+    "stage": "ADJUDICATOR_CONFIRMED",
+    "original_finding": "`actor_continuous_learned_dim` hardcode `0/2/3` thay vì đọc từ `model`",
+    "status": "CPU_PASS",
+    "verification": "actor_continuous_learned_dim đọc model.actor_policy_cont_dim thay vì hardcode 0/2/3.",
+    "evidence": "D5_09_20_22_CPU.log"
+  },
+  {
+    "id": "D5-27",
+    "priority": "P2",
+    "stage": "ADJUDICATOR_CONFIRMED",
+    "original_finding": "Hardcode `pa_slope = 5.0` (`5.e-6`) trong `radio_energy_v383.py`",
+    "status": "CPU_PASS",
+    "verification": "PA slope trong debit dùng dims.pa_slope; test độ dốc 4.0 và preflight kiểm tra.",
+    "evidence": "D5_19_27_KAHAN_SLOPE_CPU.log"
+  }
+]

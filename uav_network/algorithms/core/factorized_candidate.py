@@ -52,8 +52,6 @@ def masac_shared_q(critic, state, joint, continuous):
     c = continuous.shape[-1]
     base_joint = joint.detach()
     choices = continuous.transpose(0, 1)[:, :, None].expand(n, b, k, c).clone()
-    if c > 2:
-        choices[:, :, 0, -1] = 0
     discrete = torch.eye(k, dtype=joint.dtype, device=joint.device)[None, None].expand(n, b, -1, -1)
     candidates = torch.cat((choices, discrete), -1)
     delta = candidates - base_joint.transpose(0, 1)[:, :, None]
@@ -71,8 +69,6 @@ def masac_individual_q(critic, state, joint, continuous, index):
     k = action_dim - c
     assert k >= 2
     choices = continuous[:, None].expand(b, k, c).clone()
-    if c > 2:
-        choices[:, 0, -1] = 0
     discrete = torch.eye(k, device=joint.device, dtype=joint.dtype)[None].expand(b, -1, -1)
     candidate = torch.cat((choices, discrete), -1)
     base_joint = joint.detach()

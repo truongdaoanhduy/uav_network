@@ -17,3 +17,9 @@ plots = ["matplotlib>=3.8,<4"]
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["uav_network*"]
+
+# Maintained suites. audit/ and audits/ retain immutable historical inputs.
+# Historical tests remain runnable by explicitly passing their path to pytest.
+[tool.pytest.ini_options]
+pythonpath = [".", "research/zhang_xue/src"]
+testpaths = ["tests", "baselines_clean", "research/zhang_xue/tests"]

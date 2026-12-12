@@ -1,0 +1,137 @@
+[
+  {
+    "id": "T3-LIMIT-03",
+    "topic": "GPU→CPU host sync on Neighbor82 World actor path",
+    "verdict": "CPU_INSTRUMENTED_HOTPATH_FIXED__CUDA_DEFERRED",
+    "original_claim": "30–33 Tensor bool checks per step removed by strict_host_checks=False",
+    "error": "V395 unified runner checked signature named strict while hop_observation95_v365 accepts strict_host_checks. Flag False never reached obs helper; real CPU World still performed 10 Tensor.__bool__ on reset +20 on step.",
+    "fix": "Forward exact strict_host_checks keyword; retain cached module signature; V395 guard-free hot path and one fewer observation read. CPU real World now 0 instrumented Tensor.__bool__/Tensor.item on reset+step.",
+    "modified": [
+      "baselines_clean/unified_e2e_train_eval_2xt4.py",
+      "research/zhang_xue/src/zhang_xue/learners/actor_adapter.py",
+      "scripts/gpu/network_peer_observation_v339.py",
+      "scripts/gpu/network_peer_observation_v347.py",
+      "scripts/gpu/train_joint_radio_v345.py",
+      "scripts/gpu/one_hop_world_v365.py"
+    ],
+    "red": [
+      "audit/v395_six_limits/evidence/RED_T3_LIMIT03_REAL_WORLD_GPU_BOOL_SYNC_CPU_PROXY.log"
+    ],
+    "green": [
+      "audit/v395_six_limits/evidence/GREEN_T3_LIMIT03_REAL_WORLD_ZERO_PYTHON_BOOL_CPU.log",
+      "audit/v395_six_limits/evidence/GREEN_T3_LIMIT03_TRAINER_TEST_CPU.log",
+      "audit/v395_six_limits/evidence/FINAL_V395_66_PLUS_V386_CPU.log"
+    ],
+    "remaining": "Chưa chạy CUDA T4; CPU Tensor.bool instrumentation không phát hiện internal Warp kernel/driver synchronizations; strict_host_checks=False bỏ kiểm finite/range host, cần flags device và profiler CUDA. Không gắn nhãn end-to-end CUDA zero-sync."
+  },
+  {
+    "id": "T3-LIMIT-04",
+    "topic": "PDR matured, AoI, coverage, full energy, collision metrics",
+    "verdict": "REAL_NEIGHBOR82_CPU_MATURED_PDR_FIXED__GCS_AOI_AND_TRUE_COLLISIONS_NOT_IMPLEMENTED",
+    "original_claim": "Terminal evaluation captures real matured PDR + AoI + target coverage + energy + collision before reset",
+    "error": "V395 passed terminal_worlds=np.uint8 to reader requiring np.bool_, then broad except swallowed failure and silently reported non-matured proxy PDR. Used DS gcs_min_u (ignorance) as AoI, v288_discoveries one-step count as coverage, radio Joules only as total energy, failed flag as collision count.",
+    "fix": "Use bool completion mask; call real network cohort maturity PDR once post-loop; propagate metrics exceptions; return PDR=None when no valid mature denominator; record valid+invalid+unmatured counts; GCS TP/truth coverage; battery total debit flight+radio; blackout age in steps and geometry-risk flags are labeled honestly, not falsely GCS AoI or actual impacts. Device accumulators preserved in evaluation horizon loop.",
+    "modified": [
+      "baselines_clean/unified_e2e_train_eval_2xt4.py",
+      "tests/test_v395_six_limit_real_regressions.py"
+    ],
+    "red": [
+      "audit/v395_six_limits/evidence/RED_T3_LIMIT04_METRICS_REAL_NEIGHBOR82_CPU.log"
+    ],
+    "green": [
+      "audit/v395_six_limits/evidence/GREEN_T3_LIMIT04_REAL_NEIGHBOR82_METRICS_CPU.log",
+      "audit/v395_six_limits/evidence/GREEN_T3_LIMIT04_NO_GCS_OFFERS_RETURNS_NONE_CPU.log",
+      "audit/v395_six_limits/evidence/FINAL_V395_66_PLUS_V386_CPU.log"
+    ],
+    "remaining": "Horizon27 seed44 E1 luôn TX GCS: mature valid 1, offered 84, received 84, cutoff/matured PDR 100%. Đây là FIX đo lường trong scenario đối chứng, KHÔNG phải PDR policy học. Blackout age steps ≠ GCS Age of Information đầy đủ; safety geometry risk ≠ collision thực. Chưa GPU/long horizon/early terminal và đánh giá policy đã train."
+  },
+  {
+    "id": "T3-LIMIT-05",
+    "topic": "Replay boundary overflow telemetry",
+    "verdict": "CPU_TELEMETRY_FIXED__LOSSLESS_REPLAY_OVERFLOW_NOT_FIXED",
+    "original_claim": "boundary_overflow_count and last_valid_sample_ratio added; replay fully protected",
+    "error": "With F boundary ring and more than F live terminal writes, old boundary next observations overwritten. Existing valid_mask masks such entries; new counters detect (but do NOT preserve) evicted transitions. Missing valid sample decreases effective batch.",
+    "fix": "Keep submitted V395 nonblocking telemetry, CPU counters and state_dict; boundary stress confirms counter >0, last valid ratio <1, valid_mask contains False. Consumers use valid_mask in canonical optimizers. Report explicitly that this is detection and masking, not lossless capacity increase.",
+    "modified": [
+      "baselines_clean/gpu_ring_replay_1m_fp32.py",
+      "baselines_clean/test_unified_e2e_v395.py",
+      "tests/test_v395_six_limit_real_regressions.py"
+    ],
+    "red": [
+      "audit/v395_six_limits/original_research_and_audits_unmodified/research_and_audits/VERIFICATION_LOOP_LOG_VI.md"
+    ],
+    "green": [
+      "audit/v395_six_limits/evidence/FINAL_V395_31_AFTER_ALL_FIXES_CPU.log",
+      "audit/v395_six_limits/evidence/ALL_NEW_REAL_WORLD_ADVERSARIAL_CPU.log",
+      "audit/v395_six_limits/evidence/FINAL_NEW_12_ADVERSARIAL_AND_CONTRACT_CPU.log",
+      "audit/v395_six_limits/evidence/GREEN_BASELINES_REPLAY_CPU.log"
+    ],
+    "remaining": "Bài stress thực tế phát hiện ratio<1. Muốn đóng LOSSLESS cần tăng F theo vòng đời, lưu terminal bên ngoài, hoặc sampling policy không chọn bản ghi đã mất; phải định lượng bound turnover và VRAM trên T4. Replay E1024×T977×batch2048 chưa chạy GPU."
+  },
+  {
+    "id": "T3-LIMIT-06",
+    "topic": "Exact full-session checkpoint/resume",
+    "verdict": "REAL_NEIGHBOR82_CPU_RESUME_FIXED__GPU_BITEXACT_NOT_PROVEN",
+    "original_claim": "World export/load and full agent, replay, RNG atomic checkpoint permit bit-exact resume",
+    "error": "V395 World exported horizon/seed but did not validate on load; incompatible horizon 10→17 and seed44→45 silently loaded if array keys shapes agreed. Runner only checked algo, not E/T/seed, UTD, geometry, eval behavior or source.",
+    "fix": "Validate World full params, horizon, seed, routing profile, source digest, ACK mode; runner full experiment contract (excluding path and extendable outer_steps) and baseline code SHA256, fail before mutation. Real CPU World 252-array state restored then 3-step bitwise transitions equal, wrong horizon/seed rejected; 4 algorithms split CPU6 vs CPU3+3 test pass.",
+    "modified": [
+      "scripts/gpu/one_hop_world_v365.py",
+      "baselines_clean/unified_e2e_train_eval_2xt4.py",
+      "tests/test_v395_six_limit_real_regressions.py"
+    ],
+    "red": [
+      "audit/v395_six_limits/evidence/RED_T3_LIMIT06_REAL_WORLD_RESUME_CONTRACT_CPU.log"
+    ],
+    "green": [
+      "audit/v395_six_limits/evidence/GREEN_T3_LIMIT06_REAL_WORLD_RESUME_CONTRACT_CPU.log",
+      "audit/v395_six_limits/evidence/FINAL_T3_LIMIT06_FOUR_ALGO_EXACT_RESUME_WITH_SOURCE_DIGEST_CPU.log",
+      "audit/v395_six_limits/evidence/FINAL_NEW_12_ADVERSARIAL_AND_CONTRACT_CPU.log"
+    ],
+    "remaining": "GPU Warp/Torch stream interaction, multi-day/E1024 replay/actual async-eval RNG not proven bit-exact. Checkpoints untrusted: torch.load(weights_only=False) executes pickle; only load checkpoints created by trusted code. Old V395 checkpoints lacking new contract are intentionally rejected, need controlled migration."
+  },
+  {
+    "id": "T3-LIMIT-07",
+    "topic": "Radial-Tanh disk geometry MASAC",
+    "verdict": "CPU_MATH_AND_RUNNER_FIXED__CUDA_NUMERICS_UNPROVEN",
+    "original_claim": "R2→open unit disk exact log determinant and both box/radial policy selection",
+    "error": "V395 CLI --xy-geometry radial_disk was passed to FlashMASAC only, not canonical masac (runner instantiated box always). Random warmup uniformly sampled XY square; test E128×6 gave 172/768 out-of-unit-disk actions despite radial policy selected.",
+    "fix": "Wire xy_geometry through CanonicalMASACFP32; sample warmup XY uniformly in unit disk via r=sqrt(U), θ=2πV when selected; confirm both box and radial in runner; independent float64 autograd 2×2 Jacobian comparisons, FP32 finite-diff tests, 31 V395 suite pass.",
+    "modified": [
+      "baselines_clean/unified_e2e_train_eval_2xt4.py",
+      "baselines_clean/masac_benchmarl_fp32.py",
+      "baselines_clean/flash_masac_dist_fp32.py",
+      "tests/test_v395_six_limit_real_regressions.py"
+    ],
+    "red": [
+      "audit/v395_six_limits/evidence/RED_T3_LIMIT07_RUNNER_IGNORES_RADIAL_DISK_CPU.log",
+      "audit/v395_six_limits/evidence/RED_T3_LIMIT07_WARMUP_SQUARE_OUTSIDE_DISK_CPU.log"
+    ],
+    "green": [
+      "audit/v395_six_limits/evidence/GREEN_T3_LIMIT07_CANONICAL_MASAC_GEOMETRY_CPU.log",
+      "audit/v395_six_limits/evidence/GREEN_T3_LIMIT07_WARMUP_UNIT_DISK_CPU.log",
+      "audit/v395_six_limits/evidence/FINAL_V395_31_AFTER_ALL_FIXES_CPU.log",
+      "audit/v395_six_limits/evidence/FINAL_NEW_12_ADVERSARIAL_AND_CONTRACT_CPU.log"
+    ],
+    "remaining": "2D radial map and Jacobian mathematically checked CPU; not necessarily a transform in original Zhang 2024 paper or standard BenchMARL MASAC default. Could affect objective/entropy and sample efficiency; only real T4 long training / comparative seeds can validate convergence or speed. GPU precision near tanh saturation unmeasured."
+  },
+  {
+    "id": "T3-LIMIT-10",
+    "topic": "V386 UQ8.8 eta=0 test fixture failure",
+    "verdict": "CPU_TEST_FIX_VERIFIED__NO_PRODUCTION_BUG_SHOWN",
+    "original_claim": "Fixed V386 testcase by preserving eta=0 parameter guard and ledger source GCS index",
+    "error": "Original V386 test forced static_raw_count=False UQ8.8 and ds_aoi_eta=0, which correctly raises ValueError in mission_v79_parameters.py. Also source test incorrectly probed UAV row instead of GCS row.",
+    "fix": "V395 test scenario uses admissible eta=0.02 and GCS ledger destination=6 index; Xue blackout behavior still enabled. Production eta=0 UQ8.8 guard unchanged; before 1 failed, after 2 passed.",
+    "modified": [
+      "tests/test_v386_w5_uq88_count_reward.py"
+    ],
+    "red": [
+      "audit/v395_six_limits/evidence/RED_BEFORE_T3_LIMIT10_V386_CPU.log"
+    ],
+    "green": [
+      "audit/v395_six_limits/evidence/GREEN_T3_LIMIT10_PATCHED_CPU.log",
+      "audit/v395_six_limits/evidence/FINAL_V395_66_PLUS_V386_CPU.log"
+    ],
+    "remaining": "Test fixture now passes CPU; this does not demonstrate previous production UQ8.8 algorithm defect or GPU correctness. Retain guard for eta0 and skip premature claim that simulator math was corrected."
+  }
+]

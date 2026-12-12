@@ -2,7 +2,7 @@
 
 The sender's 4 float32 fields are snapshotted as an active HELLO frame
 at the actual MAC TX start; only successful PHY reception populates the
-receiver-local cache. The observable peer age uses the original TX timestamp.
+receiver-local cache. The observable peer age uses the successful frame reception timestamp.
 """
 from __future__ import annotations
 
@@ -16,9 +16,13 @@ if HAS_WARP:
         positions: wp.array3d(dtype=wp.float32),
         velocities: wp.array3d(dtype=wp.float32),
     ):
+        # Always cache own XYZ for source-model Greedy, including GCS.
+        # Only *decoded* HELLO updates receiver-local neighbor cache.
+        for k in range(3):
+            state.route_xyz[e, tx, k] = positions[e, tx, k]
         state.hello_offer_pose[e, tx, 0] = positions[e, tx, 0]
         state.hello_offer_pose[e, tx, 1] = positions[e, tx, 1]
-        if tx < 6:
+        if tx < positions.shape[1]-1:
             state.hello_offer_pose[e, tx, 2] = velocities[e, tx, 0]
             state.hello_offer_pose[e, tx, 3] = velocities[e, tx, 1]
         else:
@@ -59,15 +63,18 @@ if HAS_WARP:
         vx = velocities[e, u, 0]
         vy = velocities[e, u, 1]
         now = state.now[e]
-        used = int(0)
+        used = wp.uint32(0)
         for rank in range(5):
             best = int(-1)
             best_d2 = float(1.0e30)
-            for peer in range(6):
-                if peer == u or (used & (1 << peer)) != 0:
+            for peer in range(state.hello_rx_at_us.shape[2]):
+                if peer == u or (used & (wp.uint32(1) << wp.uint32(peer))) != 0:
                     continue
                 sent_at = int(state.hello_rx_at_us[e, u, peer])
-                if sent_at < 0 or now - sent_at >= ROUTE_TTL_US:
+                # Decoded HELLO must have been sent in the past or at now.
+                # Otherwise clock/reset anomalies could present an impossible
+                # *future* packet as a fresh peer (negative age).
+                if sent_at < 0 or sent_at > now or now - sent_at >= ROUTE_TTL_US:
                     continue
                 dx = state.hello_rx_pose[e, u, peer, 0] - x
                 dy = state.hello_rx_pose[e, u, peer, 1] - y
@@ -83,7 +90,7 @@ if HAS_WARP:
             obs[e, u, offset + 5] = 1.0
             obs[e, u, offset + 6] = 1.0
             if best >= 0:
-                used = used | (1 << best)
+                used = used | (wp.uint32(1) << wp.uint32(best))
                 obs[e, u, offset + 0] = (state.hello_rx_pose[e, u, best, 0] - x) / 1000.0
                 obs[e, u, offset + 1] = (state.hello_rx_pose[e, u, best, 1] - y) / 1000.0
                 obs[e, u, offset + 2] = (state.hello_rx_pose[e, u, best, 2] - vx) / v_max

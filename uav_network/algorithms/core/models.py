@@ -41,6 +41,10 @@ def _apply_activation(x, name="relu"):
 
 def mlp(input_dim, hidden_sizes, output_dim, layer_norm=False, batch_norm=False,
         norm_last_linear=True, activation="relu"):
+    if layer_norm and batch_norm:
+        raise ValueError("Select one normalization, not both layer_norm and batch_norm")
+    if (layer_norm or batch_norm) and norm_last_linear and output_dim == 1:
+        raise ValueError("Normalization of a scalar output is degenerate; set norm_last_linear=False")
     layers = []
     for width in hidden_sizes:
         layers.extend([nn.Linear(input_dim, width), _make_activation(activation)])
@@ -70,8 +74,12 @@ class HybridActor(nn.Module):
 
     def sample(self, observations, deterministic=False, mask=None, return_parts=False):
         hidden = _apply_activation(self.encoder(observations), self.activation)
-        mean = self.mean(hidden)
-        std = self.log_std(hidden).clamp(LOG_STD_MIN, LOG_STD_MAX).exp()
+        # AMP FP16 cannot represent exp(-20) (underflows to exact zero),
+        # making Normal.log_prob NaN/Inf. Keep stochastic density math in
+        # FP32 even if the encoder/linear heads execute in half precision.
+        mean = self.mean(hidden).float()
+        log_std = self.log_std(hidden).float().clamp(LOG_STD_MIN, LOG_STD_MAX)
+        std = log_std.exp()
         distribution = Normal(mean, std, validate_args=False)
         raw = mean if deterministic else distribution.rsample()
         continuous = raw.tanh()

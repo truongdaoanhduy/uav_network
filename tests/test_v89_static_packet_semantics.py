@@ -10,7 +10,7 @@ if HAS_WARP:
     @wp.kernel
     def _probe_static_fusion_v89(
         net: NetworkBuffersV67, receiver: int, cell: int, time_s: int,
-        logmf: float, logme: float, eta: float, static_mode: int,
+        logmf: wp.float64, logme: wp.float64, eta: float, static_mode: int,
         out: wp.array(dtype=wp.float32),
     ):
         ds = _fuse_uq88_v79(net, 0, receiver, cell, time_s, logmf, logme, eta, static_mode)

@@ -1,0 +1,303 @@
+{
+  "missed_targets_by_world": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+      167
+    ],
+    [],
+    [
+      111
+    ],
+    [],
+    [],
+    []
+  ],
+  "unfinished_target_routes": [
+    {
+      "world": 10,
+      "uav": 0,
+      "target_index": 8,
+      "target_waypoints": 10,
+      "next_target_cell": 143,
+      "distance_to_next_waypoint_m": 28.11,
+      "current_xy": [
+        216.58999633789062,
+        349.1300048828125
+      ],
+      "next_xy": [
+        190.0,
+        340.0
+      ],
+      "remaining_battery_j": 115043.7
+    },
+    {
+      "world": 10,
+      "uav": 1,
+      "target_index": 0,
+      "target_waypoints": 5,
+      "next_target_cell": 167,
+      "distance_to_next_waypoint_m": 295.23,
+      "current_xy": [
+        173.91000366210938,
+        323.010009765625
+      ],
+      "next_xy": [
+        210.0,
+        30.0
+      ],
+      "remaining_battery_j": 111308.7
+    },
+    {
+      "world": 12,
+      "uav": 0,
+      "target_index": 0,
+      "target_waypoints": 8,
+      "next_target_cell": 62,
+      "distance_to_next_waypoint_m": 246.5,
+      "current_xy": [
+        366.19000244140625,
+        127.52999877929688
+      ],
+      "next_xy": [
+        120.0,
+        140.0
+      ],
+      "remaining_battery_j": 111696.9
+    },
+    {
+      "world": 12,
+      "uav": 1,
+      "target_index": 5,
+      "target_waypoints": 13,
+      "next_target_cell": 67,
+      "distance_to_next_waypoint_m": 23.34,
+      "current_xy": [
+        412.1400146484375,
+        147.3800048828125
+      ],
+      "next_xy": [
+        390.0,
+        140.0
+      ],
+      "remaining_battery_j": 113086.5
+    }
+  ],
+  "envs": 16,
+  "seed": 44,
+  "steps": 600,
+  "speed_mps": 7.0,
+  "scenario": "/tmp/v276_cd5_temp_scenario.yaml",
+  "return_home": true,
+  "planned_targets": 640,
+  "planning_failures": 0,
+  "route_distance_m": [
+    [
+      1111.6298053394394,
+      1709.8078685734977,
+      1785.3670473548202,
+      3163.101540595097,
+      2490.70957131671,
+      2881.1722888715717
+    ],
+    [
+      1197.7140946459544,
+      1514.9031229717154,
+      2357.358416938995,
+      2297.1945714000058,
+      2344.7654122614795,
+      3334.057460312326
+    ],
+    [
+      1376.3259539751796,
+      1345.9198667419885,
+      2014.3937875908252,
+      2548.416451377814,
+      2441.36130719626,
+      3077.8239103450637
+    ],
+    [
+      1000.6987888743317,
+      1247.1748123641107,
+      2421.733179945752,
+      2425.7748995106617,
+      2778.112362668198,
+      2890.474189778369
+    ],
+    [
+      973.6472613221339,
+      1450.3459936108204,
+      2468.2893738962475,
+      2666.7080857200226,
+      2082.7697750612347,
+      2391.5660401385253
+    ],
+    [
+      1001.7358100150742,
+      1077.7277075967343,
+      2366.7689739595126,
+      2008.9416325809068,
+      2098.131331387798,
+      2842.9714715114196
+    ],
+    [
+      969.9921695468034,
+      1028.5768241823343,
+      2662.6452847232968,
+      2527.7292839598117,
+      2420.6639377278843,
+      2826.0142649522245
+    ],
+    [
+      808.4225299136356,
+      1470.5974347298757,
+      2142.1148898885212,
+      2244.120394682994,
+      2357.8184574712445,
+      3107.662149698728
+    ],
+    [
+      1445.8452139432238,
+      1339.331785472639,
+      2572.6776718780843,
+      2277.8048060456604,
+      2014.7368033079488,
+      3062.7247940276256
+    ],
+    [
+      937.7388056500954,
+      1816.2482774554715,
+      2150.998730617795,
+      1938.1560573708946,
+      2336.798075955761,
+      3027.0289039811
+    ],
+    [
+      1536.3336255687598,
+      1433.4562098151887,
+      1991.7020600893854,
+      2096.509929960013,
+      2554.5579107388444,
+      2768.7649974001065
+    ],
+    [
+      1558.6454816658816,
+      1182.3553654379732,
+      2286.4146285034885,
+      2387.9475991391882,
+      2088.396450304079,
+      2453.343732211216
+    ],
+    [
+      1184.558092837454,
+      1771.1495440849658,
+      2297.3000198726736,
+      2056.567972049649,
+      2684.686334156133,
+      2965.285673400067
+    ],
+    [
+      627.596616561006,
+      1587.9264916573425,
+      2132.6805601546657,
+      1858.386733299915,
+      2490.923301486144,
+      2915.5655486811334
+    ],
+    [
+      1091.9654963820853,
+      1454.0169349351886,
+      1248.0445118373018,
+      2460.8021201753345,
+      2103.44077186574,
+      3346.731752935958
+    ],
+    [
+      1051.9854581703612,
+      1440.366929957055,
+      2375.746177404787,
+      2017.8109966059233,
+      1868.1212261799128,
+      2988.6211806589126
+    ]
+  ],
+  "progress": [
+    {
+      "tick": 150,
+      "mean_target_cells_sensed": 19.625,
+      "mean_gcs_confirmed": 10.4375,
+      "all40_sensed_worlds": 0,
+      "all40_gcs_worlds": 0,
+      "failed": 0,
+      "geometry": 0,
+      "overflow": 0,
+      "route_done_agents": 1,
+      "mean_local_confirmable": 17.0,
+      "mean_gcs_confirmable": 10.0625,
+      "mean_gcs_evidence_seen": 11.9375,
+      "mean_uav_distance_from_gcs_m": 693.3626098632812,
+      "target_route_done_agents": 7
+    },
+    {
+      "tick": 300,
+      "mean_target_cells_sensed": 37.3125,
+      "mean_gcs_confirmed": 24.8125,
+      "all40_sensed_worlds": 0,
+      "all40_gcs_worlds": 0,
+      "failed": 0,
+      "geometry": 0,
+      "overflow": 0,
+      "route_done_agents": 22,
+      "mean_local_confirmable": 35.125,
+      "mean_gcs_confirmable": 24.5,
+      "mean_gcs_evidence_seen": 26.75,
+      "mean_uav_distance_from_gcs_m": 597.1494750976562,
+      "target_route_done_agents": 62
+    },
+    {
+      "tick": 450,
+      "mean_target_cells_sensed": 39.875,
+      "mean_gcs_confirmed": 35.875,
+      "all40_sensed_worlds": 14,
+      "all40_gcs_worlds": 1,
+      "failed": 0,
+      "geometry": 0,
+      "overflow": 0,
+      "route_done_agents": 62,
+      "mean_local_confirmable": 37.6875,
+      "mean_gcs_confirmable": 35.6875,
+      "mean_gcs_evidence_seen": 37.8125,
+      "mean_uav_distance_from_gcs_m": 199.2981414794922,
+      "target_route_done_agents": 92
+    },
+    {
+      "tick": 600,
+      "mean_target_cells_sensed": 39.875,
+      "mean_gcs_confirmed": 37.875,
+      "all40_sensed_worlds": 14,
+      "all40_gcs_worlds": 2,
+      "failed": 0,
+      "geometry": 0,
+      "overflow": 0,
+      "route_done_agents": 80,
+      "mean_local_confirmable": 37.6875,
+      "mean_gcs_confirmable": 37.6875,
+      "mean_gcs_evidence_seen": 39.875,
+      "mean_uav_distance_from_gcs_m": 125.60256958007812,
+      "target_route_done_agents": 92
+    }
+  ],
+  "final_route_done_agents": 80,
+  "truth_target_count": 640,
+  "final_world_safety_reason_counts": [
+    0
+  ]
+}

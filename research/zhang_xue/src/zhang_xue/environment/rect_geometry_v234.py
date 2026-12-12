@@ -53,12 +53,29 @@ def segment_box_hit(p0,p1,b,margin:float=0.0) -> bool:
         if near>far: near,far=far,near
         t0=max(t0,near);t1=min(t1,far)
         if t0>t1:return False
+    if len(a)==2 and margin>0.0:
+        # Square expansion is a fast reject only; exact radius-margin safety
+        # uses circular corners, not the spurious 45-degree AABB corners.
+        if segment_box_hit(a,b0,b,0.0):
+            return True
+        x0,y0=float(a[0]),float(a[1])
+        x1,y1=float(b0[0]),float(b0[1])
+        for x,y in ((x0,y0),(x1,y1)):
+            if math.hypot(max(abs(x-cx)-hx,0.0),max(abs(y-cy)+neg_hy,0.0))<=margin:
+                return True
+        dx=x1-x0;dy=y1-y0;den=max(dx*dx+dy*dy,1.0e-12)
+        for ex in (cx-hx,cx+hx):
+            for ey in (cy+neg_hy,cy-neg_hy):
+                t=max(0.0,min(1.0,((ex-x0)*dx+(ey-y0)*dy)/den))
+                if math.hypot(x0+t*dx-ex,y0+t*dy-ey)<=margin:
+                    return True
+        return False
     return True
 
 
 def building_segment_hits(p0,p1,b,margin:float=0.0) -> bool:
     if is_rectangle(b): return segment_box_hit(p0,p1,b,margin)
-    cx,cy,r,h=b
+    cx,cy,r,h=(float(v) for v in b[:4])
     if len(p0)>2 and len(p1)>2:
         from zhang_xue.communication.common import segment_hits_cylinder_3d_fp32
         return segment_hits_cylinder_3d_fp32(p0,p1,cx,cy,r+margin,h)

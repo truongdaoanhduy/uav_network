@@ -56,7 +56,7 @@ if HAS_WARP:
         if blocked[e] == wp.uint8(0) and overflow[e] != wp.uint8(0):
             failed[e] = wp.uint8(1)
             blocked[e] = wp.uint8(1)
-            reason[e] = wp.uint8(128)  # incomplete MAC clock window, not a physical violation
+            reason[e] = reason[e] | wp.uint8(128)  # incomplete MAC clock window, not a physical violation
 
     @wp.kernel
     def finalize_rejected_v248(

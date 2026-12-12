@@ -1,0 +1,650 @@
+{
+  "status": "V84_ROLLOUT_COMPLETED",
+  "version": "V87",
+  "envs": 8,
+  "steps": 8,
+  "algorithm": "matd3",
+  "batch_size": 16,
+  "seed": 44,
+  "scenario_path": "/workspace/uav_v288_reward_verify/research/zhang_xue/configs/scenario_v275_energy220k_h1000_h50_a45_b20_t40_rooftop.yaml",
+  "scenario_sha256": "06eedc28fbb625ea1c8161b2c98d311a87f345d5beee609873f907c83658d680",
+  "learner_config": "/workspace/uav_v288_reward_verify/configs/learners/v85_canonical_matd3_masac_baseline.yaml",
+  "learning_starts": 16,
+  "log_interval": 1,
+  "replay_capacity_requested": 128,
+  "replay_backend": "tensor",
+  "replay_storage_dtype": "fp32",
+  "replay_action_mode": "raw",
+  "baseline_mode": "zhang95_eq26_footprint_force_reward_no_shield_learned_comm",
+  "underlying_config_mode": "canonical_continuous",
+  "action_semantics": "zhang_2024_force_xy_eq1_m1_bounded_Fmax_m_a_max",
+  "actor_architecture": "independent_relu256x256_xy2_comm3",
+  "comm_policy": "learned_masked_3class",
+  "learned_communication": true,
+  "algorithm_variant": "zhang95_eq26_footprint_matd3_learned_comm",
+  "shield_penalty_lambda": 1.0,
+  "dual_penalty_transitions_added": 0,
+  "world_device": "cuda:0",
+  "learner_device": "cuda:0",
+  "feasible_66cand_shield": false,
+  "l2_corner_braking_fix": false,
+  "shield_mode": "DISABLED_ZHANG_REWARD_PENALTY",
+  "zhang_reward_no_shield": true,
+  "zhang_reward_align_v288": true,
+  "zhang_cognitive_omega1": 30.0,
+  "zhang_target_omega2": 10.0,
+  "v288_cognitive_rule": "sum_cell_mU_previous_minus_current",
+  "v288_target_rule": "team_belief_mF_upcross_tau_without_truth_check",
+  "zhang_footprint_intersection_detection": true,
+  "obstacle_detection_assumption": "footprint_intersection_exact_center_after_recognition",
+  "local_building_fov": true,
+  "zhang_eq26_center_observation": true,
+  "local_building_fov_schema": "20x(uav_x-center_x,uav_y-center_y), footprint-detected, nearest-first, pad(1,1)",
+  "zhang_penalty_omega3": 30.0,
+  "zhang_penalty_omega4": 20.0,
+  "strict_braking_terminate": false,
+  "updates": 7,
+  "world_steps": 8,
+  "episodes_ended_total": 0,
+  "target_episodes": 0,
+  "episode_target_met": true,
+  "p02_operational_mode": {
+    "eval_interval": 0,
+    "checkpoint_interval": 0,
+    "validation_seed": 20044,
+    "validation_episodes": 4,
+    "uniform_warmup_transitions": 0,
+    "resume_requested": false,
+    "save_validation_snapshots": false
+  },
+  "validation_history": [],
+  "uniform_random_exploration_rows": 0,
+  "periodic_model_checkpoint": null,
+  "periodic_state_checkpoint": null,
+  "best_validation_checkpoint": null,
+  "termination_reason_counts": {
+    "safety_failed": 0,
+    "all_uavs_depleted": 0,
+    "all_targets_confirmed_at_gcs": 0,
+    "horizon_truncated": 0
+  },
+  "safety_failure_type_counts": {
+    "boundary_collision": 15,
+    "building_collision": 0,
+    "uav_pair_collision": 48,
+    "braking_margin_warning": 0,
+    "invalid_action": 0,
+    "pair_2step_lookahead": 0
+  },
+  "git_commit": "98cf0af97891e6a73e5ea73616f2545c2e7a4e0b",
+  "git_dirty": false,
+  "effective_learner_config": {
+    "world": {
+      "num_uavs": 6
+    },
+    "network": {
+      "power_control": "fixed",
+      "destination_mode": "compact_3"
+    },
+    "runtime": {
+      "algorithm": "matd3",
+      "num_envs": 8,
+      "fused_optimizers": false,
+      "vectorize_critics": false,
+      "critic_chunk_size": 0,
+      "amp_mode": "off"
+    },
+    "matd3": {
+      "hidden_sizes": [
+        256,
+        256
+      ],
+      "share_actor_parameters": false,
+      "share_critic_parameters": false,
+      "actor_layer_norm": false,
+      "actor_batch_norm": false,
+      "critic_layer_norm": false,
+      "critic_batch_norm": false,
+      "activation": "relu",
+      "sync_critic_loss_scale": false,
+      "critic_huber_delta": 0.0,
+      "replay_capacity": 128,
+      "batch_size": 16,
+      "learning_starts": 16,
+      "updates_per_step": 1,
+      "gamma": 0.99,
+      "tau": 0.005,
+      "learning_rate": 0.0003,
+      "grad_clip_norm": 0.0,
+      "grad_clip_mode": "global",
+      "actor_output_regularization": 0.0,
+      "pre_tanh_reg": 0.0,
+      "initialization": "default",
+      "policy_delay": 2,
+      "target_noise_std": 0.2,
+      "target_noise_clip": 0.5,
+      "exploration_noise_std": 0.1,
+      "output_normalization": false,
+      "initial_epsilon": 1.0,
+      "final_epsilon": 0.05,
+      "epsilon_decay_steps": 100000
+    },
+    "masac": {
+      "hidden_sizes": [
+        256,
+        256
+      ],
+      "share_actor_parameters": false,
+      "share_critic_parameters": false,
+      "actor_layer_norm": false,
+      "actor_batch_norm": false,
+      "critic_layer_norm": false,
+      "critic_batch_norm": false,
+      "activation": "relu",
+      "sync_critic_loss_scale": false,
+      "critic_huber_delta": 0.0,
+      "replay_capacity": 65536,
+      "batch_size": 256,
+      "learning_starts": 4096,
+      "updates_per_step": 1,
+      "gamma": 0.99,
+      "tau": 0.005,
+      "learning_rate": 0.0003,
+      "grad_clip_norm": 0.0,
+      "grad_clip_mode": "global",
+      "shared_critic_mode": "dense",
+      "temperature_loss": "log_alpha",
+      "initial_alpha": 0.2,
+      "target_continuous_entropy": -2.0,
+      "target_discrete_entropy_ratio": 0.9,
+      "target_discrete_entropy_final_ratio": 0.9,
+      "target_discrete_entropy_anneal_updates": 0,
+      "mask_aware_discrete_entropy_target": true
+    },
+    "motion_dim": 2,
+    "continuous_dim": 2,
+    "scenario_id": "zhang-xue-7radio-v60"
+  },
+  "input_sha256": {
+    "/workspace/uav_v288_reward_verify/research/zhang_xue/configs/scenario_v275_energy220k_h1000_h50_a45_b20_t40_rooftop.yaml": "06eedc28fbb625ea1c8161b2c98d311a87f345d5beee609873f907c83658d680",
+    "/workspace/uav_v288_reward_verify/configs/learners/v85_canonical_matd3_masac_baseline.yaml": "f75ab58ad939ae829225ca65f623ed4d289d52bc89c7b9f03745d84482138e94"
+  },
+  "learner_hyperparameters": {
+    "hidden_sizes": [
+      256,
+      256
+    ],
+    "share_actor_parameters": false,
+    "share_critic_parameters": false,
+    "actor_layer_norm": false,
+    "actor_batch_norm": false,
+    "critic_layer_norm": false,
+    "critic_batch_norm": false,
+    "activation": "relu",
+    "sync_critic_loss_scale": false,
+    "critic_huber_delta": 0.0,
+    "replay_capacity": 128,
+    "batch_size": 16,
+    "learning_starts": 16,
+    "updates_per_step": 1,
+    "gamma": 0.99,
+    "tau": 0.005,
+    "learning_rate": 0.0003,
+    "grad_clip_norm": 0.0,
+    "grad_clip_mode": "global",
+    "actor_output_regularization": 0.0,
+    "pre_tanh_reg": 0.0,
+    "initialization": "default",
+    "policy_delay": 2,
+    "target_noise_std": 0.2,
+    "target_noise_clip": 0.5,
+    "exploration_noise_std": 0.1,
+    "output_normalization": false,
+    "initial_epsilon": 1.0,
+    "final_epsilon": 0.05,
+    "epsilon_decay_steps": 100000
+  },
+  "world_params": {
+    "envs": 8,
+    "device": "cuda:0",
+    "seed": 44,
+    "queue_capacity": 64,
+    "obstacle_model": "rooftop_knife_edge",
+    "per_building_loss_db": 12.0,
+    "noise_power_w": 4.38957709293155e-13,
+    "tx_power_w": 0.1,
+    "cca_threshold_dbm": -82.0,
+    "snr_threshold_db": 6.0,
+    "horizon": 20,
+    "num_targets": 40,
+    "random_geometry": true,
+    "scene_v240": true,
+    "gcs_target_exclusion_m": 201.0,
+    "randomize_sizes": true,
+    "rectangular_buildings": true,
+    "rect_building_height_m": 110.0,
+    "blackout_shape_id": 2,
+    "blackout_radius_min_m": 100,
+    "blackout_radius_max_m": 140,
+    "uav_initialization_id": 1,
+    "launch_radius_m": 150.0,
+    "num_buildings": 20,
+    "num_blackouts": 7,
+    "gcs_x_m": 0.0,
+    "gcs_y_m": 0.0,
+    "gcs_z_m": 0.0,
+    "max_events": 4096,
+    "uav_alt_m": 50.0,
+    "fov_radius_m": 50.0,
+    "v_max_mps": 15.0,
+    "a_max_mps2": 5.0,
+    "uav_safe_distance_m": 50.0,
+    "energy_full_step_preflight": true,
+    "e_max_j": 220000.0,
+    "pd": 0.9,
+    "pf": 0.1,
+    "ds_mf": 0.8,
+    "ds_me": 0.8,
+    "ds_aoi_eta": 0.0,
+    "static_raw_count": true,
+    "sensor_revisit_cooldown_steps": 0,
+    "obs_schema_v2": true,
+    "emit_pooled_observation": false,
+    "shared_coverage_reward": false,
+    "exploration_reward_mode": "ds_ignorance",
+    "confirm_th": 0.9,
+    "ds_uncertainty_ceiling": 0.2,
+    "r_tp": 25.0,
+    "r_fp": 12.5,
+    "fp_hold": 0.1,
+    "enable_fp_unlatch": true,
+    "enable_tp_unlatch": false,
+    "safety_failure_penalty": 100.0,
+    "w_aoi": 6.0,
+    "w_loc_team": 0.0,
+    "w_blocked_motion": 0.2,
+    "lambda_b": 0.0,
+    "continuous_aoi_penalty_w": 0.0,
+    "t_ref_s": 60.0,
+    "enable_peer": true,
+    "enable_data_mule": true,
+    "decentralized_peer_select": true,
+    "enable_strongest_capture": false,
+    "dt_s": 1.0,
+    "strict_braking_terminate": false,
+    "zhang_force_action": true,
+    "zhang_reward_no_shield": true
+  },
+  "max_episode_steps": 20,
+  "initial_world_invariants": {
+    "environments": 8,
+    "episode_steps": 0,
+    "active_truth_per_world_min": 40,
+    "active_truth_per_world_max": 40,
+    "distinct_target_layouts": 8
+  },
+  "actor_observation_mode": "zhang_eq26_footprint95",
+  "actor_observation_dim": 95,
+  "replay_allocated_bytes": 1180672,
+  "overflow_checked_steps": 8,
+  "true_transition_count": 64,
+  "replay_rows_inserted": 64,
+  "counts_complete_for_recorded_world_steps": true,
+  "final_world_invariants": {
+    "environments": 8,
+    "episode_steps": 8,
+    "active_truth_per_world_min": 40,
+    "active_truth_per_world_max": 40,
+    "distinct_target_layouts": 8
+  },
+  "cuda_peak_memory_bytes": {
+    "cuda:0": {
+      "max_allocated": 84088320,
+      "max_reserved": 90177536
+    }
+  },
+  "learned_comm_action_counts": {
+    "SILENT": 144,
+    "GCS": 125,
+    "PEER": 115
+  },
+  "learned_comm_legal_counts": {
+    "SILENT": 384,
+    "GCS": 336,
+    "PEER": 336
+  },
+  "zhang_penalty_event_counts": {
+    "building_entry": 0,
+    "pair_agent_violations": 196,
+    "outside_AoI": 15
+  },
+  "zhang_penalty_total_from_events": -6180.0,
+  "mission_snapshot": {
+    "current_active_gcs_delivery_pct": 0.0,
+    "current_latched_gcs_delivery_pct": 0.0,
+    "current_false_confirmed_cells_mean": 0.0,
+    "current_team_sensed_coverage_pct": 2.625,
+    "current_battery_pct": 99.37225341796875
+  },
+  "completed_episodes_summary": {
+    "completed_episodes": 0,
+    "metrics": {
+      "return": {
+        "count": 0,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "length": {
+        "count": 0,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "gcs_delivery_pct": {
+        "count": 0,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "false_confirmed_cells": {
+        "count": 0,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "team_coverage_pct": {
+        "count": 0,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "team_coverage_legal_pct": {
+        "count": 0,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "gcs_delivered_coverage_pct": {
+        "count": 0,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "gcs_delivered_coverage_legal_pct": {
+        "count": 0,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "battery_pct": {
+        "count": 0,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "full40_success": {
+        "count": 0,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "safety_failed": {
+        "count": 0,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    }
+  },
+  "heldout_evaluation": {
+    "completed_episodes": 3,
+    "metrics": {
+      "return": {
+        "count": 3,
+        "mean": -1721.4339815775554,
+        "std": 300.9287262971719,
+        "iqm": -1783.8638599713643,
+        "median": -1846.2937383651733,
+        "min": -2011.3458099365234,
+        "max": -1306.6623964309692
+      },
+      "length": {
+        "count": 3,
+        "mean": 20.0,
+        "std": 0.0,
+        "iqm": 20.0,
+        "median": 20.0,
+        "min": 20.0,
+        "max": 20.0
+      },
+      "gcs_delivery_pct": {
+        "count": 3,
+        "mean": 0.8333333333333334,
+        "std": 1.178511301977579,
+        "iqm": 0.4166666666666667,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 2.5
+      },
+      "false_confirmed_cells": {
+        "count": 3,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "team_coverage_pct": {
+        "count": 3,
+        "mean": 3.9166666666666665,
+        "std": 0.31180478223116176,
+        "iqm": 3.9583333333333335,
+        "median": 4.0,
+        "min": 3.5,
+        "max": 4.25
+      },
+      "team_coverage_legal_pct": {
+        "count": 3,
+        "mean": 1.2356360168588507,
+        "std": 0.15501101951054136,
+        "iqm": 1.2714127796712555,
+        "median": 1.3071895424836601,
+        "min": 1.0204081632653061,
+        "max": 1.3793103448275863
+      },
+      "gcs_delivered_coverage_pct": {
+        "count": 3,
+        "mean": 3.8333333333333335,
+        "std": 0.42491829279939874,
+        "iqm": 3.9166666666666665,
+        "median": 4.0,
+        "min": 3.25,
+        "max": 4.25
+      },
+      "gcs_delivered_coverage_legal_pct": {
+        "count": 3,
+        "mean": 1.1222573320515945,
+        "std": 0.31391459102054076,
+        "iqm": 1.2147234372676274,
+        "median": 1.3071895424836601,
+        "min": 0.6802721088435374,
+        "max": 1.3793103448275863
+      },
+      "battery_pct": {
+        "count": 3,
+        "mean": 98.59682973225911,
+        "std": 0.0002719843184875514,
+        "iqm": 98.59684626261394,
+        "median": 98.59686279296875,
+        "min": 98.59648132324219,
+        "max": 98.5971450805664
+      },
+      "full40_success": {
+        "count": 3,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "safety_failed": {
+        "count": 3,
+        "mean": 0.0,
+        "std": 0.0,
+        "iqm": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    },
+    "episode_records": {
+      "return": [
+        -1306.6623964309692,
+        -1846.2937383651733,
+        -2011.3458099365234
+      ],
+      "length": [
+        20.0,
+        20.0,
+        20.0
+      ],
+      "gcs_delivery_pct": [
+        2.5,
+        0.0,
+        0.0
+      ],
+      "false_confirmed_cells": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "team_coverage_pct": [
+        4.0,
+        3.5,
+        4.25
+      ],
+      "team_coverage_legal_pct": [
+        1.3793103448275863,
+        1.0204081632653061,
+        1.3071895424836601
+      ],
+      "gcs_delivered_coverage_pct": [
+        4.0,
+        3.25,
+        4.25
+      ],
+      "gcs_delivered_coverage_legal_pct": [
+        1.3793103448275863,
+        0.6802721088435374,
+        1.3071895424836601
+      ],
+      "battery_pct": [
+        98.59686279296875,
+        98.5971450805664,
+        98.59648132324219
+      ],
+      "full40_success": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "safety_failed": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "eval_seed": 55,
+    "eval_episodes_requested": 3,
+    "deterministic": true,
+    "world_params_zhang_force_action": true,
+    "world_params_zhang_reward_no_shield": true,
+    "zhang_penalty_event_counts": {
+      "building_entry": 0,
+      "pair_agent_violations": 116,
+      "outside_AoI": 156
+    },
+    "overflow_checked_steps": 20
+  },
+  "v288_reward_diagnostics": {
+    "cognitive_reward_total": 2512.480899362534,
+    "target_crossing_reward_total": 10.0,
+    "target_upcrossing_events": 1,
+    "reward_matches_paper_concept_not_full_paper_mdp": true,
+    "gcs_delivery_aoi_bonus_retained": true
+  },
+  "integration_pass": true,
+  "safety_gate_pass": true,
+  "learning_updates_executed": true,
+  "scientific_status": "CONVERGENCE_AND_MISSION_SUCCESS_UNPROVEN",
+  "stop_reason": "vector_step_cap",
+  "replay_formulation": "UNSHIELDED_FORCE_WITH_ZHANG_COLLISION_REWARD",
+  "safe_action_relabelling_idempotence_certified": false,
+  "final_record": {
+    "vector_step": 8,
+    "true_transition_count": 64,
+    "counts_scope": "since_previous_progress_record",
+    "window_start_vector_step": 8,
+    "cumulative_episode_count": 0,
+    "training_reward_mean": -209.99273681640625,
+    "shield_cost_mean": 0.0,
+    "mean_reward": -209.99273681640625,
+    "episodes_ended": 0,
+    "termination_reason_counts": {
+      "safety_failed": 0,
+      "all_uavs_depleted": 0,
+      "all_targets_confirmed_at_gcs": 0,
+      "horizon_truncated": 0
+    },
+    "safety_failure_type_counts": {
+      "boundary_collision": 6,
+      "building_collision": 0,
+      "uav_pair_collision": 8,
+      "braking_margin_warning": 0,
+      "invalid_action": 0,
+      "pair_2step_lookahead": 0
+    },
+    "updates": [
+      {
+        "critic_loss": 73346.171875
+      }
+    ]
+  },
+  "elapsed_s": 5.996
+}

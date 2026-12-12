@@ -1,0 +1,75 @@
+"""Additive PA airtime differs from the physical union blocking receive."""
+import pytest
+import warp as wp
+import torch
+from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365
+from scripts.gpu.one_hop_energy_ledger_v386 import funded_idle_baseline_v386
+from zhang_xue.gpu.state_v67 import NetworkBuffersV67,SimDimsV67,ST_TX,ST_IDLE,NEVER_US
+from zhang_xue.gpu.kernels.source_overlap_v383 import _source_overlap_energy_v384
+from zhang_xue.gpu.kernels.radio_energy_v383 import debit_actual_radio_v383
+
+@wp.kernel
+def overlap(s:NetworkBuffersV67,d:SimDimsV67):
+    s.state[0,0]=wp.int8(ST_TX);s.next_hop[0,0]=wp.int8(1)
+    _source_overlap_energy_v384(s,d,0,80,.1,1.e-9)
+    s.direct_ack_end[0,0]=180
+    _source_overlap_energy_v384(s,d,0,120,.1,1.e-9)
+    s.direct_ack_end[0,d.n_radio]=220
+    _source_overlap_energy_v384(s,d,0,180,.1,1.e-9)
+    s.direct_ack_end[0,0]=NEVER_US
+    _source_overlap_energy_v384(s,d,0,220,.1,1.e-9)
+    s.direct_ack_end[0,d.n_radio]=NEVER_US
+    _source_overlap_energy_v384(s,d,0,300,.1,1.e-9)
+    s.state[0,0]=wp.int8(ST_IDLE)
+    _source_overlap_energy_v384(s,d,0,1000000,.1,1.e-9)
+    s.tx_airtime[0,0]=500;s.data_tx_airtime_us[0,0]=300
+
+
+def test_main_and_two_ack_overlaps_charge_idle_using_union_not_additive_tx():
+    w=make_one_hop_world_v365(envs=1,hello_frame_bytes=82,neighbor82_v377=True)
+    n,b=w.network.data,w.buffers
+    n['gain'].zero_();n['state'].fill_(ST_IDLE);n['direct_ack_end'].fill_(NEVER_US)
+    n['rx_interf_last_us'].zero_();n['now'].zero_()
+    for key in ('tx_airtime','data_tx_airtime_us','hello_tx_airtime_us','rx_decoded_airtime_us',
+                'hello_extra_energy_j','data_extra_energy_j'):n[key].zero_()
+    if 'tx_union_airtime_us_v388' in n:n['tx_union_airtime_us_v388'].zero_()
+    b['battery'].fill_(1000.);b['battery_comp'].zero_()
+    wp.launch(overlap,1,inputs=[w.network.state,w.network.dims],device='cpu')
+    wp.launch(debit_actual_radio_v383,(1,6),inputs=[w.network.state,w.network.dims,b['battery'],
+        b['battery_comp'],b['step_blocked'],b['step_radio_energy_j'],1.,1.,.2,.25],device='cpu')
+    expected_idle=.2*(1.-300.e-6)
+    assert n['radio_listen_energy_j'].numpy()[0,0]==pytest.approx(expected_idle,abs=2e-8)
+    assert b['step_radio_energy_j'].numpy()[0,0]==pytest.approx(.0005+expected_idle,abs=2e-8)
+    assert n['tx_union_airtime_us_v388'].numpy()[0,0]==300
+    assert n['tx_airtime'].numpy()[0,0]==500
+    funded=torch.zeros((1,6),dtype=torch.bool);funded[0,0]=True
+    assert float(funded_idle_baseline_v386(w,funded,.2)[0])==pytest.approx(expected_idle,abs=2e-8)
+
+from zhang_xue.gpu.runtime_v67 import WarpCompressedRadioNetworkV67
+from zhang_xue.gpu.kernels.mac_v67 import _start_v67
+import numpy as np
+
+@wp.kernel
+def start_real_hello(s:NetworkBuffersV67,d:SimDimsV67):
+    _start_v67(s,d,0,0,328,-1,0,1,.1,1.e-9,1.e-12,4.,wp.uint32(1))
+
+@pytest.mark.parametrize('cumulative',[False,True])
+def test_cross_window_tx_union_has_exact_reset_and_slice_accumulation(cumulative):
+    n=WarpCompressedRadioNetworkV67(1,num_uavs=2,grid_w=2,device='cpu',routing_profile='neighbor82',
+        neighbor82_v377=True,enable_peer_telemetry=True)
+    n.data['hello_due'].fill_(NEVER_US)
+    wp.launch(start_real_hello,1,inputs=[n.state,n.dims],device='cpu')
+    failed=wp.zeros(1,dtype=wp.uint8,device='cpu');budget=wp.zeros(1,dtype=wp.int32,device='cpu')
+    found=[]
+    for i,dt in enumerate((100,100,200)):
+        n.step(duration_us=dt,failed=failed,clear_accumulators=(not cumulative or i==0),event_budget_baseline=budget)
+        found.append(int(n.data['tx_union_airtime_us_v388'].numpy()[0,0]))
+    assert found==([100,200,328] if cumulative else [100,100,128])
+
+
+def test_tx_union_obeys_selective_episode_reset():
+    n=WarpCompressedRadioNetworkV67(2,num_uavs=2,grid_w=2,device='cpu',routing_profile='dsdv')
+    n.data['tx_union_airtime_us_v388'].fill_(17)
+    n.reset(np.array([True,False]))
+    assert n.data['tx_union_airtime_us_v388'].numpy()[0].tolist()==[0,0,0]
+    assert n.data['tx_union_airtime_us_v388'].numpy()[1].tolist()==[17,17,17]

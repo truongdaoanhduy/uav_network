@@ -219,6 +219,8 @@ def combine_ds_masses(a: Sequence[float], b: Sequence[float]) -> Tuple[float, fl
     for m in ((at, af, au), (bt, bf, bu)):
         if not all(math.isfinite(v) and -1e-12 <= v <= 1 + 1e-12 for v in m) or abs(sum(m) - 1.0) > 1e-7:
             raise ValueError("Invalid BPA")
+    at,af,au=(min(1.,max(0.,v)) for v in (at,af,au))
+    bt,bf,bu=(min(1.,max(0.,v)) for v in (bt,bf,bu))
     k = at * bf + af * bt
     if k >= 1.0 - 1e-12:
         raise ValueError("Dempster total conflict, K=1")
@@ -231,7 +233,7 @@ def combine_ds_masses(a: Sequence[float], b: Sequence[float]) -> Tuple[float, fl
 
 
 def sensor_likelihood_to_bba(
-    pd: float, pf: float, max_mass: float | None = None
+    pd: float, pf: float, max_mass: float | None = 0.80
 ) -> Tuple[float, float]:
     """Likelihood-ratio-to-BBA mapping with optional v5.7 reliability cap `max_mass`.
 
@@ -252,6 +254,23 @@ def sensor_likelihood_to_bba(
         mf = min(mf, cap)
         me = min(me, cap)
     return mf, me
+
+
+def _xue_discounted_count_py(raw_cnt: int, rx_age_s: float, eta: float, m_single: float) -> float:
+    """Xue upload-time discount on mass, inverted to equivalent fractional count."""
+    if raw_cnt <= 0:
+        return 0.0
+    if eta <= 0.0 or rx_age_s <= 0.0 or m_single >= 1.0:
+        return float(raw_cnt)
+    lm=math.log1p(-m_single)
+    age=eta*rx_age_s
+    psi=math.exp(-age)
+    x=raw_cnt*lm
+    disc=psi*(-math.expm1(x))
+    if disc<=0.5:
+        return math.log1p(-disc)/lm
+    one_minus=(-math.expm1(-age))+psi*math.exp(x)
+    return math.log(max(1e-300,one_minus))/lm
 
 
 def fuse_provenance_counts(
@@ -276,20 +295,28 @@ def fuse_provenance_counts(
         raise ValueError("origin arrays must match")
     if any(x < 0 for x in p + n):
         raise ValueError("negative counts")
-    if mode == "zhang_max":
-        return counts_to_canonical_ds_stable(max(p, default=0), max(n, default=0), mf, me)
-    if eta == 0.0:
-        return counts_to_canonical_ds_stable(sum(p), sum(n), mf, me)
-    result = (0.0, 0.0, 1.0)
-    for pos, neg, t, delay in zip(p, n, ts, delays):
-        if pos == 0 and neg == 0:
+    # Never fuse a sentinel provenance slot; age is relevant only on upload.
+    active=[]
+    for pos,neg,tsv,delay in zip(p,n,ts,delays):
+        if tsv<0 or (pos==0 and neg==0):
             continue
-        if t < 0 or not math.isfinite(delay) or delay < 0:
-            raise ValueError("non-empty origin evidence requires valid generation timestamp and receive age")
-        single = counts_to_canonical_ds_stable(pos, neg, mf, me)
-        psi = math.exp(-eta * delay)
-        result = combine_ds_masses(result, discounted_mass(single, psi))
-    return result
+        if eta>0.0 and (not math.isfinite(delay) or delay<0.):
+            raise ValueError('invalid receive age')
+        active.append((pos,neg,delay))
+    if not active:
+        return 0.0,0.0,1.0
+    if mode=='zhang_max':
+        pos=max(_xue_discounted_count_py(x,age,eta,mf) for x,_,age in active)
+        neg=max(_xue_discounted_count_py(y,age,eta,me) for _,y,age in active)
+        return counts_to_canonical_ds_effective(pos,neg,mf,me)
+    if eta==0.0:
+        return counts_to_canonical_ds_stable(sum(x for x,_,_ in active),
+                                              sum(y for _,y,_ in active),mf,me)
+    fused=(0.0,0.0,1.0)
+    for pos,neg,age in active:
+        fused=combine_ds_masses(fused,discounted_mass(
+            counts_to_canonical_ds_stable(pos,neg,mf,me),math.exp(-eta*age)))
+    return fused
 
 
 UQ88_SCALE: float = 256.0
@@ -309,7 +336,9 @@ def encode_uq88(val: float) -> int:
 
 
 def decode_uq88(raw: int) -> float:
-    return float(int(raw)) / UQ88_SCALE
+    if isinstance(raw,(bool,np.bool_)) or not isinstance(raw,(int,np.integer)) or not (0<=int(raw)<=65535):
+        raise ValueError('UQ8.8 raw value must be integer in [0,65535]')
+    return float(int(raw))/UQ88_SCALE
 
 
 def deng_entropy(m_t: float, m_f: float, m_u: float) -> float:
@@ -341,6 +370,10 @@ def fuse_ewma_provenance_uq88(
     """
     if mode not in ("sum", "zhang_max"):
         raise ValueError("unknown fusion mode")
+    if not (math.isfinite(eta) and eta>=0.0 and math.isfinite(float(now_s))):
+        raise ValueError('eta and now_s must be finite, eta nonnegative')
+    if not (len(q_pos)==len(q_neg)==len(gen_ts_s)):
+        raise ValueError('provenance arrays must have matching length')
     ep_list = []
     en_list = []
     for qp, qn, ts in zip(q_pos, q_neg, gen_ts_s):

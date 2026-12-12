@@ -1,0 +1,20 @@
+{
+  "total": 116,
+  "statuses": {
+    "FIX_REPRODUCED_CPU": 58,
+    "PARTIAL_OR_CONTESTED": 33,
+    "NOT_INDEPENDENTLY_VERIFIED": 24,
+    "ALLEGATION_REFUTED_BY_CPU": 1
+  },
+  "worktree_branch": "audit/v385-remaining-audit-fixes-20261210",
+  "baseline_commit": "56a1c547b4b8a95712bc6b9314d7ab70f43f529a",
+  "changed_issue_ids": [
+    "V382-V1-C09",
+    "V382-V2-C24",
+    "V382-V5-C06",
+    "V382-V2-C15",
+    "V382-V3-C18",
+    "V382-V4-C10",
+    "V382-V5-C07"
+  ]
+}

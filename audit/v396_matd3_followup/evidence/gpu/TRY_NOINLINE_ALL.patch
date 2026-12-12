@@ -1,0 +1,1425 @@
+--- research/zhang_xue/src/zhang_xue/gpu/mac_functions.py
++++ research/zhang_xue/src/zhang_xue/gpu/mac_functions.py
+@@ -7,7 +7,7 @@
+ if HAS_WARP:
+     wp.set_module_options({"enable_backward": False})
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _random_slot(s: NetworkBuffers, e: int, r: int, cw: int) -> int:
+         # Upper-bit extraction from LCG avoids the notorious low-bit periodicity on power-of-2 CW+1
+         x = s.rng[e, r] * wp.uint32(1664525) + wp.uint32(1013904223)
+@@ -15,7 +15,7 @@
+         hi = x >> wp.uint32(16)
+         return wp.int32(hi % wp.uint32(cw + 1))
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _busy(s: NetworkBuffers, e: int, r: int, tx_power: float, cca: float) -> bool:
+         total=float(0.0)
+         for m in range(N_RADIO):
+@@ -24,7 +24,7 @@
+                 total+=tx_power*s.gain[e,m,r]
+         return total>=cca
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _sum_interference_at(s: NetworkBuffers, e: int, rx: int, exclude_tx: int, tx_power: float) -> float:
+         total = float(0.0)
+         for k in range(N_RADIO):
+@@ -33,7 +33,7 @@
+                     total = total + tx_power * s.gain[e, k, rx]
+         return total
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _qpush(
+         s: NetworkBuffers, e: int, r: int, typ: int, src: int, dst: int, seq: int, exp: int,
+         mask: int, hops: int,
+@@ -55,13 +55,13 @@
+         s.q_pid[e, r, slot] = wp.atomic_add(s.next_pid, e, 1)
+         return slot
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _qpop(s: NetworkBuffers, e: int, r: int):
+         if s.q_count[e, r] > 0:
+             s.q_head[e, r] = (s.q_head[e, r] + 1) % Q
+             s.q_count[e, r] = s.q_count[e, r] - 1
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _promote_queued_slot(s: NetworkBuffers, e: int, r: int, offset: int):
+         """Make selected routable/priority entry the MAC head without losing payload.
+ 
+@@ -110,7 +110,7 @@
+             s.q_word1[e, r, head, k] = s.q_word1[e, r, chosen, k]
+             s.q_word1[e, r, chosen, k] = w1
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _qpop_slot(s:NetworkBuffers,e:int,r:int,target_slot:int):
+         count=int(s.q_count[e,r])
+         if count<=0 or target_slot<0:return
+@@ -120,7 +120,7 @@
+         if offset>0:_promote_queued_slot(s,e,r,offset)
+         _qpop(s,e,r)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _start(s: NetworkBuffers, e: int, r: int, t: int, is_ack: bool, tx_power: float, cca: float):
+         duration = 120
+         if is_ack:
+@@ -173,7 +173,7 @@
+                     if s.rx_lock[e, m] >= 0:
+                         s.rx_corrupt[e, m] = 1
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _handle_hello(s: NetworkBuffers, e: int, rx: int, tx: int, t: int):
+         exp = wp.min(NEVER, t + 2_000_000)
+         s.route_hop[e, rx, tx] = tx
+@@ -197,7 +197,7 @@
+                         s.route_mask[e, rx, d] = path | (1 << rx)
+                         s.route_expiry[e, rx, d] = exp
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _handle_payload(s: NetworkBuffers, e: int, rx: int, tx: int, t: int):
+         slot = s.active_slot[e, tx]
+         if slot < 0:
+@@ -317,7 +317,7 @@
+                     s.stats_e2e[e] = s.stats_e2e[e] + 1
+                     break
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _finish(s: NetworkBuffers, e: int, r: int, t: int, tx_power: float, noise: float, snr: float):
+         is_ack = s.state[e, r] == TX_ACK
+         slot = s.active_slot[e, r]
+--- research/zhang_xue/src/zhang_xue/gpu/mission_v78.py
++++ research/zhang_xue/src/zhang_xue/gpu/mission_v78.py
+@@ -28,7 +28,7 @@
+ N_TARGETS=15
+ 
+ if HAS_WARP:
+-    @wp.func
++    @wp.func(inline=False)
+     def _ds_v78(p: float,n: float,logmf: float,logme: float)->wp.vec3:
+         if p+n<=0.0:
+             return wp.vec3(0.0,0.0,1.0)
+@@ -43,7 +43,7 @@
+         norm=wp.max(1.0e-20,mt+me+pu)
+         return wp.vec3(mt/norm,me/norm,pu/norm)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _segment_dist2_v78(x0:float,y0:float,x1:float,y1:float,cx:float,cy:float)->float:
+         dx=x1-x0;dy=y1-y0
+         den=wp.max(1.0e-12,dx*dx+dy*dy)
+@@ -51,7 +51,7 @@
+         ax=x0+t*dx-cx;ay=y0+t*dy-cy
+         return ax*ax+ay*ay
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _safe_xy_v78(x:float,y:float,vx:float,vy:float,
+                       b:wp.array2d(dtype=wp.float32),n_b:int)->int:
+         nx=x+vx;ny=y+vy
+@@ -215,7 +215,7 @@
+              net.ledger_neg[e,u,u,cid]=wp.uint16(wp.clamp(int(wp.round(n*256.0)),0,65535))
+              net.ledger_gen[e,u,u,cid]=wp.int16(t)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _fuse_uq88_v78(net:NetworkBuffersV67,e:int,receiver:int,cid:int,t:int,
+                        logmf:float,logme:float,eta:float)->wp.vec3:
+         p=float(0.0);n=float(0.0)
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/ack_carry_energy_v392.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/ack_carry_energy_v392.py
+@@ -6,7 +6,7 @@
+         SOURCE_PHY_ACK_CAP, NEVER_US, TX_MAC_ACK_US,
+     )
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def apply_ack_carry_energy_v392(s:NetworkBuffersV67,dims:SimDimsV67,
+             e:int,r:int,carry_us:int,tx_p:float,sign:float):
+         """Cancel prior carry or add next carry using actual latched ACK power.
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/ack_rf_v383.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/ack_rf_v383.py
+@@ -3,19 +3,19 @@
+ 
+ if HAS_WARP:
+     from zhang_xue.gpu.state_v67 import SimDimsV67, NetworkBuffersV67
+-    @wp.func
++    @wp.func(inline=False)
+     def ack_tx_w_v383(dims: SimDimsV67, base_w: float) -> float:
+         return dims.ack_tx_power_w if dims.ack_tx_power_w > 0.0 else base_w
+ 
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def ack_tx_w_v392(s: NetworkBuffersV67, dims: SimDimsV67, e: int, sender: int, base_w: float) -> float:
+         """V392 only: ACK uses physical transmitter's action (not DATA source's)."""
+         if dims.ack_power_control_v392 != 0:
+             return s.ack_power_setting_v392[e,sender]
+         return ack_tx_w_v383(dims,base_w)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def ack_sidecar_w_v392(s: NetworkBuffersV67, dims: SimDimsV67, e: int, sender: int, slot: int, base_w: float) -> float:
+         """Source sidecar ACK keeps launch power even if next Actor action changes."""
+         if dims.ack_power_control_v392 != 0:
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/battery_debit_v388.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/battery_debit_v388.py
+@@ -2,7 +2,7 @@
+ from zhang_xue.gpu.state_v67 import HAS_WARP,wp
+ 
+ if HAS_WARP:
+-    @wp.func
++    @wp.func(inline=False)
+     def debit_battery_v388(battery:wp.array2d(dtype=wp.float32),
+         comp:wp.array2d(dtype=wp.float32),e:int,u:int,joules:float):
+         if battery[e,u]<=0.0:
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/dest_v341.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/dest_v341.py
+@@ -9,7 +9,7 @@
+ from zhang_xue.gpu.state_v67 import HAS_WARP,NetworkBuffersV67,SimDimsV67,ROUTE_TTL_US,wp
+ 
+ if HAS_WARP:
+-    @wp.func
++    @wp.func(inline=False)
+     def _peer_allowed_v341(s:NetworkBuffersV67,d:SimDimsV67,
+                            e:int,u:int,peer:int,
+                            action_mask:wp.array3d(dtype=wp.uint8))->bool:
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/disk_penalty_v388.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/disk_penalty_v388.py
+@@ -3,7 +3,7 @@
+ from .mission_v79_kernels import N_UAV
+ 
+ if HAS_WARP:
+-    @wp.func
++    @wp.func(inline=False)
+     def _apply_disk_penalty_v215(e: int,
+         act: wp.array3d(dtype=wp.float32),
+         battery: wp.array2d(dtype=wp.float32),
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/event_finish_v383.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/event_finish_v383.py
+@@ -65,7 +65,7 @@
+     from .mac_storage_v383 import _queued_app_ack_slot_v389
+     from .event_queue_v383 import (_select_routable_slot_v67, _v319_dsdv_poll_waiting_list, _arm_idle_v67, _frame_airtime_v67, _carry_airtime_v67, _v316_direct_ack_airtime_carry, _v316_start_source_direct_ack, _v316_finish_source_direct_ack, _v324_enqueue_source_phy_ack)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _finish_tx_v67(
+         s: NetworkBuffersV67, dims: SimDimsV67, e: int, tx: int,
+         noise_w: float, snr_th: float,
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/event_phases_v395.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/event_phases_v395.py
+@@ -24,7 +24,7 @@
+         _v315_snapshot_hello,_v315_ctrl_pop)
+     from .mac_rng_v251 import mac_next_state_v251,mac_draw_v251
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _barrier1_finish_tx_v395(s:NetworkBuffersV67,dims:SimDimsV67,e:int,t:int,
+                                   noise_w:float,snr_th:float):
+         for r in range(dims.n_radio):
+@@ -40,7 +40,7 @@
+                         _v316_finish_source_direct_ack(s,dims,e,r,ack_k,noise_w,snr_th)
+                         if s.overflow[e]!=wp.uint8(0):return
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _barrier2_listen_polls_v395(s:NetworkBuffersV67,dims:SimDimsV67,e:int,t_min:int,
+                                     tx_p:float,cca_th:float):
+         for r in range(dims.n_radio):
+@@ -67,7 +67,7 @@
+                     if s.source_listen_poll_due[e,r + dims.n_radio] == NEVER_US:
+                         s.source_listen_poll_due[e,r + dims.n_radio] = t_min + dims.slot_us
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _barrier3_timers_v395(s:NetworkBuffersV67,dims:SimDimsV67,e:int,t_min:int):
+         for r in range(dims.n_radio):
+             if s.radio_alive[e,r]==wp.uint8(0):continue
+@@ -108,7 +108,7 @@
+                 else:
+                     s.hello_due[e, r] = t_min + HELLO_INT_US
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _handle_ack_timeout_v395(s:NetworkBuffersV67,dims:SimDimsV67,e:int,r:int,
+                                   t:int,decoupled:int):
+         ret=int(s.retries[e,r])+1
+@@ -146,7 +146,7 @@
+             s.state[e,r]=wp.int8(ST_IDLE)
+             s.deadline[e,r]=NEVER_US
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _barrier3_ack_timeouts_v395(s:NetworkBuffersV67,dims:SimDimsV67,e:int,t:int):
+         for r in range(dims.n_radio):
+             if s.radio_alive[e,r]==wp.uint8(0):continue
+@@ -155,7 +155,7 @@
+             if dims.decouple_wait_ack!=0 and s.wait_ack_deadline[e,r]==t:
+                 _handle_ack_timeout_v395(s,dims,e,r,t,1)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _barrier5_start_tx_v395(s:NetworkBuffersV67,dims:SimDimsV67,e:int,t_min:int,
+                                  tx_p:float,cca_th:float,noise_w:float,snr_th:float,
+                                  ready_mask:wp.uint32):
+@@ -218,7 +218,7 @@
+                         if s.overflow[e]!=wp.uint8(0):return
+ 
+ if HAS_WARP:
+-    @wp.func
++    @wp.func(inline=False)
+     def _clear_step_accumulators_v395(s:NetworkBuffersV67,dims:SimDimsV67,e:int):
+         for r in range(dims.n_radio):
+             s.tx_airtime[e,r]=0
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py
+@@ -64,14 +64,14 @@
+         _v315_snapshot_hello,
+     )
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _hello_first_v383(s:NetworkBuffersV67,dims:SimDimsV67,e:int,r:int,phys:int)->int:
+         retry_owns=int(s.retries[e,r])>0 and int(s.active_slot[e,r])>=0
+         head=int(s.dsdv_ctrl_head[e,r])
+         return int(s.hello_pending[e,r]!=wp.uint8(0) and not retry_owns and
+             (dims.route_mode!=2 or phys<0 or s.dsdv_ctrl_arrival[e,r,head]<s.q_arrival[e,r,phys]))
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _select_routable_slot_v67(
+         s: NetworkBuffersV67, dims: SimDimsV67, e: int, r: int, t_min: int,
+     ) -> int:
+@@ -151,7 +151,7 @@
+             return phys
+         return -1
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _v319_dsdv_poll_waiting_list(s: NetworkBuffersV67, dims: SimDimsV67, e: int, r: int, t: int):
+         """Source Dsdv.check_waiting_list every 0.6s independently of MAC.
+ 
+@@ -196,7 +196,7 @@
+                 s.q_expiry[e,r,phys+dims.q_cap] = t + DSDV_WAITING_POLL_US
+             p += 1
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _candidate_owner_pid_v395(s:NetworkBuffersV67,dims:SimDimsV67,e:int,r:int,t:int)->int:
+         phys=_select_routable_slot_v67(s,dims,e,r,t) if int(s.q_count[e,r])>0 else -1
+         if _hello_first_v383(s,dims,e,r,phys)!=0:
+@@ -206,7 +206,7 @@
+             return pid if pid!=0 else -2
+         return 0
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _candidate_exponent_v395(s:NetworkBuffersV67,dims:SimDimsV67,e:int,r:int,t:int)->int:
+         phys=_select_routable_slot_v67(s,dims,e,r,t) if int(s.q_count[e,r])>0 else -1
+         if _hello_first_v383(s,dims,e,r,phys)!=0 or phys<0:return 0
+@@ -215,7 +215,7 @@
+             return wp.max(exponent,_source_attempts_used_v395(s,dims,e,r,phys,t))
+         return exponent
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _arm_idle_v67(
+         s: NetworkBuffersV67, dims: SimDimsV67, e: int, r: int,
+         t: int, tx_p: float, cca_th: float,
+@@ -270,7 +270,7 @@
+                 s.backoff_rem[e,r+dims.n_radio]=0
+             s.deadline[e, r] = t + feed_delay + dims.difs_us
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _frame_airtime_v67(s: NetworkBuffersV67, dims: SimDimsV67, e: int, tx: int) -> int:
+         if int(s.state[e, tx]) == ST_TX_ACK:
+             return TX_MAC_ACK_US
+@@ -281,7 +281,7 @@
+             return E2E_ACK_FRAME_US
+         return dims.data_header_us + 32 * int(s.q_entries[e, tx, slot])
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _carry_airtime_v67(s: NetworkBuffersV67, dims: SimDimsV67, e: int, r: int) -> int:
+         if s.radio_alive[e, r] != wp.uint8(0):
+             st = int(s.state[e, r])
+@@ -290,7 +290,7 @@
+                 return wp.clamp(duration - (s.deadline[e, r] - s.now[e]), 0, duration)
+         return 0
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _v316_direct_ack_airtime_carry(s: NetworkBuffersV67, dims: SimDimsV67, e: int, r: int) -> int:
+         """All source direct PHY ACK airtime sidecars billed independently."""
+         if s.radio_alive[e,r] == wp.uint8(0):
+@@ -304,7 +304,7 @@
+                 billed += wp.clamp(s.now[e]-start,0,TX_MAC_ACK_US)
+         return billed
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _v316_start_source_direct_ack(
+         s: NetworkBuffersV67, dims: SimDimsV67, e: int, tx: int, ack_slot: int,
+         tx_p: float, cca_th: float, noise_w: float, snr_th: float,
+@@ -374,7 +374,7 @@
+         if dims.overlap_weighted_sinr_optin != 0:
+             _refresh_interf_v307(s,dims,e,tx_p)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _v316_finish_source_direct_ack(
+         s: NetworkBuffersV67, dims: SimDimsV67, e: int, tx: int, ack_slot: int,
+         noise_w: float, snr_th: float,
+@@ -453,7 +453,7 @@
+         if dims.overlap_weighted_sinr_optin != 0:
+             _refresh_interf_v307(s,dims,e,s.tx_power_current[e])
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _v324_enqueue_source_phy_ack(
+         s: NetworkBuffersV67, dims: SimDimsV67,
+         e: int, receiver: int, transmitter: int, pid: int, channel_id: int,
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py
+@@ -71,7 +71,7 @@
+         _barrier3_ack_timeouts_v395,_barrier5_start_tx_v395,
+         _clear_step_accumulators_v395)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _prepare_starts_v93(
+         s: NetworkBuffersV67, dims: SimDimsV67, e: int, t: int,
+         tx_p: float, cca_th: float,
+@@ -121,7 +121,7 @@
+                     ready = ready | (wp.uint32(1) << wp.uint32(r))
+         return ready
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _step_v67_lane(
+         e: int,
+         s: NetworkBuffersV67,
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/frame_rf_v383.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/frame_rf_v383.py
+@@ -2,7 +2,7 @@
+ from zhang_xue.gpu.state_v67 import HAS_WARP, wp, NetworkBuffersV67, SimDimsV67, ST_TX_ACK
+ 
+ if HAS_WARP:
+-    @wp.func
++    @wp.func(inline=False)
+     def _v337_main_tx_w(s: NetworkBuffersV67, dims: SimDimsV67,
+                         e: int, tx: int, base_w: float) -> float:
+         # A source route (mode 2) always snapshots active HELLO/DATA/ACK
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/inject_payload_v388.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/inject_payload_v388.py
+@@ -2,7 +2,7 @@
+ from zhang_xue.gpu.state_v67 import HAS_WARP,wp,NetworkBuffersV67,SimDimsV67
+ 
+ if HAS_WARP:
+-    @wp.func
++    @wp.func(inline=False)
+     def _pack_w0_v67(scalable: int, org: int, cid: int, gen: int) -> wp.uint32:
+         if scalable == 0:
+             o = wp.uint32(org) & wp.uint32(0x7)
+@@ -14,7 +14,7 @@
+         g = (wp.uint32(gen) & wp.uint32(0x7FFF)) << wp.uint32(17)
+         return o | c | g
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _inflight_covers_v305(
+         s: NetworkBuffersV67, dims: SimDimsV67,
+         e: int, u: int, dst: int, org: int, cid: int, gen: int,
+@@ -47,7 +47,7 @@
+                     return 1
+         return 0
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _pack_pending_entry_v276(
+         s: NetworkBuffersV67, dims: SimDimsV67,
+         e: int, u: int, dst: int, p_idx: int, org: int, cid: int, cnt: int,
+@@ -66,7 +66,7 @@
+         )
+         return cnt + 1
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _pack_mule_tier_topk_v384(s: NetworkBuffersV67, dims: SimDimsV67,
+                                  e: int, u: int, dst: int, p_idx: int,
+                                  cnt: int, tier: int, limit: int) -> int:
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/inject_v67.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/inject_v67.py
+@@ -73,7 +73,7 @@
+         s.ledger_gen[e, u, u, cid] = wp.int16(wp.min(32767, wp.max(0, t_s)))
+         s.ledger_rx_age_s[e,u,u,cid]=wp.float32(0.0)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _compute_dirty_dest_v67_lane(
+         e: int, u: int, dst: int,
+         s: NetworkBuffersV67,
+@@ -134,7 +134,7 @@
+         if failed[e] == wp.uint8(0):
+             _compute_dirty_dest_v67_lane(e, u, dst, s, dims)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _resolve_compact3_v67_lane(
+         e: int, u: int,
+         s: NetworkBuffersV67,
+@@ -223,7 +223,7 @@
+             return
+         _resolve_compact3_v67_lane(e, u, s, dims, actions, pos_xy, dest_out)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _inject_v67_lane(
+         e: int, u: int,
+         s: NetworkBuffersV67,
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/mac_delivery_v383.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/mac_delivery_v383.py
+@@ -41,7 +41,7 @@
+     from .mac_storage_v383 import _queued_app_ack_slot_v389
+     from .mac_storage_v383 import (_rand_slot_v67, _channel_next_v323, _channel_overlaps_v323, _qpush_v67, _qpop_pos_v67, _promote_pos_v67, _dedup_seen_v67, _v329_exact_delivered, _source_attempt_bucket_v318)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _handle_hello_v67(s: NetworkBuffersV67, dims: SimDimsV67, e: int, rx: int, tx: int):
+         if dims.neighbor82_v377 != 0:
+             # Neighbor validity gates BOTH the route and its telemetry snapshot.
+@@ -98,7 +98,7 @@
+                 s.route_mask[e, rx, dst] = (pm | (wp.uint32(1) << wp.uint32(rx))) & dims.node_mask_all
+                 s.route_expiry[e, rx, dst] = exp
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _deliver_data_v67(s: NetworkBuffersV67, dims: SimDimsV67, e: int, rx: int, tx_node: int, slot: int, src: int, seq: int):
+         if dims.enable_pdr_audit != 0 and rx == dims.gcs_id and 0 <= src and src < dims.n_uav:
+             if dims.route_mode == 2:
+@@ -234,7 +234,7 @@
+             s.next_pid[e] = pid + 1
+             _qpush_v67(s, dims, e, rx, PKT_E2E_ACK, pid, rx, src, seq, s.now[e] + PKT_TTL_US, wp.uint32(1) << wp.uint32(rx), 0, 0)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _deliver_e2e_ack_v67(s: NetworkBuffersV67, dims: SimDimsV67, e: int, rx: int, src: int, seq: int):
+         # Project-only application ACK (not the source UavNetSim hop AckPacket).
+         # V326: Do not count or remember an unowned/wrong-destination/late ACK.
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/mac_rng_v251.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/mac_rng_v251.py
+@@ -8,13 +8,13 @@
+     _MIX2 = wp.constant(wp.uint64(0x94D049BB133111EB))
+     _DOMAIN = wp.constant(wp.uint64(0x4d41435f76323531))
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _mac_mix_v251(value: wp.uint64) -> wp.uint64:
+         x = (value ^ (value >> wp.uint64(30))) * _MIX1
+         x = (x ^ (x >> wp.uint64(27))) * _MIX2
+         return x ^ (x >> wp.uint64(31))
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def mac_reset_key_v251(seed: int, e: int, r: int, episode: int) -> wp.uint64:
+         # Injective within one run: 32 episode bits, 27 world bits, 5 radio bits.
+         key = (wp.uint64(wp.uint32(episode)) << wp.uint64(32)) | (wp.uint64(e) << wp.uint64(5)) | wp.uint64(r)
+@@ -23,10 +23,10 @@
+         seed_domain = _mac_mix_v251(wp.uint64(wp.uint32(seed)) ^ _DOMAIN)
+         return _mac_mix_v251(key ^ seed_domain)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def mac_next_state_v251(state: wp.uint64) -> wp.uint64:
+         return state + _INCREMENT
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def mac_draw_v251(state: wp.uint64) -> wp.uint32:
+         return wp.uint32(_mac_mix_v251(state) >> wp.uint64(32))
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/mac_storage_v383.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/mac_storage_v383.py
+@@ -38,7 +38,7 @@
+     from zhang_xue.gpu.kernels.mac_rng_v251 import mac_draw_v251, mac_next_state_v251
+     from zhang_xue.gpu.kernels.routing_v312 import _v312_handle_hello
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _rand_slot_v67(
+         s: NetworkBuffersV67, dims: SimDimsV67, e: int, r: int, retries: int
+     ) -> int:
+@@ -49,7 +49,7 @@
+         span = (cw + 1) if dims.cw_inclusive_upper != 0 else wp.max(1, cw)
+         return int(mac_draw_v251(state) % wp.uint32(span))
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _channel_next_v323(hello_rng: wp.array2d(dtype=wp.uint64), n_radio: int, mode: int, e: int, node: int) -> int:
+         """Original choices from allocation/channel_assignment.py; deterministic GPU RNG.
+ 
+@@ -63,12 +63,12 @@
+         index = int(mac_draw_v251(state) % wp.uint32(3))
+         return SOURCE_CH_0 if index == 0 else (SOURCE_CH_1 if index == 1 else SOURCE_CH_2)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _channel_overlaps_v323(mode: int, wanted: int, other: int) -> int:
+         # Source Channel._channel_overlaps(): abs(channelA-channelB)<5.
+         return 1 if mode == 0 or wp.abs(wanted - other) < SOURCE_CHANNEL_OVERLAP_LIMIT else 0
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _selected_cca_channel_v384(s:NetworkBuffersV67,dims:SimDimsV67,e:int,r:int)->int:
+         """Channel selected by MAC DIFS/CCA for the current half-duplex radio."""
+         wanted=int(SOURCE_CH_0)
+@@ -103,7 +103,7 @@
+             wanted=int(s.q_expiry[e,r,int(s.q_order[e,r,0])+2*dims.q_cap])
+         return wanted
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _queued_app_ack_slot_v389(
+         s: NetworkBuffersV67, dims: SimDimsV67, e: int, r: int,
+         src: int, dst: int, seq: int,
+@@ -120,7 +120,7 @@
+                     return slot
+         return -1
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _qpush_v67(
+         s: NetworkBuffersV67, dims: SimDimsV67, e: int, r: int,
+         ptype: int, pid: int, src: int, dst: int, seq: int, exp: int,
+@@ -233,7 +233,7 @@
+         s.q_entries[e, r, phys] = wp.uint8(ent)
+         return phys
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _qpop_pos_v67(s: NetworkBuffersV67, e: int, r: int, pos: int):
+         cnt = int(s.q_count[e, r])
+         if pos < 0 or pos >= cnt:
+@@ -244,7 +244,7 @@
+             s.q_order[e, r, i] = s.q_order[e, r, i + 1]
+         s.q_count[e, r] = wp.uint8(cnt - 1)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _promote_pos_v67(s: NetworkBuffersV67, e: int, r: int, pos: int):
+         if pos <= 0:
+             return
+@@ -253,7 +253,7 @@
+             s.q_order[e, r, i] = s.q_order[e, r, i - 1]
+         s.q_order[e, r, 0] = phys
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _dedup_seen_v67(
+         seq_arr: wp.array4d(dtype=wp.int32), ptr_arr: wp.array3d(dtype=wp.uint8),
+         e: int, rx: int, src: int, seq: int,
+@@ -266,7 +266,7 @@
+         ptr_arr[e, rx, src] = wp.uint8((ptr + 1) & 15)
+         return 0
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _v329_exact_delivered(s: NetworkBuffersV67, e: int, rx: int, src: int, seq: int) -> int:
+         # Source metric uses an unbounded set of DATA IDs. For our finite
+         # 1200-step episode, a bitmap is exact and never silently evicts.
+@@ -283,7 +283,7 @@
+         s.dsdv_delivered_bitmap[e, rx, src, word] = old | bit
+         return 0
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _source_attempt_bucket_v318(
+         s: NetworkBuffersV67, e: int, radio: int, origin: int, seq: int, now_us: int,
+     ) -> int:
+@@ -308,7 +308,7 @@
+ 
+ 
+ if HAS_WARP:
+-    @wp.func
++    @wp.func(inline=False)
+     def _source_attempts_used_v395(s:NetworkBuffersV67,dims:SimDimsV67,
+                                     e:int,r:int,phys:int,now_us:int)->int:
+         if dims.route_mode!=2 or phys<0 or int(s.q_type[e,r,phys])!=PKT_DATA:
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py
+@@ -43,7 +43,7 @@
+ 
+     from .mac_delivery_v383 import (_handle_hello_v67, _deliver_data_v67, _deliver_e2e_ack_v67)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _sum_interf_v67(
+         s: NetworkBuffersV67, dims: SimDimsV67, e: int, rx: int, excl: int, tx_p: float,
+     ) -> float:
+@@ -69,7 +69,7 @@
+                     tot += ack_sidecar_w_v392(s,dims,e,o,ack_k,tx_p) * s.gain[e,o,rx]
+         return tot
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _flush_rx_interf_v307(s: NetworkBuffersV67, e: int, rx: int, t: int):
+         # Integrate over the prior constant-active-transmitter segment.
+         dt = t - s.rx_interf_last_us[e, rx]
+@@ -79,14 +79,14 @@
+             s.rx_sig_energy[e, rx] = s.rx_sig_energy[e, rx] + s.rx_sig[e, rx] * fdt
+             s.rx_interf_last_us[e, rx] = t
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _refresh_interf_v307(s: NetworkBuffersV67, dims: SimDimsV67, e: int, tx_p: float):
+         for rx in range(dims.n_radio):
+             locked_tx = int(s.rx_lock[e,rx])
+             if locked_tx >= 0:
+                 s.rx_interf_inst[e,rx] = _sum_interf_v67(s,dims,e,rx,locked_tx,tx_p)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _busy_v67(
+         s: NetworkBuffersV67, dims: SimDimsV67, e: int, r: int, tx_p: float, cca_th: float,
+     ) -> int:
+@@ -109,7 +109,7 @@
+                         tot += ack_sidecar_w_v392(s,dims,e,o,ack_slot,tx_p)*s.gain[e,o,r]
+         return 1 if tot >= cca_th else 0
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _start_v67(
+         s: NetworkBuffersV67, dims: SimDimsV67, e: int, tx: int, dur: int,
+         nh: int, is_ack: int, pid: int, tx_p: float, cca_th: float, noise_w: float, snr_th: float,
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/mission_rng_v249.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/mission_rng_v249.py
+@@ -11,38 +11,38 @@
+ from zhang_xue.gpu.state_v67 import HAS_WARP, wp
+ 
+ if HAS_WARP:
+-    @wp.func
++    @wp.func(inline=False)
+     def _splitmix64_v249(z: wp.uint64) -> wp.uint64:
+         z = (z ^ (z >> wp.uint64(30))) * wp.uint64(0xBF58476D1CE4E5B9)
+         z = (z ^ (z >> wp.uint64(27))) * wp.uint64(0x94D049BB133111EB)
+         return z ^ (z >> wp.uint64(31))
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _mission_seed_salt_v249(seed: int) -> wp.uint64:
+         return _splitmix64_v249(wp.uint64(wp.uint32(seed)) + wp.uint64(0x9E3779B97F4A7C15))
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _world_episode_v249(world: int, episode: int) -> wp.uint64:
+         return ((wp.uint64(episode) & wp.uint64(0x7FFFF)) << wp.uint64(13)) | (wp.uint64(world) & wp.uint64(0x1FFF))
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _sensor_counter_v249(world: int, episode: int, uav: int, tick: int, cell: int) -> wp.uint64:
+         return ((_world_episode_v249(world, episode) << wp.uint64(23))
+                 | ((wp.uint64(tick) & wp.uint64(0x7FF)) << wp.uint64(12))
+                 | ((wp.uint64(uav) & wp.uint64(0x7)) << wp.uint64(9))
+                 | (wp.uint64(cell) & wp.uint64(0x1FF)))
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _target_counter_v249(world: int, episode: int, cell: int) -> wp.uint64:
+         return (wp.uint64(1) << wp.uint64(63)) | (_world_episode_v249(world, episode) << wp.uint64(9)) | (wp.uint64(cell) & wp.uint64(0x1FF))
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _sensor_uniform_v249(salt: wp.uint64, world: int, episode: int,
+                              uav: int, tick: int, cell: int) -> float:
+         word = _splitmix64_v249(_sensor_counter_v249(world, episode, uav, tick, cell) ^ salt)
+         return float(word >> wp.uint64(40)) * (1.0 / 16777216.0)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _target_rank_v249(salt: wp.uint64, world: int, episode: int, cell: int, bound: int) -> int:
+         counter = _target_counter_v249(world, episode, cell)
+         n = wp.uint64(bound)
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_ds.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_ds.py
+@@ -4,14 +4,14 @@
+ from zhang_xue.gpu.state_v67 import HAS_WARP, wp
+ 
+ if HAS_WARP:
+-    @wp.func
++    @wp.func(inline=False)
+     def _neg_expm1_v79(x: float) -> float:
+         """Stable -(exp(x) - 1) for x <= 0 without FP32 cancellation near 0."""
+         if wp.abs(x) < 1.0e-3:
+             return -(x + 0.5 * x * x + (1.0 / 6.0) * x * x * x)
+         return 1.0 - wp.exp(x)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _deng_norm_v79(mt: float, mf: float, mu: float) -> float:
+         # V147: Max binary-frame Deng entropy is ln(5), attained at masses (0.2,0.2,0.6); vacuous is ln(3)/ln(5).
+         h = float(0.0)
+@@ -23,7 +23,7 @@
+             h -= mu * wp.log(mu / 3.0)
+         return wp.max(0.0, h / 1.6094379124341003)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _ds_v79(p: float, n: float, logmf: wp.float64, logme: wp.float64) -> wp.vec3:
+         if (not (p>=0.0) or not (n>=0.0) or
+             not (logmf<=wp.float64(0.0)) or not (logme<=wp.float64(0.0)) or
+@@ -52,7 +52,7 @@
+         return wp.vec3(mt/norm,me/norm,pu/norm)
+ 
+ if HAS_WARP:
+-    @wp.func
++    @wp.func(inline=False)
+     def _xue_discounted_count_v395(count:float,rx_age_s:float,eta:float,logm:float)->float:
+         """Mass discount at upload time; return equivalent count for MAX fusion."""
+         if count<=0.0:
+@@ -69,7 +69,7 @@
+         complement=_neg_expm1_v79(-eta_age)+psi*wp.exp(wp.max(-80.0,logmass))
+         return wp.log(wp.max(1.0e-37,complement))/logm
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _discount_ds_mass_v395(m:wp.vec3,psi:float)->wp.vec3:
+         w=wp.clamp(psi,0.0,1.0)
+         if w>=1.0:
+@@ -80,7 +80,7 @@
+         e=w*m[1]
+         return wp.vec3(f,e,wp.max(0.0,1.0-f-e))
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _combine_ds_masses_v395(a:wp.vec3,b:wp.vec3)->wp.vec3:
+         at=wp.clamp(a[0],0.0,1.0)
+         af=wp.clamp(a[1],0.0,1.0)
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_fusion_v395.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_fusion_v395.py
+@@ -5,7 +5,7 @@
+     from .mission_v79_ds import (_ds_v79,_xue_discounted_count_v395,
+         _discount_ds_mass_v395,_combine_ds_masses_v395)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _fuse_uq88_v364(net:NetworkBuffersV67,e:int,receiver:int,cid:int,t:int,
+                         logmf:wp.float64,logme:wp.float64,eta:float,static_raw_count:int,
+                         zhang_max:int)->wp.vec3:
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_kernels.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_kernels.py
+@@ -13,7 +13,7 @@
+     from .mission_rng_v249 import _mission_seed_salt_v249, _sensor_uniform_v249
+     from .mission_v79_ds import _deng_norm_v79, _ds_v79, _neg_expm1_v79
+     from .mission_v79_fusion_v395 import _fuse_uq88_v364
+-    @wp.func
++    @wp.func(inline=False)
+     def _mix_seed_v103(x: int) -> int:
+         # S10 fix: uint32 logical right shifts preserve bit 31 and bijectivity at 4096 envs
+         h = wp.uint32(x)
+@@ -21,7 +21,7 @@
+         h = h * wp.uint32(73244475)
+         h = h ^ (h >> wp.uint32(16))
+         return int(h)
+-    @wp.func
++    @wp.func(inline=False)
+     def _safe_xy_v79(
+         x: float, y: float, vx: float, vy: float,
+         b: wp.array2d(dtype=wp.float32), n_b: int, a_max: float, b_off: int,
+@@ -62,7 +62,7 @@
+                 if dist_b - radius < v_toward * v_toward * inv2a:
+                     return 0
+         return 1
+-    @wp.func
++    @wp.func(inline=False)
+     def _pair_safe_v79(
+         px: float, py: float, vx: float, vy: float,
+         qx: float, qy: float, ux: float, uy: float,
+@@ -202,7 +202,7 @@
+                 vel[e, u, 0] = 0.0
+                 vel[e, u, 1] = 0.0
+         intervention[e] = interventions
+-    @wp.func
++    @wp.func(inline=False)
+     def _sense_visible_lane_v249(
+         e: int, u: int, counter_rng: int,
+         net: NetworkBuffersV67, pos: wp.array3d(dtype=wp.float32),
+@@ -332,7 +332,7 @@
+             e, u, 1, net, pos, truth, ep_step, ep_id, battery, unsafe_mask, failed,
+             b, n_b, b_stride, seed, pd, pf, eta, static_raw_count, cooldown_steps, 50.0,
+         )
+-    @wp.func
++    @wp.func(inline=False)
+     def _fuse_uq88_v79(
+         net: NetworkBuffersV67, e: int, receiver: int, cid: int, t: int,
+         logmf: wp.float64, logme: wp.float64, eta: float, static_raw_count: int,
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v80_shield.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v80_shield.py
+@@ -29,7 +29,7 @@
+ if HAS_WARP:
+     wp.set_module_options({"enable_backward": False, "max_unroll": 2})
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def __candidate_v80_lane(
+         e: int, u: int,
+         act: wp.array3d(dtype=wp.float32),
+@@ -100,7 +100,7 @@
+         if failed[e] == wp.uint8(0):
+             __candidate_v80_lane(e, u, act, vel, cand, dt_s, v_max, a_max, disk_mode, accel_mode)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _cand_phys_peers_v90(
+         e: int, u: int, vx: float, vy: float,
+         pos: wp.array3d(dtype=wp.float32), v_safe: wp.array3d(dtype=wp.float32),
+@@ -117,7 +117,7 @@
+                 return 0
+         return 1
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _cand_feasible_v80(
+         e: int, u: int, vx: float, vy: float, check_peers: int,
+         pos: wp.array3d(dtype=wp.float32), v_safe: wp.array3d(dtype=wp.float32),
+@@ -138,13 +138,13 @@
+                     return 0
+         return 1
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _shield_cost_improves_v121(cost: float, best_cost: float) -> bool:
+         # Same 64*binary32-epsilon cost tie band as CPU; safety tests unchanged.
+         tolerance = 7.62939453125e-6 * wp.max(1.0, wp.max(wp.abs(cost), wp.abs(best_cost)))
+         return cost < best_cost - tolerance
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _project_uav_v80(
+         e: int, u: int, check_peers: int,
+         pos: wp.array3d(dtype=wp.float32), vel: wp.array3d(dtype=wp.float32),
+@@ -241,7 +241,7 @@
+                 return wp.vec2(gfb_vx, gfb_vy)
+         return wp.vec2(best_vx, best_vy)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _move_one_v80(e: int,
+         pos: wp.array3d(dtype=wp.float32), vel: wp.array3d(dtype=wp.float32),
+         cand: wp.array3d(dtype=wp.float32), v_safe: wp.array3d(dtype=wp.float32),
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v80_shield_math.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v80_shield_math.py
+@@ -4,7 +4,7 @@
+ from zhang_xue.gpu.kernels.rect_geometry_v234 import _segment_hits_rect_xy_v234, _segment_hits_rounded_rect_xy_v394
+ 
+ if HAS_WARP:
+-    @wp.func
++    @wp.func(inline=False)
+     def _clamp_vel_v80(
+         vx_prev: float, vy_prev: float, vx_cmd: float, vy_cmd: float,
+         dt_s: float, v_max: float, a_max: float,
+@@ -26,7 +26,7 @@
+             vy = vy * scale_v
+         return wp.vec2(vx, vy)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _decode_disk_v215(ax: float, ay: float, mode: int) -> wp.vec2:
+         # Only experimental env decoding; mode=0 exactly original V80 logic.
+         ax=wp.clamp(ax,-1.0,1.0)
+@@ -59,7 +59,7 @@
+             ay = ay / r
+         return wp.vec2(ax, ay)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _geom_physical_flags_v80(
+         x: float, y: float, vx: float, vy: float,
+         b: wp.array2d(dtype=wp.float32), n_b: int, dt_s: float, b_off: int,
+@@ -83,7 +83,7 @@
+                 break
+         return flags
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _pair_min_sep2_v80(
+         px: float, py: float, vx: float, vy: float,
+         qx: float, qy: float, ux: float, uy: float, dt_s: float,
+@@ -98,7 +98,7 @@
+         my = ry + tau * dy
+         return mx * mx + my * my
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _pair_physical_safe_v80(
+         px: float, py: float, vx: float, vy: float,
+         qx: float, qy: float, ux: float, uy: float,
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v89_hello_peer.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v89_hello_peer.py
+@@ -9,7 +9,7 @@
+ from zhang_xue.gpu.state_v67 import HAS_WARP, NetworkBuffersV67, ROUTE_TTL_US, wp
+ 
+ if HAS_WARP:
+-    @wp.func
++    @wp.func(inline=False)
+     def _capture_hello_offer_v89_lane(
+         e: int, tx: int,
+         state: NetworkBuffersV67,
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v93_validation.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v93_validation.py
+@@ -2,7 +2,7 @@
+ from zhang_xue.gpu.state_v67 import HAS_WARP, wp
+ 
+ if HAS_WARP:
+-    @wp.func
++    @wp.func(inline=False)
+     def _validate_open_actions(e: int,
+         actions: wp.array3d(dtype=wp.float32),
+         destinations: wp.array2d(dtype=wp.int32),
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v96_backup.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v96_backup.py
+@@ -15,7 +15,7 @@
+     wp.set_module_options({"enable_backward": False, "max_unroll": 2})
+     mat62f = wp.types.matrix(shape=(6, 2), dtype=wp.float32)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _clamp_vel_v96(
+         vpx: float, vpy: float, vcx: float, vcy: float,
+         dt_s: float, v_max: float, a_max: float,
+@@ -37,7 +37,7 @@
+             vy = vy * sv
+         return wp.vec2(vx, vy)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _pair_min_sep2_pts_v96(
+         px: float, py: float, vx: float, vy: float,
+         qx: float, qy: float, ux: float, uy: float, dt_s: float,
+@@ -52,7 +52,7 @@
+         my = ry + tau * dy
+         return mx * mx + my * my
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _vc_max_disc_v96(s: float, a_rel: float, dt_s: float) -> float:
+         if s <= 0.0 or dt_s <= 0.0:
+             return 0.0
+@@ -62,7 +62,7 @@
+         n=wp.max(1.0,wp.ceil((wp.sqrt(1.0+8.0*y)-1.0)*0.5))
+         return s/(n*dt_s)+sdv*(n-1.0)*0.5
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _rollout_safe_v96(
+         e: int, v_try: mat62f, n_steps: int,
+         pos: wp.array3d(dtype=wp.float32), battery: wp.array2d(dtype=wp.float32),
+@@ -127,7 +127,7 @@
+                     v_sim[u, 1] = vb[1]
+         return 1
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _pass3_pocs_v96(
+         e: int, v_init: mat62f,
+         pos: wp.array3d(dtype=wp.float32), vel: wp.array3d(dtype=wp.float32),
+@@ -195,7 +195,7 @@
+                 v_rec[u, 1] = vc[1]
+         return v_rec
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _bisect_to_brk_v96(
+         e: int, v_brk: mat62f, v_target: mat62f, n_steps: int,
+         pos: wp.array3d(dtype=wp.float32), battery: wp.array2d(dtype=wp.float32),
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/pdr_v251.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/pdr_v251.py
+@@ -11,12 +11,12 @@
+ )
+ 
+ if HAS_WARP:
+-    @wp.func
++    @wp.func(inline=False)
+     def _legacy_bucket_v395(born:int)->int:
+         q=born//PDR_BUCKET_US
+         return ((q%PDR_RING_V67)+PDR_RING_V67)%PDR_RING_V67
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def pdr_register_admitted_v384(s: NetworkBuffersV67, e: int, src: int,
+                                    seq: int, expiry: int):
+         """Track only MAC-admitted packets as receivable cohort identities.
+@@ -40,24 +40,24 @@
+         s.pdr_seq[e, src, bucket] = seq
+         s.pdr_expiry[e, src, bucket] = expiry
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def pdr_offer_v251(s: NetworkBuffersV67, e: int, src: int, seq: int, expiry: int):
+         # Source benchmark and direct PDR fixtures use this legacy API for a
+         # guaranteed admitted offer. Caller accounts one generated offer.
+         wp.atomic_add(s.pdr_gcs_offered, e, 1)
+         pdr_register_admitted_v384(s, e, src, seq, expiry)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def pdr_receive_v251(s: NetworkBuffersV67, e: int, src: int, seq: int, expiry: int):
+         _pdr_receive_v329(s, e, src, seq, expiry, 0)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def pdr_receive_source_v329(s: NetworkBuffersV67, e: int, src: int, seq: int, expiry: int):
+         # Pinned DSDV credits PHY-decoded DATA even when its timestamp expires
+         # during transit; source does not apply an application deadline at RX.
+         _pdr_receive_v329(s, e, src, seq, expiry, 1)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _pdr_receive_v329(s: NetworkBuffersV67, e: int, src: int, seq: int, expiry: int, allow_late: int):
+         if seq <= 0 or (allow_late == 0 and s.now[e] >= expiry):
+             return
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/phy.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/phy.py
+@@ -164,7 +164,7 @@
+ if HAS_WARP:
+     wp.set_module_options({"enable_backward": False})
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _is_blackout_wp(px: float, py: float) -> int:
+         if px<0.0 or py<0.0 or px>=1000.0 or py>=1000.0:
+             return 0
+@@ -176,7 +176,7 @@
+             return 1
+         return 0
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _hits_cyl_3d_wp(
+         x0: float, y0: float, z0: float,
+         x1: float, y1: float, z1: float,
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/phy_v67.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/phy_v67.py
+@@ -135,7 +135,7 @@
+ 
+ 
+ if HAS_WARP:
+-    @wp.func
++    @wp.func(inline=False)
+     def _in_blackout_v67(
+         x: float, y: float, grid_w: int, cell_size_m: float,
+         blackout_xy: wp.array2d(dtype=wp.int32), n_bo: int, blackout_r: int, bo_off: int, bo_stride: int, blackout_shape_id: int,
+@@ -158,7 +158,7 @@
+                 return 1
+         return 0
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _compute_channel_gain_v67_lane(
+         e: int, i: int,
+         pos: wp.array3d(dtype=wp.float32),
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/propulsion_energy_v393.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/propulsion_energy_v393.py
+@@ -7,7 +7,7 @@
+ from zhang_xue.gpu.state_v67 import HAS_WARP, wp
+ 
+ if HAS_WARP:
+-    @wp.func
++    @wp.func(inline=False)
+     def _zeng_accel_power_w_v393(v0x:float,v0y:float,
+                                    v1x:float,v1y:float,dt_s:float)->float:
+         v0=wp.sqrt(v0x*v0x+v0y*v0y)
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/random_scene_v230.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/random_scene_v230.py
+@@ -8,7 +8,7 @@
+ from zhang_xue.gpu.kernels.mission_v79_kernels import _mix_seed_v103
+ 
+ if HAS_WARP:
+-    @wp.func
++    @wp.func(inline=False)
+     def _v232_unit_counter(e: int, ep: int, drone: int, trial: int, seed_value: int, axis: int) -> float:
+         # Stateless, domain-separated 32-bit hash. No rejection-stream merge:
+         # each (world, episode, UAV, trial, x-vs-y) is keyed afresh.
+@@ -20,7 +20,7 @@
+         hashed = wp.uint32(_mix_seed_v103(wp.int32(key)))
+         return float(hashed >> wp.uint32(8)) * (1.0 / 16777216.0)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _v240_unit_counter(e: int, ep: int, drone: int, restart: int, trial: int, seed_value: int, axis: int) -> float:
+         """Deterministic keyed 64-bit counter; avoids V232 seed XOR world aliasing.
+ 
+@@ -38,7 +38,7 @@
+         z=z ^ (z>>wp.uint64(31))
+         return float((z>>wp.uint64(40)) & wp.uint64(16777215)) * (1.0/16777216.0)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _v242_geometry_seed(e: int, ep: int, seed_value: int) -> int:
+         """Mix the full 64-bit (seed, world, episode) key before rand_init.
+ 
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/rect_geometry_v234.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/rect_geometry_v234.py
+@@ -8,7 +8,7 @@
+ from zhang_xue.gpu.state_v67 import HAS_WARP, wp
+ 
+ if HAS_WARP:
+-    @wp.func
++    @wp.func(inline=False)
+     def _segment_hits_rect_xy_v234(
+         x0: float, y0: float, x1: float, y1: float,
+         cx: float, cy: float, hw: float, hh: float,
+@@ -40,7 +40,7 @@
+                 return 0
+         return 1
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _segment_corner_dist2_v394(x0:float,y0:float,x1:float,y1:float,cx:float,cy:float)->float:
+         dx=x1-x0
+         dy=y1-y0
+@@ -50,7 +50,7 @@
+         ey=y0+t*dy-cy
+         return ex*ex+ey*ey
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _segment_hits_rounded_rect_xy_v394(
+         x0:float,y0:float,x1:float,y1:float,
+         cx:float,cy:float,hw:float,hh:float,margin:float,
+@@ -76,7 +76,7 @@
+             return 1
+         return 0
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _segment_hits_rect3d_height_v251(
+         x0: float, y0: float, z0: float,
+         x1: float, y1: float, z1: float,
+@@ -110,19 +110,19 @@
+             return 1
+         return 0
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _segment_hits_rect3d_v234(
+         x0: float, y0: float, z0: float, x1: float, y1: float, z1: float,
+         cx: float, cy: float, hw: float, hh: float,
+     ) -> int:
+         return _segment_hits_rect3d_height_v251(x0,y0,z0,x1,y1,z1,cx,cy,hw,hh,75.0)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _rectangle_height_v251(buildings: wp.array2d(dtype=wp.float32), row: int) -> float:
+         if buildings.shape[1] == 5:
+             return buildings[row,4]
+         return 75.0
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _rect_nearest_xy_v234(x:float,y:float,bx:float,by:float,hx:float,hy:float)->wp.vec2:
+         return wp.vec2(wp.clamp(x,bx-hx,bx+hx), wp.clamp(y,by-hy,by+hy))
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/roof_diffraction_v250.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/roof_diffraction_v250.py
+@@ -58,13 +58,13 @@
+                _roof_edge_3d_db(t1,horiz,slant,z,dz,roof))
+ 
+ if HAS_WARP:
+-    @wp.func
++    @wp.func(inline=False)
+     def _knife_edge_wp_v394(v:float)->float:
+         if v<=-0.78:return 0.0
+         xv=v-0.1
+         return wp.max(0.,6.9+20.*wp.log10(wp.sqrt(xv*xv+1.)+xv))
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _roof_edge_v250(t:float,horiz:float,slant:float,z:float,dz:float,roof:float)->float:
+         if t<=0. or t>=1. or slant<=1.e-6:return 0.
+         d1=wp.max(.01,slant*t);d2=wp.max(.01,slant*(1.-t))
+@@ -72,7 +72,7 @@
+         v=perp*wp.sqrt(2.*(d1+d2)/(float(WAVELENGTH_M)*d1*d2))
+         return _knife_edge_wp_v394(v)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _roof_loss_rect_v250(x:float,y:float,z:float,dx:float,dy:float,dz:float,
+                              d:float,bx:float,by:float,hx:float,hy:float,roof:float)->float:
+         slant=wp.sqrt(d*d+dz*dz)
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/routing_v312.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/routing_v312.py
+@@ -17,7 +17,7 @@
+ 
+ if HAS_WARP:
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _v315_ctrl_enqueue(s: NetworkBuffersV67, dims: SimDimsV67, e: int, r: int, token: int, forwarded_ch: int):
+         """Exact generated-packet FIFO until bounded capacity; overflow FAILS closed.
+ 
+@@ -53,7 +53,7 @@
+         wp.atomic_add(s.dsdv_control_enqueued, e, 1)
+         wp.atomic_add(s.stats_control_generated_v312, e, 1)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _v315_ctrl_pop(s: NetworkBuffersV67, e: int, r: int) -> int:
+         count = int(s.dsdv_ctrl_count[e, r])
+         if count <= 0:
+@@ -67,7 +67,7 @@
+         s.hello_pending[e, r] = wp.uint8(1 if count > 1 else 0)
+         return token
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _v315_seen_trigger(s: NetworkBuffersV67, e: int, r: int, packet_id: int) -> int:
+         """Source Dsdv.processed_hello_packet: retain every immediate ID.
+ 
+@@ -92,7 +92,7 @@
+         s.overflow[e] = wp.uint8(1)
+         return 1
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _v315_snapshot_hello(s: NetworkBuffersV67, dims: SimDimsV67, e: int, r: int):
+         if dims.neighbor82_v377 != 0:
+             # The new 82B packet has NO distance-vector entries, no route
+@@ -106,7 +106,7 @@
+             s.hello_dv_dist[e, r, d] = s.route_dist[e, r, d]
+             s.hello_dv_mask[e, r, d] = s.route_mask[e, r, d]
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _v315_purge_dsdv(s: NetworkBuffersV67, dims: SimDimsV67, e: int, r: int, t: int):
+         """Independent source DSDV purge timer: 0.5s, strict expiry < now.
+ 
+@@ -149,7 +149,7 @@
+             _v315_ctrl_enqueue(s, dims, e, r, packet_id, 0)
+             wp.atomic_add(s.dsdv_trigger_generated, e, 1)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _v312_hello_due(s: NetworkBuffersV67, dims: SimDimsV67, e: int, r: int, t: int):
+         """Only periodic DSDV HELLO increments self-sequence +2.
+ 
+@@ -176,7 +176,7 @@
+             s.next_pid[e] = packet_id + 1
+             _v315_ctrl_enqueue(s, dims, e, r, -packet_id, 0)
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _v312_receive_dsdv(s: NetworkBuffersV67, dims: SimDimsV67, e: int, rx: int, tx: int):
+         now = s.now[e]
+         exp = now + ROUTE_TTL_US
+@@ -214,7 +214,7 @@
+                     )
+                     s.route_expiry[e, rx, dst] = exp
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _v312_receive_greedy(s: NetworkBuffersV67, dims: SimDimsV67, e: int, rx: int, tx: int):
+         now = s.now[e]
+         # Original GreedyHelloPacket carries the source drone.coords,
+@@ -262,7 +262,7 @@
+                 s.route_mask[e, rx, dst] = wp.uint32(0)
+                 s.route_expiry[e, rx, dst] = 0
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _v377_receive_neighbor_only(s: NetworkBuffersV67, dims: SimDimsV67,
+                                     e: int, rx: int, tx: int):
+         # Called only after the FULL 82B frame passed PHY decoding.
+@@ -295,7 +295,7 @@
+                 s.hello_rx_pose[e,rx,tx,k]=s.hello_active_pose[e,tx,k]
+         # V379: no legacy DSDV next-hop bookkeeping for pure Neighbor82.
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _v312_handle_hello(s: NetworkBuffersV67, dims: SimDimsV67, e: int, rx: int, tx: int):
+         if dims.neighbor82_v377 != 0:
+             _v377_receive_neighbor_only(s,dims,e,rx,tx)
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/scaffold.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/scaffold.py
+@@ -153,7 +153,7 @@
+ 
+ 
+ if HAS_WARP:
+-    @wp.func
++    @wp.func(inline=False)
+     def counts_to_canonical_ds_wp(n_pos: int, n_neg: int, lmf: float, lme: float) -> wp.vec3:
+         """FP32-safe integer-diff log-space canonical DS for NVIDIA Warp kernels."""
+         if n_pos == 0 and n_neg == 0:
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/segment_geometry_v388.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/segment_geometry_v388.py
+@@ -2,7 +2,7 @@
+ from zhang_xue.gpu.state_v67 import HAS_WARP,wp
+ 
+ if HAS_WARP:
+-    @wp.func
++    @wp.func(inline=False)
+     def _segment_dist2_v79(x0: float, y0: float, x1: float, y1: float, cx: float, cy: float) -> float:
+         dx = x1 - x0
+         dy = y1 - y0
+@@ -11,7 +11,7 @@
+         ax = x0 + t * dx - cx
+         ay = y0 + t * dy - cy
+         return ax * ax + ay * ay
+-    @wp.func
++    @wp.func(inline=False)
+     def _segment_hits_cylinder_3d_v79(
+         x0: float, y0: float, z0: float, x1: float, y1: float, z1: float,
+         bx: float, by: float, br: float, bh: float,
+--- research/zhang_xue/src/zhang_xue/gpu/kernels/source_overlap_v383.py
++++ research/zhang_xue/src/zhang_xue/gpu/kernels/source_overlap_v383.py
+@@ -11,7 +11,7 @@
+     from .ack_rf_v383 import ack_sidecar_w_v392
+     from .mac_storage_v383 import _channel_overlaps_v323,_selected_cca_channel_v384
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _accumulate_frame_rx_v394(s:NetworkBuffersV67,dims:SimDimsV67,e:int,
+             target:int,kind:int,ch:int,desired_w:float,rx:int,frame:int,
+             frame_dt:float,tx_p:float,ack_cap:int):
+@@ -43,7 +43,7 @@
+                         interference+=ack_sidecar_w_v392(s,dims,e,other,k,tx_p)*g_int
+         s.rx_interf_energy[e,idx]+=interference*frame_dt
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _source_overlap_energy_v384(s:NetworkBuffersV67,dims:SimDimsV67,e:int,
+                                     until_us:int,tx_p:float,cca_th:float):
+         dt=until_us-s.rx_interf_last_us[e,0]
+@@ -105,12 +105,12 @@
+                 if busy>=cca_th:s.rx_decoded_airtime_us[e,rx]+=dt
+         s.rx_interf_last_us[e,0]=until_us
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _source_overlap_energy_v319(s:NetworkBuffersV67,dims:SimDimsV67,e:int,
+                                     until_us:int,tx_p:float):
+         _source_overlap_energy_v384(s,dims,e,until_us,tx_p,float(UAVNETSIM_CCA_W))
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _source_frame_sinr_v319(s:NetworkBuffersV67,dims:SimDimsV67,e:int,
+                  tx:int,rx:int,kind:int,duration:int,noise_w:float)->float:
+         if s.radio_alive[e,tx]==wp.uint8(0) or s.radio_alive[e,rx]==wp.uint8(0):
+--- scripts/gpu/one_hop_world_v365.py
++++ scripts/gpu/one_hop_world_v365.py
+@@ -31,7 +31,7 @@
+     from zhang_xue.gpu.state_v67 import NetworkBuffersV67,SimDimsV67,ROUTE_TTL_US,PKT_DATA
+ 
+ 
+-    @wp.func
++    @wp.func(inline=False)
+     def _one_hop_allowed_v365(
+         s:NetworkBuffersV67,d:SimDimsV67,e:int,u:int,neighbor:int,
+         mission_mask:wp.array3d(dtype=wp.uint8),

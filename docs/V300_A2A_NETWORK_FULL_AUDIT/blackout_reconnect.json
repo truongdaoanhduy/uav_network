@@ -1,0 +1,20 @@
+{
+  "status": "V300_BLACKOUT_STORE_AND_RECONNECT_PASS",
+  "scope": "Real CUDA Warp A2A PHY metric-circle blackout; link down -> retain evidence -> HELLO reconnect -> GCS delivery",
+  "gain_in_blackout_uav_to_gcs": 0.0,
+  "route_in_blackout": -1,
+  "application_destination_in_blackout": -1,
+  "gcs_packets_while_blocked": 0,
+  "gain_outside_blackout_uav_to_gcs": 1.303556929066474e-09,
+  "route_after_reconnect": 6,
+  "application_destination_after_reconnect": 6,
+  "stats": {
+    "stats_gcs": 1,
+    "stats_e2e": 1,
+    "stats_mac_ack": 2,
+    "stats_retry": 0,
+    "stats_drop": 0,
+    "overflow": 0
+  },
+  "gcs_origin0_cell3_generation": 3
+}

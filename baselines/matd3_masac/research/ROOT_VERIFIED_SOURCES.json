@@ -1,0 +1,14 @@
+{
+  "primary_pages_opened_by_root": [
+    "https://arxiv.org/pdf/1509.02971",
+    "https://proceedings.mlr.press/v80/fujimoto18a/fujimoto18a.pdf",
+    "https://proceedings.mlr.press/v9/glorot10a",
+    "https://proceedings.mlr.press/v15/glorot11a/glorot11a.pdf",
+    "https://proceedings.iclr.cc/paper_files/paper/2025/file/741aab8b41a2987867acc9939ad50383-Paper-Conference.pdf",
+    "https://proceedings.mlr.press/v267/lee25u.html",
+    "https://arxiv.org/html/2502.15280v2",
+    "https://proceedings.mlr.press/v37/ioffe15.html",
+    "https://arxiv.org/abs/1607.06450"
+  ],
+  "scope": "Read official/author primary sources; exact relevant sections found for DDPG/TD3 architectures, SimBa input normalization and rectifier unbounded behavior. No journal quartile or CORE-rank claim."
+}

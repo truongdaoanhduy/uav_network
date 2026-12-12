@@ -113,13 +113,13 @@ def kinematic_safety_shield(
         v_norm = float(math.hypot(v_cand[0], v_cand[1]))
         brk_x = (abs(v_cand[0]) * v_norm) / (2.0 * a_max_mps2) if a_max_mps2 > 0 else 0.0
         brk_y = (abs(v_cand[1]) * v_norm) / (2.0 * a_max_mps2) if a_max_mps2 > 0 else 0.0
-        if p1[0] - (brk_x if v_cand[0] < 0.0 else 0.0) < wall_margin_m - 1e-6:
+        if p1[0] - (brk_x if v_cand[0] < 0.0 else 0.0) < wall_margin_m - 1e-4:
             return False
-        if p1[0] + (brk_x if v_cand[0] > 0.0 else 0.0) > map_size_m - wall_margin_m + 1e-6:
+        if p1[0] + (brk_x if v_cand[0] > 0.0 else 0.0) > map_size_m - wall_margin_m + 1e-4:
             return False
-        if p1[1] - (brk_y if v_cand[1] < 0.0 else 0.0) < wall_margin_m - 1e-6:
+        if p1[1] - (brk_y if v_cand[1] < 0.0 else 0.0) < wall_margin_m - 1e-4:
             return False
-        if p1[1] + (brk_y if v_cand[1] > 0.0 else 0.0) > map_size_m - wall_margin_m + 1e-6:
+        if p1[1] + (brk_y if v_cand[1] > 0.0 else 0.0) > map_size_m - wall_margin_m + 1e-4:
             return False
         # Building segment clearance + FULL physical braking clearance (removes *0.5 bug)
         from zhang_xue.environment.rect_geometry_v234 import building_segment_hits, is_rectangle
@@ -164,14 +164,8 @@ def kinematic_safety_shield(
         if s <= 0.0 or dt_s <= 0.0:
             return 0.0
         step_dv = max(1e-6, a_rel * dt_s)
-        d1 = step_dv * dt_s
-        if s <= d1:
-            return s / dt_s
-        if s <= 3.0 * d1:
-            return (s / dt_s + step_dv) * 0.5
-        if s <= 6.0 * d1:
-            return (s / dt_s + 3.0 * step_dv) / 3.0
-        return (s / dt_s + 6.0 * step_dv) * 0.25
+        n=max(1,math.ceil((math.sqrt(1.0+8.0*s/(step_dv*dt_s))-1.0)*0.5))
+        return s/(n*dt_s)+step_dv*(n-1)*0.5
 
     # Build deterministic kinematic sample grid around v_prev for projection fallback
     angles = np.linspace(0.0, 2.0 * math.pi, 16, endpoint=False)

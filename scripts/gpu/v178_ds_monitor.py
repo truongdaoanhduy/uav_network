@@ -85,7 +85,7 @@ if HAS_WARP:
         legal:wp.array(dtype=wp.int32),num_legal:int,
         legal_mask:wp.array2d(dtype=wp.uint8),random_geometry:int,
         out:wp.array2d(dtype=wp.float32),
-        logmf:float,logme:float,eta:float,static_raw_count:int,
+        logmf:wp.float64,logme:wp.float64,eta:float,static_raw_count:int,
         confirm:float,ceiling:float,
     ):
         e=wp.tid()

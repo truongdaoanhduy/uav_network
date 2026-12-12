@@ -1,0 +1,2040 @@
+diff --git a/research/zhang_xue/src/zhang_xue/communication/channel.py b/research/zhang_xue/src/zhang_xue/communication/channel.py
+index bb32bbf..bba4438 100644
+--- a/research/zhang_xue/src/zhang_xue/communication/channel.py
++++ b/research/zhang_xue/src/zhang_xue/communication/channel.py
+@@ -3,31 +3,42 @@ from .common import *
+ 
+ class _NetworkChannelMixin:
+ 
+-    def _aggregate_rx_power_at(self, node_id: int) -> float:
+-        total_w = 0.0
++    def _channel_overlaps(self, ch_a: int, ch_b: int) -> bool:
++        if not getattr(self,'source_multichannel',False):
++            return True
++        return abs(int(ch_a)-int(ch_b))<5
++
++    def _aggregate_rx_power_at(self, node_id: int, channel_id: int = 1) -> float:
++        total_w=0.0
+         for j in range(self.radio_n):
+-            if j == node_id:
+-                continue
+-            if self.radios[j].mac_state in (ST_TX_DATA, ST_TX_MAC_ACK):
+-                total_w += self.tx_power_per_radio[j] * self.chan_gain[j, node_id]
++            if j==node_id or not self.radio_alive[j]:continue
++            radio=self.radios[j]
++            if radio.mac_state in (ST_TX_DATA,ST_TX_MAC_ACK) and self._channel_overlaps(channel_id,radio.tx_channel_id):
++                power=radio.tx_frame_power_w if radio.tx_frame_power_w>0. else self.tx_power_per_radio[j]
++                total_w+=power*self.chan_gain[j,node_id]
+         return total_w
+ 
+     def _is_channel_busy_at(self, node_id: int) -> bool:
+         return bool(self._aggregate_rx_power_at(node_id) >= self.cca_th_w)
+ 
+ 
+-    def _compute_interference_at(self, rx: int, exclude_tx: int) -> float:
+-        interf = 0.0
++    def _compute_interference_at(self,rx:int,exclude_tx:int,channel_id:int=1)->float:
++        interf=0.0
+         for m in range(self.radio_n):
+-            if m == rx or m == exclude_tx:
+-                continue
+-            if self.radios[m].mac_state in (ST_TX_DATA, ST_TX_MAC_ACK):
+-                interf += self.tx_power_per_radio[m] * self.chan_gain[m, rx]
++            if m==rx or m==exclude_tx or not self.radio_alive[m]:continue
++            radio=self.radios[m]
++            if radio.mac_state in (ST_TX_DATA,ST_TX_MAC_ACK) and self._channel_overlaps(channel_id,radio.tx_channel_id):
++                power=radio.tx_frame_power_w if radio.tx_frame_power_w>0. else self.tx_power_per_radio[m]
++                interf+=power*self.chan_gain[m,rx]
+         return interf
+ 
+ 
+     def _start_tx(self, tx: int, is_ack: bool, ready_mask: int = 0) -> None:
+         r = self.radios[tx]
++        # RF is latched at the instant transmission begins, not decoded using
++        # a later learned power or a different receiver channel.
++        r.tx_frame_power_w=float(self.tx_power_per_radio[tx])
++        r.tx_channel_id=int(getattr(r.active_pkt,'channel_id',1)) if not is_ack else int(r.ack_pend_channel)
+         # DIFS/backoff can outlive the packet selected while the radio was idle.
+         if not is_ack and r.active_pkt is not None and self.sim_time_us >= r.active_pkt.expire_us:
+             self.stats["drop_ttl"] += 1
+@@ -69,7 +80,7 @@ class _NetworkChannelMixin:
+             if rx == tx:
+                 continue
+             rr = self.radios[rx]
+-            p_rx = self.tx_power_per_radio[tx] * self.chan_gain[tx, rx]
++            p_rx = r.tx_frame_power_w * self.chan_gain[tx, rx] if self._channel_overlaps(r.tx_channel_id, self.radios[rx].tx_channel_id) else 0.0
+ 
+             # Freeze ongoing DIFS or BACKOFF if aggregate CCA energy exceeds threshold
+             # Same-slot contenders were selected before any of them started TX.
+@@ -103,10 +114,11 @@ class _NetworkChannelMixin:
+                     rr.rx_locked_pkt_id = pkt_id
+                     rr.rx_corrupted = False
+                     rr.rx_sig_w = p_rx
+-                    rr.rx_max_interf_w = self._compute_interference_at(rx, exclude_tx=tx)
++                    rr.rx_max_interf_w = self._compute_interference_at(rx,exclude_tx=tx,channel_id=r.tx_channel_id)
+             else:
+                 # Mid-packet interferer! Update worst-case interference on existing RX lock
+-                interf = self._compute_interference_at(rx, exclude_tx=rr.rx_locked_tx)
++                interf = self._compute_interference_at(rx, exclude_tx=rr.rx_locked_tx,
++                                                       channel_id=self.radios[rr.rx_locked_tx].tx_channel_id)
+                 if interf > rr.rx_max_interf_w:
+                     rr.rx_max_interf_w = interf
+ 
+@@ -126,8 +138,8 @@ class _NetworkChannelMixin:
+             # Match Warp block-fading at a window boundary: validate the old
+             # block with its own peak interference, then sample the new block.
+             prior_ok = lock.rx_sig_w >= (self.noise_power_w + lock.rx_max_interf_w) * self.snr_th_lin
+-            signal = self.tx_power_per_radio[tx] * self.chan_gain[tx, rx]
+-            interference = self._compute_interference_at(rx, exclude_tx=tx)
++            signal = self.radios[tx].tx_frame_power_w * self.chan_gain[tx, rx]
++            interference = self._compute_interference_at(rx, exclude_tx=tx, channel_id=self.radios[tx].tx_channel_id)
+             if not prior_ok or signal <= 0.0 or signal < (self.noise_power_w + interference) * self.snr_th_lin:
+                 # Leave a live lock in place until frame completion; no late capture.
+                 lock.rx_corrupted = True
+diff --git a/research/zhang_xue/src/zhang_xue/communication/common.py b/research/zhang_xue/src/zhang_xue/communication/common.py
+index efbf23d..48e6aa4 100644
+--- a/research/zhang_xue/src/zhang_xue/communication/common.py
++++ b/research/zhang_xue/src/zhang_xue/communication/common.py
+@@ -221,8 +221,11 @@ def is_in_blackout(
+             if dx * dx + dy * dy <= radius_m ** 2:
+                 return True
+         return False
+-    cx = max(0, min(grid_w - 1, int(pos[0] // cell_size_m)))
+-    cy = max(0, min(grid_w - 1, int(pos[1] // cell_size_m)))
++    x,y=float(pos[0]),float(pos[1])
++    if not (0.0<=x<grid_w*cell_size_m and 0.0<=y<grid_w*cell_size_m):
++        return False
++    cx = max(0, min(grid_w - 1, int(math.floor(x / cell_size_m))))
++    cy = max(0, min(grid_w - 1, int(math.floor(y / cell_size_m))))
+     return any(abs(cx - region[0]) + abs(cy - region[1]) <=
+                (int(region[2]) if len(region) == 3 else manhattan_r) for region in centers)
+ 
+@@ -322,6 +325,9 @@ class RadioState:
+     tx_is_ack: bool = False
+     tx_pkt_id: int = -1
+     tx_ack_dst: int = -1
++    tx_frame_power_w: float = 0.0  # latched at TX start, not mutable desired power
++    tx_channel_id: int = 1  # upstream 802.11b channel 1,6,11
++    ack_pend_channel: int = 1
+     # Pending MAC ACK (bypasses FIFO queue per UavNetSim)
+     ack_pend_dst: int = -1
+     ack_pend_pkt_id: int = -1
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/kernels/ack_carry_energy_v392.py b/research/zhang_xue/src/zhang_xue/gpu/kernels/ack_carry_energy_v392.py
+index 8e48d13..ba4c820 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/ack_carry_energy_v392.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/ack_carry_energy_v392.py
+@@ -1,31 +1,35 @@
+ """V392 per-physical ACK TX energy when main/sidecar frame spans MAC slices."""
+-from zhang_xue.gpu.state_v67 import (
+-    wp, NetworkBuffersV67, SimDimsV67, ST_TX_ACK, ST_TX, PKT_E2E_ACK,
+-    SOURCE_PHY_ACK_CAP, NEVER_US, TX_MAC_ACK_US,
+-)
++from zhang_xue.gpu.state_v67 import HAS_WARP
++if HAS_WARP:
++    from zhang_xue.gpu.state_v67 import (
++        HAS_WARP, wp, NetworkBuffersV67, SimDimsV67, ST_TX_ACK, ST_TX, PKT_E2E_ACK,
++        SOURCE_PHY_ACK_CAP, NEVER_US, TX_MAC_ACK_US,
++    )
+ 
+-@wp.func
+-def apply_ack_carry_energy_v392(s:NetworkBuffersV67,dims:SimDimsV67,
+-        e:int,r:int,carry_us:int,tx_p:float,sign:float):
+-    """Cancel prior carry or add next carry using actual latched ACK power.
++    @wp.func
++    def apply_ack_carry_energy_v392(s:NetworkBuffersV67,dims:SimDimsV67,
++            e:int,r:int,carry_us:int,tx_p:float,sign:float):
++        """Cancel prior carry or add next carry using actual latched ACK power.
+ 
+-    Preserves the original relative RF energy tally, including each source
+-    ACK sidecar that is overlapping a regular MAC main frame.
+-    """
+-    if dims.ack_power_control_v392 != 0:
+-        is_ack_main=int(s.state[e,r]) == ST_TX_ACK
+-        if int(s.state[e,r]) == ST_TX and int(s.next_hop[e,r]) >= 0:
+-            slot_ack=int(s.active_slot[e,r])
+-            if slot_ack >= 0 and int(s.q_type[e,r,slot_ack]) == PKT_E2E_ACK:
+-                is_ack_main=True
+-        if is_ack_main:
+-            s.ack_extra_energy_j_v392[e,r] += sign*(
+-                s.frame_tx_power[e,r]-tx_p)*5.e-6*float(carry_us)
+-        if dims.route_mode == 2:
+-            for ack_k in range(SOURCE_PHY_ACK_CAP):
+-                ack_idx=r+ack_k*dims.n_radio
+-                ack_end=s.direct_ack_end[e,ack_idx]
+-                if ack_end != NEVER_US:
+-                    ack_carry=wp.clamp(s.now[e]-(ack_end-TX_MAC_ACK_US),0,TX_MAC_ACK_US)
+-                    s.ack_extra_energy_j_v392[e,r] += sign*(
+-                        s.direct_ack_power_v392[e,ack_idx]-tx_p)*5.e-6*float(ack_carry)
++        Preserves the original relative RF energy tally, including each source
++        ACK sidecar that is overlapping a regular MAC main frame.
++        """
++        if s.radio_alive[e,r]==wp.uint8(0):
++            return
++        if dims.ack_power_control_v392 != 0:
++            is_ack_main=int(s.state[e,r]) == ST_TX_ACK
++            if int(s.state[e,r]) == ST_TX and int(s.next_hop[e,r]) >= 0:
++                slot_ack=int(s.active_slot[e,r])
++                if slot_ack >= 0 and int(s.q_type[e,r,slot_ack]) == PKT_E2E_ACK:
++                    is_ack_main=True
++            if is_ack_main:
++                s.ack_extra_energy_j_v392[e,r] += sign*(
++                    s.frame_tx_power[e,r]-tx_p)*(dims.pa_slope * 1.0e-6)*float(carry_us)
++            if dims.route_mode == 2:
++                for ack_k in range(SOURCE_PHY_ACK_CAP):
++                    ack_idx=r+ack_k*dims.n_radio
++                    ack_end=s.direct_ack_end[e,ack_idx]
++                    if ack_end != NEVER_US:
++                        ack_carry=wp.clamp(s.now[e]-(ack_end-TX_MAC_ACK_US),0,TX_MAC_ACK_US)
++                        s.ack_extra_energy_j_v392[e,r] += sign*(
++                            s.direct_ack_power_v392[e,ack_idx]-tx_p)*(dims.pa_slope * 1.0e-6)*float(ack_carry)
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/kernels/ack_power_v373.py b/research/zhang_xue/src/zhang_xue/gpu/kernels/ack_power_v373.py
+index 7b4e04c..b93e6bc 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/ack_power_v373.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/ack_power_v373.py
+@@ -1,4 +1,4 @@
+-"""V373 ACK RF power PA correction for actual on-air ACK-only time.
++"""DEPRECATED: V373 ACK RF power PA correction for actual on-air ACK-only time.
+ 
+ Original motion debits baseline 1W during all radio TX; HELLO/DATA have their
+ own compensating per-frame RF PA charges. The only remaining TX kinds in
+@@ -26,8 +26,11 @@ if HAS_WARP:
+                 battery[e,u]=0.0
+                 net.radio_alive[e,u]=wp.uint8(0)
+             return
+-        ack_us=net.tx_airtime[e,u]-net.hello_tx_airtime_us[e,u]-net.data_tx_airtime_us[e,u]
+-        if ack_us<0:
++        total=net.tx_airtime[e,u]
++        hello=net.hello_tx_airtime_us[e,u]
++        data=net.data_tx_airtime_us[e,u]
++        ack_us=total-hello-data
++        if total<0 or hello<0 or data<0 or ack_us<0:
+             # A corrupt/unsupported packet layout must not credit fake energy.
+             net.overflow[e]=wp.uint8(1)
+             return
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/kernels/data_power_v343.py b/research/zhang_xue/src/zhang_xue/gpu/kernels/data_power_v343.py
+index b250887..4b75376 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/data_power_v343.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/data_power_v343.py
+@@ -1,4 +1,4 @@
+-"""V343 actual frame-power DATA energy correction to 100 mW radio baseline.
++"""DEPRECATED: V343 actual frame-power DATA energy correction to 100 mW radio baseline.
+ 
+ Pairs with events_v67 cross-window DATA airtime accounting. PHY power was
+ captured at frame TX start (never changed mid-frame), excludes HELLO/ACK.
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/kernels/event_finish_v383.py b/research/zhang_xue/src/zhang_xue/gpu/kernels/event_finish_v383.py
+index b56ddba..19adcb5 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/event_finish_v383.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/event_finish_v383.py
+@@ -1,58 +1,59 @@
+ """v6.7/v7.1 Parameterized Warp CSMA/CA Discrete-Event Step Kernel."""
+ from __future__ import annotations
+-from zhang_xue.gpu.kernels.ack_rf_v383 import ack_tx_w_v383
++from zhang_xue.gpu.state_v67 import HAS_WARP
++if HAS_WARP:
++    from zhang_xue.gpu.kernels.ack_rf_v383 import ack_tx_w_v383
+ 
+-from zhang_xue.gpu.kernels.mac_rng_v251 import mac_draw_v251, mac_next_state_v251
+-from zhang_xue.gpu.kernels.mac_v67 import (
+-    _busy_v67,
+-    _deliver_data_v67,
+-    _deliver_e2e_ack_v67,
+-    _handle_hello_v67,
+-    _promote_pos_v67,
+-    _qpop_pos_v67,
+-    _qpush_v67,
+-    _rand_slot_v67,
+-    _source_attempt_bucket_v318,
+-    _start_v67,
+-    _sum_interf_v67,
+-    _source_overlap_energy_v319,
+-    _source_frame_sinr_v319,
+-    _flush_rx_interf_v307,
+-    _refresh_interf_v307,
+-    _v337_main_tx_w,
+-)
+-from zhang_xue.gpu.state_v67 import (
+-    HAS_WARP,
+-    HELLO_INT_US,
+-    HELLO_V89_TX_US,
+-    NEIGHBOR82_TX_US,
+-    E2E_ACK_FRAME_US,
+-    UPSTREAM_HELLO_US,
+-    HELLO_JITTER_MIN_US,
+-    HELLO_JITTER_MAX_US,
+-    DSDV_PURGE_US,
+-    DSDV_CTRL_CAP,
+-    SOURCE_PHY_ACK_CAP,
+-    DSDV_FEED_POLL_US,
+-    DSDV_WAITING_POLL_US,
+-    NEVER_US,
+-    PKT_DATA,
+-    PKT_E2E_ACK,
+-    PKT_HELLO,
+-    ST_BACKOFF,
+-    ST_DIFS,
+-    ST_IDLE,
+-    ST_SIFS,
+-    ST_TX,
+-    ST_TX_ACK,
+-    ST_WAIT_ACK,
+-    TX_MAC_ACK_US,
+-    NetworkBuffersV67,
+-    SimDimsV67,
+-    wp,
+-)
++    from zhang_xue.gpu.kernels.mac_rng_v251 import mac_draw_v251, mac_next_state_v251
++    from zhang_xue.gpu.kernels.mac_v67 import (
++        _busy_v67,
++        _deliver_data_v67,
++        _deliver_e2e_ack_v67,
++        _handle_hello_v67,
++        _promote_pos_v67,
++        _qpop_pos_v67,
++        _qpush_v67,
++        _rand_slot_v67,
++        _source_attempt_bucket_v318,
++        _start_v67,
++        _sum_interf_v67,
++        _source_overlap_energy_v319,
++        _source_frame_sinr_v319,
++        _flush_rx_interf_v307,
++        _refresh_interf_v307,
++        _v337_main_tx_w,
++    )
++    from zhang_xue.gpu.state_v67 import (
++        HAS_WARP,
++        HELLO_INT_US,
++        HELLO_V89_TX_US,
++        NEIGHBOR82_TX_US,
++        E2E_ACK_FRAME_US,
++        UPSTREAM_HELLO_US,
++        HELLO_JITTER_MIN_US,
++        HELLO_JITTER_MAX_US,
++        DSDV_PURGE_US,
++        DSDV_CTRL_CAP,
++        SOURCE_PHY_ACK_CAP,
++        DSDV_FEED_POLL_US,
++        DSDV_WAITING_POLL_US,
++        NEVER_US,
++        PKT_DATA,
++        PKT_E2E_ACK,
++        PKT_HELLO,
++        ST_BACKOFF,
++        ST_DIFS,
++        ST_IDLE,
++        ST_SIFS,
++        ST_TX,
++        ST_TX_ACK,
++        ST_WAIT_ACK,
++        TX_MAC_ACK_US,
++        NetworkBuffersV67,
++        SimDimsV67,
++        wp,
++    )
+ 
+-if HAS_WARP:
+     # The network simulation is forward-only; learner gradients are PyTorch.
+     # Avoid compiling unused Warp adjoints for the large event kernel.
+     wp.set_module_options({"enable_backward": False})
+@@ -87,11 +88,11 @@ if HAS_WARP:
+             if slot>=0 and int(s.q_type[e,tx,slot])==PKT_DATA:
+                 s.data_tx_airtime_us[e,tx] += finished_us
+                 if dims.data_power_control != 0:
+-                    s.data_extra_energy_j[e,tx] += (s.frame_tx_power[e,tx]-s.tx_power_current[e])*5.0e-6*float(finished_us)
++                    s.data_extra_energy_j[e,tx] += (s.frame_tx_power[e,tx]-s.tx_power_current[e])*(dims.pa_slope * 1.0e-6)*float(finished_us)
+         if st == ST_TX and s.next_hop[e,tx] < 0:
+             s.hello_tx_airtime_us[e,tx] += finished_us
+             if dims.hello_power_control != 0:
+-                s.hello_extra_energy_j[e,tx] += (s.frame_tx_power[e,tx]-s.tx_power_current[e]) * 5.0e-6 * float(finished_us)
++                s.hello_extra_energy_j[e,tx] += (s.frame_tx_power[e,tx]-s.tx_power_current[e]) * (dims.pa_slope * 1.0e-6) * float(finished_us)
+         if dims.ack_power_control_v392 != 0:
+             is_ack_frame=(st == ST_TX_ACK)
+             if st == ST_TX and s.next_hop[e,tx] >= 0:
+@@ -101,7 +102,7 @@ if HAS_WARP:
+             if is_ack_frame:
+                 s.ack_extra_energy_j_v392[e,tx] += (
+                     s.frame_tx_power[e,tx]-s.tx_power_current[e]
+-                )*5.e-6*float(finished_us)
++                )*(dims.pa_slope * 1.0e-6)*float(finished_us)
+         s.state[e, tx] = wp.int8(ST_IDLE)
+         s.deadline[e, tx] = NEVER_US
+         if st == ST_TX_ACK:
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py b/research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py
+index bc5248e..40d39e6 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py
+@@ -1,58 +1,59 @@
+ """v6.7/v7.1 Parameterized Warp CSMA/CA Discrete-Event Step Kernel."""
+ from __future__ import annotations
+-from zhang_xue.gpu.kernels.ack_rf_v383 import ack_tx_w_v383, ack_tx_w_v392
++from zhang_xue.gpu.state_v67 import HAS_WARP
++if HAS_WARP:
++    from zhang_xue.gpu.kernels.ack_rf_v383 import ack_tx_w_v383, ack_tx_w_v392
+ 
+-from zhang_xue.gpu.kernels.mac_rng_v251 import mac_draw_v251, mac_next_state_v251
+-from zhang_xue.gpu.kernels.mac_v67 import (
+-    _busy_v67,
+-    _deliver_data_v67,
+-    _deliver_e2e_ack_v67,
+-    _handle_hello_v67,
+-    _promote_pos_v67,
+-    _qpop_pos_v67,
+-    _qpush_v67,
+-    _rand_slot_v67,
+-    _source_attempt_bucket_v318,
+-    _start_v67,
+-    _sum_interf_v67,
+-    _source_overlap_energy_v319,
+-    _source_frame_sinr_v319,
+-    _flush_rx_interf_v307,
+-    _refresh_interf_v307,
+-    _v337_main_tx_w,
+-)
+-from zhang_xue.gpu.state_v67 import (
+-    HAS_WARP,
+-    HELLO_INT_US,
+-    HELLO_V89_TX_US,
+-    NEIGHBOR82_TX_US,
+-    E2E_ACK_FRAME_US,
+-    UPSTREAM_HELLO_US,
+-    HELLO_JITTER_MIN_US,
+-    HELLO_JITTER_MAX_US,
+-    DSDV_PURGE_US,
+-    DSDV_CTRL_CAP,
+-    SOURCE_PHY_ACK_CAP,
+-    DSDV_FEED_POLL_US,
+-    DSDV_WAITING_POLL_US,
+-    NEVER_US,
+-    PKT_DATA,
+-    PKT_E2E_ACK,
+-    PKT_HELLO,
+-    ST_BACKOFF,
+-    ST_DIFS,
+-    ST_IDLE,
+-    ST_SIFS,
+-    ST_TX,
+-    ST_TX_ACK,
+-    ST_WAIT_ACK,
+-    TX_MAC_ACK_US,
+-    NetworkBuffersV67,
+-    SimDimsV67,
+-    wp,
+-)
++    from zhang_xue.gpu.kernels.mac_rng_v251 import mac_draw_v251, mac_next_state_v251
++    from zhang_xue.gpu.kernels.mac_v67 import (
++        _busy_v67,
++        _deliver_data_v67,
++        _deliver_e2e_ack_v67,
++        _handle_hello_v67,
++        _promote_pos_v67,
++        _qpop_pos_v67,
++        _qpush_v67,
++        _rand_slot_v67,
++        _source_attempt_bucket_v318,
++        _start_v67,
++        _sum_interf_v67,
++        _source_overlap_energy_v319,
++        _source_frame_sinr_v319,
++        _flush_rx_interf_v307,
++        _refresh_interf_v307,
++        _v337_main_tx_w,
++    )
++    from zhang_xue.gpu.state_v67 import (
++        HAS_WARP,
++        HELLO_INT_US,
++        HELLO_V89_TX_US,
++        NEIGHBOR82_TX_US,
++        E2E_ACK_FRAME_US,
++        UPSTREAM_HELLO_US,
++        HELLO_JITTER_MIN_US,
++        HELLO_JITTER_MAX_US,
++        DSDV_PURGE_US,
++        DSDV_CTRL_CAP,
++        SOURCE_PHY_ACK_CAP,
++        DSDV_FEED_POLL_US,
++        DSDV_WAITING_POLL_US,
++        NEVER_US,
++        PKT_DATA,
++        PKT_E2E_ACK,
++        PKT_HELLO,
++        ST_BACKOFF,
++        ST_DIFS,
++        ST_IDLE,
++        ST_SIFS,
++        ST_TX,
++        ST_TX_ACK,
++        ST_WAIT_ACK,
++        TX_MAC_ACK_US,
++        NetworkBuffersV67,
++        SimDimsV67,
++        wp,
++    )
+ 
+-if HAS_WARP:
+     # The network simulation is forward-only; learner gradients are PyTorch.
+     # Avoid compiling unused Warp adjoints for the large event kernel.
+     wp.set_module_options({"enable_backward": False})
+@@ -334,7 +335,7 @@ if HAS_WARP:
+             ai=tx+ack_slot*dims.n_radio
+             s.ack_extra_energy_j_v392[e,tx] += (
+                 s.direct_ack_power_v392[e,ai]-s.tx_power_current[e]
+-            )*5.0e-6*float(TX_MAC_ACK_US)
++            )*(dims.pa_slope * 1.0e-6)*float(TX_MAC_ACK_US)
+         ack_index = tx + ack_slot*dims.n_radio
+         s.direct_ack_end[e,ack_index] = NEVER_US
+         rx = int(s.direct_ack_dst[e,ack_index])
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py b/research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py
+index e6d486b..7bd0577 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py
+@@ -1,59 +1,60 @@
+ """v6.7/v7.1 Parameterized Warp CSMA/CA Discrete-Event Step Kernel."""
+ from __future__ import annotations
+-from zhang_xue.gpu.kernels.ack_rf_v383 import ack_tx_w_v383
+-from zhang_xue.gpu.kernels.ack_carry_energy_v392 import apply_ack_carry_energy_v392
++from zhang_xue.gpu.state_v67 import HAS_WARP
++if HAS_WARP:
++    from zhang_xue.gpu.kernels.ack_rf_v383 import ack_tx_w_v383
++    from zhang_xue.gpu.kernels.ack_carry_energy_v392 import apply_ack_carry_energy_v392
+ 
+-from zhang_xue.gpu.kernels.mac_rng_v251 import mac_draw_v251, mac_next_state_v251
+-from zhang_xue.gpu.kernels.mac_v67 import (
+-    _busy_v67,
+-    _deliver_data_v67,
+-    _deliver_e2e_ack_v67,
+-    _handle_hello_v67,
+-    _promote_pos_v67,
+-    _qpop_pos_v67,
+-    _qpush_v67,
+-    _rand_slot_v67,
+-    _source_attempt_bucket_v318,
+-    _start_v67,
+-    _sum_interf_v67,
+-    _source_overlap_energy_v384,
+-    _source_frame_sinr_v319,
+-    _flush_rx_interf_v307,
+-    _refresh_interf_v307,
+-    _v337_main_tx_w,
+-)
+-from zhang_xue.gpu.state_v67 import (
+-    HAS_WARP,
+-    HELLO_INT_US,
+-    HELLO_V89_TX_US,
+-    NEIGHBOR82_TX_US,
+-    E2E_ACK_FRAME_US,
+-    UPSTREAM_HELLO_US,
+-    HELLO_JITTER_MIN_US,
+-    HELLO_JITTER_MAX_US,
+-    DSDV_PURGE_US,
+-    DSDV_CTRL_CAP,
+-    SOURCE_PHY_ACK_CAP,
+-    DSDV_FEED_POLL_US,
+-    DSDV_WAITING_POLL_US,
+-    NEVER_US,
+-    PKT_DATA,
+-    PKT_E2E_ACK,
+-    PKT_HELLO,
+-    ST_BACKOFF,
+-    ST_DIFS,
+-    ST_IDLE,
+-    ST_SIFS,
+-    ST_TX,
+-    ST_TX_ACK,
+-    ST_WAIT_ACK,
+-    TX_MAC_ACK_US,
+-    NetworkBuffersV67,
+-    SimDimsV67,
+-    wp,
+-)
++    from zhang_xue.gpu.kernels.mac_rng_v251 import mac_draw_v251, mac_next_state_v251
++    from zhang_xue.gpu.kernels.mac_v67 import (
++        _busy_v67,
++        _deliver_data_v67,
++        _deliver_e2e_ack_v67,
++        _handle_hello_v67,
++        _promote_pos_v67,
++        _qpop_pos_v67,
++        _qpush_v67,
++        _rand_slot_v67,
++        _source_attempt_bucket_v318,
++        _start_v67,
++        _sum_interf_v67,
++        _source_overlap_energy_v384,
++        _source_frame_sinr_v319,
++        _flush_rx_interf_v307,
++        _refresh_interf_v307,
++        _v337_main_tx_w,
++    )
++    from zhang_xue.gpu.state_v67 import (
++        HAS_WARP,
++        HELLO_INT_US,
++        HELLO_V89_TX_US,
++        NEIGHBOR82_TX_US,
++        E2E_ACK_FRAME_US,
++        UPSTREAM_HELLO_US,
++        HELLO_JITTER_MIN_US,
++        HELLO_JITTER_MAX_US,
++        DSDV_PURGE_US,
++        DSDV_CTRL_CAP,
++        SOURCE_PHY_ACK_CAP,
++        DSDV_FEED_POLL_US,
++        DSDV_WAITING_POLL_US,
++        NEVER_US,
++        PKT_DATA,
++        PKT_E2E_ACK,
++        PKT_HELLO,
++        ST_BACKOFF,
++        ST_DIFS,
++        ST_IDLE,
++        ST_SIFS,
++        ST_TX,
++        ST_TX_ACK,
++        ST_WAIT_ACK,
++        TX_MAC_ACK_US,
++        NetworkBuffersV67,
++        SimDimsV67,
++        wp,
++    )
+ 
+-if HAS_WARP:
+     # The network simulation is forward-only; learner gradients are PyTorch.
+     # Avoid compiling unused Warp adjoints for the large event kernel.
+     wp.set_module_options({"enable_backward": False})
+@@ -154,11 +155,11 @@ if HAS_WARP:
+                 if active>=0 and int(s.q_type[e,r,active])==PKT_DATA:
+                     s.data_tx_airtime_us[e,r] -= carry_us
+                     if dims.data_power_control != 0:
+-                        s.data_extra_energy_j[e,r] -= (s.frame_tx_power[e,r]-tx_p)*5.0e-6*float(carry_us)
++                        s.data_extra_energy_j[e,r] -= (s.frame_tx_power[e,r]-tx_p)*(dims.pa_slope * 1.0e-6)*float(carry_us)
+             if int(s.state[e,r]) == ST_TX and s.next_hop[e,r] < 0:
+                 s.hello_tx_airtime_us[e,r] -= carry_us
+                 if dims.hello_power_control != 0:
+-                    s.hello_extra_energy_j[e,r] -= (s.frame_tx_power[e,r]-tx_p) * 5.0e-6 * float(carry_us)
++                    s.hello_extra_energy_j[e,r] -= (s.frame_tx_power[e,r]-tx_p) * (dims.pa_slope * 1.0e-6) * float(carry_us)
+             apply_ack_carry_energy_v392(s,dims,e,r,carry_us,tx_p,-1.0)
+             if dims.route_mode == 2:
+                 s.tx_airtime[e,r] -= _v316_direct_ack_airtime_carry(s,dims,e,r)
+@@ -427,11 +428,11 @@ if HAS_WARP:
+                 if active>=0 and int(s.q_type[e,r,active])==PKT_DATA:
+                     s.data_tx_airtime_us[e,r] += carry_us
+                     if dims.data_power_control != 0:
+-                        s.data_extra_energy_j[e,r] += (s.frame_tx_power[e,r]-tx_p)*5.0e-6*float(carry_us)
++                        s.data_extra_energy_j[e,r] += (s.frame_tx_power[e,r]-tx_p)*(dims.pa_slope * 1.0e-6)*float(carry_us)
+             if int(s.state[e,r]) == ST_TX and s.next_hop[e,r] < 0:
+                 s.hello_tx_airtime_us[e,r] += carry_us
+                 if dims.hello_power_control != 0:
+-                    s.hello_extra_energy_j[e,r] += (s.frame_tx_power[e,r]-tx_p) * 5.0e-6 * float(carry_us)
++                    s.hello_extra_energy_j[e,r] += (s.frame_tx_power[e,r]-tx_p) * (dims.pa_slope * 1.0e-6) * float(carry_us)
+             apply_ack_carry_energy_v392(s,dims,e,r,carry_us,tx_p,1.0)
+             if dims.route_mode == 2:
+                 s.tx_airtime[e,r] += _v316_direct_ack_airtime_carry(s,dims,e,r)
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/kernels/frame_rf_v383.py b/research/zhang_xue/src/zhang_xue/gpu/kernels/frame_rf_v383.py
+index 95cf732..d34c32c 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/frame_rf_v383.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/frame_rf_v383.py
+@@ -1,5 +1,5 @@
+ """Frame RF snapshot shared by carrier sensing and source PHY."""
+-from zhang_xue.gpu.state_v67 import HAS_WARP, wp, NetworkBuffersV67, SimDimsV67
++from zhang_xue.gpu.state_v67 import HAS_WARP, wp, NetworkBuffersV67, SimDimsV67, ST_TX_ACK
+ 
+ if HAS_WARP:
+     @wp.func
+@@ -10,6 +10,6 @@ if HAS_WARP:
+         # ACK uses a fixed value different from the baseline.  Preserve
+         # legacy no-power-control fallback for mode-0/1 experiments.
+         return (s.frame_tx_power[e, tx]
+-                if (dims.route_mode == 2 or dims.hello_power_control != 0
++                if (dims.route_mode == 2 or int(s.state[e,tx]) == ST_TX_ACK or dims.hello_power_control != 0
+                     or dims.data_power_control != 0) else base_w)
+ 
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/kernels/gcs_rf_v323.py b/research/zhang_xue/src/zhang_xue/gpu/kernels/gcs_rf_v323.py
+index fa57ba4..e48ac95 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/gcs_rf_v323.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/gcs_rf_v323.py
+@@ -15,5 +15,5 @@ if HAS_WARP:
+         e,r=wp.tid()
+         for j in range(3):
+             rf_positions[e,r,j]=logical_positions[e,r,j]
+-        if r == 6:
++        if r == logical_positions.shape[1]-1:
+             rf_positions[e,r,2]=logical_positions[e,r,2]+gcs_antenna_offset_m
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/kernels/hello_power_v337.py b/research/zhang_xue/src/zhang_xue/gpu/kernels/hello_power_v337.py
+index 54b93cd..0761e82 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/hello_power_v337.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/hello_power_v337.py
+@@ -1,4 +1,4 @@
+-"""V337 source-independent per-radio HELLO power and exact extra-PA joules.
++"""DEPRECATED: V337 source-independent per-radio HELLO power and exact extra-PA joules.
+ 
+ Source DATA, MAC ACK and network-layer ACK keep 0.1 W; only active HELLO
+ uses sampled power. The base mission charges 0.5 + 0.1/0.2 W for all TX
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/kernels/mac_storage_v383.py b/research/zhang_xue/src/zhang_xue/gpu/kernels/mac_storage_v383.py
+index 9b7fac0..54f8ef8 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/mac_storage_v383.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/mac_storage_v383.py
+@@ -2,7 +2,6 @@
+ from __future__ import annotations
+ from zhang_xue.gpu.kernels.ack_rf_v383 import ack_tx_w_v383
+ from .frame_rf_v383 import _v337_main_tx_w
+-from .source_overlap_v383 import _source_overlap_energy_v319, _source_frame_sinr_v319
+ 
+ from .pdr_v251 import pdr_receive_v251, pdr_receive_source_v329
+ 
+@@ -69,6 +68,41 @@ if HAS_WARP:
+         # Source Channel._channel_overlaps(): abs(channelA-channelB)<5.
+         return 1 if mode == 0 or wp.abs(wanted - other) < SOURCE_CHANNEL_OVERLAP_LIMIT else 0
+ 
++    @wp.func
++    def _selected_cca_channel_v384(s:NetworkBuffersV67,dims:SimDimsV67,e:int,r:int)->int:
++        """Channel selected by MAC DIFS/CCA for the current half-duplex radio."""
++        wanted=int(SOURCE_CH_0)
++        if dims.source_multichannel==0:
++            return wanted
++        if (dims.route_mode==2 and int(s.retries[e,r])==0 and
++            (s.hello_pending[e,r]!=wp.uint8(0) or int(s.q_count[e,r])>0)):
++            selected=int(-1)
++            for p in range(int(s.q_count[e,r])):
++                phys=int(s.q_order[e,r,p])
++                if s.q_used[e,r,phys]==wp.uint8(0):continue
++                if s.q_expiry[e,r,phys+dims.q_cap]!=0 or s.q_expiry[e,r,phys]<=s.now[e]:continue
++                dst=int(s.q_dst[e,r,phys])
++                if dst<0 or dst>=dims.n_radio:continue
++                if int(s.route_hop[e,r,dst])<0 or s.route_expiry[e,r,dst]<=s.now[e]:continue
++                if int(s.q_type[e,r,phys])==PKT_E2E_ACK:
++                    selected=phys
++                    break
++                if selected<0:selected=phys
++            if s.hello_pending[e,r]!=wp.uint8(0):
++                head=int(s.dsdv_ctrl_head[e,r])
++                ctrl_ch=int(s.dsdv_ctrl_ids[e,r,head+DSDV_CTRL_CAP])
++                if selected>=0 and s.dsdv_ctrl_arrival[e,r,head]>=s.q_arrival[e,r,selected]:
++                    wanted=int(s.q_expiry[e,r,selected+2*dims.q_cap])
++                else:wanted=ctrl_ch
++            elif selected>=0:wanted=int(s.q_expiry[e,r,selected+2*dims.q_cap])
++        elif s.hello_pending[e,r]!=wp.uint8(0) and int(s.retries[e,r])==0:
++            wanted=int(s.dsdv_ctrl_ids[e,r,int(s.dsdv_ctrl_head[e,r])+DSDV_CTRL_CAP])
++        elif int(s.active_slot[e,r])>=0:
++            wanted=int(s.q_expiry[e,r,int(s.active_slot[e,r])+2*dims.q_cap])
++        elif int(s.q_count[e,r])>0:
++            wanted=int(s.q_expiry[e,r,int(s.q_order[e,r,0])+2*dims.q_cap])
++        return wanted
++
+     @wp.func
+     def _queued_app_ack_slot_v389(
+         s: NetworkBuffersV67, dims: SimDimsV67, e: int, r: int,
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py b/research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py
+index c5c8aff..8347711 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py
+@@ -1,44 +1,45 @@
+ """v6.7/v7.1 Parameterized Warp MAC Device Functions (Zero-Copy FIFO, Data-Mule, UavNetSim PHY)."""
+ from __future__ import annotations
+-from zhang_xue.gpu.kernels.ack_rf_v383 import ack_tx_w_v383, ack_tx_w_v392, ack_sidecar_w_v392
+-from .frame_rf_v383 import _v337_main_tx_w
+-from .source_overlap_v383 import _source_overlap_energy_v319, _source_overlap_energy_v384, _source_frame_sinr_v319
++from zhang_xue.gpu.state_v67 import HAS_WARP
++if HAS_WARP:
++    from zhang_xue.gpu.kernels.ack_rf_v383 import ack_tx_w_v383, ack_tx_w_v392, ack_sidecar_w_v392
++    from .frame_rf_v383 import _v337_main_tx_w
++    from .source_overlap_v383 import _source_overlap_energy_v319, _source_overlap_energy_v384, _source_frame_sinr_v319
+ 
+-from .pdr_v251 import pdr_receive_v251, pdr_receive_source_v329
++    from .pdr_v251 import pdr_receive_v251, pdr_receive_source_v329
+ 
+-from zhang_xue.gpu.state_v67 import (
+-    HAS_WARP,
+-    HELLO_V89_TX_US,
+-    E2E_ACK_FRAME_US,
+-    NEVER_US,
+-    PKT_DATA,
+-    PKT_E2E_ACK,
+-    PKT_TTL_US,
+-    SOURCE_ATTEMPT_CAP,
+-    V329_DELIVERED_WORDS,
+-    SOURCE_PHY_ACK_CAP,
+-    DSDV_CTRL_CAP,
+-    SOURCE_CH_0, SOURCE_CH_1, SOURCE_CH_2,
+-    SOURCE_CHANNEL_OVERLAP_LIMIT,
+-    ROUTE_TTL_US,
+-    ST_BACKOFF,
+-    ST_DIFS,
+-    ST_IDLE,
+-    ST_SIFS,
+-    ST_TX,
+-    ST_TX_ACK,
+-    ST_WAIT_ACK,
+-    TX_MAC_ACK_US,
+-    NetworkBuffersV67,
+-    SimDimsV67,
+-    wp,
+-)
++    from zhang_xue.gpu.state_v67 import (
++        HAS_WARP,
++        HELLO_V89_TX_US,
++        E2E_ACK_FRAME_US,
++        NEVER_US,
++        PKT_DATA,
++        PKT_E2E_ACK,
++        PKT_TTL_US,
++        SOURCE_ATTEMPT_CAP,
++        V329_DELIVERED_WORDS,
++        SOURCE_PHY_ACK_CAP,
++        DSDV_CTRL_CAP,
++        SOURCE_CH_0, SOURCE_CH_1, SOURCE_CH_2,
++        SOURCE_CHANNEL_OVERLAP_LIMIT,
++        ROUTE_TTL_US,
++        ST_BACKOFF,
++        ST_DIFS,
++        ST_IDLE,
++        ST_SIFS,
++        ST_TX,
++        ST_TX_ACK,
++        ST_WAIT_ACK,
++        TX_MAC_ACK_US,
++        NetworkBuffersV67,
++        SimDimsV67,
++        wp,
++    )
+ 
+-if HAS_WARP:
+     from zhang_xue.gpu.kernels.mac_rng_v251 import mac_draw_v251, mac_next_state_v251
+     from zhang_xue.gpu.kernels.routing_v312 import _v312_handle_hello
+ 
+-    from .mac_storage_v383 import (_rand_slot_v67, _channel_next_v323, _channel_overlaps_v323, _qpush_v67, _qpop_pos_v67, _promote_pos_v67, _dedup_seen_v67, _v329_exact_delivered, _source_attempt_bucket_v318)
++    from .mac_storage_v383 import (_rand_slot_v67, _channel_next_v323, _channel_overlaps_v323, _selected_cca_channel_v384, _qpush_v67, _qpop_pos_v67, _promote_pos_v67, _dedup_seen_v67, _v329_exact_delivered, _source_attempt_bucket_v318)
+ 
+     from .mac_delivery_v383 import (_handle_hello_v67, _deliver_data_v67, _deliver_e2e_ack_v67)
+ 
+@@ -47,6 +48,9 @@ if HAS_WARP:
+         s: NetworkBuffersV67, dims: SimDimsV67, e: int, rx: int, excl: int, tx_p: float,
+     ) -> float:
+         tot = float(0.0)
++        wanted_channel = int(s.dsdv_purge_due[e,excl+2*dims.n_radio])
++        if s.rx_lock_direct_ack[e,rx] == wp.uint8(1):
++            wanted_channel = int(s.dsdv_purge_due[e,excl+3*dims.n_radio])
+         for o in range(dims.n_radio):
+             if o == rx or s.radio_alive[e, o] == wp.uint8(0):
+                 continue
+@@ -54,14 +58,14 @@ if HAS_WARP:
+             main_active = st == ST_TX or st == ST_TX_ACK
+             # Original PHY frames (including multiple independent ACK sidecars)
+             # contribute their own received power when their channels overlap.
+-            if main_active and _channel_overlaps_v323(dims.source_multichannel,int(s.dsdv_purge_due[e,excl + 2*dims.n_radio]),int(s.dsdv_purge_due[e,o + 2*dims.n_radio])) != 0 and (o != excl or s.rx_lock_direct_ack[e, rx] == wp.uint8(1)):
++            if main_active and _channel_overlaps_v323(dims.source_multichannel,wanted_channel,int(s.dsdv_purge_due[e,o + 2*dims.n_radio])) != 0 and (o != excl or s.rx_lock_direct_ack[e, rx] == wp.uint8(1)):
+                 tot += _v337_main_tx_w(s, dims, e, o, tx_p) * s.gain[e, o, rx]
+             ack_cap = SOURCE_PHY_ACK_CAP if dims.route_mode == 2 else 1
+             for ack_k in range(ack_cap):
+                 ack_idx=o+ack_k*dims.n_radio
+                 ack_active=s.direct_ack_end[e,ack_idx] > s.now[e] and s.direct_ack_end[e,ack_idx] != NEVER_US
+                 channel_idx=o+(3 if ack_k==0 else 4+ack_k)*dims.n_radio
+-                if ack_active and _channel_overlaps_v323(dims.source_multichannel,int(s.dsdv_purge_due[e,excl+2*dims.n_radio]),int(s.dsdv_purge_due[e,channel_idx])) != 0 and (o != excl or s.rx_lock_direct_ack[e,rx] == wp.uint8(0) or ack_k != 0):
++                if ack_active and _channel_overlaps_v323(dims.source_multichannel,wanted_channel,int(s.dsdv_purge_due[e,channel_idx])) != 0 and (o != excl or s.rx_lock_direct_ack[e,rx] == wp.uint8(0) or ack_k != 0):
+                     tot += ack_sidecar_w_v392(s,dims,e,o,ack_k,tx_p) * s.gain[e,o,rx]
+         return tot
+ 
+@@ -89,56 +93,7 @@ if HAS_WARP:
+         if int(s.state[e, r]) == ST_TX or int(s.state[e, r]) == ST_TX_ACK:
+             return 1
+         tot = float(0.0)
+-        wanted = int(1)
+-        if dims.source_multichannel != 0:
+-            if (dims.route_mode == 2 and int(s.retries[e,r]) == 0 and
+-                    (s.hello_pending[e,r] != wp.uint8(0) or int(s.q_count[e,r]) > 0)):
+-                # V352: SOURCE DSDV uses a single ordered HELLO/DATA FIFO.
+-                # CCA must sense the CHANNEL of the frame actually selected
+-                # later in events_v67, not automatically the pending HELLO's
+-                # channel. An older routable DATA/E2E-ACK can go first.
+-                selected = int(-1)
+-                for p in range(int(s.q_count[e,r])):
+-                    phys = int(s.q_order[e,r,p])
+-                    if s.q_used[e,r,phys] == wp.uint8(0):
+-                        continue
+-                    # _select_routable_slot_v67 removes expired TX packets,
+-                    # skips DSDV waiting-list packets, prioritizes E2E ACK.
+-                    waiting = s.q_expiry[e,r,phys + dims.q_cap]
+-                    expiry = s.q_expiry[e,r,phys]
+-                    if waiting != 0 or expiry <= s.now[e]:
+-                        continue
+-                    dst = int(s.q_dst[e,r,phys])
+-                    if dst < 0 or dst >= dims.n_radio:
+-                        continue
+-                    if (int(s.route_hop[e,r,dst]) < 0 or
+-                            s.route_expiry[e,r,dst] <= s.now[e]):
+-                        continue
+-                    if int(s.q_type[e,r,phys]) == PKT_E2E_ACK:
+-                        selected = phys
+-                        break
+-                    if selected < 0:
+-                        selected = phys
+-                if s.hello_pending[e,r] != wp.uint8(0):
+-                    head = int(s.dsdv_ctrl_head[e,r])
+-                    ctrl_channel = int(s.dsdv_ctrl_ids[e,r,head + DSDV_CTRL_CAP])
+-                    if (selected >= 0 and
+-                            s.dsdv_ctrl_arrival[e,r,head] >= s.q_arrival[e,r,selected]):
+-                        wanted = int(s.q_expiry[e,r,selected + 2*dims.q_cap])
+-                    else:
+-                        wanted = ctrl_channel
+-                elif selected >= 0:
+-                    # G05: No HELLO pending is NOT equivalent to choosing
+-                    # q_order[0]. E2E ACK has priority and DSDV waiting-list
+-                    # slots are not ready. CCA must sense the eligible MAC
+-                    # packet's channel, mirroring _select_routable_slot_v67.
+-                    wanted = int(s.q_expiry[e,r,selected + 2*dims.q_cap])
+-            elif s.hello_pending[e,r] != wp.uint8(0) and int(s.retries[e,r]) == 0:
+-                wanted = int(s.dsdv_ctrl_ids[e,r,int(s.dsdv_ctrl_head[e,r]) + DSDV_CTRL_CAP])
+-            elif int(s.active_slot[e,r]) >= 0:
+-                wanted = int(s.q_expiry[e,r,int(s.active_slot[e,r]) + 2*dims.q_cap])
+-            elif int(s.q_count[e,r]) > 0:
+-                wanted = int(s.q_expiry[e,r,int(s.q_order[e,r,0]) + 2*dims.q_cap])
++        wanted = _selected_cca_channel_v384(s,dims,e,r)
+         for o in range(dims.n_radio):
+             if o != r and s.radio_alive[e, o] != wp.uint8(0):
+                 st = int(s.state[e, o])
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/kernels/phy.py b/research/zhang_xue/src/zhang_xue/gpu/kernels/phy.py
+index 107ecc2..dfc9e8d 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/phy.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/phy.py
+@@ -18,12 +18,13 @@ except ImportError:
+     wp = None
+     HAS_WARP = False
+ 
+-# 2.4 GHz constants matching uav_v54_7radio_csmaca_sim.py
+-C_LIGHT_MPS = 299_792_458.0
+-FREQ_HZ = 2.4e9
+-LAMBDA_M = C_LIGHT_MPS / FREQ_HZ
+-G0_1M = (LAMBDA_M / (4.0 * math.pi)) ** 2
+-EXCESS_NLOS_LIN = 10.0 ** (-12.0 / 10.0)  # -12 dB
++# Single pinned source for the static v5.7 legacy A2A kernel.
++from zhang_xue.communication.uavnetsim_borrowed_v311 import SOURCE as _SOURCE
++C_LIGHT_MPS=float(_SOURCE['light_speed_m_s'])
++FREQ_HZ=float(_SOURCE['frequency_hz'])
++LAMBDA_M=C_LIGHT_MPS/FREQ_HZ
++G0_1M=float(_SOURCE['a2a_reference_gain_1m'])
++EXCESS_NLOS_LIN=float(_SOURCE['a2a_nlos_loss_linear'])
+ MAX_RANGE_M = 500.0
+ CELL_SIZE_M = 50.0
+ BLACKOUT_MANHATTAN_RADIUS = 3
+@@ -64,8 +65,10 @@ def compute_channel_gain_3d_nlos_numpy(
+     for e in range(e_n):
+         in_blk = np.zeros(7, dtype=bool)
+         for r in range(7):
+-            cx = int(np.clip(pos[e, r, 0] // CELL_SIZE_M, 0, 19))
+-            cy = int(np.clip(pos[e, r, 1] // CELL_SIZE_M, 0, 19))
++            if not (0.0<=float(pos[e,r,0])<1000.0 and 0.0<=float(pos[e,r,1])<1000.0):
++                continue
++            cx = int(np.clip(math.floor(float(pos[e,r,0]) / CELL_SIZE_M), 0, 19))
++            cy = int(np.clip(math.floor(float(pos[e,r,1]) / CELL_SIZE_M), 0, 19))
+             for k in range(2):
+                 if abs(cx - int(BLACKOUTS_2_NP[k, 0])) + abs(cy - int(BLACKOUTS_2_NP[k, 1])) <= BLACKOUT_MANHATTAN_RADIUS:
+                     in_blk[r] = True
+@@ -75,9 +78,9 @@ def compute_channel_gain_3d_nlos_numpy(
+             for j in range(i + 1, 7):
+                 if alive[e, j] == 0 or in_blk[j]:
+                     continue
+-                dx = float(pos[e, j, 0] - pos[e, i, 0])
+-                dy = float(pos[e, j, 1] - pos[e, i, 1])
+-                dz = float(pos[e, j, 2] - pos[e, i, 2])
++                ai=tuple(float(x) for x in pos[e,i,:3]);bj=tuple(float(x) for x in pos[e,j,:3])
++                ax,ay,az=sorted((ai,bj))[0];bx1,by1,bz1=sorted((ai,bj))[1]
++                dx=bx1-ax;dy=by1-ay;dz=bz1-az
+                 dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+                 if dist < 1.0:
+                     dist = 1.0
+@@ -89,11 +92,11 @@ def compute_channel_gain_3d_nlos_numpy(
+                         float(BUILDINGS_5_NP[b, 2]),
+                         float(BUILDINGS_5_NP[b, 3]),
+                     )
+-                    fx = float(pos[e, i, 0]) - bx
+-                    fy = float(pos[e, i, 1]) - by
++                    fx = ax - bx
++                    fy = ay - by
+                     a = dx * dx + dy * dy
+                     if a < 1e-9:
+-                        if fx * fx + fy * fy <= br * br and min(float(pos[e, i, 2]), float(pos[e, j, 2])) <= bh and max(float(pos[e, i, 2]), float(pos[e, j, 2])) >= 0.0:
++                        if fx * fx + fy * fy <= br * br and min(az,bz1) <= bh and max(az,bz1) >= 0.0:
+                             nlos = True
+                             break
+                         continue
+@@ -108,8 +111,8 @@ def compute_channel_gain_3d_nlos_numpy(
+                     t_lo = max(0.0, min(t1, t2))
+                     t_hi = min(1.0, max(t1, t2))
+                     if t_lo <= t_hi:
+-                        z_lo = float(pos[e, i, 2]) + t_lo * dz
+-                        z_hi = float(pos[e, i, 2]) + t_hi * dz
++                        z_lo = az + t_lo * dz
++                        z_hi = az + t_hi * dz
+                         if min(z_lo, z_hi) <= bh and max(z_lo, z_hi) >= 0.0:
+                             nlos = True
+                             break
+@@ -163,6 +166,8 @@ if HAS_WARP:
+ 
+     @wp.func
+     def _is_blackout_wp(px: float, py: float) -> int:
++        if px<0.0 or py<0.0 or px>=1000.0 or py>=1000.0:
++            return 0
+         cx = wp.clamp(wp.int32(wp.floor(px / 50.0)), 0, 19)
+         cy = wp.clamp(wp.int32(wp.floor(py / 50.0)), 0, 19)
+         if wp.abs(cx - 15) + wp.abs(cy - 5) <= 3:
+@@ -184,7 +189,7 @@ if HAS_WARP:
+         fy = y0 - by
+         a = dx * dx + dy * dy
+         if a < 1.0e-9:
+-            if fx * fx + fy * fy <= br * br and wp.min(z0, z1) <= bh:
++            if fx * fx + fy * fy <= br * br and wp.min(z0, z1) <= bh and wp.max(z0,z1)>=0.0:
+                 return 1
+             return 0
+         b = 2.0 * (fx * dx + fy * dy)
+@@ -227,6 +232,10 @@ if HAS_WARP:
+         if _is_blackout_wp(x0, y0) != 0 or _is_blackout_wp(x1, y1) != 0:
+             gain_out[e, i, j] = 0.0
+             return
++        if x0>x1 or (x0==x1 and (y0>y1 or (y0==y1 and z0>z1))):
++            px=x0;py=y0;pz=z0
++            x0=x1;y0=y1;z0=z1
++            x1=px;y1=py;z1=pz
+         dx = x1 - x0
+         dy = y1 - y0
+         dz = z1 - z0
+@@ -240,8 +249,8 @@ if HAS_WARP:
+                 buildings[b, 0], buildings[b, 1], buildings[b, 2], buildings[b, 3]
+             ) != 0:
+                 nlos = 1
+-        g0 = float(9.8902975e-5)  # (c / (4 * pi * 2.4e9))^2
++        g0 = float(G0_1M)  # exact upstream UavNetSim 1-m reference
+         if nlos != 0:
+-            gain_out[e, i, j] = g0 / (dist * dist * dist) * float(0.063095734)
++            gain_out[e, i, j] = g0 / (dist * dist * dist) * float(EXCESS_NLOS_LIN)
+         else:
+             gain_out[e, i, j] = g0 / (dist * dist)
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/kernels/phy_motion_v330.py b/research/zhang_xue/src/zhang_xue/gpu/kernels/phy_motion_v330.py
+index 4721365..82606b7 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/phy_motion_v330.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/phy_motion_v330.py
+@@ -24,12 +24,34 @@ if HAS_WARP:
+             return
+         for k in range(3):
+             rf[e,u,k] = pos[e,u,k]
+-        if u < 6 and battery[e,u] > 0.0 and state.radio_alive[e,u] != wp.uint8(0):
+-            rf[e,u,0] = pos[e,u,0] + cand[e,u,0] * dt_s * fraction
+-            rf[e,u,1] = pos[e,u,1] + cand[e,u,1] * dt_s * fraction
+-        if u == 6:
++        if u < state.radio_alive.shape[1]-1 and battery[e,u] > 0.0 and state.radio_alive[e,u] != wp.uint8(0):
++            if wp.isfinite(cand[e,u,0]) and wp.isfinite(cand[e,u,1]):
++                rf[e,u,0] = pos[e,u,0] + cand[e,u,0] * dt_s * fraction
++                rf[e,u,1] = pos[e,u,1] + cand[e,u,1] * dt_s * fraction
++        if u == state.radio_alive.shape[1]-1:
+             rf[e,u,2] = pos[e,u,2] + gcs_height
+ 
++    @wp.kernel
++    def predict_rf_pose_clamped_v396(pos:wp.array3d(dtype=wp.float32),
++        cand:wp.array3d(dtype=wp.float32),battery:wp.array2d(dtype=wp.float32),
++        blocked:wp.array(dtype=wp.uint8),rf:wp.array3d(dtype=wp.float32),
++        state:NetworkBuffersV67,fraction:float,dt_s:float,gcs_height:float,
++        world_size_m:float,clamp_bounds:int):
++        e,u=wp.tid()
++        if blocked[e]!=wp.uint8(0):return
++        for k in range(3):rf[e,u,k]=pos[e,u,k]
++        gcs_id=state.radio_alive.shape[1]-1
++        if u<gcs_id and battery[e,u]>0.0 and state.radio_alive[e,u]!=wp.uint8(0):
++            vx=cand[e,u,0];vy=cand[e,u,1]
++            if wp.isfinite(vx) and wp.isfinite(vy):
++                nx=pos[e,u,0]+vx*dt_s*fraction
++                ny=pos[e,u,1]+vy*dt_s*fraction
++                if clamp_bounds!=0:
++                    nx=wp.clamp(nx,0.0,world_size_m)
++                    ny=wp.clamp(ny,0.0,world_size_m)
++                rf[e,u,0]=nx;rf[e,u,1]=ny
++        if u==gcs_id:rf[e,u,2]=pos[e,u,2]+gcs_height
++
+     @wp.kernel
+     def capture_predicted_hello_v330(
+         state: NetworkBuffersV67,
+@@ -44,7 +66,7 @@ if HAS_WARP:
+             state.route_xyz[e,tx,k] = rf[e,tx,k]
+         state.hello_offer_pose[e,tx,0] = rf[e,tx,0]
+         state.hello_offer_pose[e,tx,1] = rf[e,tx,1]
+-        if tx < 6:
++        if tx < state.radio_alive.shape[1]-1:
+             state.hello_offer_pose[e,tx,2] = cand[e,tx,0]
+             state.hello_offer_pose[e,tx,3] = cand[e,tx,1]
+         else:
+@@ -66,9 +88,16 @@ if HAS_WARP:
+         e,tx,rx=wp.tid()
+         if tx==rx or blocked[e]!=wp.uint8(0):
+             return
++        if state.radio_alive[e,tx]==wp.uint8(0) or state.radio_alive[e,rx]==wp.uint8(0):
++            state.gain[e,tx,rx]=0.0
++            last_time[e,tx,rx]=-1
++            return
+         t=state.now[e]
+         last=last_time[e,tx,rx]
+-        stale=last<0 or last_episode[e,tx,rx]!=state.episode[e] or t<last or t-last>=100_000
++        current=state.gain[e,tx,rx]
++        value=computed[e,tx,rx]
++        switched=(current<=0.0)!=(value<=0.0)
++        stale=last<0 or last_episode[e,tx,rx]!=state.episode[e] or t<last or t-last>=100_000 or switched
+         if not stale:
+             dtx=wp.float32(0)
+             drx=wp.float32(0)
+@@ -80,7 +109,7 @@ if HAS_WARP:
+             # Source Sionna A2A _is_stale uses >=1m at each endpoint.
+             stale=dtx>=1.0 or drx>=1.0
+         if stale:
+-            state.gain[e,tx,rx]=computed[e,tx,rx]
++            state.gain[e,tx,rx]=value
+             last_time[e,tx,rx]=t
+             last_episode[e,tx,rx]=state.episode[e]
+             for k in range(3):
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/kernels/phy_v67.py b/research/zhang_xue/src/zhang_xue/gpu/kernels/phy_v67.py
+index 4cd22ff..f822b70 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/phy_v67.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/phy_v67.py
+@@ -47,6 +47,8 @@ def compute_channel_gain_v67_np(
+     e_n, r_n, _ = p.shape
+     gain = np.zeros((e_n, r_n, r_n), dtype=np.float32)
+     b_arr = np.asarray(buildings, dtype=np.float32)
++    if obstacle_model=='rooftop_knife_edge' and len(b_arr)>0 and np.any(b_arr[:,3]>=0.0):
++        raise ValueError('rooftop model requires rectangular buildings')
+     bo_arr = np.asarray(blackout_centers, dtype=np.int32)
+ 
+     def _in_bo(x: float, y: float) -> bool:
+@@ -57,7 +59,7 @@ def compute_channel_gain_v67_np(
+         cx = max(0, min(grid_w - 1, int(math.floor(x / cell_size_m))))
+         cy = max(0, min(grid_w - 1, int(math.floor(y / cell_size_m))))
+         for m in range(len(bo_arr)):
+-            radius = int(bo_arr[m, 2]) if bo_arr.shape[1] == 3 else int(blackout_r)
++            radius = int(bo_arr[m, 2]) if bo_arr.ndim == 2 and bo_arr.shape[1] >= 3 else int(blackout_r)
+             if blackout_shape in ("circle", "circle_m"):
+                 dx_m = x - (int(bo_arr[m, 0]) + 0.5) * cell_size_m
+                 dy_m = y - (int(bo_arr[m, 1]) + 0.5) * cell_size_m
+@@ -79,12 +81,15 @@ def compute_channel_gain_v67_np(
+                     continue
+                 if _in_bo(float(p[e, j, 0]), float(p[e, j, 1])):
+                     continue
+-                dx = float(p[e, j, 0]) - float(p[e, i, 0])
+-                dy = float(p[e, j, 1]) - float(p[e, i, 1])
+-                dz = float(p[e, j, 2]) - float(p[e, i, 2])
++                xi,yi,zi=(float(v) for v in p[e,i,:3]);xj,yj,zj=(float(v) for v in p[e,j,:3])
++                if (xi,yi,zi)>(xj,yj,zj):
++                    ax,ay,az,bx1,by1,bz1=xj,yj,zj,xi,yi,zi
++                else:
++                    ax,ay,az,bx1,by1,bz1=xi,yi,zi,xj,yj,zj
++                dx,dy,dz=bx1-ax,by1-ay,bz1-az
+                 dist = max(1.0, math.sqrt(dx * dx + dy * dy + dz * dz))
+                 if obstacle_model == "rooftop_knife_edge":
+-                    loss = max((roof_loss_rect_db(p[e,i], p[e,j], b) for b in b_arr), default=0.0)
++                    loss = max((roof_loss_rect_db((ax,ay,az),(bx1,by1,bz1), b) for b in b_arr), default=0.0)
+                     gain[e,i,j] = gain[e,j,i] = np.float32(G0_1M/(dist*dist)*10.0**(-loss/10.0))
+                     continue
+                 n_blocks = 0
+@@ -92,16 +97,16 @@ def compute_channel_gain_v67_np(
+                 for b in range(len(b_arr)):
+                     bx, by, br, bh = (float(v) for v in b_arr[b, :4])
+                     if bh < 0.0:
+-                        hit=segment_box_hit(p[e,i],p[e,j],b_arr[b])
++                        hit=segment_box_hit((ax,ay,az),(bx1,by1,bz1),b_arr[b])
+                     else:
+                         # Preserve exact legacy cylinder ray test.
+-                        fx = float(p[e,i,0])-bx
+-                        fy = float(p[e,i,1])-by
++                        fx = ax-bx
++                        fy = ay-by
+                         a = dx*dx+dy*dy
+                         hit=False
+                         if a<1e-9:
+-                            hit=(fx*fx+fy*fy<=br*br and min(float(p[e,i,2]),float(p[e,j,2]))<=bh
+-                                 and max(float(p[e,i,2]),float(p[e,j,2]))>=0.0)
++                            hit=(fx*fx+fy*fy<=br*br and min(az,bz1)<=bh
++                                 and max(az,bz1)>=0.0)
+                         else:
+                             bb=2.0*(fx*dx+fy*dy)
+                             cc=fx*fx+fy*fy-br*br
+@@ -111,8 +116,8 @@ def compute_channel_gain_v67_np(
+                                 t_lo=max(0.0,min((-bb-sd)/(2.0*a),(-bb+sd)/(2.0*a)))
+                                 t_hi=min(1.0,max((-bb-sd)/(2.0*a),(-bb+sd)/(2.0*a)))
+                                 if t_lo<=t_hi:
+-                                    z_lo=float(p[e,i,2])+t_lo*dz
+-                                    z_hi=float(p[e,i,2])+t_hi*dz
++                                    z_lo=az+t_lo*dz
++                                    z_hi=az+t_hi*dz
+                                     hit=min(z_lo,z_hi)<=bh and max(z_lo,z_hi)>=0.0
+                     if hit:
+                         n_blocks+=1
+@@ -140,9 +145,7 @@ if HAS_WARP:
+         cx = wp.clamp(int(wp.floor(x / cell_size_m)), 0, grid_w - 1)
+         cy = wp.clamp(int(wp.floor(y / cell_size_m)), 0, grid_w - 1)
+         for m in range(n_bo):
+-            radius = blackout_r
+-            if bo_stride > 0:
+-                radius = blackout_xy[bo_off + m, 2]
++            radius=blackout_xy[bo_off+m,2] if blackout_xy.shape[1]>=3 else blackout_r
+             if blackout_shape_id == 1 or blackout_shape_id == 2:
+                 cx_m = (float(blackout_xy[bo_off + m, 0]) + 0.5) * cell_size_m
+                 cy_m = (float(blackout_xy[bo_off + m, 1]) + 0.5) * cell_size_m
+@@ -208,6 +211,8 @@ if HAS_WARP:
+                 if obstacle_model_id == 3:
+                     if bh < 0.0:
+                         roof_db = wp.max(roof_db, _roof_loss_rect_v250(ax,ay,az,dx,dy,dz,horizontal,bx,by,br,-bh,_rectangle_height_v251(buildings,e*b_stride+b)))
++                    else:
++                        roof_db = wp.max(roof_db,1.e6) # invalid cylinder fail closed
+                     continue
+                 if bh < 0.0:
+                     if _segment_hits_rect3d_height_v251(ax,ay,az,bx1,by1,bz1,bx,by,br,-bh,_rectangle_height_v251(buildings,e*b_stride+b))!=0:
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/kernels/radio_energy_v383.py b/research/zhang_xue/src/zhang_xue/gpu/kernels/radio_energy_v383.py
+index 2d2fbc4..cb90a2d 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/radio_energy_v383.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/radio_energy_v383.py
+@@ -3,9 +3,10 @@
+ Mode-2 source ACK sidecars may overlap a main TX, as in pinned UavNetSim.
+ Their airtime is additive; this kernel does not impose a new duplex model.
+ """
+-from zhang_xue.gpu.state_v67 import HAS_WARP, wp
+-
++from zhang_xue.gpu.state_v67 import HAS_WARP
+ if HAS_WARP:
++    from zhang_xue.gpu.state_v67 import HAS_WARP, wp
++
+     from zhang_xue.gpu.kernels.ack_rf_v383 import ack_tx_w_v383
+     from zhang_xue.gpu.state_v67 import NetworkBuffersV67, SimDimsV67
+     @wp.kernel
+@@ -39,7 +40,7 @@ if HAS_WARP:
+         if dims.ack_power_control_v392 != 0:
+             joules+=net.ack_extra_energy_j_v392[e,u]
+         else:
+-            joules+=(ack_tx_w_v383(dims,net.tx_power_current[e])-net.tx_power_current[e])*5.e-6*float(ack_us)
++            joules+=(ack_tx_w_v383(dims,net.tx_power_current[e])-net.tx_power_current[e])*(dims.pa_slope * 1.0e-6)*float(ack_us)
+         listen_j=0.0
+         if dims.radio_listen_energy!=0:
+             # PA spend is additive; receiver unavailability is an interval union.
+@@ -53,14 +54,16 @@ if HAS_WARP:
+             decoded_s=wp.min(listen_s,wp.max(0.0,float(net.rx_decoded_airtime_us[e,u])*1.e-6))
+             listen_j=idle_w*listen_s+(rx_w-idle_w)*decoded_s
+             joules+=listen_j
+-        if joules<0.0:
++        if joules < -1.0e-6:
+             net.overflow[e]=wp.uint8(1)
+             return
+-        actual[e,u]=wp.min(battery[e,u],joules)
++        joules=wp.max(0.0,joules)  # FP32 carry cancellation can be slightly negative
++        available=wp.max(0.0,battery[e,u]-comp[e,u])
++        actual[e,u]=wp.min(available,joules)
+         # Diagnostic listen energy is *funded* battery spend, not an unfunded
+         # request when a radio exhausts its last joules in this MAC window.
+         if dims.radio_listen_energy!=0:
+-            funded_fraction=actual[e,u]/joules if joules>0.0 else 0.0
++            funded_fraction=wp.clamp(actual[e,u]/joules,0.0,1.0) if joules>0.0 else 0.0
+             net.radio_listen_energy_j[e,u]=listen_j*funded_fraction
+         y=-joules-comp[e,u]
+         value=battery[e,u]+y
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/kernels/radio_listen_v345.py b/research/zhang_xue/src/zhang_xue/gpu/kernels/radio_listen_v345.py
+index 7b9d762..8cf2bf4 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/radio_listen_v345.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/radio_listen_v345.py
+@@ -1,4 +1,4 @@
+-"""V345 opt-in RX-decode and IDLE/CCA radio listening energy estimator.
++"""DEPRECATED: V345 opt-in RX-decode and IDLE/CCA radio listening energy estimator.
+ 
+ Radio is assumed awake between transmissions. TX baseline DC cost is already
+ charged separately. Mode-2 RX time is the union of RF-busy intervals above CCA (including failed
+@@ -19,15 +19,26 @@ if HAS_WARP:
+         e,u=wp.tid()
+         if blocked[e]!=wp.uint8(0):return
+         net.radio_listen_energy_j[e,u]=0.0
+-        if battery[e,u]<=0.0:compensation[e,u]=0.0
++        if battery[e,u]<=0.0:
++            compensation[e,u]=0.0
++            battery[e,u]=0.0
++            net.radio_alive[e,u]=wp.uint8(0)
++            return
+         if net.radio_alive[e,u]==wp.uint8(0):return
+-        tx_s=wp.min(dt_s,wp.max(0.0,float(net.tx_airtime[e,u])*1.e-6))
++        # Retain original ABI; the old kernel has no SimDimsV67 routing flag.
++        # Prefer actual union when reported; otherwise preserve legacy TX.
++        union_us=net.tx_union_airtime_us_v388[e,u]
++        tx_us=union_us if union_us>0 else net.tx_airtime[e,u]
++        if tx_us<0 or float(tx_us)>dt_s*1.e6+1.0:
++            net.overflow[e]=wp.uint8(1)
++            return
++        tx_s=wp.min(dt_s,wp.max(0.0,float(tx_us)*1.e-6))
+         listen_s=wp.max(0.0,dt_s-tx_s)
+         decoded_rx_s=wp.min(listen_s,wp.max(0.0,float(net.rx_decoded_airtime_us[e,u])*1.e-6))
+         # P_IDLE is the baseline for listening, including active carrier sensing.
+         # Busy PHY listening costs (P_RX-P_IDLE), including failed decodes in mode-2.
+         joules=idle_w*listen_s+(rx_w-idle_w)*decoded_rx_s
+-        net.radio_listen_energy_j[e,u]=joules
++        net.radio_listen_energy_j[e,u]=wp.min(wp.max(0.0,battery[e,u]-compensation[e,u]),joules)
+         debit_battery_v388(battery,compensation,e,u,joules)
+         if battery[e,u]<=0.0:
+             net.radio_alive[e,u]=wp.uint8(0)
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/kernels/roof_diffraction_v250.py b/research/zhang_xue/src/zhang_xue/gpu/kernels/roof_diffraction_v250.py
+index 36bfd60..8f1b327 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/roof_diffraction_v250.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/roof_diffraction_v250.py
+@@ -1,90 +1,104 @@
+-"""Dominant-roof approximation using ITU-R P.526-16 §4.1 single-edge loss.
++"""Single dominant roof diffraction, 3D slant corrected, ITU-R P.526 approximation.
+ 
+-Project rectangular roofs onto the vertical TX/RX profile, sample the entry
+-and exit roof edges and use only the largest loss. This is a simplified
+-outdoor diffraction sensitivity model, not a multi-edge solver or calibration.
++Not a multi-edge or calibrated city attenuation model; deliberately opt-in.
+ """
+ from __future__ import annotations
+-
+ import math
++from zhang_xue.communication.uavnetsim_borrowed_v311 import SOURCE as _US
+ from zhang_xue.environment.rect_geometry_v234 import rectangle_height_m
+-from zhang_xue.gpu.state_v67 import HAS_WARP, wp
++from zhang_xue.gpu.state_v67 import HAS_WARP,wp
++WAVELENGTH_M:float=float(_US['light_speed_m_s'])/float(_US['frequency_hz'])
++
++
++def knife_edge_db(v:float)->float:
++    if v<=-0.78:return 0.0
++    x=v-0.1
++    return max(0.,6.9+20.*math.log10(math.sqrt(x*x+1.)+x))
++
+ 
+-WAVELENGTH_M = 299_792_458.0 / 2.4e9
++def _roof_edge_3d_db(t:float,horiz:float,slant:float,z:float,dz:float,roof:float)->float:
++    if t<=0.0 or t>=1.0 or slant<=1.e-6:return 0.
++    d1=max(.01,slant*t);d2=max(.01,slant*(1.0-t))
++    h_perp=(roof-z-t*dz)*(horiz/slant)
++    v=h_perp*math.sqrt(2.*(d1+d2)/(WAVELENGTH_M*d1*d2))
++    return knife_edge_db(v)
+ 
+ 
+-def knife_edge_db(v: float) -> float:
+-    if v <= -0.78:
+-        return 0.0
+-    x = v - 0.1
+-    return max(0.0, 6.9 + 20.0 * math.log10(math.sqrt(x*x + 1.0) + x))
++def _interior_footprint_db(z:float,dz:float,slant:float,roof:float)->float:
++    low=min(z,z+dz);high=max(z,z+dz)
++    if low>=roof or high<0.:return 0.
++    d_half=max(.01,.5*slant)
++    v=(roof-low)*math.sqrt(4.0/(WAVELENGTH_M*d_half))
++    return knife_edge_db(v)
+ 
+ 
+-def roof_loss_rect_db(p0, p1, building) -> float:
+-    bx, by, hx, neg_hy = map(float, building[:4])
+-    if neg_hy >= 0:
+-        raise ValueError("rooftop model requires rectangular buildings")
+-    roof = rectangle_height_m(building)
+-    x,y,z = map(float,p0)
+-    dx,dy,dz = (float(p1[i])-q for i,q in enumerate((x,y,z)))
+-    dist=math.hypot(dx,dy)
+-    if dist<=1e-6:
+-        return 0.0
++def roof_loss_rect_db(p0,p1,building)->float:
++    bx,by,hx,neg_hy=map(float,building[:4])
++    if neg_hy>=0.:raise ValueError('rooftop model requires rectangular buildings')
++    hy=-neg_hy
++    roof=rectangle_height_m(building)
++    x,y,z=map(float,p0)
++    dx,dy,dz=(float(p1[i])-q for i,q in enumerate((x,y,z)))
++    horiz=math.hypot(dx,dy)
++    slant=math.sqrt(horiz*horiz+dz*dz)
++    if slant<=1.e-6:return 0.
++    if horiz<=1.e-6:
++        if x<bx-hx or x>bx+hx or y<by-hy or y>by+hy:return 0.
++        return _interior_footprint_db(z,dz,slant,roof)
+     t0,t1=-math.inf,math.inf
+-    for p,d,c,h in ((x,dx,bx,hx),(y,dy,by,-neg_hy)):
+-        if abs(d)<1e-6:
+-            if p<=c-h or p>=c+h:
+-                return 0.0
++    for val,change,center,half in ((x,dx,bx,hx),(y,dy,by,hy)):
++        if abs(change)<1.e-6:
++            if val<center-half or val>center+half:return 0.
+         else:
+-            a,b=sorted(((c-h-p)/d,(c+h-p)/d))
++            a,b=sorted(((center-half-val)/change,(center+half-val)/change))
+             t0,t1=max(t0,a),min(t1,b)
+-    if min(1.0,t1)-max(0.0,t0)<=1e-6:
+-        return 0.0
+-    out=0.0
+-    for t in (t0,t1):
+-        if 0.0<t<1.0:
+-            d1,d2=max(0.01,dist*t),max(0.01,dist*(1.0-t))
+-            v=(roof-z-t*dz)*math.sqrt(2.0*(d1+d2)/(WAVELENGTH_M*d1*d2))
+-            out=max(out,knife_edge_db(v))
+-    return out
+-
++    if min(1.,t1)-max(0.,t0)<=1.e-6:return 0.
++    if t0<=0. and t1>=1.:return _interior_footprint_db(z,dz,slant,roof)
++    return max(_roof_edge_3d_db(t0,horiz,slant,z,dz,roof),
++               _roof_edge_3d_db(t1,horiz,slant,z,dz,roof))
+ 
+ if HAS_WARP:
+     @wp.func
+-    def _roof_edge_v250(t:float,d:float,z:float,dz:float,roof:float)->float:
+-        if t<=0.0 or t>=1.0:
+-            return 0.0
+-        d1=wp.max(0.01,d*t)
+-        d2=wp.max(0.01,d*(1.0-t))
+-        v=(roof-z-t*dz)*wp.sqrt(2.0*(d1+d2)/(float(WAVELENGTH_M)*d1*d2))
+-        if v<=-0.78:
+-            return 0.0
+-        x=v-0.1
+-        return wp.max(0.0,6.9+20.0*wp.log10(wp.sqrt(x*x+1.0)+x))
++    def _knife_edge_wp_v394(v:float)->float:
++        if v<=-0.78:return 0.0
++        xv=v-0.1
++        return wp.max(0.,6.9+20.*wp.log10(wp.sqrt(xv*xv+1.)+xv))
++
++    @wp.func
++    def _roof_edge_v250(t:float,horiz:float,slant:float,z:float,dz:float,roof:float)->float:
++        if t<=0. or t>=1. or slant<=1.e-6:return 0.
++        d1=wp.max(.01,slant*t);d2=wp.max(.01,slant*(1.-t))
++        perp=(roof-z-t*dz)*(horiz/slant)
++        v=perp*wp.sqrt(2.*(d1+d2)/(float(WAVELENGTH_M)*d1*d2))
++        return _knife_edge_wp_v394(v)
+ 
+     @wp.func
+     def _roof_loss_rect_v250(x:float,y:float,z:float,dx:float,dy:float,dz:float,
+-                            d:float,bx:float,by:float,hx:float,hy:float,roof:float)->float:
+-        if d<=1.0e-6:
+-            return 0.0
+-        t0=float(-1.0e20)
+-        t1=float(1.0e20)
+-        if wp.abs(dx)<1.0e-6:
+-            if x<=bx-hx or x>=bx+hx:
+-                return 0.0
++                             d:float,bx:float,by:float,hx:float,hy:float,roof:float)->float:
++        slant=wp.sqrt(d*d+dz*dz)
++        if slant<=1.e-6:return 0.
++        if d<=1.e-6:
++            if x<bx-hx or x>bx+hx or y<by-hy or y>by+hy:return 0.
++            low=wp.min(z,z+dz)
++            if low>=roof or wp.max(z,z+dz)<0.:return 0.
++            half=wp.max(.01,.5*slant)
++            return _knife_edge_wp_v394((roof-low)*wp.sqrt(4./(float(WAVELENGTH_M)*half)))
++        t0=float(-1.e20);t1=float(1.e20)
++        if wp.abs(dx)<1.e-6:
++            if x<bx-hx or x>bx+hx:return 0.
+         else:
+-            a=(bx-hx-x)/dx
+-            b=(bx+hx-x)/dx
+-            t0=wp.max(t0,wp.min(a,b))
+-            t1=wp.min(t1,wp.max(a,b))
+-        if wp.abs(dy)<1.0e-6:
+-            if y<=by-hy or y>=by+hy:
+-                return 0.0
++            a=(bx-hx-x)/dx;b=(bx+hx-x)/dx
++            t0=wp.max(t0,wp.min(a,b));t1=wp.min(t1,wp.max(a,b))
++        if wp.abs(dy)<1.e-6:
++            if y<by-hy or y>by+hy:return 0.
+         else:
+-            a=(by-hy-y)/dy
+-            b=(by+hy-y)/dy
+-            t0=wp.max(t0,wp.min(a,b))
+-            t1=wp.min(t1,wp.max(a,b))
+-        if wp.min(1.0,t1)-wp.max(0.0,t0)<=1.0e-6:
+-            return 0.0
+-        return wp.max(_roof_edge_v250(t0,d,z,dz,roof),_roof_edge_v250(t1,d,z,dz,roof))
++            a=(by-hy-y)/dy;b=(by+hy-y)/dy
++            t0=wp.max(t0,wp.min(a,b));t1=wp.min(t1,wp.max(a,b))
++        if wp.min(1.,t1)-wp.max(0.,t0)<=1.e-6:return 0.
++        if t0<=0. and t1>=1.:
++            low=wp.min(z,z+dz)
++            if low>=roof or wp.max(z,z+dz)<0.:return 0.
++            half=wp.max(.01,.5*slant)
++            return _knife_edge_wp_v394((roof-low)*wp.sqrt(4./(float(WAVELENGTH_M)*half)))
++        return wp.max(_roof_edge_v250(t0,d,slant,z,dz,roof),
++                      _roof_edge_v250(t1,d,slant,z,dz,roof))
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/kernels/source_overlap_v383.py b/research/zhang_xue/src/zhang_xue/gpu/kernels/source_overlap_v383.py
+index 7070d23..a201ef3 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/source_overlap_v383.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/source_overlap_v383.py
+@@ -1,162 +1,124 @@
+-"""Overlap RF exposure and decode-time gains, matching pinned UavNetSim."""
+-from zhang_xue.gpu.state_v67 import (HAS_WARP, wp, NetworkBuffersV67, SimDimsV67,
+-    SOURCE_PHY_ACK_CAP, NEVER_US, ST_TX, ST_TX_ACK, SOURCE_CH_0, SOURCE_CH_1, SOURCE_CH_2, UAVNETSIM_CCA_W)
+-from .frame_rf_v383 import _v337_main_tx_w
+-from .ack_rf_v383 import ack_tx_w_v383, ack_sidecar_w_v392
++"""Instantaneous RF gain integration, source 802.11b CCA, PHY ACK & RX energy.
+ 
++The 10ms dynamic PHY resolution is an explicit approximation; unlike the
++historical decode-time-only formula, stored exposure is always gain weighted.
++"""
++from zhang_xue.gpu.state_v67 import HAS_WARP
+ if HAS_WARP:
++    from zhang_xue.gpu.state_v67 import (HAS_WARP,wp,NetworkBuffersV67,SimDimsV67,
++        SOURCE_PHY_ACK_CAP,NEVER_US,ST_TX,ST_TX_ACK,UAVNETSIM_CCA_W)
++    from .frame_rf_v383 import _v337_main_tx_w
++    from .ack_rf_v383 import ack_sidecar_w_v392
++    from .mac_storage_v383 import _channel_overlaps_v323,_selected_cca_channel_v384
++
+     @wp.func
+-    def _accumulate_rf_v383(s: NetworkBuffersV67, dims: SimDimsV67, e: int, dt: float, tx_p: float):
+-        # RF power*time, indexed by target frame and interferer transmitter.
+-        # No gain is frozen here: pinned Channel._evaluate queries all links
+-        # at RX end, including frames which completed earlier.
++    def _accumulate_frame_rx_v394(s:NetworkBuffersV67,dims:SimDimsV67,e:int,
++            target:int,kind:int,ch:int,desired_w:float,rx:int,frame:int,
++            frame_dt:float,tx_p:float,ack_cap:int):
+         n=dims.n_radio
+-        cap=SOURCE_PHY_ACK_CAP if dims.route_mode == 2 else 1
++        idx=n+frame*n+rx
++        if s.radio_alive[e,rx]==wp.uint8(0):
++            s.rx_rf_exposure_v383[e,idx]=-1.0
++            return
++        gain=s.gain[e,target,rx]
++        if gain<=0.0:
++            # Signal cannot survive a blackout occurring at any time in frame.
++            s.rx_rf_exposure_v383[e,idx]=-1.0
++        elif s.rx_rf_exposure_v383[e,idx]>=0.0:
++            s.rx_rf_exposure_v383[e,idx]+=desired_w*gain*frame_dt
++        interference=float(0.0)
++        for other in range(n):
++            if s.radio_alive[e,other]==wp.uint8(0):continue
++            g_int=1.0 if other==rx else s.gain[e,other,rx]
++            if g_int<=0.0:continue
++            st=int(s.state[e,other])
++            if (st==ST_TX or st==ST_TX_ACK) and not (other==target and kind==0):
++                och=int(s.dsdv_purge_due[e,other+2*n])
++                if _channel_overlaps_v323(dims.source_multichannel,ch,och)!=0:
++                    interference+=_v337_main_tx_w(s,dims,e,other,tx_p)*g_int
++            for k in range(ack_cap):
++                if s.direct_ack_end[e,other+k*n]!=NEVER_US and not (other==target and kind==1+k):
++                    och=int(s.dsdv_purge_due[e,other+(3 if k==0 else 4+k)*n])
++                    if _channel_overlaps_v323(dims.source_multichannel,ch,och)!=0:
++                        interference+=ack_sidecar_w_v392(s,dims,e,other,k,tx_p)*g_int
++        s.rx_interf_energy[e,idx]+=interference*frame_dt
++
++    @wp.func
++    def _source_overlap_energy_v384(s:NetworkBuffersV67,dims:SimDimsV67,e:int,
++                                    until_us:int,tx_p:float,cca_th:float):
++        dt=until_us-s.rx_interf_last_us[e,0]
++        if dt<=0:return
++        frame_dt=float(dt)
++        n=dims.n_radio
++        cap=SOURCE_PHY_ACK_CAP if dims.route_mode==2 else 1
+         for target in range(n):
+-            for kind in range(1+cap):
+-                active=int(s.state[e,target]) == ST_TX or int(s.state[e,target]) == ST_TX_ACK
++            if s.radio_alive[e,target]==wp.uint8(0):continue
++            st=int(s.state[e,target])
++            if st==ST_TX or st==ST_TX_ACK:
++                nh=int(s.next_hop[e,target])
+                 ch=int(s.dsdv_purge_due[e,target+2*n])
+-                if kind > 0:
+-                    k=kind-1
+-                    active=s.direct_ack_end[e,target+k*n] != NEVER_US
+-                    ch=int(s.dsdv_purge_due[e,target+(3 if k==0 else 4+k)*n])
+-                if not active:
+-                    continue
+-                frame=2*target if kind==0 else (2*target+1 if kind==1 else 2*n+(kind-2)*n+target)
++                p=_v337_main_tx_w(s,dims,e,target,tx_p)
++                frame=2*target
++                if nh>=0:
++                    if nh!=target and nh<n:
++                        _accumulate_frame_rx_v394(s,dims,e,target,0,ch,p,nh,frame,frame_dt,tx_p,cap)
++                else:
++                    for rx in range(n):
++                        if rx!=target:
++                            _accumulate_frame_rx_v394(s,dims,e,target,0,ch,p,rx,frame,frame_dt,tx_p,cap)
++            for k in range(cap):
++                ackidx=target+k*n
++                if s.direct_ack_end[e,ackidx]==NEVER_US:continue
++                rx=int(s.direct_ack_dst[e,ackidx])
++                if rx<0 or rx>=n or rx==target:continue
++                ch=int(s.dsdv_purge_due[e,target+(3 if k==0 else 4+k)*n])
++                p=ack_sidecar_w_v392(s,dims,e,target,k,tx_p)
++                frame=2*target+1 if k==0 else 2*n+(k-1)*n+target
++                _accumulate_frame_rx_v394(s,dims,e,target,1+k,ch,p,rx,frame,frame_dt,tx_p,cap)
++        for rx in range(n):
++            if s.radio_alive[e,rx]==wp.uint8(0):continue
++            txing=int(s.state[e,rx])==ST_TX or int(s.state[e,rx])==ST_TX_ACK
++            if not txing:
++                for k in range(cap):
++                    if s.direct_ack_end[e,rx+k*n]!=NEVER_US:
++                        txing=True
++                        break
++            if txing:
++                s.tx_union_airtime_us_v388[e,rx]+=dt
++            elif dims.radio_listen_energy!=0:
++                wanted=_selected_cca_channel_v384(s,dims,e,rx)
++                busy=float(0.0)
+                 for other in range(n):
+-                    if s.radio_alive[e,other]==wp.uint8(0):
+-                        continue
+-                    power=float(0.0)
++                    if other==rx or s.radio_alive[e,other]==wp.uint8(0):continue
++                    g=s.gain[e,other,rx]
++                    if g<=0.0:continue
+                     st=int(s.state[e,other])
+                     if st==ST_TX or st==ST_TX_ACK:
+-                        och=int(s.dsdv_purge_due[e,other+2*n])
+-                        if (dims.source_multichannel==0 or wp.abs(ch-och)<5) and not (target==other and kind==0):
+-                            power+=_v337_main_tx_w(s,dims,e,other,tx_p)
++                        ch=int(s.dsdv_purge_due[e,other+2*n])
++                        if _channel_overlaps_v323(dims.source_multichannel,wanted,ch)!=0:
++                            busy+=_v337_main_tx_w(s,dims,e,other,tx_p)*g
+                     for k in range(cap):
+-                        if s.direct_ack_end[e,other+k*n] != NEVER_US:
+-                            och=int(s.dsdv_purge_due[e,other+(3 if k==0 else 4+k)*n])
+-                            if (dims.source_multichannel==0 or wp.abs(ch-och)<5) and not (target==other and kind==1+k):
+-                                power+=ack_sidecar_w_v392(s,dims,e,other,k,tx_p)
+-                    s.rx_rf_exposure_v383[e,n+frame*n+other]+=power*dt
+-
+-    @wp.func
+-    def _source_overlap_energy_v384(
+-        s: NetworkBuffersV67, dims: SimDimsV67, e: int, until_us: int, tx_p: float, cca_th: float,
+-    ):
+-        """Accumulate source overlaps before any transmission-set change.
+-
+-        RF exposure is authoritative for source SINR; the previous received
+-        energy array remains a historical diagnostic for existing probes.
+-        Decode-time gains apply to every contributing transmitter.
+-        """
+-        prior = s.rx_interf_last_us[e,0]
+-        dt = until_us-prior
+-        if dt <= 0:
+-            return
+-        # Algebraically exact source Channel._evaluate overlap integral:
+-        # sum of active co-channel frame powers at each RX, less the desired
+-        # frame's own power. Cache the aggregate once per RX and channel.
+-        # Avoid 8 ACK slots × 8 ACK slots × N^3 repeated scans.
+-        frame_dt=float(dt)
+-        n=dims.n_radio
+-        ack_cap=SOURCE_PHY_ACK_CAP if dims.route_mode == 2 else 1
+-        _accumulate_rf_v383(s,dims,e,frame_dt,tx_p)
+-        for rx in range(n):
+-            if s.radio_alive[e,rx] == wp.uint8(0):
+-                continue
+-            # Energy uses the UNION of RF-busy intervals. Main TX or ACK
+-            # sidecar on this same radio suppresses receive-energy debit.
+-            rx_txing = (int(s.state[e,rx]) == ST_TX or int(s.state[e,rx]) == ST_TX_ACK)
+-            p_ch1=float(0.0)
+-            p_ch6=float(0.0)
+-            p_ch11=float(0.0)
+-            for other in range(n):
+-                if s.radio_alive[e,other]==wp.uint8(0):
+-                    continue
+-                main_w=_v337_main_tx_w(s,dims,e,other,tx_p)
+-                rx_main=main_w if rx==other else main_w*s.gain[e,other,rx]
+-                rx_ack=float(0.0)  # ACK power comes from the active per-slot snapshot below.
+-                if int(s.state[e,other]) == ST_TX or int(s.state[e,other]) == ST_TX_ACK:
+-                    ch=int(s.dsdv_purge_due[e,other+2*n])
+-                    if ch == SOURCE_CH_0:
+-                        p_ch1+=rx_main
+-                    elif ch == SOURCE_CH_1:
+-                        p_ch6+=rx_main
+-                    elif ch == SOURCE_CH_2:
+-                        p_ch11+=rx_main
+-                for k in range(ack_cap):
+-                    ack_index=other+k*n
+-                    if s.direct_ack_end[e,ack_index] != NEVER_US:
+-                        if other == rx:
+-                            rx_txing = True
+-                        ch_index=other+(3 if k==0 else 4+k)*n
+-                        ch=int(s.dsdv_purge_due[e,ch_index])
+-                        ack_w=ack_sidecar_w_v392(s,dims,e,other,k,tx_p)
+-                        rx_ack=(ack_w if rx==other else ack_w*s.gain[e,other,rx])
+-                        if ch == SOURCE_CH_0:
+-                            p_ch1+=rx_ack
+-                        elif ch == SOURCE_CH_1:
+-                            p_ch6+=rx_ack
+-                        elif ch == SOURCE_CH_2:
+-                            p_ch11+=rx_ack
+-            if rx_txing:
+-                s.tx_union_airtime_us_v388[e,rx] += dt
+-            if dims.radio_listen_energy != 0 and not rx_txing:
+-                # One radio, one busy-listen debit per microsecond; never add
+-                # per decoded packet. Covers failed RX and overheard frames.
+-                busy_rf_w = (p_ch1 + p_ch6 + p_ch11 if dims.source_multichannel == 0
+-                             else wp.max(p_ch1, wp.max(p_ch6, p_ch11)))
+-                if busy_rf_w >= cca_th:
+-                    s.rx_decoded_airtime_us[e,rx] += dt
+-            for target in range(n):
+-                if target == rx:
+-                    continue
+-                desired_power=_v337_main_tx_w(s,dims,e,target,tx_p)*s.gain[e,target,rx]
+-                if int(s.state[e,target]) == ST_TX or int(s.state[e,target]) == ST_TX_ACK:
+-                    nh=int(s.next_hop[e,target])
+-                    if nh < 0 or nh == rx:
+-                        ch=int(s.dsdv_purge_due[e,target+2*n])
+-                        aggregate=p_ch1 if ch == SOURCE_CH_0 else (p_ch6 if ch==SOURCE_CH_1 else p_ch11)
+-                        interference=wp.max(0.0,aggregate-desired_power)
+-                        idx=n+2*target*n+rx
+-                        s.rx_interf_energy[e,idx]+=interference*frame_dt
+-                for k in range(ack_cap):
+-                    ack_index=target+k*n
+-                    if s.direct_ack_end[e,ack_index] == NEVER_US or int(s.direct_ack_dst[e,ack_index]) != rx:
+-                        continue
+-                    ch_index=target+(3 if k==0 else 4+k)*n
+-                    ch=int(s.dsdv_purge_due[e,ch_index])
+-                    aggregate=p_ch1 if ch == SOURCE_CH_0 else (p_ch6 if ch==SOURCE_CH_1 else p_ch11)
+-                    interference=wp.max(0.0,aggregate-ack_tx_w_v383(dims,tx_p)*s.gain[e,target,rx])
+-                    if k==0:
+-                        idx=n+(2*target+1)*n+rx
+-                    else:
+-                        idx=n+2*n*n+((k-1)*n+target)*n+rx
+-                    s.rx_interf_energy[e,idx]+=interference*frame_dt
++                        if s.direct_ack_end[e,other+k*n]!=NEVER_US:
++                            ch=int(s.dsdv_purge_due[e,other+(3 if k==0 else 4+k)*n])
++                            if _channel_overlaps_v323(dims.source_multichannel,wanted,ch)!=0:
++                                busy+=ack_sidecar_w_v392(s,dims,e,other,k,tx_p)*g
++                if busy>=cca_th:s.rx_decoded_airtime_us[e,rx]+=dt
+         s.rx_interf_last_us[e,0]=until_us
+ 
+     @wp.func
+-    def _source_overlap_energy_v319(
+-        s: NetworkBuffersV67, dims: SimDimsV67, e: int, until_us: int, tx_p: float,
+-    ):
+-        # Frozen V319 compatibility for source parity tests and callers.
+-        # Runtime V384 calls _v384 with the live effective CCA threshold.
++    def _source_overlap_energy_v319(s:NetworkBuffersV67,dims:SimDimsV67,e:int,
++                                    until_us:int,tx_p:float):
+         _source_overlap_energy_v384(s,dims,e,until_us,tx_p,float(UAVNETSIM_CCA_W))
+ 
+     @wp.func
+-    def _source_frame_sinr_v319(
+-        s: NetworkBuffersV67, dims: SimDimsV67, e: int,
+-        tx: int, rx: int, kind: int, duration: int, noise_w: float,
+-    ) -> float:
++    def _source_frame_sinr_v319(s:NetworkBuffersV67,dims:SimDimsV67,e:int,
++                 tx:int,rx:int,kind:int,duration:int,noise_w:float)->float:
++        if s.radio_alive[e,tx]==wp.uint8(0) or s.radio_alive[e,rx]==wp.uint8(0):
++            return 0.0
+         n=dims.n_radio
+         frame=2*tx+kind if kind<=1 else 2*n+(kind-2)*n+tx
+-        received=float(0.0)
+-        for other in range(n):
+-            gain=1.0 if other==rx else s.gain[e,other,rx]
+-            received+=s.rx_rf_exposure_v383[e,n+frame*n+other]*gain
+-        effective_interference=received/float(wp.max(1,duration))
+-        desired_w = (_v337_main_tx_w(s,dims,e,tx,s.tx_power_current[e])
+-                     if kind == 0 else ack_sidecar_w_v392(s,dims,e,tx,kind-1,s.tx_power_current[e]))
+-        desired = desired_w * s.gain[e,tx,rx]
+-        return desired / (noise_w + effective_interference)
+-
++        idx=n+frame*n+rx
++        sig=s.rx_rf_exposure_v383[e,idx]
++        if sig<=0.0:return 0.0
++        dt=float(wp.max(1,duration))
++        return (sig/dt)/(noise_w+s.rx_interf_energy[e,idx]/dt)
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/mission_v79.py b/research/zhang_xue/src/zhang_xue/gpu/mission_v79.py
+index b469dc3..bdd38ba 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/mission_v79.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/mission_v79.py
+@@ -69,6 +69,8 @@ class GPUWorldV79Params:
+     a_max_mps2: float = 5.0
+     uav_safe_distance_m: float = 50.0
+     energy_full_step_preflight: bool = False
++    pa_static_w: float = 0.5
++    pa_slope: float = 5.0
+     e_max_j: float = 180000.0
+     pd: float = 0.85
+     pf: float = 0.03
+@@ -139,8 +141,8 @@ class WarpParallelMissionV79:
+         self.envs = params.envs
+         self.cca_w = 1e-3 * math.pow(10.0, params.cca_threshold_dbm / 10.0)
+         self.snr_lin = math.pow(10.0, params.snr_threshold_db / 10.0)
+-        self.pa_static_w = 0.5  # RF circuit fixed overhead (W)
+-        self.pa_slope = 1.0 / 0.20  # DC W per RF W; shared with energy ledgers
++        self.pa_static_w = float(params.pa_static_w)
++        self.pa_slope = float(params.pa_slope)
+         self.pa_dc_w = self.pa_static_w + self.pa_slope * params.tx_power_w
+         self.network = WarpCompressedRadioNetworkV67(
+             params.envs, num_uavs=6, grid_w=20, device=params.device, seed=params.seed,
+@@ -168,6 +170,7 @@ class WarpParallelMissionV79:
+             coalesce_queued_app_ack_v388=params.coalesce_queued_app_ack_v388,
+             pdr_cohort_v308_optin=(params.pdr_cohort_v308_optin or params.routing_profile != "legacy"),
+         )
++        self.network.dims.pa_slope = self.pa_slope
+         if params.routing_profile != "legacy":
+             self.network.dims.enable_pdr_audit = 1
+         specs = {
+@@ -372,7 +375,7 @@ class WarpParallelMissionV79:
+         # Ground-station logical/world coordinates remain (0,0,0).
+         # Only the radio antenna position changes; UavNetSim A2A still handles
+         # 3D distance+building LoS. GCS is not a flying drone.
+-        self._launch(build_rf_positions_v323, (self.envs, 7), [
++        self._launch(build_rf_positions_v323, (self.envs, self.network.radio_n), [
+             self.buffers["positions"],self.buffers["rf_positions"],float(self.params.gcs_rf_antenna_height_m),
+         ])
+         args = [
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/mission_v79_parameters.py b/research/zhang_xue/src/zhang_xue/gpu/mission_v79_parameters.py
+index e8f4e9d..4fbb546 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/mission_v79_parameters.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/mission_v79_parameters.py
+@@ -171,6 +171,9 @@ def validate_v79_params(self) -> None:
+         raise ValueError("Cannot combine shared_coverage_reward with non-default exploration_reward_mode")
+     if type(self.obs_schema_v2) is not bool:
+         raise ValueError("obs_schema_v2 must be boolean")
++    for key,value in (('pa_static_w',self.pa_static_w),('pa_slope',self.pa_slope)):
++        if type(value) not in (int,float) or not math.isfinite(value) or value<0.0:
++            raise ValueError(f'{key} must be finite and nonnegative')
+     if type(self.energy_full_step_preflight) is not bool:
+         raise ValueError("energy_full_step_preflight must be bool")
+     if self.energy_full_step_preflight and not hasattr(self, "strict_braking_terminate"):
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/mission_v80.py b/research/zhang_xue/src/zhang_xue/gpu/mission_v80.py
+index 1e994ce..88b0f2e 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/mission_v80.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/mission_v80.py
+@@ -161,11 +161,11 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
+             # CPU-only independent A2A snapshot cache, per directed link.
+             # Episode identity makes masked selective resets safe.
+             self._v330_events_start=wp.zeros((self.envs,),dtype=wp.int32,device=self.device)
+-            self._v330_scratch_gain=wp.zeros((self.envs,7,7),dtype=wp.float32,device=self.device)
+-            self._v330_last_sample_us=wp.full((self.envs,7,7),-1,dtype=wp.int32,device=self.device)
+-            self._v330_last_episode=wp.full((self.envs,7,7),-1,dtype=wp.int32,device=self.device)
+-            self._v330_last_tx=wp.zeros((self.envs,7,7,3),dtype=wp.float32,device=self.device)
+-            self._v330_last_rx=wp.zeros((self.envs,7,7,3),dtype=wp.float32,device=self.device)
++            self._v330_scratch_gain=wp.zeros((self.envs,self.network.radio_n,self.network.radio_n),dtype=wp.float32,device=self.device)
++            self._v330_last_sample_us=wp.full((self.envs,self.network.radio_n,self.network.radio_n),-1,dtype=wp.int32,device=self.device)
++            self._v330_last_episode=wp.full((self.envs,self.network.radio_n,self.network.radio_n),-1,dtype=wp.int32,device=self.device)
++            self._v330_last_tx=wp.zeros((self.envs,self.network.radio_n,self.network.radio_n,3),dtype=wp.float32,device=self.device)
++            self._v330_last_rx=wp.zeros((self.envs,self.network.radio_n,self.network.radio_n,3),dtype=wp.float32,device=self.device)
+         if params.zhang_reward_no_shield:
+             self.buffers["zhang_violations"]=wp.zeros((self.envs,3),dtype=wp.int32,device=self.device)
+             # The UAV may spend its last available joules DURING this tick.
+@@ -180,27 +180,27 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
+         if params.energy_full_step_preflight:
+             from zhang_xue.gpu.state_v67 import SOURCE_PHY_ACK_CAP
+             from zhang_xue.mobility.rotary_energy import (
+-                steady_full_step_reserve_j, accel_full_step_reserve_v393_j,
++                steady_full_step_reserve_j,accel_full_step_reserve_v393_j,
+             )
+-            max_tx_w = max(float(params.tx_power_w),
+-                0.5 if (params.hello_power_control_v337 or params.data_power_control_v343)
+-                else float(params.tx_power_w))
+-            listen_w = (max(params.radio_idle_power_w_v345, params.radio_rx_power_w_v345)
+-                if params.radio_listen_energy_v345 else 0.0)
+-            ack_slots = SOURCE_PHY_ACK_CAP if int(self.network.dims.route_mode) == 2 else 0
+-            max_ack_w = max(float(params.ack_power_w_v373),
+-                0.5 if int(self.network.dims.ack_power_control_v392) else float(params.ack_power_w_v373))
+-            common_kw = dict(radio_listen_power_w=listen_w,
+-                ack_sidecar_slots=ack_slots, ack_max_power_w=max_ack_w)
++            maximum_rf_w=(0.5 if (params.hello_power_control_v337
++                              or params.data_power_control_v343
++                              or self.network.dims.ack_power_control_v392!=0)
++                          else max(float(params.tx_power_w),float(params.ack_power_w_v373)))
++            max_tx_dc_w=self.pa_static_w+self.pa_slope*maximum_rf_w
++            base_radio_w=(max(max_tx_dc_w,float(params.radio_rx_power_w_v345))
++                         if params.radio_listen_energy_v345 else max_tx_dc_w)
++            ack_streams=min(max(0,self.network.radio_n-1),SOURCE_PHY_ACK_CAP)
++            extra_ack_w=(ack_streams*max_tx_dc_w if self.network.dims.route_mode==2 else 0.0)
++            radio_bound_w=base_radio_w+extra_ack_w
+             if params.accel_energy_optin_v393:
+-                reserve = accel_full_step_reserve_v393_j(
+-                    params.v_max_mps,params.a_max_mps2,params.dt_s,max_tx_w,**common_kw)
++                self.full_step_reserve_j=accel_full_step_reserve_v393_j(
++                    params.v_max_mps,params.a_max_mps2,params.dt_s,maximum_rf_w,
++                    radio_power_w=radio_bound_w)
+             else:
+-                reserve = steady_full_step_reserve_j(
+-                    params.v_max_mps,params.dt_s,max_tx_w,**common_kw)
+-            self.full_step_reserve_j = float(reserve)*(1.0+1.0e-5)
+-
+-
++                self.full_step_reserve_j=steady_full_step_reserve_j(
++                    params.v_max_mps,params.dt_s,maximum_rf_w,
++                    radio_power_w=radio_bound_w)
++            self.full_step_reserve_j*=1.0+1.0e-5  # inherited FP32 safety margin
+ 
+     def _network_moving_phy_v330(self):
+         """10ms interpolated PHY windows on the same no-shield candidate motion.
+@@ -209,7 +209,7 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
+         this 10ms approximation cannot claim bit-level source-equivalence.
+         """
+         from zhang_xue.gpu.kernels.phy_motion_v330 import (
+-            predict_rf_pose_v330, capture_predicted_hello_v330,
++            predict_rf_pose_clamped_v396, capture_predicted_hello_v330,
+             apply_source_snapshot_policy_v330,
+         )
+         from zhang_xue.gpu.kernels.phy_v67 import compute_channel_gain_v67_unfailed
+@@ -218,26 +218,27 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
+         # only the budget origin for THIS one-second moving-PHY mission step.
+         wp.copy(self._v330_events_start, n.data['event_count'])
+         for slice_index in range(100):
+-            self._launch(predict_rf_pose_v330, (self.envs, 7), [
++            self._launch(predict_rf_pose_clamped_v396, (self.envs, n.radio_n), [
+                 w["positions"], w["candidates"], w["battery"], w["step_blocked"],
+                 w["rf_positions"], n.state,
+                 float(slice_index / 100.0), float(p.dt_s), float(p.gcs_rf_antenna_height_m),
++                float(n.grid_w*50.0), int(0 if p.zhang_reward_no_shield else 1),
+             ])
+-            self._launch(compute_channel_gain_v67_unfailed, (self.envs, 7), [
++            self._launch(compute_channel_gain_v67_unfailed, (self.envs, n.radio_n), [
+                 w["rf_positions"], n.data["radio_alive"],
+-                self.build_wp, self.blackout_wp, self._v330_scratch_gain, 7,
++                self.build_wp, self.blackout_wp, self._v330_scratch_gain, n.radio_n,
+                 len(self.buildings), len(self.blackouts), self.blackout_r,
+                 20, 50.0, self.obstacle_model_id, float(p.per_building_loss_db),
+                 int(self.b_stride), int(self.bo_stride), int(p.blackout_shape_id),
+                 w["step_blocked"],
+             ])
+-            self._launch(apply_source_snapshot_policy_v330,(self.envs,7,7),[
++            self._launch(apply_source_snapshot_policy_v330,(self.envs,n.radio_n,n.radio_n),[
+                 n.state, w["rf_positions"], self._v330_scratch_gain,
+                 self._v330_last_sample_us, self._v330_last_episode,
+                 self._v330_last_tx, self._v330_last_rx, w["step_blocked"],
+             ])
+             if p.obs_schema_v2:
+-                self._launch(capture_predicted_hello_v330, (self.envs, 7), [
++                self._launch(capture_predicted_hello_v330, (self.envs, n.radio_n), [
+                     n.state, w["rf_positions"], w["candidates"], w["step_blocked"],
+                 ])
+             n.step(
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/runtime_v67.py b/research/zhang_xue/src/zhang_xue/gpu/runtime_v67.py
+index 9d5c91a..976f713 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/runtime_v67.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/runtime_v67.py
+@@ -210,7 +210,8 @@ class WarpCompressedRadioNetworkV67:
+         self.dims.data_power_control = 0  # V343 separate opt-in
+         self.dims.radio_listen_energy = 0  # V345 opt-in
+         self.dims.ack_tx_power_w = 0.0  # inherit step TX power; mission wrappers set explicit ACK power
+-        self.dims.ack_power_control_v392 = 0  # V392 opt-in only; all legacy source paths stay unchanged
++        self.dims.ack_power_control_v392 = 0
++        self.dims.pa_slope = 5.0  # V392 opt-in only; all legacy source paths stay unchanged
+         self.dims.decentralized_peer_select = 1 if decentralized_peer_select else 0
+         self.dims.aoi_ewma = 1 if aoi_ewma else 0
+         self.dims.aoi_eta = float(aoi_eta)
+@@ -413,6 +414,13 @@ class WarpCompressedRadioNetworkV67:
+                 or event_budget_baseline.dtype != wp.int32
+                 or str(event_budget_baseline.device) != str(self.device)):
+             raise ValueError('event_budget_baseline must be CPU/device-local int32[envs]')
++        # One billed accumulator window has one PA base power. Do not
++        # mix slices with different base TX powers without settling the window.
++        if not clear_accumulators and hasattr(self,'_window_tx_power_w') and abs(
++                float(tx_power_w)-self._window_tx_power_w)>1.e-12:
++            raise ValueError('tx_power_w must remain constant within one billing window (clear_accumulators=False)')
++        if clear_accumulators:
++            self._window_tx_power_w=float(tx_power_w)
+         inputs = [self.state, self.dims, int(duration_us), int(max_events),
+                   float(tx_power_w), float(cca_threshold_w), float(noise_w), float(snr_threshold)]
+         kernel = step_v67
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/state_v67.py b/research/zhang_xue/src/zhang_xue/gpu/state_v67.py
+index 772417a..90bc2b4 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/state_v67.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/state_v67.py
+@@ -110,7 +110,8 @@ if HAS_WARP:
+         data_power_control: wp.int32  # V343 opt-in: per-node per-frame DATA only
+         radio_listen_energy: wp.int32  # V345 opt-in: RX-decode/idle listening
+         ack_tx_power_w: wp.float32  # V373 fixed shared ACK PHY power (direct+E2E); default 0.1W
+-        ack_power_control_v392: wp.int32  # V392 opt-in learned ACK power per physical transmitting radio
++        ack_power_control_v392: wp.int32
++        pa_slope: wp.float32  # DC Watts per RF Watt; original η_PA=.2 => 5.0  # V392 opt-in learned ACK power per physical transmitting radio
+         node_mask_all: wp.uint32
+         difs_us: wp.int32
+         sifs_us: wp.int32
+diff --git a/research/zhang_xue/src/zhang_xue/mobility/rotary_energy.py b/research/zhang_xue/src/zhang_xue/mobility/rotary_energy.py
+index 893cae9..1b37a14 100644
+--- a/research/zhang_xue/src/zhang_xue/mobility/rotary_energy.py
++++ b/research/zhang_xue/src/zhang_xue/mobility/rotary_energy.py
+@@ -46,6 +46,7 @@ def _worst_case_radio_step_j(
+     dt_s: float, tx_power_w: float, *,
+     radio_listen_power_w: float = 0.0,
+     ack_sidecar_slots: int = 0, ack_max_power_w: float = 0.0,
++    radio_power_w: float | None = None,
+ ) -> float:
+     """Conservative per-step PA + optional concurrent ACK sidecars + listen/RX."""
+     if not (math.isfinite(dt_s) and dt_s > 0):
+@@ -58,6 +59,10 @@ def _worst_case_radio_step_j(
+         raise ValueError('ack_sidecar_slots must be a nonnegative int')
+     if ack_sidecar_slots and not (math.isfinite(ack_max_power_w) and ack_max_power_w >= 0.):
+         raise ValueError('ack_max_power_w must be finite nonnegative')
++    if radio_power_w is not None:
++        if type(radio_power_w) not in (int,float) or not math.isfinite(radio_power_w) or radio_power_w<0.:
++            raise ValueError('radio_power_w must be finite nonnegative')
++        return dt_s*float(radio_power_w)
+     pa = rf_pa_dc_power_w(tx_power_w)
+     ack = ack_sidecar_slots * rf_pa_dc_power_w(ack_max_power_w)
+     return dt_s * (pa + ack + radio_listen_power_w)
+@@ -67,7 +72,7 @@ def steady_full_step_reserve_j(
+     v_max_mps: float, dt_s: float, tx_power_w: float,
+     cfg: ZengBatteryConfig = ZengBatteryConfig(), *,
+     radio_listen_power_w: float = 0.0, ack_sidecar_slots: int = 0,
+-    ack_max_power_w: float = 0.0,
++    ack_max_power_w: float = 0.0, radio_power_w: float | None = None,
+ ) -> float:
+     """Conservative steady flight reserve and worst-case radio loads."""
+     v = float(v_max_mps)
+@@ -75,7 +80,8 @@ def steady_full_step_reserve_j(
+     p_parasite_max = 0.5 * cfg.d0 * cfg.rho * cfg.s * cfg.area_m2 * v ** 3
+     return dt_s * (p_blade_max + cfg.pi_w + p_parasite_max + cfg.avionics_w) + _worst_case_radio_step_j(
+         dt_s, tx_power_w, radio_listen_power_w=radio_listen_power_w,
+-        ack_sidecar_slots=ack_sidecar_slots, ack_max_power_w=ack_max_power_w)
++        ack_sidecar_slots=ack_sidecar_slots, ack_max_power_w=ack_max_power_w,
++        radio_power_w=radio_power_w)
+ 
+ 
+ 
+@@ -83,7 +89,7 @@ def accel_full_step_reserve_v393_j(
+     v_max_mps:float, a_max_mps2:float, dt_s:float, tx_power_w:float,
+     cfg:ZengBatteryConfig=ZengBatteryConfig(), *,
+     radio_listen_power_w: float = 0.0, ack_sidecar_slots: int = 0,
+-    ack_max_power_w: float = 0.0,
++    ack_max_power_w: float = 0.0, radio_power_w: float | None = None,
+ )->float:
+     """Conservative 1-second reserve bound for V393 acceleration-aware flight.
+ 
+@@ -103,7 +109,8 @@ def accel_full_step_reserve_v393_j(
+                 .5*cfg.uav_mass_kg*vmax*vmax)/(cfg.prop_efficiency*dt)
+     return dt*(blade+induced+parasite+kinetic+cfg.avionics_w) + _worst_case_radio_step_j(
+         dt, tx_power_w, radio_listen_power_w=radio_listen_power_w,
+-        ack_sidecar_slots=ack_sidecar_slots, ack_max_power_w=ack_max_power_w)
++        ack_sidecar_slots=ack_sidecar_slots, ack_max_power_w=ack_max_power_w,
++        radio_power_w=radio_power_w)
+ 
+ 
+ def zeng_propulsion_power_with_accel_w(
+diff --git a/scripts/gpu/radio_listen_world_v345.py b/scripts/gpu/radio_listen_world_v345.py
+index 863476b..374ebd4 100644
+--- a/scripts/gpu/radio_listen_world_v345.py
++++ b/scripts/gpu/radio_listen_world_v345.py
+@@ -5,7 +5,6 @@ checkpoints are NOT directly comparable. CPU-only until CUDA parity is run.
+ """
+ from dataclasses import replace
+ import math
+-from zhang_xue.mobility.rotary_energy import rf_pa_dc_power_w
+ from zhang_xue.gpu.state_v67 import wp
+ from zhang_xue.gpu.mission_v288 import (
+     NUM_CELLS, apply_zhang_reward_v288,
+@@ -27,16 +26,7 @@ class RadioListenWorldV345(DataPowerWorldV343):
+                 or params.w_loc_team!=0.0 or params.r_tp!=0.0):
+             raise ValueError('V345 requires Zhang force, no shield, Eq27/28 and zero legacy cognitive reward')
+         super().__init__(params)
+-        # G09: V80 reserves a whole tick of propulsion plus max 500mW-TX
+-        # DC (3W). V345 allows calibrated RX/IDLE profiles above 3W, so a
+-        # transmitter-only reserve no longer bounds the maximum cost of a
+-        # complete tick. TX and (RX/IDLE) occupy complementary airtime in
+-        # apply_radio_listen_energy_v345: use max(TX_DC, RX_DC) for a tight
+-        # upper bound. Keep default <=3W profiles exactly unchanged.
+-        if params.radio_listen_energy_v345 and params.energy_full_step_preflight:
+-            max_tx_dc_w=rf_pa_dc_power_w(0.5)
+-            self.full_step_reserve_j += params.dt_s*max(
+-                0.0,params.radio_rx_power_w_v345-max_tx_dc_w)
++        # D3-18: generic V80 already includes RX listen and concurrent ACKs.
+         # G08: V345 inherits V80, not the V288 reward subclass. Previously
+         # w_loc_team=0 removed the legacy cognitive reward, but no Eq27/28
+         # replacement was ever called by the ACTUAL joint-radio training loop.
+diff --git a/tests/test_v383_dynamic_decode_gain.py b/tests/test_v383_dynamic_decode_gain.py
+index c567f90..7ff4516 100644
+--- a/tests/test_v383_dynamic_decode_gain.py
++++ b/tests/test_v383_dynamic_decode_gain.py
+@@ -1,4 +1,4 @@
+-"""Source Channel._evaluate uses decode-time gains for all overlapping RF."""
++"""V394 D3: live moving-PHY uses gain-weighted overlap; pinned SimPy remains decode-time."""
+ import numpy as np
+ import pytest
+ import warp as wp
+@@ -26,11 +26,11 @@ def overlap_then_gain_refresh(s: NetworkBuffersV67, d: SimDimsV67, old: float,
+     out[e]=_source_frame_sinr_v319(s,d,e,0,2,0,100,0.00001)
+ 
+ @pytest.mark.parametrize('old_gain',[0.0,0.001,0.01])
+-def test_decode_time_gain_applies_to_completed_interferer(old_gain):
++def test_integrated_gain_preserves_completed_interference_without_retroactive_reweight(old_gain):
+     n=WarpCompressedRadioNetworkV67(1,num_uavs=2,grid_w=2,device='cpu',routing_profile='dsdv')
+     out=wp.zeros(1,dtype=wp.float32,device='cpu')
+     wp.launch(overlap_then_gain_refresh,dim=1,inputs=[n.state,n.dims,old_gain,out],device='cpu')
+-    expected=(0.1*0.002)/(0.00001+0.2*0.004*0.5)
++    expected=(0.1*(0.001+0.002)*.5)/(0.00001+0.2*old_gain*0.5)
+     assert out.numpy()[0]==pytest.approx(expected,rel=2e-6)
+ 
+ def test_expected_ratio_matches_unmodified_pinned_channel(monkeypatch):

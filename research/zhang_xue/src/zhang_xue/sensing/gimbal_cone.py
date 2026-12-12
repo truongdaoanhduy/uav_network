@@ -42,7 +42,7 @@ def slew_azimuth(current_rad: np.ndarray, target_rad: np.ndarray, max_step_rad: 
     target = np.asarray(target_rad, dtype=np.float64)
     if current.shape != target.shape or not np.isfinite(current).all() or not np.isfinite(target).all():
         raise ValueError("pan target must match current vector and be finite")
-    if not math.isfinite(max_step_rad) or max_step_rad <= 0:
+    if isinstance(max_step_rad,bool) or not math.isfinite(max_step_rad) or max_step_rad <= 0:
         raise ValueError("positive slew budget required")
     delta = (target - current + math.pi) % (2*math.pi) - math.pi
     return (current + np.clip(delta, -max_step_rad, max_step_rad) + math.pi) % (2*math.pi) - math.pi

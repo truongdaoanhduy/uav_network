@@ -1,0 +1,84 @@
+{
+  "schema": "V395_FOUR_ALGORITHM_E2E_CPU_AUDIT",
+  "date": "2026-12-11",
+  "base_commit": "44f9bde3800a2139d3330d0517b49d3cf63f0978",
+  "production_routing": "neighbor82_no_production_dsdv",
+  "gpu_used": false,
+  "full_cuda_parity_proven": false,
+  "optimizer_fused_cuda_speed_benchmarked": false,
+  "replay_one_million_gpu_allocated": false,
+  "replay_slots_requested": 1000000,
+  "replay_slots_physical_E1024_T977": 1000448,
+  "batch_target": 2048,
+  "convergence_rank_proven": false,
+  "official_upstream_behavior_parity_proven": false,
+  "algorithms": {
+    "matd3": {
+      "cpu_real_world": "PASS_6_UPDATES_E2_H12",
+      "cpu_full_session_resume": "PASS_4PLUS4_EQUALS_8_VALID_CONTENT",
+      "root_cause": "critic mask based only on replay validity ignored all-dead and independent per-UAV liveness",
+      "fix": "critic MSE weighting and active masked Adam by live-world or live-agent",
+      "production_fix_verified_cpu": true,
+      "q1_optimization_superiority_proven": false,
+      "smoke_log": "audit/v395_four_algo/evidence/REAL_NEIGHBOR82_matd3_E2_B4_T12_8STEPS_CPU.log"
+    },
+    "masac": {
+      "cpu_real_world": "PASS_6_UPDATES_E2_H12",
+      "cpu_full_session_resume": "PASS_4PLUS4_EQUALS_8_VALID_CONTENT",
+      "root_cause": "critic mask based only on replay validity ignored all-dead and independent per-UAV liveness",
+      "fix": "critic MSE weighting and active masked Adam by live-world or live-agent",
+      "production_fix_verified_cpu": true,
+      "q1_optimization_superiority_proven": false,
+      "smoke_log": "audit/v395_four_algo/evidence/REAL_NEIGHBOR82_masac_E2_B4_T12_8STEPS_CPU.log"
+    },
+    "fast_matd3_simbav2": {
+      "cpu_real_world": "PASS_6_UPDATES_E2_H12",
+      "cpu_full_session_resume": "PASS_4PLUS4_EQUALS_8_VALID_CONTENT",
+      "root_cause": "unmasked Adam momentum, HyperDense renormalization and unmasked target Polyak on invalid/dead samples; critic CE alive-mask omitted",
+      "fix": "ZeroDriftMaskedAdamFP32; active-slice unit weight norms; alive-valid critic cross entropy; per-agent target Polyak",
+      "production_fix_verified_cpu": true,
+      "q1_optimization_superiority_proven": false,
+      "smoke_log": "audit/v395_four_algo/evidence/REAL_NEIGHBOR82_fast_matd3_simbav2_E2_B4_T12_8STEPS_CPU.log"
+    },
+    "flash_masac_dist": {
+      "cpu_real_world": "PASS_C51_AND_HL_GAUSS_6_UPDATES_E2_H12",
+      "cpu_full_session_resume": "PASS_4PLUS4_EQUALS_8_VALID_CONTENT",
+      "root_cause": "unmasked Adam momentum/target Polyak/HyperDense normalizations and critic CE on invalid/dead samples; fused twin ensemble requires K=2 or 2*N mask",
+      "fix": "ZeroDriftMaskedAdamFP32 with correct ensemble K; active-slice norms; alive-valid CE; per-agent target Polyak",
+      "production_fix_verified_cpu": true,
+      "q1_optimization_superiority_proven": false,
+      "smoke_log": "audit/v395_four_algo/evidence/REAL_NEIGHBOR82_flash_masac_dist_E2_B4_T12_8STEPS_CPU.log",
+      "hl_gauss_smoke_log": "audit/v395_four_algo/evidence/REAL_NEIGHBOR82_FLASH_HL_GAUSS_E2_B4_8_STEPS_CPU.log"
+    }
+  },
+  "infrastructure": {
+    "reward_return_normalizer": "CPU_FIXED_TERMINAL_REWARD_INCLUDED_THEN_RESET",
+    "replay_capacity_cli": "CPU_FIXED_ALIAS_CEIL_DIVISION",
+    "zero_learner_tensor_bool_item_cpu": "CPU_TESTED_FOR_ALL_FOUR",
+    "replay_terminal_overflow_lossless": false,
+    "old_Adam_checkpoint_exact_migration": false,
+    "real_full_world_exact_resume": "ALL_FOUR_PASS_MEANINGFUL_REPLAY_SLOTS"
+  },
+  "evidence": {
+    "red_distributional_and_terminal_reward": "audit/v395_four_algo/evidence/RED_DISTRIBUTIONAL_ZERO_DRIFT_REWARD_RESET_CPU.log",
+    "red_canonical_dead_critic": "audit/v395_four_algo/evidence/RED_CANONICAL_ALL_DEAD_CRITIC_MASK_CPU.log",
+    "red_runner_cli": "audit/v395_four_algo/evidence/RED_RUNNER_REPLAY_CAPACITY_REJECTED.log",
+    "green_deep_contracts": "audit/v395_four_algo/evidence/FINAL_NEW_DEEP_CONTRACTS_STRICT_FP32_ZERO_SYNC_CPU.log",
+    "green_125_regression": "audit/v395_four_algo/evidence/FINAL_FOUR_ALGO_FULL_SELECTED_PYTEST_CPU.log",
+    "green_baseline_replay": "audit/v395_four_algo/evidence/FINAL_FOUR_ALGO_BASELINE_REPLAY_CONTRACT_CPU.log",
+    "green_track2_track3": "audit/v395_four_algo/evidence/GREEN_TRACK2_TRACK3_REGRESSION_CPU.log",
+    "four_real_world_smokes": "audit/v395_four_algo/evidence/REAL_NEIGHBOR82_ALL_FOUR_CPU_SUMMARY.json",
+    "four_real_world_exact_resumes": "audit/v395_four_algo/evidence/REAL_FULL_SESSION_ALL_FOUR_BITEXACT_CPU_SUMMARY.json",
+    "ast_source_validity": "audit/v395_four_algo/evidence/AST_ALL_PYTHON_V395_FOUR_ALGO_CPU.log"
+  },
+  "remaining": [
+    "CUDA kernel and Warp/Torch interop not run on Clore/Kaggle T4",
+    "Strict FP32 GPU throughput + VRAM measured at E1024, B2048, replay 1M not available",
+    "Unfused ZeroDrift Adam may be slower than fused original Adam on T4",
+    "No multi-seed long-horizon convergence/coverage/PDR comparison",
+    "No pinned upstream BenchMARL/FastTD3/SimbaV2/FlashSAC operator parity",
+    "Old V395 Adam checkpoints cannot be bit-exact migrated to masked optimizer without conversion",
+    "Replay boundary capacity overflow remains lossy as documented by T3-LIMIT-05",
+    "Uninitialized replay slots not compared in real resume tests (meaningful live slots only)"
+  ]
+}

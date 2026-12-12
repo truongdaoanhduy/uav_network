@@ -91,7 +91,15 @@ class _ObservationMixin:
             gcs_dy = (self.positions[self.gcs_id, 1] - self.positions[u, 1]) / self.cfg.map_size_m
             active_routes = self._active_local_routes(u)
             gcs_has_route = 1.0 if self.gcs_id in active_routes else 0.0
-            dirty_gcs = min(1.0, self.net.count_all_dirty_entries_non_oracle(u, self.gcs_id) / float(self.num_cells))
+            dirty_capacity = self.num_cells * (self.actor_n if self.net.enable_data_mule_forwarding else 1)
+            dirty_gcs = min(1.0, self.net.count_all_dirty_entries_non_oracle(u, self.gcs_id) / float(dirty_capacity))
+            if self.net.enable_data_mule_forwarding and self.net.ack_wm_origin_ts is not None:
+                known = self.net.ack_wm_origin_ts[u] >= 0
+                width = self.actor_n * self.num_cells
+            else:
+                known = (self.net.ack_wm_pos[u] > 0) | (self.net.ack_wm_neg[u] > 0)
+                width = self.num_cells
+            ack_fraction = (np.count_nonzero(known) - np.count_nonzero(known[u])) / float((self.radio_n - 1) * width)
             obs[u,:14] = [
                 self.positions[u, 0] / self.cfg.map_size_m,
                 self.positions[u, 1] / self.cfg.map_size_m,
@@ -101,10 +109,8 @@ class _ObservationMixin:
                 len(self.net.radios[u].queue) / float(self.net.queue_cap),
                 gcs_dx, gcs_dy, math.hypot(gcs_dx, gcs_dy),
                 gcs_has_route, dirty_gcs,
-                (float(np.count_nonzero(self.net.ack_wm_origin_ts[u] >= 0)) / float(self.radio_n * self.actor_n * self.num_cells)
-                 if (self.net.enable_data_mule_forwarding and self.net.ack_wm_origin_ts is not None)
-                 else float(np.count_nonzero((self.net.ack_wm_pos[u] > 0) | (self.net.ack_wm_neg[u] > 0))) / float(self.radio_n * self.num_cells)),
-                float(len(active_routes)) / float(self.radio_n),
+                ack_fraction,
+                float(len(active_routes)) / float(self.actor_n),
             ]
             map_end = 14 + 5 * self.cfg.obs_map_side**2
             obs[u, 14:map_end] = self._local_belief_features(u)

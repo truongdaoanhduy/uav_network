@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from zhang_xue.gpu.kernels.events_v67 import _step_v67_lane
-from zhang_xue.gpu.kernels.mission_v79_kernels import GRID, N_UAV, NUM_CELLS, _fuse_uq88_v79, _mix_seed_v103
+from zhang_xue.gpu.kernels.mission_v79_kernels import GRID, N_UAV, NUM_CELLS, _fuse_uq88_v364, _mix_seed_v103
 from zhang_xue.gpu.kernels.phy_v67 import _in_blackout_v67
 from zhang_xue.gpu.kernels.rect_geometry_v234 import _segment_hits_rect_xy_v234
 from zhang_xue.gpu.state_v67 import (
@@ -11,9 +11,14 @@ from zhang_xue.gpu.state_v67 import (
 )
 
 if HAS_WARP:
+    # No Warp Tape/backward pass is used for mission reset and observations.
+    # Keep forward math unchanged while omitting unused CUDA adjoint code.
+    wp.set_module_options({"enable_backward": False})
     from .mission_rng_v249 import _mission_seed_salt_v249, _target_rank_v249
 
-    @wp.kernel
+    # This one kernel includes the full MAC event-loop dependency graph.
+    # Isolate it from lightweight mission reset/observation CUDA modules.
+    @wp.kernel(module="unique", module_options={"enable_backward": False})
     def step_v67_masked(
         s: NetworkBuffersV67, dims: SimDimsV67, active_mask: wp.array(dtype=wp.uint8),
         dur_us: int, max_ev: int, tx_p: float, cca_th: float, noise_w: float, snr_th: float,
@@ -165,8 +170,18 @@ if HAS_WARP:
         if done[e] == wp.uint8(0):
             return
         net.mission_epoch_us[e] = net.now[e]
+        # Warmup is not part of the mission's per-step energy ledger.
+        # Keep MAC timers, carry state, and cumulative protocol counters intact.
         for r in range(N_UAV + 1):
             net.tx_airtime[e, r] = 0
+            net.hello_extra_energy_j[e, r] = 0.0
+            net.hello_tx_airtime_us[e, r] = 0
+            net.data_extra_energy_j[e, r] = 0.0
+            net.ack_extra_energy_j_v392[e, r] = 0.0
+            net.data_tx_airtime_us[e, r] = 0
+            net.rx_decoded_airtime_us[e, r] = 0
+            net.tx_union_airtime_us_v388[e, r] = 0
+            net.radio_listen_energy_j[e, r] = 0.0
         done[e] = wp.uint8(0)
 
     @wp.kernel
@@ -199,7 +214,7 @@ if HAS_WARP:
         obs[e, u, 9] = wp.sqrt(dx * dx + dy * dy)
         valid_gcs = net.route_hop[e, u, N_UAV] >= 0 and net.route_expiry[e, u, N_UAV] > net.now[e]
         obs[e, u, 10] = 1.0 if valid_gcs else 0.0
-        # Exact continuous dirty_gcs fraction [0, 1] matching CPU observations.py:83
+        # Receiver-local dirty_gcs fraction [0, 1], scaled by eligible origin-cell capacity
         dirty_cnt = int(0)
         for org in range(N_UAV):
             if org != u and dims.enable_data_mule == 0:
@@ -208,29 +223,34 @@ if HAS_WARP:
             for cid in range(NUM_CELLS):
                 if int(net.ledger_gen[e, u, org, cid]) > int(net.ack_origin_gen[e, u, N_UAV, base + cid]):
                     dirty_cnt += 1
-        obs[e, u, 11] = wp.min(1.0, float(dirty_cnt) / float(NUM_CELLS))
-        # S10 fix: Exact ACK watermark fraction matching CPU observations.py
+        dirty_capacity = N_UAV * NUM_CELLS if dims.enable_data_mule != 0 else NUM_CELLS
+        obs[e, u, 11] = wp.min(1.0, float(dirty_cnt) / float(dirty_capacity))
+        # Normalize only across legal nonself destinations, matching NumPy.
         wm_cnt = int(0)
         if dims.enable_data_mule != 0:
             for dst in range(N_UAV + 1):
+                if dst == u:
+                    continue
                 for idx in range(N_UAV * NUM_CELLS):
                     if int(net.ack_origin_gen[e, u, dst, idx]) >= 0:
                         wm_cnt += 1
-            obs[e, u, 12] = float(wm_cnt) / float((N_UAV + 1) * N_UAV * NUM_CELLS)
+            obs[e, u, 12] = float(wm_cnt) / float(N_UAV * N_UAV * NUM_CELLS)
         else:
             own_base = u * NUM_CELLS
             for dst in range(N_UAV + 1):
+                if dst == u:
+                    continue
                 for cid in range(NUM_CELLS):
                     if int(net.ack_origin_gen[e, u, dst, own_base + cid]) >= 0:
                         wm_cnt += 1
-            obs[e, u, 12] = float(wm_cnt) / float((N_UAV + 1) * NUM_CELLS)
+            obs[e, u, 12] = float(wm_cnt) / float(N_UAV * NUM_CELLS)
         rcount = int(0)
         for peer in range(N_UAV + 1):
             if peer == u:
                 continue
             if net.route_hop[e, u, peer] >= 0 and net.route_expiry[e, u, peer] > net.now[e]:
                 rcount += 1
-        obs[e, u, 13] = float(rcount) / 7.0
+        obs[e, u, 13] = float(rcount) / float(N_UAV)
         mask[e, u, 0] = wp.uint8(1)
         mask[e, u, 1] = wp.uint8(1) if (own_radio != 0 and valid_gcs and net.dirty_dest[e, u, N_UAV] != wp.uint8(0)) else wp.uint8(0)
         allowed = wp.uint8(0)
@@ -250,8 +270,8 @@ if HAS_WARP:
     def _observe_map_v79(  # S06: semantic pooling (max m_T, min m_F, mean m_U) is a non-simplex actor feature
         net: NetworkBuffersV67, pos: wp.array3d(dtype=wp.float32),
         ep_step: wp.array(dtype=wp.int32), obs: wp.array3d(dtype=wp.float32),
-        logmf: float, logme: float, eta: float, ref_age: float,
-        static_raw_count: int,
+        logmf: wp.float64, logme: wp.float64, eta: float, ref_age: float,
+        static_raw_count: int, zhang_max: int,
     ):
         e, u, bid = wp.tid()
         cy = bid // 10
@@ -264,7 +284,7 @@ if HAS_WARP:
         for yy in range(2):
             for xx in range(2):
                 cid = (2 * cy + yy) * 20 + 2 * cx + xx
-                ds = _fuse_uq88_v79(net, e, u, cid, now, logmf, logme, eta, static_raw_count)
+                ds = _fuse_uq88_v364(net, e, u, cid, now, logmf, logme, eta, static_raw_count, zhang_max)
                 t_max = wp.max(t_max, ds[0])
                 f_min = wp.min(f_min, ds[1])
                 u_avg += 0.25 * ds[2]
@@ -278,9 +298,14 @@ if HAS_WARP:
         obs[e, u, 114 + bid] = f_min
         obs[e, u, 214 + bid] = u_avg
         obs[e, u, 314 + bid] = age_max
-        px = int(wp.clamp(wp.floor(pos[e, u, 0] / 50.0), 0.0, 19.0)) // 2
-        py = int(wp.clamp(wp.floor(pos[e, u, 1] / 50.0), 0.0, 19.0)) // 2
-        obs[e, u, 414 + bid] = 1.0 if (px == cx and py == cy) else 0.0
+        ux=pos[e,u,0]
+        uy=pos[e,u,1]
+        if ux>=0.0 and ux<1000.0 and uy>=0.0 and uy<1000.0:
+            px=int(wp.floor(ux/50.0))//2
+            py=int(wp.floor(uy/50.0))//2
+            obs[e,u,414+bid]=1.0 if px==cx and py==cy else 0.0
+        else:
+            obs[e,u,414+bid]=0.0
 
     @wp.kernel
     def _clear_masked_diagnostics_v79(

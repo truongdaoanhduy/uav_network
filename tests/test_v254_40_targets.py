@@ -30,7 +30,7 @@ def test_v254_is_an_additive_40_target_scene_and_rf_pair_is_pure():
 
 @pytest.mark.parametrize('invalid_count', [29, 35, 39, 41])
 def test_v254_unsupported_target_counts_rejected(invalid_count):
-    with pytest.raises(ValueError, match='30 or 40|30 or 40 targets'):
+    with pytest.raises(ValueError, match=r'allowed \(buildings,targets,blackouts\)'):
         load_scenario(NEW, (f'num_targets={invalid_count}',))
 
 

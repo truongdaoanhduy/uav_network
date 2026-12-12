@@ -1,0 +1,381 @@
+{
+  "status": "V300_REAL_CUDA_A2A_DIRECT_PEER_MULE_MULTIHOP_PASS",
+  "scope": "Controlled A2A links and real Warp PHY/MAC/HELLO/ACK; not full UavNetSim parity",
+  "cases": [
+    {
+      "case": "direct_GCS",
+      "timeline": [
+        {
+          "step": 0,
+          "application_destinations": [
+            6,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1
+          ],
+          "metrics": {
+            "stats_gcs": 1,
+            "stats_peer": 0,
+            "stats_mac_ack": 2,
+            "stats_e2e": 1,
+            "stats_retry": 0,
+            "stats_drop": 0,
+            "stats_ttl": 0,
+            "stats_loop": 0,
+            "pdr_gcs_offered": 1,
+            "pdr_gcs_received": 1,
+            "overflow": 0,
+            "q_count": 0
+          },
+          "gcs_ledger_generation": 3,
+          "peer_ledger_generation": -1
+        },
+        {
+          "step": 1,
+          "application_destinations": [
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1
+          ],
+          "metrics": {
+            "stats_gcs": 1,
+            "stats_peer": 0,
+            "stats_mac_ack": 2,
+            "stats_e2e": 1,
+            "stats_retry": 0,
+            "stats_drop": 0,
+            "stats_ttl": 0,
+            "stats_loop": 0,
+            "pdr_gcs_offered": 1,
+            "pdr_gcs_received": 1,
+            "overflow": 0,
+            "q_count": 0
+          },
+          "gcs_ledger_generation": 3,
+          "peer_ledger_generation": -1
+        },
+        {
+          "step": 2,
+          "application_destinations": [
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1
+          ],
+          "metrics": {
+            "stats_gcs": 1,
+            "stats_peer": 0,
+            "stats_mac_ack": 2,
+            "stats_e2e": 1,
+            "stats_retry": 0,
+            "stats_drop": 0,
+            "stats_ttl": 0,
+            "stats_loop": 0,
+            "pdr_gcs_offered": 1,
+            "pdr_gcs_received": 1,
+            "overflow": 0,
+            "q_count": 0
+          },
+          "gcs_ledger_generation": 3,
+          "peer_ledger_generation": -1
+        },
+        {
+          "step": 3,
+          "application_destinations": [
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1
+          ],
+          "metrics": {
+            "stats_gcs": 1,
+            "stats_peer": 0,
+            "stats_mac_ack": 2,
+            "stats_e2e": 1,
+            "stats_retry": 0,
+            "stats_drop": 0,
+            "stats_ttl": 0,
+            "stats_loop": 0,
+            "pdr_gcs_offered": 1,
+            "pdr_gcs_received": 1,
+            "overflow": 0,
+            "q_count": 0
+          },
+          "gcs_ledger_generation": 3,
+          "peer_ledger_generation": -1
+        }
+      ],
+      "a2a": true,
+      "route_origin": {
+        "next_hop_to_gcs": 6,
+        "distance_to_gcs": 1,
+        "peer_next_hop": 1,
+        "peer_to_gcs_next_hop": 6
+      },
+      "snr_linear_uav0_to_peer_uav1_to_gcs_and_direct": [
+        4502.011,
+        696.906,
+        1744.966
+      ]
+    },
+    {
+      "case": "peer_then_mule",
+      "timeline": [
+        {
+          "step": 0,
+          "application_destinations": [
+            1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1
+          ],
+          "metrics": {
+            "stats_gcs": 0,
+            "stats_peer": 1,
+            "stats_mac_ack": 2,
+            "stats_e2e": 1,
+            "stats_retry": 0,
+            "stats_drop": 0,
+            "stats_ttl": 0,
+            "stats_loop": 0,
+            "pdr_gcs_offered": 0,
+            "pdr_gcs_received": 0,
+            "overflow": 0,
+            "q_count": 0
+          },
+          "gcs_ledger_generation": -1,
+          "peer_ledger_generation": 3
+        },
+        {
+          "step": 1,
+          "application_destinations": [
+            -1,
+            6,
+            -1,
+            -1,
+            -1,
+            -1
+          ],
+          "metrics": {
+            "stats_gcs": 1,
+            "stats_peer": 1,
+            "stats_mac_ack": 4,
+            "stats_e2e": 2,
+            "stats_retry": 0,
+            "stats_drop": 0,
+            "stats_ttl": 0,
+            "stats_loop": 0,
+            "pdr_gcs_offered": 1,
+            "pdr_gcs_received": 1,
+            "overflow": 0,
+            "q_count": 0
+          },
+          "gcs_ledger_generation": 3,
+          "peer_ledger_generation": 3
+        },
+        {
+          "step": 2,
+          "application_destinations": [
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1
+          ],
+          "metrics": {
+            "stats_gcs": 1,
+            "stats_peer": 1,
+            "stats_mac_ack": 4,
+            "stats_e2e": 2,
+            "stats_retry": 0,
+            "stats_drop": 0,
+            "stats_ttl": 0,
+            "stats_loop": 0,
+            "pdr_gcs_offered": 1,
+            "pdr_gcs_received": 1,
+            "overflow": 0,
+            "q_count": 0
+          },
+          "gcs_ledger_generation": 3,
+          "peer_ledger_generation": 3
+        },
+        {
+          "step": 3,
+          "application_destinations": [
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1
+          ],
+          "metrics": {
+            "stats_gcs": 1,
+            "stats_peer": 1,
+            "stats_mac_ack": 4,
+            "stats_e2e": 2,
+            "stats_retry": 0,
+            "stats_drop": 0,
+            "stats_ttl": 0,
+            "stats_loop": 0,
+            "pdr_gcs_offered": 1,
+            "pdr_gcs_received": 1,
+            "overflow": 0,
+            "q_count": 0
+          },
+          "gcs_ledger_generation": 3,
+          "peer_ledger_generation": 3
+        }
+      ],
+      "a2a": true,
+      "route_origin": {
+        "next_hop_to_gcs": 6,
+        "distance_to_gcs": 1,
+        "peer_next_hop": 1,
+        "peer_to_gcs_next_hop": 6
+      },
+      "snr_linear_uav0_to_peer_uav1_to_gcs_and_direct": [
+        4502.011,
+        696.906,
+        1744.966
+      ]
+    },
+    {
+      "case": "multi_hop",
+      "timeline": [
+        {
+          "step": 0,
+          "application_destinations": [
+            6,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1
+          ],
+          "metrics": {
+            "stats_gcs": 1,
+            "stats_peer": 0,
+            "stats_mac_ack": 4,
+            "stats_e2e": 1,
+            "stats_retry": 0,
+            "stats_drop": 0,
+            "stats_ttl": 0,
+            "stats_loop": 0,
+            "pdr_gcs_offered": 1,
+            "pdr_gcs_received": 1,
+            "overflow": 0,
+            "q_count": 0
+          },
+          "gcs_ledger_generation": 3,
+          "peer_ledger_generation": -1
+        },
+        {
+          "step": 1,
+          "application_destinations": [
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1
+          ],
+          "metrics": {
+            "stats_gcs": 1,
+            "stats_peer": 0,
+            "stats_mac_ack": 4,
+            "stats_e2e": 1,
+            "stats_retry": 0,
+            "stats_drop": 0,
+            "stats_ttl": 0,
+            "stats_loop": 0,
+            "pdr_gcs_offered": 1,
+            "pdr_gcs_received": 1,
+            "overflow": 0,
+            "q_count": 0
+          },
+          "gcs_ledger_generation": 3,
+          "peer_ledger_generation": -1
+        },
+        {
+          "step": 2,
+          "application_destinations": [
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1
+          ],
+          "metrics": {
+            "stats_gcs": 1,
+            "stats_peer": 0,
+            "stats_mac_ack": 4,
+            "stats_e2e": 1,
+            "stats_retry": 0,
+            "stats_drop": 0,
+            "stats_ttl": 0,
+            "stats_loop": 0,
+            "pdr_gcs_offered": 1,
+            "pdr_gcs_received": 1,
+            "overflow": 0,
+            "q_count": 0
+          },
+          "gcs_ledger_generation": 3,
+          "peer_ledger_generation": -1
+        },
+        {
+          "step": 3,
+          "application_destinations": [
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1
+          ],
+          "metrics": {
+            "stats_gcs": 1,
+            "stats_peer": 0,
+            "stats_mac_ack": 4,
+            "stats_e2e": 1,
+            "stats_retry": 0,
+            "stats_drop": 0,
+            "stats_ttl": 0,
+            "stats_loop": 0,
+            "pdr_gcs_offered": 1,
+            "pdr_gcs_received": 1,
+            "overflow": 0,
+            "q_count": 0
+          },
+          "gcs_ledger_generation": 3,
+          "peer_ledger_generation": -1
+        }
+      ],
+      "a2a": true,
+      "route_origin": {
+        "next_hop_to_gcs": 1,
+        "distance_to_gcs": 2,
+        "peer_next_hop": 1,
+        "peer_to_gcs_next_hop": 6
+      },
+      "snr_linear_uav0_to_peer_uav1_to_gcs_and_direct": [
+        219.61,
+        214.381,
+        0.011
+      ]
+    }
+  ]
+}

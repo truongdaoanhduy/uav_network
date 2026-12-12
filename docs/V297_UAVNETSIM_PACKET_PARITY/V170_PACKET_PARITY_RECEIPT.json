@@ -1,0 +1,59 @@
+{
+  "status": "PASS_ISOLATED_PACKET_EVENTS_ONLY",
+  "upstream_commit": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
+  "original_source_unmodified": true,
+  "original_packet_cases": [
+    "single_1024",
+    "single_312",
+    "collision_312",
+    "ack_loss_312"
+  ],
+  "matched_backoff_seed_auto_selected_per_case": {
+    "single_1024": 26,
+    "single_312": 26,
+    "collision_312": 1584,
+    "ack_loss_312": 26
+  },
+  "warp_trace_fixture_sha256": {
+    "single_312": "928f3777dfbf1db54a6ef8e08406c745803e493b53d346db961a65bdbdd06efa",
+    "collision_312": "7f6f9f5957d139955a49500fb437fc728c8c8fea596b358ef4dea5e632b6e0d8",
+    "ack_loss_312": "2e415e719120feaaffd6aa086e09570c50d09a5288d2f4895c7fadf34ca3bfc4"
+  },
+  "matched_time_us": {
+    "single_data_start": {
+      "upstream_t_us": [
+        50
+      ],
+      "warp_t_us": [
+        50
+      ],
+      "match": true
+    },
+    "single_MAC_ACK_start": {
+      "upstream_t_us": [
+        372
+      ],
+      "warp_t_us": [
+        372
+      ],
+      "match": true
+    },
+    "single_MAC_ACK_complete": {
+      "upstream_t_us": [
+        492
+      ],
+      "warp_first_counter_t_us": [
+        492
+      ],
+      "match": true
+    }
+  },
+  "full_uavnetsim_parity_proven": false,
+  "frozen_v157_mission_parity_proven": false,
+  "known_differences": [
+    "capture",
+    "TTL/retransmissions",
+    "default 1024B airtime",
+    "queue/routing/PHY"
+  ]
+}

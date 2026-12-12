@@ -1,0 +1,21 @@
+{
+  "comparison_scope": "100 step GPU single-seed 1024 envs 388 updates, V289 15 m/s vs V290 50 m/s; only nominal max speed changed",
+  "new_v290_gpu_json_sha256": "b2e9ebe4d9495b1644a6a28967c2b8b8e165394342c8e4d6c59685dc4457bf84",
+  "v289_15mps": {
+    "vmax": 15,
+    "outside_AoI_uav_ticks": 422595,
+    "tanh_saturation_fraction_last": 0.5179443359375
+  },
+  "v290_50mps": {
+    "vmax": 50,
+    "outside_AoI_uav_ticks": 465432,
+    "tanh_saturation_fraction_last": 0.7704671621322632,
+    "heldout_episodes": 8
+  },
+  "test_status": {
+    "cpu": "58 passed, 17 skipped CUDA",
+    "vast_gpu": "17 passed",
+    "GPU_MATD3": "1024 env x100 vector steps, 388 learner updates; 8 heldout"
+  },
+  "limit": "Short test not full 1000 step episode and no 20K completed episodes; one seed only"
+}

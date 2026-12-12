@@ -21,6 +21,7 @@ import math
 import numpy as np
 
 from uav_network.algorithms.core.action_types import Action
+from uav_network.algorithms.core.masked_adam_v383 import MaskedAdamV383
 
 
 def event_driven_comm_action_np(obs_or_mask) -> np.ndarray:
@@ -38,6 +39,7 @@ def event_driven_comm_action_np(obs_or_mask) -> np.ndarray:
     dest = np.zeros(mask.shape[:-1], dtype=np.int64)
     dest = np.where(peer_ok, 2, dest)
     dest = np.where(gcs_ok, 1, dest)
+    if arr.shape[-1]>3:dest=np.where(arr[...,9]>.5,dest,0)
     return dest
 
 
@@ -53,6 +55,7 @@ def event_driven_comm_action_torch(obs_or_mask):
     dest = torch.zeros(mask.shape[:-1], dtype=torch.long, device=mask.device)
     dest = torch.where(peer_ok, torch.full_like(dest, 2), dest)
     dest = torch.where(gcs_ok, torch.ones_like(dest), dest)
+    if obs_or_mask.shape[-1]>3:dest=torch.where(obs_or_mask[...,9]>.5,dest,torch.zeros_like(dest))
     return dest
 
 
@@ -241,11 +244,15 @@ class CanonicalContinuousMATD3:
         if self.updates % self.policy_delay == 0:
             a_losses = []
             for i in range(self.num_uavs):
+                alive=(obs[:,i,9]>.5).to(obs.dtype)
+                if not bool(alive.any()):
+                    self.actor_opts[i].zero_grad(set_to_none=True)
+                    continue
                 self.critics_q1[i].requires_grad_(False)
                 joint_i = act_cont.clone()
-                joint_i[:, i] = torch.tanh(self.actors[i](obs[:, i]))
+                joint_i[:, i] = torch.tanh(self.actors[i](obs[:, i]))*alive[:,None]
                 q_pi = self.critics_q1[i](torch.cat([state, joint_i.reshape(bsz, -1)], dim=-1)).squeeze(-1)
-                loss_a = -q_pi.mean()
+                loss_a = -(q_pi*alive).sum()/alive.sum().clamp_min(1)
                 self.actor_opts[i].zero_grad(set_to_none=True)
                 loss_a.backward()
                 if self.grad_clip_norm > 0:
@@ -253,7 +260,7 @@ class CanonicalContinuousMATD3:
                 self.actor_opts[i].step()
                 self.critics_q1[i].requires_grad_(True)
                 a_losses.append(float(loss_a.item()))
-            metrics["actor_loss"] = float(sum(a_losses) / len(a_losses))
+            metrics["actor_loss"] = float(sum(a_losses) / max(1,len(a_losses)))
             with torch.no_grad():
                 for src, dst in ((self.actors, self.target_actors),
                                  (self.critics_q1, self.target_q1),
@@ -302,7 +309,7 @@ class CanonicalContinuousMASAC:
                              lr=a.learning_rate)
             for i in range(n)
         ]
-        self.alpha_opt = torch.optim.Adam([self.log_alpha], lr=a.learning_rate)
+        self.alpha_opt = MaskedAdamV383([self.log_alpha], lr=a.learning_rate)
         self.updates = 0
 
     def parameters(self):
@@ -418,14 +425,19 @@ class CanonicalContinuousMASAC:
             c_losses.append(float(loss_c.item()))
 
         for i in range(self.num_uavs):
+            alive=(obs[:,i,9]>.5).to(obs.dtype)
+            if not bool(alive.any()):
+                self.actor_opts[i].zero_grad(set_to_none=True)
+                logp_list.append(torch.zeros(bsz,device=self.device))
+                continue
             self.critics_q1[i].requires_grad_(False)
             self.critics_q2[i].requires_grad_(False)
             a_i, lp_i = self._sample_agent(i, obs[:, i], deterministic=False)
             joint_i = act_cont.clone()
-            joint_i[:, i] = a_i
+            joint_i[:, i] = a_i*alive[:,None]
             q_in_i = torch.cat([state, joint_i.reshape(bsz, -1)], dim=-1)
             q_pi = torch.minimum(self.critics_q1[i](q_in_i), self.critics_q2[i](q_in_i)).squeeze(-1)
-            loss_a = (alpha[i] * lp_i - q_pi).mean()
+            loss_a = ((alpha[i]*lp_i-q_pi)*alive).sum()/alive.sum().clamp_min(1)
             self.actor_opts[i].zero_grad(set_to_none=True)
             loss_a.backward()
             if self.grad_clip_norm > 0:
@@ -436,7 +448,10 @@ class CanonicalContinuousMASAC:
             a_losses.append(float(loss_a.item()))
             logp_list.append(lp_i.detach())
 
-        alpha_loss = sum(-(self.log_alpha[i] * (logp_list[i] + self.target_entropy)).mean()
+        available=(obs[:,:,9]>.5).any(0)
+        self.alpha_opt.set_masks([available])
+        alpha_loss = sum(-(self.log_alpha[i] * (logp_list[i] + self.target_entropy)
+                           * (obs[:,i,9]>.5)).sum()/(obs[:,i,9]>.5).sum().clamp_min(1)
                          for i in range(self.num_uavs))
         self.alpha_opt.zero_grad(set_to_none=True)
         alpha_loss.backward()
@@ -449,6 +464,6 @@ class CanonicalContinuousMASAC:
 
         return {
             "critic_loss": float(sum(c_losses) / len(c_losses)),
-            "actor_loss": float(sum(a_losses) / len(a_losses)),
+            "actor_loss": float(sum(a_losses) / max(1,len(a_losses))),
             "alpha_mean": float(self.log_alpha.exp().mean().item()),
         }

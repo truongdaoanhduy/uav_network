@@ -52,6 +52,7 @@ def test_e2e_ack_for_different_destination_must_not_release_pending_custody(devi
     wp.to_torch(s["pending_valid"])[0,0,0] = 1
     wp.to_torch(s["pending_seq"])[0,0,0] = 1001
     wp.to_torch(s["pending_dst"])[0,0,0] = 6
+    wp.to_torch(s["pending_expiry"])[0,0,0] = int(s["now"].numpy()[0]) + 1_000_000
     wp.to_torch(s["pending_entries"])[0,0,0] = 1
     wp.to_torch(s["pending_word0"])[0,0,0,0] = ((12 << 17) | (2 << 5)) if net.dims.scalable_wire else ((12 << 12) | (2 << 3))
     # An ACK from unrelated UAV2 must not free GCS custody.

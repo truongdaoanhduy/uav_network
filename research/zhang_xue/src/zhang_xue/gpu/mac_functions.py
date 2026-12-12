@@ -1,4 +1,7 @@
-"""Warp MAC helper functions; no automatic gradients for event simulation."""
+"""DEPRECATED V54 compatibility-only MAC, not the V394 production Neighbor82 engine.
+
+Keep this small reference correct for aggregated CCA and packet queue identity.
+"""
 from .state import *
 
 if HAS_WARP:
@@ -14,16 +17,17 @@ if HAS_WARP:
 
     @wp.func
     def _busy(s: NetworkBuffers, e: int, r: int, tx_power: float, cca: float) -> bool:
-        for m in range(7):
-            if m != r and s.radio_alive[e, m] != wp.uint8(0) and (s.state[e, m] == TX or s.state[e, m] == TX_ACK):
-                if tx_power * s.gain[e, m, r] >= cca:
-                    return True
-        return False
+        total=float(0.0)
+        for m in range(N_RADIO):
+            if m!=r and s.radio_alive[e,m]!=wp.uint8(0) and (
+                s.state[e,m]==TX or s.state[e,m]==TX_ACK):
+                total+=tx_power*s.gain[e,m,r]
+        return total>=cca
 
     @wp.func
     def _sum_interference_at(s: NetworkBuffers, e: int, rx: int, exclude_tx: int, tx_power: float) -> float:
         total = float(0.0)
-        for k in range(7):
+        for k in range(N_RADIO):
             if k != rx and k != exclude_tx and s.radio_alive[e, k] != wp.uint8(0):
                 if s.state[e, k] == TX or s.state[e, k] == TX_ACK:
                     total = total + tx_power * s.gain[e, k, rx]
@@ -107,6 +111,16 @@ if HAS_WARP:
             s.q_word1[e, r, chosen, k] = w1
 
     @wp.func
+    def _qpop_slot(s:NetworkBuffers,e:int,r:int,target_slot:int):
+        count=int(s.q_count[e,r])
+        if count<=0 or target_slot<0:return
+        head=int(s.q_head[e,r])
+        offset=(target_slot-head+Q)%Q
+        if offset>=count:return
+        if offset>0:_promote_queued_slot(s,e,r,offset)
+        _qpop(s,e,r)
+
+    @wp.func
     def _start(s: NetworkBuffers, e: int, r: int, t: int, is_ack: bool, tx_power: float, cca: float):
         duration = 120
         if is_ack:
@@ -128,10 +142,10 @@ if HAS_WARP:
         s.deadline[e, r] = wp.min(NEVER, t + duration)
         if s.rx_lock[e, r] >= 0:
             s.rx_corrupt[e, r] = 1
-        for m in range(7):
+        for m in range(N_RADIO):
             if m != r and s.radio_alive[e, m] != wp.uint8(0):
                 sig = tx_power * s.gain[e, r, m]
-                if sig >= cca:
+                if _busy(s,e,m,tx_power,cca):
                     if s.state[e, m] == DIFS:
                         s.state[e, m] = IDLE
                         s.deadline[e, m] = NEVER
@@ -167,11 +181,11 @@ if HAS_WARP:
         s.route_mask[e, rx, tx] = (1 << rx) | (1 << tx)
         s.route_expiry[e, rx, tx] = exp
         # Parity fix: read from immutable HELLO DV snapshot captured at enqueue time
-        for d in range(7):
+        for d in range(N_RADIO):
             if d != rx and d != tx and s.hello_dv_hop[e, tx, d] >= 0:
                 path = s.hello_dv_mask[e, tx, d]
                 hops = s.hello_dv_dist[e, tx, d] + 1
-                if (path & (1 << rx)) == 0 and hops <= 6:
+                if (path & (1 << rx)) == 0 and hops <= N_UAV:
                     if (
                         s.route_hop[e, rx, d] < 0
                         or s.route_expiry[e, rx, d] <= t
@@ -261,7 +275,7 @@ if HAS_WARP:
                     gen = wp.int32((w0 >> wp.uint32(12)) & wp.uint32(1048575))
                     p = wp.uint16(w1 & wp.uint32(65535))
                     n = wp.uint16((w1 >> wp.uint32(16)) & wp.uint32(65535))
-                    if org >= 0 and org < 6 and cid >= 0 and cid < 400:
+                    if org >= 0 and org < 6 and cid >= 0 and cid < CELLS:
                         new_info = (p > s.ledger_pos[e, rx, org, cid]) or (n > s.ledger_neg[e, rx, org, cid])
                         if p > s.ledger_pos[e, rx, org, cid]:
                             s.ledger_pos[e, rx, org, cid] = p
@@ -279,7 +293,7 @@ if HAS_WARP:
                             s.gcs_last_rx_us[e, cid] = t
             # B5 fix: ALWAYS re-send E2E_ACK even on duplicate DATA (original ACK may have been lost)
             _qpush(s, e, rx, E2E_ACK, rx, src, seq, wp.min(NEVER, t + 10_000_000), 1 << rx, 0)
-        elif typ == E2E_ACK and rx < 6:
+        elif typ == E2E_ACK and rx < N_UAV:
             if duplicate:
                 return
             for pslot in range(16):
@@ -295,7 +309,7 @@ if HAS_WARP:
                         gen = wp.int32((w0 >> wp.uint32(12)) & wp.uint32(1048575))
                         pn = wp.uint16(w1 & wp.uint32(65535))
                         nn = wp.uint16((w1 >> wp.uint32(16)) & wp.uint32(65535))
-                        if cid >= 0 and cid < 400:
+                        if cid >= 0 and cid < CELLS:
                             s.ack_pos[e, rx, dst_acked, cid] = wp.max(s.ack_pos[e, rx, dst_acked, cid], pn)
                             s.ack_neg[e, rx, dst_acked, cid] = wp.max(s.ack_neg[e, rx, dst_acked, cid], nn)
                             s.ack_gen[e, rx, dst_acked, cid] = wp.max(s.ack_gen[e, rx, dst_acked, cid], gen)
@@ -316,7 +330,7 @@ if HAS_WARP:
             if typ == DATA:
                 duration = (70 + 8 * s.q_entries[e, r, slot]) * 4
         s.tx_airtime[e, r] = s.tx_airtime[e, r] + duration
-        for rx in range(7):
+        for rx in range(N_RADIO):
             if rx != r and s.rx_lock[e, rx] == r:
                 ok = (
                     s.radio_alive[e, rx] != wp.uint8(0)
@@ -333,7 +347,7 @@ if HAS_WARP:
                     if is_ack:
                         if rx == s.ack_dst[e, r] and s.state[e, rx] == WAIT_ACK and s.ack_pid[e, r] == s.tx_pkt_id[e, rx]:
                             s.stats_mac_ack[e] = s.stats_mac_ack[e] + 1
-                            _qpop(s, e, rx)
+                            _qpop_slot(s,e,rx,int(s.active_slot[e,rx]))
                             s.active_slot[e, rx] = -1
                             s.retries[e, rx] = 0
                             s.frozen[e, rx] = 0

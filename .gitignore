@@ -26,3 +26,23 @@ wandb/
 *.npz
 *.parquet
 *.csv
+
+# 2026-12-12 source backup: keep new checkpoints and run artifacts outside Git.
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.pkl
+*.pickle
+checkpoints/
+checkpoint/
+*.zip
+*.tar
+*.tgz
+*.tar.gz
+baselines/matd3_masac/data/
+baselines/matd3_masac/evidence/
+baselines/matd3_masac/figures/
+baselines/matd3_masac/source_history/
+baselines/matd3_masac/transfers/

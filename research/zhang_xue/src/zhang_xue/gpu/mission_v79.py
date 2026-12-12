@@ -27,6 +27,16 @@ class GPUWorldV79Params:
     device: str = "cpu"
     seed: int = 44
     queue_capacity: int = 64
+    data_frame_profile: str = "v300_legacy"  # V302 opt-in UavNetSim-derived 232us base
+    packet_entries_per_frame: int = 62  # V302 opt-in 1..62 bounded DS packet-size ablation
+    e2e_window_per_destination: int = 1  # V305 opt-in W=1,2,4 per destination
+    overlap_weighted_sinr_optin: bool = False  # V307 validation only; baseline unchanged
+    decouple_wait_ack: bool = False  # V307 validation only; baseline unchanged
+    pdr_cohort_v308_optin: bool = False  # V308 dedicated GCS cohort ring, legacy stays unchanged
+    upstream_hello_jitter: bool = False  # V309 opt-in: upstream per-HELLO 1..2ms jitter
+    routing_profile: str = "legacy"  # V312 opt-in: legacy, greedy, dsdv
+    source_multichannel: bool = False  # V323 UavNetSim 1/6/11; off for old frozen V313
+    gcs_rf_antenna_height_m: float = 0.0  # height ABOVE logic GCS, baseline0; trial1.5m
     obstacle_model: str = "multi_obstacle"
     per_building_loss_db: float = 12.0
     noise_power_w: float = 4.38957709293155e-13
@@ -54,10 +64,13 @@ class GPUWorldV79Params:
     gcs_z_m: float = 15.0
     max_events: int = 4096
     uav_alt_m: float = 50.0
+    fov_radius_m: float = 50.0  # derived once from nadir angle for V267; old kernels use 50m
     v_max_mps: float = 15.0
     a_max_mps2: float = 5.0
     uav_safe_distance_m: float = 50.0
     energy_full_step_preflight: bool = False
+    pa_static_w: float = 0.5
+    pa_slope: float = 5.0
     e_max_j: float = 180000.0
     pd: float = 0.85
     pf: float = 0.03
@@ -65,13 +78,19 @@ class GPUWorldV79Params:
     ds_me: float = 0.80
     ds_aoi_eta: float = 0.02
     static_raw_count: bool = False
+    # V364: explicit opt-in; frozen V79/V288 worlds keep prior SUM semantics.
+    # Only the real V345 production factory turns on Zhang Eq.(16) MAX.
+    zhang_max_fusion_v364: bool = False
     sensor_revisit_cooldown_steps: int = 0  # optional DS sensitivity, 0 preserves canonical
     obs_schema_v2: bool = False
+    emit_pooled_observation: bool = True  # V282 opt-out only for Zhang local55; DS ledger unchanged
     # V103 DS-only: Bayesian log-odds backend removed from active Warp runtime.
     shared_coverage_reward: bool = False
     exploration_reward_mode: str = "ds_ignorance"
-    confirm_th: float = 0.90
-    ds_uncertainty_ceiling: float = 0.20
+    confirm_th: float = 0.95
+    ds_uncertainty_ceiling: float = 1.0
+    blackout_theta_f_s: float = 30.0
+    w_blackout_aoi_v395: float = 0.0
     r_tp: float = 25.0
     r_fp: float = 12.5
     fp_hold: float = 0.10
@@ -88,6 +107,9 @@ class GPUWorldV79Params:
     enable_data_mule: bool = True
     decentralized_peer_select: bool = True
     enable_strongest_capture: bool = False  # V165 opt-in; never change frozen V157 YAML
+    dsdv_app_ack_priority_v388: bool = False
+    coalesce_queued_app_ack_v388: bool = False
+    cw_inclusive_upper: int = 1  # 0 = upstream UavNetSim [0,CW-1]; 1 = frozen V296 [0,CW]
 
     def validate(self) -> None:
         from zhang_xue.gpu.mission_v79_parameters import validate_v79_params
@@ -119,18 +141,43 @@ class WarpParallelMissionV79:
         self.envs = params.envs
         self.cca_w = 1e-3 * math.pow(10.0, params.cca_threshold_dbm / 10.0)
         self.snr_lin = math.pow(10.0, params.snr_threshold_db / 10.0)
-        self.pa_dc_w = 0.5 + params.tx_power_w / 0.20
+        self.pa_static_w = float(params.pa_static_w)
+        self.pa_slope = float(params.pa_slope)
+        self.pa_dc_w = self.pa_static_w + self.pa_slope * params.tx_power_w
         self.network = WarpCompressedRadioNetworkV67(
             params.envs, num_uavs=6, grid_w=20, device=params.device, seed=params.seed,
             q_cap=params.queue_capacity, enable_peer=params.enable_peer,
             enable_data_mule=params.enable_data_mule,
             decentralized_peer_select=params.decentralized_peer_select,
-            aoi_ewma=True, aoi_eta=params.ds_aoi_eta,
-            enable_peer_telemetry=params.obs_schema_v2,
+            aoi_ewma=(not params.static_raw_count), aoi_eta=params.ds_aoi_eta,
+            # V369 explicit DSDV90 opt-in decouples 95D actor adapter
+            # from 20B radio telemetry at FIRST network initialization.
+            # Prevents an extra reset/episode-ID change in paired trials.
+            enable_peer_telemetry=(
+                params.obs_schema_v2 and not getattr(params,'hello90_only_v369',False)),
             enable_strongest_capture=params.enable_strongest_capture,
+            cw_inclusive_upper=params.cw_inclusive_upper,
+            data_frame_profile=params.data_frame_profile,
+            k_entries=params.packet_entries_per_frame,
+            window_per_destination=params.e2e_window_per_destination,
+            overlap_weighted_sinr_optin=params.overlap_weighted_sinr_optin,
+            decouple_wait_ack=params.decouple_wait_ack,
+            upstream_hello_jitter=params.upstream_hello_jitter,
+            routing_profile=params.routing_profile,
+            source_multichannel=params.source_multichannel,
+            neighbor82_v377=bool(getattr(params,'neighbor82_v377',False)),
+            dsdv_app_ack_priority_v388=params.dsdv_app_ack_priority_v388,
+            coalesce_queued_app_ack_v388=params.coalesce_queued_app_ack_v388,
+            pdr_cohort_v308_optin=(params.pdr_cohort_v308_optin or params.routing_profile != "legacy"),
         )
+        self.network.dims.tx_power_w = float(params.tx_power_w)
+        self.network.dims.gcs_hello_tx_power_w = float(getattr(params,'gcs_hello_power_w_v373',params.tx_power_w))
+        self.network.dims.pa_slope = self.pa_slope
+        if params.routing_profile != "legacy":
+            self.network.dims.enable_pdr_audit = 1
         specs = {
             "positions": ((params.envs, 7, 3), wp.float32),
+            "rf_positions": ((params.envs, 7, 3), wp.float32),  # radio coordinates, GCS antenna separated
             "velocities": ((params.envs, 6, 2), wp.float32),
             "candidates": ((params.envs, 6, 2), wp.float32),
             "v_safe": ((params.envs, 6, 2), wp.float32),
@@ -166,6 +213,8 @@ class WarpParallelMissionV79:
             "intervention": ((params.envs,), wp.float32),
             "obs": ((params.envs, 6, 514 + (35 if params.obs_schema_v2 else 0)), wp.float32),
             "mask": ((params.envs, 6, 3), wp.uint8),
+            "blackout_aoi_steps": ((params.envs,6),wp.int32),
+            "blackout_staleness_norm": ((params.envs,6),wp.float32),
         }
         self.buffers = {k: wp.zeros(sh, dtype=dt, device=params.device) for k, (sh, dt) in specs.items()}
         buildings, blackouts, blackout_r = scale_canonical_geometry(1000.0, 20)
@@ -196,10 +245,15 @@ class WarpParallelMissionV79:
                    for b in buildings)
         ])
         self.legal = wp.array(np.asarray(legal, dtype=np.int32), dtype=wp.int32, device=params.device)
-        self.obstacle_model_id = ("binary_nlos", "multi_obstacle", "rf_opaque", "rooftop_knife_edge").index(params.obstacle_model)
+        self.obstacle_model_id = ("binary_nlos", "multi_obstacle", "rf_opaque", "rooftop_knife_edge", "uavnetsim_a2a").index(params.obstacle_model)
         self.logmf = math.log1p(-params.ds_mf)
         self.logme = math.log1p(-params.ds_me)
+        self._configure_before_initial_reset()
         self.reset()
+
+    def _configure_before_initial_reset(self) -> None:
+        """Cooperative pre-reset hook: every subclass must finish radio/buffers before warmup."""
+        pass
 
     def _launch(self, kernel, dim, inputs):
         wp.launch(kernel, dim=dim, inputs=inputs, device=self.device)
@@ -214,6 +268,19 @@ class WarpParallelMissionV79:
         )
         w = self.buffers
         n = self.network
+        from zhang_xue.gpu.kernels.diagnostic_reset_v383 import clear_step_scratch_v395
+        clear_step_scratch_v395(self,done_wp)
+        from zhang_xue.gpu.kernels.blackout_aoi_v395 import reset_blackout_aoi_v395
+        self._launch(reset_blackout_aoi_v395,(self.envs,6),[
+            done_wp,w['blackout_aoi_steps'],w['blackout_staleness_norm']])
+        if "zhang_violations" in w:
+            from zhang_xue.gpu.kernels.diagnostic_reset_v383 import clear_violations_v383
+            self._launch(clear_violations_v383,(self.envs,3),[done_wp,w["zhang_violations"]])
+        from zhang_xue.gpu.kernels.diagnostic_reset_v383 import clear_float_rows_v388,clear_byte_rows_v388
+        for key in ("battery_pre_motion_v384","step_radio_energy_j","step_retired_writeoff_j","preflight_retire_v383"):
+            if key in w:
+                kernel=clear_byte_rows_v388 if key=="preflight_retire_v383" else clear_float_rows_v388
+                self._launch(kernel,(self.envs,w[key].shape[1]),[done_wp,w[key]])
         self._launch(reset_world_v67, self.envs, [n.state, n.dims, done_wp, int(self.params.seed)])
         self._launch(reset_cells_v67, (self.envs, 400), [n.state, n.dims, done_wp])
         if self.params.random_geometry:
@@ -283,21 +350,45 @@ class WarpParallelMissionV79:
         """Zero host-sync selective reset using the on-device `done` buffer."""
         return self._reset_with_device_mask(self.buffers["done"])
 
+    def _update_blackout_aoi_v395(self, blocked):
+        from zhang_xue.gpu.kernels.blackout_aoi_v395 import update_blackout_aoi_v395
+        w=self.buffers;p=self.params
+        self._launch(update_blackout_aoi_v395,(self.envs,6),[
+            w['positions'],w['blackout_aoi_steps'],w['blackout_staleness_norm'],
+            w['battery'],self.blackout_wp,len(self.blackouts),int(self.blackout_r),
+            int(self.bo_stride),int(p.blackout_shape_id),blocked,w['failed'],
+            float(p.blackout_theta_f_s)])
+
+    def _apply_blackout_penalty_v395(self, blocked):
+        if self.params.w_blackout_aoi_v395<=0.0:return
+        from zhang_xue.gpu.kernels.blackout_aoi_v395 import apply_blackout_penalty_v395
+        w=self.buffers
+        self._launch(apply_blackout_penalty_v395,self.envs,[
+            w['blackout_staleness_norm'],w['battery'],w['reward'],
+            w['reward_components'],blocked,float(self.params.w_blackout_aoi_v395)])
+
     def _capture_hello_offers(self, failed=None):
         if not self.params.obs_schema_v2:
             return
         from zhang_xue.gpu.kernels.mission_v89_hello_peer import capture_hello_offer_v89, capture_hello_offer_v89_unfailed
         args = [self.network.state, self.buffers["positions"], self.buffers["velocities"]]
         if failed is None:
-            self._launch(capture_hello_offer_v89, (self.envs, 7), args)
+            self._launch(capture_hello_offer_v89, (self.envs, self.network.radio_n), args)
         else:
-            self._launch(capture_hello_offer_v89_unfailed, (self.envs, 7), [*args, failed])
+            self._launch(capture_hello_offer_v89_unfailed, (self.envs, self.network.radio_n), [*args, failed])
 
     def _update_phy(self, failed=None):
         from zhang_xue.gpu.kernels.phy_v67 import compute_channel_gain_v67, compute_channel_gain_v67_unfailed
         n = self.network
+        from zhang_xue.gpu.kernels.gcs_rf_v323 import build_rf_positions_v323
+        # Ground-station logical/world coordinates remain (0,0,0).
+        # Only the radio antenna position changes; UavNetSim A2A still handles
+        # 3D distance+building LoS. GCS is not a flying drone.
+        self._launch(build_rf_positions_v323, (self.envs, self.network.radio_n), [
+            self.buffers["positions"],self.buffers["rf_positions"],float(self.params.gcs_rf_antenna_height_m),
+        ])
         args = [
-            self.buffers["positions"], n.data["radio_alive"], self.build_wp, self.blackout_wp,
+            self.buffers["rf_positions"], n.data["radio_alive"], self.build_wp, self.blackout_wp,
             n.data["gain"], 7, len(self.buildings), len(self.blackouts), self.blackout_r,
             20, 50.0, self.obstacle_model_id, float(self.params.per_building_loss_db), int(self.b_stride), int(self.bo_stride), int(self.params.blackout_shape_id),
         ]
@@ -321,19 +412,20 @@ class WarpParallelMissionV79:
             self.blackout_wp, len(self.blackouts), self.blackout_r, int(self.bo_stride), int(self.params.blackout_shape_id),
             w["obs"], w["mask"], float(p.e_max_j), float(p.queue_capacity), float(p.v_max_mps),
         ])
-        self._launch(_observe_map_v79, (self.envs, 6, 100), [
-            n.state, w["positions"], w["episode_step"], w["obs"],
-            self.logmf, self.logme, float(p.ds_aoi_eta), float(p.t_ref_s),
-            int(p.static_raw_count),
-        ])
+        if p.emit_pooled_observation:
+            self._launch(_observe_map_v79, (self.envs, 6, 100), [
+                n.state, w["positions"], w["episode_step"], w["obs"],
+                self.logmf, self.logme, float(p.ds_aoi_eta), float(p.t_ref_s),
+                int(p.static_raw_count), int(p.zhang_max_fusion_v364),
+            ])
         if p.obs_schema_v2:
             from zhang_xue.gpu.kernels.mission_v89_hello_peer import observe_hello_peers_v89
-            self._launch(observe_hello_peers_v89, (self.envs, 6), [
+            self._launch(observe_hello_peers_v89, (self.envs, self.network.dims.n_uav), [
                 n.state, w["positions"], w["velocities"], w["obs"], float(p.v_max_mps),
             ])
 
     def step(self, continuous, discrete):
-        from zhang_xue.gpu.kernels.inject_v67 import compute_dirty_dest_v67, resolve_compact3_v67, inject_v67
+        from zhang_xue.gpu.kernels.inject_v67 import compute_dirty_dest_v67, resolve_compact3_v67_unfailed, inject_v67
         from zhang_xue.gpu.kernels.mission_v79_kernels import _move_v79, _reward_v79, _sense_visible_v79, _sense_visible_v249
         from zhang_xue.gpu.mission_v78 import _candidate_v78
         w = self.buffers
@@ -342,7 +434,7 @@ class WarpParallelMissionV79:
         if tuple(continuous.shape) != (self.envs, 6, 2) or tuple(discrete.shape) != (self.envs, 6):
             raise ValueError("act shape should be (E,6,2) and (E,6)")
         self._launch(compute_dirty_dest_v67, (self.envs, 6, 7), [n.state, n.dims])
-        self._launch(resolve_compact3_v67, (self.envs, 6), [n.state, n.dims, discrete, w["pos_xy"], n._dest_buf])
+        self._launch(resolve_compact3_v67_unfailed, (self.envs, 6), [n.state, n.dims, discrete, w["pos_xy"], n._dest_buf, w['failed'],w['mask']])
         self._launch(inject_v67, (self.envs, 6), [n.state, n.dims, n._dest_buf])
         self._capture_hello_offers()
         n.step(duration_us=1_000_000, max_events=p.max_events, tx_power_w=p.tx_power_w,
@@ -356,12 +448,20 @@ class WarpParallelMissionV79:
             float(p.uav_safe_distance_m), float(self.pa_dc_w),
         ])
         self._update_phy()
-        self._launch(_sense_visible_v249 if p.scene_v240 else _sense_visible_v79, (self.envs, 6), [
+        self._update_blackout_aoi_v395(w['step_blocked'])
+        sense_kernel = _sense_visible_v249 if p.scene_v240 else _sense_visible_v79
+        if p.fov_radius_m != 50.0:
+            from zhang_xue.gpu.kernels.sensing_v267 import _sense_visible_radius_v267
+            sense_kernel = _sense_visible_radius_v267
+        sense_args = [
             n.state, w["positions"], w["truth"], w["episode_step"], w["episode_id"],
             w["battery"], w["unsafe_mask"], w["failed"], self.build_wp, len(self.buildings), int(self.b_stride),
             int(p.seed), float(p.pd), float(p.pf), float(p.ds_aoi_eta),
             int(p.static_raw_count), int(p.sensor_revisit_cooldown_steps),
-        ])
+        ]
+        if p.fov_radius_m != 50.0:
+            sense_args.extend([float(p.fov_radius_m),int(p.scene_v240)])
+        self._launch(sense_kernel, (self.envs, 6), sense_args)
         self._launch(_reward_v79, self.envs, [
             n.state, w["truth"], w["team_u_prev"], w["gcs_tp"], w["gcs_tp_active"], w["gcs_tp_drops"],
             w["gcs_fp"], w["gcs_fp_ever"],
@@ -374,7 +474,9 @@ class WarpParallelMissionV79:
             float(p.w_blocked_motion), float(p.lambda_b), float(p.continuous_aoi_penalty_w),
             float(p.t_ref_s), int(p.horizon), int(p.shared_coverage_reward),
             {"ds_ignorance": 0, "deng_entropy": 1, "first_visit": 2}[p.exploration_reward_mode], int(p.num_targets),
+            int(p.zhang_max_fusion_v364),
         ])
+        self._apply_blackout_penalty_v395(w['step_blocked'])
         self._observe()
         return w["obs"], w["mask"], w["reward"], w["terminated"], w["truncated"], w["done"]
 

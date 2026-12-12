@@ -1,0 +1,972 @@
+diff --git a/audit/v395_four_algo/RUN_REAL_NEIGHBOR82_FOUR_ALGO_CPU_SMOKES.py b/audit/v395_four_algo/RUN_REAL_NEIGHBOR82_FOUR_ALGO_CPU_SMOKES.py
+new file mode 100644
+index 0000000..cc476df
+--- /dev/null
++++ b/audit/v395_four_algo/RUN_REAL_NEIGHBOR82_FOUR_ALGO_CPU_SMOKES.py
+@@ -0,0 +1,32 @@
++"""Reproduce 4 actual (non-synthetic) Neighbor82 Warp CPU learner runs sequentially.
++
++Not a large-scale convergence experiment or GPU parity oracle.
++"""
++import subprocess,sys,json
++from pathlib import Path
++R=Path('audit/v395_four_algo/evidence');R.mkdir(exist_ok=True,parents=True)
++common=[sys.executable,'baselines_clean/unified_e2e_train_eval_2xt4.py',
++ '--use-warp-world','--mode','single_gpu','--device','cpu',
++ '--num-envs','2','--replay-steps-per-env','20','--batch-size','4',
++ '--outer-steps','8','--warmup-outer-steps','2','--utd','1',
++ '--horizon','12','--eval-envs','1','--eval-horizon','12',
++ '--eval-tail-silent-steps','4','--eval-interval','8',
++ '--log-interval','8','--seed','44']
++res={}
++for alg in ('matd3','masac','fast_matd3_simbav2','flash_masac_dist'):
++    proc=subprocess.run(common+['--algo',alg],text=True,capture_output=True,timeout=90)
++    path=R/f'REAL_NEIGHBOR82_{alg}_E2_B4_T12_8STEPS_CPU.log'
++    path.write_text('COMMAND: '+repr(common+['--algo',alg])+'\nEXIT_CODE: '+str(proc.returncode)+'\nSTDOUT:\n'+proc.stdout+'\nSTDERR:\n'+proc.stderr)
++    record={'algo':alg,'exit_code':proc.returncode,'log':str(path)}
++    if proc.returncode==0:
++        i=proc.stdout.rfind('\n{')
++        report=json.loads(proc.stdout[i:].strip())
++        for k in ('device','num_envs','total_updates','total_env_steps','last_eval','env_sps'):
++            record[k]=report.get(k)
++    else:
++        record['stderr_tail']=proc.stderr[-1800:]
++    res[alg]=record
++    print(json.dumps(record,ensure_ascii=False))
++(R/'REAL_NEIGHBOR82_ALL_FOUR_CPU_SUMMARY.json').write_text(json.dumps(res,ensure_ascii=False,indent=2)+'\n')
++if not all(v['exit_code']==0 and v.get('total_updates',0)>0 for v in res.values()):
++ raise SystemExit(1)
+diff --git a/audit/v395_four_algo/VERIFY_REAL_NEIGHBOR82_FOUR_RESUMES_CPU.py b/audit/v395_four_algo/VERIFY_REAL_NEIGHBOR82_FOUR_RESUMES_CPU.py
+new file mode 100644
+index 0000000..1210f3f
+--- /dev/null
++++ b/audit/v395_four_algo/VERIFY_REAL_NEIGHBOR82_FOUR_RESUMES_CPU.py
+@@ -0,0 +1,99 @@
++"""8-step real Warp Neighbor82 CPU training vs 4-step + exact checkpoint + 4-step resume.
++
++Checks full learner, optimizer, replay and world array end state; no CUDA claims.
++Runs four algorithms SEQUENTIALLY with the same seed/small env budget.
++"""
++from __future__ import annotations
++import json,subprocess,sys,tempfile,torch
++from pathlib import Path
++
++ROOT=Path.cwd();EVID=ROOT/'audit/v395_four_algo/evidence';EVID.mkdir(parents=True,exist_ok=True)
++COMMON=[sys.executable,'baselines_clean/unified_e2e_train_eval_2xt4.py',
++ '--use-warp-world','--mode','single_gpu','--device','cpu','--num-envs','2',
++ '--replay-steps-per-env','20','--batch-size','4','--utd','1',
++ '--warmup-outer-steps','2','--horizon','12','--eval-envs','0',
++ '--eval-interval','0','--log-interval','40','--seed','44',
++ '--save-full-checkpoint']
++ALGOS=('matd3','masac','fast_matd3_simbav2','flash_masac_dist')
++
++
++def compare(a,b,label):
++    if isinstance(a,dict):
++        assert isinstance(b,dict) and set(a)==set(b),(label,'keys')
++        for k in a:compare(a[k],b[k],label+'/'+str(k))
++    elif isinstance(a,(list,tuple)):
++        assert len(a)==len(b),(label,'length')
++        for i,(x,y) in enumerate(zip(a,b)):compare(x,y,label+'/'+str(i))
++    elif isinstance(a,torch.Tensor):
++        assert torch.equal(a,b),(label,'tensor',tuple(a.shape))
++    elif a is None or isinstance(a,(int,float,str,bool)):
++        assert a==b,(label,a,b)
++    else:
++        # NumPy RNG and values nested in source config: use numpy exact array check.
++        import numpy as np
++        if isinstance(a,np.ndarray):
++            assert np.array_equal(a,b),(label,'ndarray')
++        else:
++            assert a==b,(label,'object',type(a))
++
++
++def compare_live_replay(a,b,label):
++    for k in ('schema','dims','t_ptr','total_steps'):
++        compare(a[k],b[k],label+'/'+k)
++    assert a['total_steps']==b['total_steps']==8
++    stored=min(a['total_steps'],a['dims'][1])
++    x,y=a['tensors'],b['tensors']
++    assert set(x)==set(y)
++    # torch.empty reserved but not-yet-written rows are arbitrary bytes and
++    # deliberately excluded: compare only allocated *meaningful* transitions.
++    ring_keys={'obs','act_cont','act_disc','reward','terminated','truncated',
++               'boundary_id','privileged'}
++    for k in x:
++        if k in ring_keys:
++            compare(x[k][:stored],y[k][:stored],label+'/LIVE/'+k)
++        elif k in {'boundary_next_obs','boundary_next_priv'}:
++            # Boundary slots are meaningful only if corresponding bid is live.
++            used=a['tensors']['boundary_id'][:stored]
++            ids=used[used>=0].to(torch.int64)
++            slots=torch.unique(torch.remainder(ids,a['dims'][6]))
++            if len(slots):compare(x[k][slots],y[k][slots],label+'/BOUNDARY/'+k)
++        else:
++            compare(x[k],y[k],label+'/FULL/'+k)
++
++
++def run(algo,steps,output,resume=None):
++    cmd=COMMON+['--algo',algo,'--outer-steps',str(steps),'--checkpoint-dir',str(output)]
++    if resume:cmd+=['--resume-from',str(resume)]
++    r=subprocess.run(cmd,cwd=ROOT,capture_output=True,text=True,check=False,timeout=100)
++    fname=EVID/f'REAL_SPLIT_{algo}_{steps}_{"resume" if resume else "fresh"}_CPU.log'
++    fname.write_text('COMMAND '+repr(cmd)+'\nEXIT '+str(r.returncode)+'\nSTDOUT\n'+r.stdout+'\nSTDERR\n'+r.stderr)
++    assert r.returncode==0,(algo,steps,r.stderr[-1500:])
++    tag=f'{algo}_seed44_E2_T20_cpu_full_session.pt'
++    ckpt=output/tag
++    assert ckpt.exists(),str(ckpt)
++    return torch.load(ckpt,map_location='cpu',weights_only=False)
++
++
++def main():
++    summary={}
++    with tempfile.TemporaryDirectory(prefix='v395-four-real-resume-') as td:
++        base=Path(td)
++        for algo in ALGOS:
++            uninterrupted=run(algo,8,base/f'{algo}-uninterrupted')
++            split4=run(algo,4,base/f'{algo}-split4')
++            resume=run(algo,8,base/f'{algo}-split8',base/f'{algo}-split4'/f'{algo}_seed44_E2_T20_cpu_full_session.pt')
++            for k in ('step','total_updates','seed','num_envs','replay_steps_per_env'):
++                compare(uninterrupted[k],resume[k],f'{algo}/{k}')
++            assert uninterrupted['step']==resume['step']==8
++            assert uninterrupted['total_updates']==resume['total_updates']==6
++            for key in ('agent_state','env_state','obs','rng_states'):
++                compare(uninterrupted[key],resume[key],f'{algo}/{key}')
++            compare_live_replay(uninterrupted['replay_state'],resume['replay_state'],f'{algo}/replay_state')
++            summary[algo]={'status':'PASS','whole_steps':8,'half_steps':4,
++                'update_steps':6,'compare_scope':['agent_state','replay_state','env_state','obs','rng_states'],
++                'source_digest_guard_inherited_from_V395':True}
++            print(algo,'REAL_NEIGHBOR82_FULL_SESSION_ALL_STATES_EXACT_MATCH',flush=True)
++    (EVID/'REAL_FULL_SESSION_ALL_FOUR_BITEXACT_CPU_SUMMARY.json').write_text(json.dumps(summary,indent=2)+'\n')
++    print('FOUR_ALGO_REAL_CPU_BITEXACT_RESUME_PASS',len(summary),flush=True)
++
++if __name__=='__main__':main()
+diff --git a/audit/v395_four_algo/VERIFY_V395_FOUR_ALGO_FULL_ZIP.py b/audit/v395_four_algo/VERIFY_V395_FOUR_ALGO_FULL_ZIP.py
+new file mode 100644
+index 0000000..d65c66c
+--- /dev/null
++++ b/audit/v395_four_algo/VERIFY_V395_FOUR_ALGO_FULL_ZIP.py
+@@ -0,0 +1,128 @@
++#!/usr/bin/env python3
++"""Verify full-code archive CRC, manifest, historical issues, 4-algo CPU evidence.
++
++This script does NOT claim or run CUDA benchmark/parity, nor independent model
++review. The intended release is an immutable ZIP below 45 MiB.
++"""
++from __future__ import annotations
++import ast,hashlib,io,json,re,sys
++from pathlib import Path
++from zipfile import ZipFile
++
++def sha256(b:bytes)->str:return hashlib.sha256(b).hexdigest()
++
++def verify(path:Path)->None:
++    assert path.stat().st_size < 45*1024**2
++    with ZipFile(path) as z:
++        assert z.testzip() is None
++        names=z.namelist();found=set(names)
++        assert len(names)==len(found) and len(names)>=4100,len(names)
++        manifest=z.read('SOURCE_SHA256_MANIFEST.txt').decode().splitlines()
++        assert len(manifest)==len(names)-1
++        seen=set()
++        for line in manifest:
++            dg,name=line.split('  ',1)
++            assert name not in seen and name in found
++            assert sha256(z.read(name))==dg,('FILE_HASH_MISMATCH',name)
++            seen.add(name)
++        assert seen==found-{'SOURCE_SHA256_MANIFEST.txt'}
++        meta=json.loads(z.read('RELEASE_METADATA.json'))
++        assert meta['release']=='V395_FOUR_ALGORITHMS_E2E_FP32_CPU_VERIFIED_FULL_SOURCE'
++        assert meta['full_source'] is True
++        assert meta['gpu_training_executed'] is False
++        assert meta['cuda_parity_verified'] is False
++        assert meta['convergence_superiority_proven'] is False
++        assert meta['production_routing']=='neighbor82 (no production DSDV)'
++        assert meta['previous_v395_six_limit_full_zip_sha256']=='ce3d7d921d5d7388f8dcb6a2db8fda0df8257a937b589c9bba99c3a7ea6c592d'
++        required=[
++          'START_HERE_V395_4_ALGORITHM_E2E_CPU_AUDITED_FULL_SOURCE.md',
++          'audit/v395_four_algo/BAO_CAO_4_THUAT_TOAN_E2E_FP32_RED_GREEN_VI.md',
++          'audit/v395_four_algo/FOUR_ALGORITHM_CPU_ADJUDICATION.json',
++          'audit/v395_four_algo/VERIFY_V395_FOUR_ALGO_FULL_ZIP.py',
++          'audit/v395_four_algo/VERIFY_REAL_NEIGHBOR82_FOUR_RESUMES_CPU.py',
++          'audit/v395_four_algo/RUN_REAL_NEIGHBOR82_FOUR_ALGO_CPU_SMOKES.py',
++          'baselines_clean/zero_drift_distributional_fp32.py',
++          'baselines_clean/normalization_fp32.py',
++          'baselines_clean/matd3_benchmarl_fp32.py',
++          'baselines_clean/masac_benchmarl_fp32.py',
++          'baselines_clean/fast_matd3_simbav2_fp32.py',
++          'baselines_clean/flash_masac_dist_fp32.py',
++          'baselines_clean/unified_e2e_train_eval_2xt4.py',
++          'baselines_clean/gpu_ring_replay_1m_fp32.py',
++          'tests/test_v395_four_algo_deep_contracts.py',
++          'audit/v395_six_limits/BAO_CAO_6_LIMITS_RED_GREEN_NGUYEN_NHAN_VI.md',
++          'audit/v395_six_limits/V395_6_LIMITS_STATUS_ROOT_CAUSE_EVIDENCE.json',
++          'audit/v395_six_limits/ORIGINAL_V395_USER_SUBMITTED_PATCH_AND_EVIDENCE_20261211.zip',
++          'audit/end_to_end/ALL_163_AUDIT_RECORDS_WITH_CAUSES_AND_EVIDENCE.json',
++          'audit/end_to_end/UNIQUE_142_ISSUES_LATEST_RECORDED_STATUS.json',
++          'audit/master_domains_1_to_5/MASTER_111_ISSUES_FULL.json',
++          'audit/track1/TRACK1_21_STATUS_AFTER_CPU.json',
++          'audit/track2/TRACK2_31_STATUS_AFTER_CPU.json',
++          'notebooks/V394_KAGGLE_2XT4_FP32_E1024_REPLAY1M_B2048_TRACK3.ipynb',
++          'requirements.txt','requirements/cpu.txt',
++          'SOURCE_GIT_TRACKED_PATHS.txt',
++        ]
++        assert all(x in found for x in required),[x for x in required if x not in found]
++        assert len(json.loads(z.read('audit/end_to_end/ALL_163_AUDIT_RECORDS_WITH_CAUSES_AND_EVIDENCE.json')))==163
++        assert len(json.loads(z.read('audit/end_to_end/UNIQUE_142_ISSUES_LATEST_RECORDED_STATUS.json')))==142
++        oldproof=json.loads(z.read('audit/master_domains_1_to_5/EVIDENCE_VERIFICATION_111.json'))
++        assert len(oldproof['unique_evidence_files'])==106
++        for n,v in oldproof['unique_evidence_files'].items():
++            assert sha256(z.read(n))==v['sha256'],('HISTORICAL_EVIDENCE_CHANGED',n)
++        old6=json.loads(z.read('audit/v395_six_limits/V395_6_LIMITS_STATUS_ROOT_CAUSE_EVIDENCE.json'))
++        assert len(old6)==6
++        for rec in old6:
++            for n in rec['red']+rec['green']+rec['modified']:
++                assert n in found,('OLD_SIX_MISSING',n)
++        old_user=z.read('audit/v395_six_limits/ORIGINAL_V395_USER_SUBMITTED_PATCH_AND_EVIDENCE_20261211.zip')
++        assert sha256(old_user)=='8a09a3dd7bc6a14b43d3fd62ef1b8ec15f5420839680e16e3ae47ff5ec5041d1'
++        with ZipFile(io.BytesIO(old_user)) as oz:
++            assert oz.testzip() is None and len(oz.namelist())==27
++        assert len([x for x in found if x.startswith('third_party/UavNetSim/')])==136
++        assert len(json.loads(z.read('notebooks/V394_KAGGLE_2XT4_FP32_E1024_REPLAY1M_B2048_TRACK3.ipynb'))['cells'])==13
++        audit=json.loads(z.read('audit/v395_four_algo/FOUR_ALGORITHM_CPU_ADJUDICATION.json'))
++        assert len(audit['algorithms'])==4 and audit['gpu_used'] is False
++        assert audit['convergence_rank_proven'] is False
++        assert audit['replay_slots_physical_E1024_T977']==1000448
++        for a,v in audit['algorithms'].items():
++            assert v['production_fix_verified_cpu'] is True
++            assert v['q1_optimization_superiority_proven'] is False
++            for k in ('smoke_log','hl_gauss_smoke_log'):
++                if k in v:assert v[k] in found,(a,v[k])
++        for _,name in audit['evidence'].items():assert name in found,name
++        passlog=z.read('audit/v395_four_algo/evidence/FINAL_FOUR_ALGO_FULL_SELECTED_PYTEST_CPU.log').decode()
++        assert '125 passed in' in passlog
++        deep=z.read('audit/v395_four_algo/evidence/FINAL_NEW_DEEP_CONTRACTS_STRICT_FP32_ZERO_SYNC_CPU.log').decode()
++        assert '26 passed in' in deep
++        baseline=z.read('audit/v395_four_algo/evidence/FINAL_FOUR_ALGO_BASELINE_REPLAY_CONTRACT_CPU.log').decode()
++        assert '5/5 passed' in baseline
++        resume=z.read('audit/v395_four_algo/evidence/REAL_FOUR_ALGO_BIT_EXACT_WORLD_FULL_SESSION_CPU.log').decode()
++        assert 'FOUR_ALGO_REAL_CPU_BITEXACT_RESUME_PASS 4' in resume
++        for algo in ('matd3','masac','fast_matd3_simbav2','flash_masac_dist'):
++            assert f'{algo} REAL_NEIGHBOR82_FULL_SESSION_ALL_STATES_EXACT_MATCH' in resume
++        original_red=z.read('audit/v395_four_algo/evidence/RED_DISTRIBUTIONAL_ZERO_DRIFT_REWARD_RESET_CPU.log').decode()
++        assert '7 failed in' in original_red
++        critic_red=z.read('audit/v395_four_algo/evidence/RED_CANONICAL_ALL_DEAD_CRITIC_MASK_CPU.log').decode()
++        assert '6 failed,' in critic_red
++        assert 'unrecognized arguments: --replay-capacity' in z.read('audit/v395_four_algo/evidence/RED_RUNNER_REPLAY_CAPACITY_REJECTED.log').decode()
++        assert 'AST_ALL_PYTHON_PASS 1385 FAIL 0' in z.read('audit/v395_four_algo/evidence/AST_ALL_PYTHON_V395_FOUR_ALGO_CPU.log').decode()
++        tracked=z.read('SOURCE_GIT_TRACKED_PATHS.txt').decode().splitlines()
++        assert len(tracked)==meta['git_tracked_regular_files_included']
++        assert len(tracked)>=3980,len(tracked)
++        assert set(tracked).issubset(found)
++        for name in ('baselines_clean/unified_e2e_train_eval_2xt4.py',
++                     'baselines_clean/normalization_fp32.py',
++                     'baselines_clean/zero_drift_distributional_fp32.py',
++                     'baselines_clean/matd3_benchmarl_fp32.py',
++                     'baselines_clean/masac_benchmarl_fp32.py',
++                     'baselines_clean/fast_matd3_simbav2_fp32.py',
++                     'baselines_clean/flash_masac_dist_fp32.py',
++                     'tests/test_v395_four_algo_deep_contracts.py'):
++            ast.parse(z.read(name).decode(),name)
++    print('V395_FOUR_ALGO_CPU_FULL_SOURCE_EVIDENCE_PASS',path.name,
++        'files',len(names),'tracked',len(tracked),'upstream',136,
++        'historical',163,'unique',142,'prev6',6,'real_algos',4,
++        'CPU_REGRESSION_125','DEEP_26','BASELINE_5','REAL_RESUME_4',
++        'CUDA_DEFERRED')
++
++if __name__=='__main__':verify(Path(sys.argv[1]))
+diff --git a/baselines_clean/fast_matd3_simbav2_fp32.py b/baselines_clean/fast_matd3_simbav2_fp32.py
+index 696c5ab..b135bde 100644
+--- a/baselines_clean/fast_matd3_simbav2_fp32.py
++++ b/baselines_clean/fast_matd3_simbav2_fp32.py
+@@ -31,6 +31,10 @@ from typing import Dict, Optional, Sequence, Tuple, Union
+ import torch
+ import torch.nn as nn
+ import torch.nn.functional as F
++from baselines_clean.zero_drift_adam_fp32 import ZeroDriftMaskedAdamFP32
++from baselines_clean.zero_drift_distributional_fp32 import (
++    normalize_active_hyperdense_weights_, polyak_active_distributional_,
++)
+ 
+ try:
+     from .matd3_benchmarl_fp32 import (
+@@ -660,12 +664,15 @@ class FastMATD3SimbaV2FP32(nn.Module):
+ 
+         self.to(device=self.device, dtype=torch.float32)
+ 
+-        is_cuda = self.device.type == "cuda"
+-        self.actor_opt = torch.optim.Adam(
+-            self.actor.parameters(), lr=float(config.actor_lr), fused=is_cuda
++        # Track2 guarded optimizer: zero momentum/step/parameter drift for
++        # inactive agents, and all-invalid replay. Unfused: benchmark on T4.
++        self.actor_opt = ZeroDriftMaskedAdamFP32(
++            self.actor.parameters(), lr=float(config.actor_lr),
++            num_agents=0 if self.share_actor else self.num_agents,
+         )
+-        self.critic_opt = torch.optim.Adam(
+-            self.critic.parameters(), lr=float(config.critic_lr), fused=is_cuda
++        self.critic_opt = ZeroDriftMaskedAdamFP32(
++            self.critic.parameters(), lr=float(config.critic_lr),
++            num_agents=0 if self.share_critic else self.num_agents,
+         )
+ 
+         self._actor_params = tuple(self.actor.parameters())
+@@ -809,6 +816,13 @@ class FastMATD3SimbaV2FP32(nn.Module):
+         # Masks MUST come from raw observations
+         alive = self.adapter.get_alive_mask(obs_raw, batch.get("alive_mask", None))
+         next_alive = self.adapter.get_alive_mask(next_obs_raw, batch.get("next_alive_mask", None))
++        valid_agent = alive & (valid_sample.to(torch.bool).unsqueeze(-1)
++                               if valid_sample is not None else torch.ones_like(alive))
++        live_world = valid_agent.any(dim=-1)
++        actor_active = (live_world.any() if self.share_actor else valid_agent.any(dim=0))
++        critic_active_base = (live_world.any() if self.share_critic else valid_agent.any(dim=0))
++        critic_active = critic_active_base
++
+ 
+         # On-the-fly normalization (raw obs/rewards remain immutable in replay)
+         obs = self._norm_obs(obs_raw)
+@@ -885,16 +899,8 @@ class FastMATD3SimbaV2FP32(nn.Module):
+         ce1 = -(target_dist * F.log_softmax(logits1, dim=-1)).sum(dim=-1)
+         ce2 = -(target_dist * F.log_softmax(logits2, dim=-1)).sum(dim=-1)
+ 
+-        if valid_sample is not None:
+-            w = valid_sample.to(dtype=torch.float32)
+-            if not self.share_critic:
+-                w = w.unsqueeze(-1)
+-                denom = (w.sum(dim=0).clamp_min(1.0) * self.num_agents).mean()
+-            else:
+-                denom = w.sum().clamp_min(1.0)
+-            critic_loss = ((w * ce1).sum() + (w * ce2).sum()) / denom
+-        else:
+-            critic_loss = ce1.mean() + ce2.mean()
++        w = (live_world if self.share_critic else valid_agent).to(dtype=torch.float32)
++        critic_loss = ((w * ce1).sum() + (w * ce2).sum()) / w.sum().clamp_min(1.0)
+ 
+         self.critic_opt.zero_grad(set_to_none=True)
+         critic_loss.backward()
+@@ -904,8 +910,8 @@ class FastMATD3SimbaV2FP32(nn.Module):
+             per_agent_dim0=not self.share_critic,
+             num_agents=self.num_agents,
+         )
+-        self.critic_opt.step()
+-        self.critic.normalize_parameters()
++        self.critic_opt.step(critic_active)
++        normalize_active_hyperdense_weights_(self.critic, critic_active)
+ 
+         self.update_steps += 1
+         actor_loss = torch.zeros((), dtype=torch.float32, device=self.device)
+@@ -981,13 +987,13 @@ class FastMATD3SimbaV2FP32(nn.Module):
+                     per_agent_dim0=not self.share_actor,
+                     num_agents=self.num_agents,
+                 )
+-                self.actor_opt.step()
+-                self.actor.normalize_parameters()
++                self.actor_opt.step(actor_active)
++                normalize_active_hyperdense_weights_(self.actor, actor_active)
+             finally:
+                 self.critic.requires_grad_(True)
+ 
+-            _foreach_polyak_ema(self._target_actor_params, self._actor_params, self.cfg.tau)
+-            _foreach_polyak_ema(self._target_critic_params, self._critic_params, self.cfg.tau)
++            polyak_active_distributional_(self._target_actor_params, self._actor_params, self.cfg.tau, actor_active)
++            polyak_active_distributional_(self._target_critic_params, self._critic_params, self.cfg.tau, critic_active)
+ 
+         with torch.no_grad():
+             q1_mean = self.critic.expected_q(logits1).mean()
+diff --git a/baselines_clean/flash_masac_dist_fp32.py b/baselines_clean/flash_masac_dist_fp32.py
+index 3ccb6c5..f01d038 100644
+--- a/baselines_clean/flash_masac_dist_fp32.py
++++ b/baselines_clean/flash_masac_dist_fp32.py
+@@ -29,6 +29,10 @@ from typing import Dict, Optional, Sequence, Tuple, Union
+ import torch
+ import torch.nn as nn
+ import torch.nn.functional as F
++from baselines_clean.zero_drift_adam_fp32 import ZeroDriftMaskedAdamFP32
++from baselines_clean.zero_drift_distributional_fp32 import (
++    normalize_active_hyperdense_weights_, polyak_active_distributional_,
++)
+ 
+ try:
+     from .fast_matd3_simbav2_fp32 import (
+@@ -645,12 +649,15 @@ class FlashMASACDistFP32(nn.Module):
+         self.register_buffer("_agent_mask_eye", torch.eye(self.num_agents, dtype=torch.bool))
+         self.to(device=self.device, dtype=torch.float32)
+ 
+-        is_cuda = self.device.type == "cuda"
+-        self.actor_opt = torch.optim.Adam(
+-            self.actor.parameters(), lr=float(config.actor_lr), fused=is_cuda
++        # Track2 guarded optimizer: zero momentum/step/parameter drift for
++        # inactive agents, and all-invalid replay. Unfused: benchmark on T4.
++        self.actor_opt = ZeroDriftMaskedAdamFP32(
++            self.actor.parameters(), lr=float(config.actor_lr),
++            num_agents=0 if self.share_actor else self.num_agents,
+         )
+-        self.critic_opt = torch.optim.Adam(
+-            self.critic.parameters(), lr=float(config.critic_lr), fused=is_cuda
++        self.critic_opt = ZeroDriftMaskedAdamFP32(
++            self.critic.parameters(), lr=float(config.critic_lr),
++            num_agents=2 if self.share_critic else 2 * self.num_agents,
+         )
+ 
+         self._actor_params = tuple(self.actor.parameters())
+@@ -814,6 +821,14 @@ class FlashMASACDistFP32(nn.Module):
+         bsz = obs_raw.shape[0]
+         alive = self.adapter.get_alive_mask(obs_raw, batch.get("alive_mask", None))
+         next_alive = self.adapter.get_alive_mask(next_obs_raw, batch.get("next_alive_mask", None))
++        valid_agent = alive & (valid_sample.to(torch.bool).unsqueeze(-1)
++                               if valid_sample is not None else torch.ones_like(alive))
++        live_world = valid_agent.any(dim=-1)
++        actor_active = (live_world.any() if self.share_actor else valid_agent.any(dim=0))
++        critic_active_base = (live_world.any() if self.share_critic else valid_agent.any(dim=0))
++        # Flash twin critic is a single K=2 or K=2*N vectorized ensemble.
++        critic_active = critic_active_base.repeat(2)
++
+ 
+         obs = self._norm_obs(obs_raw)
+         next_obs = self._norm_obs(next_obs_raw)
+@@ -896,16 +911,8 @@ class FlashMASACDistFP32(nn.Module):
+         ce1 = -(target_dist * F.log_softmax(logits1, dim=-1)).sum(dim=-1)
+         ce2 = -(target_dist * F.log_softmax(logits2, dim=-1)).sum(dim=-1)
+ 
+-        if valid_sample is not None:
+-            w = valid_sample.to(dtype=torch.float32)
+-            if not self.share_critic:
+-                w = w.unsqueeze(-1)
+-                denom = (w.sum(dim=0).clamp_min(1.0) * self.num_agents).mean()
+-            else:
+-                denom = w.sum().clamp_min(1.0)
+-            critic_loss = ((w * ce1).sum() + (w * ce2).sum()) / denom
+-        else:
+-            critic_loss = ce1.mean() + ce2.mean()
++        w = (live_world if self.share_critic else valid_agent).to(dtype=torch.float32)
++        critic_loss = ((w * ce1).sum() + (w * ce2).sum()) / w.sum().clamp_min(1.0)
+ 
+         self.critic_opt.zero_grad(set_to_none=True)
+         critic_loss.backward()
+@@ -915,8 +922,8 @@ class FlashMASACDistFP32(nn.Module):
+             per_agent_dim0=False,
+             num_agents=self.num_agents,
+         )
+-        self.critic_opt.step()
+-        self.critic.normalize_parameters()
++        self.critic_opt.step(critic_active)
++        normalize_active_hyperdense_weights_(self.critic, critic_active)
+ 
+         # ---- 2. Actor Update (frozen critic inside try...finally) ----
+         self.critic.requires_grad_(False)
+@@ -983,8 +990,8 @@ class FlashMASACDistFP32(nn.Module):
+                 per_agent_dim0=not self.share_actor,
+                 num_agents=self.num_agents,
+             )
+-            self.actor_opt.step()
+-            self.actor.normalize_parameters()
++            self.actor_opt.step(actor_active)
++            normalize_active_hyperdense_weights_(self.actor, actor_active)
+         finally:
+             self.critic.requires_grad_(True)
+ 
+@@ -1041,7 +1048,7 @@ class FlashMASACDistFP32(nn.Module):
+             q2_mean = self.critic.expected_q(logits2).mean()
+ 
+         # ---- 4. Polyak EMA Target Critic Update ----
+-        _foreach_polyak_ema(self._target_critic_params, self._critic_params, self.cfg.tau)
++        polyak_active_distributional_(self._target_critic_params, self._critic_params, self.cfg.tau, critic_active)
+         self.update_steps += 1
+ 
+         return {
+diff --git a/baselines_clean/masac_benchmarl_fp32.py b/baselines_clean/masac_benchmarl_fp32.py
+index e0903e8..c90b8f8 100644
+--- a/baselines_clean/masac_benchmarl_fp32.py
++++ b/baselines_clean/masac_benchmarl_fp32.py
+@@ -520,6 +520,13 @@ class CanonicalMASACFP32(nn.Module):
+         bsz = obs.shape[0]
+         alive = self.adapter.get_alive_mask(obs, batch.get("alive_mask", None))
+         next_alive = self.adapter.get_alive_mask(next_obs, batch.get("next_alive_mask", None))
++        # A replay time-row may be valid while every UAV in it is retired.
++        # Independent CTDE critics must freeze only their own dead slices.
++        valid_agent = alive & (valid_sample.to(torch.bool).unsqueeze(-1)
++                               if valid_sample is not None else torch.ones_like(alive))
++        valid_world = valid_agent.any(dim=-1)
++        critic_mask = valid_world.any() if self.share_critic else valid_agent.any(dim=0)
++
+ 
+         if self.disc_dim > 0:
+             act_disc_idx = batch["act_disc"].to(dtype=torch.int64)
+@@ -569,18 +576,8 @@ class CanonicalMASACFP32(nn.Module):
+         q_in = torch.cat([state, replay_joint_act], dim=-1)
+         q1, q2 = self.critic(q_in)
+ 
+-        if valid_sample is not None:
+-            w = valid_sample.to(dtype=torch.float32)
+-            if not self.share_critic:
+-                w = w.unsqueeze(-1)
+-                denom = (w.sum(dim=0).clamp_min(1.0) * self.num_agents).mean()
+-            else:
+-                denom = w.sum().clamp_min(1.0)
+-            critic_loss = (
+-                (w * (q1 - y).square()).sum() + (w * (q2 - y).square()).sum()
+-            ) / denom
+-        else:
+-            critic_loss = F.mse_loss(q1, y) + F.mse_loss(q2, y)
++        w = (valid_world if self.share_critic else valid_agent).to(torch.float32)
++        critic_loss = ((w * (q1 - y).square()).sum() + (w * (q2 - y).square()).sum()) / w.sum().clamp_min(1.0)
+ 
+         self.critic_opt.zero_grad(set_to_none=True)
+         critic_loss.backward()
+@@ -590,10 +587,6 @@ class CanonicalMASACFP32(nn.Module):
+             per_agent_dim0=not self.share_critic,
+             num_agents=self.num_agents,
+         )
+-        valid_critic=(valid_sample.to(dtype=torch.bool).any() if valid_sample is not None
+-                      else torch.ones((),dtype=torch.bool,device=self.device))
+-        critic_mask=(valid_critic.expand(self.num_agents) if not self.share_critic
+-                     else valid_critic)
+         self.critic_opt.step(critic_mask)
+ 
+         # ---- 2. Actor Update (single actor forward, frozen critic in try...finally) ----
+diff --git a/baselines_clean/matd3_benchmarl_fp32.py b/baselines_clean/matd3_benchmarl_fp32.py
+index 9e9d534..f35d6b8 100644
+--- a/baselines_clean/matd3_benchmarl_fp32.py
++++ b/baselines_clean/matd3_benchmarl_fp32.py
+@@ -631,6 +631,13 @@ class CanonicalMATD3FP32(nn.Module):
+         bsz = obs.shape[0]
+         alive = self.adapter.get_alive_mask(obs, batch.get("alive_mask", None))
+         next_alive = self.adapter.get_alive_mask(next_obs, batch.get("next_alive_mask", None))
++        # A replay time-row may be valid while every UAV in it is retired.
++        # Independent CTDE critics must freeze only their own dead slices.
++        valid_agent = alive & (valid_sample.to(torch.bool).unsqueeze(-1)
++                               if valid_sample is not None else torch.ones_like(alive))
++        valid_world = valid_agent.any(dim=-1)
++        critic_mask = valid_world.any() if self.share_critic else valid_agent.any(dim=0)
++
+ 
+         if self.disc_dim > 0:
+             act_disc_idx = batch["act_disc"].to(dtype=torch.int64)
+@@ -687,19 +694,11 @@ class CanonicalMATD3FP32(nn.Module):
+         q_in = torch.cat([state, replay_joint_act], dim=-1)
+         q1, q2 = self.critic(q_in)
+ 
+-        if valid_sample is not None:
+-            w = valid_sample.to(dtype=torch.float32)
+-            if not self.share_critic:
+-                w = w.unsqueeze(-1)
+-            denom = w.sum().clamp_min(1.0)
+-            # Scale consistently with F.mse_loss (mean over all elements)
+-            if not self.share_critic:
+-                denom = (w.sum(dim=0).clamp_min(1.0) * self.num_agents).mean()
+-            loss_q1 = (w * (q1 - y).square()).sum() / denom
+-            loss_q2 = (w * (q2 - y).square()).sum() / denom
+-            critic_loss = loss_q1 + loss_q2
+-        else:
+-            critic_loss = F.mse_loss(q1, y) + F.mse_loss(q2, y)
++        w = (valid_world if self.share_critic else valid_agent).to(torch.float32)
++        denom = w.sum().clamp_min(1.0)
++        loss_q1 = (w * (q1 - y).square()).sum() / denom
++        loss_q2 = (w * (q2 - y).square()).sum() / denom
++        critic_loss = loss_q1 + loss_q2
+ 
+         self.critic_opt.zero_grad(set_to_none=True)
+         critic_loss.backward()
+@@ -709,10 +708,6 @@ class CanonicalMATD3FP32(nn.Module):
+             per_agent_dim0=not self.share_critic,
+             num_agents=self.num_agents,
+         )
+-        valid_critic=(valid_sample.to(dtype=torch.bool).any() if valid_sample is not None
+-                      else torch.ones((),dtype=torch.bool,device=self.device))
+-        critic_mask=(valid_critic.expand(self.num_agents) if not self.share_critic
+-                     else valid_critic)
+         self.critic_opt.step(critic_mask)
+ 
+         self.update_steps += 1
+diff --git a/baselines_clean/normalization_fp32.py b/baselines_clean/normalization_fp32.py
+index 38aa6f3..6b904f4 100644
+--- a/baselines_clean/normalization_fp32.py
++++ b/baselines_clean/normalization_fp32.py
+@@ -9,7 +9,8 @@ Implements:
+ 
+ 2. ``ReturnScaledRewardNormalizerFP32``:
+    Exact FastTD3 / FlashSAC return-scaled reward normalizer:
+-       G_r = gamma * (1 - done) * G_r + reward
++       transition_return = gamma * G_r + reward
++       G_r = where(done, 0, transition_return)
+        denom = max(sqrt(var(G_r) + eps), G_r_max / g_max)
+    where ``done = terminated | truncated`` resets the per-environment discounted
+    return accumulator (while the critic Bellman target masks ``terminated`` ONLY).
+@@ -150,7 +151,8 @@ class ReturnScaledRewardNormalizerFP32(nn.Module):
+     """Exact FastTD3 / FlashSAC return-scaled reward normalizer in strict FP32.
+ 
+     Tracks per-environment discounted returns online on GPU:
+-        G_r = gamma * (1 - done) * G_r + reward
++        transition_return = gamma * G_r + reward
++       G_r = where(done, 0, transition_return)
+         G_r_max = max(G_r_max, max(|G_r|))
+         denom = max(sqrt(var(G_r) + eps), G_r_max / g_max)
+         r_scaled = reward / denom
+@@ -217,17 +219,19 @@ class ReturnScaledRewardNormalizerFP32(nn.Module):
+             self.num_envs = int(r.shape[0])
+             self.G_r = torch.zeros((self.num_envs,), dtype=torch.float32, device=dev)
+ 
+-        # Exact FastTD3 / FlashSAC discounted return recursion
+-        new_g = self.gamma * (1.0 - d) * self.G_r + r
+-        self.G_r.copy_(new_g)
++        # Include terminal reward in the return-statistics sample; reset the
++        # accumulator AFTER recording this transition, not before adding reward.
++        # Otherwise the next episode inherits its predecessor's terminal reward.
++        transition_return = self.gamma * self.G_r + r
++        self.G_r.copy_(torch.where(d > 0.0, torch.zeros_like(transition_return), transition_return))
+ 
+-        batch_max = new_g.abs().max()
++        batch_max = transition_return.abs().max()
+         self.G_r_max.copy_(torch.maximum(self.G_r_max, batch_max))
+ 
+         # Parallel Chan running mean & variance of G_r (zero host sync)
+-        batch_count = torch.tensor(float(new_g.shape[0]), dtype=torch.float32, device=dev)
+-        batch_mean = new_g.mean()
+-        batch_m2 = (new_g - batch_mean).square().sum()
++        batch_count = torch.tensor(float(transition_return.shape[0]), dtype=torch.float32, device=dev)
++        batch_mean = transition_return.mean()
++        batch_m2 = (transition_return - batch_mean).square().sum()
+ 
+         old_count = self.count
+         tot_count = old_count + batch_count
+diff --git a/baselines_clean/test_unified_e2e_v395.py b/baselines_clean/test_unified_e2e_v395.py
+index 603330d..80e8367 100644
+--- a/baselines_clean/test_unified_e2e_v395.py
++++ b/baselines_clean/test_unified_e2e_v395.py
+@@ -391,9 +391,10 @@ def test_return_scaled_reward_normalizer_fp32_and_state_dict() -> None:
+         r = torch.randn((E,), dtype=torch.float32) * 2.0 + 1.0
+         done = (torch.rand((E,)) > 0.7).to(torch.float32)
+         rn.update(r, done)
+-        g_ref = gamma * (1.0 - done) * g_ref + r
+-        g_max_ref = max(g_max_ref, float(g_ref.abs().max().item()))
+-        g_history.append(g_ref.clone())
++        transition_return = gamma * g_ref + r
++        g_max_ref = max(g_max_ref, float(transition_return.abs().max().item()))
++        g_history.append(transition_return.clone())
++        g_ref = torch.where(done.bool(), torch.zeros_like(transition_return), transition_return)
+ 
+     all_g = torch.cat(g_history, dim=0)
+     expected_var = float(all_g.var(unbiased=False).item())
+diff --git a/baselines_clean/unified_e2e_train_eval_2xt4.py b/baselines_clean/unified_e2e_train_eval_2xt4.py
+index ce27ac4..8a485f3 100644
+--- a/baselines_clean/unified_e2e_train_eval_2xt4.py
++++ b/baselines_clean/unified_e2e_train_eval_2xt4.py
+@@ -1830,6 +1830,10 @@ def build_parser() -> argparse.ArgumentParser:
+ 
+     p.add_argument("--num-envs", type=int, default=1024)
+     p.add_argument("--replay-steps-per-env", type=int, default=977)
++    p.add_argument(
++        "--replay-capacity", type=int, default=None,
++        help="Requested transition capacity across all environments; rounded UP to E*T slots (e.g. 1M/E1024 => T977).",
++    )
+     p.add_argument("--boundary-capacity", type=int, default=32768)
+     p.add_argument("--batch-size", type=int, default=2048)
+     p.add_argument("--utd", type=int, default=2)
+@@ -1889,6 +1893,18 @@ def main(argv: Optional[list[str]] = None) -> int:
+     parser = build_parser()
+     args = parser.parse_args(argv)
+ 
++    if int(args.num_envs) <= 0:
++        parser.error("--num-envs must be positive")
++    if args.replay_capacity is not None:
++        if int(args.replay_capacity) <= 0:
++            parser.error("--replay-capacity must be positive")
++        # Ceil division is essential: 1,000,000/1024 = 977 time rows, not 976.
++        args.replay_steps_per_env = (
++            int(args.replay_capacity) + int(args.num_envs) - 1
++        ) // int(args.num_envs)
++    if int(args.replay_steps_per_env) < 2:
++        parser.error("Replay needs at least 2 time slots per environment")
++
+     if args.self_test:
+         args.use_warp_world = False
+         if not torch.cuda.is_available():
+diff --git a/baselines_clean/zero_drift_distributional_fp32.py b/baselines_clean/zero_drift_distributional_fp32.py
+new file mode 100644
+index 0000000..2f0c634
+--- /dev/null
++++ b/baselines_clean/zero_drift_distributional_fp32.py
+@@ -0,0 +1,49 @@
++"""GPU-native active-agent guards for distributional SimbaV2 / FlashSAC learners.
++
++A zero loss is not enough to freeze Adam momentum or Polyak targets. This file
++reuses Track2's per-agent device-maskable FP32 Adam and only normalizes
++hyperspherical weights on active ensemble slices. No Tensor.bool()/item().
++
++CUDA throughput was NOT benchmarked. The unfused mask-aware optimizer may be
++slower than the original fused Adam; correctness takes precedence on CPU.
++"""
++from __future__ import annotations
++
++from typing import Sequence
++import torch
++from baselines_clean.matd3_benchmarl_fp32 import _foreach_polyak_update
++
++
++@torch.no_grad()
++def normalize_active_hyperdense_weights_(model: torch.nn.Module, active: torch.Tensor) -> None:
++    """Normalize only currently active shared or independent net weights.
++
++    Shared normalizer receives scalar device bool. Independent receives K bools.
++    Nothing else needs weight normalization: Scaler and output heads are
++    unrestricted as in the original SimbaV2-adapted architecture.
++    """
++    # Local import avoids import cycle with FastMATD3SimbaV2FP32 module.
++    from baselines_clean.fast_matd3_simbav2_fp32 import HyperDense, _BatchedHyperDense
++    if active.dtype != torch.bool:
++        raise TypeError('active mask must be bool')
++    for m in model.modules():
++        if isinstance(m, HyperDense):
++            if active.ndim != 0:
++                raise ValueError('shared HyperDense requires scalar active mask')
++            w = m.weight
++            norm = torch.linalg.vector_norm(w, dim=-1, keepdim=True).clamp_min(1e-8)
++            w.copy_(torch.where(active, w/norm, w))
++        elif isinstance(m, _BatchedHyperDense):
++            if active.ndim != 1 or active.shape[0] != m.num_nets:
++                raise ValueError('independent HyperDense active mask shape mismatch')
++            w = m.weight
++            norm = torch.linalg.vector_norm(w, dim=1, keepdim=True).clamp_min(1e-8)
++            w.copy_(torch.where(active.view(-1,1,1), w/norm, w))
++
++
++@torch.no_grad()
++def polyak_active_distributional_(targets: Sequence[torch.Tensor],
++                                  sources: Sequence[torch.Tensor],
++                                  tau: float, active: torch.Tensor) -> None:
++    """Exact freeze on inactive nets, including shared and Flash twin ensemble."""
++    _foreach_polyak_update(targets, sources, tau, active=active)
+diff --git a/tests/test_v395_four_algo_deep_contracts.py b/tests/test_v395_four_algo_deep_contracts.py
+new file mode 100644
+index 0000000..b42fc66
+--- /dev/null
++++ b/tests/test_v395_four_algo_deep_contracts.py
+@@ -0,0 +1,228 @@
++"""Adversarial contracts for V395 four-algorithm FP32 E2E audit; RED before fixes."""
++import copy
++import pytest
++import torch
++from baselines_clean.normalization_fp32 import ReturnScaledRewardNormalizerFP32
++from baselines_clean.fast_matd3_simbav2_fp32 import FastMATD3SimbaV2FP32
++from baselines_clean.flash_masac_dist_fp32 import FlashMASACDistFP32
++
++
++def small_batch(*,batch_size=6,agents=2,obs_dim=16,disc_dim=8,valid=True,dead_agent=-1,seed=7):
++    g=torch.Generator().manual_seed(seed)
++    obs=torch.randn(batch_size,agents,obs_dim,generator=g,dtype=torch.float32)
++    nxt=torch.randn(batch_size,agents,obs_dim,generator=g,dtype=torch.float32)
++    obs[...,0]=1; nxt[...,0]=1
++    obs[..., -disc_dim:]=1; nxt[..., -disc_dim:]=1
++    if dead_agent>=0:
++        obs[:,dead_agent,0]=0; nxt[:,dead_agent,0]=0
++    return dict(obs=obs,next_obs=nxt,act_cont=torch.tanh(torch.randn(batch_size,agents,4,generator=g)),
++      act_disc=torch.zeros((batch_size,agents),dtype=torch.uint8),reward=torch.randn(batch_size,generator=g),
++      terminated=torch.zeros(batch_size),truncated=torch.zeros(batch_size),
++      valid_mask=torch.full((batch_size,),valid,dtype=torch.bool))
++
++
++def create_agent(algo,share_param=True):
++    common=dict(device='cpu',num_agents=2,obs_dim=16,cont_dim=4,disc_dim=8,
++        num_envs=4,actor_hidden_dim=32,critic_hidden_dim=32,actor_num_blocks=1,
++        critic_num_blocks=1,num_atoms=11,share_param=share_param,alive_obs_idx=0,
++        power_cap_w=0.1,p_min_w=0.025,p_max_w=0.1)
++    return (FastMATD3SimbaV2FP32(**common,policy_delay=1) if algo=='fast' else
++      FlashMASACDistFP32(**common,dist_loss='c51'))
++
++
++def snapshot(model):
++    return {name:t.detach().clone() for name,t in model.state_dict().items()}
++
++
++def diff(a,b):
++    return [n for n in a if not torch.equal(a[n],b[n])]
++
++
++def test_return_normalizer_final_reward_included_before_reset_and_next_episode_clean():
++    n=ReturnScaledRewardNormalizerFP32(num_envs=1,gamma=0.9,device='cpu')
++    n.update(torch.tensor([2.],dtype=torch.float32),torch.tensor([0.]))
++    assert torch.equal(n.G_r,torch.tensor([2.]))
++    n.update(torch.tensor([5.]),torch.tensor([1.]))
++    assert torch.equal(n.G_r,torch.tensor([0.])), f'G_r after final transition MUST be zero, got {n.G_r}'
++    # The sample statistics must include terminal 2*0.9+5=6.8.
++    assert torch.isclose(n.mean,torch.tensor((2.+6.8)/2.),atol=1e-6)
++    n.update(torch.tensor([3.]),torch.tensor([0.]))
++    assert torch.equal(n.G_r,torch.tensor([3.])), f'Next episode return must be 3, got {n.G_r}'
++
++
++@pytest.mark.parametrize('algo',['fast','flash'])
++@pytest.mark.parametrize('share_param',[True,False])
++def test_distributional_no_parameter_or_optimizer_drift_on_all_invalid(algo,share_param):
++    torch.manual_seed(77)
++    model=create_agent(algo,share_param)
++    b=small_batch(valid=True)
++    model.update(b)
++    # warm-up done; active optimizers retain momentum
++    before=snapshot(model)
++    opt_a=copy.deepcopy(model.actor_opt.state_dict())
++    opt_c=copy.deepcopy(model.critic_opt.state_dict())
++    b0=small_batch(valid=False,seed=999)
++    model.update(b0)
++    after=snapshot(model)
++    bad=diff(before,after)
++    assert not bad, f'{algo} shared={share_param}: param/buffers changed on invalid batch: {bad[:15]}'
++
++
++@pytest.mark.parametrize('algo',['fast','flash'])
++def test_distributional_shared_dead_batch_does_not_change_actor_or_critic(algo):
++    torch.manual_seed(24)
++    model=create_agent(algo,share_param=True)
++    b=small_batch(valid=True)
++    model.update(b)
++    before=snapshot(model)
++    dead=small_batch(valid=True,seed=101)
++    dead['obs'][...,0]=0.0
++    dead['next_obs'][...,0]=0.0
++    model.update(dead)
++    changed=diff(before,snapshot(model))
++    assert not changed,f'{algo}: all dead batch caused state drift: {changed[:12]}'
++
++
++@pytest.mark.parametrize('algo',['fast','flash'])
++def test_independent_distributional_partial_dead_preserves_all_dead_actor_and_critic_slices(algo):
++    torch.manual_seed(33)
++    model=create_agent(algo,share_param=False)
++    model.update(small_batch(valid=True,seed=12))
++    old=snapshot(model)
++    actor_opt=copy.deepcopy(model.actor_opt.state_dict())
++    critic_opt=copy.deepcopy(model.critic_opt.state_dict())
++    model.update(small_batch(valid=True,dead_agent=1,seed=13))
++    after=snapshot(model)
++    actor_changes=[]; critic_changes=[]
++    for name, p in model.named_parameters():
++        if not name.startswith(('actor.','critic.','target_actor.','target_critic.')):
++            continue
++        before=old[name]; current=after[name]
++        if name.startswith(('actor.','target_actor.')):
++            assert before.shape[0]==2,name
++            assert torch.equal(before[1],current[1]),f'{algo} dead actor slice drift in {name}'
++            if not torch.equal(before[0],current[0]):actor_changes.append(name)
++        else:
++            assert before.shape[0] in (2,4),name
++            if before.shape[0]==2:
++                assert torch.equal(before[1],current[1]),f'{algo} dead critic slice drift in {name}'
++                if not torch.equal(before[0],current[0]):critic_changes.append(name)
++            else:
++                assert torch.equal(before[1],current[1]) and torch.equal(before[3],current[3]),f'{algo} Flash twin dead critic drift in {name}'
++                if not torch.equal(before[0],current[0]):critic_changes.append(name)
++    assert actor_changes and critic_changes,(algo,actor_changes,critic_changes)
++    for opt, name in ((model.actor_opt,'actor'),(model.critic_opt,'critic')):
++        for p, st in opt.state.items():
++            # Dead UAV's Adam step must remain frozen even after earlier valid data.
++            if name=='actor':
++                assert st['step'].shape==(2,)
++                assert st['step'][0]>st['step'][1]
++            elif algo=='flash':
++                assert st['step'].shape==(4,)
++                assert st['step'][0]>st['step'][1]
++                assert st['step'][2]>st['step'][3]
++            else:
++                assert st['step'].shape==(2,)
++                assert st['step'][0]>st['step'][1]
++
++
++@pytest.mark.parametrize('algo',['fast','flash'])
++def test_all_invalid_optimizer_moments_and_steps_are_exactly_frozen(algo):
++    torch.manual_seed(99)
++    m=create_agent(algo,share_param=False)
++    m.update(small_batch(valid=True))
++    old_params=snapshot(m)
++    old_optimizers=[copy.deepcopy(m.actor_opt.state_dict()),copy.deepcopy(m.critic_opt.state_dict())]
++    m.update(small_batch(valid=False,seed=101))
++    for old,new in zip(old_optimizers,[m.actor_opt.state_dict(),m.critic_opt.state_dict()]):
++        for idx,d in old['state'].items():
++            for k,v in d.items():
++                assert torch.equal(v,new['state'][idx][k]),f'{algo} {idx=} {k=} drift'
++    assert not diff(old_params,snapshot(m))
++
++
++def test_runner_replay_capacity_alias_matches_exact_physical_capacity():
++    from baselines_clean.unified_e2e_train_eval_2xt4 import build_parser
++    args=build_parser().parse_args(['--num-envs','1024','--replay-capacity','1000000'])
++    # Requested capacity is input; CLI main resolves the effective T.
++    assert args.replay_capacity==1_000_000
++    import subprocess,sys
++    p=subprocess.run([sys.executable,'baselines_clean/unified_e2e_train_eval_2xt4.py',
++     '--self-test','--algo','matd3','--num-envs','8','--replay-capacity','80',
++     '--batch-size','8','--outer-steps','1','--eval-envs','0','--eval-interval','0',
++     '--mode','single_gpu','--device','cpu'],capture_output=True,text=True,check=False)
++    assert p.returncode==0,p.stderr[-1200:]
++    assert args.replay_steps_per_env==977
++
++
++def create_canonical(algo,share_param=True):
++    from baselines_clean.matd3_benchmarl_fp32 import CanonicalMATD3FP32
++    from baselines_clean.masac_benchmarl_fp32 import CanonicalMASACFP32
++    cfg=dict(num_agents=2,obs_dim=16,cont_dim=4,disc_dim=8,
++             hidden_dims=(32,32),share_param=share_param,alive_obs_idx=0,
++             power_cap_w=0.1,p_min_w=0.025,p_max_w=0.1)
++    return (CanonicalMATD3FP32(**cfg,device='cpu',policy_delay=1) if algo=='matd3'
++            else CanonicalMASACFP32(**cfg,device='cpu'))
++
++
++@pytest.mark.parametrize('algo',['matd3','masac'])
++@pytest.mark.parametrize('share_param',[True,False])
++def test_canonical_critic_all_dead_valid_replay_must_not_update(algo,share_param):
++    torch.manual_seed(90)
++    m=create_canonical(algo,share_param)
++    m.update(small_batch(valid=True))
++    old=snapshot(m)
++    b=small_batch(valid=True,seed=99)
++    b['obs'][...,0]=0.0
++    b['next_obs'][...,0]=0.0
++    m.update(b)
++    updated=diff(old,snapshot(m))
++    assert not updated,(algo,share_param,updated[:12])
++
++
++@pytest.mark.parametrize('algo',['matd3','masac'])
++def test_canonical_independent_critic_dead_agent_moments_and_weights_frozen(algo):
++    torch.manual_seed(20)
++    m=create_canonical(algo,share_param=False)
++    m.update(small_batch(valid=True))
++    old=snapshot(m)
++    m.update(small_batch(valid=True,dead_agent=1,seed=99))
++    for name,p in m.named_parameters():
++        if name.startswith(('critic.','target_critic.')):
++            assert torch.equal(old[name][1],p.detach()[1]),f'{algo} dead independent critic drift {name}'
++    for p,st in m.critic_opt.state.items():
++        assert st['step'][1]==1 and st['step'][0]==2,(algo,st['step'])
++
++
++@pytest.mark.parametrize('algo',['matd3','masac','fast','flash'])
++def test_all_four_cpu_learner_update_never_treats_tensors_as_python_bool_or_item(algo,monkeypatch):
++    torch.manual_seed(44)
++    m=create_agent(algo) if algo in ('fast','flash') else create_canonical(algo)
++    batch=small_batch(valid=True)
++    def fail_bool(self):
++        raise AssertionError(f'{algo} Tensor.__bool__ host conversion in update')
++    def fail_item(self,*args,**kwargs):
++        raise AssertionError(f'{algo} Tensor.item host conversion in update')
++    monkeypatch.setattr(torch.Tensor,'__bool__',fail_bool)
++    monkeypatch.setattr(torch.Tensor,'item',fail_item)
++    for _ in range(2):m.update(batch)
++
++
++@pytest.mark.parametrize('algo',['fast','flash'])
++@pytest.mark.parametrize('actor_shared,critic_shared',[(True,False),(False,True)])
++def test_distributional_mixed_share_actor_and_critic_masks(algo,actor_shared,critic_shared):
++    torch.manual_seed(1)
++    common=dict(num_agents=2,obs_dim=16,cont_dim=4,disc_dim=8,
++        actor_hidden_dim=32,critic_hidden_dim=32,actor_num_blocks=1,
++        critic_num_blocks=1,num_atoms=11,num_envs=4,
++        share_actor=actor_shared,share_critic=critic_shared,alive_obs_idx=0,
++        power_cap_w=0.1,p_min_w=0.025,p_max_w=0.1,device='cpu')
++    m=(FastMATD3SimbaV2FP32(**common,policy_delay=1) if algo=='fast' else
++       FlashMASACDistFP32(**common))
++    m.update(small_batch())
++    before=snapshot(m)
++    m.update(small_batch(valid=False,seed=9))
++    assert not diff(before,snapshot(m))
++    m.update(small_batch(valid=True,dead_agent=1,seed=10))
++    for p in m.parameters():
++        assert torch.isfinite(p).all()

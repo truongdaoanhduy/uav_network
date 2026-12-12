@@ -68,10 +68,11 @@ def test_DS_vacuous_and_first_passage_numeric_from_actual_equation():
     assert first[0]<.90 and second[0]>=.90 and second[2]<.20
 
 def test_two_sensor_parameters_are_not_identical_to_likelihood_mass_mapping():
-    mf,me=sensor_likelihood_to_bba(.85,.03)
+    mf,me=sensor_likelihood_to_bba(.85,.03,max_mass=None)
     assert mf==pytest.approx(1-.03/.85)
     assert me==pytest.approx(1-.15/.97)
     assert mf > .80 and me > .80  # Config mass=.8 is capped/design assumption
+    assert sensor_likelihood_to_bba(.85,.03)==pytest.approx((.80,.80))
 
 def test_temporally_correlated_false_positive_risk_is_a_science_gate_not_a_code_fix():
     pf=.03

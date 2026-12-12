@@ -70,20 +70,21 @@ if HAS_WARP:
         # Legacy V230/V231 RNG remains byte-for-byte on the old branch path.
         # V232 uses unique world/episode index and stateless per-candidate keys;
         # avoids old XOR-seed collisions and rejection-stream convergence.
+        if (uav_initialization_id == 1 or scene_v240 != 0) and (e >= 8192 or ep_id[e] < 0 or ep_id[e] >= 524287):
+            errors[e] = wp.uint8(4)
+            return
         if uav_initialization_id == 1:
             # 13-bit world id (E<=8192), remaining 19 bits for episode counter.
             # The hash in _mix_seed_v103 is a uint32 bijection (odd multiply).
-            if e >= 8192 or ep_id[e] < 0 or ep_id[e] >= 524287:
-                errors[e] = wp.uint8(4)
-                return
             unique_world_episode = wp.uint32(ep_id[e] + 1) * wp.uint32(8192) + wp.uint32(e)
             seed_key = wp.int32(wp.uint32(seed) ^ unique_world_episode ^ wp.uint32(0x234f5))
             # Warp RNG handles only buildings/blackouts in V232. Spawn uses
             # stateless counter hashing, not 32-bit rand_init streams.
             rng = wp.rand_init(_v242_geometry_seed(e, int(ep_id[e]), seed) if scene_v240 != 0 else _mix_seed_v103(seed_key))
         else:
-            rng = wp.rand_init(_mix_seed_v103(seed ^ (e * 2654435761) ^ ((ep_id[e] + 1) * 11939) ^ 0x234f5))
-        if scene_v240 != 0:
+            rng = wp.rand_init(_v242_geometry_seed(e, int(ep_id[e]), seed) if scene_v240 != 0 else
+                _mix_seed_v103(seed ^ (e * 2654435761) ^ ((ep_id[e] + 1) * 11939) ^ 0x234f5))
+        if scene_v240 != 0 and uav_initialization_id == 1:
             launch_success=int(0)
             for _restart in range(100):
                 team_ok=int(1)
@@ -99,9 +100,9 @@ if HAS_WARP:
                             continue
                         valid=int(1)
                         for j in range(u):
-                            dx=sx-launch_xy[e,j,0]
-                            dy=sy-launch_xy[e,j,1]
-                            if dx*dx+dy*dy<=2500.0:
+                            dx64=wp.float64(sx)-wp.float64(launch_xy[e,j,0])
+                            dy64=wp.float64(sy)-wp.float64(launch_xy[e,j,1])
+                            if dx64*dx64+dy64*dy64<=wp.float64(2500.0):
                                 valid=0
                                 break
                         if valid != 0:
@@ -143,9 +144,9 @@ if HAS_WARP:
                             continue
                         valid = int(1)
                         for j in range(u):
-                            dx = sx - launch_xy[e,j,0]
-                            dy = sy - launch_xy[e,j,1]
-                            if dx*dx + dy*dy <= 2500.0:
+                            dx64=wp.float64(sx)-wp.float64(launch_xy[e,j,0])
+                            dy64=wp.float64(sy)-wp.float64(launch_xy[e,j,1])
+                            if dx64*dx64+dy64*dy64<=wp.float64(2500.0):
                                 valid = 0
                                 break
                         if valid != 0:
@@ -168,6 +169,8 @@ if HAS_WARP:
                     half_len = float(wp.randi(rng,25,56))
             elif randomize_sizes != 0:
                 radius = float(wp.randi(rng,30,61))
+            if rectangular_buildings == 0:
+                half_len=radius  # circles must use radius on BOTH axes
             ok = int(0)
             for _try in range(512):
                 ix = wp.randi(rng, 2, 18)
@@ -180,10 +183,15 @@ if HAS_WARP:
                 valid = int(1)
                 if scene_v240 != 0:
                     # Keep obstacle footprint >=160m from GCS launch region.
-                    d0x=wp.max(x-radius,0.0)
-                    d0y=wp.max(y-half_len,0.0)
-                    if d0x*d0x+d0y*d0y < 160.0*160.0:
-                        valid=0
+                    if rectangular_buildings != 0:
+                        d0x=wp.max(x-radius,0.0)
+                        d0y=wp.max(y-half_len,0.0)
+                        if d0x*d0x+d0y*d0y < 160.0*160.0:
+                            valid=0
+                    else:
+                        required=160.0+radius
+                        if x*x+y*y < required*required:
+                            valid=0
                 for u in range(6):
                     sx = launch_xy[e,u,0]
                     sy = launch_xy[e,u,1]
@@ -259,14 +267,15 @@ if HAS_WARP:
                             oradius = blackouts[e*n_blackouts+j,2]
                             dx = float(cx-ox)*50.0
                             dy = float(cy-oy)*50.0
-                            safe_r=float(bo_radius+oradius)
+                            scale=1.0 if blackout_shape_id == 2 else 50.0
+                            safe_r=float(bo_radius+oradius)*scale
                             if dx*dx + dy*dy < safe_r*safe_r:
                                 valid=0
                                 break
                     if scene_v240 != 0:
                         mx = (float(cx)+0.5)*50.0
                         my = (float(cy)+0.5)*50.0
-                        required = float(bo_radius)+155.0
+                        required = float(bo_radius)*(1.0 if blackout_shape_id == 2 else 50.0)+155.0
                         if mx*mx+my*my < required*required:
                             valid=0
                     if valid != 0:

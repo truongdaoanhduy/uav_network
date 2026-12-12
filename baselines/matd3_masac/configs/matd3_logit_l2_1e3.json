@@ -1,0 +1,5 @@
+{
+  "algorithm": "matd3",
+  "description": "One-factor ablation versus vanilla: raw continuous-logit L2 weight .001. No cap, no warmup change, no normalization change.",
+  "config": {"agents": 6, "obs_dim": 90, "cont_dim": 4, "disc_dim": 8, "alive_index": 9, "hidden": 256, "activation": "tanh", "logit_l2_weight": 0.001}
+}

@@ -1,0 +1,85 @@
+{
+  "project_version": "V331_HELLO90_ACTOR60",
+  "source_commit": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
+  "network_hello_bytes_source": 90,
+  "network_hello_bytes_historical_extended": 110,
+  "airtime_us_v331": 360,
+  "airtime_us_historical": 440,
+  "world_raw_obs_dim_v331": 514,
+  "actor_dim_v331": 60,
+  "critic_state_dim_v331": 360,
+  "world_raw_obs_dim_historical": 549,
+  "actor_dim_historical": 95,
+  "critic_state_dim_historical": 570,
+  "network_suite_v300_to_v331": {
+    "passed": 316,
+    "skipped": 64,
+    "deselected_historic": 2
+  },
+  "v29_suite_excluding_v297_obsolete_snapshot": {
+    "passed": 72,
+    "skipped": 8
+  },
+  "source_uavnetsim_cpu_suite": {
+    "passed": 28
+  },
+  "selected_matd3_hello_telemetry_regression": {
+    "passed": 17,
+    "skipped_cuda": 1
+  },
+  "v313_frozen_plus_v331_hello_ablation": {
+    "passed": 24
+  },
+  "selected_100x_self_review_gates": {
+    "passed": 4,
+    "failed": 0,
+    "independent_review": false
+  },
+  "historical_tests_excluded": [
+    "tests/test_v297_current_upstream_warp_parity.py (GPU recorded SHA, old queue max127; already stale at V330)",
+    "tests/test_v328_network_source_parity_counterexamples.py (negative asserts V328 problems still exist)",
+    "test_no_production_kernel_diff_from_frozen_v299_git (old V299 SHA)",
+    "test_flags_are_strictly_opt_in_and_memory_accounted (preexisting V307 scratch shape)"
+  ],
+  "cpu_fullflow": {
+    "cpu_16env_10steps": {
+      "status": "V84_ROLLOUT_COMPLETED",
+      "envs": 16,
+      "world_steps": 10,
+      "updates": 3,
+      "replay_rows_inserted": 160,
+      "actor_observation_mode": "zhang_eq26_footprint60",
+      "actor_observation_dim": 60,
+      "overflow_checked_steps": 10,
+      "elapsed_s": 2.945,
+      "v331_single_production_flow": true,
+      "obs_schema_v2": false,
+      "scientific_pdr_counter_valid": true,
+      "active_dsdv_control_lost": 0
+    },
+    "cpu_1024env_5steps": {
+      "status": "V84_ROLLOUT_COMPLETED",
+      "envs": 1024,
+      "world_steps": 5,
+      "updates": 5,
+      "replay_rows_inserted": 5120,
+      "actor_observation_mode": "zhang_eq26_footprint60",
+      "actor_observation_dim": 60,
+      "overflow_checked_steps": 5,
+      "elapsed_s": 12.502,
+      "v331_single_production_flow": true,
+      "obs_schema_v2": false,
+      "scientific_pdr_counter_valid": true,
+      "active_dsdv_control_lost": 0
+    }
+  },
+  "kaggle_gpu_launched": false,
+  "cuda_parity_proven": false,
+  "kaggle_credentials_uploaded": false,
+  "risk_notes": [
+    "V331 60D observation no longer has neighbor pose/velocity; collision-avoidance can change and needs measurement",
+    "V331 is an ablation and not an exact reproduction of Zhang paper observation dimension",
+    "UavNetSim parity beyond HELLO format (e.g. PHY packet event timing, source traffic workload) is still open",
+    "No statistical learning/convergence conclusion from 5–10 CPU steps"
+  ]
+}

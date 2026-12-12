@@ -57,8 +57,16 @@ class _TransitionMixin(_TransitionCommMixin):
         funded = self.battery_j > 0.0
         retire = None
         if c.energy_full_step_preflight:
-            from ..mobility.rotary_energy import steady_full_step_reserve_j
-            reserve_j = steady_full_step_reserve_j(c.v_max_mps, c.dt_s, c.tx_power_w, self.batt_cfg)
+            from ..mobility.rotary_energy import (
+                steady_full_step_reserve_j, accel_full_step_reserve_v393_j)
+            max_tx = max(c.tx_power_w,c.tx_power_max_w) if c.enable_tx_power_control else c.tx_power_w
+            if c.enable_accel_energy:
+                reserve_j = accel_full_step_reserve_v393_j(
+                    c.v_max_mps,c.a_max_mps2,c.dt_s,max_tx,self.batt_cfg)
+            else:
+                reserve_j = steady_full_step_reserve_j(
+                    c.v_max_mps,c.dt_s,max_tx,self.batt_cfg)
+            reserve_j *= (1.0+1.0e-5)
             retire = funded & (self.battery_j < reserve_j)
             funded &= ~retire
         # Network state changes happen only after action-shape and value checks.
@@ -162,12 +170,14 @@ class _TransitionMixin(_TransitionCommMixin):
                     self.gcs_tp_active[cid] = 1
                     if self.gcs_tp_latch[cid] == 0:
                         self.gcs_tp_latch[cid] = 1
-                        # Match Warp: measure reception age of the freshest cell
-                        # update. A later arrival from an older origin can confirm
-                        # the cell without changing that generation/receipt pair.
-                        rx_us = int(self.net.gcs_last_rx_us[cid])
+                        # D2-12: confirmation uses the last novel packet pair.
+                        # Keep the freshest cell pair separate for mapwide AoI.
+                        rx_us = int(self.net.gcs_last_novel_rx_us[cid])
                         rx_t_s = ((rx_us - self.epoch_us) / 1e6) if rx_us >= 0 else float(t_step_s)
-                        lat_s = max(0.0, rx_t_s - float(self.net.gcs_latest_u_s[cid]))
+                        gen_s = int(self.net.gcs_trigger_gen_s[cid])
+                        if gen_s < 0:
+                            gen_s = int(self.net.gcs_latest_u_s[cid])
+                        lat_s = max(0.0, rx_t_s - float(gen_s))
                         self.confirm_latencies_s.append(lat_s)
                         r_gcs_tp += c.r_tp
                         if c.aoi_reward_mode == 'exponential':
@@ -234,11 +244,13 @@ class _TransitionMixin(_TransitionCommMixin):
             shield_intervention.fill(0.0)
         else:
             for u in range(self.actor_n):
-                if alive_mask[u]:
-                    self.velocities[u] = v_safe_all[u]
-                    self.positions[u, :2] = old_xy_all[u] + v_safe_all[u] * c.dt_s
-                else:
-                    self.velocities[u] = np.zeros(2, dtype=np.float64)
+                if not alive_mask[u]:
+                    self.velocities[u] = 0.0
+                    self.battery_j[u] = 0.0
+                    self.net.set_radio_alive(u, False)
+                    continue  # D1-18: no propulsion charge for a retired UAV
+                self.velocities[u] = v_safe_all[u]
+                self.positions[u, :2] = old_xy_all[u] + v_safe_all[u] * c.dt_s
                 actual_speed = float(np.linalg.norm(self.velocities[u]))
                 own_airtime_s = float(self.net.step_tx_airtime_us[u]) / 1e6
                 self.battery_j[u] = max(0.0, self.battery_j[u] - uav_step_energy_j(
@@ -249,6 +261,7 @@ class _TransitionMixin(_TransitionCommMixin):
                 ))
                 if self.battery_j[u] <= 0.0:
                     self.net.set_radio_alive(u, False)
+                    self.velocities[u] = 0.0
 
         self.net.update_positions(self.positions, self.velocities)
 

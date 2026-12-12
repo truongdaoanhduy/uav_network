@@ -1,0 +1,118 @@
+# ==============================================================================
+# SCENARIO V308 FROZEN CANDIDATE — SINGLE SOURCE OF TRUTH (SSOT)
+# ==============================================================================
+# Quy tắc bảo vệ legacy:
+#   - KHÔNG sửa default Python toàn dự án (mission_v79.py / state_v67.py / lifecycle.py).
+#   - Mọi tham số PHY, MAC, Routing, Opt-in V306/V307/V308 đều khai báo TƯỜNG MINH tại đây.
+#   - CẤM launcher tự ý chèn --scenario-set ghi đè lén các khóa trong file này.
+# ==============================================================================
+schema_version: v308_ssot_v1
+
+# --- 1. Hình học, Nhiệm vụ & Địa hình (1000 x 1000 m, 6 UAV, 15 Target, 10 Building, 3 Blackout) ---
+num_uavs: 6
+scene_v240: true
+randomize_geometry: true
+randomize_sizes: true
+obstacle_shape: rectangle
+blackout_shape: circle_m
+blackout_radius_min_m: 100
+blackout_radius_max_m: 140
+uav_initialization: gcs_quarter_disk
+launch_radius_m: 150.0
+gcs_target_exclusion_m: 201.0
+num_buildings: 10
+num_blackouts: 3
+gcs_x_m: 0.0
+gcs_y_m: 0.0
+gcs_z_m: 0.0
+grid_w: 20
+scale_obstacles_with_map: true
+map_size_m: 1000.0
+uav_alt_m: 50.0
+rect_building_height_m: 110.0
+sensor_fov_half_angle_deg: 45.0
+uav_safe_distance_m: 50.0
+safety_horizon_s: 1000
+num_targets: 15
+
+# --- 2. Động học & Năng lượng (chốt lại sau Ablation A5; tạm giữ mốc đối chứng tường minh) ---
+v_max_mps: 15.0                  # Ứng viên V308 khớp quadrotor Zeng (2019); A5 đối chứng với 50.0 & 20.0
+a_max_mps2: 5.0                  # A5 đối chứng với 10.0
+e_max_j: 220000.0
+enable_accel_energy: false
+energy_full_step_preflight: true
+battery_termination_mode: all_depleted
+
+# --- 3. Cảm biến & Hợp nhất Bằng chứng Dempster-Shafer (Static Targets) ---
+belief_inference_mode: dempster_shafer
+pd: 0.90
+pf: 0.10
+ds_mf: 0.80
+ds_me: 0.80
+confirm_th: 0.95
+ds_uncertainty_ceiling: 1.00
+ds_fusion_mode: sum
+ds_aoi_eta: 0.0                  # Mục tiêu tĩnh: KHÔNG quên toàn cục; AoI đo riêng tại GCS
+static_evidence_mode: raw_u16_count
+aoi_ewma_end_to_end: true
+evidence_calibration: paper_fixed
+enable_3d_sensing_occlusion: true
+enable_fp_unlatch: true
+enable_tp_unlatch: false
+
+# --- 4. Mạng, Truyền tin & Chính sách Routing (Khai báo tường minh, CẤM launcher đảo ngược) ---
+comm_action_mode: compact_3
+enable_peer_dissemination: false       # Tường minh; chỉ đổi qua Ablation A3 có mã hóa manifest
+enable_data_mule_forwarding: false     # Tường minh; chỉ đổi qua Ablation A3 có mã hóa manifest
+data_mule_topk_freshness_optin: false  # A3 phương án C bật true (+ rotating origin_cursor)
+decentralized_peer_select: true
+obs_schema_v2: true
+obs_pool_mode: semantic
+
+# --- 5. Mô hình Kênh PHY Wi-Fi 2.4 GHz (UavNetSim A2A) ---
+# Lưu ý khoa học bắt buộc: Áp dụng uavnetsim_a2a cho cả liên kết UAV-GCS (A2G) là một
+# GIẢ ĐỊNH MÔ HÌNH HÓA (modeling assumption) có kiểm chứng độ nhạy riêng tại trục Ablation A8,
+# KHÔNG phải chuẩn vật lý A2G đã chứng minh độc lập.
+rf_obstacle_model: uavnetsim_a2a       # Khai báo tường minh (KHÔNG sửa default Python multi_obstacle)
+rf_per_building_loss_db: 12.0          # Ghi chú: uavnetsim_a2a dùng cố định 12 dB NLoS (phy/a2a.py)
+a2g_excess_loss_sensitivity_db: 0.0    # Trục A8 sensitivity check (0.0 dB = unified uavnetsim_a2a)
+tx_power_w: 0.1
+mac_cca_threshold_dbm: -82.0
+mac_noise_power_w: 4.38957709293155e-13
+snr_threshold_db: 6.0
+enable_tx_power_control: false
+
+# --- 6. Tham số MAC/PHY Opt-in (Tường minh hoàn toàn — Tách bạch SINR & CCA Lock!) ---
+cw_inclusive_upper: 0                  # UavNetSim DCF CW convention
+enable_strongest_capture: true         # V165 same-slot strongest-SINR capture
+overlap_weighted_sinr_optin: false     # Trục A2a độc lập (Baseline=false [Peak-Sum]; A2a=true)
+rx_lock_on_cca: false                  # Trục A2b độc lập (KHÔNG ghép vào A2a! Baseline=false [-87.58 dBm])
+data_frame_profile: v300_legacy        # hoặc upstream_232us khi kiểm chứng header UavNetSim
+packet_entries_per_frame: 62
+e2e_window_per_destination: 1          # Trục A6 đối chứng W in {1, 2, 4}
+
+# --- 7. Cờ Bản Vá P0 & P1 V306/V307/V308 (Tường minh trong YAML; default Python = false/0) ---
+pdr_ring_v308_optin: true              # P0-1 / B1: Ring buffer 128 slots lập chỉ mục (pdr_offer_idx & 127) — chứng minh vô-alias (Báo cáo 01)
+pdr_ring_slots: 128                    # Cố định 128 (hỗ trợ cả W=1/2/4 lẫn sub-stepping 10 Hz)
+mac_wait_ack_decoupled_optin: true     # B2: Tách wait_ack_deadline khỏi state[e, r]
+e2e_fast_release_optin: true           # P1-1 / B3: Giải phóng pending_valid khi nguồn drop + timeout 2 s
+e2e_pending_timeout_us: 2000000        # 2.0 s (tách biệt khỏi PKT_TTL_US = 10_000_000 us)
+hello_pose_sync_mode: 2                # P1-3 / B4: 0=legacy, 1=honest_ts, 2=linear_extrapolation
+hello_period_jitter_optin: true        # P1-3 / B4: + uniform [1000, 2000] us mỗi chu kỳ HELLO
+gcs_parametric_clearance_optin: true   # B5: Dùng (gcs_x_m, gcs_y_m) thay vì hardcode (0, 0)
+cpu_ack_requires_relay_admission_optin: true  # P1-2 / B6: Khóa CPU parity (không gửi Blackhole ACK)
+w_loc_zero_guard_optin: true           # B7: Bỏ vòng lặp DS 400x6 khi w_loc == 0
+inflight_o1_table_optin: true          # B7: Bảng tra O(1) cho W > 1
+no_shield_swept_collision_optin: true  # A1: Kiểm tra va chạm swept-segment [pos[t], pos[t+1]]
+mobility_phy_substeps: 2               # A7: Đồng bộ 2 thang thời gian (RL 1 Hz, Mobility-PHY M=2 [500 ms])
+
+# --- 8. Hàm Thưởng (3 chế độ Opt-in chuẩn hóa qua Ablation A4 — xem Báo cáo 03) ---
+reward_attribution_mode: 0             # 0=v288_legacy_local (baseline), 1=gcs_grounded_pure (đề xuất), 2=potential_based_shaping (PBRS)
+omega1_gcs: 30.0                       # Trọng số ΔU_GCS khi mode in {1, 2} (hoặc 3.0 nếu bật normalized scale)
+pbrs_beta_gap: 5.0                     # Hệ số thế năng Φ_gap cho mode=2 (Ng et al. ICML 1999, Φ(s_term)=0)
+peer_reward_mode: info_gain
+aoi_reward_mode: exponential
+shared_coverage_reward: false
+exploration_reward_mode: first_visit
+w_p2p: 0.0
+lambda_b: 0.0

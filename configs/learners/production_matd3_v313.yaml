@@ -1,0 +1,40 @@
+# V313 SINGLE algorithm: MATD3 vanilla FP32. Other algorithms are NOT supported by the production entrypoint.
+# Network values live in UavNetSim source-generated snapshot, not this learner file.
+# Runtime Python launcher pins these learning settings and has a small smoke scale.
+world:
+  num_uavs: 6
+network:
+  power_control: fixed
+  destination_mode: compact_3
+runtime:
+  num_envs: 1024
+  algorithm: matd3
+  amp_mode: 'off'
+motion_dim: 2
+continuous_dim: 2
+matd3:
+  hidden_sizes:
+  - 256
+  - 256
+  batch_size: 2048
+  replay_capacity: 499712
+  learning_starts: 4096
+  actor_layer_norm: false
+  critic_layer_norm: false
+  actor_batch_norm: false
+  critic_batch_norm: false
+  activation: relu
+  pre_tanh_reg: 0.0
+  actor_output_regularization: 0.0
+  initialization: default
+  critic_huber_delta: 0.0
+  sync_critic_loss_scale: false
+  policy_delay: 2
+  target_noise_std: 0.2
+  target_noise_clip: 0.5
+  exploration_noise_std: 0.1
+  gamma: 0.99
+  tau: 0.005
+  learning_rate: 0.0003
+  grad_clip_norm: 0.0
+  updates_per_step: 4

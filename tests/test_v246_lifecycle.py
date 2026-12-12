@@ -41,10 +41,13 @@ def save_lane(world, lane=0):
     return state
 
 
-def assert_unchanged(world, before):
+def assert_unchanged(world, before, *, expected_changes=None):
     after = save_lane(world)
+    expected_changes = {} if expected_changes is None else expected_changes
+    assert expected_changes.keys() <= before.keys()
     for key in before:
-        np.testing.assert_array_equal(after[key], before[key], err_msg=key)
+        expected = expected_changes.get(key, before[key])
+        np.testing.assert_array_equal(after[key], expected, err_msg=key)
 
 
 @pytest.mark.parametrize("device,graph", [("cpu", False), ("cuda:0", False), ("cuda:0", True)])
@@ -88,10 +91,12 @@ def test_first_physical_disk_penalty_applies_once(device, monkeypatch):
     assert world.buffers["v215_disk_penalty"].numpy()[0] > 0
     before = save_lane(world)
     drive(world, actions)
-    assert_unchanged(world, before)
+    # D1-11 clears telemetry on a blocked step; physical state remains frozen.
+    cleared = {"world:v215_disk_penalty": np.zeros_like(before["world:v215_disk_penalty"])}
+    assert_unchanged(world, before, expected_changes=cleared)
     actions[0, 0, 0] = np.nan
     drive(world, actions)
-    assert_unchanged(world, before)
+    assert_unchanged(world, before, expected_changes=cleared)
 
 
 @wp.kernel
@@ -130,7 +135,9 @@ def test_bad_selected_reset_has_no_warmup(device, graph, monkeypatch):
         actions[0, 0, 0] = np.nan if invalid else 0.0
         drive(world, actions, graph)
         drive(reference, np.zeros_like(actions))
-        assert_unchanged(world, before)
+        # D2-10 resolves a failed lane to no destination, clearing stale scratch.
+        cleared = {"network:dest": np.full_like(before["network:dest"], -1)}
+        assert_unchanged(world, before, expected_changes=cleared)
         expected_peer = save_lane(reference, 1)
         actual_peer = save_lane(world, 1)
         for key, expected in expected_peer.items():

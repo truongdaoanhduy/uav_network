@@ -77,7 +77,7 @@ class _NetworkSchedulerMixin:
                     r.active_pkt = del_list.pop(chosen_idx)
                     r.queue = deque(del_list)
                     r.active_next_hop = chosen_nh
-                    r.retx_cnt = 0
+                    r.retx_cnt = r.active_pkt.retx_cnt
                     r.backoff_frozen = False
                     r.backoff_rem_us = 0
             if r.active_pkt is not None:
@@ -229,13 +229,16 @@ class _NetworkSchedulerMixin:
                 elif st == ST_WAIT_ACK:
                     self.stats["mac_ack_timeout"] += 1
                     r.retx_cnt += 1
-                    if r.retx_cnt >= self.protocol.max_retries or (r.active_pkt is not None and self.sim_time_us >= r.active_pkt.expire_us):
-                        self.stats["drop_retx"] += 1
-                        bad_nh = r.active_next_hop
-                        if bad_nh >= 0:
-                            stale = [d for d, cur in self.routes[r_id].items() if cur[0] == bad_nh]
-                            for d in stale:
-                                del self.routes[r_id][d]
+                    expired=r.active_pkt is not None and self.sim_time_us>=r.active_pkt.expire_us
+                    if r.retx_cnt>=self.protocol.max_retries or expired:
+                        if expired and r.retx_cnt<self.protocol.max_retries:
+                            self.stats['drop_ttl']+=1
+                        else:
+                            self.stats['drop_retx']+=1
+                            bad_nh=r.active_next_hop
+                            if bad_nh>=0:
+                                stale=[d for d,cur in self.routes[r_id].items() if cur[0]==bad_nh]
+                                for d in stale:del self.routes[r_id][d]
                         r.active_pkt = None
                         r.active_next_hop = -1
                         r.retx_cnt = 0
@@ -250,11 +253,15 @@ class _NetworkSchedulerMixin:
                             if nh >= 0:
                                 r.active_next_hop = nh
                             else:
-                                # Route expired/dead: return packet to queue head for store-carry-forward
-                                r.queue.appendleft(r.active_pkt)
-                                r.active_pkt = None
-                                r.active_next_hop = -1
-                                r.retx_cnt = 0
+                                # Route disappeared; retry budget belongs to packet identity.
+                                r.active_pkt.retx_cnt=r.retx_cnt
+                                if len(r.queue)<self.queue_cap:
+                                    r.queue.appendleft(r.active_pkt)
+                                else:
+                                    self.stats['drop_qfull']+=1
+                                r.active_pkt=None
+                                r.active_next_hop=-1
+                                r.retx_cnt=0
                         r.backoff_frozen = False
                         r.backoff_rem_us = 0
                         r.mac_state = ST_IDLE

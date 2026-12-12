@@ -147,7 +147,16 @@ class _NetworkLedgerMixin:
                         self.e2e_pending_expires_us.pop(key, None)
                 else:
                     kept.append(existing)
-            r.queue = kept
+            r.queue=kept
+            if (r.active_pkt is not None and r.active_pkt.pkt_type==PKT_DATA
+                and r.active_pkt.app_src==src and r.active_pkt.app_dst==dst
+                and self.sim_time_us<r.active_pkt.expire_us
+                and sorted(r.active_pkt.packed_entries)==snapshot):
+                existing=r.active_pkt
+                key=(src,existing.app_seq)
+                self.e2e_pending[key]=(dst,existing.packed_entries)
+                self.e2e_pending_expires_us[key]=existing.expire_us
+                return existing.pkt_id
             for existing in r.queue:
                 if (
                     existing.pkt_type == PKT_DATA

@@ -1,0 +1,5 @@
+{
+  "algorithm": "matd3",
+  "description": "BenchMARL Tanh MLP/CTDE, author MATD3 counterfactual actor, TD3 twin-min/smoothing/delay; UAV hybrid branch explicit.",
+  "config": {"agents": 6, "obs_dim": 90, "cont_dim": 4, "disc_dim": 8, "alive_index": 9, "hidden": 256, "activation": "tanh"}
+}

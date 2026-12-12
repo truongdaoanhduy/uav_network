@@ -1,0 +1,81 @@
+{
+  "schema": "V397_MATD3_ROOT_CAUSE_AUDIT_FULL_SOURCE",
+  "date_local": "2026-12-12",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "state": "UNCOMMITTED_WORKTREE_SNAPSHOT",
+  "base_commit": "5ac7855d0ea54c669b00ffde9e2da625785af3ed",
+  "branch": "audit/v395-matd3-gpu-tanh-3060-20261211",
+  "new_commit_created": false,
+  "pushed": false,
+  "baseline_archive_sha256": "b8ba5ca4cde72266b2cf962f21761c237b628f94c5a0277cf7e9191b68ac0d40",
+  "contains_full_source": true,
+  "contains_git_object_database": false,
+  "contains_virtual_environment": false,
+  "historical_audit_records": 163,
+  "historical_unique_issue_ids": 142,
+  "full_repository_execution_pass_claimed": false,
+  "full_cuda_world_pass": false,
+  "online_cpu_world_cuda_learner_pass": true,
+  "new_static_review_finding_unfixed": null,
+  "git_status_provenance": "audit/v396_matd3_followup/evidence/WORKTREE_BEFORE_HANDOFF.json",
+  "start_here": "START_HERE_V397_ROOT_CAUSE_VI.md",
+  "handoff_prompt": null,
+  "source_index_note": "SOURCE_GIT_TRACKED_PATHS.txt describes the baseline index only; new files remain uncommitted",
+  "full_cuda_world_status": "see docs/v397_root_cause/GPU_WORLD_STATUS_V397.md",
+  "v396_rf_zero_range_finding": "fixed with RED/GREEN CPU and CUDA evidence",
+  "v397_learner_experiments": 36,
+  "v397_selected_cpu_gate": {
+    "passed": 491,
+    "skipped": 22,
+    "log": "audit/v397_followup/evidence/FINAL_CPU_GATE_V397.log"
+  },
+  "v397_additional_causal_contracts": {
+    "passed": 10,
+    "log": "audit/v397_followup/evidence/GREEN_CAUSAL_GRADIENT_CONTRACTS_CPU.log"
+  },
+  "v397_initial_full_suite": {
+    "failed": 292,
+    "passed": 3543,
+    "skipped": 227,
+    "log": "audit/v397_followup/evidence/FULL_CPU_INVENTORY.log"
+  },
+  "v397_recheck_initial_failures": {
+    "failure_elements": 264,
+    "failed_testcase_identities": 259,
+    "passed": 32,
+    "log": "audit/v397_followup/evidence/CPU_INITIAL_FAILURES_RECHECK.log",
+    "second_complete_suite": false
+  },
+  "production_defaults": {
+    "pre_tanh_l2_weight": 0,
+    "actor_feature_norm": false,
+    "changed_by_v397": false
+  },
+  "candidate": {
+    "pre_tanh_l2_weight": 100,
+    "batch_norm_required_for_observed_zero_saturation": false,
+    "gpu_stress_critic_updates": 10000,
+    "zero_saturation_scope": "sampled recorded checkpoints only",
+    "optimal_coefficient_proven": false,
+    "convergence_proven": false
+  },
+  "manifest_policies": {
+    "root_json_excludes": [
+      "SOURCE_SHA256_MANIFEST.json",
+      "research/zhang_xue/SHA256_MANIFEST.json"
+    ],
+    "txt_excludes": [
+      "SOURCE_SHA256_MANIFEST.json",
+      "SOURCE_SHA256_MANIFEST.txt",
+      "research/zhang_xue/SHA256_MANIFEST.json"
+    ],
+    "inventory_implementation": "scripts/maintenance/source_inventory.py",
+    "zip_all_entry_manifest": "external release receipt; source manifests intentionally exclude generated dependency/cache folders"
+  },
+  "v397_sandbox_start_state": "audit/v397_followup/evidence/START_STATE.json",
+  "v397_clore_start_state": "audit/v397_followup/evidence/gpu/CLORE_START_STATE.json",
+  "v397_output_guard_tests": {
+    "passed": 2,
+    "log": "audit/v397_followup/evidence/GREEN_TRIAL_OUTPUT_GUARDS_CPU.log"
+  }
+}

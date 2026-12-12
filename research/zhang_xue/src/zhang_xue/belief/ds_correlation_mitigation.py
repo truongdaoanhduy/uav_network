@@ -65,6 +65,7 @@ class DSCorrelationMitigator:
         mode: str = "ar1_weighted",
         rho_hat: float = 0.7,
         cooldown_s: int = 9,
+        fusion_mode: str = 'zhang_max',
     ) -> None:
         if mode not in self.VALID_MODES:
             raise ValueError(f"Unknown mode {mode!r}; expected one of {self.VALID_MODES}")
@@ -76,6 +77,9 @@ class DSCorrelationMitigator:
             raise ValueError('cooldown_s must be integer in [0,32767]')
         if not math.isfinite(float(rho_hat)) or not 0 <= rho_hat < 1:
             raise ValueError('rho_hat must be finite in [0,1)')
+        if fusion_mode not in ('zhang_max','sum'):
+            raise ValueError('fusion_mode must be zhang_max or sum')
+        self.fusion_mode=fusion_mode
         self.num_uavs = int(num_uavs)
         self.num_cells = int(num_cells)
         self.mode = mode
@@ -84,6 +88,7 @@ class DSCorrelationMitigator:
         self.eff_pos = np.zeros((self.num_uavs, self.num_cells), dtype=np.float32)
         self.eff_neg = np.zeros((self.num_uavs, self.num_cells), dtype=np.float32)
         self.last_obs_step = np.full((self.num_uavs, self.num_cells), -1, dtype=np.int16)
+        self.last_indep_pos_step=np.full((self.num_uavs,self.num_cells),-1,dtype=np.int16)
         self.indep_pos_hits = np.zeros((self.num_cells,), dtype=np.uint16)
         self.uav_pos_mask = np.zeros((self.num_cells,), dtype=np.uint8)
 
@@ -117,11 +122,18 @@ class DSCorrelationMitigator:
         self.last_obs_step[u, c] = np.int16(min(32767, t))
         if det:
             self.eff_pos[u, c] = np.float32(float(self.eff_pos[u, c]) + w)
-            self.uav_pos_mask[c] = np.uint8(int(self.uav_pos_mask[c]) | (1 << u))
-            if dt is None or dt >= self.cooldown_s:
-                self.indep_pos_hits[c] = np.uint16(min(65535, int(self.indep_pos_hits[c]) + 1))
+            prev_indep=int(self.last_indep_pos_step[u,c])
+            if prev_indep<0 or t-prev_indep>=self.cooldown_s:
+                self.indep_pos_hits[c]=np.uint16(min(65535,int(self.indep_pos_hits[c])+1))
+                self.last_indep_pos_step[u,c]=np.int16(t)
         else:
             self.eff_neg[u, c] = np.float32(float(self.eff_neg[u, c]) + w)
+        mask=int(self.uav_pos_mask[c])
+        if float(self.eff_pos[u,c])>float(self.eff_neg[u,c]):
+            mask|=(1<<u)
+        else:
+            mask&=~(1<<u)
+        self.uav_pos_mask[c]=np.uint8(mask)
         return float(w)
 
     def fused_cell(self, cell_id: int, *, mf: float = 0.80, me: float = 0.80) -> Tuple[float, float, float]:
@@ -129,8 +141,12 @@ class DSCorrelationMitigator:
         c = int(cell_id)
         if not (0 <= c < self.num_cells):
             raise ValueError(f"Invalid cell_id {c}; must lie in [0, {self.num_cells})")
-        ep = float(self.eff_pos[:, c].sum(dtype=np.float64))
-        en = float(self.eff_neg[:, c].sum(dtype=np.float64))
+        if self.fusion_mode=='zhang_max':
+            ep=float(self.eff_pos[:,c].max())
+            en=float(self.eff_neg[:,c].max())
+        else:
+            ep=float(self.eff_pos[:,c].sum(dtype=np.float64))
+            en=float(self.eff_neg[:,c].sum(dtype=np.float64))
         return counts_to_canonical_ds_effective(ep, en, mf=mf, me=me)
 
     def is_confirmed(
@@ -139,8 +155,8 @@ class DSCorrelationMitigator:
         *,
         mf: float = 0.80,
         me: float = 0.80,
-        confirm_th: float = 0.90,
-        uncertainty_ceiling: float = 0.20,
+        confirm_th: float = 0.95,
+        uncertainty_ceiling: float = 1.0,
     ) -> bool:
         """Evaluate GCS confirmation with optional hybrid multi-UAV / temporal gate."""
         m_t, _, m_u = self.fused_cell(cell_id, mf=mf, me=me)

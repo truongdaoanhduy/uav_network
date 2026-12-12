@@ -1,0 +1,123 @@
+[
+  {
+    "id": "T3-LIMIT-01",
+    "status": "OPEN_OR_DEFERRED",
+    "source_verbatim": "**CUDA MAC/PHY parity**: chưa có NVIDIA driver trong Sandbox, chưa chạy `cuda:0/1`, D4-02/D4-08/D5-17 upstream trace/ACK order vẫn cần GPU tests.",
+    "root_cause_or_reason": "**CUDA MAC/PHY parity**: chưa có NVIDIA driver trong Sandbox, chưa chạy `cuda:0/1`, D4-02/D4-08/D5-17 upstream trace/ACK order vẫn cần GPU tests.",
+    "why_not_claimed_fixed": "The corresponding source explicitly declares this limit; no evidence of completion of its named GPU/legacy/final-policy gate in this package.",
+    "evidence_files": [
+      "audit/track1/CUDA_GATE_DEFERRED_NO_DRIVER.json",
+      "audit/track1/CUDA_GATE_DEFERRED_NO_DRIVER.log"
+    ],
+    "source_report": "audit/track3/TRACK3_KAGGLE_2XT4_IMPLEMENTATION_EVIDENCE_VI.md"
+  },
+  {
+    "id": "T3-LIMIT-02",
+    "status": "OPEN_OR_DEFERRED",
+    "source_verbatim": "**Kaggle/Clore 2×T4 VRAM + throughput thật**: 0 GPU samples. Không khẳng định 5.557GiB, 1.98–2.00× speedup hay >=20k episodes.",
+    "root_cause_or_reason": "**Kaggle/Clore 2×T4 VRAM + throughput thật**: 0 GPU samples. Không khẳng định 5.557GiB, 1.98–2.00× speedup hay >=20k episodes.",
+    "why_not_claimed_fixed": "The corresponding source explicitly declares this limit; no evidence of completion of its named GPU/legacy/final-policy gate in this package.",
+    "evidence_files": [
+      "audit/track3/FP32_1024_1M_2048_Q200_LAYOUT_BUDGET.json",
+      "audit/track3/GPU_VALIDATION_GUARD_CPU_REGRESSION.log"
+    ],
+    "source_report": "audit/track3/TRACK3_KAGGLE_2XT4_IMPLEMENTATION_EVIDENCE_VI.md"
+  },
+  {
+    "id": "T3-LIMIT-03",
+    "status": "OPEN_OR_DEFERRED",
+    "source_verbatim": "**D5-02 toàn bộ sync**: chỉ sửa và/hoặc loại một phần CPU readbacks; GPU profiler/host stall remains. Core World vẫn có thể sync khi ghi thống kê, loss checks, Warp `wp.to_torch`, context, eval worker.",
+    "root_cause_or_reason": "**D5-02 toàn bộ sync**: chỉ sửa và/hoặc loại một phần CPU readbacks; GPU profiler/host stall remains. Core World vẫn có thể sync khi ghi thống kê, loss checks, Warp `wp.to_torch`, context, eval worker.",
+    "why_not_claimed_fixed": "The corresponding source explicitly declares this limit; no evidence of completion of its named GPU/legacy/final-policy gate in this package.",
+    "evidence_files": [
+      "audit/track1/NUMPY_READBACKS_NEW.log",
+      "audit/track1/FINAL_D1_TO_D5_PLUS_TRACK1_CPU.log"
+    ],
+    "source_report": "audit/track3/TRACK3_KAGGLE_2XT4_IMPLEMENTATION_EVIDENCE_VI.md"
+  },
+  {
+    "id": "T3-LIMIT-04",
+    "status": "OPEN_OR_DEFERRED",
+    "source_verbatim": "**Tỷ lệ mất gói PDR held-out của policy học**: generic vectorized evaluator có return/GCS chosen count, **chưa nghiệm thu terminal matured-PDR thật với actor policy**. Bài PDR 24/24 stationary là kiểm soát protocol.",
+    "root_cause_or_reason": "**Tỷ lệ mất gói PDR held-out của policy học**: generic vectorized evaluator có return/GCS chosen count, **chưa nghiệm thu terminal matured-PDR thật với actor policy**. Bài PDR 24/24 stationary là kiểm soát protocol.",
+    "why_not_claimed_fixed": "The corresponding source explicitly declares this limit; no evidence of completion of its named GPU/legacy/final-policy gate in this package.",
+    "evidence_files": [
+      "audit/track3/TERMINAL_PDR_BEFORE_TRACK3.json",
+      "audit/track3/TERMINAL_PDR_AFTER_TRACK3.json",
+      "audit/track3/GREEN_TERMINAL_PDR_CPU.log"
+    ],
+    "source_report": "audit/track3/TRACK3_KAGGLE_2XT4_IMPLEMENTATION_EVIDENCE_VI.md"
+  },
+  {
+    "id": "T3-LIMIT-05",
+    "status": "OPEN_OR_DEFERRED",
+    "source_verbatim": "**Boundary ring F32768**: quá nhiều ended transitions hơn cap trong T-window có thể invalid hoá 1 số mẫu. Loss masking bằng `valid_mask` bảo vệ học sai nhưng không được gọi hoàn toàn lossless; cần theo dõi tỷ lệ invalid/resampling trên GPU.",
+    "root_cause_or_reason": "**Boundary ring F32768**: quá nhiều ended transitions hơn cap trong T-window có thể invalid hoá 1 số mẫu. Loss masking bằng `valid_mask` bảo vệ học sai nhưng không được gọi hoàn toàn lossless; cần theo dõi tỷ lệ invalid/resampling trên GPU.",
+    "why_not_claimed_fixed": "The corresponding source explicitly declares this limit; no evidence of completion of its named GPU/legacy/final-policy gate in this package.",
+    "evidence_files": [
+      "audit/track3/GREEN_REPLAY_STAGE1_CPU.log",
+      "audit/track3/FP32_1024_1M_2048_Q200_LAYOUT_BUDGET.json"
+    ],
+    "source_report": "audit/track3/TRACK3_KAGGLE_2XT4_IMPLEMENTATION_EVIDENCE_VI.md"
+  },
+  {
+    "id": "T3-LIMIT-06",
+    "status": "OPEN_OR_DEFERRED",
+    "source_verbatim": "**Checkpoint exact resume**: model/optimizer saved; World/RNG/replay chưa saved trong cùng pipeline. Ring có state_dict độc lập, chưa kết nối full simulator checkpoint/optimizer replay training restoration.",
+    "root_cause_or_reason": "**Checkpoint exact resume**: model/optimizer saved; World/RNG/replay chưa saved trong cùng pipeline. Ring có state_dict độc lập, chưa kết nối full simulator checkpoint/optimizer replay training restoration.",
+    "why_not_claimed_fixed": "The corresponding source explicitly declares this limit; no evidence of completion of its named GPU/legacy/final-policy gate in this package.",
+    "evidence_files": [
+      "audit/track3/REAL_NEIGHBOR82_MASAC_CPU_CHECKPOINT.log",
+      "audit/track3/GREEN_DUAL_SEED_CHECKPOINT_CPU.log"
+    ],
+    "source_report": "audit/track3/TRACK3_KAGGLE_2XT4_IMPLEMENTATION_EVIDENCE_VI.md"
+  },
+  {
+    "id": "T3-LIMIT-07",
+    "status": "OPEN_OR_DEFERRED",
+    "source_verbatim": "**MASAC action geometry**: baseline MASAC reference chủ ý `project_xy=False` để giữ TanhNormal log-Jacobian; World có thể áp vật lý chiếu vòng, cần làm ablation behavior-policy support trước khi công bố parity MAPPO/MATD3/MASAC.",
+    "root_cause_or_reason": "**MASAC action geometry**: baseline MASAC reference chủ ý `project_xy=False` để giữ TanhNormal log-Jacobian; World có thể áp vật lý chiếu vòng, cần làm ablation behavior-policy support trước khi công bố parity MAPPO/MATD3/MASAC.",
+    "why_not_claimed_fixed": "The corresponding source explicitly declares this limit; no evidence of completion of its named GPU/legacy/final-policy gate in this package.",
+    "evidence_files": [
+      "audit/track2/GREEN_FIXED_HEAD_MATD3_MASAC_CPU.log",
+      "audit/track2/TRACK2_ALL_31_DETAILED_REPORT_VI.md"
+    ],
+    "source_report": "audit/track3/TRACK3_KAGGLE_2XT4_IMPLEMENTATION_EVIDENCE_VI.md"
+  },
+  {
+    "id": "T3-LIMIT-08",
+    "status": "OPEN_OR_DEFERRED",
+    "source_verbatim": "**Mode B async_eval, CUDA Graph/torch.compile, mixed-stream**: code cấu trúc có nhưng chưa có GPU tests; để optional, không mặc định tuyên bố chạy đạt hiệu năng.",
+    "root_cause_or_reason": "**Mode B async_eval, CUDA Graph/torch.compile, mixed-stream**: code cấu trúc có nhưng chưa có GPU tests; để optional, không mặc định tuyên bố chạy đạt hiệu năng.",
+    "why_not_claimed_fixed": "The corresponding source explicitly declares this limit; no evidence of completion of its named GPU/legacy/final-policy gate in this package.",
+    "evidence_files": [
+      "audit/track3/GREEN_STREAM_PREFLIGHT_LAUNCHER_CPU.log",
+      "audit/track1/CUDA_GATE_DEFERRED_NO_DRIVER.json"
+    ],
+    "source_report": "audit/track3/TRACK3_KAGGLE_2XT4_IMPLEMENTATION_EVIDENCE_VI.md"
+  },
+  {
+    "id": "T3-LIMIT-09",
+    "status": "OPEN_OR_DEFERRED",
+    "source_verbatim": "**Scientific code provenance**: MATD3/MASAC canonical modules được nhập từ ZIP người dùng, CPU contracts PASS; chưa audit độc lập đầy đủ với commit BenchMARL/FastTD3/FlashSAC. Track2 độc lập chưa được đánh dấu hoàn thành.",
+    "root_cause_or_reason": "**Scientific code provenance**: MATD3/MASAC canonical modules được nhập từ ZIP người dùng, CPU contracts PASS; chưa audit độc lập đầy đủ với commit BenchMARL/FastTD3/FlashSAC. Track2 độc lập chưa được đánh dấu hoàn thành.",
+    "why_not_claimed_fixed": "The corresponding source explicitly declares this limit; no evidence of completion of its named GPU/legacy/final-policy gate in this package.",
+    "evidence_files": [
+      "audit/track2/reference_input/track2_adjudicated.md",
+      "audit/track2/FINAL_TRACK1_TRACK2_TRACK3_SELECTED_CPU_REGRESSIONS.log"
+    ],
+    "source_report": "audit/track3/TRACK3_KAGGLE_2XT4_IMPLEMENTATION_EVIDENCE_VI.md"
+  },
+  {
+    "id": "T3-LIMIT-10",
+    "status": "OPEN_OR_DEFERRED",
+    "source_verbatim": "**Legacy V386 UQ8.8 eta=0**: có test cũ FAIL được lưu trong báo cáo Track1 `audit/track1/SECONDARY_WIDE_CPU_AFTER_EPISODE_FIX.log`; không sửa riêng ở Track3, không nói toàn repo đã PASS.",
+    "root_cause_or_reason": "**Legacy V386 UQ8.8 eta=0**: có test cũ FAIL được lưu trong báo cáo Track1 `audit/track1/SECONDARY_WIDE_CPU_AFTER_EPISODE_FIX.log`; không sửa riêng ở Track3, không nói toàn repo đã PASS.",
+    "why_not_claimed_fixed": "The corresponding source explicitly declares this limit; no evidence of completion of its named GPU/legacy/final-policy gate in this package.",
+    "evidence_files": [
+      "audit/track1/SECONDARY_WIDE_CPU_AFTER_EPISODE_FIX.log",
+      "audit/master_domains_1_to_5/KNOWN_TEST_FAILURES_AND_LIMITS.md"
+    ],
+    "source_report": "audit/track3/TRACK3_KAGGLE_2XT4_IMPLEMENTATION_EVIDENCE_VI.md"
+  }
+]

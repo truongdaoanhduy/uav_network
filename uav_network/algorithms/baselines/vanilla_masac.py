@@ -13,6 +13,15 @@ from uav_network.algorithms.baselines.vanilla import (
     SharedTwinCentralizedCritic, VanillaDeterministicHybridActor, VanillaMATD3,
 )
 
+def _joint_entropy_term_v382(log_pi_cont, entropy_disc, alpha_c, alpha_d):
+    """Entropy of a factorized joint team policy with one centralized team-Q.
+
+    log pi(a_1,...,a_N|o) = sum_i log pi_i(a_i|o_i).  A shared Q_team
+    has no 1/N factor, so entropy must likewise SUM over agents.  The
+    alpha optimizers may still average per-agent adaptation samples.
+    """
+    return (alpha_c*log_pi_cont - alpha_d*entropy_disc).sum(dim=-1,keepdim=True)
+
 class VanillaStochasticHybridActor(nn.Module):
     """Canonical MASAC Shared Actor (Plain MLP [256, 256] ReLU, TanhNormal + MaskedCategorical)."""
 
@@ -38,10 +47,10 @@ class VanillaStochasticHybridActor(nn.Module):
         self, obs: torch.Tensor, action_mask: torch.Tensor, gumbel_tau: float = 1.0, deterministic: bool = False
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         h = F.relu(self.backbone(append_one_hot_agent_id(obs)))
-        mean = self.mean_head(h)
-        log_std = self.log_std_head(h).clamp(self.log_std_min, self.log_std_max)
+        mean = self.mean_head(h).float()
+        log_std = self.log_std_head(h).float().clamp(self.log_std_min, self.log_std_max)
         std = log_std.exp()
-        logits_disc = self.disc_head(h)
+        logits_disc = self.disc_head(h).float()
 
         if deterministic:
             u = mean
@@ -139,7 +148,7 @@ class VanillaMASAC:
         with torch.no_grad():
             n_cont, n_disc, n_log_pi_c, n_ent_d = self.actor(next_obs, next_mask, gumbel_tau=self.gumbel_tau)
             tq1, tq2 = self.target_critic(next_state, n_cont, n_disc)
-            entropy_term = (alpha_c * n_log_pi_c - alpha_d * n_ent_d).mean(dim=-1, keepdim=True)
+            entropy_term = _joint_entropy_term_v382(n_log_pi_c, n_ent_d, alpha_c, alpha_d)
             target_q = rewards + self.gamma * (1.0 - dones) * (torch.minimum(tq1, tq2) - entropy_term)
 
         q1, q2 = self.critic(state, act_cont, act_disc)
@@ -155,7 +164,7 @@ class VanillaMASAC:
         p_cont, p_disc, log_pi_c, ent_d = self.actor(obs, mask, gumbel_tau=self.gumbel_tau)
         q1_pi, q2_pi = self.critic(state, p_cont, p_disc)
         q_pi = torch.minimum(q1_pi, q2_pi)
-        actor_entropy = (alpha_c * log_pi_c - alpha_d * ent_d).mean(dim=-1, keepdim=True)
+        actor_entropy = _joint_entropy_term_v382(log_pi_c, ent_d, alpha_c, alpha_d)
         actor_loss = (actor_entropy - q_pi).mean()
 
         self.actor_opt.zero_grad(set_to_none=True)

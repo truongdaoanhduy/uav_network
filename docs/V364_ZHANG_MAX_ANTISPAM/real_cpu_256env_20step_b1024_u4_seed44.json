@@ -1,0 +1,32 @@
+{
+  "profile": "V364_ZHANG_EQ16_MAX_GCS_PEER_NOVEL_DS_REWARD_CPU_PILOT",
+  "ds_fusion_mode": "zhang_max",
+  "envs": 256,
+  "steps": 20,
+  "seed": 44,
+  "gcs_delivered": 3131,
+  "gcs_accepted_entries": 61551,
+  "gcs_max_count_increase": 59067,
+  "gcs_information_reward_total": 118134.0,
+  "peer_delivered": 12175,
+  "peer_accepted_entries": 208154,
+  "peer_max_count_increase": 202029,
+  "peer_information_reward_total": 40405.8,
+  "training_updates": 68,
+  "last_loss": {
+    "critic_loss": 19622.241536458332,
+    "actor_loss": 26.464641253153484,
+    "updates": 68,
+    "motion_tanh_saturation_fraction": 0.0,
+    "hello_power_tanh_saturation_fraction": 0.0,
+    "data_power_tanh_saturation_fraction": 0.0,
+    "data_power_pre_tanh_abs_mean": 0.6179227232933044
+  },
+  "losses_finite": true,
+  "mac_overflow_worlds": 0,
+  "cuda_parity_tested": false,
+  "full_20k_training_completed": false,
+  "wall_seconds": 22.175,
+  "status": "PASS_CPU_LONGER_PILOT",
+  "g12_status": "PENDING"
+}

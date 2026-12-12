@@ -1,0 +1,5 @@
+# Optional real UAV World adapter; requires the external V399R1 World source.
+-r requirements.txt
+PyYAML==6.0.4
+SimPy==4.1.2
+warp-lang @ https://github.com/NVIDIA/warp/releases/download/v1.18.0/warp_lang-1.18.0%2Bcu12-py3-none-manylinux_2_28_x86_64.whl

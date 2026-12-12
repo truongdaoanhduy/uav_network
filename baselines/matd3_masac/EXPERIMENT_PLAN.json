@@ -1,0 +1,28 @@
+{
+  "base_seed": 44,
+  "sequential_only": true,
+  "cases": [
+    "a0_tanh_raw",
+    "a1_actor_relu_raw",
+    "a2_both_relu_raw",
+    "a3_tanh_obsnorm",
+    "a4_actor_relu_obsnorm",
+    "a5_both_relu_obsnorm"
+  ],
+  "offline": {
+    "updates": 1000,
+    "batch": 64,
+    "dataset_sha256": "7f63dea2283b05ca2ea485999ea8da54a26a5de0990a478c222de19ddf9afc6d",
+    "same_parameter_draws": true,
+    "same_minibatches": true,
+    "normalizer": "Fit once on same fixed training replay; frozen. Does not claim adaptive SimBa RSNorm."
+  },
+  "comparisons": {
+    "a1_vs_a0": "actor activation only",
+    "a2_vs_a1": "critic activation only",
+    "a3_vs_a0": "observation normalization for both actor and critics",
+    "a4_vs_a1": "same normalization with actorReLU",
+    "a5_vs_a2": "same normalization with bothReLU"
+  },
+  "online": "Original512-step CPU protocol will validate actorReLU and normalization candidates against unchanged vanilla control; no multi-seed claim"
+}

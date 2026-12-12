@@ -1,0 +1,6 @@
+{
+  "archive": "/home/aduy/Downloads/MATD3_MASAC_BASELINES_SEED44_20261212.zip",
+  "sha256": "28220c93a7fc016fe45f4ff424cd6d398c2e640c56726ef974d05ede2df9d69f",
+  "original_preserved": true,
+  "scope": "Separate actor-activation and observation-normalization experiment; same base seed44, CPU"
+}

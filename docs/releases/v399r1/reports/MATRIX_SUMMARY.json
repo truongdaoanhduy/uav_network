@@ -1,0 +1,59 @@
+{
+  "schema": "V399R1_FAILURE_MATRIX",
+  "annotation": "Historical category is a triage hint, not proof that a failure is obsolete. Actual JUnit status is preserved.",
+  "final_open_categories": {
+    "historical_layout_or_size_contract": {
+      "identities": 13,
+      "failure_elements": 13
+    },
+    "source_text_contract": {
+      "identities": 13,
+      "failure_elements": 13
+    },
+    "hash_or_pin_assertion": {
+      "identities": 33,
+      "failure_elements": 33
+    },
+    "historical_frozen_source_guard": {
+      "identities": 50,
+      "failure_elements": 50
+    },
+    "behavior_or_other_needs_adjudication": {
+      "identities": 16,
+      "failure_elements": 16
+    },
+    "requires_cuda": {
+      "identities": 39,
+      "failure_elements": 39
+    },
+    "external_evidence_missing": {
+      "identities": 4,
+      "failure_elements": 9
+    },
+    "legacy_configuration_lock": {
+      "identities": 1,
+      "failure_elements": 1
+    },
+    "historical_git_object_unavailable": {
+      "identities": 3,
+      "failure_elements": 3
+    },
+    "NEW_OR_UNCLASSIFIED": {
+      "identities": 1,
+      "failure_elements": 1
+    },
+    "manifest_or_inventory_contract": {
+      "identities": 1,
+      "failure_elements": 1
+    }
+  },
+  "old_identity_status": {
+    "FAIL": 173,
+    "PASS": 86
+  },
+  "initial_failed_identities": 264,
+  "initial_fail_now_pass": 91,
+  "newly_failed_vs_initial": [
+    "tests.test_v353_closure_protocol::test_every_current_locked_gate_has_matching_fullflow_attestation"
+  ]
+}

@@ -1,6 +1,6 @@
 # Documentation index
 
-**Current source of truth:** [main repository overview](../README.md) (V254 scenario + V255 MATD3 hidden-BN) · [V255 GPU audit](v255_matd3_actor_hidden_bn/GPU_TEST_REPORT_VI.md).
+**Current source of truth:** [main repository overview](../README.md) (V267 formula-FoV altitude-50m scene + V255 MATD3 hidden-BN) · [V255 GPU audit](v255_matd3_actor_hidden_bn/GPU_TEST_REPORT_VI.md).
 
 This index separates *active operating instructions* from historical reports. File names beginning V6–V17x are versioned research evidence; earlier reports are not automatically current.
 
@@ -11,7 +11,13 @@ This index separates *active operating instructions* from historical reports. Fi
 
 | Document | Why it matters for the current release |
 |:--|:--|
-| [V254 40-target scenario and GPU verification](v254_40_targets/ACTUAL_GPU_AUDIT_VI.md) | Current 20-building, 40-target, 7-blackout scenario, RF and geometry evidence |
+| [V271 stochastic SINR, shadowing, multipath CUDA ablation](V271_SINR_SHADOW_MULTIPATH_GPU_TRIAL_VI.md) | Rooftop plus optional shadow/Rician/Rayleigh, 16 paired CUDA oracle trials, actual MAC DATA PDR and E1024 timing; production unchanged |
+| [V270 Q1 PHY choice and paired CUDA experiment](V270_PHY_PAPER_GPU_CHOICE_VI.md) | 3 PHY profiles, paired 2-seed GPU trial, same-time GCS delivery and ideal-SNR audit; no learner training |
+| [V269 PHY rooftop / provenance DS / blackout pretraining audit](V269_PRETRAIN_PHY_DS_BLACKOUT_REVIEW_VI.md) | Paper-backed recommendations, CPU+CUDA packet tests, experimental PHY sensitivity and no-training preflight |
+| [V268 target reachability under 110m roofs and live CUDA oracle](V268_BUILDING110_REACHABILITY_GPU_AUDIT_VI.md) | CPU 256-map clearance sweep, GPU 16-map A* oracle, return-to-GCS paired diagnosis, raw evidence |
+| [V267 formula-derived FoV and GPU science audit](V267_FOV_FORMULA_GPU_SCIENCE_AUDIT_VI.md) | Active optical configuration and quantitative geometry/RF evidence |
+| [V266 historical altitude-50m / FoV-50m scenario](V266_ALT50_FOV50_SENSOR_SOURCE_AUDIT_VI.md) | Frozen predecessor to V267, static FoV science limits |
+| [Historical V254 40-target scenario and GPU verification](v254_40_targets/ACTUAL_GPU_AUDIT_VI.md) | Previous 100m-altitude evidence; not V266 validation |
 | [V255 two-hidden-BN architecture](v255_matd3_actor_hidden_bn/README_VI.md) | Exact Actor network, training/inference BN behavior and reproduction |
 | [V255 GPU results](v255_matd3_actor_hidden_bn/GPU_TEST_REPORT_VI.md) | Seed 44/45 smoke, saturation and scientific limitations |
 
@@ -57,4 +63,4 @@ This index separates *active operating instructions* from historical reports. Fi
 - [V128 start-here audit](archive/README_START_HERE_V128_VI.md), [V119 release notes](archive/V119_RELEASE_README_VI.md), [V121 release notes](archive/V121_RELEASE_README_VI.md).
 - [V170 audit report](V170_VAST_NEW_MACHINE_FINAL_REAUDIT_VI.md) and other versioned reports under [`docs/`](./), [`audits/`](../audits/) and [`reports/`](../reports/).
 
-**Historical V179 evidence only:** 1,174 tests passed in a V179 Vast regression session on 30 Nov 2026. For the current V254/V255 status see the V255 GPU audit above; no complete Train20k/Val100/Test1000 or learner convergence has been established.
+**Historical V179 evidence only:** 1,174 tests passed in a V179 Vast regression session on 30 Nov 2026. For the current V267 scenario see its configuration decision above; the V255 GPU audit is historical; no complete Train20k/Val100/Test1000 or learner convergence has been established.

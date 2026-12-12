@@ -1,0 +1,17 @@
+{
+  "baseline_zip_sha256": "29574a243676ab041409d0b5aa4fe6b9213c4f7dc8a9ea37c79c7ef4fbbcbb0c",
+  "baseline_file_entries": 4141,
+  "missing_baseline_files_except_archived_git_pointer": [],
+  "modified_baseline_source_files": [
+    "baselines_clean/matd3_benchmarl_fp32.py",
+    "baselines_clean/unified_e2e_train_eval_2xt4.py",
+    "research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py"
+  ],
+  "all_other_baseline_file_bytes_preserved_before_manifest_refresh": true,
+  "git_pointer_archived": true,
+  "source_metadata_relocated": [
+    "RELEASE_METADATA.json",
+    "SOURCE_SHA256_MANIFEST.json",
+    "SOURCE_SHA256_MANIFEST.txt"
+  ]
+}

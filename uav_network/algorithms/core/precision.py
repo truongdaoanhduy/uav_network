@@ -18,8 +18,8 @@ _COUNT_FIELDS = {"attempted", "applied", "skipped"}
 
 
 def _configuration(mode, groups):
-    if mode not in {"off", "fp16"}:
-        raise ValueError("precision mode must be off or fp16")
+    if mode not in {"off", "fp16", "bf16"}:
+        raise ValueError("precision mode must be off, fp16 or bf16")
     groups = tuple(groups)
     if not groups or any(not isinstance(group, str) or not group for group in groups) or len(set(groups)) != len(groups):
         raise ValueError("precision groups must be distinct nonempty names")
@@ -61,13 +61,17 @@ def validate_precision_state(state, mode, groups):
             raise ValueError("Precision checkpoint scaler values are invalid")
 
 
-def _total_norm(gradients):
+def _total_norm(gradients, *, device):
+    # PyTorch's empty-list get_total_norm also defaults to a CPU scalar.
+    # A zero-gradient actor must still yield its norm on the learner device
+    # so torch.stack(norms) can mix it with active actors under CUDA AMP.
+    if not gradients:
+        return torch.zeros((),dtype=torch.float32,device=device)
     public = getattr(torch.nn.utils, "get_total_norm", None)
     if public is not None:
         return public(gradients, error_if_nonfinite=False).detach()
     # Torch 2.5 exposes clipping but not the split norm/clip helpers.
-    return (torch.linalg.vector_norm(torch.stack([torch.linalg.vector_norm(g) for g in gradients]))
-            if gradients else torch.tensor(0.))
+    return torch.linalg.vector_norm(torch.stack([torch.linalg.vector_norm(g) for g in gradients]))
 
 
 class MixedPrecision:
@@ -79,15 +83,16 @@ class MixedPrecision:
     def __init__(self, mode: str, device, groups: tuple[str, ...]):
         self.groups = _configuration(mode, groups)
         self.mode, self.device = mode, torch.device(device)
-        self.enabled = mode == "fp16"
-        self.scalers = {group: torch.amp.GradScaler(self.device.type) for group in self.groups} if self.enabled else {}
+        self.enabled = mode != "off"
+        self.scalers = {group: torch.amp.GradScaler(self.device.type) for group in self.groups} if mode == "fp16" else {}
         self.counts = {group: dict(attempted=0, applied=0, skipped=0) for group in self.groups}
+        self.last_applied = {group: False for group in self.groups}
         self.overflow_observer = None
         self.observer_errors = 0
 
     def autocast(self):
         # A disabled context must preserve diagnostic callers' outer autocast.
-        return (torch.autocast(self.device.type, dtype=torch.float16, cache_enabled=False)
+        return (torch.autocast(self.device.type, dtype=torch.bfloat16 if self.mode == "bf16" else torch.float16, cache_enabled=False)
                 if self.enabled else nullcontext())
 
     def step(self, group, loss, optimizer, parameters, grad_clip, check_finite=True, grad_clip_mode="global"):
@@ -105,7 +110,8 @@ class MixedPrecision:
         if not losses or len(losses) != len(optimizers) or len(losses) != len(parameters):
             raise ValueError("Precision optimizer losses and parameter groups must correspond")
         count = self.counts[group]
-        if not self.enabled:
+        self.last_applied[group] = False
+        if self.mode != "fp16":
             if group == "actor":
                 norms = step_actor_optimizers(losses, optimizers, parameters, grad_clip, check_finite,
                                               grad_clip_mode)
@@ -114,6 +120,7 @@ class MixedPrecision:
                          for loss, optimizer, values in zip(losses, optimizers, parameters)]
             count["attempted"] += 1
             count["applied"] += 1
+            self.last_applied[group] = True
             return norms
         with torch.autocast(self.device.type, enabled=False):
             # A non-finite forward loss is a model failure, not a scaling overflow.
@@ -123,33 +130,36 @@ class MixedPrecision:
             scaler = self.scalers[group]
             for optimizer in optimizers:
                 optimizer.zero_grad(set_to_none=True)
-            count["attempted"] += 1
             torch.autograd.backward([scaler.scale(loss) for loss in losses])
             for optimizer in optimizers:
                 scaler.unscale_(optimizer)
             gradients = [[p.grad for p in values if p.grad is not None] for values in parameters]
-            norms = [_total_norm(values)
+            norms = [_total_norm(values,device=self.device)
                      for values in gradients]
             # No actor step, including Adam clocks/moments, occurs before this
             # check has accepted every actor's independently clipped gradient.
+            count["attempted"] += 1
             if torch.isfinite(torch.stack(norms)).all():
                 norms = [gradient_norm_and_clip(values, grad_clip, grad_clip_mode, error_if_nonfinite=False)
                          for values in parameters]
                 for optimizer in optimizers:
                     scaler.step(optimizer)
                 scaler.update()
+                self._positive_scale(scaler)
                 count["applied"] += 1
+                self.last_applied[group] = True
             else:
                 before = scaler.get_scale()
                 # unscale_ already recorded inf/nan checks for every optimizer.
                 # Normal overflow therefore resets GradScaler's growth clock.
                 scaler.update()
+                self._positive_scale(scaler)
                 if scaler.get_scale() >= before:
                     # An FP32 norm reduction can overflow even with finite
                     # individual gradients. Its skip needs the same backoff and
                     # growth reset, using only the public scaler state API.
                     state = scaler.state_dict()
-                    state["scale"] = before * state["backoff_factor"]
+                    state["scale"] = max(before * state["backoff_factor"], torch.finfo(torch.float32).tiny)
                     state["_growth_tracker"] = 0
                     scaler.load_state_dict(state)
                 count["skipped"] += 1
@@ -165,6 +175,16 @@ class MixedPrecision:
                     except Exception:
                         self.observer_errors += 1
             return norms
+
+    @staticmethod
+    def _positive_scale(scaler):
+        # The FP32 scale and its reciprocal must stay representable. Unlike a
+        # floor of 1, this still permits the sub-unit scales FP16 may require.
+        floor = torch.finfo(torch.float32).tiny
+        if scaler.get_scale() < floor:
+            state = scaler.state_dict()
+            state["scale"], state["_growth_tracker"] = floor, 0
+            scaler.load_state_dict(state)
 
     def state_dict(self):
         return {"mode": self.mode,
@@ -186,7 +206,7 @@ class MixedPrecision:
         for group in (self.groups if groups is None else groups):
             values = self.counts[group]
             result.update({f"amp/{group}/{name}": value for name, value in values.items()})
-            result[f"amp/{group}/scale"] = self.scalers[group].get_scale() if self.enabled else 1.0
+            result[f"amp/{group}/scale"] = self.scalers[group].get_scale() if self.mode == "fp16" else 1.0
         return result
 
 

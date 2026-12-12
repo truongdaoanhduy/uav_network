@@ -19,7 +19,7 @@ def source_paths(root: Path) -> list[str]:
     root = root.resolve()
     if (root / '.git').exists():
         data = subprocess.check_output(['git', '-C', str(root), 'ls-files', '-z'])
-        return sorted({s for s in data.decode('utf-8').split('\0') if s})
+        return sorted({s for s in data.decode('utf-8').split('\0') if s and (root/s).is_file()})
     found = []
     for file in root.rglob('*'):
         if not file.is_file():

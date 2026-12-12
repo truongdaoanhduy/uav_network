@@ -30,7 +30,7 @@ def test_v253_is_an_additive_20_building_scene_and_rf_pair_is_pure():
 
 @pytest.mark.parametrize('invalid_count', [14, 16, 19, 21])
 def test_v253_unsupported_building_counts_rejected(invalid_count):
-    with pytest.raises(ValueError, match='15 or 20|15 or 20 rectangles'):
+    with pytest.raises(ValueError, match=r'allowed \(buildings,targets,blackouts\)'):
         load_scenario(NEW, (f'num_buildings={invalid_count}',))
 
 

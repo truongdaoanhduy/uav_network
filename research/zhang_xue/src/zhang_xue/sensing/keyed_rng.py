@@ -10,7 +10,9 @@ _MASK = (1 << 64) - 1
 
 def sensor_uniform(seed: int, episode: int, tick: int, uav: int, cell: int) -> float:
     """Stable uniform value keyed by independent observation identity, independent of FoV loops."""
-    if not (0 <= episode <= (1<<32) and 0 <= tick <= (1<<32)
+    if any(type(v) is not int for v in (seed,episode,tick,uav,cell)):
+        raise ValueError('keyed RNG identities must be ints')
+    if not (0 <= episode < (1<<32) and 0 <= tick < (1<<32)
             and 0 <= uav < (1<<16) and 0 <= cell < (1<<32)):
         raise ValueError('Invalid keyed observation identity')
     x = (int(seed) & _MASK) ^ 0x7f4a7c159e3779b9

@@ -1,7 +1,7 @@
 """Pure device geometry and velocity helpers used by the V80 shield."""
 from zhang_xue.gpu.state_v67 import HAS_WARP, wp
 from zhang_xue.gpu.kernels.mission_v79_kernels import _segment_dist2_v79
-from zhang_xue.gpu.kernels.rect_geometry_v234 import _segment_hits_rect_xy_v234
+from zhang_xue.gpu.kernels.rect_geometry_v234 import _segment_hits_rect_xy_v234, _segment_hits_rounded_rect_xy_v394
 
 if HAS_WARP:
     @wp.func
@@ -41,7 +41,7 @@ if HAS_WARP:
                 return wp.vec2(ax*(s/r),ay*(s/r))
             return wp.vec2(0.0,0.0)
         if mode == 3:
-            if ax == 0.0 and ay == 0.0:
+            if wp.sqrt(ax * ax + ay * ay) < 1.0e-12:
                 return wp.vec2(0.0,0.0)
             radius = float(0.0)
             angle = float(0.0)
@@ -68,14 +68,14 @@ if HAS_WARP:
         nx = x + vx * dt_s
         ny = y + vy * dt_s
         flags = int(0)
-        if (x < 10.0 or x > 990.0 or y < 10.0 or y > 990.0
-                or nx < 10.0 or nx > 990.0 or ny < 10.0 or ny > 990.0):
+        if (x < 9.9999 or x > 990.0001 or y < 9.9999 or y > 990.0001
+                or nx < 9.9999 or nx > 990.0001 or ny < 9.9999 or ny > 990.0001):
             flags = flags | 1
         for k in range(n_b):
             radius = b[b_off + k, 2] + 2.0 - 1.0e-6
             fourth=b[b_off+k,3]
             if fourth<0.0:
-                if _segment_hits_rect_xy_v234(x,y,nx,ny,b[b_off+k,0],b[b_off+k,1],radius,-fourth+2.0-1e-6)!=0:
+                if _segment_hits_rounded_rect_xy_v394(x,y,nx,ny,b[b_off+k,0],b[b_off+k,1],b[b_off+k,2],-fourth,2.0-1e-4)!=0:
                     flags=flags|2
                     break
             elif _segment_dist2_v79(x, y, nx, ny, b[b_off + k, 0], b[b_off + k, 1]) < radius * radius:

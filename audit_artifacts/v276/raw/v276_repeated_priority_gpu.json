@@ -1,0 +1,138 @@
+{
+  "experiment": "GPU app E2E ACK succeeds 6/6 rounds; low 62 cells re-dirtied every round; high 18 cells always generation 1000",
+  "rounds": [
+    {
+      "round": 0,
+      "ACK_received": true,
+      "first_6_sent": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "last_6_sent": [
+        56,
+        57,
+        58,
+        59,
+        60,
+        61
+      ],
+      "high_cells_62_79_ever_ACKed": 0,
+      "low_cells_0_61_last_ACK_generation": 1
+    },
+    {
+      "round": 1,
+      "ACK_received": true,
+      "first_6_sent": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "last_6_sent": [
+        56,
+        57,
+        58,
+        59,
+        60,
+        61
+      ],
+      "high_cells_62_79_ever_ACKed": 0,
+      "low_cells_0_61_last_ACK_generation": 2
+    },
+    {
+      "round": 2,
+      "ACK_received": true,
+      "first_6_sent": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "last_6_sent": [
+        56,
+        57,
+        58,
+        59,
+        60,
+        61
+      ],
+      "high_cells_62_79_ever_ACKed": 0,
+      "low_cells_0_61_last_ACK_generation": 3
+    },
+    {
+      "round": 3,
+      "ACK_received": true,
+      "first_6_sent": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "last_6_sent": [
+        56,
+        57,
+        58,
+        59,
+        60,
+        61
+      ],
+      "high_cells_62_79_ever_ACKed": 0,
+      "low_cells_0_61_last_ACK_generation": 4
+    },
+    {
+      "round": 4,
+      "ACK_received": true,
+      "first_6_sent": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "last_6_sent": [
+        56,
+        57,
+        58,
+        59,
+        60,
+        61
+      ],
+      "high_cells_62_79_ever_ACKed": 0,
+      "low_cells_0_61_last_ACK_generation": 5
+    },
+    {
+      "round": 5,
+      "ACK_received": true,
+      "first_6_sent": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "last_6_sent": [
+        56,
+        57,
+        58,
+        59,
+        60,
+        61
+      ],
+      "high_cells_62_79_ever_ACKed": 0,
+      "low_cells_0_61_last_ACK_generation": 6
+    }
+  ],
+  "result": "GPU cid-ascending selection indefinitely postpones high ids under repeated low-id updates, even with successful E2E ACK; artificial adversarial state, not observed V275 mission distribution"
+}

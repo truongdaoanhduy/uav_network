@@ -1,0 +1,12 @@
+{
+  "impl": "v275_original",
+  "envs": 32,
+  "uavs": 6,
+  "backlog_per_uav": 80,
+  "packet_entries": 62,
+  "min_cell_id_selected": 0,
+  "max_cell_id_selected": 61,
+  "ms_per_clear_plus_inject": 0.14446093312775096,
+  "rounds": 60,
+  "checksum_selected": 1891
+}

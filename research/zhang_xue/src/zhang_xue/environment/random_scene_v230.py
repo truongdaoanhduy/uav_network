@@ -86,6 +86,7 @@ def generate_scene(rng: np.random.Generator, num_buildings: int = 10, num_blacko
         else:
             radius=float(rng.integers(30,61)) if randomize_sizes else 45.0
             height=75.0 if randomize_sizes else None
+            hx=hy=radius  # valid scene_v240 circular proposal bounds
         for _attempt in range(512):
             if scene_v240:
                 x=float(rng.uniform(hx+10.0,990.0-hx))
@@ -134,11 +135,12 @@ def generate_scene(rng: np.random.Generator, num_buildings: int = 10, num_blacko
                 continue
             if scene_v240:
                 x_m,y_m=(cx+.5)*50.,(cy+.5)*50.
-                r_m=float(radius)
+                r_m=float(radius if blackout_shape == "circle_m" else radius * 50)
                 if math.hypot(x_m,y_m)<150.0+r_m+5.0:
                     continue
-                if any((x_m-(ox+.5)*50.)**2 + (y_m-(oy+.5)*50.)**2 < (r_m+float(oradius))**2
-                       for ox,oy,oradius in blackouts):
+                if any((x_m-(old[0]+.5)*50.)**2 + (y_m-(old[1]+.5)*50.)**2 <
+                       (r_m+float(old[2] if len(old)>2 else 3) * (1.0 if blackout_shape == 'circle_m' else 50.0))**2
+                       for old in blackouts):
                     continue
             if blackout_shape in ("circle", "circle_m"):
                 x_m, y_m = (cx + 0.5) * 50.0, (cy + 0.5) * 50.0

@@ -21,13 +21,5 @@ if HAS_WARP:
                     net.gain[e,u,r] = 0.0
                     net.gain[e,r,u] = 0.0
 
-    @wp.kernel
-    def commit_retirement_v252(
-        battery: wp.array2d(dtype=wp.float32),
-        compensation: wp.array2d(dtype=wp.float32),
-        blocked: wp.array(dtype=wp.uint8), reserve_j: float,
-    ):
-        e, u = wp.tid()
-        if blocked[e] == wp.uint8(0) and battery[e,u] > 0.0 and battery[e,u] < reserve_j:
-            battery[e,u] = 0.0
-            compensation[e,u] = 0.0
+    def commit_retirement_v252(*args,**kwargs):
+        raise RuntimeError('Legacy post-MAC retirement is unsafe; use snapshot_preflight_v383 + commit_retirement_v383 instead')

@@ -187,7 +187,7 @@ class TestV57AuditFixes(unittest.TestCase):
         self.assertLess(mt_old, mt_rejuv)
 
     def test_v57_calibrated_likelihood_ratio_single_fp_no_latch(self):
-        mf_raw, _ = sensor_likelihood_to_bba(0.85, 0.03)
+        mf_raw, _ = sensor_likelihood_to_bba(0.85, 0.03, max_mass=None)  # explicit uncapped baseline
         mf_cap, _ = sensor_likelihood_to_bba(0.85, 0.03, max_mass=0.80)
         self.assertGreater(mf_raw, 0.90)  # Raw single false alarm would exceed 0.90!
         self.assertLessEqual(mf_cap, 0.80)  # Capped requires >= 2 independent detections

@@ -1,0 +1,18 @@
+{
+  "algorithm": "matd3",
+  "description": "Follow-up after A7: add only soft raw continuous-logit L2 .05. This changes the actor objective; not vanilla MATD3, no hard cap.",
+  "config": {
+    "agents": 6,
+    "obs_dim": 90,
+    "cont_dim": 4,
+    "disc_dim": 8,
+    "alive_index": 9,
+    "hidden": 256,
+    "activation": "tanh",
+    "reward_scale": 0.01,
+    "logit_l2_weight": 0.05,
+    "actor_activation": "relu",
+    "critic_activation": "relu",
+    "obs_normalization": true
+  }
+}

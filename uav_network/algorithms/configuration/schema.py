@@ -124,15 +124,23 @@ class LearnerConfig:
                 raise ValueError(f"{name} gamma/tau must not exceed one")
             if c.grad_clip_mode not in ("global", "per_parameter", "none"):
                 raise ValueError(f"{name}.grad_clip_mode is unsupported")
-            for key in ("critic_layer_norm", "critic_batch_norm", "sync_critic_loss_scale"):
+            for key in ("actor_layer_norm", "actor_batch_norm", "critic_layer_norm", "critic_batch_norm", "sync_critic_loss_scale"):
                 if type(getattr(c, key)) is not bool:
                     raise ValueError(f"{name}.{key} requires a boolean")
+            if c.actor_layer_norm and c.actor_batch_norm:
+                raise ValueError(f"{name}: select one actor normalization")
             if c.critic_layer_norm and c.critic_batch_norm:
                 raise ValueError(f"{name}: select one critic normalization")
             if c.activation not in ("relu", "silu"):
                 raise ValueError(f"{name}.activation must be 'relu' or 'silu'")
             if not isinstance(c.critic_huber_delta, (int, float)) or isinstance(c.critic_huber_delta, bool) or not math.isfinite(c.critic_huber_delta) or c.critic_huber_delta < 0:
                 raise ValueError(f"{name}.critic_huber_delta must be finite and nonnegative")
+        if self.runtime.vectorize_critics and self.matd3.critic_batch_norm:
+            raise ValueError("MATD3 critic_batch_norm cannot be combined with vectorize_critics: stateful BatchNorm buffers require sequential critic evaluation")
+        if self.masac.actor_batch_norm:
+            raise ValueError("MASAC actor_batch_norm is unsupported: stochastic actor has no BatchNorm implementation")
+        if self.masac.critic_batch_norm:
+            raise ValueError("MASAC critic_batch_norm is unsupported: actor-Q paths and target buffers require an explicit BatchNorm implementation")
         if self.masac.initial_alpha <= 0 or not math.isfinite(self.masac.initial_alpha):
             raise ValueError("MASAC alpha must be positive and finite")
         if self.matd3.initial_epsilon < 0 or self.matd3.final_epsilon < 0:

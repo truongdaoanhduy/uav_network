@@ -23,18 +23,18 @@ if HAS_WARP:
 
     @wp.func
     def _world_episode_v249(world: int, episode: int) -> wp.uint64:
-        return (wp.uint64(episode) << wp.uint64(13)) | wp.uint64(world)
+        return ((wp.uint64(episode) & wp.uint64(0x7FFFF)) << wp.uint64(13)) | (wp.uint64(world) & wp.uint64(0x1FFF))
 
     @wp.func
     def _sensor_counter_v249(world: int, episode: int, uav: int, tick: int, cell: int) -> wp.uint64:
         return ((_world_episode_v249(world, episode) << wp.uint64(23))
-                | (wp.uint64(tick) << wp.uint64(12))
-                | (wp.uint64(uav) << wp.uint64(9))
-                | wp.uint64(cell))
+                | ((wp.uint64(tick) & wp.uint64(0x7FF)) << wp.uint64(12))
+                | ((wp.uint64(uav) & wp.uint64(0x7)) << wp.uint64(9))
+                | (wp.uint64(cell) & wp.uint64(0x1FF)))
 
     @wp.func
     def _target_counter_v249(world: int, episode: int, cell: int) -> wp.uint64:
-        return (wp.uint64(1) << wp.uint64(63)) | (_world_episode_v249(world, episode) << wp.uint64(9)) | wp.uint64(cell)
+        return (wp.uint64(1) << wp.uint64(63)) | (_world_episode_v249(world, episode) << wp.uint64(9)) | (wp.uint64(cell) & wp.uint64(0x1FF))
 
     @wp.func
     def _sensor_uniform_v249(salt: wp.uint64, world: int, episode: int,
@@ -53,5 +53,5 @@ if HAS_WARP:
         word = _splitmix64_v249(counter ^ salt)
         while word < threshold:
             attempt = attempt + wp.uint64(1)
-            word = _splitmix64_v249((counter | (attempt << wp.uint64(41))) ^ salt)
+            word = _splitmix64_v249(counter ^ salt ^ (attempt * wp.uint64(0x9E3779B97F4A7C15)))
         return int(word % n)

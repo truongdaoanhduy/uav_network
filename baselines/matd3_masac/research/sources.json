@@ -1,0 +1,362 @@
+{
+  "schema": "MATD3_ACTIVATION_PAPER_REVIEW_V1",
+  "verified_on": "2026-12-12",
+  "reviewer": "baseline_reference_review",
+  "scope": "Read-only primary-source research. No experiments, installation, or baseline_focus modification.",
+  "ranking_policy": {
+    "Q1_assigned": false,
+    "A_star_assigned": false,
+    "reason": "Official venues verified; no ranking-system edition/year independently verified. Conference papers are not assigned journal quartiles."
+  },
+  "papers": [
+    {
+      "id": "ddpg_2016",
+      "title": "Continuous control with deep reinforcement learning",
+      "authors": [
+        "Timothy P. Lillicrap",
+        "Jonathan J. Hunt",
+        "Alexander Pritzel",
+        "Nicolas Heess",
+        "Tom Erez",
+        "Yuval Tassa",
+        "David Silver",
+        "Daan Wierstra"
+      ],
+      "venue": "ICLR 2016",
+      "accepted_venue_verified": true,
+      "venue_evidence": {
+        "url": "https://arxiv.org/pdf/1509.02971",
+        "location": "Page 1 header identifies ICLR 2016 conference publication"
+      },
+      "technical_sources": [
+        {
+          "url": "https://arxiv.org/pdf/1509.02971",
+          "version": "arXiv:1509.02971v6",
+          "locations": [
+            "Section 3, page 4: low-dimensional BatchNorm placement",
+            "Supplementary Section 7, page 11: architecture and initialization"
+          ]
+        }
+      ],
+      "claims_checked": [
+        "Low-dimensional hidden layers use rectifiers; actor output uses tanh.",
+        "BatchNorm and small output initialization accompany the reported architecture."
+      ],
+      "does_not_establish": "No universal absence of action-output saturation or direct causal diagnosis for UAV MATD3."
+    },
+    {
+      "id": "td3_2018",
+      "title": "Addressing Function Approximation Error in Actor-Critic Methods",
+      "authors": [
+        "Scott Fujimoto",
+        "Herke van Hoof",
+        "David Meger"
+      ],
+      "venue": "ICML 2018; PMLR 80:1587-1596",
+      "accepted_venue_verified": true,
+      "venue_evidence": {
+        "url": "https://proceedings.mlr.press/v80/fujimoto18a.html",
+        "location": "Official proceedings metadata"
+      },
+      "technical_sources": [
+        {
+          "url": "https://proceedings.mlr.press/v80/fujimoto18a/fujimoto18a.pdf",
+          "locations": [
+            "Section 6: architecture and evaluation"
+          ]
+        },
+        {
+          "url": "https://proceedings.mlr.press/v80/fujimoto18a/fujimoto18a-supp.pdf",
+          "locations": [
+            "Section C/Table 1: author's DDPG implementation versus OpenAI Baselines comparison"
+          ]
+        }
+      ],
+      "claims_checked": [
+        "Paper uses ReLU hidden 400/300 and final actor tanh.",
+        "Current pinned author code uses 256/256; do not conflate revisions."
+      ],
+      "does_not_establish": "Twin critics, smoothing and delayed updates do not impose a hard actor-logit cap."
+    },
+    {
+      "id": "glorot_bengio_2010",
+      "title": "Understanding the difficulty of training deep feedforward neural networks",
+      "authors": [
+        "Xavier Glorot",
+        "Yoshua Bengio"
+      ],
+      "venue": "AISTATS 2010; PMLR 9:249-256",
+      "accepted_venue_verified": true,
+      "venue_evidence": {
+        "url": "https://proceedings.mlr.press/v9/glorot10a.html",
+        "location": "Official proceedings metadata"
+      },
+      "technical_sources": [
+        {
+          "url": "https://proceedings.mlr.press/v9/glorot10a/glorot10a.pdf",
+          "locations": [
+            "Activation/gradient analysis",
+            "Section 5 conclusions and normalized initialization"
+          ]
+        }
+      ],
+      "claims_checked": [
+        "Activation and initialization affect saturation and layerwise gradient conditioning.",
+        "The sigmoid mean issue must not be generalized into all hidden tanh being invalid."
+      ],
+      "does_not_establish": "The supervised experiments do not identify the cause of current UAV actor saturation."
+    },
+    {
+      "id": "glorot_bordes_bengio_2011",
+      "title": "Deep Sparse Rectifier Neural Networks",
+      "authors": [
+        "Xavier Glorot",
+        "Antoine Bordes",
+        "Yoshua Bengio"
+      ],
+      "venue": "AISTATS 2011; PMLR 15:315-323",
+      "accepted_venue_verified": true,
+      "venue_evidence": {
+        "url": "https://proceedings.mlr.press/v15/glorot11a.html",
+        "location": "Official proceedings metadata"
+      },
+      "technical_sources": [
+        {
+          "url": "https://proceedings.mlr.press/v15/glorot11a/glorot11a.pdf",
+          "locations": [
+            "Section 3.1, Potential Problems",
+            "Supervised experiments and conclusion"
+          ]
+        }
+      ],
+      "claims_checked": [
+        "Rectifiers create sparse representations and positive active paths.",
+        "The paper discusses zero inactive gradients and unbounded activations."
+      ],
+      "does_not_establish": "ReLU is not a proof against all vanishing gradients or output tanh saturation."
+    },
+    {
+      "id": "simba_2025",
+      "title": "SimBa: Simplicity Bias for Scaling Up Parameters in Deep Reinforcement Learning",
+      "authors": [
+        "Hojoon Lee",
+        "Dongyoon Hwang",
+        "Donghu Kim",
+        "Hyunseung Kim",
+        "Jun Jet Tai",
+        "Kaushik Subramanian",
+        "Peter Wurman",
+        "Jaegul Choo",
+        "Peter Stone",
+        "Takuma Seno"
+      ],
+      "venue": "ICLR 2025",
+      "accepted_venue_verified": true,
+      "venue_evidence": {
+        "url": "https://proceedings.iclr.cc/paper_files/paper/2025/hash/741aab8b41a2987867acc9939ad50383-Abstract-Conference.html",
+        "location": "Official ICLR 2025 conference proceedings"
+      },
+      "technical_sources": [
+        {
+          "url": "https://proceedings.iclr.cc/paper_files/paper/2025/file/741aab8b41a2987867acc9939ad50383-Paper-Conference.pdf",
+          "locations": [
+            "Section 4: RSNorm, residual block and post-LN",
+            "Section 7.1/Figure 12: observation normalization ablations",
+            "Reproducibility section: SonyResearch/simba repository"
+          ]
+        }
+      ],
+      "claims_checked": [
+        "Architecture combines adaptive input statistics with residual ReLU and LayerNorm.",
+        "Frozen initial statistics are a separate ablation, not exact RSNorm."
+      ],
+      "does_not_establish": "The SAC/DMC-Hard findings do not guarantee anti-saturation for MATD3 or every observation normalization."
+    },
+    {
+      "id": "simbav2_2025",
+      "title": "Hyperspherical Normalization for Scalable Deep Reinforcement Learning",
+      "authors": [
+        "Hojoon Lee",
+        "Youngdo Lee",
+        "Takuma Seno",
+        "Donghu Kim",
+        "Peter Stone",
+        "Jaegul Choo"
+      ],
+      "venue": "ICML 2025; PMLR 267:33352-33403",
+      "accepted_venue_verified": true,
+      "venue_evidence": {
+        "url": "https://proceedings.mlr.press/v267/lee25u.html",
+        "location": "Official proceedings metadata and software link"
+      },
+      "technical_sources": [
+        {
+          "url": "https://arxiv.org/html/2502.15280v2",
+          "version": "Author arXiv v2; not asserted byte-identical to proceedings PDF",
+          "locations": [
+            "Section 4: architecture, output, normalization, scaling",
+            "Section 5.2: scalers/interpolation parameters need not remain unit norm"
+          ]
+        }
+      ],
+      "claims_checked": [
+        "Combines hyperspherical normalization, learned scalers, categorical critic and reward scaling.",
+        "Author policy code retains learned mean scalers and biases."
+      ],
+      "does_not_establish": "Unit-norm intermediate features/weights do not guarantee a fixed Gaussian-mean or sampled-logit bound.",
+      "access_limitation": "PMLR links https://raw.githubusercontent.com/mlresearch/v267/main/assets/lee25u/lee25u.pdf; web fetch failed, so technical details were read in author arXiv v2 and pinned author code."
+    },
+    {
+      "id": "batchnorm_2015",
+      "title": "Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift",
+      "authors": [
+        "Sergey Ioffe",
+        "Christian Szegedy"
+      ],
+      "venue": "ICML 2015; PMLR 37:448-456",
+      "accepted_venue_verified": true,
+      "venue_evidence": {
+        "url": "https://proceedings.mlr.press/v37/ioffe15.html",
+        "location": "Official proceedings metadata"
+      },
+      "technical_sources": [
+        {
+          "url": "https://proceedings.mlr.press/v37/ioffe15.pdf",
+          "locations": [
+            "Batch statistics, learned affine transformation, inference statistics"
+          ]
+        }
+      ],
+      "claims_checked": [
+        "BatchNorm uses minibatch statistics during training with learned affine parameters."
+      ],
+      "does_not_establish": "It is not interchangeable with frozen per-feature observation normalization."
+    },
+    {
+      "id": "layernorm_2016",
+      "title": "Layer Normalization",
+      "authors": [
+        "Jimmy Lei Ba",
+        "Jamie Ryan Kiros",
+        "Geoffrey E. Hinton"
+      ],
+      "venue": "arXiv:1607.06450v1 (cited as preprint)",
+      "accepted_venue_verified": false,
+      "venue_evidence": {
+        "url": "https://arxiv.org/abs/1607.06450",
+        "location": "Author arXiv record; accepted venue not independently verified in this task"
+      },
+      "technical_sources": [
+        {
+          "url": "https://arxiv.org/html/1607.06450v1",
+          "locations": [
+            "Abstract and Section 3: per-example normalization, learned gain/bias"
+          ]
+        }
+      ],
+      "claims_checked": [
+        "LayerNorm computes statistics within a sample rather than across training cases."
+      ],
+      "does_not_establish": "No accepted-venue/ranking claim; no fixed actor-output bound."
+    }
+  ],
+  "code_sources": [
+    {
+      "repository": "sfujim/TD3",
+      "commit": "34770ccdcb51df6f6c7d85c1ba7e40d71b940d16",
+      "path": "TD3.py",
+      "git_blob_sha": "0b953d34412d86b398329afff5d4bb47f18ec5fb",
+      "url": "https://github.com/sfujim/TD3/blob/34770ccdcb51df6f6c7d85c1ba7e40d71b940d16/TD3.py",
+      "purpose": "Actor and critic hidden ReLU; actor tanh, critic linear; architecture revision.",
+      "verified_with": "GitHub connector fetch_file at exact commit",
+      "raw_source_redistributed": false
+    },
+    {
+      "repository": "SonyResearch/simba",
+      "commit": "7d0358b1f1fa3404fc5ea0ffedf9dc1424b49a45",
+      "path": "scale_rl/agents/wrappers/normalization.py",
+      "git_blob_sha": "5192fe39052be290ac4cf39abde8a95a8fdb3200",
+      "url": "https://github.com/SonyResearch/simba/blob/7d0358b1f1fa3404fc5ea0ffedf9dc1424b49a45/scale_rl/agents/wrappers/normalization.py",
+      "purpose": "Training action-time statistics update and replay-batch normalization.",
+      "verified_with": "GitHub connector fetch_file at exact commit",
+      "raw_source_redistributed": false
+    },
+    {
+      "repository": "SonyResearch/simba",
+      "commit": "7d0358b1f1fa3404fc5ea0ffedf9dc1424b49a45",
+      "path": "scale_rl/networks/layers.py",
+      "git_blob_sha": "56c940b77d63fe13a0766a1d89818bf00e563889",
+      "url": "https://github.com/SonyResearch/simba/blob/7d0358b1f1fa3404fc5ea0ffedf9dc1424b49a45/scale_rl/networks/layers.py",
+      "purpose": "Pre-LayerNorm residual block with ReLU.",
+      "verified_with": "GitHub connector fetch_file at exact commit",
+      "raw_source_redistributed": false
+    },
+    {
+      "repository": "SonyResearch/simba",
+      "commit": "7d0358b1f1fa3404fc5ea0ffedf9dc1424b49a45",
+      "path": "scale_rl/networks/policies.py",
+      "git_blob_sha": "06993fa29610264b90bb276938bbe3ce292e0512",
+      "url": "https://github.com/SonyResearch/simba/blob/7d0358b1f1fa3404fc5ea0ffedf9dc1424b49a45/scale_rl/networks/policies.py",
+      "purpose": "Separate tanh policy output from hidden architecture.",
+      "verified_with": "GitHub connector fetch_file at exact commit",
+      "raw_source_redistributed": false
+    },
+    {
+      "repository": "SonyResearch/simba",
+      "commit": "7d0358b1f1fa3404fc5ea0ffedf9dc1424b49a45",
+      "path": "scale_rl/agents/sac/sac_network.py",
+      "git_blob_sha": "82220b333518e57bd5dcfeb1e907c7bff0c9b3cd",
+      "url": "https://github.com/SonyResearch/simba/blob/7d0358b1f1fa3404fc5ea0ffedf9dc1424b49a45/scale_rl/agents/sac/sac_network.py",
+      "purpose": "Post-LayerNorm after residual encoder and separate predictors.",
+      "verified_with": "GitHub connector fetch_file at exact commit",
+      "raw_source_redistributed": false
+    },
+    {
+      "repository": "DAVIAN-Robotics/SimbaV2",
+      "commit": "86899c277cdc697b2b02d827243de1ea93f20a1d",
+      "path": "scale_rl/agents/simbaV2/simbaV2_network.py",
+      "git_blob_sha": "09e27644cb055dc8821b374970e69f4ea980f35b",
+      "url": "https://github.com/DAVIAN-Robotics/SimbaV2/blob/86899c277cdc697b2b02d827243de1ea93f20a1d/scale_rl/agents/simbaV2/simbaV2_network.py",
+      "purpose": "Actor routes unit-normalized encoder features into policy predictor.",
+      "verified_with": "GitHub connector fetch_file at exact commit",
+      "raw_source_redistributed": false
+    },
+    {
+      "repository": "DAVIAN-Robotics/SimbaV2",
+      "commit": "86899c277cdc697b2b02d827243de1ea93f20a1d",
+      "path": "scale_rl/agents/simbaV2/simbaV2_layer.py",
+      "git_blob_sha": "06b96cba20022a7bbb1537da24943127e9993bf5",
+      "url": "https://github.com/DAVIAN-Robotics/SimbaV2/blob/86899c277cdc697b2b02d827243de1ea93f20a1d/scale_rl/agents/simbaV2/simbaV2_layer.py",
+      "purpose": "Trainable mean scaler/mean bias remain before Gaussian and tanh.",
+      "verified_with": "GitHub connector fetch_file at exact commit",
+      "raw_source_redistributed": false
+    },
+    {
+      "repository": "DAVIAN-Robotics/SimbaV2",
+      "commit": "86899c277cdc697b2b02d827243de1ea93f20a1d",
+      "path": "scale_rl/agents/simbaV2/simbaV2_update.py",
+      "git_blob_sha": "cab866f1f7d2d870a51949f6a82363bc796047a1",
+      "url": "https://github.com/DAVIAN-Robotics/SimbaV2/blob/86899c277cdc697b2b02d827243de1ea93f20a1d/scale_rl/agents/simbaV2/simbaV2_update.py",
+      "purpose": "Projection matches hyper_dense subtrees, not all scaler/bias parameters.",
+      "verified_with": "GitHub connector fetch_file at exact commit",
+      "raw_source_redistributed": false
+    }
+  ],
+  "mathematical_inferences": [
+    "Changing hidden Tanh to ReLU leaves the actor output tanh Jacobian in place.",
+    "ReLU active derivative is one, inactive derivative zero; weight products can still attenuate or amplify gradients.",
+    "Frozen input normalization, adaptive RSNorm, BatchNorm, hidden LayerNorm and raw-logit regularization are distinct interventions.",
+    "A bounded hidden feature alone does not bound an unconstrained head weight/bias.",
+    "Actor-and-critic activation replacement does not isolate actor-only causes."
+  ],
+  "artifacts_written": [
+    "PAPER_REVIEW_VI.md",
+    "sources.json"
+  ],
+  "limitations": [
+    "No new UAV experimental outcome is inferred from these papers.",
+    "Current default-branch source revisions are pinned and may differ from original paper experiment revisions.",
+    "SimbaV2 acceptance verified by PMLR; technical full text read from author arXiv v2 after linked proceedings PDF fetch failed.",
+    "No upstream raw files copied into deliverable; metadata and analysis only."
+  ]
+}

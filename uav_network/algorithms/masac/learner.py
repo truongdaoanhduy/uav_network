@@ -9,6 +9,7 @@ from torch import nn
 from torch.distributions import Categorical
 from torch.nn import functional as F
 
+from uav_network.algorithms.core.masked_adam_v383 import MaskedAdamV383
 from uav_network.algorithms.core.action_types import Action
 from uav_network.algorithms.core.action_utils import canonical_continuous, joint_action, valid_destinations
 from uav_network.algorithms.core.checkpoints import load_policy, save_policy
@@ -58,7 +59,7 @@ class MASAC(nn.Module):
             adam["fused"] = True
         self.actor_optimizers = [torch.optim.Adam(actor.parameters(), **adam) for actor in self.actors]
         self.critic_optimizer = torch.optim.Adam(self.critics.parameters(), **adam)
-        self.alpha_optimizer = torch.optim.Adam([self.log_alpha_continuous, self.log_alpha_discrete], **adam)
+        self.alpha_optimizer = MaskedAdamV383([self.log_alpha_continuous, self.log_alpha_discrete], lr=a.learning_rate)
         self.precision = MixedPrecision(config.runtime.amp_mode, self.device,
                                         ("critic", "actor", "alpha") if self.algorithm == "masac" else ("critic", "actor"))
         self.updates = self.actor_updates = 0
@@ -95,17 +96,12 @@ class MASAC(nn.Module):
         # float32.min * alpha>1 overflows, even though the destination has p=0.
         logs = logs.masked_fill(probs == 0, 0)
         active = (observation[:, 9] > .5).to(continuous.dtype)
-        continuous = continuous * active[:, None]
+        continuous = canonical_continuous(continuous, observation, 0, learn_power=self.learn_power)
         has_rf_head = self.continuous_dim > self.config.motion_dim
-        if not self.learn_power and has_rf_head:
-            continuous = torch.cat((continuous[:, :-1], continuous[:, -1:] * 0), -1)
-        # No RF head -> include BOTH motor-axis log densities. Historical
-        # RF head -> only include TX entropy when the link is actually used.
-        motor_logp = parts[:, :-1].sum(-1) if has_rf_head else parts.sum(-1)
-        conditional_logp = (motor_logp +
-                            (1 - probs[:, 0]) * parts[:, -1] if self.learn_power
-                            else motor_logp) * active
-        return continuous, conditional_logp, probs, logs
+        # SILENT prevents new requests, not RF control of pending frames.
+        # Fixed RF is not a sampled control and contributes no density.
+        controlled = parts if self.learn_power or not has_rf_head else parts[:, :-1]
+        return continuous, controlled.sum(-1) * active, probs, logs
 
     def _sample_agents(self, observations, deterministic=False):
         """Sample every UAV policy; shared actors use one B*N forward pass."""
@@ -168,8 +164,6 @@ class MASAC(nn.Module):
         b, k = len(state), self.destinations
         alternatives = joint.detach()[:, None].expand(-1, k, -1, -1).clone()
         choices = continuous[:, None].expand(-1, k, -1).clone()
-        if self.continuous_dim > self.config.motion_dim:
-            choices[:, 0, -1] = 0
         alternatives[:, :, index, :self.continuous_dim] = choices
         alternatives[:, :, index, self.continuous_dim:] = torch.eye(k, device=self.device, dtype=alternatives.dtype)[None]
         repeated_state = state[:, None].expand(-1, k, -1).reshape(b * k, -1)
@@ -190,8 +184,6 @@ class MASAC(nn.Module):
         b, n, k = len(state), self.num_uavs, self.destinations
         alternatives = joint.detach()[None, :, None].expand(n, -1, k, -1, -1).clone()
         choices = continuous.transpose(0, 1)[:, :, None].expand(-1, -1, k, -1).clone()
-        if self.continuous_dim > self.config.motion_dim:
-            choices[:, :, 0, -1] = 0
         indices = torch.arange(n, device=self.device)
         alternatives[indices, :, :, indices, :self.continuous_dim] = choices
         alternatives[indices, :, :, indices, self.continuous_dim:] = torch.eye(k, device=self.device, dtype=alternatives.dtype)
@@ -219,14 +211,8 @@ class MASAC(nn.Module):
         agent, row, route = route_mask.transpose(0, 1).nonzero(as_tuple=True)
         alternatives = joint.detach().index_select(0, row)
         own = continuous[row, agent]
-        # Silent has zero RF power only when an RF head exists (never zero vy).
-        if self.continuous_dim > self.config.motion_dim:
-            power = own[:, -1:].masked_fill(route[:, None] == 0, 0)
-            cont_part = torch.cat((own[:, :-1], power), dim=-1)
-        else:
-            cont_part = own
         one_hot = F.one_hot(route, k).to(alternatives.dtype)
-        replacement = torch.cat((cont_part, one_hot), dim=-1).to(alternatives.dtype)
+        replacement = torch.cat((own, one_hot), dim=-1).to(alternatives.dtype)
         alternatives[torch.arange(len(row), device=row.device), agent] = replacement
         q1, q2 = critic(state.index_select(0, row), alternatives)
         values = torch.minimum(q1, q2)
@@ -243,8 +229,6 @@ class MASAC(nn.Module):
         b, n, k = len(state), self.num_uavs, self.destinations
         alternatives = joint.detach()[None, :, None].expand(n, -1, k, -1, -1).clone()
         choices = continuous.transpose(0, 1)[:, :, None].expand(-1, -1, k, -1).clone()
-        if self.continuous_dim > self.config.motion_dim:
-            choices[:, :, 0, -1] = 0
         indices = torch.arange(n, device=self.device)
         alternatives[indices, :, :, indices, :self.continuous_dim] = choices
         alternatives[indices, :, :, indices, self.continuous_dim:] = torch.eye(
@@ -264,7 +248,13 @@ class MASAC(nn.Module):
         data = tensor_batch(batch, self.device)
         a = self.config.masac
         vectorized = self.config.runtime.vectorize_critics
+        # The original SAC dual temperature must remain finite even after
+        # resume/optimizer overshoot. Align with VanillaMASAC's bounded alpha.
+        with torch.no_grad():
+            self.log_alpha_continuous.clamp_(-10.0,5.0)
+            self.log_alpha_discrete.clamp_(-10.0,5.0)
         alpha_c, alpha_d = self.log_alpha_continuous.exp().detach(), self.log_alpha_discrete.exp().detach()
+        next_alive=(data['next_observation'][:,:,9]>.5).to(alpha_c.dtype)
         with torch.no_grad():
             joint, logs, probs, log_probs, continuous = self._joint_sample(data["next_observation"])
             if self.share_critic_parameters:
@@ -277,8 +267,8 @@ class MASAC(nn.Module):
                 # decentralized agents sample independently. This mean is NOT
                 # an average of the team reward or of per-agent entropy.
                 expected_q = (probs * q).sum(-1).mean(-1)
-                entropy_bonus = -(alpha_d[None, :] * (probs * log_probs).sum(-1)
-                                  + alpha_c[None, :] * logs).sum(-1)
+                entropy_bonus = -((alpha_d[None, :] * (probs * log_probs).sum(-1)
+                                  + alpha_c[None, :] * logs)*next_alive).sum(-1)
                 target = soft_bellman_target(data["reward"], data["terminated"],
                                              expected_q + entropy_bonus, a.gamma)
             else:
@@ -288,7 +278,12 @@ class MASAC(nn.Module):
                 for i, critic in enumerate(self.target_critics):
                     q = (qs[:, i] if vectorized
                          else self._expected_q(critic, data["next_state"], joint, continuous[:, i], i))
-                    soft = (probs[:, i] * (q - alpha_d[i] * log_probs[:, i])).sum(-1) - alpha_c[i] * logs[:, i]
+                    # Independent critics regress the same team return as
+                    # the shared critic; parameter sharing must not change
+                    # the team's soft Bellman objective.
+                    entropy_bonus = -((alpha_d[None, :] * (probs * log_probs).sum(-1)
+                                      + alpha_c[None, :] * logs)*next_alive).sum(-1)
+                    soft = (probs[:, i] * q).sum(-1) + entropy_bonus
                     targets.append(soft_bellman_target(data["reward"], data["terminated"], soft, a.gamma))
                 target = torch.stack(targets, 1)
         replay_joint = joint_action(data["continuous"], data["destination"], self.destinations,
@@ -309,8 +304,9 @@ class MASAC(nn.Module):
             critic_loss = critic_loss * len(self.critics)
         critic_step = (lambda *args: self.precision.step("critic", *args, grad_clip_mode=a.grad_clip_mode)) if self.precision.enabled else (lambda *args: step_optimizer(*args, grad_clip_mode=a.grad_clip_mode))
         critic_grad = critic_step(critic_loss, self.critic_optimizer, self.critics.parameters(), a.grad_clip_norm, collect_metrics)
+        if self.precision.enabled and not self.precision.last_applied["critic"]:
+            return {"critic_optimizer_applied": 0., "critic_gradient_clipped": 0.}
         self.updates += 1
-        # Passive loss collector; original MASAC critic step is unchanged.
         dense_sink = getattr(self, "_dense_loss_sink", None)
         if dense_sink is not None:
             dense_sink.record("critic_loss", critic_loss)
@@ -326,7 +322,15 @@ class MASAC(nn.Module):
     @autocast_update
     def update_actor(self, batch, collect_metrics=True):
         data, a = tensor_batch(batch, self.device), self.config.masac
+        # No policy/temperature SGD when every UAV is retired. In particular,
+        # stepping Adam with zero gradient would still apply stale momentum.
+        active_mask=(data['observation'][:,:,9]>.5)
+        if not bool(active_mask.any()):
+            return {}
         vectorized = self.config.runtime.vectorize_critics
+        with torch.no_grad():
+            self.log_alpha_continuous.clamp_(-10.0,5.0)
+            self.log_alpha_discrete.clamp_(-10.0,5.0)
         alpha_c, alpha_d = self.log_alpha_continuous.exp().detach(), self.log_alpha_discrete.exp().detach()
         target_discrete_ratio = self.discrete_entropy_target_ratio()
         with torch.no_grad():
@@ -369,17 +373,18 @@ class MASAC(nn.Module):
                     continuous, logp, probs, log_probs = self._sample(actor, obs, agent_index=i)
                 q = (qs[:, i] if qs is not None
                      else self._expected_q(self.critics[i], data["state"], base_joint, continuous, i))
-                loss = (alpha_c[i] * logp + (probs * (alpha_d[i] * log_probs - q)).sum(-1)).mean()
+                active=active_mask[:,i].to(logp.dtype)
+                count=active.sum().clamp_min(1.0)
+                policy_term=alpha_c[i]*logp+(probs*(alpha_d[i]*log_probs-q)).sum(-1)
+                loss=(policy_term*active).sum()/count
                 actor_losses.append(loss)
-                entropies_c.append(-logp.detach().mean())
-                entropies_d.append(-(probs.detach() * log_probs.detach()).sum(-1).mean())
-                active = (obs[:, 9] > .5).float()
-                controls = (self.continuous_dim - probs[:, 0].detach() if self.learn_power
-                            else self.continuous_dim - int(self.continuous_dim > self.config.motion_dim))
-                targets_c.append((a.target_continuous_entropy / self.continuous_dim * controls * active).mean())
+                entropies_c.append(-(logp.detach()*active).sum()/count)
+                entropies_d.append(-((probs.detach()*log_probs.detach()).sum(-1)*active).sum()/count)
+                target_c = a.target_continuous_entropy * active
+                targets_c.append(target_c.sum()/count)
                 if a.mask_aware_discrete_entropy_target:
                     choices = valid_destinations(obs, self.destinations).sum(-1).float()
-                    target_d = (target_discrete_ratio * choices.log()).mean()
+                    target_d = (target_discrete_ratio * choices.log()*active).sum()/count
                 else:
                     # BenchMARL/TorchRL DiscreteSACLoss receives the fixed
                     # action-space cardinality even when the actor is masked.
@@ -388,20 +393,35 @@ class MASAC(nn.Module):
                 targets_d.append(target_d)
             actor_step = (lambda *args: self.precision.step_actors(*args, grad_clip_mode=a.grad_clip_mode)) if self.precision.enabled else (lambda *args: step_actor_optimizers(*args, grad_clip_mode=a.grad_clip_mode))
             if self.share_actor_parameters:
-                step_losses = [torch.stack(actor_losses).mean()]
+                step_losses = [torch.stack(actor_losses)[active_mask.any(0)].mean()]
                 parameter_groups = [self.actors[0].parameters()]
             else:
-                step_losses = actor_losses
-                parameter_groups = [actor.parameters() for actor in self.actors]
-            actor_grads = actor_step(step_losses, self.actor_optimizers, parameter_groups,
-                                     a.grad_clip_norm, collect_metrics)
+                # Keep independent Adam moments frozen for fully dead agents.
+                eligible=[i for i in range(self.num_uavs) if bool(active_mask[:,i].any())]
+                step_losses=[actor_losses[i] for i in eligible]
+                parameter_groups=[self.actors[i].parameters() for i in eligible]
+            active_optimizers=(self.actor_optimizers if self.share_actor_parameters else
+                               [self.actor_optimizers[i] for i in eligible])
+            step_grads=actor_step(step_losses,active_optimizers,parameter_groups,
+                                  a.grad_clip_norm,collect_metrics)
+            actor_grads=step_grads if self.share_actor_parameters else [
+                step_grads[eligible.index(i)] if i in eligible else
+                torch.zeros_like(step_grads[0]) for i in range(self.num_uavs)]
+            if self.precision.enabled and not self.precision.last_applied["actor"]:
+                return {"actor_optimizer_applied": 0.}
             actor_losses = [loss.detach() for loss in actor_losses]
             probe_metrics = probe.metrics()
         finally:
             probe.__exit__(None, None, None)
             self.critics.requires_grad_(True)
         hc, hd, tc, td = (torch.stack(v) for v in (entropies_c, entropies_d, targets_c, targets_d))
-        before_c, before_d = self.log_alpha_continuous.detach().clone(), self.log_alpha_discrete.detach().clone()
+        available_c = (data["observation"][:, :, 9] > .5).any(0)
+        if a.mask_aware_discrete_entropy_target:
+            available_d = ((valid_destinations(data["observation"], self.destinations).sum(-1)>1)
+                           & (data["observation"][:,:,9]>.5)).any(0)
+        else:
+            available_d = available_c
+        self.alpha_optimizer.set_masks([available_c,available_d])
         # Hybrid-MASAC gives each agent its own J(alpha_i^c) and J(alpha_i^d).
         # Sum the independent objectives because all per-agent temperatures are
         # stored in one optimizer; averaging would silently divide every alpha
@@ -413,34 +433,27 @@ class MASAC(nn.Module):
         else:
             temperature_c = self.log_alpha_continuous
             temperature_d = self.log_alpha_discrete
-        alpha_loss = (temperature_c * (hc - tc) + temperature_d * (hd - td)).sum()
+        alpha_loss = (temperature_c * (hc - tc) * available_c + temperature_d * (hd - td) * available_d).sum()
         alpha_step = (lambda *args: self.precision.step("alpha", *args, grad_clip_mode=a.grad_clip_mode)) if self.precision.enabled else (lambda *args: step_optimizer(*args, grad_clip_mode=a.grad_clip_mode))
         alpha_grad = alpha_step(alpha_loss, self.alpha_optimizer,
                        [self.log_alpha_continuous, self.log_alpha_discrete], a.grad_clip_norm, collect_metrics)
         with torch.no_grad():
-            available_c = (data["observation"][:, :, 9] > .5).any(0)
-            if a.mask_aware_discrete_entropy_target:
-                available_d = (valid_destinations(data["observation"], self.destinations).sum(-1) > 1).any(0)
-            else:
-                # Source behavior keeps optimizing alpha_d against the fixed
-                # target even if this particular batch/state has one valid action.
-                available_d = torch.ones(self.num_uavs, dtype=torch.bool, device=self.device)
-            self.log_alpha_continuous.copy_(torch.where(available_c, self.log_alpha_continuous, before_c))
-            self.log_alpha_discrete.copy_(torch.where(available_d, self.log_alpha_discrete, before_d))
+            self.log_alpha_continuous.clamp_(-10.0,5.0)
+            self.log_alpha_discrete.clamp_(-10.0,5.0)
         self.actor_updates += 1
         dense_sink = getattr(self, "_dense_loss_sink", None)
         if dense_sink is not None:
-            # Actor and temperature objectives come from real completed updates.
-            dense_sink.record("actor_loss", torch.stack(actor_losses).mean())
+            dense_sink.record("actor_loss", torch.stack(actor_losses)[active_mask.any(0)].mean())
             dense_sink.record("actor_grad_norm", torch.stack(actor_grads).mean())
             dense_sink.record("alpha_loss", alpha_loss)
         if not collect_metrics:
             return {}
         return scalar_metrics({**probe_metrics, "actor_grad_norm": torch.stack(actor_grads).mean(),
                                "alpha_grad_norm": alpha_grad,
-                               "actor_loss": torch.stack(actor_losses).mean(),
+                               "actor_loss": torch.stack(actor_losses)[active_mask.any(0)].mean(),
                                "continuous_entropy": hc.mean(), "discrete_entropy": hd.mean(),
                                "target_discrete_entropy_ratio": target_discrete_ratio,
+                               "target_continuous_entropy":tc.mean(),
                                "alpha_continuous": self.log_alpha_continuous.exp().mean(),
                                "alpha_discrete": self.log_alpha_discrete.exp().mean()})
 
@@ -450,7 +463,9 @@ class MASAC(nn.Module):
             target_parameter.lerp_(parameter, self.config.masac.tau)
 
     def update(self, batch, collect_metrics=True):
+        before = self.updates
         critic = self.update_critic(batch, collect_metrics)
+        if self.updates == before: return critic
         actor = self.update_actor(batch, collect_metrics)
         self.update_targets()
         return {**critic, **actor}

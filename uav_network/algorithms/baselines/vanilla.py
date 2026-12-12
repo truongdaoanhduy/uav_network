@@ -82,6 +82,9 @@ class GPUHybridReplayBuffer:
         disc_dim: int,
         device: torch.device,
     ) -> None:
+        for name,value in dict(capacity=capacity,num_agents=num_agents,obs_dim=obs_dim,
+                               state_dim=state_dim,cont_dim=cont_dim,disc_dim=disc_dim).items():
+            if type(value) is not int or value<=0:raise ValueError(f'{name} must be a positive integer')
         self.capacity = int(capacity)
         self.num_agents = int(num_agents)
         self.device = device
@@ -117,6 +120,11 @@ class GPUHybridReplayBuffer:
         batch = int(obs.shape[0])
         if batch <= 0:
             return
+        for value in (obs,next_obs,state,next_state):
+            if not bool(torch.isfinite(value).all()) or bool((value.abs()>torch.finfo(torch.float16).max).any()):
+                raise ValueError('FP16 replay observation/state must be finite and fit float16; use FP32 replay otherwise')
+        for value in (act_cont,act_disc_onehot,rewards,dones):
+            if not bool(torch.isfinite(value).all()):raise ValueError('Nonfinite replay transition')
         obs_d = obs.to(self.device, dtype=torch.float16, non_blocking=True)
         next_obs_d = next_obs.to(self.device, dtype=torch.float16, non_blocking=True)
         state_d = state.to(self.device, dtype=torch.float16, non_blocking=True)
@@ -141,21 +149,31 @@ class GPUHybridReplayBuffer:
             (self.mask, mask_d),
             (self.next_mask, next_mask_d),
         )
-        if end <= self.capacity:
-            s = slice(self.ptr, end)
+        if batch>self.capacity:
+            dropped=batch-self.capacity
+            start=(self.ptr+dropped)%self.capacity
+            pairs=tuple((dst,src[dropped:]) for dst,src in pairs)
+            kept=self.capacity
+        else:
+            start=self.ptr
+            kept=batch
+        if start+kept <= self.capacity:
+            s = slice(start, start+kept)
             for dst, src in pairs:
                 dst[s].copy_(src, non_blocking=True)
         else:
-            n1 = self.capacity - self.ptr
-            n2 = batch - n1
+            n1 = self.capacity - start
+            n2 = kept - n1
             for dst, src in pairs:
-                dst[self.ptr :].copy_(src[:n1], non_blocking=True)
+                dst[start :].copy_(src[:n1], non_blocking=True)
                 dst[:n2].copy_(src[n1:], non_blocking=True)
 
         self.ptr = end % self.capacity
         self.size = min(self.size + batch, self.capacity)
 
     def sample(self, batch_size: int) -> Dict[str, torch.Tensor]:
+        if self.size==0:raise ValueError('Cannot sample empty replay')
+        if type(batch_size) is not int or batch_size<=0:raise ValueError('batch_size must be a positive integer')
         idx = torch.randint(0, self.size, (batch_size,), device=self.device)
         return {
             "obs": self.obs[idx].float(),
@@ -351,4 +369,11 @@ class VanillaMATD3:
             for ps, pd in zip(src_p, dst_p):
                 pd.mul_(1.0 - self.tau).add_(ps, alpha=self.tau)
 
-from uav_network.algorithms.baselines.vanilla_masac import VanillaStochasticHybridActor, VanillaMASAC
+# Public backward-compatible MASAC re-exports must be lazy: eager import here
+# makes `import vanilla_masac` fail while vanilla_masac is importing the base
+# actor/critic utilities from this module (D2-C18).
+def __getattr__(name: str):
+    if name in ("VanillaStochasticHybridActor", "VanillaMASAC"):
+        from uav_network.algorithms.baselines import vanilla_masac
+        return getattr(vanilla_masac, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

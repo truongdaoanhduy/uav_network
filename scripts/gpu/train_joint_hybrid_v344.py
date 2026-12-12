@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""V344 CPU pilot: one hybrid MATD3 jointly learns XY, P_HELLO, P_DATA, DATA recipient.
+
+Actual DSDV/802.11b PHY/MAC from V341; 8-way recipient mask from decoded HELLO.
+No full training, CUDA parity or convergence claim. Learned P_DATA is
+per-frame. MAC and network-layer ACKs stay fixed at 100mW. Does not overwrite old checkpoints.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import sys
+
+import numpy as np
+import torch
+import warp as wp
+
+ROOT=Path(__file__).resolve().parents[2]
+sys.path[:0]=[str(ROOT),str(ROOT/'research/zhang_xue/src')]
+
+from scripts.gpu.hello_data_experiment_v338 import _counters,_fresh_stats
+from scripts.gpu.network_peer_observation_v347 import network_actor85_by_recipient_id_v347
+from scripts.gpu.recipient_world_v341 import recipient_mask_v341
+from scripts.gpu.data_power_world_v343 import make_data_power_world_v343
+from uav_network.algorithms.baselines.hybrid_matd3_v344 import HybridMATD3V344
+
+
+def _obs95(world,last_hello,last_data):
+    o=network_actor85_by_recipient_id_v347(world,learner_device='cpu')
+    mask=recipient_mask_v341(world,learner_device='cpu')
+    # Last selected local RF powers are known *to this UAV*, not peer oracle.
+    # They are part of Markov observation as normalized actions in [-1,1].
+    lo=.025; delta=.5-.025
+    h=(2.*(last_hello-lo)/delta-1.).unsqueeze(-1)
+    d=(2.*(last_data-lo)/delta-1.).unsqueeze(-1)
+    return torch.cat((o,h,d,mask.float()),dim=-1).contiguous()
+
+
+def _sample(replay, size:int, rng):
+    chosen=rng.choice(len(replay),size=size,replace=False)
+    return {key:torch.stack([replay[k][key] for k in chosen],0) for key in replay[0]}
+
+
+def _frame_radio_energy_j_per_world(world):
+    n=world.network.data
+    us=wp.to_torch(n['tx_airtime'])[:,:6].to(torch.float32)
+    correction=(wp.to_torch(n['hello_extra_energy_j'])[:,:6].to(torch.float32)
+                +wp.to_torch(n['data_extra_energy_j'])[:,:6].to(torch.float32))
+    # Per-node actual transmitted microseconds; 100mW RF baseline => 1W DC.
+    # Correction is both HELLO and DATA PA deltas; no energy for untransmitted actions.
+    energy=(us*1e-6+correction).sum(-1)
+    if not bool(torch.isfinite(energy).all()) or bool((energy<0).any()):
+        raise RuntimeError('Invalid measured radio TX joules')
+    return energy
+
+
+def run_joint_cpu_v344(*,envs:int=8,steps:int=12,seed:int=44,
+                       batch_size:int=16,learning_starts:int=2,
+                       updates_per_step:int=1,epsilon:float=.3):
+    if envs<1 or steps<1 or steps>1000 or batch_size<1 or learning_starts<0 or updates_per_step<0:
+        raise ValueError('Invalid pilot parameters')
+    if not 0<=epsilon<=1:raise ValueError('Invalid epsilon')
+    torch.manual_seed(seed);np.random.seed(seed)
+    rng=np.random.default_rng(seed)
+    world=make_data_power_world_v343(envs=envs,seed=seed)
+    model=HybridMATD3V344(obs_dim=95,device='cpu',seed=seed,max_learned_power_w=.5)
+    last_hello=torch.full((envs,6),.1)
+    last_data=torch.full((envs,6),.1)
+    replay=[];last={};counters=_counters(world)
+    peer_before=world.network.data['stats_peer'].numpy().astype(np.int64).copy()
+    sent=np.zeros(8,dtype=np.int64)
+    totals={k:0 for k in ('gcs_delivered','gcs_offered','peer_delivered','actual_hello_packets','mac_retries')}
+    hello_power_sum=data_power_sum=energy_sum=0.;overflow=0
+    metrics=[]
+    for t in range(steps):
+        obs=_obs95(world,last_hello,last_data).detach().clone()
+        action=model.act(obs,epsilon=1. if t<learning_starts else epsilon)
+        cont=action['continuous'].detach().clone()
+        if t<learning_starts:
+            cont=model._project_executed_xy(torch.rand_like(cont)*2-1)
+            cont*= (obs[...,9:10]>.5)
+        dest=action['destination'].detach().clone()
+        sent+=np.bincount(dest.numpy().ravel(),minlength=8)
+        p_hello=(.025+(.5-.025)*(cont[...,2]+1.)/2.).contiguous()
+        p_data=(.025+(.5-.025)*(cont[...,3]+1.)/2.).contiguous()
+        world.step_radio_power(wp.from_torch(cont[...,:2].contiguous()),
+                               wp.from_torch(dest.to(torch.int32).contiguous()),p_hello,p_data)
+        next_obs=_obs95(world,p_hello,p_data).detach().clone()
+        diff,counters=_fresh_stats(world,counters)
+        peer_now=world.network.data['stats_peer'].numpy().astype(np.int64)
+        delta_peer=peer_now-peer_before
+        if bool((delta_peer<0).any()):raise RuntimeError('Nonmonotone peer delivery counter')
+        peer_before=peer_now.copy()
+        delivered=torch.as_tensor(diff['pdr_gcs_received'],dtype=torch.float32)
+        peer=torch.as_tensor(delta_peer,dtype=torch.float32)
+        tries=torch.as_tensor(diff['stats_retry'],dtype=torch.float32)
+        tx_energy=_frame_radio_energy_j_per_world(world)
+        mission=wp.to_torch(world.buffers['reward']).float().clone()
+        # Pilot reward, not paper Zhang verbatim: prefer delivered evidence;
+        # penalize PA energy on actual TX airtime and real MAC retry cost.
+        reward=mission+2.*delivered+.2*peer-10.*tx_energy-.02*tries
+        terminated=wp.to_torch(world.buffers['terminated']).float().clone()
+        done=wp.to_torch(world.buffers['done']).bool().clone()
+        for e in range(envs):
+            replay.append({'observation':obs[e], 'next_observation':next_obs[e],
+                           'continuous':cont[e], 'one_hot':action['one_hot'][e],
+                           'reward':reward[e], 'terminated':terminated[e]})
+        if len(replay)>4096:replay=replay[-4096:]
+        if t>=learning_starts and len(replay)>=batch_size:
+            for _ in range(updates_per_step):
+                last=model.update(_sample(replay,batch_size,rng))
+                metrics.append(last)
+        totals['gcs_delivered']+=int(diff['pdr_gcs_received'].sum())
+        totals['gcs_offered']+=int(diff['pdr_gcs_offered'].sum())
+        totals['actual_hello_packets']+=int(diff['stats_control_generated_v312'].sum())
+        totals['peer_delivered']+=int(delta_peer.sum())
+        totals['mac_retries']+=int(diff['stats_retry'].sum())
+        hello_power_sum+=float(p_hello.sum())
+        data_power_sum+=float(p_data.sum())
+        energy_sum+=float(tx_energy.sum())
+        overflow+=int(np.count_nonzero(world.network.data['overflow'].numpy()))
+        if overflow:raise RuntimeError('MAC event overflow; pilot invalid')
+        if bool(done.any()):
+            world.auto_reset_gpu()
+            counters=_counters(world)
+            peer_before=world.network.data['stats_peer'].numpy().astype(np.int64).copy()
+        last_hello=torch.where(done[:,None],torch.full_like(p_hello,.1),p_hello).detach()
+        last_data=torch.where(done[:,None],torch.full_like(p_data,.1),p_data).detach()
+    losses=[float(v[key]) for v in metrics for key in ('critic_loss','actor_loss') if v.get(key) is not None]
+    if not all(np.isfinite(x) for x in losses):raise RuntimeError('Nonfinite hybrid loss')
+    return {
+        'profile':'V344_JOINT_HYBRID_MATD3_CPU_PILOT',
+        'envs':envs,'steps':steps,'seed':seed,
+        'action_schema':'xy2+p_hello1+p_data1+dest8',
+        'actor_obs_dim':95,'critic_state_dim':570,'critic_joint_action_dim':72,
+        'algorithm':'hybrid CTDE MATD3 + straight-through Gumbel-Softmax categorical; not vanilla MATD3',
+        'training_updates':model.updates,'last_loss':last,
+        'gcs_delivered':totals['gcs_delivered'],
+        'gcs_offered':totals['gcs_offered'],
+        'peer_delivered':totals['peer_delivered'],
+        'actual_hello_packets':totals['actual_hello_packets'],
+        'mac_retries':totals['mac_retries'],
+        'mean_hello_power_w':hello_power_sum/(envs*6*steps),
+        'mean_data_power_w':data_power_sum/(envs*6*steps),
+        'total_uav_radio_tx_energy_j':energy_sum,
+        'app_action_counts':{
+            'silent':int(sent[0]),'to_peers':int(sent[1:7].sum()),
+            'to_gcs':int(sent[7]),'non_silent':int(sent[1:].sum()),
+            'by_code':[int(x) for x in sent]},
+        'mac_overflow_worlds':overflow,'losses_finite':True,
+        'learned_data_power':True,'radio_rx_idle_energy_accounted':False,
+        'cuda_parity_tested':False,'full_20k_training_completed':False,
+        'caveat':'Limited 8-way, peer evidence traffic with real MAC; no statistical claims about learned policy superiority or paper equivalence.',
+    }
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--envs',type=int,default=8)
+    p.add_argument('--steps',type=int,default=12)
+    p.add_argument('--seed',type=int,default=44)
+    p.add_argument('--batch-size',type=int,default=16)
+    p.add_argument('--learning-starts',type=int,default=2)
+    p.add_argument('--updates-per-step',type=int,default=1)
+    p.add_argument('--epsilon',type=float,default=.3)
+    p.add_argument('--output',type=Path,required=True)
+    a=p.parse_args()
+    if a.output.exists():raise ValueError('Refuse to overwrite a prior report')
+    r=run_joint_cpu_v344(envs=a.envs,steps=a.steps,seed=a.seed,
+        batch_size=a.batch_size,learning_starts=a.learning_starts,
+        updates_per_step=a.updates_per_step,epsilon=a.epsilon)
+    a.output.write_text(json.dumps(r,indent=2,ensure_ascii=False)+'\n')
+    print(json.dumps(r,indent=2,ensure_ascii=False))
+
+if __name__=='__main__':main()

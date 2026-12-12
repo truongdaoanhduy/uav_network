@@ -1,0 +1,44 @@
+[
+  {
+    "stage": "V394_original",
+    "commit": "5c97de4ec7f81a81e069a49bffd1dca930899e6e",
+    "branch": "original/V394",
+    "message": "feat(cpu): V394 MAC equal-time parity, DSDV anti-farm, mature PDR and Pareto ablations",
+    "patch_in_zip": null
+  },
+  {
+    "stage": "Domain1",
+    "commit": "a9cb7807815fded017d46404dc40109e756001e8",
+    "branch": "fix/v394-domain1-cpu-20261211",
+    "message": "fix(v394): domain-1 CPU-verified physics and energy fixes",
+    "patch_in_zip": "audit/domain1/PATCH_V394_D1.diff"
+  },
+  {
+    "stage": "Domain2",
+    "commit": "5da2889a50ec7e1146e23eca8c07409d07740de6",
+    "branch": "fix/v394-domain2-cpu-20261211",
+    "message": "fix(v394): domain-2 DS/AoI blackout fusion CPU verification",
+    "patch_in_zip": "audit/domain2/PATCH_V394_D2.diff"
+  },
+  {
+    "stage": "Domain3",
+    "commit": "f6cf829c42f17310985e690aa7558284eefc255e",
+    "branch": "fix/v394-domain3-cpu-20261211",
+    "message": "fix(v394): Domain3 PHY RF SINR diffraction and radio energy CPU audit",
+    "patch_in_zip": "audit/domain3/PATCH_V394_D3.diff"
+  },
+  {
+    "stage": "Domain4",
+    "commit": "389ba5d7305921c38c8d7549facfd35426d7bce9",
+    "branch": "fix/v394-domain4-cpu-20261211",
+    "message": "fix(v394): domain4 MAC queue ACK retry PDR CPU evidence",
+    "patch_in_zip": "audit/domain4/PATCH_V394_D4.diff"
+  },
+  {
+    "stage": "Domain5",
+    "commit": "1d7d85abfb1fe1cf5c0c307d45aa5b5ae678bd05",
+    "branch": "fix/v394-domain5-cpu-20261211",
+    "message": "fix(v394): domain5 world reset obs energy reward metrics CPU audit",
+    "patch_in_zip": "audit/domain5/PATCH_V394_D5.diff"
+  }
+]

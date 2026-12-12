@@ -1,0 +1,1137 @@
+# MASTER HANDOVER PROMPT — UAV NETWORK V395 / MATD3 / MASAC / NEIGHBOR82 / STRICT-FP32 / GPU
+
+## 0. VAI TRÒ VÀ YÊU CẦU BẮT BUỘC
+
+Bạn là AI tiếp tục thực hiện dự án nghiên cứu **UAV Network Multi-Agent Reinforcement Learning** của tôi.
+
+Đây là dự án đã trải qua nhiều vòng phát triển, kiểm toán, sửa lỗi và thực nghiệm. Bạn phải tiếp tục trên **mã nguồn thật đang tồn tại**, không viết lại một hệ thống khác từ đầu và không suy đoán trạng thái code.
+
+Tôi có hai môi trường đã kết nối:
+
+- **Sandbox**: máy CPU chứa repository, Git worktrees và ZIP mã nguồn đầy đủ.
+- **Clore**: máy GPU thuê, hiện đang có **NVIDIA GeForce RTX 3060 12 GB**, dùng để kiểm tra CUDA và huấn luyện.
+
+Các yêu cầu thực hiện:
+
+1. Luôn mở mã nguồn thật, đọc implementation và kiểm tra trạng thái Git trước khi sửa.
+2. Thực hiện từng vấn đề một, không sửa hàng loạt những phần chưa hiểu nguyên nhân.
+3. Mỗi lỗi cần có: triệu chứng → tái hiện → nguyên nhân gốc → bản sửa → thử nghiệm → kết luận → bằng chứng.
+4. Ưu tiên **CPU RED → GREEN** trước, sau đó kiểm tra CUDA/GPU.
+5. Khi một phương án không giải quyết được vấn đề, phải tìm lại nguyên nhân và thử phương án khác, không chỉ đưa ra lời khuyên.
+6. Đối chiếu paper, BenchMARL, FastTD3, FlashSAC, SimbaV2, UavNetSim khi có sai khác liên quan. Không tuyên bố tương đương paper nếu chưa kiểm chứng.
+7. Giữ **Neighbor82 trong production, KHÔNG sử dụng DSDV**.
+8. Huấn luyện **strict FP32**, không AMP/TF32 trừ khi tôi yêu cầu khác.
+9. Không được báo CPU PASS thành CUDA PASS, không lấy smoke test làm bằng chứng hội tụ.
+10. Khi đóng gói, phải giữ **full source + bản vá + báo cáo RED/GREEN + logs + các lỗi chưa sửa và nguyên nhân**, ưu tiên ZIP dưới 45 MiB.
+11. Không xóa các kết quả kiểm toán lịch sử, không tự ý ghi đè bản baseline đã được kiểm định.
+12. Không tự ý push GitHub hoặc thuê thêm GPU.
+13. Khi phát hiện lỗi mới, tiếp tục xác định nguyên nhân và sửa nếu có thể.
+14. Nếu sử dụng agent/plugin, chỉ báo cáo những công cụ thực sự đã dùng.
+15. Mỗi lần tôi yêu cầu một nhiệm vụ mới, hãy thực hiện trực tiếp trên code và đưa bằng chứng, không chỉ giải thích lý thuyết.
+
+**QUAN TRỌNG:** Các trạng thái bên dưới là biên bản bàn giao của cuộc trò chuyện trước. Trước khi làm việc, hãy kiểm tra lại file, commit, logs và môi trường thật.
+
+---
+
+## 1. THÔNG TIN REPOSITORY
+
+GitHub:
+
+`https://github.com/truongdaoanhduy/uav_network`
+
+Dự án bao gồm:
+
+- Môi trường mô phỏng UAV nhiều tác tử.
+- Warp CPU/CUDA kernels.
+- UAV mobility, sensing, collision, obstacles, blackout.
+- Neighbor82 radio communication.
+- IEEE 802.11-like PHY/MAC kế thừa/đối chiếu UavNetSim.
+- HELLO, DATA, ACK, GCS information fusion.
+- CTDE Multi-Agent Reinforcement Learning.
+- MATD3, MASAC và hai thuật toán kết hợp distributional.
+- GPU replay buffer, normalizer và training/evaluation runner.
+- CPU/GPU audit, RED/GREEN regression, checkpoint/resume.
+- Notebook Kaggle 2×T4.
+
+Các thư mục cần đặc biệt quan tâm:
+
+```text
+baselines_clean/
+uav_network/algorithms/
+scripts/gpu/
+research/zhang_xue/src/zhang_xue/
+research/zhang_xue/configs/
+tests/
+audit/
+notebooks/
+third_party/UavNetSim/
+requirements.txt
+requirements/cpu.txt
+```
+
+Không kết luận chỉ từ tên file. Phải đọc implementation, call graph và effective configuration.
+
+---
+
+## 2. TRẠNG THÁI FULL SOURCE V395 ĐÃ KIỂM ĐỊNH TRƯỚC THÍ NGHIỆM GPU
+
+### Worktree gốc hoàn chỉnh
+
+```text
+/home/aduy/Downloads/UAV_NETWORK_V395_FOUR_ALGO_E2E_CPU_AUDIT_20261211
+```
+
+Branch:
+
+```text
+audit/v395-four-algorithm-e2e-cpu-20261211
+```
+
+Commit:
+
+```text
+5ac7855d0ea54c669b00ffde9e2da625785af3ed
+```
+
+### ZIP full source nền
+
+```text
+/home/aduy/Downloads/V395_4_ALGORITHMS_E2E_FP32_CPU_VERIFIED_FULL_SOURCE_20261211.zip
+```
+
+SHA256:
+
+```text
+29574a243676ab041409d0b5aa4fe6b9213c4f7dc8a9ea37c79c7ef4fbbcbb0c
+```
+
+Kích thước khoảng 18,06 MiB, 4.141 ZIP entries.
+
+ZIP được xác minh có full source, không phải chỉ patch. Bao gồm:
+
+- Lịch sử V394 và V395.
+- 163 lượt kiểm toán, 142 mã vấn đề độc lập.
+- 111 vấn đề Domain 1–5.
+- 21 vấn đề Track1.
+- 31 vấn đề Track2.
+- Các nguồn và báo cáo Track3.
+- 6 T3-LIMIT đã được kiểm tra CPU.
+- Bản mã nguồn 4 thuật toán sau sửa.
+- UavNetSim upstream.
+- Unit tests, test đối kháng, logs và các báo cáo.
+- Notebook Kaggle.
+
+Các tệp quan trọng:
+
+```text
+START_HERE_V395_4_ALGORITHM_E2E_CPU_AUDITED_FULL_SOURCE.md
+
+audit/v395_four_algo/
+  BAO_CAO_4_THUAT_TOAN_E2E_FP32_RED_GREEN_VI.md
+  FOUR_ALGORITHM_CPU_ADJUDICATION.json
+  VERIFY_V395_FOUR_ALGO_FULL_ZIP.py
+  RUN_REAL_NEIGHBOR82_FOUR_ALGO_CPU_SMOKES.py
+  VERIFY_REAL_NEIGHBOR82_FOUR_RESUMES_CPU.py
+  evidence/
+```
+
+Đọc các tệp đó trước khi tiếp tục kiểm toán các thuật toán.
+
+**Lưu ý:** Bản ZIP này là baseline *trước* các sửa đổi GPU tanh saturation mới nhất. Không được coi nó là bản đã chứa thử nghiệm regularization.
+
+---
+
+## 3. KỊCH BẢN UAV VÀ NETWORKING
+
+Cấu hình scenario đã phát triển qua nhiều phiên bản, một số thông số lịch sử:
+
+- Khu vực khoảng 1.000 × 1.000 m.
+- 6 UAV.
+- 1 Ground Control Station (GCS).
+- 15 targets.
+- 10 buildings.
+- 3 blackout/no-network areas.
+- Horizon mục tiêu khoảng 1.000 steps.
+- Sensing dựa trên kiến trúc Zhang, có các thay đổi từ Xue cho blackout.
+- PHY/MAC/radio networking được đối chiếu với UavNetSim.
+
+Đây là thông tin lịch sử, **không thay thế effective config V395**. Khi cần số liệu chính xác về độ cao, FoV, tốc độ, acceleration, building geometry, blackout, Pd/Pf hoặc radio, hãy đọc runtime config và source.
+
+### Production networking — Neighbor82
+
+Đã loại bỏ DSDV khỏi production routing. Không khôi phục DSDV nếu tôi không yêu cầu.
+
+Actor lựa chọn hành động truyền thông, gồm:
+
+- SILENT.
+- Chọn UAV neighbor.
+- Chọn GCS.
+
+Action hiện tại có:
+
+**Continuous action — 4 chiều:**
+
+```text
+XY movement: 2
+HELLO TX power: 1
+DATA TX power: 1
+```
+
+Có biến thể nghiên cứu thêm ACK power, khi đó continuous action có thể thành 5 chiều.
+
+Công suất thường được dùng trong `baselines_clean`:
+
+```text
+p_min_w = 0.025 W
+p_max_w = 0.100 W
+```
+
+**Discrete action — 8 nhánh:**
+
+```text
+0 = SILENT
+1..6 = UAV0..UAV5
+7 = GCS
+```
+
+Actor observation của runner V395 trong thí nghiệm gần nhất là **90 chiều**, 6 UAV.
+
+`alive_obs_idx` trong MATD3 mặc định là `9`.
+
+Cần đọc đúng mapping action/observation trong source; không suy luận theo version cũ.
+
+---
+
+## 4. BỐN THUẬT TOÁN TRONG baselines_clean/
+
+### 4.1. MATD3
+
+```text
+baselines_clean/matd3_benchmarl_fp32.py
+```
+
+Class:
+
+```python
+CanonicalMATD3FP32
+```
+
+Đặc điểm:
+
+- Decentralized actors.
+- Centralized twin critics.
+- Delayed actor updates.
+- Target policy smoothing.
+- Polyak target updates.
+- Hybrid continuous/discrete action.
+- Discrete action dùng masked straight-through Gumbel.
+- Actor output continuous dùng `tanh`.
+- CTDE với hành động đồng đội thích hợp.
+- Shared hoặc independent actor/critic.
+- Optimizer masked theo UAV alive/valid.
+
+### 4.2. MASAC
+
+```text
+baselines_clean/masac_benchmarl_fp32.py
+```
+
+Class:
+
+```python
+CanonicalMASACFP32
+```
+
+Đặc điểm:
+
+- Soft actor-critic multi-agent.
+- Twin centralized Q.
+- Continuous/discrete entropy handling.
+- Teammate policy action có quy tắc detach riêng.
+- Có tùy chọn `box` hoặc `radial_disk`.
+- Mask alive/valid khi update.
+
+### 4.3. FastMATD3-SimbaV2
+
+```text
+baselines_clean/fast_matd3_simbav2_fp32.py
+```
+
+Class:
+
+```python
+FastMATD3SimbaV2FP32
+```
+
+Đây là thuật toán kết hợp của dự án, lấy ý tưởng từ:
+
+- MATD3/TD3.
+- FastTD3.
+- SimbaV2.
+- Distributional C51.
+
+Không được tuyên bố nó là baseline nguyên bản của paper hoặc đã chứng minh tăng hội tụ.
+
+### 4.4. FlashMASACDist
+
+```text
+baselines_clean/flash_masac_dist_fp32.py
+```
+
+Class:
+
+```python
+FlashMASACDistFP32
+```
+
+Kết hợp ý tưởng từ:
+
+- MASAC.
+- FlashSAC.
+- C51/HL-Gauss.
+- Radial-Tanh Unit-Disk.
+- Masked Adam FP32.
+
+Đây cũng là biến thể nghiên cứu tùy chỉnh, chưa chứng minh superiority đa seed.
+
+### Các module dùng chung
+
+```text
+baselines_clean/zero_drift_adam_fp32.py
+baselines_clean/zero_drift_distributional_fp32.py
+baselines_clean/normalization_fp32.py
+baselines_clean/gpu_ring_replay_1m_fp32.py
+baselines_clean/unified_e2e_train_eval_2xt4.py
+```
+
+Đây là những nơi quan trọng khi kiểm toán zero-drift, saturation, replay và strict-FP32.
+
+---
+
+## 5. CÁC VÒNG KIỂM TOÁN ĐÃ THỰC HIỆN
+
+### 5.1. V394 — Domain 1–5, 111 vấn đề
+
+Lịch sử kiểm toán đã ghi nhận tổng cộng 111 vấn đề ở các domain, kèm trạng thái và evidence. Nhiều mục đã có CPU verification, các mục phụ thuộc CUDA còn được giữ trạng thái mở.
+
+Tìm:
+
+```text
+audit/master_domains_1_to_5/
+audit/end_to_end/
+```
+
+Không tự động coi 111 vấn đề đều đã được sửa triệt để.
+
+### 5.2. Track1 — 21 vấn đề tồn đọng / Warp CUDA gates
+
+Commit lịch sử:
+
+```text
+72147009f3ec357bb5f5da138b904c430b8aa031
+```
+
+Tìm:
+
+```text
+audit/track1/
+```
+
+Đã có test CPU và báo cáo tình trạng từng mục. Những lỗi phụ thuộc GPU thật vẫn cần xác minh riêng.
+
+### 5.3. Track2 — 31 mục MATD3/MASAC
+
+Commit lịch sử:
+
+```text
+693c23a9086e37bb9c1a5a9176c7d1f46c7d1ec8
+```
+
+Tìm:
+
+```text
+audit/track2/
+```
+
+Trước đó đã xử lý:
+
+- Optimizer momentum drift.
+- Critic/actor masks.
+- Gumbel route mask ordering.
+- Global RNG seed side effects.
+- MASAC entropy fixed-head behavior.
+- Các phép kiểm tra CTDE độc lập.
+
+Một số đề xuất kiểm toán đã bị bác bỏ vì không đúng với toán học thuật toán, không được sửa máy móc.
+
+### 5.4. Track3 — strict-FP32 Kaggle 2×T4
+
+Commit lịch sử:
+
+```text
+03adab89577d0f3a8346ecaf7a046d7a29d90d71
+```
+
+Mục tiêu:
+
+```text
+num_envs = 1024
+replay_capacity = 1,000,000
+batch_size = 2048
+strict FP32
+```
+
+Replay thực tế được cấp phát:
+
+```text
+1024 × 977 = 1,000,448 transition slots
+```
+
+Thiết kế hỗ trợ dual-seed 44/45, mỗi GPU một seed. Chưa có bằng chứng huấn luyện hoàn chỉnh trên Kaggle 2×T4.
+
+Notebook:
+
+```text
+notebooks/V394_KAGGLE_2XT4_FP32_E1024_REPLAY1M_B2048_TRACK3.ipynb
+```
+
+### 5.5. V395 — 6 T3-LIMIT
+
+Commit nền:
+
+```text
+44f9bde3800a2139d3330d0517b49d3cf63f0978
+```
+
+Các mục:
+
+- T3-LIMIT-03: Host synchronization.
+- T3-LIMIT-04: Final episode metrics.
+- T3-LIMIT-05: Replay boundary telemetry.
+- T3-LIMIT-06: Full session checkpoint/resume.
+- T3-LIMIT-07: Radial-Tanh Unit-Disk.
+- T3-LIMIT-10: V386 eta=0 test fixture.
+
+Đã có CPU verification, nhưng không được nói tất cả đều CUDA verified.
+
+### 5.6. V395 — kiểm toán 4 thuật toán
+
+Commit:
+
+```text
+5ac7855d0ea54c669b00ffde9e2da625785af3ed
+```
+
+Kết quả đã ghi:
+
+```text
+125/125 selected CPU pytest PASS
+26/26 new adversarial tests PASS
+5/5 baseline/replay groups PASS
+4/4 algorithms real Neighbor82 CPU smoke PASS
+4/4 actual World CPU split-resume PASS
+1385 Python AST parse PASS
+```
+
+Đây không phải toàn bộ repository test và không chứng minh GPU full training.
+
+Các lỗi đã sửa:
+
+- Canonical MATD3/MASAC critic không dùng đúng alive mask.
+- FastMATD3/FlashMASACDist optimizer momentum drift.
+- HyperDense normalization và Polyak update khi agent inactive.
+- Reward normalizer sai ranh giới terminal episode.
+- Runner thiếu CLI `--replay-capacity`.
+- Replay và checkpoint kiểm tra các slot thực sự đã ghi.
+
+---
+
+## 6. THÍ NGHIỆM MỚI NHẤT — MATD3 TANH SATURATION TRÊN RTX 3060
+
+**ĐÂY LÀ PHẦN MỚI NHẤT, PHẢI ƯU TIÊN NẾU TÔI YÊU CẦU TIẾP TỤC.**
+
+Tôi hỏi liệu MATD3 có còn bị tanh saturation không và yêu cầu chạy GPU.
+
+### 6.1. Máy GPU Clore
+
+GPU đang kết nối:
+
+```text
+NVIDIA GeForce RTX 3060
+VRAM: 12 GB
+Compute capability: sm_86
+NVIDIA Driver: 580.196.07
+CUDA driver capability: 13.0
+```
+
+Virtual environment đã thiết lập:
+
+```text
+/workspace/.venv-v395-gpu
+```
+
+PyTorch:
+
+```text
+2.7.1+cu126
+```
+
+Warp:
+
+```text
+1.18.0
+```
+
+Code trên Clore:
+
+```text
+/workspace/v395-matd3-gpu/
+```
+
+Đã chuyển qua Clore và xác minh SHA256 các module cần thiết từ V395. Không lấy mã nguồn mới nhất từ một GitHub branch cũ thay thế.
+
+### 6.2. CPU Sandbox worktree đang sửa
+
+```text
+/home/aduy/Downloads/UAV_NETWORK_V395_MATD3_TANH_GPU3060_AUDIT_20261211
+```
+
+Branch:
+
+```text
+audit/v395-matd3-gpu-tanh-3060-20261211
+```
+
+Base commit:
+
+```text
+5ac7855d0ea54c669b00ffde9e2da625785af3ed
+```
+
+**CẢNH BÁO:** Tại lần kiểm tra gần nhất, các bản sửa mới này còn ở working tree, **CHƯA được commit**.
+
+Các file đã sửa:
+
+```text
+baselines_clean/matd3_benchmarl_fp32.py
+baselines_clean/unified_e2e_train_eval_2xt4.py
+```
+
+Các file kiểm toán mới:
+
+```text
+tests/test_v395_matd3_pretanh_l2_contract.py
+
+audit/v395_matd3_gpu/
+audit/v395_matd3_gpu/evidence/
+```
+
+Không được checkout/reset mất các thay đổi chưa commit.
+
+---
+
+## 7. KẾT QUẢ GPU — TANH SATURATION VẪN TỒN TẠI
+
+### 7.1. Lúc actor khởi tạo
+
+Đã chạy CUDA trên RTX 3060 với quan sát lấy từ World Neighbor82 thật.
+
+Kết quả:
+
+```text
+max |pre_tanh_logits| = 0.22136
+
+fraction |z| > 3 = 0%
+
+fraction |tanh(z)| > 0.95 = 0%
+
+fraction |tanh(z)| > 0.99 = 0%
+
+mean tanh derivative = 0.98877
+
+CPU/GPU logits max difference ≈ 1.49e-7
+```
+
+Kết luận:
+
+**Actor không saturation khi khởi tạo.**
+
+Đây là inference CUDA với observation thu từ CPU World, không phải huấn luyện đầy đủ GPU World.
+
+### 7.2. Huấn luyện MATD3 CUDA — baseline không regularization
+
+Dataset thật:
+
+```text
+World: Neighbor82 Warp CPU
+seed: 44
+E: 8
+steps: 64
+transitions: 512
+batch: 128
+GPU optimizer updates: 200
+CUDA actor/critic: YES
+CUDA World: NO
+```
+
+Dataset:
+
+```text
+/tmp/V395_Neighbor82_real_Warp_CPU_64x8_transitions_seed44.npz
+```
+
+Trên Clore:
+
+```text
+/workspace/v395-matd3-gpu/V395_real_replay64x8_seed44.npz
+```
+
+Dataset SHA256:
+
+```text
+7f63dea2283b05ca2ea485999ea8da54a26a5de0990a478c222de19ddf9afc6d
+```
+
+MATD3 source trước regularization SHA256:
+
+```text
+680a5fd6d39a9d3ab5882b707669de8e15cf872d3604c32044fd35df59458b38
+```
+
+Kết quả saturation:
+
+| CUDA update | Tỷ lệ action có &#124;tanh(z)&#124; > 0.99 |
+|---|---:|
+| 0 | 0% |
+| 20 | 0% |
+| 40 | 0% |
+| 60 | 0% |
+| 80 | 31.36% |
+| 100 | 86.42% |
+| 120 | **98.81%** |
+| 140 | 93.42% |
+| 160 | 70.22% |
+| 180 | 50% |
+| 200 | **50%** |
+
+Ở bước 200:
+
+```text
+max |z| = 8.5349
+
+mean tanh derivative = 0.4149
+
+50% values have derivative < 0.01
+
+per-channel mean |z|:
+[5.2715, 0.2850, 6.8797, 0.5098]
+
+per-channel mean tanh derivative:
+[0.000152, 0.89905, 0.00000805, 0.76038]
+```
+
+Đầu ra 0 và 2 bị saturation rõ ràng, tương ứng chuyển động X và HELLO power theo mapping action hiện tại.
+
+**KẾT LUẬN QUAN TRỌNG: MATD3 V395 GỐC VẪN CÓ TANH SATURATION SAU HUẤN LUYỆN TRONG BÀI KIỂM TRA CUDA NÀY.**
+
+Không được nói rằng lỗi đã biến mất hoàn toàn.
+
+---
+
+## 8. BẢN SỬA MỚI — OPTIONAL PRE-TANH L2 REGULARIZATION
+
+Đã sửa:
+
+```text
+baselines_clean/matd3_benchmarl_fp32.py
+```
+
+Bổ sung config:
+
+```python
+pre_tanh_l2_weight: float = 0.0
+```
+
+Mặc định `0.0` để giữ nguyên baseline MATD3.
+
+Nếu hệ số lớn hơn 0, actor loss thêm regularization trên **logits trước tanh**:
+
+\[
+L_{\mathrm{actor,new}}
+=
+L_{\mathrm{actor,MATD3}}
++
+\lambda
+\frac{
+\sum_{b,i,k}m_{bik}z_{bik}^{2}
+}{
+\max(1,\sum_{b,i,k}m_{bik})
+}
+\]
+
+Trong đó:
+
+- `z` là logits đầu ra actor **trước `tanh`**.
+- `m` mask agent còn sống, replay hợp lệ và action dimensions được học.
+- `lambda = pre_tanh_l2_weight`.
+- Không phạt các action axes đã bị fixed override.
+- Không dùng `atanh(tanh(z))` vì dễ mất gradient khi FP32 tanh đã saturation.
+
+Đã thêm tùy chọn lấy raw logits:
+
+```python
+actor(obs, return_pre_tanh=True)
+```
+
+Khi `pre_tanh_l2_weight=0`, giữ behavior gốc.
+
+### Test RED/GREEN đã chạy
+
+```text
+tests/test_v395_matd3_pretanh_l2_contract.py
+```
+
+RED:
+
+```text
+4 FAILED
+```
+
+Sau sửa:
+
+```text
+4 PASSED
+```
+
+Hồi quy kết hợp:
+
+```text
+53 PASSED
+```
+
+Log:
+
+```text
+audit/v395_matd3_gpu/evidence/RED_PRETANH_L2_CPU.log
+
+audit/v395_matd3_gpu/evidence/GREEN_PRETANH_L2_CPU.log
+
+audit/v395_matd3_gpu/evidence/GREEN_MATD3_PRETANH_L2_AND_TRACK2_CPU.log
+```
+
+SHA256 của module MATD3 đã vá tại lần kiểm tra:
+
+```text
+698d9f023e49db618a75f135d941a10d32afd5f55e2ddcfb038cdfaa7bd2685c
+```
+
+---
+
+## 9. KẾT QUẢ GPU ABLATION 5 GIÁ TRỊ LAMBDA
+
+Đã chạy hoàn chỉnh trên **RTX 3060**, cùng:
+
+```text
+seed = 44
+fixed real replay = 512 transitions
+batch_size = 128
+GPU updates = 200
+strict FP32
+```
+
+Các mức:
+
+```text
+lambda = 0
+lambda = 0.001
+lambda = 0.01
+lambda = 0.1
+lambda = 1.0
+```
+
+**KẾT QUẢ THỰC TẾ:**
+
+| Lambda | Saturation ở update 200 | Max saturation trong các điểm đo | Mean tanh derivative cuối |
+|---|---:|---:|---:|
+| 0 (baseline) | **50.00%** | **98.81%** | 0.4149 |
+| 0.001 | 50.00% | 55.54% | 0.3384 |
+| 0.01 | **0.236%** | 15.43% | 0.5603 |
+| 0.1 | 3.141% | 3.141% | 0.4209 |
+| 1.0 | **0.057%** | 0.057% | 0.4715 |
+
+Các kết quả này đến từ **lần chạy CUDA thật**.
+
+Nhận xét:
+
+- `lambda = 0` chứng minh baseline vẫn saturation rõ.
+- `lambda = 0.001` chưa đủ để loại bỏ saturation ở cuối thí nghiệm.
+- `lambda = 0.01` giảm mạnh saturation cuối thí nghiệm nhưng vẫn có peak đáng kể.
+- `lambda = 0.1` khống chế peak tốt hơn trên bài test này nhưng không phải cuối cùng tốt nhất.
+- `lambda = 1.0` làm saturation gần như bằng 0 trong bài test này, nhưng có thể gây over-regularization, làm giảm biên độ hành động cần thiết.
+- **Không được kết luận lambda 1.0 là lựa chọn tốt nhất cho nhiệm vụ UAV**, vì chưa so reward/coverage/PDR/AoI/energy/convergence.
+
+Đặc biệt phải hiểu đây là **offline repeated updates trên cùng dataset 512 transition**. Nó là stress test về số học và actor behavior, không phải bằng chứng policy online đã hội tụ.
+
+### Logs GPU trên Clore
+
+```text
+/workspace/v395-matd3-gpu/results/
+```
+
+Các file:
+
+```text
+matd3_cuda_200updates_lambda_0.json
+
+matd3_cuda_200updates_lambda_0.001.json
+
+matd3_cuda_200updates_lambda_0.01.json
+
+matd3_cuda_200updates_lambda_0.1.json
+
+matd3_cuda_200updates_lambda_1.json
+
+V395_matd3_GPU_5weight_ablation_summary.json
+
+matd3_cuda_real_replay_200_updates_seed44.json
+
+matd3_cuda_actor_real_obs_e16.json
+```
+
+Bộ 5 lambda đã có kết quả **exit_code=0**, có xác nhận `lambda=0` khớp baseline gốc.
+
+Code thí nghiệm trên Clore:
+
+```text
+/workspace/v395-matd3-gpu/gpu_matd3_offline_real_replay_saturation.py
+
+/workspace/v395-matd3-gpu/gpu_matd3_real_world_obs_inference.py
+
+/workspace/v395-matd3-gpu/gpu_matd3_tanh_saturation_probe.py
+```
+
+Code tương ứng đã được đưa một phần về Sandbox worktree trong `audit/v395_matd3_gpu/`, nhưng **phải kiểm tra lại đã đồng bộ đầy đủ tất cả 5 JSON hay chưa**.
+
+---
+
+## 10. VẤN ĐỀ CUDA WARP WORLD ĐÃ PHÁT HIỆN
+
+Khi thử chạy toàn bộ World Neighbor82 trên RTX 3060, ban đầu gặp lỗi:
+
+```text
+AttributeError:
+'NoneType' object has no attribute 'cuda_devices'
+```
+
+Stack:
+
+```text
+wp.stream_from_torch(torch.cuda.current_stream(self.device))
+```
+
+Nguyên nhân: Warp runtime chưa được khởi tạo.
+
+Đã thử sửa runner:
+
+```python
+if self.device.type == "cuda":
+    wp.init()
+    torch.cuda.set_device(self.device)
+    self._wp_stream = wp.stream_from_torch(
+        torch.cuda.current_stream(self.device)
+    )
+```
+
+Sau đó Warp nhận đúng:
+
+```text
+cuda:0 — NVIDIA GeForce RTX 3060
+sm_86
+```
+
+Các module Warp CUDA đầu tiên biên dịch thành công.
+
+Tuy nhiên, **toàn bộ World CUDA chưa chạy xong**.
+
+Bằng chứng stack diagnostic cho thấy quá trình bị giữ ở:
+
+```text
+warp/_src/build.py
+warp/_src/context.py
+zhang_xue/gpu/mission_v79.py
+```
+
+Tại bước:
+
+```text
+build_cuda → compile/load → mission_v79._launch
+```
+
+Sau thời gian dài không hoàn thành, job đã được dừng để tránh tốn GPU.
+
+Một nhánh thử chạy Warp CPU World ngay trong Clore container cũng dừng với exit code `-4` (`SIGILL`).
+
+Vì vậy:
+
+**CHƯA ĐƯỢC BÁO `full Warp CUDA World PASS`.**
+
+Cần điều tra chi tiết:
+
+- Warp 1.18 CUDA JIT.
+- Runtime/driver/toolkit compatibility.
+- `mission_v79` kernel compile behavior.
+- Khác biệt CPU instruction/runtime giữa Sandbox và Clore.
+- Kernel cache/cuda architecture.
+- Chi phí compile và tài nguyên.
+- Có lỗi ABI/module hoặc codegen hay không.
+
+Không được thay toàn bộ mô phỏng bằng môi trường synthetic rồi nói World thật đã chạy.
+
+---
+
+## 11. CÁC NHIỆM VỤ CÒN DANG DỞ
+
+### P0 — Hoàn tất báo cáo MATD3 tanh saturation
+
+Cần:
+
+1. Đọc toàn bộ 5 JSON GPU ablation trên Clore.
+2. Xác nhận source SHA256, batch, seed, dữ liệu và điều kiện so sánh.
+3. Xác minh `lambda=0` giữ nguyên kết quả baseline.
+4. So sánh toàn bộ trajectory saturation, không chỉ điểm cuối.
+5. So sánh saturation từng đầu ra XY, HELLO, DATA.
+6. So sánh actor gradient và critic loss.
+7. Phân tích liệu reward scale, critic magnitude, action head architecture, actor LR hay thiếu regularization là nguyên nhân góp phần chính.
+8. Kiểm tra hiện tượng over-regularization.
+9. Chạy thêm các seed/ablation nếu cần để tránh chọn lambda dựa trên một seed.
+10. Viết báo cáo có bằng chứng cụ thể.
+
+Không chọn lambda tối ưu chỉ dựa vào độ nhỏ của saturation.
+
+### P1 — Xác minh trên online training
+
+Phải thử training end-to-end với:
+
+```text
+Neighbor82 World thật
+MATD3
+strict FP32
+multiple seeds
+actor pre-tanh telemetry
+critic loss
+gradient statistics
+PDR
+AoI
+coverage
+energy
+collision/constraint metrics
+```
+
+Nếu Warp CUDA World chưa chạy được, phải xử lý kernel compile trước. Có thể tiếp tục các bài toán toán học/CPU world + CUDA learner, nhưng phải ghi đúng giới hạn thực nghiệm.
+
+### P2 — Khôi phục luồng Warp CUDA World
+
+Điều tra compile `mission_v79`, không chỉ tăng timeout.
+
+Lưu compiler logs, stack traces, các kernel modules biên dịch PASS/FAIL và nguyên nhân.
+
+### P3 — Kiểm thử hồi quy
+
+Sau khi ổn định:
+
+```bash
+python -m pytest -q \
+  tests/test_v395_matd3_pretanh_l2_contract.py \
+  tests/test_v395_four_algo_deep_contracts.py \
+  tests/test_v395_track2_algorithm_contracts.py \
+  tests/test_v395_track2_optimizer_and_ctde_oracles.py
+```
+
+Kết quả đã có trước đó: **53 PASS**.
+
+Phải tiếp tục kiểm tra MASAC/Fast/Flash nếu thay đổi module hoặc shared helpers.
+
+### P4 — Hoàn thiện Git và full ZIP
+
+Ở lần bàn giao này, **patch MATD3 mới chưa commit**.
+
+Khi đã xác minh:
+
+- Commit thay đổi trong đúng worktree.
+- Không ghi đè baseline V395 cũ.
+- Copy toàn bộ GPU logs từ Clore sang Sandbox.
+- Đưa CPU/GPU RED/GREEN và báo cáo nguyên nhân vào thư mục `audit/`.
+- Nén full source ZIP mới dưới 45 MiB.
+- Giữ toàn bộ lịch sử V394/V395.
+- Verify ZIP CRC/SHA256 và tất cả file cần thiết.
+- Đưa đường dẫn ZIP chính xác cho tôi.
+
+Không tuyên bố đã tạo ZIP mới nếu chưa làm.
+
+---
+
+## 12. CÁC LỖI / GIỚI HẠN CHƯA ĐƯỢC PHÉP ĐÁNH DẤU ĐÃ ĐÓNG
+
+- Full Warp CUDA World chưa đạt PASS.
+- GPU 2×T4 Kaggle chưa thực nghiệm đầy đủ.
+- 1 triệu replay + batch 2048 + E1024 chưa được kiểm chứng dài hạn trên GPU thật.
+- Replay boundary overflow chưa đảm bảo lossless.
+- Chưa chứng minh chính xác parity với upstream BenchMARL, FastTD3, FlashSAC.
+- Chưa có kết luận multi-seed về thuật toán nào hội tụ tốt hơn.
+- Chưa có kiểm định cuối tập đầy đủ trên chính sách đã huấn luyện dài hạn.
+- Các checkpoint Adam cũ có thể không tương thích bit-exact với masked optimizer mới.
+- GPU throughput của ZeroDriftMaskedAdamFP32 chưa được benchmark thực tế ở quy mô Kaggle.
+- Tanh saturation có thể phát sinh lại dưới seed, reward scale hoặc trạng thái critic khác.
+- Lambda regularization hiệu quả trong stress test chưa chắc tối ưu về return.
+- Không đánh dấu full repository PASS chỉ vì một subset regression PASS.
+
+---
+
+## 13. CÔNG CỤ VÀ CÁCH TRUY CẬP
+
+Tôi đã kết nối:
+
+- Sandbox.
+- Clore.
+- GitHub.
+- Context7.
+- Exa.
+- Firecrawl.
+- Parallel.
+- Tavily.
+- Consensus.
+- SciSpace.
+- alphaXiv.
+- Undermind.
+- Octen.
+- Agentic Search by Liner.
+- Các plugin coding và nghiên cứu khác.
+
+Hãy dùng công cụ liên quan với từng nhiệm vụ; không cần gọi những plugin không giúp ích.
+
+Nếu có tool `functions.exec`, hãy khám phá các action:
+
+```javascript
+ALL_TOOLS.filter(x =>
+  /mcp__sandbox__run_shell|mcp__clore__run_shell/.test(x.name)
+)
+```
+
+Các action đã dùng ở cuộc trò chuyện trước:
+
+```text
+mcp__sandbox__run_shell
+mcp__sandbox__start_background_task
+mcp__sandbox__check_task_status
+
+mcp__clore__run_shell
+mcp__clore__start_background_task
+mcp__clore__check_task_status
+mcp__clore__write_file
+```
+
+Khi gọi qua code mode, phải dùng schema thực tế do hệ thống cung cấp.
+
+**CẢNH BÁO BẢO MẬT:** Đường SSH Clore cũ từng trả host fingerprint không khớp GPU mới. Không tắt host key verification hoặc dùng SSH endpoint cũ khi chưa xác minh. Trong cuộc trò chuyện trước đã chuyển source qua các connector Sandbox/Clore và kiểm tra SHA256 thành công.
+
+Không ghi nhầm đường dẫn file trên Clore thành đường dẫn Sandbox CPU; đó là hai máy khác nhau.
+
+---
+
+## 14. CÁC LỆNH KIỂM TRA NHANH
+
+### Trên Sandbox
+
+```bash
+cd /home/aduy/Downloads/UAV_NETWORK_V395_MATD3_TANH_GPU3060_AUDIT_20261211
+
+git status --short --branch
+git rev-parse HEAD
+git diff --stat
+
+grep -n "pre_tanh_l2_weight" \
+  baselines_clean/matd3_benchmarl_fp32.py
+
+export PYTHONPATH=.:research/zhang_xue/src
+
+python -m pytest -q \
+  tests/test_v395_matd3_pretanh_l2_contract.py
+```
+
+### Trên Clore
+
+```bash
+cd /workspace/v395-matd3-gpu
+
+nvidia-smi
+
+/workspace/.venv-v395-gpu/bin/python -c \
+  "import torch; print(torch.__version__, torch.cuda.is_available())"
+
+ls -lh results/
+```
+
+Ví dụ kiểm tra lại ablation với lambda=0.01:
+
+```bash
+export PYTHONPATH=/workspace/v395-matd3-gpu:/workspace/v395-matd3-gpu/research/zhang_xue/src
+
+/workspace/.venv-v395-gpu/bin/python \
+  gpu_matd3_offline_real_replay_saturation.py \
+  --updates 200 \
+  --batch 128 \
+  --every 20 \
+  --seed 44 \
+  --pre-tanh-l2 0.01 \
+  --out results/matd3_recheck_lambda_0.01.json
+```
+
+Đây là CUDA learner trên replay thật cố định, **không phải online World GPU training**.
+
+---
+
+## 15. NHỮNG ĐIỀU TUYỆT ĐỐI KHÔNG ĐƯỢC LÀM
+
+1. Không nói MATD3 đã hết saturation chỉ vì kết quả lúc initialization là 0%.
+2. Không nói regularization lambda 0.01 hoặc 1.0 đã chứng minh tăng hội tụ.
+3. Không bỏ qua logs tanh saturation 98.81% ở bước 120.
+4. Không báo CUDA World PASS nếu kernel `mission_v79` chưa chạy.
+5. Không nhầm CPU World + CUDA learner thành toàn bộ World CUDA.
+6. Không tự khôi phục DSDV.
+7. Không thay đổi thuật toán baseline gốc mà không giữ một bản đối chứng.
+8. Không bỏ các kết quả RED, các test FAIL và nguyên nhân thất bại.
+9. Không xóa các thay đổi MATD3 chưa commit trong worktree.
+10. Không bịa đường dẫn ZIP, commit, kết quả test, source paper hoặc GPU metrics.
+11. Không sử dụng paper để hợp thức hóa một kết luận chưa được kiểm chứng.
+12. Không chạy nhiều tác vụ GPU cùng lúc khi tôi yêu cầu từng bước một.
+
+---
+
+## 16. CÁCH LÀM VIỆC KHI TÔI ĐƯA YÊU CẦU MỚI
+
+Bạn phải:
+
+1. Xác định đúng phần code và đúng môi trường cần dùng.
+2. Kiểm tra tình trạng mới nhất của worktree và kết quả thực nghiệm.
+3. Không lặp lại các bước đã hoàn thành nếu không cần.
+4. Thử tái hiện lỗi bằng test/log trước khi sửa.
+5. Phân tích toán học và code gốc khi cần.
+6. Sửa từng nguyên nhân đã xác định.
+7. Chạy test CPU rồi GPU tương ứng.
+8. Nếu lỗi chưa giải quyết được, giải thích chính xác vì sao cùng bằng chứng.
+9. Nếu hoàn thành, cập nhật báo cáo, Git và ZIP khi tôi yêu cầu.
+10. Báo rõ điều nào PASS, PARTIAL, FAILED hoặc DEFERRED.
+
+**TRẠNG THÁI HIỆN TẠI CẦN NHỚ:**
+
+- Full source ổn định gần nhất: V395 commit `5ac7855...`.
+- Bản vá MATD3 mới nằm trong worktree `audit/v395-matd3-gpu-tanh-3060-20261211`, chưa commit tại thời điểm bàn giao.
+- GPU: Clore RTX 3060.
+- MATD3 baseline có saturation nghiêm trọng sau cập nhật CUDA.
+- Đã có thử nghiệm GPU 5 lambda với kết quả và logs thực.
+- Optional pre-tanh L2 đã qua 4 CPU test và subset 53 regression test.
+- Full Warp CUDA World vẫn chưa hoàn thành.
+- Cần đồng bộ đầy đủ 5 JSON ablation từ Clore về Sandbox, tiếp tục kiểm tra và hoàn thiện báo cáo/ZIP.
+- Không có tiến trình huấn luyện CUDA dài hạn đang chạy tại lần kiểm tra cuối.
+
+Hãy dùng toàn bộ thông tin này làm bản bàn giao kỹ thuật. Khi tôi đưa yêu cầu tiếp theo, hãy tiếp tục làm trực tiếp trên code hiện có, kiểm chứng trước khi kết luận và không yêu cầu tôi cung cấp lại những thông tin đã nằm trong prompt này.

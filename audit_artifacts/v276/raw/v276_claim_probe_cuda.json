@@ -1,0 +1,113 @@
+{
+  "model": "UAV_NETWORK_V275_H1000",
+  "device": "cuda:0",
+  "results": {
+    "pending_ack": {
+      "status": "PASS",
+      "data": {
+        "initial_dirty": 1,
+        "lost_ack_custody_timeline": [
+          {
+            "now_us": 0,
+            "dirty_gcs": 0
+          },
+          {
+            "now_us": 5000000,
+            "dirty_gcs": 0
+          },
+          {
+            "now_us": 9999999,
+            "dirty_gcs": 0
+          },
+          {
+            "now_us": 10000000,
+            "dirty_gcs": 1
+          }
+        ],
+        "scope": "one (source UAV,destination GCS) pending slot; not all forwarding",
+        "claim": "CONFIRMED_10_S_GATE"
+      }
+    },
+    "payload_order": {
+      "status": "PASS",
+      "data": {
+        "dirty_count": 80,
+        "packet_limit": 62,
+        "gpu_first_8_cell_ids": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "gpu_last_8_cell_ids": [
+          54,
+          55,
+          56,
+          57,
+          58,
+          59,
+          60,
+          61
+        ],
+        "newest_first_reference_first_8": [
+          79,
+          78,
+          77,
+          76,
+          75,
+          74,
+          73,
+          72
+        ],
+        "generation_range_sent": [
+          1,
+          62
+        ],
+        "claim": "CONFIRMED_CPU_GPU_PRIORITY_DIFFERENCE"
+      }
+    },
+    "ds_mass": {
+      "status": "PASS",
+      "data": {
+        "num_gpu_cases": 100,
+        "max_absolute_cpu_gpu_mass_difference": 1.2280696970456972e-07,
+        "diff_ge_2_rule_mismatches": [],
+        "uncertainty_ceiling_blocked_when_target_prob_ge_09": 0,
+        "claim": "CONFIRMED_FOR_THIS_CONFIG"
+      }
+    },
+    "rooftop_link": {
+      "status": "PASS",
+      "data": {
+        "blocking_roof": [
+          [
+            500.0,
+            500.0,
+            50.0,
+            -45.0,
+            110.0
+          ]
+        ],
+        "links": {
+          "rooftop_knife_edge": {
+            "gain": 3.57598370674065e-14,
+            "cpu_gain": 3.575988111311976e-14,
+            "snr_db": -20.89027149470349,
+            "eligible_6db": false
+          },
+          "rf_opaque": {
+            "gain": 0.0,
+            "cpu_gain": 0.0,
+            "snr_db": null,
+            "eligible_6db": false
+          }
+        },
+        "claim": "ROOFTOP_GAIN_NOT_EXACTLY_OPAQUE_BUT_MAY_BE_BELOW_RX_THRESHOLD"
+      }
+    }
+  }
+}

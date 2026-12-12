@@ -1,0 +1,81 @@
+{
+  "schema": "V398_PYTEST_EXECUTIONS",
+  "executions": [
+    {
+      "execution": "CPU_CONTRACTS_V3",
+      "testcase_elements": 19,
+      "passed": 19,
+      "failure_elements": 0,
+      "error_elements": 0,
+      "skipped": 0,
+      "xml": "audit/v398_method_trials/evidence/CPU_CONTRACTS_V3.xml",
+      "xml_sha256": "c8c8fe198a7c2dcc2896dcdfabf9de08f593f6f9c9886f9551cddccfa61c79a2",
+      "log": "audit/v398_method_trials/evidence/CPU_CONTRACTS_V3.log",
+      "log_sha256": "64f20dadb3821c27594cb74b54d780b2cefe6ac834fce0526bec3b7f4fa74fd2",
+      "device": "cpu",
+      "exit_code": 0,
+      "source_sha256": "6e980b802766ef093ecb6fba3e333bfb7a5f43304b888aac3c8f0552396e1938"
+    },
+    {
+      "execution": "CUDA_CONTRACTS_V1",
+      "testcase_elements": 9,
+      "passed": 9,
+      "failure_elements": 0,
+      "error_elements": 0,
+      "skipped": 0,
+      "xml": "audit/v398_method_trials/evidence/CUDA_CONTRACTS_V1.xml",
+      "xml_sha256": "b4984bc44e6825d7afd784438621d6872cd363ac39fff4d89f3b3157f61f6f1d",
+      "log": "audit/v398_method_trials/evidence/CUDA_CONTRACTS_V1.log",
+      "log_sha256": "7ce37fc2c9604d54f8e23a38589e056948fb6d506fa4e70ae5802b73712561be",
+      "device": "cuda:0",
+      "exit_code": 0,
+      "source_sha256": "e2c28d6e877460deed84389e19175ebb45eefc17fee9a7055247adc6e3f39594"
+    },
+    {
+      "execution": "METHOD_CONTRACTS_V1_CPU",
+      "testcase_elements": 14,
+      "passed": 13,
+      "failure_elements": 1,
+      "error_elements": 0,
+      "skipped": 0,
+      "xml": "audit/v398_method_trials/evidence/METHOD_CONTRACTS_V1_CPU.xml",
+      "xml_sha256": "116c4416e8151c53bee9d4cc7d495f094d1b2634d993c07dbd6d64f1b069fb8b",
+      "log": "audit/v398_method_trials/evidence/METHOD_CONTRACTS_V1_CPU.log",
+      "log_sha256": "60e13e9da227204b7587cd26847004353ab7d4c0b866f37173d5a672ef465f7f",
+      "device": "cpu",
+      "interpretation": "One overstrict test expected grad=None; torch.cat may allocate exactly zero gradients. Replaced with zero-influence assertion."
+    },
+    {
+      "execution": "METHOD_CONTRACTS_V2_CPU",
+      "testcase_elements": 18,
+      "passed": 18,
+      "failure_elements": 0,
+      "error_elements": 0,
+      "skipped": 0,
+      "xml": "audit/v398_method_trials/evidence/METHOD_CONTRACTS_V2_CPU.xml",
+      "xml_sha256": "1d732b02b524e697c042fe3beb8981e3422cc2dfce2b78d9cd54a099ebf9a038",
+      "log": "audit/v398_method_trials/evidence/METHOD_CONTRACTS_V2_CPU.log",
+      "log_sha256": "c4c729a43670971e7b74b7a23fac451543197613173c0407d00bfe70443cd364",
+      "device": "cpu"
+    },
+    {
+      "execution": "RED_MISSING_HARNESS",
+      "testcase_elements": 1,
+      "passed": 0,
+      "failure_elements": 0,
+      "error_elements": 1,
+      "skipped": 0,
+      "xml": "audit/v398_method_trials/evidence/RED_MISSING_HARNESS.xml",
+      "xml_sha256": "d456cef9d8d73dc6ba08a1a9f1f449dc9c70f434bf7b22979c762d98482a515b",
+      "log": "audit/v398_method_trials/evidence/RED_MISSING_HARNESS.log",
+      "log_sha256": "b0052403a1de6f8b661c4ee72b270c51d9863451042f98b0fc8acc05f1d76c3f",
+      "device": "cpu",
+      "interpretation": "Expected initial import/collection failure before audit module existed; not a production bug."
+    }
+  ],
+  "do_not_sum_overlapping_executions": true,
+  "current_gate_names": [
+    "CPU_CONTRACTS_V3",
+    "CUDA_CONTRACTS_V1"
+  ]
+}

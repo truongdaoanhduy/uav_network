@@ -57,14 +57,10 @@ if HAS_WARP:
         if s <= 0.0 or dt_s <= 0.0:
             return 0.0
         sdv = wp.max(1.0e-6, a_rel * dt_s)
-        d1 = sdv * dt_s
-        if s <= d1:
-            return s / dt_s
-        if s <= 3.0 * d1:
-            return (s / dt_s + sdv) * 0.5
-        if s <= 6.0 * d1:
-            return (s / dt_s + 3.0 * sdv) / 3.0
-        return (s / dt_s + 6.0 * sdv) * 0.25
+        # Invert dt*sum_{k>=0} max(v-k*a*dt,0), with no four-step cutoff.
+        y=s/(sdv*dt_s)
+        n=wp.max(1.0,wp.ceil((wp.sqrt(1.0+8.0*y)-1.0)*0.5))
+        return s/(n*dt_s)+sdv*(n-1.0)*0.5
 
     @wp.func
     def _rollout_safe_v96(

@@ -1,0 +1,103 @@
+[
+  {
+    "step": 1,
+    "ids": [
+      "V382-V1-C12",
+      "V382-V3-C01"
+    ],
+    "commit": "a572bef",
+    "finding": "GCS dirty intent counted by active resolver before admission",
+    "focused_pass": 29,
+    "skip_cuda": 0,
+    "status": "RED_GREEN_FIXED_CPU"
+  },
+  {
+    "step": 2,
+    "ids": [
+      "V382-V1-C01"
+    ],
+    "commit": "f7dfe54",
+    "finding": "Legacy unspecified ACK inherits current TX setting; explicit mission ACK retained",
+    "focused_pass": 27,
+    "skip_cuda": 0,
+    "status": "RED_GREEN_FIXED_CPU"
+  },
+  {
+    "step": 3,
+    "ids": [
+      "V382-V1-C02",
+      "V382-V3-C05"
+    ],
+    "commit": "64a09d0",
+    "finding": "E2E ACK snapshots explicit RF power independent of DATA learning",
+    "focused_pass": 26,
+    "skip_cuda": 0,
+    "status": "RED_GREEN_FIXED_CPU"
+  },
+  {
+    "step": 4,
+    "ids": [
+      "V382-V3-C02"
+    ],
+    "commit": "7ec4a7b",
+    "finding": "All eight allocated mode-2 ACK slots usable in single-channel mode",
+    "focused_pass": 40,
+    "skip_cuda": 3,
+    "status": "RED_GREEN_FIXED_CPU"
+  },
+  {
+    "step": 5,
+    "ids": [
+      "V382-V3-C04"
+    ],
+    "commit": "fb301f5",
+    "finding": "CCA observes actual direct ACK power",
+    "focused_pass": 16,
+    "skip_cuda": 2,
+    "status": "RED_GREEN_FIXED_CPU"
+  },
+  {
+    "step": 6,
+    "ids": [
+      "V382-V4-C15"
+    ],
+    "commit": "188b656",
+    "finding": "Dead radios cannot accrue carried ACK airtime",
+    "focused_pass": 9,
+    "skip_cuda": 1,
+    "status": "RED_GREEN_FIXED_CPU"
+  },
+  {
+    "step": 7,
+    "ids": [
+      "V382-V3-C13"
+    ],
+    "commit": "a31a37f",
+    "finding": "RF baseline synchronized independently of overlap SINR flag",
+    "focused_pass": 8,
+    "skip_cuda": 0,
+    "status": "RED_GREEN_FIXED_CPU"
+  },
+  {
+    "step": 8,
+    "ids": [
+      "V382-V1-C13"
+    ],
+    "commit": "f0e10c5",
+    "finding": "Neighbor82 routing profile and packet-mode flag must agree",
+    "focused_pass": 33,
+    "skip_cuda": 0,
+    "status": "RED_GREEN_FIXED_CPU"
+  },
+  {
+    "step": 9,
+    "ids": [
+      "V382-V3-C17"
+    ],
+    "commit": "1db1aa8",
+    "finding": "Selective reset clears complete ACK diagnostics and overlap tail",
+    "focused_pass": 8,
+    "skip_cuda": 2,
+    "status": "RED_GREEN_FIXED_CPU"
+  }
+]

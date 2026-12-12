@@ -33,6 +33,20 @@ from zhang_xue.belief.dempster_shafer import (
 from zhang_xue.configuration.loader import load_scenario
 from zhang_xue.environment.core import ZhangXue7NodePacketEnv
 from zhang_xue.gpu.mission_v79 import GPUWorldV79Params
+from zhang_xue.gpu.state_v67 import HAS_WARP, wp
+
+if HAS_WARP:
+    from zhang_xue.gpu.kernels.mission_v79_ds import _ds_v79
+
+    @wp.kernel
+    def ds_stability_v397(out: wp.array2d(dtype=wp.float32)):
+        for row in range(3):
+            p = 5000.0 if row < 2 else 0.0
+            n = 4998.0 if row == 0 else (5000.0 if row == 1 else 0.0)
+            m = _ds_v79(p, n, wp.float64(-1.6094379124341003),
+                        wp.float64(-1.6094379124341003))
+            for k in range(3):
+                out[row, k] = m[k]
 
 
 class TestV103DsOnlyScenario(unittest.TestCase):
@@ -162,7 +176,13 @@ class TestV103DsOnlyScenario(unittest.TestCase):
         ds_src = (ROOT / "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_ds.py").read_text(encoding="utf-8")
         self.assertNotIn("_bayes_from_counts_v91", ds_src)
         self.assertNotIn("_fuse_belief_v91", ds_src)
-        self.assertIn("wp.abs(logmf - logme) <= 1.0e-7", ds_src)
+        if not HAS_WARP:
+            self.skipTest("Warp CPU is required for the numerical stability check")
+        result = wp.zeros((3, 3), dtype=wp.float32, device="cpu")
+        wp.launch(ds_stability_v397, dim=1, inputs=[result], device="cpu")
+        np.testing.assert_allclose(result.numpy(),
+            [[25.0 / 26.0, 1.0 / 26.0, 0.0], [.5, .5, 0.0], [0.0, 0.0, 1.0]],
+            rtol=2e-6, atol=2e-6)
         self.assertIn("_mix_seed_v103", k_src)
         self.assertIn("_mix_seed_v103", r_src)
         self.assertIn("compute_dirty_dest_v67", m79_src)

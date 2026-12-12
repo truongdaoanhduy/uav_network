@@ -30,6 +30,7 @@ class _NetworkLifecycleMixin:
         rf_per_building_loss_db: float = 12.0,
         static_evidence_mode: str = "ewma_uq88",
         obs_schema_v2: bool = False,
+        cpu_ack_requires_relay_admission_optin: bool = False,
     ) -> None:
         if not (1 <= int(num_uavs) <= 30):
             raise ValueError(f"num_uavs must be in [1, 30], got {num_uavs}")
@@ -53,6 +54,9 @@ class _NetworkLifecycleMixin:
         self.ds_fusion_mode = str(ds_fusion_mode)
         self.coalesce_duplicate_queue = bool(coalesce_duplicate_queue)
         self.cpu_stop_and_wait_pending_gate = bool(cpu_stop_and_wait_pending_gate)
+        if type(cpu_ack_requires_relay_admission_optin) is not bool:
+            raise ValueError("cpu_ack_requires_relay_admission_optin must be a bool")
+        self.cpu_ack_requires_relay_admission_optin = cpu_ack_requires_relay_admission_optin
         self._origin_cursor: Dict[Tuple[int, int], int] = {}
         self.noise_power_w = float(noise_power_w)
         self.snr_th_lin = 10.0 ** (snr_threshold_db / 10.0)
@@ -129,6 +133,7 @@ class _NetworkLifecycleMixin:
         self.gcs_last_rx_us = np.full(self.num_cells, -1, dtype=np.int64)
         # Latest novel origin snapshot, even when its generation predates the freshest origin.
         self.gcs_last_novel_rx_us = np.full(self.num_cells, -1, dtype=np.int64)
+        self.gcs_trigger_gen_s = np.full(self.num_cells, -1, dtype=np.int32)
 
         # Per-radio TX airtime (us) — resets each env step by caller
         self.step_tx_airtime_us = np.zeros(self.radio_n, dtype=np.int64)
@@ -192,6 +197,7 @@ class _NetworkLifecycleMixin:
         self.gcs_latest_u_s.fill(-1)
         self.gcs_last_rx_us.fill(-1)
         self.gcs_last_novel_rx_us.fill(-1)
+        self.gcs_trigger_gen_s.fill(-1)
         self.step_tx_airtime_us.fill(0)
         for k in self.stats:
             self.stats[k] = 0
@@ -229,6 +235,15 @@ class _NetworkLifecycleMixin:
                 r.rx_locked_pkt = None
                 r.queue.clear()
                 self.routes[radio_id].clear()
+                for other in self.radios:
+                    if other.rx_locked_tx==radio_id:
+                        other.rx_locked_tx=-1
+                        other.rx_locked_pkt=None
+                        other.rx_locked_is_ack=False
+                        other.rx_locked_pkt_id=-1
+                        other.rx_corrupted=False
+                        other.rx_sig_w=0.0
+                        other.rx_max_interf_w=0.0
             self.update_channel_matrix()
 
 

@@ -1,0 +1,54 @@
+{
+  "case": "6 rounds, high 18 cell gens 1000, low 62 redirty each round, ACK each round",
+  "result": "PASS_PRIORITY_STARVATION_CORRECTED_IN_V276_ACTIVE_MODE",
+  "rounds": [
+    {
+      "tick": 0,
+      "selected_low_count": 44,
+      "selected_high_count": 18,
+      "high_ACKed_count": 18,
+      "last_low_ack_min": -1,
+      "pending_clear": true
+    },
+    {
+      "tick": 1,
+      "selected_low_count": 62,
+      "selected_high_count": 0,
+      "high_ACKed_count": 18,
+      "last_low_ack_min": 2,
+      "pending_clear": true
+    },
+    {
+      "tick": 2,
+      "selected_low_count": 62,
+      "selected_high_count": 0,
+      "high_ACKed_count": 18,
+      "last_low_ack_min": 3,
+      "pending_clear": true
+    },
+    {
+      "tick": 3,
+      "selected_low_count": 62,
+      "selected_high_count": 0,
+      "high_ACKed_count": 18,
+      "last_low_ack_min": 4,
+      "pending_clear": true
+    },
+    {
+      "tick": 4,
+      "selected_low_count": 62,
+      "selected_high_count": 0,
+      "high_ACKed_count": 18,
+      "last_low_ack_min": 5,
+      "pending_clear": true
+    },
+    {
+      "tick": 5,
+      "selected_low_count": 62,
+      "selected_high_count": 0,
+      "high_ACKed_count": 18,
+      "last_low_ack_min": 6,
+      "pending_clear": true
+    }
+  ]
+}

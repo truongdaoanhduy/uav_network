@@ -98,12 +98,14 @@ def test_route_telemetry_counts_only_live_positive_hop_routes_without_pruning():
     before = env.net.routes[0].copy()
     obs, _, _ = env._build_obs_state_mask()
     assert obs[0, 10] == 0.0
-    assert obs[0, 13] == .25  # Only peer2 remains active among four radio nodes.
+    # One live route among the three possible destinations, excluding self.
+    # Warp uses the same N_UAV = N_radio - 1 denominator.
+    assert obs[0, 13] == pytest.approx(1.0 / 3.0)
     assert env.net.routes[0] == before
     env.net.routes[0][env.gcs_id] = (1, 2, 9, now + 1)
     obs, _, _ = env._build_obs_state_mask()
     assert obs[0, 10] == 1.0
-    assert obs[0, 13] == .5
+    assert obs[0, 13] == pytest.approx(2.0 / 3.0)
 
 
 @pytest.mark.parametrize("comm_action_mode", ["compact_3", "per_peer"])
@@ -146,7 +148,7 @@ def test_continuous_aoi_penalty_uses_current_age_instead_of_running_mean():
     assert info["mean_gcs_aoi_mapwide_censored_s"] == 1.5
 
 
-def test_first_confirmation_uses_paired_freshest_reception_even_with_older_support():
+def test_first_confirmation_uses_older_novel_support_age_but_keeps_freshest_pair():
     env = _env(num_uavs=2, fov_radius_m=.01, aoi_reward_mode="exponential")
     env.true_targets.fill(False)
     env.true_targets[100] = True
@@ -173,9 +175,9 @@ def test_first_confirmation_uses_paired_freshest_reception_even_with_older_suppo
     receive_positive(1, 0, 2)  # Older novel support raises fused mass above .9.
     *_, info = env.step(*action)
     assert info["gcs_tp_confirmed"] == 1
-    # V250: support can change confirmation without refreshing the paired sample.
-    assert info["mean_first_tp_confirm_latency_s"] == 0.0
-    assert info["r_gcs_aoi"] == pytest.approx(6.0)
+    # D2-12: ten-second-old support must not inherit the first packet age zero.
+    assert info["mean_first_tp_confirm_latency_s"] == 10.0
+    assert info["r_gcs_aoi"] == pytest.approx(6.0 * np.exp(-10.0/env.cfg.t_ref_s), abs=5.1e-5)
     assert env.net.gcs_last_rx_us[100] == env.epoch_us + 1_000_000
     assert env.net.gcs_last_novel_rx_us[100] == env.epoch_us + 10_000_000
 

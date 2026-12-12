@@ -42,15 +42,75 @@ def zeng_propulsion_power_w(v_mps: float, cfg: ZengBatteryConfig = ZengBatteryCo
     return p_blade + p_ind + p_par
 
 
+def _worst_case_radio_step_j(
+    dt_s: float, tx_power_w: float, *,
+    radio_listen_power_w: float = 0.0,
+    ack_sidecar_slots: int = 0, ack_max_power_w: float = 0.0,
+    radio_power_w: float | None = None,
+) -> float:
+    """Conservative per-step PA + optional concurrent ACK sidecars + listen/RX."""
+    if not (math.isfinite(dt_s) and dt_s > 0):
+        raise ValueError('radio reserve dt_s must be finite and positive')
+    if not (math.isfinite(tx_power_w) and tx_power_w >= 0.):
+        raise ValueError('radio reserve tx_power_w must be finite nonnegative')
+    if not (math.isfinite(radio_listen_power_w) and radio_listen_power_w >= 0.):
+        raise ValueError('radio_listen_power_w must be finite nonnegative')
+    if type(ack_sidecar_slots) is not int or ack_sidecar_slots < 0:
+        raise ValueError('ack_sidecar_slots must be a nonnegative int')
+    if ack_sidecar_slots and not (math.isfinite(ack_max_power_w) and ack_max_power_w >= 0.):
+        raise ValueError('ack_max_power_w must be finite nonnegative')
+    if radio_power_w is not None:
+        if type(radio_power_w) not in (int,float) or not math.isfinite(radio_power_w) or radio_power_w<0.:
+            raise ValueError('radio_power_w must be finite nonnegative')
+        return dt_s*float(radio_power_w)
+    pa = rf_pa_dc_power_w(tx_power_w)
+    ack = ack_sidecar_slots * rf_pa_dc_power_w(ack_max_power_w)
+    return dt_s * (pa + ack + radio_listen_power_w)
+
+
 def steady_full_step_reserve_j(
     v_max_mps: float, dt_s: float, tx_power_w: float,
-    cfg: ZengBatteryConfig = ZengBatteryConfig(),
+    cfg: ZengBatteryConfig = ZengBatteryConfig(), *,
+    radio_listen_power_w: float = 0.0, ack_sidecar_slots: int = 0,
+    ack_max_power_w: float = 0.0, radio_power_w: float | None = None,
 ) -> float:
-    """Upper bound for steady level flight + at most one tick of own airtime."""
+    """Conservative steady flight reserve and worst-case radio loads."""
     v = float(v_max_mps)
     p_blade_max = cfg.p0_w * (1.0 + 3.0 * (v / cfg.u_tip_mps) ** 2)
     p_parasite_max = 0.5 * cfg.d0 * cfg.rho * cfg.s * cfg.area_m2 * v ** 3
-    return dt_s * (p_blade_max + cfg.pi_w + p_parasite_max + cfg.avionics_w + rf_pa_dc_power_w(tx_power_w))
+    return dt_s * (p_blade_max + cfg.pi_w + p_parasite_max + cfg.avionics_w) + _worst_case_radio_step_j(
+        dt_s, tx_power_w, radio_listen_power_w=radio_listen_power_w,
+        ack_sidecar_slots=ack_sidecar_slots, ack_max_power_w=ack_max_power_w,
+        radio_power_w=radio_power_w)
+
+
+
+def accel_full_step_reserve_v393_j(
+    v_max_mps:float, a_max_mps2:float, dt_s:float, tx_power_w:float,
+    cfg:ZengBatteryConfig=ZengBatteryConfig(), *,
+    radio_listen_power_w: float = 0.0, ack_sidecar_slots: int = 0,
+    ack_max_power_w: float = 0.0, radio_power_w: float | None = None,
+)->float:
+    """Conservative 1-second reserve bound for V393 acceleration-aware flight.
+
+    With |v_new|,|v_prev| <= vmax and |delta_v| <= amax*dt,
+    induced <= Pi*kappa**1.5; positive delta KE <= m*vmax*amax*dt,
+    additionally <= m*vmax^2/2. This is deliberately conservative.
+    """
+    vmax=float(v_max_mps);amax=float(a_max_mps2);dt=float(dt_s)
+    if not (math.isfinite(vmax) and math.isfinite(amax) and math.isfinite(dt)
+            and vmax>=0. and amax>=0. and dt>0.):
+        raise ValueError('V393 energy reserve requires finite positive geometry/time')
+    kappa=math.hypot(1.,amax/cfg.gravity_mps2)
+    blade=cfg.p0_w*(1.+3.*(vmax/cfg.u_tip_mps)**2)
+    induced=cfg.pi_w*kappa**1.5
+    parasite=.5*cfg.d0*cfg.rho*cfg.s*cfg.area_m2*vmax**3
+    kinetic=min(cfg.uav_mass_kg*vmax*amax*dt,
+                .5*cfg.uav_mass_kg*vmax*vmax)/(cfg.prop_efficiency*dt)
+    return dt*(blade+induced+parasite+kinetic+cfg.avionics_w) + _worst_case_radio_step_j(
+        dt, tx_power_w, radio_listen_power_w=radio_listen_power_w,
+        ack_sidecar_slots=ack_sidecar_slots, ack_max_power_w=ack_max_power_w,
+        radio_power_w=radio_power_w)
 
 
 def zeng_propulsion_power_with_accel_w(

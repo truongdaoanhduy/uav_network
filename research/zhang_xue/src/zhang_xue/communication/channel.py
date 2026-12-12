@@ -3,31 +3,42 @@ from .common import *
 
 class _NetworkChannelMixin:
 
-    def _aggregate_rx_power_at(self, node_id: int) -> float:
-        total_w = 0.0
+    def _channel_overlaps(self, ch_a: int, ch_b: int) -> bool:
+        if not getattr(self,'source_multichannel',False):
+            return True
+        return abs(int(ch_a)-int(ch_b))<5
+
+    def _aggregate_rx_power_at(self, node_id: int, channel_id: int = 1) -> float:
+        total_w=0.0
         for j in range(self.radio_n):
-            if j == node_id:
-                continue
-            if self.radios[j].mac_state in (ST_TX_DATA, ST_TX_MAC_ACK):
-                total_w += self.tx_power_per_radio[j] * self.chan_gain[j, node_id]
+            if j==node_id or not self.radio_alive[j]:continue
+            radio=self.radios[j]
+            if radio.mac_state in (ST_TX_DATA,ST_TX_MAC_ACK) and self._channel_overlaps(channel_id,radio.tx_channel_id):
+                power=radio.tx_frame_power_w if radio.tx_frame_power_w>0. else self.tx_power_per_radio[j]
+                total_w+=power*self.chan_gain[j,node_id]
         return total_w
 
     def _is_channel_busy_at(self, node_id: int) -> bool:
         return bool(self._aggregate_rx_power_at(node_id) >= self.cca_th_w)
 
 
-    def _compute_interference_at(self, rx: int, exclude_tx: int) -> float:
-        interf = 0.0
+    def _compute_interference_at(self,rx:int,exclude_tx:int,channel_id:int=1)->float:
+        interf=0.0
         for m in range(self.radio_n):
-            if m == rx or m == exclude_tx:
-                continue
-            if self.radios[m].mac_state in (ST_TX_DATA, ST_TX_MAC_ACK):
-                interf += self.tx_power_per_radio[m] * self.chan_gain[m, rx]
+            if m==rx or m==exclude_tx or not self.radio_alive[m]:continue
+            radio=self.radios[m]
+            if radio.mac_state in (ST_TX_DATA,ST_TX_MAC_ACK) and self._channel_overlaps(channel_id,radio.tx_channel_id):
+                power=radio.tx_frame_power_w if radio.tx_frame_power_w>0. else self.tx_power_per_radio[m]
+                interf+=power*self.chan_gain[m,rx]
         return interf
 
 
     def _start_tx(self, tx: int, is_ack: bool, ready_mask: int = 0) -> None:
         r = self.radios[tx]
+        # RF is latched at the instant transmission begins, not decoded using
+        # a later learned power or a different receiver channel.
+        r.tx_frame_power_w=float(self.tx_power_per_radio[tx])
+        r.tx_channel_id=int(getattr(r.active_pkt,'channel_id',1)) if not is_ack else int(r.ack_pend_channel)
         # DIFS/backoff can outlive the packet selected while the radio was idle.
         if not is_ack and r.active_pkt is not None and self.sim_time_us >= r.active_pkt.expire_us:
             self.stats["drop_ttl"] += 1
@@ -69,7 +80,7 @@ class _NetworkChannelMixin:
             if rx == tx:
                 continue
             rr = self.radios[rx]
-            p_rx = self.tx_power_per_radio[tx] * self.chan_gain[tx, rx]
+            p_rx = r.tx_frame_power_w * self.chan_gain[tx, rx] if self._channel_overlaps(r.tx_channel_id, self.radios[rx].tx_channel_id) else 0.0
 
             # Freeze ongoing DIFS or BACKOFF if aggregate CCA energy exceeds threshold
             # Same-slot contenders were selected before any of them started TX.
@@ -103,10 +114,11 @@ class _NetworkChannelMixin:
                     rr.rx_locked_pkt_id = pkt_id
                     rr.rx_corrupted = False
                     rr.rx_sig_w = p_rx
-                    rr.rx_max_interf_w = self._compute_interference_at(rx, exclude_tx=tx)
+                    rr.rx_max_interf_w = self._compute_interference_at(rx,exclude_tx=tx,channel_id=r.tx_channel_id)
             else:
                 # Mid-packet interferer! Update worst-case interference on existing RX lock
-                interf = self._compute_interference_at(rx, exclude_tx=rr.rx_locked_tx)
+                interf = self._compute_interference_at(rx, exclude_tx=rr.rx_locked_tx,
+                                                       channel_id=self.radios[rr.rx_locked_tx].tx_channel_id)
                 if interf > rr.rx_max_interf_w:
                     rr.rx_max_interf_w = interf
 
@@ -126,8 +138,8 @@ class _NetworkChannelMixin:
             # Match Warp block-fading at a window boundary: validate the old
             # block with its own peak interference, then sample the new block.
             prior_ok = lock.rx_sig_w >= (self.noise_power_w + lock.rx_max_interf_w) * self.snr_th_lin
-            signal = self.tx_power_per_radio[tx] * self.chan_gain[tx, rx]
-            interference = self._compute_interference_at(rx, exclude_tx=tx)
+            signal = self.radios[tx].tx_frame_power_w * self.chan_gain[tx, rx]
+            interference = self._compute_interference_at(rx, exclude_tx=tx, channel_id=self.radios[tx].tx_channel_id)
             if not prior_ok or signal <= 0.0 or signal < (self.noise_power_w + interference) * self.snr_th_lin:
                 # Leave a live lock in place until frame completion; no late capture.
                 lock.rx_corrupted = True

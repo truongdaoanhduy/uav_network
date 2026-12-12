@@ -1,0 +1,294 @@
+diff --git a/baselines_clean/matd3_benchmarl_fp32.py b/baselines_clean/matd3_benchmarl_fp32.py
+index f35d6b8..8522666 100644
+--- a/baselines_clean/matd3_benchmarl_fp32.py
++++ b/baselines_clean/matd3_benchmarl_fp32.py
+@@ -31,6 +31,7 @@ import torch
+ import torch.nn as nn
+ import torch.nn.functional as F
+ from baselines_clean.zero_drift_adam_fp32 import ZeroDriftMaskedAdamFP32
++from baselines_clean.actor_feature_norm_fp32 import normalize_actor_features
+ 
+ 
+ def masked_st_gumbel_softmax(
+@@ -271,6 +272,7 @@ class _MATD3Actor(nn.Module):
+         disc_dim: int,
+         hidden_dims: Sequence[int],
+         share_actor: bool,
++        actor_feature_norm: bool = False,
+     ) -> None:
+         super().__init__()
+         self.num_agents = int(num_agents)
+@@ -285,8 +287,12 @@ class _MATD3Actor(nn.Module):
+             self.register_buffer("_agent_eye", torch.eye(num_agents, dtype=torch.float32))
+         else:
+             self.mlp = _BatchedEnsembleMLP(num_agents, obs_dim, hidden_dims, out_dim)
++        if actor_feature_norm:
++            normalize_actor_features(self.mlp)
+ 
+-    def forward(self, obs: torch.Tensor) -> Tuple[torch.Tensor, Optional[torch.Tensor]]:
++    def forward(
++        self, obs: torch.Tensor, *, return_pre_tanh: bool = False,
++    ) -> Tuple[torch.Tensor, ...]:
+         """Forward pass.
+ 
+         Args:
+@@ -305,8 +311,11 @@ class _MATD3Actor(nn.Module):
+             # (B, N, O) -> (N, B, O) -> bmm -> (N, B, out) -> (B, N, out)
+             raw = self.mlp(obs.transpose(0, 1).contiguous()).transpose(0, 1)
+ 
+-        cont_tanh = torch.tanh(raw[..., : self.cont_dim])
++        pre_tanh = raw[..., : self.cont_dim]
++        cont_tanh = torch.tanh(pre_tanh)
+         disc_logits = raw[..., self.cont_dim :] if self.disc_dim > 0 else None
++        if return_pre_tanh:
++            return cont_tanh, disc_logits, pre_tanh
+         return cont_tanh, disc_logits
+ 
+ 
+@@ -441,6 +450,10 @@ class MATD3Config:
+     noise_clip: float = 0.5
+     gumbel_tau: float = 1.0
+     grad_clip_norm: float = 10.0
++    # Optional actor pre-activation L2 penalty. 0 keeps the original MATD3
++    # baseline exactly unchanged; positive coefficients require real ablations.
++    pre_tanh_l2_weight: float = 0.0
++    actor_feature_norm: bool = False
+     motion_dim: int = 2
+     alive_obs_idx: Optional[int] = 9
+     project_xy: bool = True
+@@ -469,6 +482,10 @@ class CanonicalMATD3FP32(nn.Module):
+             merged.update(kwargs)
+             config = MATD3Config(**merged)
+ 
++        if not math.isfinite(float(config.pre_tanh_l2_weight)) or config.pre_tanh_l2_weight < 0:
++            raise ValueError("pre_tanh_l2_weight must be finite and nonnegative")
++        if not isinstance(config.actor_feature_norm, bool):
++            raise ValueError("actor_feature_norm must be a bool")
+         self.cfg = config
+         self.device = torch.device(device)
+         self.num_agents = int(config.num_agents)
+@@ -500,6 +517,11 @@ class CanonicalMATD3FP32(nn.Module):
+             fixed_rf_power_w=config.fixed_rf_power_w,
+         )
+ 
++        # Do not penalize inactive/fixed RF axes whose policy logits are
++        # physically overridden by the action adapter.
++        self.register_buffer("_pre_tanh_learned_mask",
++            torch.tensor(self.adapter.learned_cont_mask, dtype=torch.float32),
++            persistent=False)
+         self.act_dim_per_agent = self.cont_dim + self.disc_dim
+         self.state_dim = self.num_agents * self.obs_dim + self.privileged_dim
+         self.q_in_dim = self.state_dim + self.num_agents * self.act_dim_per_agent
+@@ -511,6 +533,7 @@ class CanonicalMATD3FP32(nn.Module):
+             disc_dim=self.disc_dim,
+             hidden_dims=config.hidden_dims,
+             share_actor=self.share_actor,
++            actor_feature_norm=config.actor_feature_norm,
+         )
+         self.target_actor = copy.deepcopy(self.actor)
+         self.target_actor.requires_grad_(False)
+@@ -712,12 +735,17 @@ class CanonicalMATD3FP32(nn.Module):
+ 
+         self.update_steps += 1
+         actor_loss = torch.zeros((), dtype=torch.float32, device=self.device)
++        pre_tanh_l2_penalty = torch.zeros((), dtype=torch.float32, device=self.device)
+ 
+         # ---- 2. Delayed Actor & Polyak Target Update ----
+         if self.update_steps % int(self.cfg.policy_delay) == 0:
+             self.critic.requires_grad_(False)
+             try:
+-                pi_cont_raw, pi_disc_logits = self.actor(obs)
++                if self.cfg.pre_tanh_l2_weight > 0.0:
++                    pi_cont_raw, pi_disc_logits, pre_tanh_logits = self.actor(
++                        obs, return_pre_tanh=True)
++                else:
++                    pi_cont_raw, pi_disc_logits = self.actor(obs)
+                 pi_cont = self.adapter.apply_continuous(pi_cont_raw, alive)
+ 
+                 if self.disc_dim > 0:
+@@ -777,6 +805,18 @@ class CanonicalMATD3FP32(nn.Module):
+                     per_agent_loss = -(q1_cf * m).sum(dim=0) / m.sum(dim=0).clamp_min(1.0)
+                     actor_loss = per_agent_loss.mean()
+ 
++                if self.cfg.pre_tanh_l2_weight > 0.0:
++                    # Crucially operate on RAW logits, not atanh(tanh(z)):
++                    # the latter has zero gradient after FP32 tanh saturation.
++                    liveness = valid_agent.to(torch.float32).unsqueeze(-1)
++                    learned_axes = self._pre_tanh_learned_mask.view(1, 1, -1)
++                    reg_mask = liveness * learned_axes
++                    pre_tanh_l2_penalty = (
++                        (pre_tanh_logits.square() * reg_mask).sum()
++                        / reg_mask.sum().clamp_min(1.0)
++                    )
++                    actor_loss = actor_loss + float(self.cfg.pre_tanh_l2_weight) * pre_tanh_l2_penalty
++
+                 self.actor_opt.zero_grad(set_to_none=True)
+                 actor_loss.backward()
+                 _clip_grad_norm_batched_or_global(
+@@ -802,6 +842,7 @@ class CanonicalMATD3FP32(nn.Module):
+         return {
+             "critic_loss": critic_loss.detach(),
+             "actor_loss": actor_loss.detach(),
++            "pre_tanh_l2_penalty": pre_tanh_l2_penalty.detach(),
+             "q1_mean": q1.detach().mean(),
+             "q2_mean": q2.detach().mean(),
+             "target_q_mean": y.detach().mean(),
+@@ -823,9 +864,15 @@ class CanonicalMATD3FP32(nn.Module):
+     ) -> Dict[str, object]:
+         """Load checkpoint onto ``self.device``."""
+         ckpt = torch.load(str(path), map_location=self.device, weights_only=False)
++        saved_config = ckpt.get("config", {})
++        if saved_config.get("actor_feature_norm", False) != self.cfg.actor_feature_norm:
++            raise ValueError("Checkpoint actor_feature_norm mismatch")
++        if load_optimizers and saved_config.get("pre_tanh_l2_weight", 0.0) != self.cfg.pre_tanh_l2_weight:
++            raise ValueError("Checkpoint pre_tanh_l2_weight mismatch for optimizer resume")
+         self.load_state_dict(ckpt["model_state_dict"])
+         if load_optimizers and "actor_opt" in ckpt and "critic_opt" in ckpt:
+             self.actor_opt.load_state_dict(ckpt["actor_opt"])
+             self.critic_opt.load_state_dict(ckpt["critic_opt"])
+         self.update_steps = int(ckpt.get("update_steps", 0))
+         return ckpt
++
+diff --git a/baselines_clean/unified_e2e_train_eval_2xt4.py b/baselines_clean/unified_e2e_train_eval_2xt4.py
+index 8a485f3..f7027b6 100644
+--- a/baselines_clean/unified_e2e_train_eval_2xt4.py
++++ b/baselines_clean/unified_e2e_train_eval_2xt4.py
+@@ -81,6 +81,7 @@ _CHECKPOINT_CONFIG_KEYS = (
+     "horizon", "obs_dim", "cont_dim", "disc_dim", "use_warp_world",
+     "reward_mode", "xy_geometry", "dist_loss", "strict_host_checks", "compile",
+     "eval_envs", "eval_interval", "eval_horizon", "eval_tail_silent_steps",
++    "matd3_pre_tanh_l2", "matd3_actor_feature_norm",
+ )
+ 
+ 
+@@ -463,6 +464,9 @@ class WarpOneHopZeroSyncAdapter:
+         self._hop_obs_accepts_strict = "strict_host_checks" in inspect.signature(hop_observation95_v365).parameters
+ 
+         if self.device.type == "cuda":
++            # Warp 1.18 lazily initializes its CUDA runtime; converting the
++            # Torch stream before wp.init() dereferences a None runtime.
++            wp.init()
+             torch.cuda.set_device(self.device)
+             self._wp_stream = wp.stream_from_torch(torch.cuda.current_stream(self.device))
+         else:
+@@ -825,9 +829,19 @@ def build_agent(
+     num_envs: int = 1024,
+     dist_loss: str = "c51",
+     xy_geometry: str = "radial_disk",
++    matd3_pre_tanh_l2: float = 0.0,
++    matd3_actor_feature_norm: bool = False,
+ ) -> Any:
+     """Instantiate any of the 4 supported algorithms with isolated deterministic seeding."""
+     algo_l = algo.lower()
++    if not math.isfinite(matd3_pre_tanh_l2) or matd3_pre_tanh_l2 < 0:
++        raise ValueError("MATD3 pre-tanh L2 must be finite and nonnegative")
++    if algo_l != "matd3" and matd3_pre_tanh_l2 != 0.0:
++        raise ValueError("pre-tanh L2 is supported only for matd3")
++    if not isinstance(matd3_actor_feature_norm, bool):
++        raise ValueError("matd3_actor_feature_norm must be a bool")
++    if algo_l != "matd3" and matd3_actor_feature_norm:
++        raise ValueError("actor feature norm is supported only for matd3")
+     fork_devices = [device.index] if device.type == "cuda" and device.index is not None else []
+     with torch.random.fork_rng(devices=fork_devices):
+         torch.manual_seed(int(seed))
+@@ -849,7 +863,8 @@ def build_agent(
+         if algo_l == "matd3":
+             from baselines_clean.matd3_benchmarl_fp32 import CanonicalMATD3FP32
+ 
+-            return CanonicalMATD3FP32(**common)
++            return CanonicalMATD3FP32(pre_tanh_l2_weight=matd3_pre_tanh_l2,
++                                     actor_feature_norm=matd3_actor_feature_norm, **common)
+         if algo_l == "masac":
+             from baselines_clean.masac_benchmarl_fp32 import CanonicalMASACFP32
+ 
+@@ -1279,6 +1294,8 @@ def _async_eval_worker(
+         num_envs=int(args_dict["eval_envs"]),
+         dist_loss=str(args_dict.get("dist_loss", "c51")),
+         xy_geometry=str(args_dict.get("xy_geometry", "radial_disk")),
++        matd3_pre_tanh_l2=float(args_dict.get("matd3_pre_tanh_l2", 0.0)),
++        matd3_actor_feature_norm=bool(args_dict.get("matd3_actor_feature_norm", False)),
+     )
+ 
+     while True:
+@@ -1401,6 +1418,8 @@ def run_training_process(
+         num_envs=int(args.num_envs),
+         dist_loss=str(args.dist_loss),
+         xy_geometry=str(args.xy_geometry),
++        matd3_pre_tanh_l2=float(args.matd3_pre_tanh_l2),
++        matd3_actor_feature_norm=bool(args.matd3_actor_feature_norm),
+     )
+ 
+     # Restore exact full training state when --resume-from is supplied
+@@ -1702,6 +1721,8 @@ def run_training_process(
+             "completed_outer_steps": int(completed_step),
+             "completed_updates": int(total_updates),
+             "source_mode": "real_neighbor82" if args.use_warp_world else "synthetic_self_test",
++            "matd3_pre_tanh_l2": float(args.matd3_pre_tanh_l2),
++            "matd3_actor_feature_norm": bool(args.matd3_actor_feature_norm),
+             "last_eval": last_eval,
+         }
+         (out / f"{tag}_manifest.json").write_text(json.dumps(meta, indent=2) + "\n")
+@@ -1744,6 +1765,8 @@ def launch_dual_seed_mode(args: argparse.Namespace) -> int:
+         args.xy_geometry,
+         "--reward-mode",
+         args.reward_mode,
++        "--matd3-pre-tanh-l2",
++        str(args.matd3_pre_tanh_l2),
+         "--share-param" if args.share_param else "--independent-param",
+         "--num-envs",
+         str(args.num_envs),
+@@ -1790,6 +1813,8 @@ def launch_dual_seed_mode(args: argparse.Namespace) -> int:
+         base_cmd.append("--strict-host-checks")
+     if args.checkpoint_dir is not None:
+         base_cmd.extend(["--checkpoint-dir", str(args.checkpoint_dir)])
++    if args.matd3_actor_feature_norm:
++        base_cmd.append("--matd3-actor-feature-norm")
+     if args.save_full_checkpoint:
+         base_cmd.append("--save-full-checkpoint")
+     if args.self_test:
+@@ -1823,6 +1848,10 @@ def build_parser() -> argparse.ArgumentParser:
+     p.add_argument("--dist-loss", choices=("c51", "hl_gauss"), default="c51")
+     p.add_argument("--xy-geometry", choices=("radial_disk", "box"), default="radial_disk")
+     p.add_argument("--reward-mode", type=str, default="zhang_oracle_v392")
++    p.add_argument("--matd3-pre-tanh-l2", type=float, default=0.0,
++                   help="Optional raw-logit L2 for MATD3 only; zero preserves baseline.")
++    p.add_argument("--matd3-actor-feature-norm", action="store_true",
++                   help="Optional unit-norm features before the MATD3 actor's final layer.")
+ 
+     param_grp = p.add_mutually_exclusive_group()
+     param_grp.add_argument("--share-param", dest="share_param", action="store_true", default=True)
+@@ -1893,6 +1922,13 @@ def main(argv: Optional[list[str]] = None) -> int:
+     parser = build_parser()
+     args = parser.parse_args(argv)
+ 
++    if not math.isfinite(args.matd3_pre_tanh_l2) or args.matd3_pre_tanh_l2 < 0:
++        parser.error("--matd3-pre-tanh-l2 must be finite and nonnegative")
++    if args.algo != "matd3" and args.matd3_pre_tanh_l2 != 0.0:
++        parser.error("--matd3-pre-tanh-l2 is supported only for matd3")
++    if args.algo != "matd3" and args.matd3_actor_feature_norm:
++        parser.error("--matd3-actor-feature-norm is supported only for matd3")
++
+     if int(args.num_envs) <= 0:
+         parser.error("--num-envs must be positive")
+     if args.replay_capacity is not None:
+@@ -1943,3 +1979,4 @@ def main(argv: Optional[list[str]] = None) -> int:
+ 
+ if __name__ == "__main__":
+     raise SystemExit(main())
++
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py b/research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py
+index 6b1da67..82bf520 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py
+@@ -361,7 +361,10 @@ if HAS_WARP:
+                 s,dims,e,listener,tx_p,cca_th
+             ) != 0:
+                 if dims.route_mode==2:
+-                    due=s.now[e]+1
++                    # The source-parity profile has direct PHY ACKs: no MAC
++                    # resource grant postpones the existing listener probe.
++                    # Keep Neighbor82's audited production ordering unchanged.
++                    due=s.now[e] if dims.neighbor82_v377==0 else s.now[e]+1
+                     if due<s.source_listen_poll_due[e,listener]:
+                         s.source_listen_poll_due[e,listener]=due
+                 else:

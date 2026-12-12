@@ -1,0 +1,23 @@
+{
+  "gpu_device": "cuda:0",
+  "seed": 44,
+  "worlds": 300,
+  "total_targets": 12000,
+  "inside_rectangle": 0,
+  "near_building_distance_m_counts": {
+    "0.001": 0,
+    "2.0": 270,
+    "5.0": 664,
+    "10.0": 1439,
+    "15.0": 2169,
+    "25.0": 3648,
+    "50.0": 6955
+  },
+  "percent_lt_2m": 2.25,
+  "mean_closest_dist_m": 50.817203521728516,
+  "median_closest_dist_m": 42.04003143310547,
+  "minimum_closest_dist_m": 0.00439453125,
+  "worlds_geometry_errors": 0,
+  "worlds_failed": 0,
+  "interpretation": "Targets are never inside a building; within 2m of wall is not necessarily unreachable due FoV R50m."
+}

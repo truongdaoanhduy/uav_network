@@ -1,0 +1,54 @@
+{
+  "mode": "random",
+  "envs": 8,
+  "uavs": 48,
+  "seed": 44,
+  "simulator": "WarpParallelMissionV288 V291 YAML, full V291 extended horizon",
+  "original_scenario_horizon": 1000,
+  "probe_horizon": 1999,
+  "dt_s": 1.0,
+  "initial_energy_per_uav_j": 220000.0,
+  "full_tick_reserve_j": 1381.411875,
+  "network_action": "SILENT",
+  "vmax_mps": 50.0,
+  "max_accel_mps2": 5.0,
+  "stopped_after_steps": 584,
+  "ended_by_depletion": true,
+  "depletion_step_min": 242,
+  "depletion_step_median": 389.0,
+  "depletion_step_max": 584,
+  "remaining_j_mean_at_end": 0.0,
+  "snapshots": {
+    "50": {
+      "mean_battery_j": 207300.17,
+      "min_battery_j": 189862.84,
+      "mean_speed_mps": 26.75,
+      "n_depleted": 0
+    },
+    "100": {
+      "mean_battery_j": 178807.91,
+      "min_battery_j": 138172.36,
+      "mean_speed_mps": 34.37,
+      "n_depleted": 0
+    },
+    "150": {
+      "mean_battery_j": 146626.16,
+      "min_battery_j": 93994.6,
+      "mean_speed_mps": 35.57,
+      "n_depleted": 0
+    },
+    "200": {
+      "mean_battery_j": 114569.81,
+      "min_battery_j": 47992.85,
+      "mean_speed_mps": 34.62,
+      "n_depleted": 0
+    },
+    "500": {
+      "mean_battery_j": 2597.83,
+      "min_battery_j": 0.0,
+      "mean_speed_mps": 3.13,
+      "n_depleted": 43
+    }
+  },
+  "wall_seconds": 3.29
+}

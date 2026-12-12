@@ -10,6 +10,7 @@ class EnvConfigV54:
     v_max_mps: float = 25.0
     a_max_mps2: float = 5.0
     fov_radius_m: float = 50.0
+    sensor_fov_half_angle_deg: float | None = None  # opt-in nadir cone; derive radius from fixed altitude
     uav_safe_distance_m: float = 50.0
     w_blocked_motion: float = 0.2
     dt_s: float = 1.0
@@ -117,6 +118,14 @@ class EnvConfigV54:
     compact3_decentralized_peer_select: bool = True  # False explicitly selects legacy oracle nearest-peer experiment
 
     def __post_init__(self):
+        angle = self.sensor_fov_half_angle_deg
+        if angle is not None:
+            if type(angle) not in (float, int) or not math.isfinite(angle) or not 0.0 < angle < 80.0:
+                raise ValueError("sensor_fov_half_angle_deg must be finite in (0,80) degrees")
+            if type(self.uav_alt_m) not in (float, int) or not math.isfinite(self.uav_alt_m) or self.uav_alt_m <= 0.0:
+                raise ValueError("uav_alt_m must be positive before deriving camera FoV")
+            # One-time setup; no altitude/gimbal action. Round to micrometre to avoid 45deg FP jitter.
+            self.fov_radius_m = round(self.uav_alt_m * math.tan(math.radians(angle)), 6)
         if type(self.randomize_geometry) is not bool:
             raise ValueError("randomize_geometry must be bool")
         if type(self.randomize_sizes) is not bool or (self.randomize_sizes and not self.randomize_geometry):
@@ -157,14 +166,14 @@ class EnvConfigV54:
             raise ValueError("scene_v240 must be bool")
         if self.scene_v240 and not (
             self.randomize_geometry and self.randomize_sizes and self.obstacle_shape == "rectangle"
-            and self.blackout_shape == "circle_m" and self.num_targets in (30, 40)
-            and (self.num_buildings, self.num_targets) in ((15, 30), (20, 30), (20, 40)) and self.num_blackouts == 7
+            and self.blackout_shape == "circle_m"
+            and (self.num_buildings, self.num_targets, self.num_blackouts) in ((15, 30, 7), (20, 30, 7), (20, 40, 7), (10, 15, 3))
             and self.uav_initialization == "gcs_quarter_disk"
             and self.launch_radius_m == 150.0 and self.gcs_target_exclusion_m == 201.0
             and self.blackout_radius_min_m == 100 and self.blackout_radius_max_m == 140
             and (self.gcs_x_m,self.gcs_y_m,self.gcs_z_m)==(0.0,0.0,0.0)
         ):
-            raise ValueError("V240-family needs 15 or 20 rectangles, 7 disjoint 100-140m circles, 30 or 40 targets >=201m, UAV spawn R150m")
+            raise ValueError("V240/V293 allowed (buildings,targets,blackouts)=(15,30,7),(20,30,7),(20,40,7),(10,15,3); 100-140m circles, target GCS exclusion >=201m, spawn R150m")
         if type(self.num_buildings) is not int or not 1 <= self.num_buildings <= 20:
             raise ValueError("num_buildings must be integer [1,20]")
         if type(self.num_blackouts) is not int or not 0 <= self.num_blackouts <= 10:
@@ -186,7 +195,7 @@ class EnvConfigV54:
             "reward_scale_mode": ("raw", "per_target_norm"),
             "static_evidence_mode": ("ewma_uq88", "raw_u16_count"),
             "belief_inference_mode": ("dempster_shafer",),
-            "rf_obstacle_model": ("binary_nlos", "multi_obstacle", "rf_opaque", "rooftop_knife_edge"),
+            "rf_obstacle_model": ("binary_nlos", "multi_obstacle", "rf_opaque", "rooftop_knife_edge", "uavnetsim_a2a"),
             "exploration_reward_mode": ("ds_ignorance", "deng_entropy", "first_visit"),
         }
         for key, legal in modes.items():

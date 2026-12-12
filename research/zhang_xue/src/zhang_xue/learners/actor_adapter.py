@@ -197,3 +197,220 @@ def step_normalized_xy_2d(env, norm_xy, destination, route_mask):
         norm_xy, destination, route_mask, v_max_mps=float(env.cfg.v_max_mps)
     )
     return env.step(vel_mps, dest)
+
+
+# V277 observation ablation. The simulated sensor, DS ledger, FoV, PHY/MAC,
+# routing and GCS confirmation retain their original, uncompressed state.
+# This changes only which *derived features* the neural policy consumes.
+def actor_observation_dim_v277(raw_dim: int, mode: str = 'full553', route_mask_dim: int = 3) -> int:
+    """Return learner input size; reject unknown sensor or action schemas."""
+    if mode not in ('full553', 'ds_lean353', 'zhang_local55', 'zhang_local55_building_fov', 'zhang_eq26_local95', 'zhang_eq26_footprint95', 'zhang_eq26_footprint60', 'zhang_obstacle3_50', 'zhang_obstacle_peer65'):
+        raise ValueError(f'Unknown actor observation mode: {mode!r}')
+    if mode == 'zhang_obstacle_peer65':
+        if raw_dim != 514 or route_mask_dim != 3:
+            raise ValueError('V333 peer65 requires raw514 and 3-way route mask')
+        return 65
+    if mode == 'zhang_obstacle3_50':
+        if raw_dim != 514 or route_mask_dim != 3:
+            raise ValueError('zhang_obstacle3_50 requires raw514 and three-way route mask')
+        return 50
+    if mode == 'zhang_eq26_footprint60':
+        if raw_dim != 514 or route_mask_dim != 3:
+            raise ValueError('zhang_eq26_footprint60 requires raw514 and a compact 3-way route mask')
+        return 60
+    if mode in ('ds_lean353', 'zhang_local55', 'zhang_local55_building_fov', 'zhang_eq26_local95', 'zhang_eq26_footprint95'):
+        if raw_dim != 549 or route_mask_dim != 3:
+            raise ValueError(f'{mode} requires 549 raw features and three route-mask flags')
+        return (95 if mode in ('zhang_eq26_local95', 'zhang_eq26_footprint95') else 155 if mode == 'zhang_local55_building_fov'
+                else 55 if mode == 'zhang_local55' else 353)
+    if raw_dim not in SUPPORTED_RAW_DIMS:
+        raise ValueError(f'Unsupported raw observation dimension: {raw_dim}')
+    if route_mask_dim < 2:
+        raise ValueError('Expected at least 2 route-mask actions')
+    return raw_dim + 1 + route_mask_dim
+
+
+def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full553', *, local_ds=None, building_fov=None, peer_fov=None, peer_fov_radius_m:float=200.0, strict_host_checks: bool = True):
+    """Serialize policy features without introducing simulator truth or GCS oracle.
+
+    full553: all five 10x10 maps.
+    ds_lean353: three 10x10 pooled DS maps + telemetry/HELLO/GCS/mask.
+    zhang_local55: exactly F/U of the UAV's *native 20x20 cell*, supplied
+      independently from its own receiver ledger (never a pooled 10x10 cell);
+      retains same telemetry/HELLO/GCS/mask features as V279.
+    zhang_local55_building_fov: append 20x5 locally visible rectangular
+      building records before the final 3 communication-mask bits (155D).
+    zhang_eq26_local95: 20x2 detected NFZ-center relative XY pairs packed
+      before the final 3 communication-mask bits (95D, Zhang Eq.26).
+    zhang_obstacle_peer65: 50D Zhang obstacle baseline + 5 UAV peers x 3D
+      [distance, self_x-peer_x, self_y-peer_y] gated by configured FoV
+      (200m historical V333/V334; h-derived in V336),
+      pad all three values by one outside FoV (D5-05), no HELLO pose telemetry.
+    zhang_obstacle3_50: source HELLO90, 514D raw -> 50D learner;
+      10x3 distance to rectangular boundary plus relative center xy, normalized;
+      circular 50 m FOV and zero padding (Drones 2024, Sec. 4.2 adaptation).
+    zhang_eq26_footprint60: source HELLO90, 514D raw -> 60D learner;
+      14 own features + 2 private native-cell DS + 1 GCS distance +
+      40 FoV rectangle-center coordinates + 3 route mask values.
+    zhang_eq26_footprint95: the same 95D ABI, except detection requires
+      intersecting the rectangular footprint, not its center within FOV.
+    """
+    if mode not in ('full553', 'ds_lean353', 'zhang_local55', 'zhang_local55_building_fov', 'zhang_eq26_local95', 'zhang_eq26_footprint95', 'zhang_eq26_footprint60', 'zhang_obstacle3_50', 'zhang_obstacle_peer65'):
+        raise ValueError(f'Unknown actor observation mode: {mode!r}')
+    if mode != 'full553':
+        required_dim = 514 if mode in ('zhang_eq26_footprint60','zhang_obstacle3_50','zhang_obstacle_peer65') else 549
+        if raw_observation.shape[-1] != required_dim or route_mask.shape[-1] != 3:
+            raise ValueError(f'{mode} requires raw{required_dim} and a compact 3-way route mask')
+    if mode in ('zhang_local55', 'zhang_local55_building_fov', 'zhang_eq26_local95', 'zhang_eq26_footprint95', 'zhang_eq26_footprint60', 'zhang_obstacle3_50', 'zhang_obstacle_peer65'):
+        if local_ds is None or local_ds.shape != raw_observation.shape[:-1] + (2,):
+            raise ValueError('zhang_local55 requires private native-cell [F,U] for each UAV')
+    elif local_ds is not None:
+        raise ValueError('Do not pass local_ds to non-local observation modes')
+    if mode == 'zhang_local55_building_fov':
+        if building_fov is None or building_fov.shape != raw_observation.shape[:-1] + (100,):
+            raise ValueError('V285 needs 20x5 locally visible building features')
+    elif mode in ('zhang_obstacle3_50','zhang_obstacle_peer65'):
+        if building_fov is None or building_fov.shape != raw_observation.shape[:-1] + (30,):
+            raise ValueError('V332 requires (env,6,30) Zhang obstacle triples')
+    elif mode in ('zhang_eq26_local95','zhang_eq26_footprint95','zhang_eq26_footprint60'):
+        if building_fov is None or building_fov.shape != raw_observation.shape[:-1] + (40,):
+            raise ValueError('V286/V287 need 20x2 locally detected NFZ-center positions')
+    elif building_fov is not None:
+        raise ValueError('Building features only belong in Zhang obstacle observation modes')
+    if mode == 'zhang_obstacle_peer65':
+        if peer_fov is None or peer_fov.shape != raw_observation.shape[:-1] + (15,):
+            raise ValueError('V333 peer field needs 5x3 local FoV triples')
+        import math
+        if (isinstance(peer_fov_radius_m,bool) or not isinstance(peer_fov_radius_m,(int,float))
+                or not math.isfinite(peer_fov_radius_m) or not 0.0<peer_fov_radius_m<=1000.0):
+            raise ValueError('Peer FoV radius must be finite in (0,1000] m')
+        radius_norm=peer_fov_radius_m/1000.0+1e-6
+        import torch as _torch
+        if isinstance(peer_fov, _torch.Tensor):
+            if strict_host_checks:
+                triples=peer_fov.reshape(*peer_fov.shape[:-1],5,3)
+                sentinel=(triples == 1.).all(dim=-1)
+                visible=((triples[...,0]>=0.)&(triples[...,0]<=radius_norm)
+                         & (triples[...,1:].abs()<=radius_norm).all(dim=-1))
+                ok=(bool(_torch.isfinite(triples).all())
+                    and bool((sentinel | visible).all()))
+            else:
+                ok=True
+        else:
+            triples=np.asarray(peer_fov,dtype=np.float32).reshape(*peer_fov.shape[:-1],5,3)
+            sentinel=np.all(triples == 1.,axis=-1)
+            visible=((triples[...,0]>=0.)&(triples[...,0]<=radius_norm)
+                     & np.all(np.abs(triples[...,1:])<=radius_norm,axis=-1))
+            ok=np.isfinite(triples).all() and np.all(sentinel | visible)
+        if not ok:
+            raise ValueError('Peer triples must be finite and inside configured altitude-derived FoV')
+    elif peer_fov is not None:
+        raise ValueError('Peer field only valid in V333 peer65 mode')
+    if mode in ('zhang_obstacle3_50','zhang_obstacle_peer65'):
+        import torch as _torch
+        if isinstance(building_fov, _torch.Tensor):
+            if strict_host_checks:
+                triples=building_fov.reshape(*building_fov.shape[:-1],10,3)
+                okay=(bool(_torch.isfinite(triples).all())
+                      and bool(((triples[...,0]>=0.) & (triples[...,0]<=1.)).all())
+                      and bool((triples[...,1:].abs()<=1.).all()))
+            else:
+                okay=True
+        else:
+            triples=np.asarray(building_fov,dtype=np.float32).reshape(*building_fov.shape[:-1],10,3)
+            okay=(np.isfinite(triples).all()
+                  and np.all((triples[...,0]>=0.)&(triples[...,0]<=1.))
+                  and np.all(np.abs(triples[...,1:])<=1.))
+        if not okay:
+            raise ValueError('V332 requires finite normalized [distance,dx,dy] triples')
+    try:
+        import torch
+        is_torch = isinstance(raw_observation, torch.Tensor)
+    except ImportError:
+        is_torch = False
+    if is_torch:
+        encoded = encode_actor_input_torch(raw_observation, route_mask)
+        if mode == 'full553':
+            return encoded
+        if mode == 'ds_lean353':
+            return torch.cat((encoded[..., :314], encoded[..., 514:]), dim=-1)
+        if not isinstance(local_ds, torch.Tensor) or local_ds.device != encoded.device:
+            raise ValueError('local_ds must be on the same torch device as encoded input')
+        if strict_host_checks:
+            if not bool(torch.isfinite(local_ds).all()) or not bool(((local_ds >= 0.) & (local_ds <= 1.)).all()):
+                raise ValueError('local DS F/U masses must be finite in [0,1]')
+            if not bool((local_ds.sum(dim=-1) <= 1.0001).all()):
+                raise ValueError('F+U may not exceed one for a native DS cell')
+        if mode == 'zhang_local55_building_fov':
+            if not isinstance(building_fov, torch.Tensor) or building_fov.device != encoded.device:
+                raise ValueError('V285 building sensor must be on actor device')
+            if strict_host_checks:
+                rec = building_fov.reshape(*building_fov.shape[:-1],20,5)
+                unseen = rec[...,4] == 0.0
+                sentinel = torch.tensor([1.,1.,0.,0.,0.], device=rec.device, dtype=rec.dtype)
+                if (not bool(torch.isfinite(rec).all()) or not bool(((rec[...,4]==0.) | (rec[...,4]==1.)).all())
+                        or not bool(((~unseen) | (rec==sentinel).all(dim=-1)).all())):
+                    raise ValueError('V285 building FOV must mask every unseen record')
+            return torch.cat((encoded[..., :14], local_ds.to(torch.float32), encoded[..., 514:-3],
+                              building_fov.to(torch.float32), encoded[..., -3:]), dim=-1)
+        if mode == 'zhang_obstacle_peer65':
+            if (not isinstance(building_fov,torch.Tensor) or building_fov.device!=encoded.device
+                    or not isinstance(peer_fov,torch.Tensor) or peer_fov.device!=encoded.device):
+                raise ValueError('V333 peer and building sensors must be on Actor device')
+            return torch.cat((encoded[...,:14],local_ds.to(torch.float32),encoded[...,514:-3],
+                              building_fov.to(torch.float32),peer_fov.to(torch.float32),
+                              encoded[...,-3:]),dim=-1)
+        if mode == 'zhang_obstacle3_50':
+            if not isinstance(building_fov, torch.Tensor) or building_fov.device != encoded.device:
+                raise ValueError('V332 obstacle tensor must be on the Actor device')
+            return torch.cat((encoded[..., :14],local_ds.to(torch.float32),
+                              encoded[...,514:-3],building_fov.to(torch.float32),
+                              encoded[...,-3:]),dim=-1)
+        if mode in ('zhang_eq26_local95','zhang_eq26_footprint95','zhang_eq26_footprint60'):
+            if not isinstance(building_fov, torch.Tensor) or building_fov.device != encoded.device:
+                raise ValueError('V286 NFZ-center sensor must be on the Actor device')
+            if strict_host_checks:
+                pairs = building_fov.reshape(*building_fov.shape[:-1],20,2)
+                padding = (pairs==1.0).all(dim=-1)
+                if (not bool(torch.isfinite(pairs).all())
+                        or not bool(((pairs>=-1.0)&(pairs<=1.0)).all())
+                        or not bool((~(pairs==1.0).any(dim=-1) | padding).all())
+                        or not bool((~padding[...,:-1] | padding[...,1:]).all())):
+                    raise ValueError('V286 Eq26 requires compact center pairs then (1,1) padding')
+            return torch.cat((encoded[...,:14],local_ds.to(torch.float32),encoded[...,514:-3],
+                              building_fov.to(torch.float32),encoded[...,-3:]),dim=-1)
+        return torch.cat((encoded[..., :14], local_ds.to(torch.float32), encoded[..., 514:]), dim=-1)
+    encoded = encode_actor_input_scalable(raw_observation, route_mask)
+    if mode == 'full553':
+        return encoded
+    if mode == 'ds_lean353':
+        return np.concatenate((encoded[..., :314], encoded[..., 514:]), axis=-1)
+    masses=np.asarray(local_ds, dtype=np.float32)
+    if (not np.isfinite(masses).all() or (masses < 0.).any() or (masses > 1.).any()
+            or (masses.sum(axis=-1)>1.0001).any()):
+        raise ValueError('local DS F/U masses must be a valid native-cell BPA subset')
+    if mode == 'zhang_local55_building_fov':
+        rec=np.asarray(building_fov, dtype=np.float32).reshape(*building_fov.shape[:-1],20,5)
+        unseen=rec[...,4]==0.0
+        if (not np.isfinite(rec).all() or not np.isin(rec[...,4],[0.,1.]).all()
+                or not np.all((~unseen)|np.all(rec==[1.,1.,0.,0.,0.],axis=-1))):
+            raise ValueError('V285 building FOV must mask every unseen record')
+        return np.concatenate((encoded[..., :14], masses, encoded[..., 514:-3],
+                               rec.reshape(*rec.shape[:-2],100), encoded[..., -3:]), axis=-1)
+    if mode == 'zhang_obstacle_peer65':
+        return np.concatenate((encoded[...,:14],masses,encoded[...,514:-3],
+                               np.asarray(building_fov,dtype=np.float32),
+                               np.asarray(peer_fov,dtype=np.float32),encoded[...,-3:]),axis=-1)
+    if mode == 'zhang_obstacle3_50':
+        return np.concatenate((encoded[...,:14],masses,encoded[...,514:-3],
+                               np.asarray(building_fov,dtype=np.float32),encoded[...,-3:]),axis=-1)
+    if mode in ('zhang_eq26_local95','zhang_eq26_footprint95','zhang_eq26_footprint60'):
+        pairs = np.asarray(building_fov,dtype=np.float32).reshape(*building_fov.shape[:-1],20,2)
+        padding = np.all(pairs==1.0,axis=-1)
+        if (not np.isfinite(pairs).all() or not np.all((pairs>=-1.0)&(pairs<=1.0))
+                or not np.all(~np.any(pairs==1.0,axis=-1)|padding)
+                or not np.all(~padding[...,:-1]|padding[...,1:])):
+            raise ValueError('V286 Eq26 requires compact center pairs then (1,1) padding')
+        return np.concatenate((encoded[...,:14],masses,encoded[...,514:-3],
+                               pairs.reshape(*pairs.shape[:-2],40),encoded[...,-3:]),axis=-1)
+    return np.concatenate((encoded[..., :14], masses, encoded[..., 514:]), axis=-1)

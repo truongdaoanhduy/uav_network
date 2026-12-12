@@ -21,15 +21,21 @@ def test_heldout_warp_initialization_borrows_active_torch_cuda_stream():
     init_calls=[n for n in ast.walk(fn) if isinstance(n,ast.Call) and
                 isinstance(n.func,ast.Name) and n.func.id=="WarpParallelMissionV80"]
     assert len(init_calls)>=1, "Expected Warp world constructor in held-out evaluator"
-    scoped=[n for n in ast.walk(fn) if isinstance(n,ast.With) and
-            "wp.ScopedStream" in (ast.get_source_segment(src,n) or "")[:150]]
-    assert any(
-        any(isinstance(n,ast.Assign) and
-            any(isinstance(v,ast.Name) and v.id=="world" for v in n.targets) and
-            isinstance(n.value,ast.Call) and isinstance(n.value.func,ast.Name) and
-            n.value.func.id=="WarpParallelMissionV80"
-            for n in w.body)
-        for w in scoped), "GPU Warp constructor must live inside ScopedStream"
+    scoped=[n for n in ast.walk(fn) if isinstance(n,ast.With) and any(
+        isinstance(i.context_expr,ast.Call) and
+        isinstance(i.context_expr.func,ast.Attribute) and
+        isinstance(i.context_expr.func.value,ast.Name) and
+        i.context_expr.func.value.id=="wp" and i.context_expr.func.attr=="ScopedStream"
+        for i in n.items)]
+    # Conditional RHS constructs either World. Both constructor calls, not
+    # just a direct Assign(Call), must be inside the stream context.
+    constructor_names={"WarpParallelMissionV80","WarpParallelMissionV288"}
+    assert any(constructor_names <= {
+        call.func.id for statement in w.body if isinstance(statement,ast.Assign)
+        and any(isinstance(t,ast.Name) and t.id=="world" for t in statement.targets)
+        for call in ast.walk(statement.value) if isinstance(call,ast.Call)
+        and isinstance(call.func,ast.Name)
+    } for w in scoped), "Both CUDA World constructors must live inside ScopedStream"
 
 
 def test_upstream_ieee80211b_1024_byte_data_airtime_is_4328_microseconds():

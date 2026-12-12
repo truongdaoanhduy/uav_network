@@ -1,0 +1,14 @@
+{
+  "90B60D": {
+    "checked_numeric_fields": 84,
+    "max_abs_difference": 0,
+    "matched_release": "V373_0.1_0.1_0.1",
+    "status": "PASS"
+  },
+  "110B90D": {
+    "checked_numeric_fields": 84,
+    "max_abs_difference": 0,
+    "matched_release": "V373_0.1_0.1_0.1",
+    "status": "PASS"
+  }
+}

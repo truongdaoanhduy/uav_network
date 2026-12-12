@@ -1,0 +1,162 @@
+[
+  {
+    "bug_id": "D4-01",
+    "severity": "HIGH",
+    "title": "`_start_v67` Attempt-Table Overflow Spin & Missing Mid-Loop `s.overflow[e]` Abort",
+    "status": "CPU_PASS",
+    "fix_or_limitation": "Preflight attempt-cap before changing frame/TTL; stop event loop on overflow",
+    "evidence": "P0_P1_RED_VALID.log;P0_P1_GREEN_A2.log;D4_OVERFLOW_DIRECT_FIRST.log"
+  },
+  {
+    "bug_id": "D4-02",
+    "severity": "HIGH",
+    "title": "Simultaneous-Event Radio-Index Tie-Breaking Bias & Single-Loop Phase Interleaving in `_step_v67_lane`",
+    "status": "PARTIAL_CPU_PASS",
+    "fix_or_limitation": "Barrier-based ordered TX-finish/listen/timer/start/arm event schedule; CPU timeline tests pass, no exhaustive randomized radio-ID permutation/CUDA",
+    "evidence": "P0_EVENT_PHASES_SECOND.log;D4_REAL_NEIGHBOR82_18_STEP.log"
+  },
+  {
+    "bug_id": "D4-03",
+    "severity": "HIGH",
+    "title": "Mid-Flight `hello_dv_*` Buffer Overwrite & Torn Snapshot Missing `hello_dv_seq`",
+    "status": "CPU_PASS",
+    "fix_or_limitation": "TX-start DSDV DV snapshot only; guard in-flight HELLO immutability",
+    "evidence": "P3_D4_TARGETED_A2.log"
+  },
+  {
+    "bug_id": "D4-04",
+    "severity": "HIGH",
+    "title": "`route_mode == 2` Retry-Budget Reset on Transient Route Loss & Unbounded Duplicate Retransmission",
+    "status": "CPU_PASS",
+    "fix_or_limitation": "Packet-scoped attempt budgets survive temporary route loss; bounded retry and no fictitious retransmission",
+    "evidence": "P1_RETRY_AFTER3.log;D4_OVERFLOW_DIRECT_FIRST.log"
+  },
+  {
+    "bug_id": "D4-05",
+    "severity": "HIGH",
+    "title": "`_qpush_v67` Eviction Unconditionally Clears `pending_valid` for Already-Transmitted DATA & Skips Legacy `pdr_expiry`",
+    "status": "CPU_PASS",
+    "fix_or_limitation": "Only evicting never-TX source DATA clears E2E pending; already-attempted packet retains custody",
+    "evidence": "P0_P1_RED_VALID.log;P0_P1_GREEN_A2.log"
+  },
+  {
+    "bug_id": "D4-06",
+    "severity": "MEDIUM",
+    "title": "DSDV Relay `visited`-Bitmask Loop Rejection & `max_hops` Cap Diverge from UavNetSim DSDV in `route_mode == 2`",
+    "status": "PARTIAL_CPU_PASS",
+    "fix_or_limitation": "DSDV DATA relay no local visited/max_hops early blocking; E2E ACK retains loop guard. Upstream packet-trace parity not fully proved. DSDV is not production routing",
+    "evidence": "P2_PDR_CHUNK_AFTER2.log;V38_V39_RESEARCH_CPU_FIRST.log"
+  },
+  {
+    "bug_id": "D4-07",
+    "severity": "MEDIUM",
+    "title": "Post-`ST_IDLE` `_frame_airtime_v67` Call Corrupts `ST_TX_ACK` SINR in `route_mode == 2`",
+    "status": "CPU_PASS",
+    "fix_or_limitation": "Use finished frame duration before state mutation in source SINR",
+    "evidence": "P2_PDR_CHUNK_AFTER2.log"
+  },
+  {
+    "bug_id": "D4-08",
+    "severity": "MEDIUM",
+    "title": "Direct PHY ACK Interrupts Bypass `source_listen_poll_due` (1 µs) & `wait_idle_channel` (20 µs)",
+    "status": "PARTIAL_CPU_PASS",
+    "fix_or_limitation": "Direct hop ACK introduces 1us source-listener poll after main TX contenders; no full same-timestamp adversarial parity matrix",
+    "evidence": "P0_EVENT_PHASES_SECOND.log;D4_REAL_NEIGHBOR82_18_STEP.log"
+  },
+  {
+    "bug_id": "D4-09",
+    "severity": "MEDIUM",
+    "title": "CSMA/CA DIFS-Interrupt Backoff Redraw & Cross-Frame Frozen-Backoff Carryover",
+    "status": "CPU_PASS",
+    "fix_or_limitation": "Packet-owned DIFS backoff selected before DIFS, frozen through interrupts; owner PID separate storage, no new descriptors",
+    "evidence": "P1_DIFS_BACKOFF_FIRST.log;P3_D4_TARGETED_A2.log"
+  },
+  {
+    "bug_id": "D4-10",
+    "severity": "MEDIUM",
+    "title": "Hardcoded 6-UAV / 7-Radio Constants Break Parameterized Swarm Sizes (`n_uav != 6`)",
+    "status": "PARTIAL_CPU_PASS",
+    "fix_or_limitation": "Stand-alone 8-UAV HELLO codec/V89 telemetry working; full mission actor and some reward kernels still hardcode six UAVs",
+    "evidence": "P3_D4_TARGETED_A2.log;P3_TOPOLOGY_ABI_AFTER3.log"
+  },
+  {
+    "bug_id": "D4-11",
+    "severity": "MEDIUM",
+    "title": "Neighbor82 / V89 Peer Telemetry TTL Phase Mismatch (TX-Start / Create-Time vs RX-End)",
+    "status": "CPU_PASS",
+    "fix_or_limitation": "Neighbor RX cache timestamp is successful decode time, TTL equals route TTL, stale pose cannot be reanimated by two-hop route",
+    "evidence": "P3_TOPOLOGY_ABI_AFTER3.log"
+  },
+  {
+    "bug_id": "D4-12",
+    "severity": "MEDIUM",
+    "title": "`compute_dirty_dest_v67` Ignores `_inflight_covers_v305`, Inflating `pdr_gcs_requested` vs `pdr_gcs_offered` When `W > 1`",
+    "status": "CPU_PASS",
+    "fix_or_limitation": "W>1 dirty marking ignores in-flight-covered generations; avoids false PDR GCS requests",
+    "evidence": "P3_D4_TARGETED_A2.log;P2_PDR_CHUNK_AFTER2.log"
+  },
+  {
+    "bug_id": "D4-13",
+    "severity": "MEDIUM",
+    "title": "CPU Reference `delivery.py:168` Overcounts `stats[\"e2e_ack_rx\"]` Before Validating `e2e_pending`",
+    "status": "CPU_PASS",
+    "fix_or_limitation": "CPU reference counts only valid, unexpired E2E ACK with matching pending destination",
+    "evidence": "D4_CPU_REFERENCE_DIRECT_FIRST.log"
+  },
+  {
+    "bug_id": "D4-14",
+    "severity": "MEDIUM",
+    "title": "CPU Reference `scheduler.py`, `lifecycle.py`, `ledger.py` Queue-Cap, Retry-Reset, TTL-Drop, Lock-Leak & Coalescing Bugs",
+    "status": "CPU_PASS",
+    "fix_or_limitation": "CPU reference TTL/retry classification, bounded requeue, durable retry, dead TX receiver-lock cleanup, active queue coalescing",
+    "evidence": "D4_CPU_REFERENCE_DIRECT_FIRST.log;P3_CPU_REFERENCE_AFTER2.log"
+  },
+  {
+    "bug_id": "D4-15",
+    "severity": "LOW",
+    "title": "`_sum_interf_v67` Reads Main-Frame Channel Instead of Direct-ACK Channel When `rx_lock_direct_ack == 1`",
+    "status": "CPU_PASS_IN_D3",
+    "fix_or_limitation": "Already fixed in D3: exclusion channel when decoded frame is direct ACK, source multichannel tests",
+    "evidence": "D3 baseline diff inspection;tests/test_v394_domain3_energy.py"
+  },
+  {
+    "bug_id": "D4-16",
+    "severity": "LOW",
+    "title": "`_source_overlap_energy_v384` Subtracts `ack_tx_w_v383` Instead of `ack_sidecar_w_v392` in Diagnostic `rx_interf_energy`",
+    "status": "CPU_PASS_IN_D3",
+    "fix_or_limitation": "Already fixed in D3: integral source overlap excludes desired ACK sidecar power, not fixed default ACK power",
+    "evidence": "D3 baseline diff inspection;tests/test_v394_domain3_phy.py"
+  },
+  {
+    "bug_id": "D4-17",
+    "severity": "LOW",
+    "title": "Legacy PDR Ring (`pdr_v251.py`) Signed-Modulo OOB Hazard & Late-Delivery Wrap Invalidation",
+    "status": "CPU_PASS",
+    "fix_or_limitation": "Safe Euclidean modulo for born<0 and automatic PDR v308 cohorts for source-compatible mode2 profiles",
+    "evidence": "P3_D4_TARGETED_A2.log"
+  },
+  {
+    "bug_id": "D4-18",
+    "severity": "LOW",
+    "title": "Redundant `next_pid` Increment on `route_mode == 2` DATA Relays",
+    "status": "CPU_PASS",
+    "fix_or_limitation": "Relay DATA copies keep source PID and do not increment global next_pid",
+    "evidence": "D4_18_RELAY_PID_DIRECT_FIRST.log"
+  },
+  {
+    "bug_id": "D4-19",
+    "severity": "LOW",
+    "title": "Mid-Step Overflow (`completed == 0`) Bills Truncated Carry-Airtime & Unused `step_v316_masked_chunk` Lacks Global Event Budget",
+    "status": "CPU_PASS",
+    "fix_or_limitation": "Fail-closed event budget, no extra carry airtime after failed lane, chunked experimental path has same global budget",
+    "evidence": "D4_OVERFLOW_DIRECT_FIRST.log"
+  },
+  {
+    "bug_id": "D4-20",
+    "severity": "LOW",
+    "title": "Deprecated Legacy `gpu/mac_functions.py` Queue-Pop, Single-TX CCA, and Hardcoded 7-Radio Bugs",
+    "status": "CPU_PASS",
+    "fix_or_limitation": "Deprecated V54 MAC: sum interference for CCA, remove active queue slot on ACK instead of head, named fixed-topology constants",
+    "evidence": "D4_20_LEGACY_MAC_DIRECT_FIRST.log;P3_LEGACY_MAC_SECOND.log"
+  }
+]

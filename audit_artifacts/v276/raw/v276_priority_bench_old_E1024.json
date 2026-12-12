@@ -1,0 +1,12 @@
+{
+  "impl": "v275_original_E1024_k80",
+  "envs": 1024,
+  "uavs": 6,
+  "backlog_per_uav": 80,
+  "packet_entries": 62,
+  "min_cell_id_selected": 0,
+  "max_cell_id_selected": 61,
+  "ms_per_clear_plus_inject": 0.3629194591970493,
+  "rounds": 24,
+  "checksum_selected": 1891
+}

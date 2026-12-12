@@ -31,6 +31,7 @@ class MATD3(MATD3DiagnosticsMixin, nn.Module):
 
     def __init__(self, config, observation_dim, state_dim, device="cpu"):
         super().__init__()
+        self._fast_training = os.environ.get('UAV_FAST_TRAINING','false').lower() in ('1','true')
         self.config = deepcopy(config)
         self.config.runtime.algorithm = self.algorithm
         self.observation_dim, self.state_dim = observation_dim, state_dim
@@ -98,12 +99,13 @@ class MATD3(MATD3DiagnosticsMixin, nn.Module):
 
     @staticmethod
     def _relaxed_destination(probs):
-        # Ackermann MATD3 uses a soft categorical (Gumbel-Softmax) sample for
-        # differentiable discrete policies. Invalid masked choices stay outside
-        # the support by receiving the minimum finite logit.
-        tiny = torch.finfo(probs.dtype).tiny
-        logits = probs.clamp_min(tiny).log().masked_fill(probs == 0, torch.finfo(probs.dtype).min)
-        return F.gumbel_softmax(logits, tau=1.0, hard=False, dim=-1)
+        # Hybrid extension of continuous MATD3: critic replay stores hard
+        # one-hot next hops, so the forward categorical sample must be one-hot
+        # too. Straight-through Gumbel preserves differentiable actor updates.
+        # Do masked logits in FP32 even when actor probabilities are FP16.
+        logits = probs.float().clamp_min(1.0e-12).log()
+        logits = logits.masked_fill(probs == 0, -1.0e9)
+        return F.gumbel_softmax(logits, tau=1.0, hard=True, dim=-1)
 
     def _actor_action(self, actor, observation, relaxed_discrete=False, agent_index=0):
         actor_observation = self._actor_input(observation, agent_index)
@@ -256,7 +258,7 @@ class MATD3(MATD3DiagnosticsMixin, nn.Module):
                                                      next_actions, vectorized), a.gamma)
         with LayerwiseGradientProbe(
                 self.critics, "critic", enabled=(collect_metrics and not self.precision.enabled and
-                     os.environ.get("UAV_FAST_TRAINING", "false").lower() not in ("1", "true"))) as layer_probe:
+                     not self._fast_training)) as layer_probe:
             # Register forward/output/parameter gradient hooks BEFORE the
             # existing online Q1/Q2 forward, then observe the same backward.
             replay_actions = joint_action(data["continuous"], data["destination"], self.destinations,
@@ -271,13 +273,17 @@ class MATD3(MATD3DiagnosticsMixin, nn.Module):
                 loss = 0.5 * (l1 + l2) * (1 if self.share_critic_parameters else len(self.critics))
             else:
                 loss = l1 + l2
-                if a.grad_clip_mode == "per_parameter":
+                if not self.share_critic_parameters:
+                    # Each independent critic owns its own mean-squared objective.
+                    # Clipping policy must not change that objective's scale.
                     loss = loss * len(self.critics)
             critic_step = (lambda *args: self.precision.step("critic", *args, grad_clip_mode=a.grad_clip_mode)) if self.precision.enabled else (lambda *args: step_optimizer(*args, grad_clip_mode=a.grad_clip_mode))
             critic_grad = critic_step(loss, self.critic_optimizer,
                                       self.critics.parameters(), a.grad_clip_norm, collect_metrics)
             layer_metrics = layer_probe.metrics()
         batch_metrics = critic_metrics(q1, q2, target, data) if collect_metrics else {}
+        if self.precision.enabled and not self.precision.last_applied["critic"]:
+            return {"critic_optimizer_applied": 0., "critic_gradient_clipped": 0.}
         self.updates += 1
         # Passive: read already-computed optimizer scalars, no gradients/RNG/Adam changes.
         dense_sink = getattr(self, "_dense_loss_sink", None)
@@ -299,14 +305,20 @@ class MATD3(MATD3DiagnosticsMixin, nn.Module):
             flat = observations.reshape(b * n, -1)
             ids = torch.arange(n, device=flat.device).expand(b, n).reshape(-1)
             penalties = self.actors[0].output_regularization(self._actor_input(flat, ids))
-            return penalties.reshape(b, n).mean(0)
-        return torch.stack([actor.output_regularization(observations[:, i]).mean()
-                            for i, actor in enumerate(self.actors)])
+            penalties = penalties.reshape(b, n)
+        else:
+            penalties = torch.stack([actor.output_regularization(observations[:, i])
+                                     for i, actor in enumerate(self.actors)], 1)
+        active = (observations[..., 9] > .5).to(penalties.dtype)
+        return (penalties * active).sum(0) / active.sum(0).clamp_min(1.)
 
 
     @autocast_update
     def update_actor(self, batch, collect_metrics=True):
         data, a = tensor_batch(batch, self.device), self.config.matd3
+        active = data["observation"][..., 9] > .5
+        if not bool(active.any()): return {"policy_updated": 0.}
+        eligible = active.any(0)
         vectorized = self.config.runtime.vectorize_critics
         actor_losses, actor_grads = [], []
         grad_probe = MATD3GradientProbe(
@@ -315,11 +327,11 @@ class MATD3(MATD3DiagnosticsMixin, nn.Module):
             continuous_dim=self.continuous_dim, share_actor=self.share_actor_parameters,
             grad_clip=a.grad_clip_norm, grad_clip_mode=a.grad_clip_mode,
             enabled=(collect_metrics and not self.precision.enabled and
-                     os.environ.get("UAV_FAST_TRAINING", "false").lower() not in ("1", "true")))
+                     not self._fast_training))
         probe_metrics = {}
         layer_probe = LayerwiseGradientProbe(
             self.actors,"actor",enabled=(collect_metrics and not self.precision.enabled and
-                     os.environ.get("UAV_FAST_TRAINING", "false").lower() not in ("1", "true")))
+                     not self._fast_training))
         base = joint_action(data["continuous"], data["destination"], self.destinations,
                             learn_power=self.learn_power).detach()
         self.critics.requires_grad_(False)
@@ -333,7 +345,7 @@ class MATD3(MATD3DiagnosticsMixin, nn.Module):
             layer_probe.__enter__()
             regularization = (self._actor_output_regularization(data["observation"])
                               if a.actor_output_regularization > 0 else None)
-            pre_tanh_pen = ([self._actor_at(i).pre_tanh_penalty(self._actor_input(data["observation"][:, i], i)).mean()
+            pre_tanh_pen = ([(self._actor_at(i).pre_tanh_penalty(self._actor_input(data["observation"][:, i], i))*active[:,i]).sum()/active[:,i].sum().clamp_min(1.)
                              for i in range(self.num_uavs)] if a.pre_tanh_reg > 0 else None)
             batched_q = None
             candidate_actions = None
@@ -367,7 +379,7 @@ class MATD3(MATD3DiagnosticsMixin, nn.Module):
                     joint[:, i] = own_action.to(joint.dtype)
                     q1, _ = chunked_critic_values(self.critics[i], data["state"], joint,
                                                    self.config.runtime.critic_chunk_size)
-                actor_loss = -q1.mean()
+                actor_loss = -(q1.reshape(-1)*active[:,i]).sum()/active[:,i].sum().clamp_min(1.)
                 if regularization is not None:
                     actor_loss = actor_loss + a.actor_output_regularization * regularization[i]
                 if pre_tanh_pen is not None:
@@ -375,13 +387,17 @@ class MATD3(MATD3DiagnosticsMixin, nn.Module):
                 actor_losses.append(actor_loss)
             actor_step = (lambda *args: self.precision.step_actors(*args, grad_clip_mode=a.grad_clip_mode)) if self.precision.enabled else (lambda *args: step_actor_optimizers(*args, grad_clip_mode=a.grad_clip_mode))
             if self.share_actor_parameters:
-                step_losses = [torch.stack(actor_losses).mean()]
+                step_losses = [torch.stack(actor_losses)[eligible].mean()]
                 parameter_groups = [self.actors[0].parameters()]
             else:
-                step_losses = actor_losses
-                parameter_groups = [actor.parameters() for actor in self.actors]
-            actor_grads = actor_step(step_losses, self.actor_optimizers, parameter_groups,
+                indices = [i for i in range(self.num_uavs) if bool(eligible[i])]
+                step_losses = [actor_losses[i] for i in indices]
+                parameter_groups = [self.actors[i].parameters() for i in indices]
+            optimizers = self.actor_optimizers if self.share_actor_parameters else [self.actor_optimizers[i] for i in indices]
+            actor_grads = actor_step(step_losses, optimizers, parameter_groups,
                                      a.grad_clip_norm, collect_metrics)
+            if self.precision.enabled and not self.precision.last_applied["actor"]:
+                return {"actor_optimizer_applied": 0., "policy_updated": 0.}
             actor_losses = [loss.detach() for loss in actor_losses]
             probe_metrics = {**grad_probe.metrics(), **layer_probe.metrics()}
         finally:
@@ -390,13 +406,12 @@ class MATD3(MATD3DiagnosticsMixin, nn.Module):
             self.critics.requires_grad_(True)
             if a.critic_batch_norm and critic_was_training:
                 self.critics.train()
-        self._last_actor_metrics = {"actor_loss": torch.stack(actor_losses).mean(),
+        self._last_actor_metrics = {"actor_loss": torch.stack(actor_losses)[eligible].mean(),
                                     "actor_output_penalty": (a.actor_output_regularization * regularization.detach().mean()
                                                              if regularization is not None else torch.zeros((), device=self.device)),
                                     "actor_grad_norm": torch.stack(actor_grads).mean(),
                                     "actor_update_step": torch.tensor(float(self.updates), device=self.device)}
-        if (collect_metrics and os.environ.get("UAV_FAST_TRAINING", "false").lower()
-                not in ("1", "true")):
+        if (collect_metrics and not self._fast_training):
             # These are diagnostics only; do not change the TD3 objective,
             # Actor/target gradient paths, or random sampling.
             self._last_actor_metrics.update(self._actor_output_diagnostics(data["observation"]))
@@ -430,18 +445,30 @@ class MATD3(MATD3DiagnosticsMixin, nn.Module):
             for target_actor, source_actor in zip(self.target_actors, self.actors):
                 source_buffers = dict(source_actor.named_buffers())
                 for name, target_buffer in target_actor.named_buffers():
-                    target_buffer.copy_(source_buffers[name])
+                    source_buffer = source_buffers[name]
+                    if target_buffer.dtype.is_floating_point:
+                        target_buffer.lerp_(source_buffer, self.config.matd3.tau)
+                    else:
+                        # num_batches_tracked is an integer and cannot be Polyak averaged.
+                        target_buffer.copy_(source_buffer)
         if critic and self.config.matd3.critic_batch_norm:
             for target_critic, source_critic in zip(self.target_critics, self.critics):
                 source_buffers = dict(source_critic.named_buffers())
                 for name, target_buffer in target_critic.named_buffers():
-                    target_buffer.copy_(source_buffers[name])
+                    source_buffer = source_buffers[name]
+                    if target_buffer.dtype.is_floating_point:
+                        target_buffer.lerp_(source_buffer, self.config.matd3.tau)
+                    else:
+                        target_buffer.copy_(source_buffer)
 
     def update(self, batch, collect_metrics=True):
+        before = self.updates
         result = self.update_critic(batch, collect_metrics)
-        if self.updates % self.config.matd3.policy_delay == 0:
+        if self.updates != before and self.updates % self.config.matd3.policy_delay == 0:
+            actor_before = self.actor_updates
             result.update(self.update_actor(batch, collect_metrics))
-            self.update_targets()
+            if self.actor_updates != actor_before:
+                self.update_targets()
         return result
 
     def save(self, path, progress=None):

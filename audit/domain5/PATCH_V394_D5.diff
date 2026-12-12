@@ -1,0 +1,2130 @@
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/kernels/diagnostic_reset_v383.py b/research/zhang_xue/src/zhang_xue/gpu/kernels/diagnostic_reset_v383.py
+index c5ca88d..cfd6fd8 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/diagnostic_reset_v383.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/diagnostic_reset_v383.py
+@@ -16,3 +16,25 @@ if HAS_WARP:
+     def clear_byte_rows_v388(mask:wp.array(dtype=wp.uint8),values:wp.array2d(dtype=wp.uint8)):
+         e,k=wp.tid()
+         if mask[e]!=wp.uint8(0):values[e,k]=wp.uint8(0)
++
++    @wp.kernel
++    def copy_unblocked_rows_v395(src:wp.array2d(dtype=wp.float32),
++                                  dst:wp.array2d(dtype=wp.float32),
++                                  blocked:wp.array(dtype=wp.uint8)):
++        e,u=wp.tid()
++        if blocked[e]==wp.uint8(0):
++            dst[e,u]=src[e,u]
++
++    @wp.kernel
++    def clear_float3_rows_v395(mask:wp.array(dtype=wp.uint8),
++                                values:wp.array3d(dtype=wp.float32)):
++        e,i,j=wp.tid()
++        if mask[e]!=wp.uint8(0):values[e,i,j]=0.0
++
++
++def clear_step_scratch_v395(world,done_wp):
++    """Clear only per-step scratch for masked worlds; leave siblings untouched."""
++    for name in ('candidates','v_safe','pos_prev_xy'):
++        a=world.buffers.get(name)
++        if a is not None:
++            world._launch(clear_float3_rows_v395,a.shape,[done_wp,a])
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/kernels/inject_v67.py b/research/zhang_xue/src/zhang_xue/gpu/kernels/inject_v67.py
+index b57f528..e824aa8 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/inject_v67.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/inject_v67.py
+@@ -71,7 +71,7 @@ if HAS_WARP:
+             else:
+                 s.ledger_neg[e, u, u, cid] = wp.uint16(wp.min(65535, int(s.ledger_neg[e, u, u, cid]) + 1))
+         s.ledger_gen[e, u, u, cid] = wp.int16(wp.min(32767, wp.max(0, t_s)))
+-        s.ledger_rx_age_s[e,u,u,cid]=wp.float16(0.0)
++        s.ledger_rx_age_s[e,u,u,cid]=wp.float32(0.0)
+ 
+     @wp.func
+     def _compute_dirty_dest_v67_lane(
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/kernels/mac_delivery_v383.py b/research/zhang_xue/src/zhang_xue/gpu/kernels/mac_delivery_v383.py
+index 02edf10..abf01a6 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/mac_delivery_v383.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/mac_delivery_v383.py
+@@ -162,7 +162,7 @@ if HAS_WARP:
+                         s.ledger_pos[e, rx, org, cid] = np_v
+                         s.ledger_neg[e, rx, org, cid] = nn_v
+                         s.ledger_gen[e, rx, org, cid] = wp.int16(gen)
+-                        s.ledger_rx_age_s[e, rx, org, cid] = wp.float16(wp.max(0.0, rx_now_s - float(gen)))
++                        s.ledger_rx_age_s[e, rx, org, cid] = wp.max(0.0, rx_now_s - float(gen))
+                 else:
+                     new_p=int(np_v)>old_pos
+                     new_n=int(nn_v)>old_neg
+@@ -174,7 +174,7 @@ if HAS_WARP:
+                             s.ledger_neg[e,rx,org,cid]=nn_v
+                         if gen>old_g or old_g<0:
+                             s.ledger_gen[e,rx,org,cid]=wp.int16(gen)
+-                            s.ledger_rx_age_s[e,rx,org,cid]=wp.float16(wp.max(0.0,rx_now_s-float(gen)))
++                            s.ledger_rx_age_s[e,rx,org,cid]=wp.max(0.0,rx_now_s-float(gen))
+                 # Accepted generation is novel even if EWMA decay lowered count.
+                 if new_info!=0:
+                     if rx==dims.gcs_id:
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_kernels.py b/research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_kernels.py
+index 63defb3..ee37c04 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_kernels.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_kernels.py
+@@ -288,7 +288,7 @@ if HAS_WARP:
+                     net.ledger_pos[e, u, u, cid] = wp.uint16(np_v)
+                     net.ledger_neg[e, u, u, cid] = wp.uint16(nn_v)
+                     net.ledger_gen[e, u, u, cid] = wp.int16(t)
+-                    net.ledger_rx_age_s[e,u,u,cid]=wp.float16(0.0)
++                    net.ledger_rx_age_s[e,u,u,cid]=wp.float32(0.0)
+                     continue
+                 old_t = int(net.ledger_gen[e, u, u, cid])
+                 p = float(net.ledger_pos[e, u, u, cid]) / 256.0
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v93_validation.py b/research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v93_validation.py
+index a12ede6..5ed8639 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v93_validation.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v93_validation.py
+@@ -56,7 +56,7 @@ if HAS_WARP:
+         if blocked[e] == wp.uint8(0) and overflow[e] != wp.uint8(0):
+             failed[e] = wp.uint8(1)
+             blocked[e] = wp.uint8(1)
+-            reason[e] = wp.uint8(128)  # incomplete MAC clock window, not a physical violation
++            reason[e] = reason[e] | wp.uint8(128)  # incomplete MAC clock window, not a physical violation
+ 
+     @wp.kernel
+     def finalize_rejected_v248(
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/kernels/radio_energy_v383.py b/research/zhang_xue/src/zhang_xue/gpu/kernels/radio_energy_v383.py
+index cb90a2d..189523d 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/radio_energy_v383.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/radio_energy_v383.py
+@@ -1,35 +1,32 @@
+-"""Debit nonnegative actual radio energy once, before propulsion.
++"""Two-phase, per-environment atomic radio debit (D5-15).
+ 
+-Mode-2 source ACK sidecars may overlap a main TX, as in pinned UavNetSim.
+-Their airtime is additive; this kernel does not impose a new duplex model.
++Validate all six UAV requests, reject any overflow, THEN mutate batteries.
++There is intentionally no single-phase per-UAV debit entrypoint: a sibling
++can discover invalid MAC state on CUDA after another thread has committed.
+ """
+ from zhang_xue.gpu.state_v67 import HAS_WARP
+-if HAS_WARP:
+-    from zhang_xue.gpu.state_v67 import HAS_WARP, wp
+ 
++if HAS_WARP:
++    from zhang_xue.gpu.state_v67 import wp, NetworkBuffersV67, SimDimsV67
+     from zhang_xue.gpu.kernels.ack_rf_v383 import ack_tx_w_v383
+-    from zhang_xue.gpu.state_v67 import NetworkBuffersV67, SimDimsV67
++
+     @wp.kernel
+-    def debit_actual_radio_v383(net:NetworkBuffersV67,dims:SimDimsV67,
+-        battery:wp.array2d(dtype=wp.float32),comp:wp.array2d(dtype=wp.float32),
+-        blocked:wp.array(dtype=wp.uint8),actual:wp.array2d(dtype=wp.float32),
+-        dt_s:float,pa_dc_w:float,idle_w:float,rx_w:float):
++    def validate_radio_energy_v383(net: NetworkBuffersV67, dims: SimDimsV67,
++        battery: wp.array2d(dtype=wp.float32),
++        blocked: wp.array(dtype=wp.uint8),
++        requested: wp.array2d(dtype=wp.float32),
++        requested_listen: wp.array2d(dtype=wp.float32),
++        dt_s: float, pa_dc_w: float, idle_w: float, rx_w: float):
+         e,u=wp.tid()
+-        actual[e,u]=0.0
+-        net.radio_listen_energy_j[e,u]=0.0
+-        if blocked[e]!=wp.uint8(0):
+-            return
+-        if net.radio_alive[e,u]==wp.uint8(0) or battery[e,u]<=0.0:
+-            comp[e,u]=0.0
+-            if battery[e,u]<=0.0:
+-                battery[e,u]=0.0
+-                net.radio_alive[e,u]=wp.uint8(0)
++        requested[e,u]=0.0
++        requested_listen[e,u]=0.0
++        if blocked[e]!=wp.uint8(0) or net.radio_alive[e,u]==wp.uint8(0) or battery[e,u]<=0.0:
+             return
+         total_us=net.tx_airtime[e,u]
+-        hello_us=net.hello_tx_airtime_us[e,u]
+-        data_us=net.data_tx_airtime_us[e,u]
+-        ack_us=total_us-hello_us-data_us
+-        if total_us<0 or hello_us<0 or data_us<0 or ack_us<0:
++        hu=net.hello_tx_airtime_us[e,u]
++        du=net.data_tx_airtime_us[e,u]
++        ack_us=total_us-hu-du
++        if total_us<0 or hu<0 or du<0 or ack_us<0:
+             net.overflow[e]=wp.uint8(1)
+             return
+         joules=pa_dc_w*float(total_us)*1.e-6
+@@ -37,38 +34,136 @@ if HAS_WARP:
+             joules+=net.hello_extra_energy_j[e,u]
+         if dims.data_power_control!=0:
+             joules+=net.data_extra_energy_j[e,u]
+-        if dims.ack_power_control_v392 != 0:
++        if dims.ack_power_control_v392!=0:
+             joules+=net.ack_extra_energy_j_v392[e,u]
+         else:
+-            joules+=(ack_tx_w_v383(dims,net.tx_power_current[e])-net.tx_power_current[e])*(dims.pa_slope * 1.0e-6)*float(ack_us)
+-        listen_j=0.0
++            joules+=(ack_tx_w_v383(dims,net.tx_power_current[e])-net.tx_power_current[e])*(dims.pa_slope*1.e-6)*float(ack_us)
++        listen=0.0
+         if dims.radio_listen_energy!=0:
+-            # PA spend is additive; receiver unavailability is an interval union.
+             busy_us=net.tx_union_airtime_us_v388[e,u] if dims.route_mode==2 else total_us
+             if busy_us<0 or float(busy_us)>dt_s*1.e6+1.0:
+                 net.overflow[e]=wp.uint8(1)
+                 return
+             listen_s=wp.max(0.0,dt_s-float(busy_us)*1.e-6)
+-            # In mode-2 this is union-merged CCA-busy RX exposure, not merely
+-            # successful PHY decode time. Keep key for checkpoint ABI.
+             decoded_s=wp.min(listen_s,wp.max(0.0,float(net.rx_decoded_airtime_us[e,u])*1.e-6))
+-            listen_j=idle_w*listen_s+(rx_w-idle_w)*decoded_s
+-            joules+=listen_j
+-        if joules < -1.0e-6:
++            listen=idle_w*listen_s+(rx_w-idle_w)*decoded_s
++            joules+=listen
++        if not wp.isfinite(joules) or joules < -1.e-6 or not wp.isfinite(listen):
+             net.overflow[e]=wp.uint8(1)
+             return
+-        joules=wp.max(0.0,joules)  # FP32 carry cancellation can be slightly negative
++        requested[e,u]=wp.max(0.0,joules)
++        requested_listen[e,u]=listen
++
++    @wp.kernel
++    def commit_actual_radio_v383(net: NetworkBuffersV67, dims: SimDimsV67,
++        battery: wp.array2d(dtype=wp.float32), comp: wp.array2d(dtype=wp.float32),
++        blocked: wp.array(dtype=wp.uint8), actual: wp.array2d(dtype=wp.float32),
++        requested: wp.array2d(dtype=wp.float32),
++        requested_listen: wp.array2d(dtype=wp.float32)):
++        e,u=wp.tid()
++        actual[e,u]=0.0
++        net.radio_listen_energy_j[e,u]=0.0
++        if blocked[e]!=wp.uint8(0) or net.overflow[e]!=wp.uint8(0):
++            return
++        if net.radio_alive[e,u]==wp.uint8(0) or battery[e,u]<=0.0:
++            comp[e,u]=0.0
++            if battery[e,u]<=0.0:
++                battery[e,u]=0.0
++                net.radio_alive[e,u]=wp.uint8(0)
++            return
++        joules=requested[e,u]
+         available=wp.max(0.0,battery[e,u]-comp[e,u])
+-        actual[e,u]=wp.min(available,joules)
+-        # Diagnostic listen energy is *funded* battery spend, not an unfunded
+-        # request when a radio exhausts its last joules in this MAC window.
++        funded=wp.min(available,joules)
++        actual[e,u]=funded
+         if dims.radio_listen_energy!=0:
+-            funded_fraction=wp.clamp(actual[e,u]/joules,0.0,1.0) if joules>0.0 else 0.0
+-            net.radio_listen_energy_j[e,u]=listen_j*funded_fraction
++            fraction=wp.clamp(funded/joules,0.0,1.0) if joules>0.0 else 0.0
++            net.radio_listen_energy_j[e,u]=requested_listen[e,u]*fraction
+         y=-joules-comp[e,u]
+         value=battery[e,u]+y
+-        comp[e,u]=(value-battery[e,u])-y
+-        battery[e,u]=wp.max(0.0,value)
+-        if battery[e,u]<=0.0:
++        if value<=0.0:
++            battery[e,u]=0.0
+             comp[e,u]=0.0
+             net.radio_alive[e,u]=wp.uint8(0)
++        else:
++            comp[e,u]=(value-battery[e,u])-y
++            battery[e,u]=value
++
++    @wp.kernel
++    def debit_actual_radio_v383(net: NetworkBuffersV67, dims: SimDimsV67,
++        battery: wp.array2d(dtype=wp.float32), comp: wp.array2d(dtype=wp.float32),
++        blocked: wp.array(dtype=wp.uint8), actual: wp.array2d(dtype=wp.float32),
++        dt_s: float, pa_dc_w: float, idle_w: float, rx_w: float):
++        """Compatibility ABI: serial per-world atomic validation then debit.
++
++        Historical tests launch this with (envs,n_uav). Only thread u=0
++        mutates a world; no per-UAV sibling race or partially charged battery.
++        High-throughput mission uses validate→reject→commit instead.
++        """
++        e,u=wp.tid()
++        if u!=0:
++            return
++        if blocked[e]!=wp.uint8(0) or net.overflow[e]!=wp.uint8(0):
++            return
++        # First pass: examine ALL radios before changing a single battery.
++        for j in range(actual.shape[1]):
++            actual[e,j]=0.0
++            net.radio_listen_energy_j[e,j]=0.0
++            if net.radio_alive[e,j]==wp.uint8(0) or battery[e,j]<=0.0:
++                continue
++            total_us=net.tx_airtime[e,j]
++            hu=net.hello_tx_airtime_us[e,j]
++            du=net.data_tx_airtime_us[e,j]
++            ack_us=total_us-hu-du
++            if total_us<0 or hu<0 or du<0 or ack_us<0:
++                net.overflow[e]=wp.uint8(1)
++                return
++            joules=pa_dc_w*float(total_us)*1.e-6
++            if dims.hello_power_control!=0:
++                joules+=net.hello_extra_energy_j[e,j]
++            if dims.data_power_control!=0:
++                joules+=net.data_extra_energy_j[e,j]
++            if dims.ack_power_control_v392!=0:
++                joules+=net.ack_extra_energy_j_v392[e,j]
++            else:
++                joules+=(ack_tx_w_v383(dims,net.tx_power_current[e])-net.tx_power_current[e])*(dims.pa_slope*1.e-6)*float(ack_us)
++            listen=0.0
++            if dims.radio_listen_energy!=0:
++                busy_us=net.tx_union_airtime_us_v388[e,j] if dims.route_mode==2 else total_us
++                if busy_us<0 or float(busy_us)>dt_s*1.e6+1.0:
++                    net.overflow[e]=wp.uint8(1)
++                    return
++                listen_s=wp.max(0.0,dt_s-float(busy_us)*1.e-6)
++                decoded_s=wp.min(listen_s,wp.max(0.0,float(net.rx_decoded_airtime_us[e,j])*1.e-6))
++                listen=idle_w*listen_s+(rx_w-idle_w)*decoded_s
++                joules+=listen
++            if not wp.isfinite(joules) or not wp.isfinite(listen) or joules < -1.e-6:
++                net.overflow[e]=wp.uint8(1)
++                return
++            # Scratch only. No battery or radio-alive mutation until valid.
++            actual[e,j]=wp.max(0.0,joules)
++            net.radio_listen_energy_j[e,j]=listen
++        for j in range(actual.shape[1]):
++            if net.radio_alive[e,j]==wp.uint8(0) or battery[e,j]<=0.0:
++                comp[e,j]=0.0
++                if battery[e,j]<=0.0:
++                    battery[e,j]=0.0
++                    net.radio_alive[e,j]=wp.uint8(0)
++                actual[e,j]=0.0
++                net.radio_listen_energy_j[e,j]=0.0
++                continue
++            joules=actual[e,j]
++            available=wp.max(0.0,battery[e,j]-comp[e,j])
++            paid=wp.min(available,joules)
++            actual[e,j]=paid
++            if dims.radio_listen_energy!=0:
++                fraction=wp.clamp(paid/joules,0.0,1.0) if joules>0.0 else 0.0
++                net.radio_listen_energy_j[e,j]=net.radio_listen_energy_j[e,j]*fraction
++            y=-joules-comp[e,j]
++            value=battery[e,j]+y
++            if value<=0.0:
++                battery[e,j]=0.0
++                comp[e,j]=0.0
++                net.radio_alive[e,j]=wp.uint8(0)
++            else:
++                comp[e,j]=(value-battery[e,j])-y
++                battery[e,j]=value
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/kernels/reset_v67.py b/research/zhang_xue/src/zhang_xue/gpu/kernels/reset_v67.py
+index 3f6f45c..86f662d 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/reset_v67.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/reset_v67.py
+@@ -71,7 +71,10 @@ if HAS_WARP:
+             s.rx_rf_exposure_v383[e,i] = 0.0
+         s.next_pid[e] = 1
+         s.next_seq[e] = 1
+-        s.tx_power_current[e] = UAVNETSIM_TX_POWER_W
++        base_tx = dims.tx_power_w if dims.tx_power_w > 0.0 else UAVNETSIM_TX_POWER_W
++        ack_tx = dims.ack_tx_power_w if dims.ack_tx_power_w > 0.0 else base_tx
++        gcs_hello_tx = dims.gcs_hello_tx_power_w if dims.gcs_hello_tx_power_w > 0.0 else base_tx
++        s.tx_power_current[e] = base_tx
+         s.stats_gcs[e] = 0
+         s.gcs_novel_evidence_v362[e] = 0
+         s.stats_gcs_delivery_delay_us_v312[e] = wp.int64(0)
+@@ -168,7 +171,7 @@ if HAS_WARP:
+                 ack_ix = r + ack_k*dims.n_radio
+                 s.direct_ack_due[e, ack_ix] = NEVER_US
+                 s.direct_ack_end[e, ack_ix] = NEVER_US
+-                s.direct_ack_power_v392[e, ack_ix] = 0.1
++                s.direct_ack_power_v392[e, ack_ix] = ack_tx
+                 s.direct_ack_dst[e, ack_ix] = wp.int8(-1)
+                 s.direct_ack_pid[e, ack_ix] = -1
+                 if ack_k > 0:
+@@ -196,16 +199,16 @@ if HAS_WARP:
+             s.rx_sig_energy[e, r] = 0.0
+             s.rx_sig[e, r] = 0.0
+             s.tx_airtime[e, r] = 0
+-            s.hello_power_setting[e, r] = 0.1
+-            s.data_power_setting[e, r] = 0.1
+-            s.ack_power_setting_v392[e,r] = 0.1
++            s.hello_power_setting[e, r] = gcs_hello_tx if r == dims.gcs_id else base_tx
++            s.data_power_setting[e, r] = base_tx
++            s.ack_power_setting_v392[e,r] = base_tx if (dims.ack_power_control_v392 != 0 and r == dims.gcs_id) else ack_tx
+             s.ack_extra_energy_j_v392[e,r] = 0.0
+             s.data_extra_energy_j[e, r] = 0.0
+             s.data_tx_airtime_us[e, r] = 0
+             s.rx_decoded_airtime_us[e, r] = 0
+             s.tx_union_airtime_us_v388[e,r] = 0
+             s.radio_listen_energy_j[e, r] = 0.0
+-            s.frame_tx_power[e, r] = 0.1
++            s.frame_tx_power[e, r] = base_tx
+             s.hello_extra_energy_j[e, r] = 0.0
+             s.hello_tx_airtime_us[e,r] = 0
+             s.q_count[e, r] = wp.uint8(0)
+@@ -213,6 +216,18 @@ if HAS_WARP:
+             for k in range(16):
+                 s.received_pid[e, r, k] = -1
+             for q in range(dims.q_cap):
++                s.q_pid[e,r,q] = -1
++                s.q_src[e,r,q] = wp.int8(-1)
++                s.q_dst[e,r,q] = wp.int8(-1)
++                s.q_seq[e,r,q] = -1
++                s.q_type[e,r,q] = wp.uint8(0)
++                s.q_visited[e,r,q] = wp.uint32(0)
++                s.q_hops[e,r,q] = wp.uint8(0)
++                s.q_upstream_ttl[e,r,q] = wp.uint16(0)
++                s.q_entries[e,r,q] = wp.uint8(0)
++                for k_ent in range(dims.k_entries):
++                    s.q_word0[e,r,q,k_ent] = wp.uint32(0)
++                    s.q_word1[e,r,q,k_ent] = wp.uint32(0)
+                 s.q_expiry[e, r, q] = 0  # inactive FIFO head must not inherit old episode
+                 s.q_order[e, r, q] = wp.uint8(0)
+                 s.q_used[e, r, q] = wp.uint8(0)
+@@ -258,6 +273,9 @@ if HAS_WARP:
+                     s.pending_seq[e, r, p] = -1
+                     s.pending_expiry[e, r, p] = 0
+                     s.pending_entries[e, r, p] = wp.uint8(0)
++                    for k_ent in range(dims.k_entries):
++                        s.pending_word0[e,r,p,k_ent] = wp.uint32(0)
++                        s.pending_word1[e,r,p,k_ent] = wp.uint32(0)
+ 
+     @wp.kernel
+     def reset_cells_v67(
+@@ -279,7 +297,7 @@ if HAS_WARP:
+                 s.ledger_pos[e, r, o, cid] = wp.uint16(0)
+                 s.ledger_neg[e, r, o, cid] = wp.uint16(0)
+                 s.ledger_gen[e, r, o, cid] = wp.int16(-1)
+-                s.ledger_rx_age_s[e, r, o, cid] = wp.float16(0.0)
++                s.ledger_rx_age_s[e, r, o, cid] = wp.float32(0.0)
+         for u in range(dims.n_uav):
+             for d in range(dims.n_radio):
+                 for o in range(dims.n_uav):
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/layout_v67.py b/research/zhang_xue/src/zhang_xue/gpu/layout_v67.py
+index 7e3a6e9..df8bebc 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/layout_v67.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/layout_v67.py
+@@ -196,7 +196,7 @@ def make_shapes_v67(
+         "ledger_pos": ((r_n, u_n, cells), np.uint16),
+         "ledger_neg": ((r_n, u_n, cells), np.uint16),
+         "ledger_gen": ((r_n, u_n, cells), np.int16),
+-        "ledger_rx_age_s": ((r_n, u_n, cells), np.float16),
++        "ledger_rx_age_s": ((r_n, u_n, cells), np.float32),
+         # Packed 4D multi-origin E2E ACK watermark: (src, dst, origin * cells + cid)
+         "ack_origin_gen": ((u_n, r_n, u_n * cells), np.int16),
+         "dirty_dest": ((u_n, r_n), np.uint8),
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/metrics_v313.py b/research/zhang_xue/src/zhang_xue/gpu/metrics_v313.py
+index 2085735..a394bc6 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/metrics_v313.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/metrics_v313.py
+@@ -73,6 +73,7 @@ def _read_production_gcs_metrics_common_v381(net, *, terminal_worlds=None) -> di
+     control_enqueued = get('dsdv_control_enqueued')
+     control_lost = get('dsdv_control_lost')
+     control_backlog = net.data['dsdv_ctrl_count'].numpy().astype(np.int64)
++    # Neighbor82 reports bounded HELLO loss as a metric, NOT DSDV source-parity failure.
+     if np.any(control_lost > 0) and net.routing_profile == 'dsdv':
+         raise RuntimeError('Bounded Warp DSDV control FIFO dropped packet(s); source parity INVALID')
+     current_invalid = np.any(net.data['pdr_invalid'].numpy() != 0, axis=1)
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/mission_v288.py b/research/zhang_xue/src/zhang_xue/gpu/mission_v288.py
+index 0f00be6..647e7fe 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/mission_v288.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/mission_v288.py
+@@ -155,6 +155,9 @@ class WarpParallelMissionV288(WarpParallelMissionV80):
+             or params.r_tp!=0.0):
+             raise ValueError('V288 locks no shield, Zhang force, and disables legacy cognitive reward')
+         super().__init__(params)
++
++    def _configure_before_initial_reset(self) -> None:
++        super()._configure_before_initial_reset()
+         dims=(self.envs,NUM_CELLS)
+         self.buffers['v288_prev_ignorance']=wp.full(dims,1.0,dtype=wp.float32,device=self.device)
+         self.buffers['v288_was_above']=wp.zeros(dims,dtype=wp.uint8,device=self.device)
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/mission_v79.py b/research/zhang_xue/src/zhang_xue/gpu/mission_v79.py
+index fffdff7..d6ec2e9 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/mission_v79.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/mission_v79.py
+@@ -170,6 +170,8 @@ class WarpParallelMissionV79:
+             coalesce_queued_app_ack_v388=params.coalesce_queued_app_ack_v388,
+             pdr_cohort_v308_optin=(params.pdr_cohort_v308_optin or params.routing_profile != "legacy"),
+         )
++        self.network.dims.tx_power_w = float(params.tx_power_w)
++        self.network.dims.gcs_hello_tx_power_w = float(getattr(params,'gcs_hello_power_w_v373',params.tx_power_w))
+         self.network.dims.pa_slope = self.pa_slope
+         if params.routing_profile != "legacy":
+             self.network.dims.enable_pdr_audit = 1
+@@ -246,8 +248,13 @@ class WarpParallelMissionV79:
+         self.obstacle_model_id = ("binary_nlos", "multi_obstacle", "rf_opaque", "rooftop_knife_edge", "uavnetsim_a2a").index(params.obstacle_model)
+         self.logmf = math.log1p(-params.ds_mf)
+         self.logme = math.log1p(-params.ds_me)
++        self._configure_before_initial_reset()
+         self.reset()
+ 
++    def _configure_before_initial_reset(self) -> None:
++        """Cooperative pre-reset hook: every subclass must finish radio/buffers before warmup."""
++        pass
++
+     def _launch(self, kernel, dim, inputs):
+         wp.launch(kernel, dim=dim, inputs=inputs, device=self.device)
+ 
+@@ -261,6 +268,8 @@ class WarpParallelMissionV79:
+         )
+         w = self.buffers
+         n = self.network
++        from zhang_xue.gpu.kernels.diagnostic_reset_v383 import clear_step_scratch_v395
++        clear_step_scratch_v395(self,done_wp)
+         from zhang_xue.gpu.kernels.blackout_aoi_v395 import reset_blackout_aoi_v395
+         self._launch(reset_blackout_aoi_v395,(self.envs,6),[
+             done_wp,w['blackout_aoi_steps'],w['blackout_staleness_norm']])
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/mission_v80.py b/research/zhang_xue/src/zhang_xue/gpu/mission_v80.py
+index 88b0f2e..0ae58f1 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/mission_v80.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/mission_v80.py
+@@ -71,10 +71,10 @@ class GPUWorldV80Params(GPUWorldV79Params):
+             raise ValueError("V377 neighbor82_v377 must be bool")
+         if self.neighbor82_v377 and (
+                 self.hello90_only_v369 or not self.obs_schema_v2 or
+-                self.device!='cpu' or self.routing_profile not in ('dsdv','neighbor82') or
++                self.routing_profile != 'neighbor82' or
+                 not self.hello_power_control_v337 or
+                 self.source_dynamic_phy_v330):
+-            raise ValueError("V377 neighbor82 requires CPU, 20B decoded HELLO telemetry, source-compatible MAC, Zhang actor")
++            raise ValueError("V377 neighbor82 requires routing_profile=neighbor82, 20B decoded HELLO telemetry, source-compatible MAC, Zhang actor")
+         if type(self.hello90_only_v369) is not bool:
+             raise ValueError('V369 HELLO90 switch must be boolean')
+         if self.hello90_only_v369 and (
+@@ -92,22 +92,22 @@ class GPUWorldV80Params(GPUWorldV79Params):
+             raise ValueError('V373 ack_power_w_v373 must be in [0.025,0.5] W')
+         if self.ack_power_w_v373 != 0.1 and (
+             not self.hello_power_control_v337 or
+-            not self.data_power_control_v343 or self.device != 'cpu' or
++            not self.data_power_control_v343 or
+             self.source_dynamic_phy_v330):
+-            raise ValueError('V373 ACK opt-in requires CPU HELLO/DATA power controls, no moving PHY')
++            raise ValueError('V373 ACK opt-in requires HELLO/DATA power controls, no moving PHY')
+         if (type(self.gcs_hello_power_w_v373) not in (float,int) or
+             not math.isfinite(self.gcs_hello_power_w_v373) or
+             not 0.025<=self.gcs_hello_power_w_v373<=0.5):
+             raise ValueError('V373 GCS HELLO power must be in [0.025,0.5] W')
+         if self.gcs_hello_power_w_v373!=.1 and (
+-            not self.hello_power_control_v337 or self.device!='cpu' or
++            not self.hello_power_control_v337 or
+             self.source_dynamic_phy_v330):
+-            raise ValueError('V373 GCS HELLO opt-in requires CPU DSDV RF control')
++            raise ValueError('V373 GCS HELLO opt-in requires Neighbor82/DSDV RF control')
+         if type(self.radio_listen_energy_v345) is not bool:
+             raise ValueError("V345 radio listen switch must be boolean")
+         if self.radio_listen_energy_v345:
+-            if not self.data_power_control_v343 or self.device!="cpu":
+-                raise ValueError("V345 radio listen model requires V343 CPU opt-in")
++            if not self.data_power_control_v343:
++                raise ValueError("V345 radio listen model requires V343 DATA power opt-in")
+             if (not math.isfinite(self.radio_idle_power_w_v345) or
+                 not math.isfinite(self.radio_rx_power_w_v345) or
+                 self.radio_idle_power_w_v345<0 or
+@@ -115,15 +115,17 @@ class GPUWorldV80Params(GPUWorldV79Params):
+                 raise ValueError("V345 radio RX power must be finite >= idle power >= 0")
+         if type(self.data_power_control_v343) is not bool:
+             raise ValueError("V343 DATA power switch must be boolean")
+-        if self.data_power_control_v343 and (not self.hello_power_control_v337 or self.device!="cpu"):
+-            raise ValueError("V343 DATA power CPU pilot requires V337 HELLO control (CUDA parity untested)")
++        if self.data_power_control_v343 and not self.hello_power_control_v337:
++            raise ValueError("V343 DATA power requires V337 HELLO control")
+         if type(self.source_dynamic_phy_v330) is not bool:
+             raise ValueError("source_dynamic_phy_v330 must be bool")
++        if self.source_dynamic_phy_v330 and self.device != "cpu":
++            raise ValueError("V330 moving PHY has no validated CUDA event-time path")
+         if self.source_dynamic_phy_v330 and (
+-            self.device != "cpu" or not self.zhang_reward_no_shield or
++            not self.zhang_reward_no_shield or
+             self.routing_profile != "dsdv" or self.obstacle_model != "uavnetsim_a2a"
+         ):
+-            raise ValueError("V330 moving PHY is CPU-only, Zhang no-shield, UavNetSim A2A and DSDV")
++            raise ValueError("V330 moving PHY requires Zhang no-shield, UavNetSim A2A and DSDV")
+ 
+         if self.swept_penalty_optin and not self.zhang_reward_no_shield:
+             raise ValueError("swept_penalty_optin requires Zhang no-shield reward")
+@@ -150,11 +152,16 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
+             from dataclasses import replace
+             params=replace(params, source_dynamic_phy_v330=True)
+         super().__init__(params)
++
++    def _configure_before_initial_reset(self) -> None:
++        super()._configure_before_initial_reset()
++        params=self.params
+         if params.hello_power_control_v337:
+             self.network.dims.hello_power_control=1
+         if params.data_power_control_v343:
+             self.network.dims.data_power_control=1
+         self.network.dims.ack_tx_power_w = float(params.ack_power_w_v373)
++        self.network.dims.gcs_hello_tx_power_w = float(params.gcs_hello_power_w_v373)
+         if params.radio_listen_energy_v345:
+             self.network.dims.radio_listen_energy=1
+         if params.source_dynamic_phy_v330:
+@@ -175,6 +182,8 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
+             self.buffers["pos_prev_xy"]=wp.zeros((self.envs,6,2),dtype=wp.float32,device=self.device)
+         self._actual_radio_v383=bool(params.hello_power_control_v337 or params.data_power_control_v343 or params.radio_listen_energy_v345 or params.ack_power_w_v373!=0.1)
+         self.buffers["step_radio_energy_j"]=wp.zeros((self.envs,6),dtype=wp.float32,device=self.device)
++        self.buffers["step_radio_req_j"]=wp.zeros((self.envs,6),dtype=wp.float32,device=self.device)
++        self.buffers["step_listen_req_j"]=wp.zeros((self.envs,6),dtype=wp.float32,device=self.device)
+         self.buffers["preflight_retire_v383"]=wp.zeros((self.envs,6),dtype=wp.uint8,device=self.device)
+         self.buffers["step_retired_writeoff_j"]=wp.zeros((self.envs,6),dtype=wp.float32,device=self.device)
+         if params.energy_full_step_preflight:
+@@ -202,6 +211,15 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
+                     radio_power_w=radio_bound_w)
+             self.full_step_reserve_j*=1.0+1.0e-5  # inherited FP32 safety margin
+ 
++    def _capture_hello_offers(self,failed=None):
++        if self.params.gcs_hello_power_w_v373 != 0.1:
++            from zhang_xue.gpu.kernels.gcs_hello_power_v373 import set_gcs_hello_power_v373
++            self._launch(set_gcs_hello_power_v373,self.envs,[
++                self.network.state,self.network.dims,
++                failed if failed is not None else self.buffers["step_blocked"],
++                float(self.params.gcs_hello_power_w_v373)])
++        return super()._capture_hello_offers(failed)
++
+     def _network_moving_phy_v330(self):
+         """10ms interpolated PHY windows on the same no-shield candidate motion.
+ 
+@@ -344,15 +362,22 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
+             n.data["overflow"], w["step_blocked"], w["failed"], w["safety_reason"],
+         ])
+         if self._actual_radio_v383:
+-            from zhang_xue.gpu.kernels.radio_energy_v383 import debit_actual_radio_v383
+-            self._launch(debit_actual_radio_v383,(self.envs,6),[
+-                n.state,n.dims,w["battery"],w["battery_comp"],w["step_blocked"],
+-                w["step_radio_energy_j"],float(p.dt_s),float(self.pa_dc_w),
++            from zhang_xue.gpu.kernels.radio_energy_v383 import (
++                validate_radio_energy_v383, commit_actual_radio_v383,
++            )
++            self._launch(validate_radio_energy_v383,(self.envs,6),[
++                n.state,n.dims,w["battery"],w["step_blocked"],
++                w["step_radio_req_j"],w["step_listen_req_j"],
++                float(p.dt_s),float(self.pa_dc_w),
+                 float(p.radio_idle_power_w_v345),float(p.radio_rx_power_w_v345),
+             ])
+             self._launch(reject_mac_overflow_v248,self.envs,[
+                 n.data["overflow"],w["step_blocked"],w["failed"],w["safety_reason"],
+             ])
++            self._launch(commit_actual_radio_v383,(self.envs,6),[
++                n.state,n.dims,w["battery"],w["battery_comp"],w["step_blocked"],
++                w["step_radio_energy_j"],w["step_radio_req_j"],w["step_listen_req_j"],
++            ])
+         if p.energy_full_step_preflight:
+             self._launch(commit_retirement_v383, (self.envs, 6), [
+                 w["battery"],w["battery_comp"],w["step_blocked"],
+@@ -365,7 +390,9 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
+                 disk_mode, accel_mode, w["step_blocked"],
+             ])
+         if p.zhang_reward_no_shield:
+-            wp.copy(w["battery_pre_motion_v384"],w["battery"])
++            from zhang_xue.gpu.kernels.diagnostic_reset_v383 import copy_unblocked_rows_v395
++            self._launch(copy_unblocked_rows_v395,(self.envs,6),[
++                w["battery"],w["battery_pre_motion_v384"],w["step_blocked"]])
+             from zhang_xue.gpu.zhang_no_shield_v284 import (
+                 _move_nominal_force_v284, _move_nominal_force_accel_v393)
+             motion_kernel=(_move_nominal_force_accel_v393 if p.accel_energy_optin_v393
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/runtime_v67.py b/research/zhang_xue/src/zhang_xue/gpu/runtime_v67.py
+index 17a36dd..1b2c122 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/runtime_v67.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/runtime_v67.py
+@@ -213,6 +213,8 @@ class WarpCompressedRadioNetworkV67:
+         self.dims.hello_power_control = 0  # only explicit V337 pilot enables it
+         self.dims.data_power_control = 0  # V343 separate opt-in
+         self.dims.radio_listen_energy = 0  # V345 opt-in
++        self.dims.tx_power_w = 0.1
++        self.dims.gcs_hello_tx_power_w = 0.1
+         self.dims.ack_tx_power_w = 0.0  # inherit step TX power; mission wrappers set explicit ACK power
+         self.dims.ack_power_control_v392 = 0
+         self.dims.pa_slope = 5.0  # V392 opt-in only; all legacy source paths stay unchanged
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/state_v67.py b/research/zhang_xue/src/zhang_xue/gpu/state_v67.py
+index 90bc2b4..3ee1522 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/state_v67.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/state_v67.py
+@@ -109,6 +109,8 @@ if HAS_WARP:
+         hello_power_control: wp.int32  # V337 opt-in: per-radio per-frame HELLO power
+         data_power_control: wp.int32  # V343 opt-in: per-node per-frame DATA only
+         radio_listen_energy: wp.int32  # V345 opt-in: RX-decode/idle listening
++        tx_power_w: wp.float32  # D5 world reference TX power for any masked reset
++        gcs_hello_tx_power_w: wp.float32  # D5 GCS HELLO power before warmup
+         ack_tx_power_w: wp.float32  # V373 fixed shared ACK PHY power (direct+E2E); default 0.1W
+         ack_power_control_v392: wp.int32
+         pa_slope: wp.float32  # DC Watts per RF Watt; original η_PA=.2 => 5.0  # V392 opt-in learned ACK power per physical transmitting radio
+@@ -254,7 +256,7 @@ if HAS_WARP:
+         ledger_pos: wp.array4d(dtype=wp.uint16)
+         ledger_neg: wp.array4d(dtype=wp.uint16)
+         ledger_gen: wp.array4d(dtype=wp.int16)
+-        ledger_rx_age_s: wp.array4d(dtype=wp.float16)
++        ledger_rx_age_s: wp.array4d(dtype=wp.float32)
+         ack_origin_gen: wp.array4d(dtype=wp.int16)
+         dirty_dest: wp.array3d(dtype=wp.uint8)
+         pending_seq: wp.array3d(dtype=wp.int32)
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/zhang_building_fov_v285.py b/research/zhang_xue/src/zhang_xue/gpu/zhang_building_fov_v285.py
+index c835c4d..212d949 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/zhang_building_fov_v285.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/zhang_building_fov_v285.py
+@@ -20,6 +20,7 @@ if HAS_WARP:
+     @wp.kernel
+     def _building_fov_v285(
+         pos: wp.array3d(dtype=wp.float32),
++        battery: wp.array2d(dtype=wp.float32),
+         buildings: wp.array2d(dtype=wp.float32),
+         output: wp.array3d(dtype=wp.float32),
+         n_buildings: int,
+@@ -35,7 +36,7 @@ if HAS_WARP:
+         output[e,u,off+2]=0.0
+         output[e,u,off+3]=0.0
+         output[e,u,off+4]=0.0
+-        if k>=n_buildings:
++        if k>=n_buildings or battery[e,u]<=0.0:
+             return
+         j=e*building_stride+k
+         bx=buildings[j,0]
+@@ -51,8 +52,8 @@ if HAS_WARP:
+         dx=qx-x
+         dy=qy-y
+         if dx*dx+dy*dy <= radius_m*radius_m:
+-            output[e,u,off+0]=(bx-x)/map_m
+-            output[e,u,off+1]=(by-y)/map_m
++            output[e,u,off+0]=(x-bx)/map_m
++            output[e,u,off+1]=(y-by)/map_m
+             output[e,u,off+2]=hx/map_m
+             output[e,u,off+3]=hy/map_m
+             output[e,u,off+4]=1.0
+@@ -73,14 +74,14 @@ def building_fov_from_world_v285(world, *, learner_device: str):
+         raise ValueError('V285 requires rectangular buildings and at most 20 buildings')
+     if int(world.buffers['positions'].shape[1]) < 6:
+         raise ValueError('V285 requires 6 UAVs')
+-    if not 0.0<float(p.fov_radius_m)<=float(p.uav_alt_m)*4.0:
++    if not 0.0<float(p.fov_radius_m)<=250.0:
+         raise ValueError('Invalid physical building sensing radius')
+     cache=getattr(world,'_zhang_building_scratch_v285',None)
+     if cache is None:
+         cache=wp.empty((world.envs,6,BUILDING_OBS_DIM_V285),dtype=wp.float32,device=world.device)
+         world._zhang_building_scratch_v285=cache
+     world._launch(_building_fov_v285,(world.envs,6,MAX_BUILDINGS_V285),[
+-        world.buffers['positions'],world.build_wp,cache,n,int(world.b_stride),
++        world.buffers['positions'],world.buffers['battery'],world.build_wp,cache,n,int(world.b_stride),
+         float(p.fov_radius_m),1000.0,
+     ])
+-    return wp.to_torch(cache).to(device=learner_device,dtype=torch.float32)
++    return wp.to_torch(cache).to(device=learner_device,dtype=torch.float32,copy=True)
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/zhang_eq26_nfz_v286.py b/research/zhang_xue/src/zhang_xue/gpu/zhang_eq26_nfz_v286.py
+index fb5b116..b3c22f9 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/zhang_eq26_nfz_v286.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/zhang_eq26_nfz_v286.py
+@@ -25,6 +25,7 @@ if HAS_WARP:
+     @wp.kernel
+     def _zhang_eq26_nfz_centers_v286(
+         positions: wp.array3d(dtype=wp.float32),
++        battery: wp.array2d(dtype=wp.float32),
+         buildings: wp.array2d(dtype=wp.float32),
+         output: wp.array3d(dtype=wp.float32),
+         num_buildings: int,
+@@ -42,6 +43,8 @@ if HAS_WARP:
+         for k in range(MAX_NFZ_V286):
+             output[e,u,2*k] = 1.0
+             output[e,u,2*k+1] = 1.0
++        if battery[e,u]<=0.0:
++            return
+         # Compact observed entries first, then padding, just as in Eq.(26).
+         # Nearest-first makes ordering deterministic even as scene IDs change.
+         for k in range(MAX_NFZ_V286):
+@@ -80,14 +83,14 @@ def eq26_obstacles_from_world_v286(world, *, learner_device: str):
+         raise ValueError('V286 urban Zhang mode requires 0..20 rectangular buildings')
+     if int(world.buffers['positions'].shape[1]) < 6:
+         raise ValueError('V286 has a fixed six-agent scenario')
+-    if not 0.0 < float(p.fov_radius_m) <= 200.0:
++    if not 0.0 < float(p.fov_radius_m) <= 250.0:
+         raise ValueError('V286 FOV radius is invalid or unexpectedly large')
+     cache = getattr(world, '_zhang_eq26_nfz_scratch_v286', None)
+     if cache is None:
+         cache = wp.empty((world.envs,6,NFZ_OBS_DIM_V286), dtype=wp.float32, device=world.device)
+         world._zhang_eq26_nfz_scratch_v286 = cache
+     world._launch(_zhang_eq26_nfz_centers_v286, (world.envs,6), [
+-        world.buffers['positions'], world.build_wp, cache,
++        world.buffers['positions'], world.buffers['battery'], world.build_wp, cache,
+         n, int(world.b_stride), float(p.fov_radius_m), 1000.0,
+     ])
+-    return wp.to_torch(cache).to(device=learner_device,dtype=torch.float32)
++    return wp.to_torch(cache).to(device=learner_device,dtype=torch.float32,copy=True)
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/zhang_no_shield_v284.py b/research/zhang_xue/src/zhang_xue/gpu/zhang_no_shield_v284.py
+index b9ac6fb..da46218 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/zhang_no_shield_v284.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/zhang_no_shield_v284.py
+@@ -143,9 +143,9 @@ if HAS_WARP:
+         blocked:wp.array(dtype=wp.uint8),omega3:float,omega4:float,
+     ):
+         e=wp.tid()
+-        for k in range(3):violation_counts[e,k]=0
+         if blocked[e]!=wp.uint8(0):
+             return
++        for k in range(3):violation_counts[e,k]=0
+         entry=int(0)
+         collision=int(0)
+         outside=int(0)
+@@ -188,7 +188,7 @@ if HAS_WARP:
+         violation_counts[e,0]=entry
+         violation_counts[e,1]=collision
+         violation_counts[e,2]=outside
+-        safety_reason[e]=wp.uint8(flags)
++        safety_reason[e]=safety_reason[e] | wp.uint8(flags)
+         zhang_r=-omega3*float(entry+collision)-omega4*float(outside)
+         components[e,4]=components[e,4]+zhang_r
+         reward[e]=reward[e]+zhang_r
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/zhang_peer_fov_v333.py b/research/zhang_xue/src/zhang_xue/gpu/zhang_peer_fov_v333.py
+index 14ef6db..4728b7d 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/zhang_peer_fov_v333.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/zhang_peer_fov_v333.py
+@@ -15,25 +15,26 @@ PEER_FEATURES_V333 = 15
+ if HAS_WARP:
+     @wp.kernel
+     def _peer_fov_v333(positions:wp.array3d(dtype=wp.float32),
++                       battery:wp.array2d(dtype=wp.float32),
+                        output:wp.array3d(dtype=wp.float32),
+-                       radius_m:float, map_m:float):
++                       n_uav:int,radius_m:float, map_m:float):
+         e,u=wp.tid()
+         px=positions[e,u,0];py=positions[e,u,1]
+-        for slot in range(5):
++        for slot in range(n_uav-1):
+             j=slot
+             if slot>=u:
+                 j=slot+1
+             rx=px-positions[e,j,0]
+             ry=py-positions[e,j,1]
+             d=wp.sqrt(rx*rx+ry*ry)
+-            if d<=radius_m:
++            if battery[e,u]>0.0 and battery[e,j]>0.0 and d<=radius_m:
+                 output[e,u,slot*3]=d/map_m
+                 output[e,u,slot*3+1]=rx/map_m
+                 output[e,u,slot*3+2]=ry/map_m
+             else:
+-                output[e,u,slot*3]=0.
+-                output[e,u,slot*3+1]=0.
+-                output[e,u,slot*3+2]=0.
++                output[e,u,slot*3]=1.
++                output[e,u,slot*3+1]=1.
++                output[e,u,slot*3+2]=1.
+ 
+ 
+ def peer_fov_from_world_v333(world,*,learner_device:str):
+@@ -48,6 +49,6 @@ def peer_fov_from_world_v333(world,*,learner_device:str):
+     if output is None:
+         output=wp.empty((world.envs,6,PEER_FEATURES_V333),dtype=wp.float32,device=world.device)
+         setattr(world,key,output)
+-    world._launch(_peer_fov_v333,(world.envs,6),[world.buffers['positions'],output,
+-                  PEER_SENSOR_RADIUS_M_V333,1000.0])
+-    return wp.to_torch(output).to(device=learner_device,dtype=torch.float32)
++    world._launch(_peer_fov_v333,(world.envs,6),[world.buffers['positions'],world.buffers['battery'],output,
++                  6,PEER_SENSOR_RADIUS_M_V333,1000.0])
++    return wp.to_torch(output).to(device=learner_device,dtype=torch.float32,copy=True)
+diff --git a/research/zhang_xue/src/zhang_xue/gpu/zhang_peer_fov_v336.py b/research/zhang_xue/src/zhang_xue/gpu/zhang_peer_fov_v336.py
+index 3b1cf68..4b39bea 100644
+--- a/research/zhang_xue/src/zhang_xue/gpu/zhang_peer_fov_v336.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/zhang_peer_fov_v336.py
+@@ -31,6 +31,6 @@ def peer_fov_from_world_v336(world, *, learner_device: str):
+         output = wp.empty((world.envs, 6, PEER_FEATURES_V333),dtype=wp.float32,device=world.device)
+         setattr(world,key,output)
+     world._launch(_peer_fov_v333,(world.envs,6),[
+-        world.buffers['positions'],output,radius,1000.0,
++        world.buffers['positions'],world.buffers['battery'],output,6,radius,1000.0,
+     ])
+-    return wp.to_torch(output).to(device=learner_device,dtype=torch.float32)
++    return wp.to_torch(output).to(device=learner_device,dtype=torch.float32,copy=True)
+diff --git a/scripts/gpu/compact_actor_obs_v370.py b/scripts/gpu/compact_actor_obs_v370.py
+index a462b00..0c82524 100644
+--- a/scripts/gpu/compact_actor_obs_v370.py
++++ b/scripts/gpu/compact_actor_obs_v370.py
+@@ -8,8 +8,8 @@ from __future__ import annotations
+ import torch
+ 
+ def _validate(obs):
+-    if not isinstance(obs,torch.Tensor) or obs.ndim!=3 or tuple(obs.shape[1:])!=(6,95):
+-        raise ValueError('V370 compacting requires (B,6,95) observation')
++    if not isinstance(obs,torch.Tensor) or obs.ndim!=3 or obs.shape[1]!=6 or obs.shape[2] not in (95,96):
++        raise ValueError('V370 compacting requires (B,6,95|96) observation')
+     if not bool(torch.isfinite(obs).all()):
+         raise ValueError('Non-finite source observation')
+ 
+diff --git a/scripts/gpu/effective_runtime_manifest_v378.py b/scripts/gpu/effective_runtime_manifest_v378.py
+index bb93f0e..42df00e 100644
+--- a/scripts/gpu/effective_runtime_manifest_v378.py
++++ b/scripts/gpu/effective_runtime_manifest_v378.py
+@@ -74,6 +74,10 @@ def make_effective_manifest_v378(world, *, run_settings: dict, actor_obs_dim: in
+             'hello_frame_bytes': int(requested_hello),
+             'actor_local_obs_dim': int(actor_obs_dim),
+             'world_device': p['device'],
++            'motion_ablation_env': {
++                k:__import__('os').environ.get(k,'0') for k in (
++                    'UAV_V215_DISK_MODE','UAV_V215_DISK_PENALTY_WEIGHT',
++                    'UAV_V215_DISK_PENALTY_SQUARED','UAV_V218_ACCEL_MODE')},
+         },
+         'run_settings': dict(run_settings),
+         'world_params_effective': p,
+@@ -84,6 +88,13 @@ def make_effective_manifest_v378(world, *, run_settings: dict, actor_obs_dim: in
+             'neighbor82_v377': neighbor,
+             'enable_peer_telemetry': bool(world.network.dims.enable_peer_telemetry),
+             'enable_data_mule': bool(world.network.dims.enable_data_mule),
++            'hello_power_control':bool(world.network.dims.hello_power_control),
++            'data_power_control':bool(world.network.dims.data_power_control),
++            'radio_listen_energy':bool(world.network.dims.radio_listen_energy),
++            'ack_tx_power_w':float(world.network.dims.ack_tx_power_w),
++            'ack_power_control_v392':bool(world.network.dims.ack_power_control_v392),
++            'dsdv_app_ack_priority_v388':bool(p['dsdv_app_ack_priority_v388']),
++            'coalesce_queued_app_ack_v388':bool(p['coalesce_queued_app_ack_v388']),
+         },
+         'read_me': ('Only resolved_semantics/world_params_effective describe the run. '
+                     'Do not edit the frozen V336 YAML to match V377 overrides. '
+diff --git a/scripts/gpu/gcs_information_gain_v387.py b/scripts/gpu/gcs_information_gain_v387.py
+index 19a608d..6a8af2a 100644
+--- a/scripts/gpu/gcs_information_gain_v387.py
++++ b/scripts/gpu/gcs_information_gain_v387.py
+@@ -30,9 +30,11 @@ def update_gcs_info_v387(s:NetworkBuffersV67,d:SimDimsV67,
+         failed:wp.array(dtype=wp.uint8),blocked:wp.array(dtype=wp.uint8),
+         post_blocked:wp.array(dtype=wp.uint8)):
+     e,c=wp.tid()
++    # Per-call output must be cleared even for an idempotent already-visited
++    # (episode,tick); otherwise the same gain can be returned twice.
++    delta[e,c]=0.0
+     if last_ep[e]==ep[e] and last_step[e]==step[e]:
+         return
+-    delta[e,c]=0.0
+     if (failed[e]!=wp.uint8(0) or blocked[e]!=wp.uint8(0) or
+         post_blocked[e]!=wp.uint8(0) or s.overflow[e]!=wp.uint8(0)):
+         return
+@@ -44,8 +46,15 @@ def update_gcs_info_v387(s:NetworkBuffersV67,d:SimDimsV67,
+ 
+ @wp.kernel
+ def _mark_gcs_info_step_v395(ep:wp.array(dtype=wp.int32),step:wp.array(dtype=wp.int32),
+-        last_ep:wp.array(dtype=wp.int32),last_step:wp.array(dtype=wp.int32)):
++        last_ep:wp.array(dtype=wp.int32),last_step:wp.array(dtype=wp.int32),
++        failed:wp.array(dtype=wp.uint8),blocked:wp.array(dtype=wp.uint8),
++        post_blocked:wp.array(dtype=wp.uint8),overflow:wp.array(dtype=wp.uint8)):
+     e=wp.tid()
++    # Only a completed update can claim idempotence for this (episode,tick).
++    # Invalid worlds must be retryable if the blocking flag clears in this tick.
++    if (failed[e]!=wp.uint8(0) or blocked[e]!=wp.uint8(0) or
++        post_blocked[e]!=wp.uint8(0) or overflow[e]!=wp.uint8(0)):
++        return
+     last_ep[e]=ep[e]
+     last_step[e]=step[e]
+ 
+@@ -65,5 +74,6 @@ def gcs_information_gain_v387(world)->torch.Tensor:
+         int(world.params.static_raw_count),int(world.params.zhang_max_fusion_v364),
+         b['failed'],b['step_blocked'],b['post_step_blocked']])
+     world._launch(_mark_gcs_info_step_v395,world.envs,[
+-        b['episode_id'],b['episode_step'],b['gcs_info_last_ep_v387'],b['gcs_info_last_step_v387']])
+-    return wp.to_torch(b['gcs_info_delta_v387']).sum(dim=1,dtype=torch.float64).to(dtype=torch.float32)
++        b['episode_id'],b['episode_step'],b['gcs_info_last_ep_v387'],b['gcs_info_last_step_v387'],
++        b['failed'],b['step_blocked'],b['post_step_blocked'],world.network.data['overflow']])
++    return wp.to_torch(b['gcs_info_delta_v387']).sum(dim=1,dtype=torch.float32)
+diff --git a/scripts/gpu/hello_data_experiment_v338.py b/scripts/gpu/hello_data_experiment_v338.py
+index 7a7f926..720fe40 100644
+--- a/scripts/gpu/hello_data_experiment_v338.py
++++ b/scripts/gpu/hello_data_experiment_v338.py
+@@ -41,8 +41,8 @@ COUNTERS=(
+ def make_world_params(*,envs:int,steps:int,seed:int,device:str='cpu'):
+     if envs<1 or steps<1 or steps>1000:
+         raise ValueError('envs and steps must be positive, steps <= 1000')
+-    if device!='cpu':
+-        raise ValueError('V338 reference pilot is CPU only until CUDA parity runs')
++    if not isinstance(device,str) or not (device=='cpu' or device=='cuda' or (device.startswith('cuda:') and device[5:].isdigit())):
++        raise ValueError(f'Unsupported Warp device: {device!r}')
+     return GPUWorldV80Params.from_yaml(
+         SCENARIO,envs=envs,device=device,seed=seed,
+         **canonical_network_overrides(),zhang_force_action=True,
+diff --git a/scripts/gpu/local_power_obs_v376.py b/scripts/gpu/local_power_obs_v376.py
+index aee76f0..8c5f63a 100644
+--- a/scripts/gpu/local_power_obs_v376.py
++++ b/scripts/gpu/local_power_obs_v376.py
+@@ -24,12 +24,14 @@ def actor_obs_dim_v376(base_obs_dim:int,power_mode:str,*,prune:bool=True)->int:
+     return base_obs_dim-(REMOVED[power_mode] if prune else 0)
+ 
+ def prune_fixed_radio_obs_v376(obs:torch.Tensor,power_mode:str)->torch.Tensor:
+-    if not isinstance(obs,torch.Tensor) or obs.ndim!=3 or obs.shape[1]!=6 or obs.shape[2] not in BASE_DIMS:
++    if not isinstance(obs,torch.Tensor) or obs.ndim!=3 or obs.shape[1]!=6 or obs.shape[2] not in (*BASE_DIMS,96):
+         raise ValueError("V376 requires canonical (E,6,60|90|95) observed schema")
+     if power_mode not in POWER_MODES:
+         raise ValueError("Unknown V376 radio learning mode")
+     if not bool(torch.isfinite(obs).all()):
+         raise ValueError("Non-finite V376 observation")
++    if obs.shape[2]==96 and power_mode!="learned_both":
++        raise ValueError("V392 ACK prior is incompatible with fixed power pruning")
+     if power_mode=="learned_both":
+         return obs.contiguous()
+     # MUST preserve obs[...,9] alive flag and exact final 8D recipient
+diff --git a/scripts/gpu/one_hop_checkpoint_v383.py b/scripts/gpu/one_hop_checkpoint_v383.py
+index 1be2799..21e1dc2 100644
+--- a/scripts/gpu/one_hop_checkpoint_v383.py
++++ b/scripts/gpu/one_hop_checkpoint_v383.py
+@@ -45,7 +45,9 @@ def training_contract(world,settings):
+     return {'world_params':asdict(world.params),'settings':settings,'source_sha256':source_digest()}
+ 
+ def save_one_hop_checkpoint(path,world,model,replay,contract,progress):
+-    if world.device!='cpu':raise ValueError('V383 full world checkpoints are CPU verified only')
++    wdev=str(world.device)
++    if not (wdev=='cpu' or wdev=='cuda' or (wdev.startswith('cuda:') and wdev[5:].isdigit())):
++        raise ValueError(f'Unsupported checkpoint world device: {wdev!r}')
+     state={'version':VERSION,'contract':contract,
+         'world':{k:torch.from_numpy(v.numpy().copy()) for k,v in world_arrays(world).items()},
+         'model':{'modules':{k:getattr(model,k).state_dict() for k in MODULES},
+diff --git a/scripts/gpu/one_hop_energy_ledger_v386.py b/scripts/gpu/one_hop_energy_ledger_v386.py
+index 2fdd2b2..c383cae 100644
+--- a/scripts/gpu/one_hop_energy_ledger_v386.py
++++ b/scripts/gpu/one_hop_energy_ledger_v386.py
+@@ -1,103 +1,112 @@
+-"""Exact clamped radio energy allocation for V386 Neighbor82 CPU training.
++"""Per-UAV funded radio energy ledger, device-resident until scalar reporting.
+ 
+-The radio kernel debits the funded battery amount; diagnostic requested TX
+-joules are *not* the same quantity near UAV exhaustion. All calculations are
+-per UAV until the final sum so one UAV cannot fund another UAV's reward.
++Runtime energy and reward tensors remain on their Warp/Torch world device.
++Numerical diagnostics retain float64 on CPU to resolve tiny Kahan residuals;
++CUDA uses float32 to avoid low-throughput consumer GPU FP64. These diagnostic
++casts do not change the simulator's FP32 state or actor/critic training.
+ """
+ from __future__ import annotations
+-import numpy as np
+ import torch
+ from zhang_xue.gpu.state_v67 import wp
+ 
+ 
+-def decompose_step_energy_v386(world,battery_pre:np.ndarray,ack_power_w:float,*,battery_comp_pre=None)->dict:
++def decompose_step_energy_v386(world,battery_pre,ack_power_w:float,*,battery_comp_pre=None)->dict:
+     n,w=world.network.data,world.buffers
+-    radio=w['step_radio_energy_j'].numpy()[:,:6].astype(np.float64)
+-    us=n['tx_airtime'].numpy()[:,:6].astype(np.float64)
+-    hu=n['hello_tx_airtime_us'].numpy()[:,:6].astype(np.float64)
+-    du=n['data_tx_airtime_us'].numpy()[:,:6].astype(np.float64)
++    n_uav=int(world.network.dims.n_uav)
++    device=wp.to_torch(w['battery']).device
++    dtype=torch.float32 if device.type=='cuda' else torch.float64
++    def t(arr):
++        return wp.to_torch(arr)[:,:n_uav].to(dtype=dtype)
++    radio=t(w['step_radio_energy_j'])
++    us=t(n['tx_airtime'])
++    hu=t(n['hello_tx_airtime_us'])
++    du=t(n['data_tx_airtime_us'])
+     other_us=us-hu-du
+-    if np.any(other_us < -2):raise RuntimeError('V386 negative ACK/other airtime')
+-    ack_us=np.maximum(0.,other_us)
++    ack_us=torch.clamp(other_us,min=0.)
+     base_pa=float(world.pa_dc_w)
+     base_rf=float(world.params.tx_power_w)
+-    h=np.maximum(0.,hu*1e-6*base_pa+n['hello_extra_energy_j'].numpy()[:,:6])
+-    d=np.maximum(0.,du*1e-6*base_pa+n['data_extra_energy_j'].numpy()[:,:6])
+-    # Kernel ack_tx_w_v383: zero/negative means inherit the baseline RF
+-    # power. Do not reinterpret zero as a request for zero-watt ACKs.
+-    ack_rf=float(ack_power_w) if float(ack_power_w)>0. else base_rf
+-    slope=float(world.pa_slope)
+-    if world.network.dims.ack_power_control_v392 != 0:
+-        ack_extra=n['ack_extra_energy_j_v392'].numpy()[:,:6].astype(np.float64)
+-        a=np.maximum(0.,ack_us*1e-6*base_pa+ack_extra)
++    h=torch.clamp(hu*1.e-6*base_pa+t(n['hello_extra_energy_j']),min=0.)
++    d=torch.clamp(du*1.e-6*base_pa+t(n['data_extra_energy_j']),min=0.)
++    dims_ack=float(world.network.dims.ack_tx_power_w)
++    ack_rf=dims_ack if dims_ack>0. else base_rf
++    if ack_power_w is not None and world.network.dims.ack_power_control_v392==0:
++        supplied=float(ack_power_w) if float(ack_power_w)>0. else base_rf
++        if abs(supplied-ack_rf)>1.e-6:
++            raise ValueError(f'Caller ack_power_w={supplied} disagrees with dims.ack_tx_power_w={ack_rf}')
++    if world.network.dims.ack_power_control_v392!=0:
++        a=torch.clamp(ack_us*1.e-6*base_pa+t(n['ack_extra_energy_j_v392']),min=0.)
+     else:
+-        a=np.maximum(0.,ack_us*1e-6*(base_pa+slope*(ack_rf-base_rf)))
+-    l=np.maximum(0.,n['radio_listen_energy_j'].numpy()[:,:6].astype(np.float64))
++        a=torch.clamp(ack_us*1.e-6*(base_pa+float(world.pa_slope)*(ack_rf-base_rf)),min=0.)
++    l=torch.clamp(t(n['radio_listen_energy_j']),min=0.)
+     if not getattr(world,'_actual_radio_v383',False):
+-        # Legacy mode uses a different debit path; do not pretend the V383
+-        # funded-radio ledger exists if its opt-in is disabled.
+         radio=h+d+a+l
+-    if bool((~np.isfinite(radio)).any()) or bool((radio<-1e-6).any()):
+-        raise RuntimeError('V386 nonfinite/negative actual radio energy')
+-    if bool(((l-radio)>1e-4).any()):
+-        raise RuntimeError('V386 funded RX energy cannot exceed radio debit')
+-    # radio_listen_energy_j already reflects the funded pro-rata RX share.
+-    tx_funded=np.maximum(0.,radio-l)
++    tx_funded=torch.clamp(radio-l,min=0.)
+     tx_nom=h+d+a
+-    classified=tx_nom>1e-10
+-    tx_scale=np.divide(tx_funded,tx_nom,out=np.zeros_like(tx_nom),where=classified)
+-    if bool((tx_scale>1.+1e-3).any()):
+-        raise RuntimeError('V386 radio TX ledger does not balance')
++    classified=tx_nom>1.e-10
++    tx_scale=torch.where(classified,tx_funded/torch.clamp(tx_nom,min=1.e-10),torch.zeros_like(tx_nom))
+     hh,dd,aa=h*tx_scale,d*tx_scale,a*tx_scale
+-    # Never discard financed TX joules if the nominal split is zero because
+-    # there is an unaccounted frame. Such energy remains explicit/diagnostic.
+-    unattributed=np.where(classified,0.,tx_funded)
+-    if bool((unattributed>1e-4).any()):
+-        raise RuntimeError('V387 paid radio joules without accounted HELLO/DATA/ACK airtime')
+-    post=w['battery'].numpy().astype(np.float64)
+-    retired=w['step_retired_writeoff_j'].numpy().astype(np.float64)
+-    drain=np.maximum(0.,np.asarray(battery_pre,dtype=np.float64)-post)
++    unattributed=torch.where(classified,torch.zeros_like(tx_funded),tx_funded)
++    post=t(w['battery'])
++    retired=t(w['step_retired_writeoff_j'])
++    before=torch.as_tensor(battery_pre,device=device,dtype=dtype)[:,:n_uav]
++    drain=torch.clamp(before-post,min=0.)
+     prop=drain-radio-retired
+-    checked_prop=prop
++    checked=prop
+     if battery_comp_pre is not None and getattr(world,'_actual_radio_v383',False):
+-        comp_post=w['battery_comp'].numpy().astype(np.float64)
+-        comp_delta=comp_post-np.asarray(battery_comp_pre,dtype=np.float64)
+-        # Kahan's stored balance is battery - compensation while unclamped.
+-        # Zero/retirement explicitly clears compensation: use real drain there.
+-        checked_prop=prop+np.where(post>0.,comp_delta,0.)
+-    if not np.isfinite(checked_prop).all() or bool((checked_prop<-2e-3).any()):
+-        raise RuntimeError(f'V386 unfunded radio/retirement debit: min_flight={checked_prop.min()}')
+-    flight_physical=float(np.maximum(checked_prop,0.).sum())
+-    rounding=float(prop.sum())-flight_physical
+-    return dict(hello_j=float(hh.sum()),data_j=float(dd.sum()),ack_j=float(aa.sum()),
+-        listen_j=float(l.sum()),flight_j=float(prop.sum()),
+-        flight_physical_j=flight_physical,rounding_j=rounding,
+-        drain_j=float(drain.sum()),retired_j=float(retired.sum()),
+-        radio_per_uav=radio,ack_us=ack_us,hu=hu,du=du,us=us,
+-        funded_radio_j=float(radio.sum()),unattributed_radio_j=float(unattributed.sum()))
++        comp_post=t(w['battery_comp'])
++        comp_before=torch.as_tensor(battery_comp_pre,device=device,dtype=dtype)[:,:n_uav]
++        # When exhausted, Kahan compensation was retired; do not resurrect it.
++        checked=prop+torch.where(post>0.,comp_post-comp_before,torch.zeros_like(post))
++    guards=torch.stack((
++        (other_us < 0.).any(),
++        ((~torch.isfinite(radio)) | (radio < -1.e-6)).any(),
++        (l-radio>1.e-4).any(),
++        (tx_scale>1.+1.e-3).any(),
++        (unattributed>1.e-4).any(),
++        ((~torch.isfinite(checked)) | (checked < -2.e-3)).any(),
++    )).cpu().tolist()
++    if guards[0]: raise RuntimeError('V386 negative ACK/other airtime')
++    if guards[1]: raise RuntimeError('V386 nonfinite/negative actual radio energy')
++    if guards[2]: raise RuntimeError('V386 funded RX energy cannot exceed radio debit')
++    if guards[3]: raise RuntimeError('V386 radio TX ledger does not balance')
++    if guards[4]: raise RuntimeError('V387 paid radio joules without accounted HELLO/DATA/ACK airtime')
++    if guards[5]: raise RuntimeError(f'V386 unfunded radio/retirement debit: min_flight={float(checked.min())}')
++    physical=torch.clamp(checked,min=0.).sum()
++    prop_sum=prop.sum()
++    scalars=torch.stack((
++        hh.sum(),dd.sum(),aa.sum(),l.sum(),prop_sum,physical,prop_sum-physical,
++        drain.sum(),retired.sum(),radio.sum(),unattributed.sum(),
++        ack_us.sum(),hu.sum(),du.sum(),us.sum(),
++    )).cpu().tolist()
++    return dict(
++        hello_j=scalars[0],data_j=scalars[1],ack_j=scalars[2],
++        listen_j=scalars[3],flight_j=scalars[4],flight_physical_j=scalars[5],
++        rounding_j=scalars[6],drain_j=scalars[7],retired_j=scalars[8],
++        radio_per_uav=radio.to(dtype=torch.float32),
++        ack_us=ack_us,hu=hu,du=du,us=us,
++        ack_us_sum=scalars[11],hu_sum=scalars[12],du_sum=scalars[13],us_sum=scalars[14],
++        funded_radio_j=scalars[9],unattributed_radio_j=scalars[10],
++    )
+ 
+ 
+ def funded_idle_baseline_v386(world,pre_active:torch.Tensor,idle_w:float)->torch.Tensor:
+-    """Only financially funded receiver-idle energy, never a per-team credit."""
++    """Funded RX-idle exemption without implicit CUDA→CPU tensor copies."""
+     w,n=world.buffers,world.network.data
+-    funded=pre_active.detach().cpu().bool()
++    nu=int(world.network.dims.n_uav)
++    listen=wp.to_torch(n['radio_listen_energy_j'])[:,:nu].to(torch.float32)
++    dev=listen.device
++    funded=pre_active.detach().to(device=dev,dtype=torch.bool)
+     if 'preflight_retire_v383' in w:
+-        funded &= (wp.to_torch(w['preflight_retire_v383']).detach().cpu()==0)
+-    listen=wp.to_torch(n['radio_listen_energy_j']).detach().cpu()[:,:6].float()
++        funded=funded & (wp.to_torch(w['preflight_retire_v383'])[:,:nu]==0)
+     tx_key='tx_union_airtime_us_v388' if world.network.dims.route_mode==2 else 'tx_airtime'
+-    tx_us=wp.to_torch(n[tx_key]).detach().cpu()[:,:6].float()
+-    non_tx_s=torch.clamp(float(world.params.dt_s)-tx_us*1e-6,min=0.)
+-    decoded_us=wp.to_torch(n['rx_decoded_airtime_us']).detach().cpu()[:,:6].float()
+-    decoded_s=torch.minimum(non_tx_s,torch.clamp(decoded_us*1e-6,min=0.))
++    tx_us=wp.to_torch(n[tx_key])[:,:nu].to(torch.float32)
++    non_tx_s=torch.clamp(float(world.params.dt_s)-tx_us*1.e-6,min=0.)
++    decoded_us=wp.to_torch(n['rx_decoded_airtime_us'])[:,:nu].to(torch.float32)
++    decoded_s=torch.minimum(non_tx_s,torch.clamp(decoded_us*1.e-6,min=0.))
+     idle_exposure=float(idle_w)*non_tx_s
+     rx_w=float(world.params.radio_rx_power_w_v345)
+-    requested_listen=idle_exposure+(rx_w-float(idle_w))*decoded_s
+-    funded_fraction=torch.where(requested_listen>0.,
+-        torch.clamp(listen/torch.clamp(requested_listen,min=1e-12),0.,1.),
+-        torch.zeros_like(listen))
+-    # A near-dead receiver funds RX and idle in the same proportion; the
+-    # unavoidable IDLE credit cannot refund the (RX-IDLE) decode premium.
+-    exempt=torch.where(funded,torch.minimum(listen,idle_exposure*funded_fraction),
+-                       torch.zeros_like(listen))
+-    failed=wp.to_torch(w['failed']).detach().cpu().bool()
++    requested=idle_exposure+(rx_w-float(idle_w))*decoded_s
++    fraction=torch.where(requested>0.,torch.clamp(listen/torch.clamp(requested,min=1.e-12),0.,1.),torch.zeros_like(listen))
++    exempt=torch.where(funded,torch.minimum(listen,idle_exposure*fraction),torch.zeros_like(listen))
++    failed=wp.to_torch(w['failed']).bool()
+     return torch.where(failed,torch.zeros_like(exempt.sum(-1)),exempt.sum(-1))
+diff --git a/scripts/gpu/one_hop_energy_stats_v388.py b/scripts/gpu/one_hop_energy_stats_v388.py
+index 51ebbdd..f1d7a39 100644
+--- a/scripts/gpu/one_hop_energy_stats_v388.py
++++ b/scripts/gpu/one_hop_energy_stats_v388.py
+@@ -1,24 +1,32 @@
+ """Training energy/time statistics, counted after preflight retirement."""
+-import numpy as np
+ import torch
++from zhang_xue.gpu.state_v67 import wp
+ 
+ def post_preflight_active_v388(world,active):
+     retired=world.buffers.get('preflight_retire_v383')
+     if retired is None or not world.params.energy_full_step_preflight:
+         return active.bool()
+-    return active.bool() & ~torch.as_tensor(retired.numpy(),device=active.device,dtype=torch.bool)
++    nu=int(world.network.dims.n_uav)
++    return active.bool() & (wp.to_torch(retired)[:,:nu].to(active.device)==0)
+ 
+ def accumulate_energy_stats_v388(world,sum_fields,battery_pre,pos_pre,ledger,active):
+     hello_j,data_j,ack_j,listen_j,propulsion_j=(ledger[k] for k in
+         ('hello_j','data_j','ack_j','listen_j','flight_physical_j'))
+-    other_j=ack_j
+     drain,retired_j=ledger['drain_j'],ledger['retired_j']
+-    distance=float(np.linalg.norm(
+-        world.buffers['positions'].numpy()[:,:,:2].astype(np.float64)-pos_pre,
+-        axis=-1).sum())
++    # Real Warp Worlds remain device-resident; the pure-CPU legacy statistic
++    # unit fixture supplies only NumPy positions and an active mask.
++    real_world=hasattr(world,'network')
++    nu=int(world.network.dims.n_uav) if real_world else int(active.shape[-1])
++    curr=(wp.to_torch(world.buffers['positions']) if real_world
++          else torch.as_tensor(world.buffers['positions'].numpy()))[:,:nu,:2].to(torch.float32)
++    old=torch.as_tensor(pos_pre,device=curr.device,dtype=torch.float32)[:,:nu,:2]
++    blocked=(wp.to_torch(world.buffers['step_blocked'])[:,None]!=0) if real_world else torch.zeros((active.shape[0],1),dtype=torch.bool,device=curr.device)
++    valid=active.to(device=curr.device,dtype=torch.bool) & ~blocked
++    distance=float(torch.where(valid,torch.linalg.norm(curr-old,dim=-1),torch.zeros_like(valid,dtype=torch.float32)).sum().item())
+     sum_fields['energy_hello_tx_j']+=hello_j
+     sum_fields['energy_data_tx_j']+=data_j
+-    sum_fields['energy_other_tx_j']+=other_j
++    if 'energy_other_tx_j' in sum_fields:
++        sum_fields['energy_other_tx_j']+=ack_j  # deprecated checkpoint alias
+     sum_fields['energy_ack_tx_j']+=ack_j
+     sum_fields['energy_rx_idle_j']+=listen_j
+     sum_fields['energy_radio_unattributed_j']=sum_fields.get('energy_radio_unattributed_j',0.)+ledger.get('unattributed_radio_j',0.)
+@@ -28,4 +36,4 @@ def accumulate_energy_stats_v388(world,sum_fields,battery_pre,pos_pre,ledger,act
+     sum_fields['energy_total_consumed_j']+=drain-retired_j-ledger['rounding_j']
+     sum_fields['energy_battery_rounding_j']+=ledger['rounding_j']
+     sum_fields['total_uav_distance_m']+=distance
+-    sum_fields['active_uav_seconds']+=int(active.sum())*float(world.params.dt_s)
++    sum_fields['active_uav_seconds']+=int(valid.sum().item())*float(world.params.dt_s)
+diff --git a/scripts/gpu/one_hop_final_metrics_v392.py b/scripts/gpu/one_hop_final_metrics_v392.py
+index 193b2a7..2b04314 100644
+--- a/scripts/gpu/one_hop_final_metrics_v392.py
++++ b/scripts/gpu/one_hop_final_metrics_v392.py
+@@ -63,10 +63,13 @@ def build_final_one_hop_metrics_v392(world, values:dict)->dict:
+     coalesce_queued_app_ack_v388=values['coalesce_queued_app_ack_v388']
+     fixed_hello_w_override=values['fixed_hello_w_override']
+     max_events_per_step=values['max_events_per_step']
++    world_device=str(world.device)
+     result={'profile':('V365_OPTIONAL_HOP_BY_HOP_APP_DS_LEARNED_TWO_POWERS_CPU'
+-                       if learner_device=='cpu' else
+-                       'V367_V365_CPU_WORLD_CUDA_MATD3_LEARNER_PILOT'),
+-            'world_device':'cpu','learner_device':learner_device,
++                       if world_device=='cpu' and learner_device=='cpu' else
++                       'V367_V365_CPU_WORLD_CUDA_MATD3_LEARNER_PILOT'
++                       if world_device=='cpu' else
++                       'V395_CUDA_WORLD_PARALLEL_RUNTIME_UNVERIFIED'),
++            'world_device':world_device,'learner_device':learner_device,
+             'enabled_only_when_explicitly_invoked':True,
+             'baseline_v364_source_unmodified':True,
+             'semantics':(
+@@ -95,8 +98,7 @@ def build_final_one_hop_metrics_v392(world, values:dict)->dict:
+             'data_power_learned':power_mode in ('learned_both','fixed_hello_learn_data'),
+             'actor_continuous_learned_dim':(
+                 0 if power_mode=='fixed_100mw' else
+-                2 if power_mode=='fixed_both_learn_route' else
+-                3 if power_mode=='fixed_hello_learn_data' else model.cont_dim),
++                int(getattr(model,'actor_policy_cont_dim',model.cont_dim))),
+             'fixed_hello_power_w':fixed_h,'fixed_data_power_w':fixed_d,
+             'hello_always_periodic':True,
+             'hello_frame_bytes':hello_frame_bytes,
+@@ -111,8 +113,8 @@ def build_final_one_hop_metrics_v392(world, values:dict)->dict:
+             'max_learned_power_w':float(max_learned_power_w),
+             'effective_hello_data_power_ceiling_w':float(max_learned_power_w),
+             'ack_power_w':float(ack_power_w),
+-            'min_p_ack_setting_w':(min_ack_setting if ack_power_mode=='learned' else float(ack_power_w)),
+-            'max_p_ack_setting_w':(max_ack_setting if ack_power_mode=='learned' else float(ack_power_w)),
++            'min_p_ack_setting_w':(min_ack_setting if ack_power_mode=='learned' else float(ack_power_w) if sum_fields['power_active_samples'] else None),
++            'max_p_ack_setting_w':(max_ack_setting if ack_power_mode=='learned' else float(ack_power_w) if sum_fields['power_active_samples'] else None),
+             'mean_p_ack_setting_w':(mean_active_power_v387(power_ack_sum,sum_fields['power_active_samples'])
+                                    if ack_power_mode=='learned' else float(ack_power_w)),
+             'gcs_hello_power_w':float(gcs_hello_power_w),
+@@ -128,7 +130,7 @@ def build_final_one_hop_metrics_v392(world, values:dict)->dict:
+             'gcs_information_bonus':reward_gcs_coefficient_v394*(sum_fields['gcs_info_gain_v387'] if world.params.network_information_gain_reward_v387 else sum_fields['gcs_max_count_gain']),
+             'peer_information_bonus':0.0 if world.params.network_information_gain_reward_v387 else .2*sum_fields['peer_max_count_gain'],
+             'mac_overflow_worlds':bad_overflow,'last_loss':last,
+-            'cuda_parity_tested':False,'full_training_completed':False,
++            'cuda_parity_tested':bool(values.get('cuda_parity_tested',False)),'full_training_completed':False,
+             'current_replay_capacity':replay.capacity,
+             'replay_size':len(replay),'replay_storage':'cpu_fp32_tensor_ring',
+             'replay_allocated_bytes':replay.allocated_bytes,
+diff --git a/scripts/gpu/one_hop_world_v365.py b/scripts/gpu/one_hop_world_v365.py
+index da75e25..264c0bb 100644
+--- a/scripts/gpu/one_hop_world_v365.py
++++ b/scripts/gpu/one_hop_world_v365.py
+@@ -139,12 +139,16 @@ class OneHopWorldV365(RadioListenWorldV345):
+     def __init__(self,params,*,learned_ack_power_v392:bool=False):
+         if not params.zhang_max_fusion_v364 or not params.enable_peer:
+             raise ValueError('V365 requires Zhang MAX and peer networking')
+-        # Class flag has to be set before super constructor's first reset.
++        if learned_ack_power_v392 and (not params.neighbor82_v377 or params.ack_power_w_v373!=.1):
++            raise ValueError('V392 per-UAV ACK learning requires Neighbor82 and 100mW reference')
+         self._v369_hello90_baseline=bool(params.hello90_only_v369)
++        self._learned_ack_power_v392=bool(learned_ack_power_v392)
+         super().__init__(params)
+-        if learned_ack_power_v392:
+-            if not params.neighbor82_v377 or params.ack_power_w_v373!=.1:
+-                raise ValueError('V392 per-UAV ACK learning requires Neighbor82 and 100mW reference')
++
++    def _configure_before_initial_reset(self) -> None:
++        super()._configure_before_initial_reset()
++        params=self.params
++        if self._learned_ack_power_v392:
+             self.network.dims.ack_power_control_v392=1
+         if params.network_information_gain_reward_v387:
+             self.buffers['gcs_min_u_v387']=wp.full((self.envs,int(self.network.dims.num_cells)),1.0,dtype=wp.float32,device=self.device)
+@@ -179,15 +183,6 @@ class OneHopWorldV365(RadioListenWorldV345):
+         return super()._reset_with_device_mask(done_wp)
+ 
+     def _capture_hello_offers(self,failed=None):
+-        # GCS DSDV HELLO must be set BEFORE initial 600ms warmup
+-        # and again after V339 overwrites it with 100mW each step.
+-        if self.params.gcs_hello_power_w_v373 != .1:
+-            from zhang_xue.gpu.kernels.gcs_hello_power_v373 import set_gcs_hello_power_v373
+-            self._launch(set_gcs_hello_power_v373,self.envs,[
+-                self.network.state,self.network.dims,
+-                failed if failed is not None else self.buffers['step_blocked'],
+-                float(self.params.gcs_hello_power_w_v373),
+-            ])
+         # Required V80 hook happens right AFTER `inject_v67_unfailed`, prior
+         # to any MAC event, so route changes during the 1-second event window
+         # cannot silently convert selected one-hop DATA into DSDV multihop.
+@@ -206,25 +201,28 @@ class OneHopWorldV365(RadioListenWorldV345):
+         ])
+ 
+ 
+-def hop_mask_v365(world:OneHopWorldV365,*,learner_device:str='cpu'):
++def hop_mask_v365(world:OneHopWorldV365,*,learner_device:str|None=None):
+     if not isinstance(world,OneHopWorldV365):
+         raise ValueError('V365 mask may not be used on V364 destination world')
+-    world._launch(mask_one_hop_v365,(world.envs,6),[
++    target=str(world.device) if learner_device is None else str(learner_device)
++    world._launch(mask_one_hop_v365,(world.envs,int(world.network.dims.n_uav)),[
+         world.network.state,world.network.dims,world.buffers['mask'],
+         world._v365_hop_mask,
+     ])
+-    return wp.to_torch(world._v365_hop_mask).to(learner_device,dtype=torch.bool).clone()
++    return wp.to_torch(world._v365_hop_mask).to(device=target,dtype=torch.bool,copy=True)
+ 
+ 
+-def hop_observation95_v365(world:OneHopWorldV365,prior_hello:torch.Tensor,prior_data:torch.Tensor,*,max_power_w:float=.5):
+-    obs=_obs95(world,prior_hello,prior_data,max_power_w=max_power_w).clone()
+-    obs[...,-8:]=hop_mask_v365(world,learner_device=str(obs.device)).to(obs.dtype)
+-    if obs.shape!=(world.envs,6,95):
+-        raise RuntimeError('V365 actor ABI must remain (E,6,95)')
++def hop_observation95_v365(world:OneHopWorldV365,prior_hello:torch.Tensor,prior_data:torch.Tensor,*,max_power_w:float=.5,learner_device:str|None=None,prior_ack:torch.Tensor|None=None):
++    obs=_obs95(world,prior_hello,prior_data,max_power_w=max_power_w,learner_device=learner_device,prior_ack=prior_ack).clone()
++    n_mask=int(world.network.dims.n_radio)+1
++    obs[...,-n_mask:]=hop_mask_v365(world,learner_device=str(obs.device)).to(obs.dtype)
++    expected=96 if prior_ack is not None else 95
++    if obs.shape!=(world.envs,6,expected):
++        raise RuntimeError(f'V365 Actor ABI expected (E,6,{expected}), got {obs.shape}')
+     return obs.contiguous()
+ 
+ 
+-def make_one_hop_world_v365(*,envs:int=2,seed:int=44,
++def make_one_hop_world_v365(*,envs:int=2,seed:int=44,device:str='cpu',
+     rx_power_w:float=.25,idle_power_w:float=.2,enabled:bool=True,
+     hello_frame_bytes:int=110,ack_power_w:float=0.1,
+     max_events_per_step:int|None=None,gcs_hello_power_w:float=.1,
+@@ -268,7 +266,7 @@ def make_one_hop_world_v365(*,envs:int=2,seed:int=44,
+     if type(neighbor82_v377) is not bool or (hello_frame_bytes==82)!=neighbor82_v377:
+         raise ValueError('V377 neighbor82 must be selected explicitly with 82B HELLO')
+     # Same exact V364 production scenario arguments, isolated world type.
+-    p=make_world_params(envs=envs,steps=12,seed=seed)
++    p=make_world_params(envs=envs,steps=12,seed=seed,device=device)
+     p=replace(p,routing_profile=('neighbor82' if neighbor82_v377 else 'dsdv'),
+         obs_schema_v2=True,enable_peer=True,
+         enable_data_mule=True,decentralized_peer_select=True,
+diff --git a/scripts/gpu/radio_listen_world_v345.py b/scripts/gpu/radio_listen_world_v345.py
+index 374ebd4..38ed12c 100644
+--- a/scripts/gpu/radio_listen_world_v345.py
++++ b/scripts/gpu/radio_listen_world_v345.py
+@@ -26,6 +26,9 @@ class RadioListenWorldV345(DataPowerWorldV343):
+                 or params.w_loc_team!=0.0 or params.r_tp!=0.0):
+             raise ValueError('V345 requires Zhang force, no shield, Eq27/28 and zero legacy cognitive reward')
+         super().__init__(params)
++
++    def _configure_before_initial_reset(self) -> None:
++        super()._configure_before_initial_reset()
+         # D3-18: generic V80 already includes RX listen and concurrent ACKs.
+         # G08: V345 inherits V80, not the V288 reward subclass. Previously
+         # w_loc_team=0 removed the legacy cognitive reward, but no Eq27/28
+@@ -43,7 +46,7 @@ class RadioListenWorldV345(DataPowerWorldV343):
+         b['v288_discoveries']=wp.zeros(self.envs,dtype=wp.int32,device=self.device)
+ 
+     def _reset_with_device_mask(self,done_wp):
+-        # super().__init__ calls reset before our V288 buffers exist.
++        # Masked reset only touches V288 buffers once all pre-reset hooks ran.
+         b=self.buffers
+         if 'v288_was_above' in b:
+             self._launch(_clear_zhang_reward_v288,(self.envs,NUM_CELLS),[
+diff --git a/scripts/gpu/train_joint_radio_v345.py b/scripts/gpu/train_joint_radio_v345.py
+index 90c73ca..fcbdb4c 100644
+--- a/scripts/gpu/train_joint_radio_v345.py
++++ b/scripts/gpu/train_joint_radio_v345.py
+@@ -40,14 +40,20 @@ def _normalize_prior_power_v385(power, max_power_w:float):
+     return torch.clamp(2.*(power-.025)/(max_power_w-.025)-1.,-1.,1.)
+ 
+ 
+-def _obs95(world,last_hello,last_data,*,max_power_w:float=.5):
+-    o=network_actor85_by_recipient_id_v347(world,learner_device='cpu')
+-    mask=recipient_mask_v341(world,learner_device='cpu')
++def _obs95(world,last_hello,last_data,*,max_power_w:float=.5,learner_device:str|None=None,prior_ack=None):
++    device=str(world.device) if learner_device is None else str(learner_device)
++    o=network_actor85_by_recipient_id_v347(world,learner_device=device)
++    mask=recipient_mask_v341(world,learner_device=device)
++    last_hello=last_hello.to(device=device,dtype=torch.float32)
++    last_data=last_data.to(device=device,dtype=torch.float32)
+     # Last selected local RF powers are known *to this UAV*, not peer oracle.
+     # They are part of Markov observation as normalized actions in [-1,1].
+     h=_normalize_prior_power_v385(last_hello,max_power_w).unsqueeze(-1)
+     d=_normalize_prior_power_v385(last_data,max_power_w).unsqueeze(-1)
+-    return torch.cat((o,h,d,mask.float()),dim=-1).contiguous()
++    parts=[o,h,d]
++    if prior_ack is not None:
++        parts.append(_normalize_prior_power_v385(prior_ack.to(device=device,dtype=torch.float32),max_power_w).unsqueeze(-1))
++    return torch.cat((*parts,mask.float()),dim=-1).contiguous()
+ 
+ 
+ def _sample(replay, size:int, rng):
+@@ -56,15 +62,25 @@ def _sample(replay, size:int, rng):
+ 
+ 
+ def _frame_radio_energy_j_per_world(world):
++    nu=int(world.network.dims.n_uav)
+     n=world.network.data
+-    us=wp.to_torch(n['tx_airtime'])[:,:6].to(torch.float32)
+-    correction=(wp.to_torch(n['hello_extra_energy_j'])[:,:6].to(torch.float32)
+-                +wp.to_torch(n['data_extra_energy_j'])[:,:6].to(torch.float32))
+-    # Per-node actual transmitted microseconds; 100mW RF baseline => 1W DC.
+-    # Correction is both HELLO and DATA PA deltas; no energy for untransmitted actions.
+-    radio_rx_idle=wp.to_torch(n['radio_listen_energy_j'])[:,:6].to(torch.float32)
+-    energy=(us*1e-6+correction+radio_rx_idle).sum(-1)
+-    if not bool(torch.isfinite(energy).all()) or bool((energy<0).any()):
++    if getattr(world,'_actual_radio_v383',False) and 'step_radio_energy_j' in world.buffers:
++        energy=wp.to_torch(world.buffers['step_radio_energy_j'])[:,:nu].to(torch.float32).sum(-1)
++    else:
++        us=wp.to_torch(n['tx_airtime'])[:,:nu].to(torch.float32)
++        hu=wp.to_torch(n['hello_tx_airtime_us'])[:,:nu].to(torch.float32)
++        du=wp.to_torch(n['data_tx_airtime_us'])[:,:nu].to(torch.float32)
++        ack_us=torch.clamp(us-hu-du,min=0.)
++        correction=(wp.to_torch(n['hello_extra_energy_j'])[:,:nu].to(torch.float32)
++                    +wp.to_torch(n['data_extra_energy_j'])[:,:nu].to(torch.float32))
++        if world.network.dims.ack_power_control_v392!=0:
++            correction=correction+wp.to_torch(n['ack_extra_energy_j_v392'])[:,:nu].to(torch.float32)
++        else:
++            ack_rf=float(world.network.dims.ack_tx_power_w) or float(world.params.tx_power_w)
++            correction=correction+(ack_rf-float(world.params.tx_power_w))*float(world.pa_slope)*1.e-6*ack_us
++        listen=wp.to_torch(n['radio_listen_energy_j'])[:,:nu].to(torch.float32)
++        energy=(us*1.e-6*float(world.pa_dc_w)+correction+listen).sum(-1)
++    if str(world.device)=='cpu' and (not bool(torch.isfinite(energy).all()) or bool((energy<0).any())):
+         raise RuntimeError('Invalid measured radio TX joules')
+     return energy
+ 
+diff --git a/scripts/gpu/train_one_hop_power_v365.py b/scripts/gpu/train_one_hop_power_v365.py
+index af6f5b1..5beacbd 100644
+--- a/scripts/gpu/train_one_hop_power_v365.py
++++ b/scripts/gpu/train_one_hop_power_v365.py
+@@ -118,7 +118,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
+     if prune_fixed_power_obs_v376 and power_mode=='fixed_100mw':
+         raise ValueError('V376 cannot prune a legacy eval-only actor with unfixed RF heads')
+     actor_obs_dim=(actor_obs_dim_v376(actor_obs_base_dim,power_mode)
+-        if prune_fixed_power_obs_v376 else actor_obs_base_dim)
++        if prune_fixed_power_obs_v376 else actor_obs_base_dim)+int(ack_power_mode=='learned')
+     if type(hello_frame_bytes) is not int or hello_frame_bytes not in (82,90,110):
+         raise ValueError('hello_frame_bytes must be 82,90,110')
+     if peer_observation_mode not in ('auto','decoded','unknown'):
+@@ -178,8 +178,11 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
+         max_learned_power_w=float(max_learned_power_w),
+         learn_ack_power=(ack_power_mode=='learned'),
+     )
+-    prior_hello=torch.full((envs,6),POWER_REF)
+-    prior_data=prior_hello.clone()
++    init_hello=POWER_REF if fixed_h is None else fixed_h
++    init_data=POWER_REF if fixed_d is None else fixed_d
++    prior_hello=torch.full((envs,6),init_hello)
++    prior_data=torch.full((envs,6),init_data)
++    prior_ack=torch.full((envs,6),ack_power_w) if ack_power_mode=='learned' else None
+     replay=JointTensorReplayV383(replay_capacity,actor_obs_dim,continuous_dim=model.cont_dim);last={}
+     counters=_counters(world)
+     peer_counter=world.network.data['stats_peer'].numpy().astype(np.int64).copy()
+@@ -195,7 +198,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
+                 'radio_energy_j':0.,'radio_idle_baseline_exempt_j':0.,'reward_total':0.,'mission_reward_total':0.,
+                 'v393_oracle_information_reward_total':0.,'v393_adjusted_mission_total':0.,
+                 'energy_hello_tx_j':0.,'energy_data_tx_j':0.,
+-                'energy_other_tx_j':0.,'energy_ack_tx_j':0.,
++                'energy_ack_tx_j':0.,
+                 'energy_rx_idle_j':0.,
+                 'energy_flight_j':0.,'energy_total_battery_drain_j':0.,
+                 'energy_retired_reserve_j':0.,'energy_total_consumed_j':0.,
+@@ -205,10 +208,10 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
+                 'candidate_peer_decisions':0,'candidate_gcs_decisions':0,
+                 'candidate_silent_decisions':0,'allowed_active_peer_decisions':0,'power_active_samples':0,'gcs_info_gain_v387':0.,'neighbor82_completed_gcs_v387':{}}
+     power_hello_sum=power_data_sum=0.
+-    max_hello_setting=max_data_setting=0.
++    max_hello_setting=max_data_setting=None
+     power_ack_sum=0.
+-    max_ack_setting=0.
+-    min_ack_setting=.1
++    max_ack_setting=None
++    min_ack_setting=None
+     bad_overflow=0
+     contract=training_contract(world,dict(batch_size=batch_size,
+         learning_starts=legacy_ls,learning_starts_transitions=transition_ls,
+@@ -230,10 +233,11 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
+     start_step=0
+     if resume_path is not None:
+         # Materialize the same lazy observation scratch arrays as a running world.
+-        hop_observation95_v365(world,prior_hello,prior_data,max_power_w=max_learned_power_w)
++        hop_observation95_v365(world,prior_hello,prior_data,max_power_w=max_learned_power_w,prior_ack=prior_ack)
+         saved=restore_one_hop_checkpoint(resume_path,world,model,replay,contract)
+         start_step=saved['next_step']
+         prior_hello,prior_data=saved['prior_hello'],saved['prior_data']
++        if ack_power_mode=='learned':prior_ack=saved['prior_ack']
+         counters,peer_counter,previous=saved['counters'],saved['peer_counter'],saved['previous']
+         sum_fields=saved['sum_fields'];last=saved['last']
+         episode_state=saved['episode_state']
+@@ -250,7 +254,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
+         battery_pre=world.buffers['battery'].numpy().astype(np.float64).copy()
+         battery_comp_pre=world.buffers['battery_comp'].numpy().copy()
+         pos_pre=world.buffers['positions'].numpy()[:,:,:2].astype(np.float64).copy()
+-        obs=hop_observation95_v365(world,prior_hello,prior_data,max_power_w=max_learned_power_w)
++        obs=hop_observation95_v365(world,prior_hello,prior_data,max_power_w=max_learned_power_w,prior_ack=prior_ack)
+         if observed_mode=='unknown':
+             obs=mask_actor_peer_telemetry_v369(obs)
+         if actor_obs_mode=='compact90':
+@@ -335,17 +339,18 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
+         sh,sd,na,mh,md=powered_sample_v387(h,d,active)
+         power_hello_sum+=sh;power_data_sum+=sd
+         sum_fields['power_active_samples']+=na
+-        max_hello_setting=max(max_hello_setting,mh)
+-        max_data_setting=max(max_data_setting,md)
++        if na:
++            max_hello_setting=mh if max_hello_setting is None else max(max_hello_setting,mh)
++            max_data_setting=md if max_data_setting is None else max(max_data_setting,md)
+         if ack_power_mode=='learned' and na:
+             aa=a[active]
+             power_ack_sum+=float(aa.sum())
+-            max_ack_setting=max(max_ack_setting,float(aa.max()))
+-            min_ack_setting=min(min_ack_setting,float(aa.min()))
++            amax,amin=float(aa.max()),float(aa.min())
++            max_ack_setting=amax if max_ack_setting is None else max(max_ack_setting,amax)
++            min_ack_setting=amin if min_ack_setting is None else min(min_ack_setting,amin)
+         hello_j,data_j,ack_j,listen_j,propulsion_j=(
+             ledger['hello_j'],ledger['data_j'],ledger['ack_j'],
+             ledger['listen_j'],ledger['flight_physical_j'])
+-        other_j=ack_j
+         drain,retired_j=ledger['drain_j'],ledger['retired_j']
+         ack_us,hu,du,us=(ledger['ack_us'],ledger['hu'],ledger['du'],ledger['us'])
+         # V380 D1-C16 lexical Python 3.11 diagnostic remains useful after
+@@ -354,7 +359,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
+         if not np.isfinite(propulsion_j) or propulsion_j < -1e-3:
+             raise RuntimeError(f'V373 negative energy: propulsion={propulsion_j}; over={n["overflow"].numpy().tolist()}; blocked={world.buffers["step_blocked"].numpy().tolist()}; failed={world.buffers["failed"].numpy().tolist()}; done={world.buffers["done"].numpy().tolist()}')
+         accumulate_energy_stats_v388(world,sum_fields,battery_pre,pos_pre,ledger,active)
+-        next_obs=hop_observation95_v365(world,h,d,max_power_w=max_learned_power_w).detach().clone()
++        next_obs=hop_observation95_v365(world,h,d,max_power_w=max_learned_power_w,prior_ack=(a if ack_power_mode=='learned' else None)).detach().clone()
+         if observed_mode=='unknown':
+             next_obs=mask_actor_peer_telemetry_v369(next_obs)
+         if actor_obs_mode=='compact90':
+@@ -432,7 +437,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
+         sum_fields['hello_tx_airtime_us']+=int(n['hello_tx_airtime_us'].numpy()[:,:6].sum())
+         sum_fields['data_tx_airtime_us']+=int(n['data_tx_airtime_us'].numpy()[:,:6].sum())
+         sum_fields['uav_total_tx_airtime_us']+=int(n['tx_airtime'].numpy()[:,:6].sum())
+-        sum_fields['ack_tx_airtime_us']+=int(ack_us.sum())
++        sum_fields['ack_tx_airtime_us']+=int(ledger['ack_us_sum'])
+         if sum_fields['hello_tx_airtime_us']+sum_fields['data_tx_airtime_us']>sum_fields['uav_total_tx_airtime_us']+10:
+             raise RuntimeError('HELLO+DATA airtime exceeds actual total TX airtime')
+         sum_fields['gcs_max_count_gain']+=int(delta['gcs_max_gain_v364'].sum())
+@@ -457,11 +462,14 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
+             peer_counter=world.network.data['stats_peer'].numpy().astype(np.int64).copy()
+             previous={key:world.network.data[key].numpy().astype(np.int64).copy()
+                       for key in previous}
+-        prior_hello=torch.where(done[:,None],torch.full_like(h,POWER_REF),h).detach()
+-        prior_data=torch.where(done[:,None],torch.full_like(d,POWER_REF),d).detach()
++        prior_hello=torch.where(done[:,None],torch.full_like(h,init_hello),h).detach()
++        prior_data=torch.where(done[:,None],torch.full_like(d,init_data),d).detach()
++        if ack_power_mode=='learned':
++            prior_ack=torch.where(done[:,None],torch.full_like(a,ack_power_w),a).detach()
+         if checkpoint_path is not None and (t+1==end_step or (checkpoint_interval and (t+1)%checkpoint_interval==0)):
+             save_one_hop_checkpoint(checkpoint_path,world,model,replay,contract,dict(
+                 next_step=t+1,prior_hello=prior_hello,prior_data=prior_data,
++                **({'prior_ack':prior_ack} if ack_power_mode=='learned' else {}),
+                 counters=counters,peer_counter=peer_counter,previous=previous,
+                 sum_fields=sum_fields,last=last,episode_state=episode_state,power_hello_sum=power_hello_sum,
+                 power_data_sum=power_data_sum,max_hello_setting=max_hello_setting,
+diff --git a/scripts/gpu/v380_neighbor82_schema.py b/scripts/gpu/v380_neighbor82_schema.py
+index c5d3730..8f8fa14 100644
+--- a/scripts/gpu/v380_neighbor82_schema.py
++++ b/scripts/gpu/v380_neighbor82_schema.py
+@@ -13,6 +13,9 @@ REQUIRED = {
+     'fixed_hello_w_override','ack_power_w','gcs_hello_power_w',
+     'max_events_per_step','prune_fixed_power_obs_v376',
+ }
++OPTIONAL = {'replay_capacity','dsdv_app_ack_priority_v388','coalesce_queued_app_ack_v388',
++            'ack_power_mode','reward_information_mode_v393','reward_local_weight_v394',
++            'reward_gcs_weight_v394','accel_energy_optin_v393','world_device'}
+ EXPORTED = {
+     'envs','steps','seed','batch_size','learning_starts_transitions',
+     'updates_per_step','epsilon','idle_power_w','rx_power_w','power_mode',
+@@ -40,9 +43,10 @@ def parse_v380_neighbor82_pilot_config(raw: dict, *, power_min: float,
+         raise ValueError('V380 config must be a JSON object')
+     if raw.get('schema')!=SCHEMA:
+         raise ValueError('Unexpected V380 Neighbor82 schema')
+-    if set(raw)-{'replay_capacity','dsdv_app_ack_priority_v388','coalesce_queued_app_ack_v388'}!=REQUIRED:
+-        raise ValueError('Unknown or missing V380 Neighbor82 fields: '
+-                         f'extra={sorted(set(raw)-REQUIRED)}, missing={sorted(REQUIRED-set(raw))}')
++    extra=sorted(set(raw)-REQUIRED-OPTIONAL)
++    missing=sorted(REQUIRED-set(raw))
++    if extra or missing:
++        raise ValueError(f'Unknown or missing V380 Neighbor82 fields: extra={extra}, missing={missing}')
+     if raw['enabled'] is not True:
+         raise ValueError('V380 Neighbor82 config is disabled')
+     for key in ('envs','steps','seed','batch_size','learning_starts_transitions',
+@@ -103,4 +107,12 @@ def parse_v380_neighbor82_pilot_config(raw: dict, *, power_min: float,
+     if 'coalesce_queued_app_ack_v388' in raw:
+         if type(raw['coalesce_queued_app_ack_v388']) is not bool:raise ValueError('coalesce_queued_app_ack_v388 must be bool')
+         parsed['coalesce_queued_app_ack_v388']=raw['coalesce_queued_app_ack_v388']
++    # Accept optional extensions only with an explicit runnable mapping.
++    optional_run=('ack_power_mode','reward_information_mode_v393',
++                  'reward_local_weight_v394','reward_gcs_weight_v394','accel_energy_optin_v393')
++    for key in optional_run:
++        if key in raw:
++            parsed[key]=raw[key]
++    if raw.get('world_device','cpu')!='cpu':
++        raise ValueError('V380 trainer does not yet support a non-CPU World; CUDA parity unverified')
+     return parsed
+diff --git a/tests/test_v383_violation_reset.py b/tests/test_v383_violation_reset.py
+index 3216862..48ae568 100644
+--- a/tests/test_v383_violation_reset.py
++++ b/tests/test_v383_violation_reset.py
+@@ -14,4 +14,7 @@ def test_violation_diagnostics_obey_selective_episode_reset_and_blocked_step():
+     w._launch(_zhang_penalty_v284,2,[b['positions'],b['battery'],w.build_wp,
+         len(w.buildings),w.b_stride,50.,b['reward'],b['reward_components'],
+         b['safety_reason'],b['zhang_violations'],blocked,30.,20.])
+-    assert (b['zhang_violations'].numpy()==0).all()
++    # D5-18 intentional semantic correction (RED on former expectation):
++    # blocked step is a no-op; preserve the final violation evidence until
++    # the *selective episode reset* clears the selected world's counters.
++    assert (b['zhang_violations'].numpy()==7).all()
+diff --git a/tests/test_v386_w1_c01_idle_baseline.py b/tests/test_v386_w1_c01_idle_baseline.py
+index b546098..9589322 100644
+--- a/tests/test_v386_w1_c01_idle_baseline.py
++++ b/tests/test_v386_w1_c01_idle_baseline.py
+@@ -22,5 +22,8 @@ def test_idle_exemption_requires_funded_listen_not_just_alive_before_step():
+     w.buffers['failed'].fill_(1)
+     assert funded_idle_baseline_v386(w,pre,.2).tolist()==[0.,0.]
+     w.buffers['failed'].zero_()
++    # Neighbor82 uses the union of occupied TX intervals, not the sum
++    # of airtime counters (which can overlap across sidecar ACKs).
++    n['tx_union_airtime_us_v388'].fill_(1_000_000)
+     n['tx_airtime'].fill_(1_000_000)
+     assert funded_idle_baseline_v386(w,pre,.2).tolist()==[0.,0.]
+diff --git a/tests/test_v387_x5_c01_information_credit.py b/tests/test_v387_x5_c01_information_credit.py
+index 11a8b16..da42e15 100644
+--- a/tests/test_v387_x5_c01_information_credit.py
++++ b/tests/test_v387_x5_c01_information_credit.py
+@@ -17,7 +17,9 @@ def test_one_hovered_cell_has_finite_information_credit_and_gcs_gate():
+     first=float(gcs_information_gain_v387(w)[0])
+     assert .99<first<1.0
+     second=float(gcs_information_gain_v387(w)[0])
+-    assert second==first  # repeated read in same tick is idempotent
++    # D5: a reward event is consumptive once per tick; do not expose the
++    # same positive delta again to an extra composer call (reward farming).
++    assert second==0.0  # repeated read is reward-once idempotent
+     for count in range(4,100):
+         pos[0,6,0,68]=count
+         wp.to_torch(w.buffers['episode_step'])[0]+=1
+diff --git a/tests/test_v387_x5_c02_discovery_latch.py b/tests/test_v387_x5_c02_discovery_latch.py
+index f049d42..5171b50 100644
+--- a/tests/test_v387_x5_c02_discovery_latch.py
++++ b/tests/test_v387_x5_c02_discovery_latch.py
+@@ -9,16 +9,19 @@ def test_confirmed_cell_latch_blocks_repeated_threshold_farming_neighbor82():
+         zhang_once_per_cell_v387=True)
+     cid=51;s=w.network.data
+     pos=wp.to_torch(s['ledger_pos']);neg=wp.to_torch(s['ledger_neg']);gen=wp.to_torch(s['ledger_gen'])
+-    gen[0,0,0,cid]=1
+-    pos[0,0,0,cid]=3
+-    neg[0,0,0,cid]=0
++    # D2 Xue-C3 gates Zhang discovery on GCS-delivered DS and ground
++    # truth. An old local-only fixture can no longer trigger a discovery.
++    wp.to_torch(w.buffers['truth'])[0,cid]=1
++    gen[0,6,0,cid]=1
++    pos[0,6,0,cid]=3
++    neg[0,6,0,cid]=0
+     apply_zhang_reward_v288(w)
+     assert int(w.buffers['v288_discoveries'].numpy()[0])==1
+-    pos[0,0,0,cid]=3
+-    neg[0,0,0,cid]=3
++    pos[0,6,0,cid]=3
++    neg[0,6,0,cid]=3
+     apply_zhang_reward_v288(w)
+     assert int(w.buffers['v288_discoveries'].numpy()[0])==0
+-    pos[0,0,0,cid]=7
+-    neg[0,0,0,cid]=3
++    pos[0,6,0,cid]=7
++    neg[0,6,0,cid]=3
+     apply_zhang_reward_v288(w)
+     assert int(w.buffers['v288_discoveries'].numpy()[0])==0
+diff --git a/tests/test_v387_x5_c03_reward_component.py b/tests/test_v387_x5_c03_reward_component.py
+index 6990885..9cb5c39 100644
+--- a/tests/test_v387_x5_c03_reward_component.py
++++ b/tests/test_v387_x5_c03_reward_component.py
+@@ -10,8 +10,11 @@ def test_zhang_discovery_not_recorded_as_gcs_delivery_or_radio_airtime():
+     b=w.buffers;n=w.network.data
+     before=b['reward_components'].numpy()[0].copy()
+     r0=float(b['reward'].numpy()[0])
+-    wp.to_torch(n['ledger_pos'])[0,0,0,75]=3
+-    wp.to_torch(n['ledger_gen'])[0,0,0,75]=3
++    # In Xue-C3, the Zhang discovery is proven by ground truth plus DS
++    # delivered to GCS, not by local-only evidence at the UAV.
++    wp.to_torch(b['truth'])[0,75]=1
++    wp.to_torch(n['ledger_pos'])[0,6,0,75]=3
++    wp.to_torch(n['ledger_gen'])[0,6,0,75]=3
+     apply_zhang_reward_v288(w)
+     components=b['reward_components'].numpy()[0]
+     r2=float(b['v288_discovery_bonus'].numpy()[0])
+diff --git a/tests/test_v388_gcs_information_guards.py b/tests/test_v388_gcs_information_guards.py
+index 4de527f..268ecb9 100644
+--- a/tests/test_v388_gcs_information_guards.py
++++ b/tests/test_v388_gcs_information_guards.py
+@@ -24,12 +24,23 @@ def test_information_component_uses_network_grid_shape_not_literal_400():
+     b={name:wp.zeros(1,dtype=wp.uint8,device='cpu') for name in ('failed','step_blocked','post_step_blocked')}
+     b['gcs_min_u_v387']=wp.full((1,4),1.,dtype=wp.float32,device='cpu')
+     b['gcs_info_delta_v387']=wp.zeros((1,4),dtype=wp.float32,device='cpu')
++    # Modern V395 GCS idempotence ABI needs episode/tick and last-processed
++    # buffers. This focused small-grid test previously supplied an incomplete
++    # SimpleNamespace, unrelated to the 4-cell shape under verification.
++    b['episode_id']=wp.zeros(1,dtype=wp.int32,device='cpu')
++    b['episode_step']=wp.zeros(1,dtype=wp.int32,device='cpu')
++    b['gcs_info_last_ep_v387']=wp.full(1,-1,dtype=wp.int32,device='cpu')
++    b['gcs_info_last_step_v387']=wp.full(1,-1,dtype=wp.int32,device='cpu')
+     wp.to_torch(n.data['ledger_pos'])[0,2,0,3]=3
+     wp.to_torch(n.data['ledger_gen'])[0,2,0,3]=3
+     def launch(kernel,dim,inputs):
+-        assert dim==(1,4),'launch must match the actual network grid'
++        from scripts.gpu.gcs_information_gain_v387 import update_gcs_info_v387
++        if kernel is update_gcs_info_v387:
++            assert dim==(1,4),'update must match the actual network grid'
++        else:
++            assert dim==1,'episode-level marker uses one thread per world'
+         wp.launch(kernel,dim,inputs=inputs,device='cpu')
+     w=SimpleNamespace(network=n,buffers=b,envs=1,_launch=launch,logmf=-2.30258509299,
+         logme=-2.30258509299,params=SimpleNamespace(network_information_gain_reward_v387=True,
+-            static_raw_count=True,zhang_max_fusion_v364=True))
++            static_raw_count=True,zhang_max_fusion_v364=True,ds_aoi_eta=0.0))
+     assert gcs_information_gain_v387(w)[0]>.99
+diff --git a/tests/test_v388_swept_binary_collision.py b/tests/test_v388_swept_binary_collision.py
+index 82d49e2..d28d0d1 100644
+--- a/tests/test_v388_swept_binary_collision.py
++++ b/tests/test_v388_swept_binary_collision.py
+@@ -14,12 +14,18 @@ def test_three_agents_crossing_same_point_count_three_not_six(endpoint_pair):
+     if endpoint_pair:
+         p[0,:3,:2]=[[0.,0.],[1.,0.],[100.,0.]]
+         v[0,:3,:2]=[[0.,0.],[0.,0.],[200.,0.]]
++    # V306 now accepts previous XY coordinates, not velocities.  Construct
++    # the exact previous positions from the original displacement fixture.
++    prev=p.copy()
++    prev[:,:,:2] -= v[:,:,:2]
+     b=wp.array(np.array([[1,1,1,0,0,0]],np.float32),dtype=wp.float32,device='cpu')
+     reward=wp.zeros(1,dtype=wp.float32,device='cpu');comp=wp.zeros((1,5),dtype=wp.float32,device='cpu')
+     counts=wp.zeros((1,3),dtype=wp.int32,device='cpu');reason=wp.zeros(1,dtype=wp.uint8,device='cpu');blocked=wp.zeros_like(reason)
+     if endpoint_pair:
+         initial=np.zeros((1,3),np.int32);initial[0,1]=2;counts.assign(initial)
+         reward.fill_(-60.)
+-    wp.launch(_extra_swept_penalty_v306,1,inputs=[wp.array(p,dtype=wp.float32,device='cpu'),wp.array(v,dtype=wp.float32,device='cpu'),b,wp.zeros((1,5),dtype=wp.float32,device='cpu'),0,0,10.,1.,reward,comp,reason,counts,blocked,30.],device='cpu')
++    # D5: The V306 swept kernel has 13 arguments, no dt_s (the old
++    # fixture passed one extra float before reward). Preserve all assertions.
++    wp.launch(_extra_swept_penalty_v306,1,inputs=[wp.array(p,dtype=wp.float32,device='cpu'),wp.array(prev,dtype=wp.float32,device='cpu'),b,wp.zeros((1,5),dtype=wp.float32,device='cpu'),0,0,10.,reward,comp,reason,counts,blocked,30.],device='cpu')
+     assert counts.numpy()[0,1]==3,counts.numpy()
+     assert reward.numpy()[0]==-90.
+diff --git a/tests/test_v394_domain5_fixes_p1p2.py b/tests/test_v394_domain5_fixes_p1p2.py
+new file mode 100644
+index 0000000..b7b5da8
+--- /dev/null
++++ b/tests/test_v394_domain5_fixes_p1p2.py
+@@ -0,0 +1,279 @@
++"""Domain5 independent world/FP32/reason control regressions."""
++import numpy as np
++import pytest
++import warp as wp
++
++
++def test_d5_04_ledger_rx_age_strict_fp32():
++    from zhang_xue.gpu.runtime_v67 import WarpCompressedRadioNetworkV67
++    net=WarpCompressedRadioNetworkV67(1,num_uavs=2,grid_w=2,device='cpu')
++    a=net.data['ledger_rx_age_s']
++    assert a.dtype==wp.float32
++    v=a.numpy()
++    v[0,0,0,0]=700.125
++    wp.copy(a,wp.array(v,dtype=wp.float32,device='cpu'))
++    assert a.numpy()[0,0,0,0]==700.125
++
++
++def test_d5_16_reset_power_settings_respect_world_config():
++    from dataclasses import replace
++    from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365,OneHopWorldV365
++    from scripts.gpu.hello_data_experiment_v338 import make_world_params
++    base=make_one_hop_world_v365(envs=1,seed=44,hello_frame_bytes=82,neighbor82_v377=True).params
++    p=replace(base,routing_profile='neighbor82',neighbor82_v377=True,obs_schema_v2=True,
++             enable_peer=True,enable_data_mule=True,decentralized_peer_select=True,
++             zhang_max_fusion_v364=True, data_power_control_v343=True,
++             ack_power_w_v373=.25,gcs_hello_power_w_v373=.35)
++    w=OneHopWorldV365(p)
++    n=w.network.data
++    nu=int(w.network.dims.n_uav)
++    assert float(n['ack_power_setting_v392'].numpy()[0,0])==pytest.approx(.25)
++    assert float(n['direct_ack_power_v392'].numpy()[0,0])==pytest.approx(.25)
++    assert float(n['hello_power_setting'].numpy()[0,nu])==pytest.approx(.35)
++    assert float(n['hello_power_setting'].numpy()[0,0])==pytest.approx(.1)
++    w.reset()
++    assert float(n['ack_power_setting_v392'].numpy()[0,0])==pytest.approx(.25)
++    assert float(n['hello_power_setting'].numpy()[0,nu])==pytest.approx(.35)
++
++
++def test_d5_25_neighbor82_requires_matched_route_profile():
++    from dataclasses import replace
++    from scripts.gpu.hello_data_experiment_v338 import make_world_params
++    p=replace(make_world_params(envs=1,steps=2,seed=44),
++              routing_profile='dsdv',neighbor82_v377=True,obs_schema_v2=True)
++    with pytest.raises(ValueError,match='neighbor82'):
++        p.validate()
++
++
++def test_d5_23_neighbor82_control_fifo_loss_is_invalid():
++    from zhang_xue.gpu.runtime_v67 import WarpCompressedRadioNetworkV67
++    from zhang_xue.gpu.metrics_v313 import read_neighbor82_production_metrics_v381
++    n=WarpCompressedRadioNetworkV67(1,num_uavs=2,grid_w=2,device='cpu',
++                                   routing_profile='neighbor82',neighbor82_v377=True,enable_peer_telemetry=True)
++    n.dims.enable_pdr_audit=1
++    n.data['pdr_cohort_v308_enabled'].fill_(1)
++    n.data['dsdv_control_lost'].fill_(1)
++    # D5-23 audit claim rejected: Neighbor82 has no DSDV source-parity ABI.
++    # Packet loss MUST appear in metrics without raising DSDV parity failure.
++    result=read_neighbor82_production_metrics_v381(n)
++    assert result['all_at_stop_control_fifo_lost']>0
++
++
++def test_d5_21_safety_reason_or_merges_existing_flags():
++    from zhang_xue.gpu.kernels.mission_v93_validation import reject_mac_overflow_v248
++    overflow=wp.array(np.array([1],np.uint8),device='cpu')
++    blocked=wp.zeros((1,),dtype=wp.uint8,device='cpu')
++    failed=wp.zeros((1,),dtype=wp.uint8,device='cpu')
++    reason=wp.array(np.array([32],np.uint8),device='cpu')
++    wp.launch(reject_mac_overflow_v248,1,[overflow,blocked,failed,reason],device='cpu')
++    assert int(reason.numpy()[0])==160
++
++
++def test_d5_08_selective_reset_keeps_other_world_and_clears_payload():
++    from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365
++    w=make_one_hop_world_v365(envs=2,seed=44,hello_frame_bytes=82,neighbor82_v377=True)
++    q=w.network.data
++    for key in ('q_expiry','q_word0','q_word1','pending_word0','pending_word1'):
++        q[key].fill_(77)
++    w.buffers['candidates'].fill_(17.)
++    w.buffers['v_safe'].fill_(19.)
++    w.buffers['battery_pre_motion_v384'].fill_(22.)
++    w.reset(np.array([True,False]))
++    for key in ('q_expiry','q_word0','q_word1','pending_word0','pending_word1'):
++        cur=q[key].numpy()
++        assert (cur[1]==77).all(),(key,'other env changed')
++        if key=='q_expiry':
++            assert (cur[0,:,:int(w.network.dims.q_cap)]==0).all()
++        else:
++            assert (cur[0]==0).all(),(key,'stale payload')
++    assert (w.buffers['candidates'].numpy()[1]==17).all()
++    assert (w.buffers['candidates'].numpy()[0]==0).all()
++    assert (w.buffers['v_safe'].numpy()[1]==19).all()
++    assert (w.buffers['battery_pre_motion_v384'].numpy()[1]==22).all()
++
++
++def test_d5_08_v80_gcs_hello_setting_is_not_one_hop_only():
++    from dataclasses import replace
++    from scripts.gpu.hello_data_experiment_v338 import make_world_params
++    from zhang_xue.gpu.mission_v80 import WarpParallelMissionV80
++    base=make_world_params(envs=1,steps=2,seed=44)
++    w=WarpParallelMissionV80(replace(base,gcs_hello_power_w_v373=.35))
++    assert float(w.network.data['hello_power_setting'].numpy()[0,6])==pytest.approx(.35)
++    w.network.data['hello_power_setting'].fill_(.1)
++    w._capture_hello_offers()
++    assert float(w.network.data['hello_power_setting'].numpy()[0,6])==pytest.approx(.35)
++
++
++def test_d5_24_no_sample_setting_extrema_absent():
++    from scripts.gpu.one_hop_metrics_v387 import mean_active_power_v387
++    assert mean_active_power_v387(0.,0) is None
++    from pathlib import Path
++    src=Path('scripts/gpu/train_one_hop_power_v365.py').read_text()
++    assert 'max_ack_setting=None' in src and 'min_ack_setting=None' in src
++    assert 'max_hello_setting=max_data_setting=None' in src
++
++
++def test_d5_05_fov_collision_is_not_an_invisible_peer():
++    import torch
++    from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365
++    from zhang_xue.gpu.zhang_peer_fov_v333 import peer_fov_from_world_v333
++    from zhang_xue.gpu.zhang_peer_fov_v336 import peer_fov_from_world_v336
++    w=make_one_hop_world_v365(envs=1,seed=44,hello_frame_bytes=82,neighbor82_v377=True)
++    positions=w.buffers['positions'].numpy()
++    positions[0,0,:2]=[400.,400.]
++    positions[0,1,:2]=[400.,400.]
++    positions[0,2,:2]=[999.,999.]
++    wp.copy(w.buffers['positions'],wp.array(positions,dtype=wp.float32,device='cpu'))
++    bat=w.buffers['battery'].numpy()
++    bat[0,:]=1000.
++    bat[0,3]=0.0
++    wp.copy(w.buffers['battery'],wp.array(bat,dtype=wp.float32,device='cpu'))
++    for f in (peer_fov_from_world_v333,peer_fov_from_world_v336):
++        obs=f(w,learner_device='cpu')
++        assert torch.equal(obs[0,0,:3],torch.zeros(3)), '0m collision is observable'
++        assert torch.equal(obs[0,0,3:6],torch.ones(3)), 'distant peer is unknown'
++        assert torch.equal(obs[0,0,6:9],torch.ones(3)), 'dead peer is unknown'
++        assert torch.equal(obs[0,3,:],torch.ones(15)), 'dead observer cannot see peers'
++
++
++def test_d5_05_all_fov_sensors_mask_dead_observer():
++    import torch
++    from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365
++    from zhang_xue.gpu.zhang_building_fov_v285 import building_fov_from_world_v285
++    from zhang_xue.gpu.zhang_eq26_nfz_v286 import eq26_obstacles_from_world_v286
++    w=make_one_hop_world_v365(envs=1,seed=44,hello_frame_bytes=82,neighbor82_v377=True)
++    bat=w.buffers['battery'].numpy();bat[0,0]=0.0
++    wp.copy(w.buffers['battery'],wp.array(bat,dtype=wp.float32,device='cpu'))
++    assert torch.equal(building_fov_from_world_v285(w,learner_device='cpu')[0,0,:5],torch.tensor([1.,1.,0.,0.,0.]))
++    assert (eq26_obstacles_from_world_v286(w,learner_device='cpu')[0,0]==1.).all()
++
++
++def test_d5_22_reject_negative_ack_airtime_and_wrong_caller_power():
++    from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365
++    from scripts.gpu.one_hop_energy_ledger_v386 import decompose_step_energy_v386
++    w=make_one_hop_world_v365(envs=1,seed=44,hello_frame_bytes=82,neighbor82_v377=True)
++    b=w.buffers
++    before=b['battery'].numpy().copy()
++    with pytest.raises(ValueError,match='disagrees'):
++        decompose_step_energy_v386(w,before,.5)
++    n=w.network.data
++    n['tx_airtime'].zero_()
++    n['hello_tx_airtime_us'].fill_(1)
++    with pytest.raises(RuntimeError,match='negative ACK'):
++        decompose_step_energy_v386(w,before,.1)
++
++
++def test_d5_09_blocked_world_distance_is_not_counted():
++    import torch
++    from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365
++    from scripts.gpu.one_hop_energy_stats_v388 import accumulate_energy_stats_v388
++    w=make_one_hop_world_v365(envs=1,seed=44,hello_frame_bytes=82,neighbor82_v377=True)
++    pre=w.buffers['positions'].numpy().copy()[:,:,:2]
++    p=w.buffers['positions'].numpy()
++    p[0,0,0]+=10.
++    wp.copy(w.buffers['positions'],wp.array(p,dtype=wp.float32,device='cpu'))
++    w.buffers['step_blocked'].fill_(1)
++    keys=('energy_hello_tx_j','energy_data_tx_j','energy_ack_tx_j','energy_rx_idle_j',
++          'energy_radio_unattributed_j','energy_flight_j','energy_total_battery_drain_j',
++          'energy_retired_reserve_j','energy_total_consumed_j','energy_battery_rounding_j',
++          'total_uav_distance_m','active_uav_seconds')
++    sums={key:0. for key in keys}
++    ledger=dict(hello_j=0.,data_j=0.,ack_j=0.,listen_j=0.,flight_physical_j=0.,
++                drain_j=0.,retired_j=0.,rounding_j=0.)
++    accumulate_energy_stats_v388(w,sums,None,pre,ledger,torch.ones((1,6),dtype=torch.bool))
++    assert sums['total_uav_distance_m']==0.
++    assert sums['active_uav_seconds']==0.
++
++
++def test_d5_20_actual_radio_ledger_preferred_over_legacy_reconstruction():
++    import torch
++    from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365
++    from scripts.gpu.train_joint_radio_v345 import _frame_radio_energy_j_per_world
++    w=make_one_hop_world_v365(envs=1,seed=44,hello_frame_bytes=82,neighbor82_v377=True)
++    w.buffers['step_radio_energy_j'].fill_(.375)
++    expected=_frame_radio_energy_j_per_world(w)
++    assert torch.allclose(expected,torch.tensor([2.25]))
++
++
++def test_d5_06_prior_ack_optin_changes_observation_not_route_mask():
++    import torch
++    from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365,hop_observation95_v365
++    from scripts.gpu.compact_actor_obs_v370 import compact_peer_distance_v370
++    from uav_network.algorithms.baselines.hybrid_matd3_v344 import HybridMATD3V344
++    w=make_one_hop_world_v365(envs=1,seed=44,hello_frame_bytes=82,neighbor82_v377=True,learned_ack_power_v392=True)
++    h=torch.full((1,6),.1)
++    o95=hop_observation95_v365(w,h,h,max_power_w=.1)
++    o96=hop_observation95_v365(w,h,h,max_power_w=.1,prior_ack=torch.full_like(h,.05))
++    assert o95.shape==(1,6,95) and o96.shape==(1,6,96)
++    assert torch.equal(o95[...,-8:],o96[...,-8:])
++    assert not torch.equal(o96[...,-9],o96[...,-10])
++    assert compact_peer_distance_v370(o96).shape==(1,6,91)
++    assert HybridMATD3V344(obs_dim=96,learn_ack_power=True,max_learned_power_w=.1).obs_dim==96
++    with pytest.raises(ValueError,match='ACK prior'):
++        HybridMATD3V344(obs_dim=96,learn_ack_power=False,max_learned_power_w=.1)
++
++
++def test_d5_11_manifest_exposes_effective_radio_and_motion_flags():
++    from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365
++    from scripts.gpu.effective_runtime_manifest_v378 import make_effective_manifest_v378
++    w=make_one_hop_world_v365(envs=1,seed=44,hello_frame_bytes=82,neighbor82_v377=True,
++                               learned_ack_power_v392=True)
++    m=make_effective_manifest_v378(w,run_settings={'hello_frame_bytes':82},actor_obs_dim=91)
++    rf=m['radio_dimensions_effective']
++    for k in ('hello_power_control','data_power_control','radio_listen_energy',
++              'ack_tx_power_w','ack_power_control_v392','dsdv_app_ack_priority_v388',
++              'coalesce_queued_app_ack_v388'):
++        assert k in rf
++    assert rf['ack_power_control_v392'] is True
++    assert m['resolved_semantics']['motion_ablation_env']['UAV_V218_ACCEL_MODE']=='0'
++
++
++def test_d5_11_schema_reports_only_true_extras_with_optional_payload():
++    from scripts.gpu.v380_neighbor82_schema import SCHEMA,REQUIRED,OPTIONAL,parse_v380_neighbor82_pilot_config
++    assert 'ack_power_mode' in OPTIONAL and 'world_device' in OPTIONAL
++    config={k:None for k in REQUIRED}
++    config['schema']=SCHEMA
++    config['replay_capacity']=100
++    config.pop('envs')
++    with pytest.raises(ValueError,match=r'extra=\[\].*missing=\[.envs.\]'):
++        parse_v380_neighbor82_pilot_config(config,power_min=.025,power_max=.5,reference_power=.1)
++
++
++def test_d5_19_retirement_writeoff_includes_kahan_compensation():
++    from zhang_xue.gpu.kernels.energy_preflight_v383 import commit_retirement_v383
++    battery=wp.array(np.array([[1.]],dtype=np.float32),device='cpu')
++    comp=wp.array(np.array([[-.0001]],dtype=np.float32),device='cpu')
++    blocked=wp.zeros(1,dtype=wp.uint8,device='cpu')
++    retire=wp.array(np.array([[1]],dtype=np.uint8),device='cpu')
++    written=wp.zeros((1,1),dtype=wp.float32,device='cpu')
++    wp.launch(commit_retirement_v383,(1,1),[battery,comp,blocked,retire,written],device='cpu')
++    assert float(written.numpy()[0,0])==pytest.approx(1.0001,abs=2.e-7)
++    assert float(battery.numpy()[0,0])==0.0 and float(comp.numpy()[0,0])==0.0
++
++
++def test_d5_27_custom_power_amplifier_slope_changes_fixed_ack_debit():
++    from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365
++    from zhang_xue.gpu.kernels.radio_energy_v383 import validate_radio_energy_v383,commit_actual_radio_v383
++    w=make_one_hop_world_v365(envs=1,seed=44,hello_frame_bytes=82,neighbor82_v377=True)
++    n=w.network
++    n.dims.pa_slope=4.0
++    n.dims.ack_tx_power_w=.2
++    n.dims.radio_listen_energy=0
++    n.data['overflow'].zero_()
++    w.buffers['step_blocked'].zero_()
++    for k in ('tx_airtime','hello_tx_airtime_us','data_tx_airtime_us'):
++        n.data[k].zero_()
++    w.buffers['battery'].fill_(100.)
++    w.buffers['battery_comp'].zero_()
++    n.data['tx_airtime'].fill_(0)
++    src=n.data['tx_airtime'].numpy()
++    src[0,0]=1000
++    wp.copy(n.data['tx_airtime'],wp.array(src,dtype=wp.int32,device='cpu'))
++    w._launch(validate_radio_energy_v383,(1,6),[n.state,n.dims,w.buffers['battery'],w.buffers['step_blocked'],
++        w.buffers['step_radio_req_j'],w.buffers['step_listen_req_j'],float(w.params.dt_s),float(w.pa_dc_w),0.,0.])
++    assert int(n.data['overflow'].numpy()[0])==0
++    w._launch(commit_actual_radio_v383,(1,6),[n.state,n.dims,w.buffers['battery'],w.buffers['battery_comp'],
++        w.buffers['step_blocked'],w.buffers['step_radio_energy_j'],
++        w.buffers['step_radio_req_j'],w.buffers['step_listen_req_j']])
++    expected=float(w.pa_dc_w)*.001+(.2-.1)*4*.001
++    assert float(w.buffers['step_radio_energy_j'].numpy()[0,0])==pytest.approx(expected,abs=1.e-7)
+diff --git a/tests/test_v394_domain5_p0.py b/tests/test_v394_domain5_p0.py
+new file mode 100644
+index 0000000..c97f55f
+--- /dev/null
++++ b/tests/test_v394_domain5_p0.py
+@@ -0,0 +1,75 @@
++"""D5 red/green invariants: independently owned obs, Episode-0 config, atomic radio."""
++import pytest
++import torch
++
++from scripts.gpu.one_hop_world_v365 import OneHopWorldV365, make_one_hop_world_v365
++from zhang_xue.gpu.state_v67 import wp
++
++
++@pytest.fixture(scope='module')
++def neighbor_world():
++    return make_one_hop_world_v365(envs=1, seed=44, hello_frame_bytes=82,
++                                   neighbor82_v377=True, learned_ack_power_v392=True)
++
++
++@pytest.mark.parametrize('module_name,func_name,cache_name', [
++    ('zhang_building_fov_v285','building_fov_from_world_v285','_zhang_building_scratch_v285'),
++    ('zhang_eq26_nfz_v286','eq26_obstacles_from_world_v286','_zhang_eq26_nfz_scratch_v286'),
++    ('zhang_peer_fov_v333','peer_fov_from_world_v333','_zhang_peer_fov_v333_scratch'),
++    ('zhang_peer_fov_v336','peer_fov_from_world_v336','_zhang_peer_fov_v336_scratch'),
++])
++def test_d5_03_observation_is_not_warp_scratch_alias(neighbor_world, module_name, func_name, cache_name):
++    from importlib import import_module
++    f=getattr(import_module('zhang_xue.gpu.'+module_name),func_name)
++    observation=f(neighbor_world,learner_device='cpu')
++    snapshot=observation.clone()
++    scratch=wp.to_torch(getattr(neighbor_world,cache_name))
++    assert observation.data_ptr()!=scratch.data_ptr(), 'saved observation aliases next step scratch'
++    scratch.fill_(123.0)
++    assert torch.equal(observation,snapshot), 'previous observation changed without stepping world'
++
++
++def test_d5_14_episode_zero_radio_flags_before_first_reset(monkeypatch):
++    captured=[]
++    original=OneHopWorldV365._reset_with_device_mask
++    def check(self,done_wp):
++        d=self.network.dims
++        captured.append((int(d.hello_power_control),int(d.data_power_control),
++                         int(d.ack_power_control_v392),int(d.radio_listen_energy)))
++        return original(self,done_wp)
++    monkeypatch.setattr(OneHopWorldV365,'_reset_with_device_mask',check)
++    w=make_one_hop_world_v365(envs=1, seed=44, hello_frame_bytes=82,
++                              neighbor82_v377=True, learned_ack_power_v392=True)
++    assert captured and captured[0]==(1,1,1,1), f'first reset uses wrong radio flags: {captured}'
++    assert int(w.buffers['episode_id'].numpy()[0])==1
++
++
++def test_d5_15_radio_overflow_does_not_debit_sibling_batteries(neighbor_world):
++    from zhang_xue.gpu.kernels.radio_energy_v383 import validate_radio_energy_v383, commit_actual_radio_v383
++    from zhang_xue.gpu.kernels.mission_v93_validation import reject_mac_overflow_v248
++    w,n=neighbor_world,neighbor_world.network
++    n.data['overflow'].zero_()
++    w.buffers['step_blocked'].zero_()
++    for k in ('tx_airtime','hello_tx_airtime_us','data_tx_airtime_us','tx_union_airtime_us_v388'):
++        n.data[k].zero_()
++    wp.to_torch(w.buffers['battery']).fill_(100.0)
++    wp.to_torch(w.buffers['battery_comp']).zero_()
++    wp.to_torch(n.data['radio_alive']).fill_(1)
++    tx=wp.to_torch(n.data['tx_airtime'])
++    hu=wp.to_torch(n.data['hello_tx_airtime_us'])
++    tx[0,0]=1000
++    hu[0,5]=400  # impossible negative ACK airtime; must reject whole environment
++    before=w.buffers['battery'].numpy().copy()
++    w._launch(validate_radio_energy_v383,(w.envs,6),[
++        n.state,n.dims,w.buffers['battery'],w.buffers['step_blocked'],
++        w.buffers['step_radio_req_j'],w.buffers['step_listen_req_j'],
++        float(w.params.dt_s),float(w.pa_dc_w),
++        float(w.params.radio_idle_power_w_v345),float(w.params.radio_rx_power_w_v345)])
++    w._launch(reject_mac_overflow_v248,w.envs,[
++        n.data['overflow'],w.buffers['step_blocked'],w.buffers['failed'],w.buffers['safety_reason']])
++    w._launch(commit_actual_radio_v383,(w.envs,6),[
++        n.state,n.dims,w.buffers['battery'],w.buffers['battery_comp'],
++        w.buffers['step_blocked'],w.buffers['step_radio_energy_j'],
++        w.buffers['step_radio_req_j'],w.buffers['step_listen_req_j']])
++    assert int(n.data['overflow'].numpy()[0])==1
++    assert (w.buffers['battery'].numpy()==before).all(), 'overflow partially debited sibling UAVs'
+diff --git a/uav_network/algorithms/baselines/hybrid_matd3_v344.py b/uav_network/algorithms/baselines/hybrid_matd3_v344.py
+index 143124b..de1f75a 100644
+--- a/uav_network/algorithms/baselines/hybrid_matd3_v344.py
++++ b/uav_network/algorithms/baselines/hybrid_matd3_v344.py
+@@ -33,7 +33,7 @@ class HybridMATD3V344:
+         # V370 opt-in only: 90D drops 5 redundant derived peer-distances
+         # while keeping every decoded HELLO field, DSDV recipient mask and
+         # both local previous RF settings. Frozen 95D remains the default.
+-        if type(obs_dim) is not int or obs_dim not in (95,94,93,90,89,88,60,59,58):
++        if type(obs_dim) is not int or obs_dim not in (96,95,94,93,91,90,89,88,61,60,59,58):
+             raise ValueError('V344/V370/V376 actor ABI requires canonical/compact fixed-radio observation (58–95D)')
+         # V376 pruned schemas are NOT interchangeable with learned-radio
+         # models: 58/88/93 have removed both previous RF settings;
+@@ -53,6 +53,8 @@ class HybridMATD3V344:
+             raise ValueError('learn_ack_power must be bool')
+         if learn_ack_power and (fixed_hello_power_w is not None or fixed_data_power_w is not None):
+             raise ValueError('V392 ACK head only supports learned_both to preserve fixed-radio ABIs')
++        if obs_dim in (96,91,61) and not learn_ack_power:
++            raise ValueError('ACK prior observation requires learned ACK head')
+         self.learn_ack_power=learn_ack_power
+         self.cont_dim=CONT+int(learn_ack_power)
+         self.learned_power_max_w=float(max_learned_power_w)

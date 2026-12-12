@@ -1,0 +1,8 @@
+{
+  "baseline": "V376 HELLO110 learned_both cap100mw",
+  "new": "V377 DSDV110 baseline",
+  "matched_numeric_values": 256,
+  "issues": [],
+  "status": "PASS",
+  "meaning": "Control baseline retains V376 numeric behavior, not a claim of 82B parity"
+}

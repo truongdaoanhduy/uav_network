@@ -72,20 +72,22 @@ def test_peer_destination_does_not_enter_gcs_data_cohort():
 
 
 @wp.kernel
-def _test_ring(s: NetworkBuffersV67):
+def _test_ring(s: NetworkBuffersV67, delivered: int):
     pdr_offer_v251(s, 0, 0, 1, PKT_TTL_US)
     pdr_offer_v251(s, 0, 0, 2, PKT_TTL_US + 11_000_000)
     s.now[0] = 11_000_000
     # Late old arrival must not match or invalidate after its TTL.
     pdr_receive_v251(s, 0, 0, 1, PKT_TTL_US)
-    pdr_receive_v251(s, 0, 0, 2, PKT_TTL_US + 11_000_000)
+    if delivered != 0:
+        pdr_receive_v251(s, 0, 0, 2, PKT_TTL_US + 11_000_000)
     # Unsupported same-source burst aliases a still-live reservation.
     pdr_offer_v251(s, 0, 0, 3, PKT_TTL_US + 11_500_000)
 
 
-def test_ring_reuse_after_ttl_and_live_bucket_alias_invalidation():
+@pytest.mark.parametrize("delivered", [False, True])
+def test_ring_reuse_after_ttl_and_live_bucket_alias_invalidation(delivered):
     net = WarpCompressedRadioNetworkV67(1, num_uavs=2, grid_w=2, q_cap=1)
-    wp.launch(_test_ring, dim=1, inputs=[net.state], device="cpu")
+    wp.launch(_test_ring, dim=1, inputs=[net.state, int(delivered)], device="cpu")
     assert net.data["pdr_gcs_offered"].numpy().tolist() == [3]
-    assert net.data["pdr_gcs_received"].numpy().tolist() == [1]
-    assert net.data["pdr_invalid"].numpy().tolist() == [[1, 0]]
+    assert net.data["pdr_gcs_received"].numpy().tolist() == [int(delivered)]
+    assert net.data["pdr_invalid"].numpy().tolist() == [[int(not delivered), 0]]
