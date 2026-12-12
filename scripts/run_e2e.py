@@ -22,7 +22,7 @@ CPU_PACKAGE = REPO_ROOT / "baselines" / "matd3_masac"
 CPU_WORLD_RUNNER = "uav_baselines.run_world"
 UNIFIED_RUNNER = REPO_ROOT / "baselines_clean" / "unified_e2e_train_eval_2xt4.py"
 CPU_ALGOS = ("matd3", "masac")
-UNIFIED_ALGOS = CPU_ALGOS + ("fast_matd3_simbav2", "flash_masac_dist")
+UNIFIED_ALGOS = CPU_ALGOS
 RESERVED_CPU_FLAGS = ("--config", "--world-root", "--out", "--seed")
 RESERVED_UNIFIED_FLAGS = (
     "--algo", "--seed", "--mode", "--device", "--learner-device",
@@ -54,13 +54,13 @@ def parse_cli(argv: Sequence[str] | None = None) -> tuple[argparse.Namespace, li
     p.add_argument("--learner-device", help="Unified learner device; CPU for self-test, else cuda:0.")
     p.add_argument("--world-device", default="cpu",
                    help="Unified real World device; default CPU to avoid claiming GPU World validation.")
-    p.add_argument("--q1-preset", choices=("vanilla", "q1_layernorm", "v399_stable"),
+    p.add_argument("--q1-preset", choices=("vanilla", "q1_layernorm"),
                    help="Optional V399 unified learner preset. Omit to preserve upstream vanilla.")
     p.add_argument("--dry-run", action="store_true", help="Print exact command, do not create output or train.")
     args = p.parse_args(values)
     if args.backend == "cpu-world":
         if args.algo not in CPU_ALGOS:
-            p.error("cpu-world supports only matd3/masac. Use fp32-unified for the two accelerated models.")
+            p.error("cpu-world supports only matd3/masac.")
         if args.self_test or args.q1_preset or args.learner_device or args.mode != "single_gpu" or args.world_device != "cpu":
             p.error("cpu-world does not take unified runner settings.")
     else:

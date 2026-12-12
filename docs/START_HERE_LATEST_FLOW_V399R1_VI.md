@@ -1,3 +1,5 @@
+> **Cập nhật phạm vi learner:** Main mới chỉ giữ MATD3 và MASAC. CPU prototype trong tài liệu này dùng 4D/90; unified hỗ trợ **5D/91 khi bật learned TX-ACK V392**. Xem [`MATD3_MASAC_ONLY_V399R1_VI.md`](MATD3_MASAC_ONLY_V399R1_VI.md).
+
 # Luồng chạy gần nhất đã được kiểm chứng — UAV Network V399R1 và MATD3/MASAC
 
 > Ngày đối chiếu: 12-12-2026. Đây là **luồng mới nhất đã chạy thử và lưu bằng chứng**, không phải tuyên bố có một job huấn luyện đang chạy. Không có tiến trình train MATD3/MASAC nào chạy tại thời điểm kiểm tra trên Sandbox. Tài liệu tách rõ **baseline nghiên cứu ngắn trên CPU** với **các pipeline GPU/production lịch sử**.

@@ -4,8 +4,6 @@ import pytest
 import torch
 from baselines_clean.matd3_benchmarl_fp32 import CanonicalMATD3FP32
 from baselines_clean.masac_benchmarl_fp32 import CanonicalMASACFP32
-from baselines_clean.fast_matd3_simbav2_fp32 import FastMATD3SimbaV2FP32
-from baselines_clean.flash_masac_dist_fp32 import FlashMASACDistFP32
 from tests.test_v398_method_trials import tiny_batch
 
 
@@ -13,19 +11,15 @@ def make_agent(kind, **overrides):
     torch.manual_seed(44)
     common = dict(num_agents=2, obs_dim=12, cont_dim=4, disc_dim=2,
         share_param=False, device='cpu', num_envs=4, critic_warmup_updates=2)
-    if kind in ('matd3','masac'):
-        common.update(hidden_dims=(16,16), preset='q1_layernorm')
-        cls = CanonicalMATD3FP32 if kind=='matd3' else CanonicalMASACFP32
-    else:
-        common.update(actor_hidden_dim=16, critic_hidden_dim=16,
-            expansion=2, num_atoms=11, deterministic_c51=True)
-        cls = FastMATD3SimbaV2FP32 if kind=='fast' else FlashMASACDistFP32
-        if kind=='fast':common.update(preset='v399_stable')
+    if kind not in ('matd3', 'masac'):
+        raise ValueError('Only MATD3 and MASAC are supported')
+    common.update(hidden_dims=(16,16), preset='q1_layernorm')
+    cls = CanonicalMATD3FP32 if kind == 'matd3' else CanonicalMASACFP32
     common.update(overrides)
     return cls(**common)
 
 
-@pytest.mark.parametrize('kind',['matd3','masac','fast','flash'])
+@pytest.mark.parametrize('kind',['matd3','masac'])
 def test_native_checkpoint_continues_all_state_with_same_external_rng(kind,tmp_path):
     original=make_agent(kind)
     batch=tiny_batch()
@@ -41,11 +35,11 @@ def test_native_checkpoint_continues_all_state_with_same_external_rng(kind,tmp_p
         for key in expected:assert torch.equal(expected[key],actual[key]),key
         for key,value in original.state_dict().items():
             assert torch.equal(value,restored.state_dict()[key]),key
-    if kind in ('masac','flash'):
+    if kind == 'masac':
         assert original.alpha_c_opt.step_count.sum() > 0
 
 
-@pytest.mark.parametrize('kind',['matd3','masac','fast','flash'])
+@pytest.mark.parametrize('kind',['matd3','masac'])
 def test_native_resume_rejects_changed_warmup_before_mutation(kind,tmp_path):
     original=make_agent(kind);original.update(tiny_batch())
     path=tmp_path/'resume.pt';original.save(path)
@@ -58,8 +52,6 @@ def test_native_resume_rejects_changed_warmup_before_mutation(kind,tmp_path):
 
 @pytest.mark.parametrize('kind,change',[
     ('matd3',dict(pre_tanh_deadzone_tau=3.)),
-    ('fast',dict(actor_head_bound_max=0.)),
-    ('flash',dict(deterministic_c51=False)),
 ])
 def test_native_resume_rejects_changed_stabilizer(kind,change,tmp_path):
     original=make_agent(kind);original.update(tiny_batch())
@@ -67,7 +59,7 @@ def test_native_resume_rejects_changed_stabilizer(kind,change,tmp_path):
     with pytest.raises(ValueError,match=next(iter(change))):make_agent(kind,**change).load(path)
 
 
-@pytest.mark.parametrize('kind',['matd3','masac','fast','flash'])
+@pytest.mark.parametrize('kind',['matd3','masac'])
 def test_actor_snapshot_rejects_changed_action_semantics_before_mutation(kind):
     original=make_agent(kind,power_cap_w=.5)
     with torch.no_grad():next(original.actor.parameters()).add_(.123)
@@ -85,7 +77,7 @@ def test_actor_snapshot_rejects_parameterless_feature_norm_change():
         candidate.load_actor_state_dict(original.actor_state_dict_cpu())
 
 
-@pytest.mark.parametrize('kind',['matd3','masac','fast','flash'])
+@pytest.mark.parametrize('kind',['matd3','masac'])
 def test_actor_snapshot_same_configuration_preserves_deterministic_action(kind):
     original=make_agent(kind)
     batch=tiny_batch()
@@ -96,7 +88,7 @@ def test_actor_snapshot_same_configuration_preserves_deterministic_action(kind):
     for x,y in zip(expected,actual):assert torch.equal(x,y)
 
 
-@pytest.mark.parametrize('kind',['matd3','masac','fast','flash'])
+@pytest.mark.parametrize('kind',['matd3','masac'])
 def test_actor_snapshot_requires_observation_statistics_before_mutation(kind):
     original=make_agent(kind);snapshot=original.actor_state_dict_cpu();snapshot.pop('obs_norm')
     candidate=make_agent(kind);before=copy.deepcopy(candidate.state_dict())
@@ -134,23 +126,6 @@ def test_full_checkpoint_rejects_experimental_trial_before_writing(tmp_path):
     assert not path.exists()
 
 
-@pytest.mark.parametrize('mode',['native_weights','actor_snapshot'])
-def test_uncapped_weights_cannot_silently_bypass_requested_head_cap(mode,tmp_path):
-    source=make_agent('fast',actor_head_bound_max=0.)
-    with torch.no_grad():source.actor.head.bias[:,:,:source.cfg.cont_dim].fill_(10.)
-    bound=source.actor.head.weight[:,:,:source.cfg.cont_dim].norm(dim=1)
-    bound=bound+source.actor.head.bias[:,0,:source.cfg.cont_dim].abs()
-    assert bound.max()>2.5
-    candidate=make_agent('fast',actor_head_bound_max=2.5)
-    before=copy.deepcopy(candidate.state_dict())
-    if mode=='native_weights':
-        path=tmp_path/'uncapped.pt';source.save(path)
-        load=lambda:candidate.load(path,load_optimizers=False)
-    else:
-        snapshot=source.actor_state_dict_cpu()
-        load=lambda:candidate.load_actor_state_dict(snapshot)
-    with pytest.raises(ValueError,match='actor_head_bound_max'):load()
-    for key,value in before.items():assert torch.equal(value,candidate.state_dict()[key]),key
 
 
 @pytest.mark.parametrize('change',[

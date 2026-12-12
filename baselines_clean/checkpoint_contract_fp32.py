@@ -39,9 +39,6 @@ CANONICAL_ADDED = {
 V398_MIGRATION_FIELDS = {
     'MATD3Config': CANONICAL_ADDED | {'pre_tanh_deadzone_tau'},
     'MASACConfig': CANONICAL_ADDED,
-    'FastMATD3SimbaV2Config': {'preset', 'actor_head_bound_max',
-        'critic_warmup_updates', 'deterministic_c51', 'small_head_init'},
-    'FlashMASACDistConfig': {'critic_warmup_updates', 'deterministic_c51'},
 }
 # V398's MATD3 loader also accepted earlier files without these two optional
 # keys, explicitly interpreting them as False/0.0. Preserve that narrow legacy

@@ -17,14 +17,6 @@ for _p in (str(_ROOT), str(_ZX_SRC)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from baselines_clean.fast_matd3_simbav2_fp32 import (
-    FastMATD3SimbaV2FP32,
-    c51_categorical_projection,
-)
-from baselines_clean.flash_masac_dist_fp32 import (
-    FlashMASACDistFP32,
-    c51_soft_bellman_projection,
-)
 from baselines_clean.masac_benchmarl_fp32 import CanonicalMASACFP32, MASACConfig
 from baselines_clean.matd3_benchmarl_fp32 import CanonicalMATD3FP32, MATD3Config
 from baselines_clean.unified_e2e_train_eval_2xt4 import (
@@ -33,11 +25,6 @@ from baselines_clean.unified_e2e_train_eval_2xt4 import (
     build_parser,
     configure_strict_fp32,
 )
-from baselines_clean.zero_drift_distributional_fp32 import (
-    c51_categorical_projection_deterministic,
-    project_active_cont_head_,
-)
-
 
 def _make_batch(
     bsz: int = 16,
@@ -117,96 +104,11 @@ def test_s2_02_frozen_backoff_resumption() -> None:
 # ---------------------------------------------------------------------------
 # (c) S2-03: share_critic=False cross-agent loss independence
 # ---------------------------------------------------------------------------
-@pytest.mark.parametrize("algo", ["fast_matd3_simbav2", "flash_masac_dist"])
-def test_s2_03_independent_critic_no_cross_agent_coupling(algo: str) -> None:
-    """Killing agents 1..5 must NOT alter agent 0's critic gradients when share_critic=False."""
-    def _build():
-        torch.manual_seed(77)
-        if algo == "fast_matd3_simbav2":
-            return FastMATD3SimbaV2FP32(
-                share_param=False, device="cpu", actor_hidden_dim=32, critic_hidden_dim=32,
-                num_envs=8, use_obs_norm=False, use_reward_norm=False,
-                deterministic_c51=True, policy_delay=100,
-            )
-        return FlashMASACDistFP32(
-            share_param=False, device="cpu", actor_hidden_dim=32, critic_hidden_dim=32,
-            num_envs=8, use_obs_norm=False, use_reward_norm=False,
-            deterministic_c51=True, critic_warmup_updates=100,
-        )
-    a1 = _build()
-    a2 = _build()
-
-    alive_all = torch.ones((16, 6), dtype=torch.bool)
-    alive_only0 = torch.zeros((16, 6), dtype=torch.bool)
-    alive_only0[:, 0] = True
-
-    b_all = _make_batch(bsz=16, alive_mask=alive_all, seed=42)
-    b_only0 = copy.deepcopy(b_all)
-    b_only0["alive_mask"] = alive_only0.clone()
-    # Keep next_obs/obs identical so target distributions for agent 0 are identical;
-    # only the critic loss mask valid_agent differs for agents 1..5.
-
-    torch.manual_seed(999)
-    a1.update(b_all)
-    torch.manual_seed(999)
-    a2.update(b_only0)
-
-    # Compare agent 0's critic weights after one step
-    if algo == "fast_matd3_simbav2":
-        w1 = a1.critic.q1.embedder.dense.weight[0]
-        w2 = a2.critic.q1.embedder.dense.weight[0]
-    else:
-        # EnsembleFlashSACCritic has 2*N ensemble slices: agent 0 is slice 0 (Q1) and slice N (Q2)
-        w1 = a1.critic.embedder.dense.weight[0]
-        w2 = a2.critic.embedder.dense.weight[0]
-
-    assert torch.allclose(w1, w2, atol=1e-5, rtol=1e-5), (
-        f"S2-03 failed for {algo}: max diff = {(w1 - w2).abs().max().item()}"
-    )
 
 
 # ---------------------------------------------------------------------------
 # (d) S2-04: _pending_critic_mask across policy_delay steps
 # ---------------------------------------------------------------------------
-def test_s2_04_pending_critic_mask_across_policy_delay() -> None:
-    """Agent 0 active on step 1 and dead on step 2 must still update target critic at step 2."""
-    torch.manual_seed(11)
-    agent = FastMATD3SimbaV2FP32(
-        share_param=False,
-        device="cpu",
-        actor_hidden_dim=32,
-        critic_hidden_dim=32,
-        num_envs=8,
-        policy_delay=2,
-        tau=0.5,
-        use_obs_norm=False,
-        use_reward_norm=False,
-        deterministic_c51=True,
-    )
-    init_t_q1 = agent.target_critic.q1.embedder.dense.weight.detach().clone()
-
-    # Step 1: only agent 0 alive
-    m1 = torch.zeros((16, 6), dtype=torch.bool)
-    m1[:, 0] = True
-    agent.update(_make_batch(bsz=16, alive_mask=m1, seed=1))
-    assert bool(agent._pending_critic_mask[0]) is True
-    assert bool(agent._pending_critic_mask[1]) is False
-
-    # Step 2: only agent 2 alive (agent 0 dead on step 2, agent 1 dead on both steps)
-    m2 = torch.zeros((16, 6), dtype=torch.bool)
-    m2[:, 2] = True
-    agent.update(_make_batch(bsz=16, alive_mask=m2, seed=2))
-
-    # Pending mask must be cleared after delayed Polyak step
-    assert not bool(agent._pending_critic_mask.any())
-
-    after_t_q1 = agent.target_critic.q1.embedder.dense.weight.detach()
-    delta0 = (after_t_q1[0] - init_t_q1[0]).abs().max().item()
-    delta1 = (after_t_q1[1] - init_t_q1[1]).abs().max().item()
-    delta2 = (after_t_q1[2] - init_t_q1[2]).abs().max().item()
-    assert delta0 > 0.0, "Agent 0 target critic missed delayed Polyak update!"
-    assert delta2 > 0.0, "Agent 2 target critic missed delayed Polyak update!"
-    assert delta1 == 0.0, f"Permanently dead agent 1 drifted by {delta1}!"
 
 
 # ---------------------------------------------------------------------------
@@ -227,197 +129,11 @@ def test_s2_05_cpu_world_skips_redundant_read_obs() -> None:
 # ---------------------------------------------------------------------------
 # (f) Deterministic C51 exact parity (< 1e-6) + torch.use_deterministic_algorithms(True)
 # ---------------------------------------------------------------------------
-def test_deterministic_c51_parity_and_strict_determinism() -> None:
-    """Chunked bmm C51 matches scatter_add_ < 1e-6 and passes use_deterministic_algorithms(True)."""
-    torch.manual_seed(2026)
-    bsz, n_ag, num_atoms = 32, 6, 101
-    v_min, v_max, gamma = -10.0, 10.0, 0.99
-    support = torch.linspace(v_min, v_max, num_atoms, dtype=torch.float32)
-    probs = torch.softmax(torch.randn(bsz, n_ag, num_atoms, dtype=torch.float32), dim=-1)
-    rew = torch.randn(bsz, n_ag, dtype=torch.float32) * 3.0
-    not_done = torch.randint(0, 2, (bsz, n_ag), dtype=torch.float32)
-    ent = torch.randn(bsz, n_ag, dtype=torch.float32) * 0.5
-
-    ref_std = c51_categorical_projection(
-        probs, rew, not_done, support, gamma=gamma, v_min=v_min, v_max=v_max
-    )
-    det_std = c51_categorical_projection_deterministic(
-        probs, rew, not_done, gamma, support, v_min, v_max, chunk_size=17
-    )
-    assert (ref_std - det_std).abs().max().item() < 1e-6
-    assert torch.allclose(det_std.sum(dim=-1), torch.ones(bsz, n_ag), atol=1e-5)
-
-    ref_soft = c51_soft_bellman_projection(
-        probs, rew, not_done, ent, support, gamma=gamma, v_min=v_min, v_max=v_max
-    )
-    det_soft = c51_categorical_projection_deterministic(
-        probs, rew, not_done, gamma, support, v_min, v_max, chunk_size=17, entropy_term=ent
-    )
-    assert (ref_soft - det_soft).abs().max().item() < 1e-6
-    assert torch.allclose(det_soft.sum(dim=-1), torch.ones(bsz, n_ag), atol=1e-5)
-
-    prev_det = torch.are_deterministic_algorithms_enabled()
-    try:
-        configure_strict_fp32(deterministic=True)
-        for share in (True, False):
-            batch = _make_batch(bsz=16, seed=7)
-            torch.manual_seed(55)
-            f1 = FastMATD3SimbaV2FP32(
-                share_param=share, device="cpu", actor_hidden_dim=32, critic_hidden_dim=32,
-                num_envs=8, deterministic_c51=True, actor_head_bound_max=2.5,
-            )
-            m1 = f1.update(batch)
-            torch.manual_seed(55)
-            f2 = FastMATD3SimbaV2FP32(
-                share_param=share, device="cpu", actor_hidden_dim=32, critic_hidden_dim=32,
-                num_envs=8, deterministic_c51=True, actor_head_bound_max=2.5,
-            )
-            m2 = f2.update(batch)
-            assert torch.equal(m1["critic_loss"], m2["critic_loss"])
-
-            torch.manual_seed(66)
-            s1 = FlashMASACDistFP32(
-                share_param=share, device="cpu", actor_hidden_dim=32, critic_hidden_dim=32,
-                num_envs=8, deterministic_c51=True,
-            )
-            ms1 = s1.update(batch)
-            torch.manual_seed(66)
-            s2 = FlashMASACDistFP32(
-                share_param=share, device="cpu", actor_hidden_dim=32, critic_hidden_dim=32,
-                num_envs=8, deterministic_c51=True,
-            )
-            ms2 = s2.update(batch)
-            assert torch.equal(ms1["critic_loss"], ms2["critic_loss"])
-            assert "actor_sat95" in ms1 and "actor_sat99" in ms1 and "actor_tanh_grad_mean" in ms1
-    finally:
-        torch.use_deterministic_algorithms(prev_det)
 
 
 # ---------------------------------------------------------------------------
-# (g) FastMATD3SimbaV2FP32 head bound R=2.5 holds sat99==0% over 400 updates
+# Retired acceleration-only anti-saturation study is preserved in backup history.
 # ---------------------------------------------------------------------------
-def test_fast_matd3_head_bound_zero_sat99_and_zero_drift(tmp_path: Path) -> None:
-    """Verify preset='v399_stable', Cauchy-Schwarz head bound, discrete invariance, and 400 updates."""
-    # 1. Verify discrete logits untouched & inactive agents zero-drift in project_active_cont_head_
-    for share in (True, False):
-        agent = FastMATD3SimbaV2FP32(
-            preset="v399_stable", share_param=share, device="cpu",
-            actor_hidden_dim=32, critic_hidden_dim=32, num_envs=8,
-        )
-        assert agent.cfg.actor_head_bound_max == 2.5
-        assert agent.cfg.critic_warmup_updates == 100
-        assert agent.cfg.small_head_init is True
-        assert agent.cfg.deterministic_c51 is True
-
-        with torch.no_grad():
-            agent.actor.head.weight.mul_(500.0)
-            agent.actor.head.bias.fill_(10.0)
-        if share:
-            disc_w_before = agent.actor.head.weight[agent.cont_dim:, :].detach().clone()
-            disc_b_before = agent.actor.head.bias[agent.cont_dim:].detach().clone()
-            act_cnt = project_active_cont_head_(
-                agent.actor.head, agent.cont_dim, 2.5, active_mask=torch.tensor(True)
-            )
-            assert int(act_cnt.item()) == 1
-            assert torch.equal(agent.actor.head.weight[agent.cont_dim:, :], disc_w_before)
-            assert torch.equal(agent.actor.head.bias[agent.cont_dim:], disc_b_before)
-            w_norm = torch.linalg.vector_norm(agent.actor.head.weight[: agent.cont_dim, :], dim=-1)
-            b_abs = agent.actor.head.bias[: agent.cont_dim].abs()
-            assert (w_norm + b_abs).max().item() <= 2.5 + 1e-5
-        else:
-            mask = torch.tensor([True, False, True, False, False, False], dtype=torch.bool)
-            before_w = agent.actor.head.weight.detach().clone()
-            before_b = agent.actor.head.bias.detach().clone()
-            act_cnt = project_active_cont_head_(
-                agent.actor.head, agent.cont_dim, 2.5, active_mask=mask
-            )
-            assert int(act_cnt.item()) == 2
-            # Inactive agents 1, 3, 4, 5 have exact zero drift
-            assert torch.equal(agent.actor.head.weight[~mask], before_w[~mask])
-            assert torch.equal(agent.actor.head.bias[~mask], before_b[~mask])
-            # Discrete channels untouched for ALL agents
-            assert torch.equal(agent.actor.head.weight[:, :, agent.cont_dim:], before_w[:, :, agent.cont_dim:])
-            assert torch.equal(agent.actor.head.bias[:, :, agent.cont_dim:], before_b[:, :, agent.cont_dim:])
-            # Active agents satisfy ||w_i||_2 + |b_i| <= 2.5
-            w_norm = torch.linalg.vector_norm(agent.actor.head.weight[mask, :, : agent.cont_dim], dim=1)
-            b_abs = agent.actor.head.bias[mask, :, : agent.cont_dim].squeeze(1).abs()
-            assert (w_norm + b_abs).max().item() <= 2.5 + 1e-5
-
-    # 2. Verify critic_warmup_updates freezes actor weights & gumbel_tau
-    w_agent = FastMATD3SimbaV2FP32(
-        share_param=True, device="cpu", actor_hidden_dim=32, critic_hidden_dim=32,
-        num_envs=8, critic_warmup_updates=4, policy_delay=2,
-        actor_head_bound_max=2.5, deterministic_c51=True,
-    )
-    init_actor_w = w_agent.actor.head.weight.detach().clone()
-    tau0 = w_agent.current_gumbel_tau
-    b_warm = _make_batch(bsz=16, seed=9)
-    for _ in range(4):
-        w_agent.update(b_warm)
-    assert torch.equal(w_agent.actor.head.weight, init_actor_w)
-    assert w_agent.current_gumbel_tau == tau0
-
-    # 3. 400-update stress test holding sat99 == 0.0% and max|z| <= 2.501
-    torch.manual_seed(399)
-    stress_agent = FastMATD3SimbaV2FP32(
-        share_param=True,
-        device="cpu",
-        actor_hidden_dim=32,
-        critic_hidden_dim=32,
-        num_envs=8,
-        actor_lr=3e-3,  # aggressive LR to stress saturation
-        critic_lr=3e-4,
-        policy_delay=2,
-        actor_head_bound_max=2.5,
-        small_head_init=True,
-        critic_warmup_updates=0,
-        deterministic_c51=True,
-        use_obs_norm=False,
-        use_reward_norm=False,
-    )
-    batch = _make_batch(bsz=16, seed=399)
-    measured_steps = 0
-    for _ in range(400):
-        metrics = stress_agent.update(batch)
-        measured = bool(metrics["actor_diagnostics_measured"].item())
-        assert measured == (metrics["actor_diagnostics_count"].item() > 0)
-        assert metrics["actor_sat99"].item() == 0.0
-        if measured:
-            measured_steps += 1
-            assert metrics["actor_tanh_grad_mean"].item() >= 0.025
-        else:
-            # Zero is an unmeasured placeholder on critic-only steps, not an
-            # observation of a saturated actor or proof of zero saturation.
-            assert metrics["actor_diagnostics_count"].item() == 0
-            assert metrics["actor_tanh_grad_mean"].item() == 0.0
-    assert measured_steps == 200  # policy_delay=2, warmup=0; no vacuous pass
-
-    with torch.no_grad():
-        _, _, pre_tanh = stress_agent.actor(batch["obs"], return_pre_tanh=True)
-        assert pre_tanh.abs().max().item() <= 2.501
-
-    # 4. Checkpoint save/load round-trip
-    ckpt_path = tmp_path / "fast_v399.pt"
-    stress_agent.save(ckpt_path)
-    loaded = FastMATD3SimbaV2FP32(
-        share_param=True,
-        device="cpu",
-        actor_hidden_dim=32,
-        critic_hidden_dim=32,
-        num_envs=8,
-        actor_lr=3e-3,
-        critic_lr=3e-4,
-        policy_delay=2,
-        actor_head_bound_max=2.5,
-        small_head_init=True,
-        critic_warmup_updates=0,
-        deterministic_c51=True,
-        use_obs_norm=False,
-        use_reward_norm=False,
-    )
-    loaded.load(ckpt_path)
-    assert torch.equal(loaded.head_bound_activation_count, stress_agent.head_bound_activation_count)
-    assert loaded.update_steps == stress_agent.update_steps
 
 
 # ---------------------------------------------------------------------------
@@ -480,39 +196,26 @@ def test_canonical_q1_layernorm_preset_zero_drift_and_ckpt(
 
 
 def test_cli_v399_flags_parse_and_build_agent() -> None:
-    """Verify new CLI flags in unified_e2e_train_eval_2xt4.py parse cleanly and wire build_agent."""
+    """Current supported algorithms are canonical MATD3/MASAC only."""
     parser = build_parser()
     args = parser.parse_args([
-        "--algo", "fast_matd3_simbav2",
-        "--deterministic",
-        "--q1-preset", "v399_stable",
-        "--actor-head-bound-max", "2.5",
-        "--critic-warmup-updates", "50",
+        "--algo", "matd3", "--deterministic", "--q1-preset", "q1_layernorm",
+        "--critic-warmup-updates", "50", "--matd3-pre-tanh-l2", "0.05",
     ])
     assert args.deterministic is True
-    assert args.q1_preset == "v399_stable"
-    assert args.actor_head_bound_max == 2.5
+    assert args.q1_preset == "q1_layernorm"
     assert args.critic_warmup_updates == 50
-
+    assert args.matd3_pre_tanh_l2 == 0.05
     agent = build_agent(
-        algo=args.algo,
-        share_param=True,
-        num_agents=6,
-        obs_dim=90,
-        cont_dim=4,
-        disc_dim=8,
-        device=torch.device("cpu"),
-        seed=44,
-        num_envs=8,
-        deterministic=args.deterministic,
-        q1_preset=args.q1_preset,
-        actor_head_bound_max=args.actor_head_bound_max,
-        critic_warmup_updates=args.critic_warmup_updates,
+        algo=args.algo, share_param=True, num_agents=6, obs_dim=90,
+        cont_dim=4, disc_dim=8, device=torch.device("cpu"), seed=44,
+        num_envs=8, deterministic=args.deterministic,
+        q1_preset=args.q1_preset, critic_warmup_updates=args.critic_warmup_updates,
+        matd3_pre_tanh_l2=args.matd3_pre_tanh_l2,
     )
-    assert agent.cfg.deterministic_c51 is True
-    assert agent.cfg.actor_head_bound_max == 2.5
     assert agent.cfg.critic_warmup_updates == 50
-    assert agent.cfg.small_head_init is True
+    assert agent.cfg.pre_tanh_l2_weight == 0.05
+    assert agent.cfg.use_layer_norm
 
 
 def test_build_agent_q1_layernorm_preserves_pre_tanh_l2_and_num_envs() -> None:

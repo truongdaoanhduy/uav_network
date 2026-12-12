@@ -1,13 +1,9 @@
 #!/usr/bin/env python3
 """Unified End-to-End Kaggle 2xT4 Strict-FP32 Training & Vectorized Evaluation Runner.
 
-Supports ALL 4 off-policy CTDE MARL algorithms:
-  - Standard Baselines:
-      * ``matd3``              -> CanonicalMATD3FP32
-      * ``masac``              -> CanonicalMASACFP32
-  - Accelerated High-Convergence (Q1/A*):
-      * ``fast_matd3_simbav2`` -> FastMATD3SimbaV2FP32 (FastTD3 + SimbaV2 + C51)
-      * ``flash_masac_dist``   -> FlashMASACDistFP32   (FlashSAC + C51/HL-Gauss + Radial-Tanh)
+Supports the TWO CTDE MARL learners maintained in this project:
+  - ``matd3`` -> CanonicalMATD3FP32
+  - ``masac`` -> CanonicalMASACFP32
 
 Resolves all runner gaps identified by Scout A & B:
   1. Exact Full Checkpoint Save & ``--resume-from`` (``T3-LIMIT-06``): saves and restores
@@ -67,12 +63,7 @@ ALIVE_OBS_INDEX: int = 9
 NUM_AGENTS_DEFAULT: int = 6
 DISC_DIM_DEFAULT: int = 8  # 0=SILENT, 1..6=UAV0..5, 7=GCS
 
-ALL_ALGOS: Tuple[str, ...] = (
-    "matd3",
-    "masac",
-    "fast_matd3_simbav2",
-    "flash_masac_dist",
-)
+ALL_ALGOS: Tuple[str, ...] = ("matd3", "masac")
 FULL_CKPT_SCHEMA: str = "V395_UNIFIED_E2E_FULL_SESSION"
 
 # Immutable training contract: allow increasing --outer-steps and changing
@@ -849,13 +840,9 @@ def validate_preset_options(algo, preset, l2, feature_norm, layer_norm, head_bou
     allowed = {
         "matd3": ("vanilla", "q1_layernorm"),
         "masac": ("vanilla", "q1_layernorm"),
-        "fast_matd3_simbav2": ("vanilla", "v399_stable"),
-        "flash_masac_dist": ("vanilla",),
     }
     if algo not in allowed or preset not in allowed[algo]:
-        migration = ("; historical Fast q1_layernorm alias: use vanilla + "
-                     "--actor-head-bound-max 2.5") if algo == "fast_matd3_simbav2" else ""
-        raise ValueError(f"Unsupported preset {preset!r} for {algo!r}{migration}")
+        raise ValueError(f"Unsupported algorithm or preset: {algo!r}, {preset!r}; only MATD3/MASAC are supported")
     if l2 is not None and (not math.isfinite(l2) or l2 < 0):
         raise ValueError("MATD3 pre-tanh L2 must be finite and nonnegative")
     if algo != "matd3" and l2 not in (None, 0.0):
@@ -869,8 +856,7 @@ def validate_preset_options(algo, preset, l2, feature_norm, layer_norm, head_bou
     if head_bound is not None:
         if not math.isfinite(head_bound) or head_bound < 0:
             raise ValueError("actor_head_bound_max must be finite and nonnegative")
-        if algo != "fast_matd3_simbav2":
-            raise ValueError("actor_head_bound_max is supported only for FastMATD3SimbaV2")
+        raise ValueError("actor_head_bound_max is unavailable; this project only supports MATD3/MASAC")
     if warmup is not None and (isinstance(warmup, bool) or not isinstance(warmup, int) or warmup < 0):
         raise ValueError("critic_warmup_updates must be a nonnegative int")
 
@@ -896,8 +882,10 @@ def build_agent(
     actor_head_bound_max: Optional[float] = None,
     critic_warmup_updates: Optional[int] = None,
 ) -> Any:
-    """Instantiate any of the 4 supported algorithms with isolated deterministic seeding."""
+    """Instantiate MATD3 or MASAC with isolated deterministic seeding."""
     algo_l = algo.lower()
+    if dist_loss != "c51":
+        raise ValueError("Distributional losses were retired; only MATD3/MASAC are supported")
     validate_preset_options(algo_l, q1_preset, matd3_pre_tanh_l2,
                             matd3_actor_feature_norm, use_layer_norm,
                             actor_head_bound_max, critic_warmup_updates)
@@ -956,32 +944,6 @@ def build_agent(
                 extra["critic_warmup_updates"] = int(critic_warmup_updates)
             return CanonicalMASACFP32(**extra, **common)
 
-        if algo_l == "fast_matd3_simbav2":
-            from baselines_clean.fast_matd3_simbav2_fp32 import FastMATD3SimbaV2FP32
-
-            extra = {
-                "num_envs": num_envs,
-                "preset": "v399_stable" if q1_preset == "v399_stable" else "vanilla",
-            }
-            if deterministic:
-                extra["deterministic_c51"] = True
-            if actor_head_bound_max is not None:
-                extra["actor_head_bound_max"] = float(actor_head_bound_max)
-            if critic_warmup_updates is not None:
-                extra["critic_warmup_updates"] = int(critic_warmup_updates)
-            return FastMATD3SimbaV2FP32(**extra, **common)
-
-        if algo_l == "flash_masac_dist":
-            from baselines_clean.flash_masac_dist_fp32 import FlashMASACDistFP32
-
-            return FlashMASACDistFP32(
-                num_envs=num_envs,
-                dist_loss=dist_loss,
-                xy_geometry=xy_geometry,
-                deterministic_c51=bool(deterministic),
-                critic_warmup_updates=0 if critic_warmup_updates is None else critic_warmup_updates,
-                **common,
-            )
         raise ValueError(f"Unsupported --algo {algo!r}; expected one of {ALL_ALGOS}")
 
 
@@ -1979,8 +1941,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         description="Unified End-to-End Kaggle 2xT4 FP32 Training & Vectorized Eval Runner"
     )
-    p.add_argument("--algo", choices=ALL_ALGOS, default="fast_matd3_simbav2")
-    p.add_argument("--dist-loss", choices=("c51", "hl_gauss"), default="c51")
+    p.add_argument("--algo", choices=ALL_ALGOS, default="matd3")
+    p.add_argument("--dist-loss", choices=("c51", "hl_gauss"), default="c51", help=argparse.SUPPRESS)
     p.add_argument("--xy-geometry", choices=("radial_disk", "box"), default="radial_disk")
     p.add_argument("--reward-mode", type=str, default="zhang_oracle_v392")
     p.add_argument("--matd3-pre-tanh-l2", type=float, default=None,
@@ -1989,12 +1951,12 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Optional unit-norm features before the MATD3 actor's final layer.")
     p.add_argument("--deterministic", action="store_true", default=False,
                    help="Enable deterministic CUDA/cuBLAS algorithms and deterministic C51 projection.")
-    p.add_argument("--q1-preset", choices=("vanilla", "q1_layernorm", "v399_stable"), default="vanilla",
+    p.add_argument("--q1-preset", choices=("vanilla", "q1_layernorm"), default="vanilla",
                    help="Baseline / V399 stabilization preset (default: vanilla).")
     p.add_argument("--use-layer-norm", action=argparse.BooleanOptionalAction, default=None,
                    help="Enable post-Linear pre-Activation LayerNorm on Canonical MATD3/MASAC trunks.")
     p.add_argument("--actor-head-bound-max", type=float, default=None,
-                   help="Exact Cauchy-Schwarz continuous head bound R (e.g. 2.5) for FastMATD3SimbaV2.")
+                   help=argparse.SUPPRESS)
     p.add_argument("--critic-warmup-updates", type=int, default=None,
                    help="Number of initial critic-only updates before unfreezing actor updates.")
 
@@ -2068,6 +2030,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Optional[list[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.dist_loss != "c51":
+        parser.error("Distributional losses were removed; only MATD3/MASAC are supported")
 
     try:
         validate_preset_options(args.algo, args.q1_preset, args.matd3_pre_tanh_l2,

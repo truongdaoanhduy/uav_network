@@ -1,5 +1,8 @@
 # V399 — Báo Cáo Tổng Hợp & Gói Sửa Lỗi Toàn Diện (Anti-Saturation Tanh + Q1-Grade Baselines + Sửa Lỗi Kernel/Learner + Xác Minh Đa Tác Tử)
 
+> **TÀI LIỆU LỊCH SỬ V399 (KHÔNG PHẢI FLOW ACTIVE):** Các benchmark 4 thuật toán và lệnh FastMATD3-SimbaV2 / FlashMASAC-Distributional bên dưới là evidence trước ngày 12/12/2026. Nhánh hiện hành chỉ còn MATD3 và MASAC. **Không dùng các lệnh accelerated của tài liệu này để chạy trên main mới.** Xem [`docs/MATD3_MASAC_ONLY_V399R1_VI.md`](docs/MATD3_MASAC_ONLY_V399R1_VI.md). Source đầy đủ trước khi xóa vẫn ở `backup/before-matd3-masac-only-20261212`.
+
+
 - **Nền tảng gốc**: V398 (`V398_MATD3_METHOD_TRIALS_FULL_SOURCE_20261212.zip`)
 - **Ràng buộc cốt lõi được giữ nguyên 100%**:
   - **Mô hình bài toán**: Zhang et al. (2024) làm gốc + vùng mất sóng (blackout zone) của Xue et al. (2026) + mạng không dây IEEE 802.11 CSMA/CA từ [UavNetSim-v1](https://github.com/Zihao-Felix-Zhou/UavNetSim-v1).

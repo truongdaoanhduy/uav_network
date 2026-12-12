@@ -1,10 +1,13 @@
 # MATD3 / MASAC — bản sao lưu source V399R1 và baseline seed 44
 
+**Phạm vi đang phát triển: chỉ MATD3 và MASAC.** Hai biến thể FastMATD3-SimbaV2 và FlashMASAC-Distributional không còn nằm trong active code/CLI. Các source/test lịch sử đã xóa khỏi nhánh hiện hành vẫn có trên nhánh backup `backup/before-matd3-masac-only-20261212`. **TX-ACK learned 5D của V392 vẫn được hỗ trợ** bởi `fp32-unified` (`--cont-dim 5 --obs-dim 91`). Xem [tài liệu profile hai thuật toán](docs/MATD3_MASAC_ONLY_V399R1_VI.md).
+
+
 Bản source này được đồng bộ ngày **12-12-2026** từ các ZIP đã kiểm SHA256 trên CPU Sandbox. Source V399R1 được giữ ở nhánh sao lưu `backup/matd3-masac-v399r1-no-checkpoints-20261212` và sau đó được đưa lên `main` bằng fast-forward cùng tài liệu onboarding/flow. Các báo cáo và metadata trước thời điểm này có thể vẫn mô tả trạng thái main lịch sử; đọc [luồng mới nhất đã kiểm chứng](docs/START_HERE_LATEST_FLOW_V399R1_VI.md) để tránh nhầm.
 
 ## Chạy end-to-end từ nhánh `main`
 
-Launcher mới **không viết lại thuật toán**, chỉ nối đúng các runner V399R1 CPU và V395/V399 unified FP32 có sẵn. Xem [luồng E2E + lệnh chạy, input/action/output, giới hạn GPU](docs/END_TO_END_MAIN_V399R1_VI.md).
+Launcher **chỉ hỗ trợ MATD3 và MASAC** trên hai backend V399R1 CPU và unified FP32; không viết lại thuật toán. Xem [luồng E2E + lệnh chạy, input/action/output, giới hạn GPU](docs/END_TO_END_MAIN_V399R1_VI.md).
 
 ```bash
 # Real World V399R1, CPU, MATD3; chạy smoke ngắn để xác nhận wiring.

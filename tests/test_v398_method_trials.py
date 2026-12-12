@@ -101,9 +101,8 @@ def test_split_trunk_initial_policy_equal_but_gradient_paths_independent():
     assert any(p.grad is not None and p.grad.abs().sum()>0 for p in b.actor.base.mlp.disc_net.parameters())
 
 
-@pytest.mark.parametrize('family',['canonical','fast'])
-def test_critic_warmup_freezes_actor_and_updates_critic_then_resumes(family):
-    a=build_trial(TrialSpec(family=family,critic_warmup=2),num_agents=2,obs_dim=12,disc_dim=2,small_test=True)
+def test_critic_warmup_freezes_actor_and_updates_critic_then_resumes():
+    a=build_trial(TrialSpec(family="canonical",critic_warmup=2),num_agents=2,obs_dim=12,disc_dim=2,small_test=True)
     b=tiny_batch();before=copy.deepcopy(a.actor.state_dict());q=copy.deepcopy(a.critic.state_dict())
     a.update(b);a.update(b)
     assert all(torch.equal(v,a.actor.state_dict()[k]) for k,v in before.items())
@@ -114,9 +113,8 @@ def test_critic_warmup_freezes_actor_and_updates_critic_then_resumes(family):
     assert any(not torch.equal(v,a.actor.state_dict()[k]) for k,v in before.items())
 
 
-@pytest.mark.parametrize('family',['canonical','fast'])
-def test_invalid_batch_freezes_all_parameters_after_optimizer_warmed(family):
-    a=build_trial(TrialSpec(family=family,head_radius=2.5 if family=='fast' else 0,head_decay=.01 if family=='fast' else 0),num_agents=2,obs_dim=12,disc_dim=2,small_test=True)
+def test_invalid_batch_freezes_all_parameters_after_optimizer_warmed():
+    a=build_trial(TrialSpec(family='canonical'),num_agents=2,obs_dim=12,disc_dim=2,small_test=True)
     b=tiny_batch();a.update(b);a.update(b)
     before=copy.deepcopy(a.state_dict())
     b['valid_mask'].zero_();a.update(b);a.update(b)
@@ -141,18 +139,12 @@ def test_bounded_c51_value_does_not_bound_action_derivative():
     assert a.grad >= 9999
 
 
-@pytest.mark.parametrize('family',['canonical','fast'])
-def test_baseline_adapter_preserves_native_two_update_trajectory(family):
+def test_baseline_adapter_preserves_native_two_update_trajectory():
     from baselines_clean.matd3_benchmarl_fp32 import CanonicalMATD3FP32
-    from baselines_clean.fast_matd3_simbav2_fp32 import FastMATD3SimbaV2FP32
     kwargs=dict(num_agents=2,obs_dim=12,disc_dim=2,cont_dim=4,device='cpu',share_param=True,power_cap_w=.1,p_min_w=.025,p_max_w=.1)
-    if family=='fast':
-        cls=FastMATD3SimbaV2FP32
-        kwargs.update(actor_hidden_dim=16,critic_hidden_dim=16,expansion=2,num_atoms=11,num_envs=8)
-    else:
-        cls=CanonicalMATD3FP32;kwargs['hidden_dims']=(16,16)
+    cls=CanonicalMATD3FP32;kwargs['hidden_dims']=(16,16)
     torch.manual_seed(44);native=cls(**kwargs)
-    torch.manual_seed(44);trial=build_trial(TrialSpec(family=family),num_agents=2,obs_dim=12,disc_dim=2,small_test=True)
+    torch.manual_seed(44);trial=build_trial(TrialSpec(family="canonical"),num_agents=2,obs_dim=12,disc_dim=2,small_test=True)
     batch=tiny_batch()
     for i in range(2):
         torch.manual_seed(144+i);a=native.update(batch)

@@ -3,8 +3,6 @@ import copy
 import pytest
 import torch
 from baselines_clean.normalization_fp32 import ReturnScaledRewardNormalizerFP32
-from baselines_clean.fast_matd3_simbav2_fp32 import FastMATD3SimbaV2FP32
-from baselines_clean.flash_masac_dist_fp32 import FlashMASACDistFP32
 
 
 def small_batch(*,batch_size=6,agents=2,obs_dim=16,disc_dim=8,valid=True,dead_agent=-1,seed=7):
@@ -21,13 +19,6 @@ def small_batch(*,batch_size=6,agents=2,obs_dim=16,disc_dim=8,valid=True,dead_ag
       valid_mask=torch.full((batch_size,),valid,dtype=torch.bool))
 
 
-def create_agent(algo,share_param=True):
-    common=dict(device='cpu',num_agents=2,obs_dim=16,cont_dim=4,disc_dim=8,
-        num_envs=4,actor_hidden_dim=32,critic_hidden_dim=32,actor_num_blocks=1,
-        critic_num_blocks=1,num_atoms=11,share_param=share_param,alive_obs_idx=0,
-        power_cap_w=0.1,p_min_w=0.025,p_max_w=0.1)
-    return (FastMATD3SimbaV2FP32(**common,policy_delay=1) if algo=='fast' else
-      FlashMASACDistFP32(**common,dist_loss='c51'))
 
 
 def snapshot(model):
@@ -50,95 +41,12 @@ def test_return_normalizer_final_reward_included_before_reset_and_next_episode_c
     assert torch.equal(n.G_r,torch.tensor([3.])), f'Next episode return must be 3, got {n.G_r}'
 
 
-@pytest.mark.parametrize('algo',['fast','flash'])
-@pytest.mark.parametrize('share_param',[True,False])
-def test_distributional_no_parameter_or_optimizer_drift_on_all_invalid(algo,share_param):
-    torch.manual_seed(77)
-    model=create_agent(algo,share_param)
-    b=small_batch(valid=True)
-    model.update(b)
-    # warm-up done; active optimizers retain momentum
-    before=snapshot(model)
-    opt_a=copy.deepcopy(model.actor_opt.state_dict())
-    opt_c=copy.deepcopy(model.critic_opt.state_dict())
-    b0=small_batch(valid=False,seed=999)
-    model.update(b0)
-    after=snapshot(model)
-    bad=diff(before,after)
-    assert not bad, f'{algo} shared={share_param}: param/buffers changed on invalid batch: {bad[:15]}'
 
 
-@pytest.mark.parametrize('algo',['fast','flash'])
-def test_distributional_shared_dead_batch_does_not_change_actor_or_critic(algo):
-    torch.manual_seed(24)
-    model=create_agent(algo,share_param=True)
-    b=small_batch(valid=True)
-    model.update(b)
-    before=snapshot(model)
-    dead=small_batch(valid=True,seed=101)
-    dead['obs'][...,0]=0.0
-    dead['next_obs'][...,0]=0.0
-    model.update(dead)
-    changed=diff(before,snapshot(model))
-    assert not changed,f'{algo}: all dead batch caused state drift: {changed[:12]}'
 
 
-@pytest.mark.parametrize('algo',['fast','flash'])
-def test_independent_distributional_partial_dead_preserves_all_dead_actor_and_critic_slices(algo):
-    torch.manual_seed(33)
-    model=create_agent(algo,share_param=False)
-    model.update(small_batch(valid=True,seed=12))
-    old=snapshot(model)
-    actor_opt=copy.deepcopy(model.actor_opt.state_dict())
-    critic_opt=copy.deepcopy(model.critic_opt.state_dict())
-    model.update(small_batch(valid=True,dead_agent=1,seed=13))
-    after=snapshot(model)
-    actor_changes=[]; critic_changes=[]
-    for name, p in model.named_parameters():
-        if not name.startswith(('actor.','critic.','target_actor.','target_critic.')):
-            continue
-        before=old[name]; current=after[name]
-        if name.startswith(('actor.','target_actor.')):
-            assert before.shape[0]==2,name
-            assert torch.equal(before[1],current[1]),f'{algo} dead actor slice drift in {name}'
-            if not torch.equal(before[0],current[0]):actor_changes.append(name)
-        else:
-            assert before.shape[0] in (2,4),name
-            if before.shape[0]==2:
-                assert torch.equal(before[1],current[1]),f'{algo} dead critic slice drift in {name}'
-                if not torch.equal(before[0],current[0]):critic_changes.append(name)
-            else:
-                assert torch.equal(before[1],current[1]) and torch.equal(before[3],current[3]),f'{algo} Flash twin dead critic drift in {name}'
-                if not torch.equal(before[0],current[0]):critic_changes.append(name)
-    assert actor_changes and critic_changes,(algo,actor_changes,critic_changes)
-    for opt, name in ((model.actor_opt,'actor'),(model.critic_opt,'critic')):
-        for p, st in opt.state.items():
-            # Dead UAV's Adam step must remain frozen even after earlier valid data.
-            if name=='actor':
-                assert st['step'].shape==(2,)
-                assert st['step'][0]>st['step'][1]
-            elif algo=='flash':
-                assert st['step'].shape==(4,)
-                assert st['step'][0]>st['step'][1]
-                assert st['step'][2]>st['step'][3]
-            else:
-                assert st['step'].shape==(2,)
-                assert st['step'][0]>st['step'][1]
 
 
-@pytest.mark.parametrize('algo',['fast','flash'])
-def test_all_invalid_optimizer_moments_and_steps_are_exactly_frozen(algo):
-    torch.manual_seed(99)
-    m=create_agent(algo,share_param=False)
-    m.update(small_batch(valid=True))
-    old_params=snapshot(m)
-    old_optimizers=[copy.deepcopy(m.actor_opt.state_dict()),copy.deepcopy(m.critic_opt.state_dict())]
-    m.update(small_batch(valid=False,seed=101))
-    for old,new in zip(old_optimizers,[m.actor_opt.state_dict(),m.critic_opt.state_dict()]):
-        for idx,d in old['state'].items():
-            for k,v in d.items():
-                assert torch.equal(v,new['state'][idx][k]),f'{algo} {idx=} {k=} drift'
-    assert not diff(old_params,snapshot(m))
 
 
 def test_runner_replay_capacity_alias_matches_exact_physical_capacity():
@@ -194,10 +102,10 @@ def test_canonical_independent_critic_dead_agent_moments_and_weights_frozen(algo
         assert st['step'][1]==1 and st['step'][0]==2,(algo,st['step'])
 
 
-@pytest.mark.parametrize('algo',['matd3','masac','fast','flash'])
-def test_all_four_cpu_learner_update_never_treats_tensors_as_python_bool_or_item(algo,monkeypatch):
+@pytest.mark.parametrize('algo',['matd3','masac'])
+def test_canonical_cpu_learner_update_never_treats_tensors_as_python_bool_or_item(algo,monkeypatch):
     torch.manual_seed(44)
-    m=create_agent(algo) if algo in ('fast','flash') else create_canonical(algo)
+    m=create_canonical(algo)
     batch=small_batch(valid=True)
     def fail_bool(self):
         raise AssertionError(f'{algo} Tensor.__bool__ host conversion in update')
@@ -206,23 +114,3 @@ def test_all_four_cpu_learner_update_never_treats_tensors_as_python_bool_or_item
     monkeypatch.setattr(torch.Tensor,'__bool__',fail_bool)
     monkeypatch.setattr(torch.Tensor,'item',fail_item)
     for _ in range(2):m.update(batch)
-
-
-@pytest.mark.parametrize('algo',['fast','flash'])
-@pytest.mark.parametrize('actor_shared,critic_shared',[(True,False),(False,True)])
-def test_distributional_mixed_share_actor_and_critic_masks(algo,actor_shared,critic_shared):
-    torch.manual_seed(1)
-    common=dict(num_agents=2,obs_dim=16,cont_dim=4,disc_dim=8,
-        actor_hidden_dim=32,critic_hidden_dim=32,actor_num_blocks=1,
-        critic_num_blocks=1,num_atoms=11,num_envs=4,
-        share_actor=actor_shared,share_critic=critic_shared,alive_obs_idx=0,
-        power_cap_w=0.1,p_min_w=0.025,p_max_w=0.1,device='cpu')
-    m=(FastMATD3SimbaV2FP32(**common,policy_delay=1) if algo=='fast' else
-       FlashMASACDistFP32(**common))
-    m.update(small_batch())
-    before=snapshot(m)
-    m.update(small_batch(valid=False,seed=9))
-    assert not diff(before,snapshot(m))
-    m.update(small_batch(valid=True,dead_agent=1,seed=10))
-    for p in m.parameters():
-        assert torch.isfinite(p).all()

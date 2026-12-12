@@ -2,6 +2,8 @@
 
 > Cập nhật 12/12/2026. Đây là **entrypoint thống nhất cho các runner gốc đã có**, không thay thế scientific algorithms, không thay đổi defaults của World và không khẳng định long-running GPU/CUDA World đã được kiểm chứng hoàn toàn.
 
+**Từ bản tập trung MATD3/MASAC:** CLI hiện chỉ hỗ trợ `matd3` và `masac`. Nhánh `fp32-unified` vẫn hỗ trợ cả **4D mặc định (90 obs)** và **5D learned ACK (91 obs)**. Xem [chỉ dẫn hai thuật toán](MATD3_MASAC_ONLY_V399R1_VI.md); báo cáo/biên bản lịch sử trước đó có thể nhắc đến các thuật toán đã xóa khỏi active tree.
+
 ## 1. Bắt đầu: chạy World thật trên CPU
 
 Đứng ở root của `uav_network`, sau khi chuẩn bị Python venv theo `baselines/matd3_masac/README_CPU_VI.md`:
@@ -97,7 +99,7 @@ RESULT.json + PROTOCOL.json + trace.jsonl + World source hashes + learner.pt
 
 CPU config `matd3_vanilla.json`, `masac_vanilla.json` mặc định hidden Tanh/Tanh; A0–A8 đổi hidden ReLU, obs norm, LayerNorm, reward scale, soft logit penalty một cách tách biệt. **Không trộn bảng so sánh A0–A8 với V313 DSDV**.
 
-## 3. Unified FP32: bốn thuật toán (tùy chọn nâng cao)
+## 3. Unified FP32: chỉ MATD3 và MASAC (tùy chọn nâng cao)
 
 Khi muốn chạy **runner V395/V399 lịch sử** (World và checkpoint contracts của nó), wrapper chỉ chuyển tiếp đến `baselines_clean/unified_e2e_train_eval_2xt4.py`. Đây là flow **khác** prototype CPU ở trên, với những lựa chọn V399 preset, strict FP32, replay ring và exact full-session checkpoint **khi chọn `--save-full-checkpoint`**.
 
@@ -125,7 +127,7 @@ python scripts/run_e2e.py --backend fp32-unified --algo matd3 \
      --eval-envs 256 --eval-horizon 200 --eval-interval 50
 ```
 
-Thuật toán được hỗ trợ: `matd3`, `masac`, `fast_matd3_simbav2`, `flash_masac_dist`. Tùy chọn `--q1-preset q1_layernorm` chỉ áp dụng khi runner gốc chấp nhận; `v399_stable` dành cho profile phù hợp FastMATD3. `--mode dual_seed`/async eval cần từ hai GPU đúng như yêu cầu runner gốc.
+Thuật toán được hỗ trợ: **chỉ `matd3` và `masac`**. Preset có `vanilla` và `q1_layernorm`. Các biến thể FastMATD3-SimbaV2 và FlashMASAC-Distributional đã được loại khỏi flow đang hỗ trợ; lịch sử còn ở nhánh backup. `--mode dual_seed`/async eval cần từ hai GPU đúng như yêu cầu runner gốc.
 
 Mặc định learner của unified real World là CUDA:0; nếu GPU không có, runner báo lỗi rõ. Mặc định `--world-device cpu` để không tuyên bố CUDA World đã được xác minh. Muốn thử `--world-device cuda:0` phải có phép kiểm và evidence GPU độc lập. Unified có checkpoint/manifest được lưu **ngoài Git** dưới `<output>/checkpoints/`. Dùng `-- --save-full-checkpoint` hoặc `-- --resume-from /path/ckpt.pt` để kích hoạt các tính năng gốc (phải đảm bảo exact config/source hash).
 

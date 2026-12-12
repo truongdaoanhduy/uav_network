@@ -8,7 +8,6 @@ from baselines_clean.matd3_benchmarl_fp32 import (
     CanonicalMATD3FP32, Neighbor82ActionAdapter,
 )
 from baselines_clean.masac_benchmarl_fp32 import CanonicalMASACFP32
-from baselines_clean.flash_masac_dist_fp32 import FlashMASACDistFP32
 
 
 @pytest.fixture(params=["cpu", "cuda:0"])
@@ -43,10 +42,7 @@ def make(algo, shared, fixed=None, geometry="box", device="cpu"):
     if algo == "masac":
         return CanonicalMASACFP32(**common, hidden_dims=(16, 16),
                                  xy_geometry=geometry)
-    return FlashMASACDistFP32(**common, actor_hidden_dim=16, critic_hidden_dim=16,
-                             actor_num_blocks=1, critic_num_blocks=1,
-                             expansion=2, num_atoms=11, num_envs=4,
-                             xy_geometry=geometry)
+    raise ValueError('Only MATD3 and MASAC are supported')
 
 
 @pytest.mark.parametrize("fixed", [None, (.025, None), (None, .025)])
@@ -91,7 +87,7 @@ def test_l2_excludes_zero_range_rf_from_penalty_and_gradient(shared, device):
     assert torch.all(head.bias[..., :2] < before[..., :2])
 
 
-@pytest.mark.parametrize("algo", ["masac", "flash"])
+@pytest.mark.parametrize("algo", ["masac"])
 @pytest.mark.parametrize("shared", [True, False])
 @pytest.mark.parametrize("geometry", ["box", "radial_disk"])
 def test_sac_entropy_matches_equivalent_explicit_fixed_rf(algo, shared, geometry, device):
@@ -100,15 +96,15 @@ def test_sac_entropy_matches_equivalent_explicit_fixed_rf(algo, shared, geometry
     b = samples(device)
     alive = implicit.adapter.get_alive_mask(b["obs"])
     torch.manual_seed(77)
-    left = implicit._sample_policy(b["obs"], b["obs"], alive) if algo == "flash" else implicit._sample_policy(b["obs"], alive)
+    left = implicit._sample_policy(b["obs"], alive)
     torch.manual_seed(77)
-    right = explicit._sample_policy(b["obs"], b["obs"], alive) if algo == "flash" else explicit._sample_policy(b["obs"], alive)
+    right = explicit._sample_policy(b["obs"], alive)
     assert torch.equal(left[0], right[0])  # physical actions are already identical
     assert torch.equal(left[1], right[1])  # their learned-space log density must agree
     assert implicit.target_entropy_c == explicit.target_entropy_c == -2.
 
 
-@pytest.mark.parametrize("algo", ["matd3", "masac", "flash"])
+@pytest.mark.parametrize("algo", ["matd3", "masac"])
 @pytest.mark.parametrize("shared", [True, False])
 def test_zero_range_and_explicit_fixed_have_identical_learner_updates(algo, shared, device):
     implicit = make(algo, shared, device=device)

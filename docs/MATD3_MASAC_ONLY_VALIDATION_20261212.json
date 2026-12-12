@@ -1,0 +1,100 @@
+{
+  "purpose": "Remove FastMATD3-SimbaV2 and FlashMASAC-Distributional from current main development tree, keep MATD3/MASAC and World.",
+  "date": "2026-12-12",
+  "original_main_commit": "f9533af44681f6c9aebc99a34cd19b25bbd4baf4",
+  "rollback_branch": "backup/before-matd3-masac-only-20261212",
+  "repository": "https://github.com/truongdaoanhduy/uav_network",
+  "active_algorithms": [
+    "matd3",
+    "masac"
+  ],
+  "preserved_action_profiles": {
+    "vanilla": {
+      "cont_dim": 4,
+      "obs_dim": 90,
+      "route_choices": 8
+    },
+    "learned_tx_ack_v392": {
+      "cont_dim": 5,
+      "obs_dim": 91,
+      "route_choices": 8
+    }
+  },
+  "removed_active_production_modules": [
+    "baselines_clean/fast_matd3_simbav2_fp32.py",
+    "baselines_clean/flash_masac_dist_fp32.py",
+    "baselines_clean/zero_drift_distributional_fp32.py"
+  ],
+  "world_source_changed": false,
+  "test_commands_results": {
+    "consolidated_targeted_pytest": {
+      "passed": 189,
+      "skipped": 19,
+      "failed": 0,
+      "job_id": "7b6ff98f11bb"
+    },
+    "canonical_benchmarl_standalone": {
+      "passed": 5,
+      "failed": 0,
+      "job_id": "c4ef64d25126"
+    },
+    "repository_collection_with_pinned_uavnetsim": {
+      "collected": 4177,
+      "errors": 0,
+      "job_id": "fc04ffc3dd76"
+    }
+  },
+  "world_e2e_receipts": [
+    {
+      "algo": "matd3",
+      "action_layout": "4 continuous, 90 obs",
+      "path": "/home/aduy/Downloads/UAV_TWO_ALGO_FINAL_REAL_CPU_matd3_4A_20261212",
+      "protocol": "real_v399r1_neighbor82_cpu_world",
+      "exit_code": 0,
+      "log_sha256": "5ff16e20e6d3a790aa989f9f4255b17d60dbeeae2a13a99848cea6d2d7443a9a",
+      "critic_updates": 6,
+      "actor_updates": 3,
+      "world_source_hash": "f8cd29a54de50a5d1a3b7d1e396cc06c55a5b17d07a9d5f282e0d06089b893c0"
+    },
+    {
+      "algo": "matd3",
+      "action_layout": "5 continuous, 91 obs (learned TX-ACK)",
+      "path": "/home/aduy/Downloads/UAV_TWO_ALGO_FINAL_REAL_CPU_matd3_5A_20261212",
+      "protocol": "v399_unified_real_warp_world_gpu_or_cpu",
+      "exit_code": 0,
+      "log_sha256": "40b46f0ed03a0168ca91760bd5c21b98e2d2829fca8f9f0f902b7e6662fea80e",
+      "learner_updates": 10,
+      "source_mode": "real_neighbor82",
+      "world_device": "cpu"
+    },
+    {
+      "algo": "masac",
+      "action_layout": "4 continuous, 90 obs",
+      "path": "/home/aduy/Downloads/UAV_TWO_ALGO_FINAL_REAL_CPU_masac_4A_20261212",
+      "protocol": "real_v399r1_neighbor82_cpu_world",
+      "exit_code": 0,
+      "log_sha256": "e95ed68eb82033fe18e9224ea13b0e7e608aa27d0614199df3beec36c93a1355",
+      "critic_updates": 6,
+      "actor_updates": 6,
+      "world_source_hash": "f8cd29a54de50a5d1a3b7d1e396cc06c55a5b17d07a9d5f282e0d06089b893c0"
+    },
+    {
+      "algo": "masac",
+      "action_layout": "5 continuous, 91 obs (learned TX-ACK)",
+      "path": "/home/aduy/Downloads/UAV_TWO_ALGO_FINAL_REAL_CPU_masac_5A_20261212",
+      "protocol": "v399_unified_real_warp_world_gpu_or_cpu",
+      "exit_code": 0,
+      "log_sha256": "85e6c2c1056ba8ffbce00429692fca4be913fe417275a3c0c86603373d9f8bb3",
+      "learner_updates": 10,
+      "source_mode": "real_neighbor82",
+      "world_device": "cpu"
+    }
+  ],
+  "caveats": [
+    "Full repository test execution not newly passed; prior V399R1 full suite has open failures.",
+    "No post-removal full World CUDA smoke; earlier RTX3060 CUDA World timed out.",
+    "Historical documents may retain past four-algorithm studies; executable accelerated variants are retired.",
+    "Exact full-session checkpoints that pin baseline source SHA may reject resume after source-code change; retain old source in backup branch.",
+    "No new long-horizon policy-quality or multi-seed convergence claim."
+  ]
+}

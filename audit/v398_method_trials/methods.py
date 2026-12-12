@@ -11,7 +11,6 @@ from types import MethodType
 import torch
 from torch import nn
 from baselines_clean.matd3_benchmarl_fp32 import CanonicalMATD3FP32, _foreach_polyak_update
-from baselines_clean.fast_matd3_simbav2_fp32 import FastMATD3SimbaV2FP32
 from baselines_clean.normalization_fp32 import EmpiricalObsNormalizerFP32, ReturnScaledRewardNormalizerFP32
 from baselines_clean.zero_drift_adam_fp32 import ZeroDriftMaskedAdamFP32
 
@@ -191,7 +190,7 @@ def _reject_checkpoint(self, *args, **kwargs):
 
 def build_trial(spec: TrialSpec, *, num_agents=6, obs_dim=90, disc_dim=8,
                 device='cpu', num_envs=8, small_test=False):
-    if spec.family not in ('canonical','fast'):
+    if spec.family != 'canonical':
         raise ValueError('Unsupported family')
     if spec.family == 'fast' and (spec.layer_norm or spec.split_trunk or spec.deadzone_weight or spec.l2_weight):
         raise ValueError('These overrides only apply to Canonical trials')
@@ -216,7 +215,7 @@ def build_trial(spec: TrialSpec, *, num_agents=6, obs_dim=90, disc_dim=8,
         common['num_envs'] = num_envs
         if small_test:
             common.update(actor_hidden_dim=16,critic_hidden_dim=16,expansion=2,num_atoms=11)
-        agent = FastMATD3SimbaV2FP32(**common)
+        raise ValueError('Accelerated trial was removed; only canonical MATD3 is supported')
     agent.actor = ActorTrialAdapter(agent.actor,spec)
     if spec.small_head:
         # Do not alter replay/target-noise RNG stream just to initialize a head.

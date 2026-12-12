@@ -9,13 +9,8 @@ Covers:
 3. Normalization FP32: EmpiricalObsNormalizerFP32 & ReturnScaledRewardNormalizerFP32
    (strict FP32, Welford/Chan accuracy, masked updates, exclude_indices, done reset,
    state_dict/load_state_dict).
-4. FastMATD3SimbaV2FP32: strict FP32, continuous & Neighbor82 hybrid, C51 projection,
-   alive-masking, terminated vs truncated, 10 updates, save/load.
-5. FlashMASACDistFP32: strict FP32, continuous & Neighbor82 hybrid, radial-disk ||a_xy||<1,
-   C51 & HL-Gauss distributional soft-Bellman, BranchlessMaskedAdamFP32 zero-drift on
-   valid_count == 1, alive-masking, terminated vs truncated, 10 updates, save/load.
-6. Unified Runner (unified_e2e_train_eval_2xt4.py):
-   - --self-test for ALL 4 algorithms (matd3, masac, fast_matd3_simbav2, flash_masac_dist)
+4. Unified Runner (unified_e2e_train_eval_2xt4.py):
+   - --self-test for MATD3 and MASAC only
    - T3-LIMIT-06: Exact Checkpoint Save & Resume (6 steps uninterrupted vs 3 -> save ->
      --resume-from -> 3 steps) asserting exact actor/critic weight equality.
    - T3-LIMIT-04: Real Terminal Matured-PDR Eval verifying matured-PDR, AoI, coverage,
@@ -39,19 +34,11 @@ import torch
 from baselines_clean import (
     CanonicalMASACFP32,
     EmpiricalObsNormalizerFP32,
-    FastMATD3SimbaV2Config,
-    FastMATD3SimbaV2FP32,
-    FlashMASACDistConfig,
-    FlashMASACDistFP32,
     GpuRingReplayFP32,
     MASACConfig,
     ReturnScaledRewardNormalizerFP32,
-    c51_categorical_projection,
-    c51_soft_bellman_projection,
     estimate_vram_bytes,
-    hl_gauss_target_probs,
     radial_tanh_squash_and_log_det,
-    radial_tanh_xy,
 )
 from baselines_clean.unified_e2e_train_eval_2xt4 import (
     SyntheticNeighbor82Env,
@@ -146,7 +133,6 @@ def _parse_trailing_json(stdout: str) -> Dict[str, Any]:
     "fn_name,fn",
     [
         ("masac.radial_tanh_squash_and_log_det", radial_tanh_squash_and_log_det),
-        ("flash.radial_tanh_xy", radial_tanh_xy),
     ],
 )
 def test_radial_tanh_jacobian_finite_difference_and_stability(fn_name: str, fn: Any) -> None:
@@ -417,236 +403,12 @@ def test_return_scaled_reward_normalizer_fp32_and_state_dict() -> None:
 
 
 # ===========================================================================
-# 4. FastMATD3SimbaV2FP32
-# ===========================================================================
-def test_c51_categorical_projection_simplex_and_bounds() -> None:
-    """c51_categorical_projection outputs exact probability simplex with bounded support."""
-    z = torch.linspace(-10.0, 10.0, 101, dtype=torch.float32)
-    logits = torch.randn((16, 101), dtype=torch.float32)
-    next_probs = torch.softmax(logits, dim=-1)
-    rewards = torch.tensor([-50.0, -5.0, 0.0, 3.5, 50.0] + [1.0] * 11, dtype=torch.float32)
-    not_terminated = torch.ones((16,), dtype=torch.float32)
-    not_terminated[0] = 0.0
-    not_terminated[4] = 0.0
-
-    proj = c51_categorical_projection(
-        next_probs, rewards, not_terminated, z, gamma=0.99, v_min=-10.0, v_max=10.0
-    )
-    assert proj.dtype == torch.float32
-    assert proj.shape == (16, 101)
-    assert (proj >= 0.0).all()
-    assert torch.allclose(proj.sum(dim=-1), torch.ones((16,), dtype=torch.float32), atol=1e-5)
-    # Terminated extreme rewards clamp to v_min / v_max bins
-    assert proj[0, 0].item() == pytest.approx(1.0, abs=1e-5)
-    assert proj[4, -1].item() == pytest.approx(1.0, abs=1e-5)
-
-
-@pytest.mark.parametrize("disc_dim", [0, 8])
-@pytest.mark.parametrize("share_param", [True, False])
-def test_fast_matd3_simbav2_fp32_e2e(disc_dim: int, share_param: bool) -> None:
-    """FastMATD3SimbaV2FP32: FP32, cont & hybrid, alive-mask, term vs trunc, 10 updates, save/load."""
-    torch.manual_seed(2026)
-    cfg = FastMATD3SimbaV2Config(
-        num_agents=4,
-        obs_dim=24,
-        cont_dim=4,
-        disc_dim=disc_dim,
-        actor_hidden_dim=64,
-        critic_hidden_dim=64,
-        actor_num_blocks=1,
-        critic_num_blocks=1,
-        num_atoms=51,
-        share_param=share_param,
-        alive_obs_idx=0,
-        policy_delay=2,
-        num_envs=8,
-    )
-    agent = FastMATD3SimbaV2FP32(cfg, device="cpu")
-    _assert_all_fp32(agent, f"FastMATD3SimbaV2(disc={disc_dim}, share={share_param})")
-
-    # Normalizer update + act
-    b0 = _make_synthetic_batch(bsz=8, num_agents=4, obs_dim=24, cont_dim=4, disc_dim=disc_dim, seed=1)
-    agent.update_normalizers(b0["obs"], b0["reward"], b0["terminated"])
-    cont, disc = agent.act(b0["obs"], explore=True)
-    assert cont.dtype == torch.float32 and cont.shape == (8, 4, 4)
-    if disc_dim > 0:
-        assert disc is not None and disc.shape == (8, 4)
-    else:
-        assert disc is None
-
-    # Terminated vs truncated produces different critic loss/targets
-    b_term = _make_synthetic_batch(
-        bsz=16, num_agents=4, obs_dim=24, cont_dim=4, disc_dim=disc_dim,
-        terminated_val=1.0, truncated_val=0.0, seed=55,
-    )
-    b_trunc = _make_synthetic_batch(
-        bsz=16, num_agents=4, obs_dim=24, cont_dim=4, disc_dim=disc_dim,
-        terminated_val=0.0, truncated_val=1.0, seed=55,
-    )
-    snap = {k: v.clone() for k, v in agent.state_dict().items()}
-    opt_a = agent.actor_opt.state_dict()
-    opt_c = agent.critic_opt.state_dict()
-    m_term = agent.update(b_term)
-    agent.load_state_dict(snap)
-    agent.actor_opt.load_state_dict(opt_a)
-    agent.critic_opt.load_state_dict(opt_c)
-    agent.update_steps = 0
-    m_trunc = agent.update(b_trunc)
-    assert not torch.allclose(m_term["critic_loss"], m_trunc["critic_loss"]), (
-        "FastMATD3SimbaV2 failed to distinguish terminated vs truncated bootstrap"
-    )
-
-    # Alive-masking: dead agent gets zero actor gradient when independent (share_param=False)
-    if not share_param:
-        b_dead = _make_synthetic_batch(
-            bsz=16, num_agents=4, obs_dim=24, cont_dim=4, disc_dim=disc_dim,
-            dead_agent_idx=2, seed=77,
-        )
-        agent.update_steps = 1  # next step triggers actor update (policy_delay=2)
-        agent.update(b_dead)
-        for name, p in agent.actor.named_parameters():
-            if p.grad is not None and p.ndim >= 2 and p.shape[0] == 4:
-                assert torch.all(p.grad[2] == 0.0), f"Dead agent 2 got nonzero grad in {name}"
-
-    # 10 updates with zero NaN/Inf
-    for step in range(10):
-        b = _make_synthetic_batch(bsz=16, num_agents=4, obs_dim=24, cont_dim=4, disc_dim=disc_dim, seed=200 + step)
-        metrics = agent.update(b)
-        for k, v in metrics.items():
-            assert torch.isfinite(v).all(), f"Non-finite {k}={v} at step {step}"
-
-    # save() / load() roundtrip
-    with tempfile.TemporaryDirectory() as tmp:
-        ckpt = Path(tmp) / "fast_matd3.pt"
-        agent.save(ckpt)
-        agent2 = FastMATD3SimbaV2FP32(cfg, device="cpu")
-        agent2.load(ckpt)
-        c1, d1 = agent.act(b0["obs"], explore=False)
-        c2, d2 = agent2.act(b0["obs"], explore=False)
-        assert torch.equal(c1, c2)
-        if disc_dim > 0:
-            assert torch.equal(d1, d2)
-
-
-# ===========================================================================
-# 5. FlashMASACDistFP32
-# ===========================================================================
-def test_c51_soft_bellman_and_hl_gauss_targets() -> None:
-    """Verify C51 soft-Bellman projection and HL-Gauss target distributions form valid simplices."""
-    z = torch.linspace(-10.0, 10.0, 51, dtype=torch.float32)
-    next_probs = torch.softmax(torch.randn((12, 51), dtype=torch.float32), dim=-1)
-    rewards = torch.randn((12,), dtype=torch.float32)
-    entropy_bonus = torch.rand((12,), dtype=torch.float32) * 0.5
-    not_terminated = torch.ones((12,), dtype=torch.float32)
-    not_terminated[0] = 0.0
-
-    p_c51 = c51_soft_bellman_projection(
-        next_probs, rewards, not_terminated, entropy_bonus, z, gamma=0.99, v_min=-10.0, v_max=10.0
-    )
-    assert p_c51.dtype == torch.float32
-    assert (p_c51 >= 0.0).all()
-    assert torch.allclose(p_c51.sum(dim=-1), torch.ones((12,), dtype=torch.float32), atol=1e-5)
-
-    bin_edges = torch.linspace(-10.0, 10.0, 52, dtype=torch.float32)
-    p_hl = hl_gauss_target_probs(rewards, bin_edges, sigma_ratio=0.75, v_min=-10.0, v_max=10.0)
-    assert p_hl.dtype == torch.float32
-    assert p_hl.shape == (12, 51)
-    assert (p_hl >= 0.0).all()
-    assert torch.allclose(p_hl.sum(dim=-1), torch.ones((12,), dtype=torch.float32), atol=1e-5)
-
-
-@pytest.mark.parametrize("disc_dim", [0, 8])
-@pytest.mark.parametrize("share_param", [True, False])
-@pytest.mark.parametrize("dist_loss", ["c51", "hl_gauss"])
-def test_flash_masac_dist_fp32_e2e(disc_dim: int, share_param: bool, dist_loss: str) -> None:
-    """FlashMASACDistFP32: FP32, radial-disk ||a_xy||<1, zero-drift valid_count==1, 10 updates, save/load."""
-    torch.manual_seed(3030)
-    cfg = FlashMASACDistConfig(
-        num_agents=4,
-        obs_dim=24,
-        cont_dim=4,
-        disc_dim=disc_dim,
-        actor_hidden_dim=64,
-        critic_hidden_dim=64,
-        actor_num_blocks=1,
-        critic_num_blocks=1,
-        num_atoms=51,
-        dist_loss=dist_loss,
-        xy_geometry="radial_disk",
-        share_param=share_param,
-        alive_obs_idx=0,
-        num_envs=8,
-    )
-    agent = FlashMASACDistFP32(cfg, device="cpu")
-    _assert_all_fp32(agent, f"FlashMASACDist(disc={disc_dim}, share={share_param}, {dist_loss})")
-
-    b0 = _make_synthetic_batch(bsz=8, num_agents=4, obs_dim=24, cont_dim=4, disc_dim=disc_dim, seed=2)
-    agent.update_normalizers(b0["obs"], b0["reward"], b0["terminated"])
-    cont, disc = agent.act(b0["obs"], explore=True)
-    assert cont.dtype == torch.float32
-    xy_norm = torch.linalg.vector_norm(cont[..., :2], dim=-1)
-    assert (xy_norm < 1.0).all(), f"FlashMASAC radial_disk violated unit disk: max={xy_norm.max().item()}"
-
-    # Zero-drift on valid_count == 1 for log_alpha_d & BranchlessMaskedAdamFP32
-    if disc_dim > 0:
-        b_norm = _make_synthetic_batch(bsz=16, num_agents=4, obs_dim=24, cont_dim=4, disc_dim=disc_dim, seed=11)
-        agent.update(b_norm)
-
-        la_before = agent.log_alpha_d.clone()
-        m_before = agent.alpha_d_opt.m.clone()
-        v_before = agent.alpha_d_opt.v.clone()
-        s_before = agent.alpha_d_opt.step_count.clone()
-
-        b_single = _make_synthetic_batch(
-            bsz=16, num_agents=4, obs_dim=24, cont_dim=4, disc_dim=disc_dim,
-            single_valid_only=True, seed=12,
-        )
-        for _ in range(3):
-            agent.update(b_single)
-
-        assert torch.equal(agent.log_alpha_d, la_before), "log_alpha_d drifted on valid_count == 1!"
-        assert torch.equal(agent.alpha_d_opt.m, m_before), "alpha_d_opt.m drifted on valid_count == 1!"
-        assert torch.equal(agent.alpha_d_opt.v, v_before), "alpha_d_opt.v drifted on valid_count == 1!"
-        assert torch.equal(agent.alpha_d_opt.step_count, s_before), "alpha_d_opt.step_count drifted!"
-
-    # Alive-masking: dead agent has zero grad on independent actor
-    if not share_param:
-        b_dead = _make_synthetic_batch(
-            bsz=16, num_agents=4, obs_dim=24, cont_dim=4, disc_dim=disc_dim,
-            dead_agent_idx=1, seed=88,
-        )
-        agent.update(b_dead)
-        for name, p in agent.actor.named_parameters():
-            if p.grad is not None and p.ndim >= 2 and p.shape[0] == 4:
-                assert torch.all(p.grad[1] == 0.0), f"Dead agent 1 got nonzero grad in {name}"
-
-    # 10 updates with zero NaN/Inf
-    for step in range(10):
-        b = _make_synthetic_batch(bsz=16, num_agents=4, obs_dim=24, cont_dim=4, disc_dim=disc_dim, seed=300 + step)
-        metrics = agent.update(b)
-        for k, v in metrics.items():
-            assert torch.isfinite(v).all(), f"Non-finite {k}={v} at step {step}"
-
-    # save() / load() roundtrip
-    with tempfile.TemporaryDirectory() as tmp:
-        ckpt = Path(tmp) / "flash_masac.pt"
-        agent.save(ckpt)
-        agent2 = FlashMASACDistFP32(cfg, device="cpu")
-        agent2.load(ckpt)
-        c1, d1 = agent.act(b0["obs"], explore=False)
-        c2, d2 = agent2.act(b0["obs"], explore=False)
-        assert torch.equal(c1, c2)
-        if disc_dim > 0:
-            assert torch.equal(d1, d2)
-
-
-# ===========================================================================
-# 6. Unified Runner: --self-test, Exact Checkpoint Resume (T3-LIMIT-06),
+# 4. Unified Runner: --self-test, Exact Checkpoint Resume (T3-LIMIT-06),
 #    and Real Terminal Matured-PDR Eval (T3-LIMIT-04)
 # ===========================================================================
-@pytest.mark.parametrize("algo", ["matd3", "masac", "fast_matd3_simbav2", "flash_masac_dist"])
-def test_unified_runner_self_test_all_4_algos(algo: str) -> None:
-    """unified_e2e_train_eval_2xt4.py --self-test passes for all 4 algorithms and populates terminal eval metrics."""
+@pytest.mark.parametrize("algo", ["matd3", "masac"])
+def test_unified_runner_self_test_matd3_masac(algo: str) -> None:
+    """unified_e2e_train_eval_2xt4.py --self-test passes for both MATD3 and MASAC and populates terminal eval metrics."""
     with tempfile.TemporaryDirectory() as tmp:
         cmd = [
             sys.executable,
@@ -679,7 +441,7 @@ def test_unified_runner_self_test_all_4_algos(algo: str) -> None:
             assert math.isfinite(last_eval[key]), f"Non-finite {key}={last_eval[key]} for {algo}"
 
 
-@pytest.mark.parametrize("algo", ["matd3", "masac", "fast_matd3_simbav2", "flash_masac_dist"])
+@pytest.mark.parametrize("algo", ["matd3", "masac"])
 def test_unified_runner_exact_checkpoint_save_and_resume(algo: str) -> None:
     """T3-LIMIT-06: 6 steps uninterrupted vs 3 steps -> save -> --resume-from -> 3 steps; exact weight equality."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -798,18 +560,11 @@ def test_real_terminal_matured_pdr_eval_keys_and_bounds() -> None:
         horizon=20,
         device="cpu",
     )
-    cfg = FlashMASACDistConfig(
-        num_agents=6,
-        obs_dim=90,
-        cont_dim=4,
-        disc_dim=8,
-        actor_hidden_dim=32,
-        critic_hidden_dim=32,
-        actor_num_blocks=1,
-        critic_num_blocks=1,
-        num_atoms=21,
+    cfg = MASACConfig(
+        num_agents=6, obs_dim=90, cont_dim=4, disc_dim=8,
+        hidden_dims=(32, 32),
     )
-    agent = FlashMASACDistFP32(cfg, device="cpu")
+    agent = CanonicalMASACFP32(cfg, device="cpu")
     res = evaluate_vectorized(agent, env, horizon=20, seed=10_000, eval_tail_silent_steps=6)
 
     required_keys = (

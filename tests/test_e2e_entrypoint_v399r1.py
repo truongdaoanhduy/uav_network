@@ -52,7 +52,7 @@ def test_smoke_runs_real_world_not_synthetic(tmp_path: Path) -> None:
 
 def test_unified_synthetic_self_test_label_and_mode(tmp_path: Path) -> None:
     result = plan(
-        "--backend", "fp32-unified", "--algo", "flash_masac_dist",
+        "--backend", "fp32-unified", "--algo", "masac",
         "--self-test", "--dry-run", "--output", str(tmp_path / "not_yet"),
     )
     assert result["protocol"] == "synthetic_neighbor82_self_test_NOT_real_world"
@@ -63,8 +63,8 @@ def test_unified_synthetic_self_test_label_and_mode(tmp_path: Path) -> None:
 
 def test_unified_real_does_not_fall_back_to_synthetic(tmp_path: Path) -> None:
     result = plan(
-        "--backend", "fp32-unified", "--algo", "fast_matd3_simbav2",
-        "--q1-preset", "v399_stable", "--dry-run",
+        "--backend", "fp32-unified", "--algo", "matd3",
+        "--q1-preset", "q1_layernorm", "--dry-run",
         "--output", str(tmp_path / "future"),
     )
     cmd = result["command"]
@@ -72,7 +72,7 @@ def test_unified_real_does_not_fall_back_to_synthetic(tmp_path: Path) -> None:
     assert "--self-test" not in cmd
     assert cmd[cmd.index("--device") + 1] == "cuda:0"
     assert cmd[cmd.index("--world-device") + 1] == "cpu"
-    assert cmd[cmd.index("--q1-preset") + 1] == "v399_stable"
+    assert cmd[cmd.index("--q1-preset") + 1] == "q1_layernorm"
 
 
 def test_forward_underlying_flags_only_after_separator(tmp_path: Path) -> None:
@@ -85,6 +85,9 @@ def test_forward_underlying_flags_only_after_separator(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("flags", [
     ("--backend", "cpu-world", "--algo", "flash_masac_dist"),
+    ("--backend", "fp32-unified", "--algo", "fast_matd3_simbav2"),
+    ("--backend", "fp32-unified", "--algo", "flash_masac_dist"),
+    ("--backend", "fp32-unified", "--q1-preset", "v399_stable"),
     ("--backend", "cpu-world", "--self-test"),
     ("--backend", "cpu-world", "--q1-preset", "q1_layernorm"),
     ("--backend", "fp32-unified", "--smoke"),

@@ -1,9 +1,7 @@
 """User-specified zero/False must override, not silently select a preset default."""
-from dataclasses import asdict
 import pytest
 import torch
 from baselines_clean import unified_e2e_train_eval_2xt4 as runner
-from baselines_clean.fast_matd3_simbav2_fp32 import FastMATD3SimbaV2Config, FastMATD3SimbaV2FP32
 
 
 def build(algo, **kw):
@@ -21,36 +19,19 @@ def test_canonical_explicit_false_and_zero_override_preset(algo):
     if algo == 'matd3': assert cfg.pre_tanh_l2_weight == 0.
 
 
-def test_fast_explicit_zero_disables_cap_and_warmup():
-    cfg = build('fast_matd3_simbav2', q1_preset='v399_stable',
-                actor_head_bound_max=0., critic_warmup_updates=0).cfg
-    assert cfg.actor_head_bound_max == 0.
-    assert cfg.critic_warmup_updates == 0
-    assert cfg.small_head_init and cfg.deterministic_c51
 
 
-def test_fast_config_partial_override_matches_keyword_path():
-    kw = dict(preset='v399_stable', actor_head_bound_max=1., num_agents=2,
-              obs_dim=12, disc_dim=2, num_envs=4, actor_hidden_dim=16,
-              critic_hidden_dim=16, num_atoms=11)
-    a = FastMATD3SimbaV2FP32(FastMATD3SimbaV2Config(**kw), device='cpu')
-    b = FastMATD3SimbaV2FP32(device='cpu', **kw)
-    assert asdict(a.cfg) == asdict(b.cfg)
 
 
 @pytest.mark.parametrize('algo,preset', [
-    ('matd3','v399_stable'), ('masac','v399_stable'),
-    ('fast_matd3_simbav2','q1_layernorm'), ('flash_masac_dist','q1_layernorm'),
-    ('flash_masac_dist','v399_stable')])
+    ('matd3','v399_stable'), ('masac','v399_stable')])
 def test_inapplicable_presets_are_rejected(algo,preset):
     with pytest.raises(ValueError, match='preset'): build(algo,q1_preset=preset)
 
 
 @pytest.mark.parametrize('algo,kw', [
     ('matd3',dict(actor_head_bound_max=2.5)),
-    ('masac',dict(actor_head_bound_max=2.5)),
-    ('fast_matd3_simbav2',dict(use_layer_norm=True)),
-    ('flash_masac_dist',dict(use_layer_norm=True))])
+    ('masac',dict(actor_head_bound_max=2.5))])
 def test_inapplicable_controls_are_rejected(algo,kw):
     with pytest.raises(ValueError): build(algo,**kw)
 
