@@ -1,0 +1,25 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________ test_fractional_radii_compensated_matches_fp64[cpu] ______________
+tests/test_v413_p3_d5_09_exact_radius.py:30: in test_fractional_radii_compensated_matches_fp64
+    np.testing.assert_array_equal(out.numpy(),ref)
+E   AssertionError: 
+E   Arrays are not equal
+E   
+E   Mismatched elements: 4725 / 30720 (15.4%)
+E   Max absolute difference among violations: 1
+E   Max relative difference among violations: 1.
+E    ACTUAL: array([1, 1, 1, ..., 1, 1, 0], shape=(30720,), dtype=int32)
+E    DESIRED: array([1, 1, 0, ..., 1, 1, 0], shape=(30720,), dtype=int32)
+----------------------------- Captured stdout call -----------------------------
+Warp 1.18.0 initialized:
+   CUDA Toolkit 12.9, Driver 13.2
+   Devices:
+     "cpu"      : "x86_64"
+     "cuda:0"   : "NVIDIA GeForce RTX 3060" (12 GiB, sm_86, mempool enabled)
+   Kernel cache:
+     /root/.cache/warp/1.18.0
+Module tests.test_v413_p3_d5_09_exact_radius f6e8989 load on device 'cpu' took 3464.50 ms  (compiled)
+=========================== short test summary info ============================
+FAILED tests/test_v413_p3_d5_09_exact_radius.py::test_fractional_radii_compensated_matches_fp64[cpu]
+1 failed in 4.61s

@@ -1,0 +1,62 @@
+FFFFF                                                                    [100%]
+=================================== FAILURES ===================================
+_______ test_t3_01_full_t_times_e_sampleable_including_pending_frontier ________
+
+    def test_t3_01_full_t_times_e_sampleable_including_pending_frontier():
+        r=new_replay(T=4,E=3)
+        results=[push(r,t) for t in range(4)]
+>       assert len(r)==12, 'Time slot T-1 must be sampleable using pending_next before next add'
+E       AssertionError: Time slot T-1 must be sampleable using pending_next before next add
+E       assert 9 == 12
+E        +  where 9 = len(<baselines_clean.gpu_ring_replay_1m_fp32.GpuRingReplayFP32 object at 0x70047bd770e0>)
+
+tests/test_v395_track3_replay_contract.py:32: AssertionError
+_________________ test_t3_02_refuse_implicit_fp16_to_fp32_cast _________________
+
+    def test_t3_02_refuse_implicit_fp16_to_fp32_cast():
+        r=new_replay(T=3,E=2)
+        obs=torch.zeros((2,6,12),dtype=torch.float16)
+>       with pytest.raises((TypeError,ValueError),match='float32|FP32'):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE any of (TypeError, ValueError)
+
+tests/test_v395_track3_replay_contract.py:46: Failed
+______________ test_t3_03_budget_reports_every_replay_allocation _______________
+
+    def test_t3_03_budget_reports_every_replay_allocation():
+        r=new_replay(T=3,E=2)
+        calc=r.estimate_vram_bytes()['total_bytes']
+        actual=sum(v.element_size()*v.numel() for v in vars(r).values() if isinstance(v,torch.Tensor))
+>       assert calc==actual, (calc,actual)
+E       AssertionError: (7296, 7316)
+E       assert 7296 == 7316
+
+tests/test_v395_track3_replay_contract.py:56: AssertionError
+_________ test_t3_04_terminal_truncated_true_final_and_wrap_bit_exact __________
+
+    def test_t3_04_terminal_truncated_true_final_and_wrap_bit_exact():
+        r=new_replay(T=4,E=3,F=16)
+        for t in range(13):
+            push(r,t,{0:'terminated',1:'truncated'} if t%3==0 else None)
+>       assert len(r)==12
+E       assert 9 == 12
+E        +  where 9 = len(<baselines_clean.gpu_ring_replay_1m_fp32.GpuRingReplayFP32 object at 0x70039994a520>)
+
+tests/test_v395_track3_replay_contract.py:66: AssertionError
+__________ test_t3_05_checkpoint_roundtrip_preserves_pending_and_rng ___________
+
+    def test_t3_05_checkpoint_roundtrip_preserves_pending_and_rng():
+        r=new_replay(T=5,E=2)
+        for t in range(3):push(r,t)
+>       state=r.state_dict()
+              ^^^^^^^^^^^^
+E       AttributeError: 'GpuRingReplayFP32' object has no attribute 'state_dict'
+
+tests/test_v395_track3_replay_contract.py:85: AttributeError
+=========================== short test summary info ============================
+FAILED tests/test_v395_track3_replay_contract.py::test_t3_01_full_t_times_e_sampleable_including_pending_frontier
+FAILED tests/test_v395_track3_replay_contract.py::test_t3_02_refuse_implicit_fp16_to_fp32_cast
+FAILED tests/test_v395_track3_replay_contract.py::test_t3_03_budget_reports_every_replay_allocation
+FAILED tests/test_v395_track3_replay_contract.py::test_t3_04_terminal_truncated_true_final_and_wrap_bit_exact
+FAILED tests/test_v395_track3_replay_contract.py::test_t3_05_checkpoint_roundtrip_preserves_pending_and_rng
+5 failed in 1.07s

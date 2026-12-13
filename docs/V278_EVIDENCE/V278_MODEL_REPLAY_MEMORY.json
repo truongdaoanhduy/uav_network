@@ -1,0 +1,68 @@
+[
+  {
+    "algorithm": "matd3",
+    "actor_dim": 553,
+    "critic_joint_obs_dim": 3318,
+    "critic_joint_obs_action_dim": 3330,
+    "param_count_all": 24548400,
+    "param_count_by_module": {
+      "actors": 1248780,
+      "critics_q1": 5512710,
+      "critics_q2": 5512710,
+      "target_actors": 1248780,
+      "target_q1": 5512710,
+      "target_q2": 5512710
+    },
+    "model_weights_fp32_MiB": 93.64471435546875,
+    "replay_compact_FP32_R524288_GiB": 7.360313415527344
+  },
+  {
+    "algorithm": "matd3",
+    "actor_dim": 353,
+    "critic_joint_obs_dim": 2118,
+    "critic_joint_obs_action_dim": 2130,
+    "param_count_all": 16561200,
+    "param_count_by_module": {
+      "actors": 941580,
+      "critics_q1": 3669510,
+      "critics_q2": 3669510,
+      "target_actors": 941580,
+      "target_q1": 3669510,
+      "target_q2": 3669510
+    },
+    "model_weights_fp32_MiB": 63.17596435546875,
+    "replay_compact_FP32_R524288_GiB": 4.719017028808594
+  },
+  {
+    "algorithm": "masac",
+    "actor_dim": 553,
+    "critic_joint_obs_dim": 3318,
+    "critic_joint_obs_action_dim": 3330,
+    "param_count_all": 23302704,
+    "param_count_by_module": {
+      "actors": 1251864,
+      "critics_q1": 5512710,
+      "critics_q2": 5512710,
+      "target_q1": 5512710,
+      "target_q2": 5512710
+    },
+    "model_weights_fp32_MiB": 88.89276123046875,
+    "replay_compact_FP32_R524288_GiB": 7.360313415527344
+  },
+  {
+    "algorithm": "masac",
+    "actor_dim": 353,
+    "critic_joint_obs_dim": 2118,
+    "critic_joint_obs_action_dim": 2130,
+    "param_count_all": 15622704,
+    "param_count_by_module": {
+      "actors": 944664,
+      "critics_q1": 3669510,
+      "critics_q2": 3669510,
+      "target_q1": 3669510,
+      "target_q2": 3669510
+    },
+    "model_weights_fp32_MiB": 59.59588623046875,
+    "replay_compact_FP32_R524288_GiB": 4.719017028808594
+  }
+]

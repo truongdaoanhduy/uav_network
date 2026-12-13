@@ -94,7 +94,7 @@ def _v324_replay_3_source_ack_frames(
         s.dsdv_purge_due[e,2+5*n] = channel[e,2]
     _source_overlap_energy_v319(s,dims,e,150,power)
     if enabled[e,0] != 0:
-        sinr0=_source_frame_sinr_v319(s,dims,e,2,1,1,100,noise)
+        sinr0=_source_frame_sinr_v319(s.radio_alive,s.rx_interf_energy,s.rx_rf_exposure_v383,dims,e,2,1,1,100,noise)
         out_db[e,1]=4.3429448190325175*wp.log(sinr0)
         s.direct_ack_end[e,2]=NEVER_US
     # Third ACK from node3: 150..300us.
@@ -104,14 +104,14 @@ def _v324_replay_3_source_ack_frames(
         s.dsdv_purge_due[e,3+3*n]=channel[e,3]
     _source_overlap_energy_v319(s,dims,e,250,power)
     if enabled[e,1] != 0:
-        sinr1=_source_frame_sinr_v319(s,dims,e,2,1,2,150,noise)
+        sinr1=_source_frame_sinr_v319(s.radio_alive,s.rx_interf_energy,s.rx_rf_exposure_v383,dims,e,2,1,2,150,noise)
         out_db[e,2]=4.3429448190325175*wp.log(sinr1)
         s.direct_ack_end[e,2+n]=NEVER_US
     _source_overlap_energy_v319(s,dims,e,300,power)
     if enabled[e,2] != 0:
-        sinr2=_source_frame_sinr_v319(s,dims,e,3,1,1,150,noise)
+        sinr2=_source_frame_sinr_v319(s.radio_alive,s.rx_interf_energy,s.rx_rf_exposure_v383,dims,e,3,1,1,150,noise)
         out_db[e,3]=4.3429448190325175*wp.log(sinr2)
-    main=_source_frame_sinr_v319(s,dims,e,0,1,0,300,noise)
+    main=_source_frame_sinr_v319(s.radio_alive,s.rx_interf_energy,s.rx_rf_exposure_v383,dims,e,0,1,0,300,noise)
     out_db[e,0]=4.3429448190325175*wp.log(main)
 
 

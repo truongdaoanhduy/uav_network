@@ -1,0 +1,40 @@
+# V395 active scientific contract (explicit V336 -> V395 resolved values).
+# The V336 YAML stays immutable for source MAC/DSDV parity. This file is
+# checked by the Neighbor82 world factory to prevent unnoticed future drift.
+# Overrides for env-count, seed, horizon and permitted ablations are logged
+# separately in the runtime effective manifest/checkpoint.
+schema: V395_NEIGHBOR82_3RF_EFFECTIVE_CONTRACT_V1
+source_v336_locked: production_uavnetsim_a2a_dsdv_v336_alt100_autofov.yaml
+scientific:
+  routing_profile: neighbor82
+  neighbor82_v377: true
+  enable_peer: true
+  enable_data_mule: true
+  decentralized_peer_select: true
+  obs_schema_v2: true
+  zhang_max_fusion_v364: true
+  ds_fusion_mode: zhang_max
+  static_raw_count: true
+  ds_aoi_eta: 0.0
+  w_blackout_aoi_v395: 0.0
+  enforce_xue_blackout_c3_v395: true
+  r_tp: 0.0
+  w_aoi: 0.0
+  r_fp: 0.0
+  fp_hold: 0.0
+  hello_power_control_v337: true
+  data_power_control_v343: true
+  source_dynamic_phy_v330: false
+  uav_alt_m: 100.0
+  gcs_z_m: 0.0
+  obstacle_model: uavnetsim_a2a
+  learned_rf_max_w: 0.1
+  blackout_mac_suspend_neighbor82_only: true
+  swept_penalty_optin: true
+  energy_full_step_preflight: true
+  zhang_reward_no_shield: true
+  zhang_force_action: true
+  v_max_mps: 40.0
+  a_max_mps2: 8.0
+  uav_safe_distance_m: 50.0
+  e_max_j: 220000.0

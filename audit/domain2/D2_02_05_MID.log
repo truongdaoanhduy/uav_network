@@ -1,0 +1,37 @@
+F.                                                                       [100%]
+=================================== FAILURES ===================================
+____________ test_d2_02_xue_mass_discount_once_no_post_upload_decay ____________
+
+    def test_d2_02_xue_mass_discount_once_no_post_upload_decay():
+        import torch
+        from zhang_xue.gpu.runtime_v67 import WarpCompressedRadioNetworkV67
+        net=WarpCompressedRadioNetworkV67(1,num_uavs=6,grid_w=20,device='cpu',aoi_ewma=False)
+        gen=wp.to_torch(net.state.ledger_gen);counts=wp.to_torch(net.state.ledger_pos)
+        ages=wp.to_torch(net.state.ledger_rx_age_s)
+        gen[0,6,0,7]=1;counts[0,6,0,7]=1;ages[0,6,0,7]=math.log(2)/0.02
+        out=wp.zeros(3,dtype=wp.float32,device='cpu')
+        wp.launch(_probe_d2_fuse,1,inputs=[net.state,out,6,7,40,0.02,1,1],device='cpu')
+        got=out.numpy()
+>       assert float(got[0])==pytest.approx(0.40,abs=0.002),got
+E       AssertionError: array([0.8       , 0.        , 0.19999999], dtype=float32)
+E       assert 0.800000011920929 == 0.4 ± 0.002
+E         
+E         comparison failed
+E         Obtained: 0.800000011920929
+E         Expected: 0.4 ± 0.002
+
+tests/test_v394_domain2_fixes.py:71: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Warp 1.18.0 initialized:
+   CUDA Toolkit 13.4, CUDA driver not available (NVRTC compilation available)
+   Devices:
+     "cpu"      : "x86_64"
+   Kernel cache:
+     /home/aduy/.cache/warp/1.18.0
+Module zhang_xue.gpu.kernels.reset_v67 8db7118 load on device 'cpu' took 1.50 ms  (cached)
+Module tests.test_v394_domain2_fixes 7339239 load on device 'cpu' took 2299.64 ms  (compiled)
+----------------------------- Captured stderr call -----------------------------
+Warp CUDA warning: Could not find or load the NVIDIA CUDA driver. GPU execution will not be available.
+=========================== short test summary info ============================
+FAILED tests/test_v394_domain2_fixes.py::test_d2_02_xue_mass_discount_once_no_post_upload_decay
+1 failed, 1 passed, 3 deselected in 3.98s

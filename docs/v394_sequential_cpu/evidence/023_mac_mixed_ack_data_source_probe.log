@@ -1,0 +1,13 @@
+Warp CUDA warning: Could not find or load the NVIDIA CUDA driver. GPU execution will not be available.
+Warp 1.18.0 initialized:
+   CUDA Toolkit 13.4, CUDA driver not available (NVRTC compilation available)
+   Devices:
+     "cpu"      : "x86_64"
+   Kernel cache:
+     /home/aduy/.cache/warp/1.18.0
+Module zhang_xue.gpu.kernels.reset_v67 b260f91 load on device 'cpu' took 2.23 ms  (cached)
+Module zhang_xue.gpu.kernels.events_v67 6775461 load on device 'cpu' took 0.46 ms  (cached)
+MAC_MIXED 2 20 data_trace_exact True ack_trace_exact True source_unique 1 warp_unique 1 source_data_tx_count 4 warp_data_tx_count 4
+MAC_MIXED 2 508 data_trace_exact True ack_trace_exact True source_unique 1 warp_unique 1 source_data_tx_count 4 warp_data_tx_count 4
+MAC_MIXED 3 20 data_trace_exact True ack_trace_exact True source_unique 1 warp_unique 1 source_data_tx_count 8 warp_data_tx_count 8
+MAC_MIXED 3 508 data_trace_exact True ack_trace_exact True source_unique 1 warp_unique 1 source_data_tx_count 8 warp_data_tx_count 8

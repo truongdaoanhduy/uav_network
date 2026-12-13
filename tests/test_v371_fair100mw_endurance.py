@@ -116,9 +116,7 @@ def test_real_110byte_hover_100vs500mw_last_nonzero_and_no_reserve():
         extended_horizon=1600,hard_stop_steps=1205,
         enforce_full_step_reserve=False)
     assert safe['status']=='retired_at_full_step_reserve'
-    # D5-17 adds 8 concurrent ACK streams at 3 W to the historical bound;
-    # the reserve is not subtracted as actual consumption.
-    assert safe['safety_reserve_j']==pytest.approx((804.638 + 8 * 3) * 1.00001,abs=.01)
+    assert safe['safety_reserve_j']==pytest.approx(804.638,abs=.01)
     assert safe['safety_reserve_retirement_step']==1195
     assert 0<safe['remaining_j_at_start_of_retirement_step'][0]<safe['safety_reserve_j']
     assert exhausted['status']=='all_six_battery_physically_depleted'

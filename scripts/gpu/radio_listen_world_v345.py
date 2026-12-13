@@ -37,6 +37,9 @@ class RadioListenWorldV345(DataPowerWorldV343):
         # or the model/observation ABI.
         dims=(self.envs,NUM_CELLS)
         b=self.buffers
+        # D3-06: legacy V345 must snapshot pre-reward GCS TP for C3, just as V80.
+        b.setdefault('gcs_ds_cache_v407',wp.zeros((self.envs,NUM_CELLS,3),dtype=wp.float32,device=self.device))
+        b.setdefault('gcs_tp_active_pre_reward_v407',wp.zeros(dims,dtype=wp.uint8,device=self.device))
         b['v288_prev_ignorance']=wp.full(dims,1.0,dtype=wp.float32,device=self.device)
         b['v288_was_above']=wp.zeros(dims,dtype=wp.uint8,device=self.device)
         b['v288_u_delta']=wp.zeros(dims,dtype=wp.float32,device=self.device)

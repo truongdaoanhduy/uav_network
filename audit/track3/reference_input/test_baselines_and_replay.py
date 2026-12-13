@@ -188,20 +188,8 @@ def test_1_strict_fp32_and_vram_estimator() -> None:
     est = small_buf.estimate_vram_bytes()
     actual_bytes = sum(
         t.numel() * t.element_size()
-        for name in (
-            "obs",
-            "act_cont",
-            "act_disc",
-            "reward",
-            "terminated",
-            "truncated",
-            "boundary_id",
-            "boundary_next_obs",
-            "privileged",
-            "boundary_next_priv",
-        )
-        for t in [getattr(small_buf, name)]
-        if t is not None
+        for t in vars(small_buf).values()
+        if isinstance(t, torch.Tensor)
     )
     assert est["total_bytes"] == actual_bytes, (
         f"estimate_vram_bytes ({est['total_bytes']}) != actual tensor bytes ({actual_bytes})"
@@ -359,9 +347,9 @@ def test_2_lossless_ring_replay_wraparound_exactness() -> None:
         cur_obs = post_reset_obs
         cur_priv = post_reset_priv
 
-    # Valid sampleable steps after 15 pushes into T=6: steps 9, 10, 11, 12, 13 (frontier step 14 excluded!)
-    assert buf.valid_time_steps == T - 1 == 5
-    assert len(buf) == 5 * E == 40
+    # Latest step 14 is retained by pending_next; all T slots are sampleable.
+    assert buf.valid_time_steps == T == 6
+    assert len(buf) == T * E == 48
 
     torch.manual_seed(2026)
     batch = buf.sample(batch_size=500)
@@ -371,10 +359,11 @@ def test_2_lossless_ring_replay_wraparound_exactness() -> None:
     seen_boundary = 0
     seen_normal = 0
     seen_wrap_t5 = 0
+    seen_latest = 0
     for i in range(500):
         s = int(batch["obs"][i, 0, 0].item())
         e = int(batch["obs"][i, 0, 1].item())
-        assert 9 <= s <= 13, f"Sampled invalid or frontier step s={s} (expected 9..13)"
+        assert 9 <= s <= 14, f"Sampled overwritten step s={s} (expected 9..14)"
         assert 0 <= e < E
 
         # Exact bitwise FP32 equality checks via int32 view!
@@ -398,8 +387,10 @@ def test_2_lossless_ring_replay_wraparound_exactness() -> None:
             seen_normal += 1
         if s == 11:  # physical slot 11 % 6 == 5, wraps to next_t = 0
             seen_wrap_t5 += 1
+        if s == 14:
+            seen_latest += 1
 
-    assert seen_boundary > 0 and seen_normal > 0 and seen_wrap_t5 > 0, (
+    assert seen_boundary > 0 and seen_normal > 0 and seen_wrap_t5 > 0 and seen_latest > 0, (
         f"Expected boundary ({seen_boundary}), normal ({seen_normal}), and wrap t=5 ({seen_wrap_t5}) samples"
     )
 
@@ -844,9 +835,7 @@ def test_4_canonical_masac() -> None:
 # ---------------------------------------------------------------------------
 def test_5_end_to_end_harness_smoke() -> None:
     # 5a. Ensure fast_train_eval_2xt4 loads canonical classes (NOT silent fallbacks!)
-    if str(_THIS_DIR) not in sys.path:
-        sys.path.insert(0, str(_THIS_DIR))
-    import fast_train_eval_2xt4 as fte
+    from baselines_clean import fast_train_eval_2xt4 as fte
 
     r_buf = fte.build_replay_buffer(8, 6, 6, 90, 4, 8, DEVICE)
     a_matd3 = fte.build_agent("matd3", True, 6, 90, 4, 8, DEVICE, 44)
@@ -856,7 +845,7 @@ def test_5_end_to_end_harness_smoke() -> None:
     assert type(a_masac).__name__ == "CanonicalMASACFP32", f"Got fallback MASAC: {type(a_masac).__name__}"
 
     # 5b. Execute CLI --self-test for both MATD3 and MASAC on CPU
-    script = str(_THIS_DIR / "fast_train_eval_2xt4.py")
+    script = str(Path(fte.__file__).resolve())
     for algo in ("matd3", "masac"):
         cmd = [sys.executable, script, "--self-test", "--algo", algo]
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)

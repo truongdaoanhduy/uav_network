@@ -133,7 +133,6 @@ class _NetworkLifecycleMixin:
         self.gcs_last_rx_us = np.full(self.num_cells, -1, dtype=np.int64)
         # Latest novel origin snapshot, even when its generation predates the freshest origin.
         self.gcs_last_novel_rx_us = np.full(self.num_cells, -1, dtype=np.int64)
-        self.gcs_trigger_gen_s = np.full(self.num_cells, -1, dtype=np.int32)
 
         # Per-radio TX airtime (us) — resets each env step by caller
         self.step_tx_airtime_us = np.zeros(self.radio_n, dtype=np.int64)
@@ -197,7 +196,6 @@ class _NetworkLifecycleMixin:
         self.gcs_latest_u_s.fill(-1)
         self.gcs_last_rx_us.fill(-1)
         self.gcs_last_novel_rx_us.fill(-1)
-        self.gcs_trigger_gen_s.fill(-1)
         self.step_tx_airtime_us.fill(0)
         for k in self.stats:
             self.stats[k] = 0

@@ -1,5 +1,6 @@
 """V242 targeted contracts: explicit pre-fix RED cases, same oracle on CPU and CUDA."""
 from __future__ import annotations
+from zhang_xue.gpu.network_view_v411_select_routable_slot_v67 import NV411_select_routable_slot_v67_0,NV411_select_routable_slot_v67_1
 import math
 from types import SimpleNamespace
 import numpy as np
@@ -17,7 +18,7 @@ from zhang_xue.mobility.flight_safety_energy import ZengBatteryConfig,uav_step_e
 from zhang_xue.gpu.state_v67 import NetworkBuffersV67,SimDimsV67
 @wp.kernel
 def _probe_retx_slot(s:NetworkBuffersV67,d:SimDimsV67,out:wp.array(dtype=wp.int32)):
-    out[0]=_select_routable_slot_v67(s,d,0,0,0)
+    out[0]=_select_routable_slot_v67(NV411_select_routable_slot_v67_0(active_slot=s.active_slot,backoff_rem=s.backoff_rem,dsdv_purge_due=s.dsdv_purge_due,frozen=s.frozen,now=s.now,overflow=s.overflow,pending_dst=s.pending_dst,pending_entries=s.pending_entries,pending_expiry=s.pending_expiry,pending_seq=s.pending_seq,pending_valid=s.pending_valid,q_count=s.q_count,q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order),NV411_select_routable_slot_v67_1(q_pid=s.q_pid,q_seq=s.q_seq,q_src=s.q_src,q_type=s.q_type,q_upstream_ttl=s.q_upstream_ttl,q_used=s.q_used,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,source_attempt_count=s.source_attempt_count,source_attempt_expiry=s.source_attempt_expiry,source_attempt_key=s.source_attempt_key,stats_drop=s.stats_drop,stats_ttl=s.stats_ttl),d,0,0,0)
 
 @wp.kernel
 def _probe_rng(out:wp.array(dtype=wp.uint32)):

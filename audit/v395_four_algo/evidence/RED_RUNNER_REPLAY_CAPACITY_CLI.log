@@ -1,0 +1,74 @@
+usage: unified_e2e_train_eval_2xt4.py [-h]
+                                      [--algo {matd3,masac,fast_matd3_simbav2,flash_masac_dist}]
+                                      [--dist-loss {c51,hl_gauss}]
+                                      [--xy-geometry {radial_disk,box}]
+                                      [--reward-mode REWARD_MODE]
+                                      [--share-param | --independent-param]
+                                      [--num-envs NUM_ENVS]
+                                      [--replay-steps-per-env REPLAY_STEPS_PER_ENV]
+                                      [--boundary-capacity BOUNDARY_CAPACITY]
+                                      [--batch-size BATCH_SIZE] [--utd UTD]
+                                      [--outer-steps OUTER_STEPS]
+                                      [--warmup-outer-steps WARMUP_OUTER_STEPS]
+                                      [--horizon HORIZON] [--obs-dim OBS_DIM]
+                                      [--cont-dim CONT_DIM]
+                                      [--disc-dim DISC_DIM]
+                                      [--eval-envs EVAL_ENVS]
+                                      [--eval-interval EVAL_INTERVAL]
+                                      [--eval-horizon EVAL_HORIZON]
+                                      [--eval-tail-silent-steps EVAL_TAIL_SILENT_STEPS]
+                                      [--log-interval LOG_INTERVAL]
+                                      [--mode {dual_seed,train_plus_async_eval,single_gpu}]
+                                      [--device DEVICE]
+                                      [--eval-device EVAL_DEVICE]
+                                      [--seed SEED] [--seed2 SEED2]
+                                      [--compile] [--strict-host-checks]
+                                      [--checkpoint-dir CHECKPOINT_DIR]
+                                      [--checkpoint-interval CHECKPOINT_INTERVAL]
+                                      [--save-full-checkpoint]
+                                      [--resume-from RESUME_FROM]
+                                      [--use-warp-world |
+                                      --synthetic-self-test] [--self-test]
+
+Unified End-to-End Kaggle 2xT4 FP32 Training & Vectorized Eval Runner
+
+options:
+  -h, --help            show this help message and exit
+  --algo {matd3,masac,fast_matd3_simbav2,flash_masac_dist}
+  --dist-loss {c51,hl_gauss}
+  --xy-geometry {radial_disk,box}
+  --reward-mode REWARD_MODE
+  --share-param
+  --independent-param
+  --num-envs NUM_ENVS
+  --replay-steps-per-env REPLAY_STEPS_PER_ENV
+  --boundary-capacity BOUNDARY_CAPACITY
+  --batch-size BATCH_SIZE
+  --utd UTD
+  --outer-steps OUTER_STEPS
+  --warmup-outer-steps WARMUP_OUTER_STEPS
+  --horizon HORIZON
+  --obs-dim OBS_DIM
+  --cont-dim CONT_DIM
+  --disc-dim DISC_DIM
+  --eval-envs EVAL_ENVS
+  --eval-interval EVAL_INTERVAL
+  --eval-horizon EVAL_HORIZON
+  --eval-tail-silent-steps EVAL_TAIL_SILENT_STEPS
+  --log-interval LOG_INTERVAL
+  --mode {dual_seed,train_plus_async_eval,single_gpu}
+  --device DEVICE
+  --eval-device EVAL_DEVICE
+  --seed SEED
+  --seed2 SEED2
+  --compile
+  --strict-host-checks
+  --checkpoint-dir CHECKPOINT_DIR
+  --checkpoint-interval CHECKPOINT_INTERVAL
+  --save-full-checkpoint
+  --resume-from RESUME_FROM
+  --use-warp-world      Use real V394 Neighbor82 Warp simulator (production
+                        default).
+  --synthetic-self-test
+                        Synthetic environment for correctness smoke ONLY.
+  --self-test           Run fast smoke benchmark using SyntheticNeighbor82Env.

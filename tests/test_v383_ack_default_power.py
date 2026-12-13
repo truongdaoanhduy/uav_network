@@ -12,7 +12,7 @@ def start_mac_ack(s: NetworkBuffersV67,d: SimDimsV67,out:wp.array2d(dtype=wp.flo
     e=wp.tid()
     _start_v67(s,d,e,0,120,1,1,1,0.5,1.0,4.389577e-13,4.0,wp.uint32(0))
     out[e,0]=s.frame_tx_power[e,0]
-    out[e,1]=_v337_main_tx_w(s,d,e,0,0.5)
+    out[e,1]=_v337_main_tx_w(s.frame_tx_power,s.state,d,e,0,0.5)
 
 @pytest.mark.parametrize('explicit',[None,.1,.5])
 def test_mac_ack_inherits_current_power_unless_explicitly_configured(explicit):

@@ -1,0 +1,13 @@
+=== Running: 1. Strict FP32 & VRAM Estimator ===
+  [OK] VRAM estimator = 2.1870 GiB (2,348,228,664 bytes); all tensors strict FP32.
+=== Running: 2. Ring Replay Boundary & Wrap-Around Exactness (bounded by F) ===
+  [OK] 2.5 wraps exact bitwise FP32 match on 500/500 samples (boundary=47, normal=453, wrap_t5=79); overflow test valid=500/500 all exact.
+=== Running: 3. CanonicalMATD3FP32 (4 modes + contracts) ===
+  [OK] CanonicalMATD3FP32 passed all 4 modes (act, 10 updates, alive-mask, dead-grad=0, term/trunc, save/load).
+=== Running: 4. CanonicalMASACFP32 (4 modes + contracts) ===
+  [OK] CanonicalMASACFP32 passed all 4 modes (act, LOG_STD bounds, 10 updates, exact zero log_alpha_d drift on valid_count==1, alive-mask, save/load).
+=== Running: 5. End-to-End Harness Smoke Test ===
+  [OK] fast_train_eval_2xt4.py --self-test --algo matd3: updates=22, env_sps=1824.2, eval_ret=3.439
+  [OK] fast_train_eval_2xt4.py --self-test --algo masac: updates=22, env_sps=1386.9, eval_ret=8.081
+
+SUMMARY: 5/5 passed, 0 failed.

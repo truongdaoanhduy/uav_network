@@ -1,0 +1,43 @@
+...F...............F                                                     [100%]
+=================================== FAILURES ===================================
+_____ test_legacy_sum_world_unchanged_for_comparison_and_frozen_baselines ______
+
+    def test_legacy_sum_world_unchanged_for_comparison_and_frozen_baselines():
+        from scripts.gpu.hello_data_experiment_v338 import make_world_params
+        from zhang_xue.gpu.mission_v288 import WarpParallelMissionV288
+        p=make_world_params(envs=1,steps=12,seed=44)
+        assert p.zhang_max_fusion_v364 is False
+>       w=WarpParallelMissionV288(p)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_v364_zhang_max_production_antispam.py:97: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <zhang_xue.gpu.mission_v288.WarpParallelMissionV288 object at 0x714ec4c6fe00>
+params = GPUWorldV80Params(envs=1, device='cpu', seed=44, queue_capacity=200, data_frame_profile='uavnetsim_plus_ds_app', packe...y_v345=False, ack_power_w_v373=0.1, gcs_hello_power_w_v373=0.1, radio_idle_power_w_v345=0.0, radio_rx_power_w_v345=0.0)
+
+    def __init__(self,params):
+        if (not params.zhang_reward_no_shield or not params.zhang_force_action
+            or params.exploration_reward_mode!='ds_ignorance' or params.w_loc_team!=0.
+            or params.r_tp!=0.0):
+>           raise ValueError('V288 locks no shield, Zhang force, and disables legacy cognitive reward')
+E           ValueError: V288 locks no shield, Zhang force, and disables legacy cognitive reward
+
+research/zhang_xue/src/zhang_xue/gpu/mission_v288.py:156: ValueError
+__ test_max_mode_is_rejected_for_decaying_nonraw_evidence_or_nonboolean_flag ___
+
+    def test_max_mode_is_rejected_for_decaying_nonraw_evidence_or_nonboolean_flag():
+        from dataclasses import replace
+        from scripts.gpu.hello_data_experiment_v338 import make_world_params
+        base=make_world_params(envs=1,steps=12,seed=44)
+>       with pytest.raises(ValueError,match='nondecaying raw cumulative'):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'nondecaying raw cumulative'
+E         Actual message: 'Zhang MAX requires static_raw_count=True; AoI is upload-delay mass discount'
+
+tests/test_v364_zhang_max_production_antispam.py:327: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_v364_zhang_max_production_antispam.py::test_legacy_sum_world_unchanged_for_comparison_and_frozen_baselines
+FAILED tests/test_v364_zhang_max_production_antispam.py::test_max_mode_is_rejected_for_decaying_nonraw_evidence_or_nonboolean_flag
+2 failed, 18 passed in 3.49s

@@ -14,17 +14,22 @@ if HAS_WARP:
     def _native_cell_local_fu_v280(
         net: NetworkBuffersV67,
         pos: wp.array3d(dtype=wp.float32),
+        battery: wp.array2d(dtype=wp.float32),
         ep_step: wp.array(dtype=wp.int32),
         out: wp.array3d(dtype=wp.float32),
         logmf: wp.float64, logme: wp.float64, eta: float, static_raw_count: int,
         outside_is_unknown: int, zhang_max: int,
     ):
         e, u = wp.tid()
+        if battery[e,u]<=0.0:
+            out[e,u,0]=0.0
+            out[e,u,1]=1.0
+            return
         # Under V284 no-shield, UAVs can leave 1km^2. Do not alias an
         # out-of-domain location to a border DS cell that was never observed.
         if outside_is_unknown != 0 and (
-            pos[e,u,0] < 0.0 or pos[e,u,0] >= 1000.0
-            or pos[e,u,1] < 0.0 or pos[e,u,1] >= 1000.0
+            pos[e,u,0] < 0.0 or pos[e,u,0] > 1000.0
+            or pos[e,u,1] < 0.0 or pos[e,u,1] > 1000.0
         ):
             out[e,u,0]=0.0
             out[e,u,1]=1.0
@@ -41,7 +46,7 @@ if HAS_WARP:
         out[e, u, 1] = mass[2]  # U: unresolved mass
 
 
-def local_ds_from_world_v280(world, *, learner_device: str):
+def local_ds_from_world_v280(world, *, learner_device: str, only_mask_u8=None):
     """Return (E,6,2) native F/U on learner device. Persistent tiny scratch.
 
     No host readback of the DS ledger, no lookahead truth, no network oracle.
@@ -59,12 +64,22 @@ def local_ds_from_world_v280(world, *, learner_device: str):
     if buf is None:
         buf = wp.zeros((world.envs, 6, 2), dtype=wp.float32, device=world.device)
         world._zhang_local_ds_scratch_v280 = buf
-    world._launch(_native_cell_local_fu_v280, (world.envs, 6), [
-        world.network.state, world.buffers["positions"],
+    use_fp32=bool(world.logmf==world.logme)
+    if use_fp32:
+        from zhang_xue.gpu.kernels.ds_fp32_obs_v404 import _native_cell_local_fu_fp32_v404
+    kernel=(_native_cell_local_fu_fp32_v404 if use_fp32 else _native_cell_local_fu_v280)
+    if only_mask_u8 is not None:
+        if not use_fp32:
+            raise ValueError('Masked local DS requires symmetric FP32 prior')
+        from zhang_xue.gpu.kernels.ds_fp32_obs_v404 import _native_cell_local_fu_fp32_masked_v409
+        kernel=_native_cell_local_fu_fp32_masked_v409
+    world._launch(kernel, (world.envs, 6), [
+        world.network.state, world.buffers["positions"],world.buffers["battery"],
         world.buffers["episode_step"], buf,
-        float(world.logmf), float(world.logme),
+        *([float(world.logmf)] if use_fp32 else [float(world.logmf),float(world.logme)]),
         float(world.params.ds_aoi_eta), int(world.params.static_raw_count),
         int(getattr(world.params,"zhang_reward_no_shield",False)),
         int(world.params.zhang_max_fusion_v364),
+        *([only_mask_u8] if only_mask_u8 is not None else []),
     ])
-    return wp.to_torch(buf).to(device=learner_device, dtype=torch.float32,copy=True)
+    return wp.to_torch(buf).to(device=learner_device, dtype=torch.float32,copy=(only_mask_u8 is None))

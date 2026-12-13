@@ -14,7 +14,6 @@ def test_violation_diagnostics_obey_selective_episode_reset_and_blocked_step():
     w._launch(_zhang_penalty_v284,2,[b['positions'],b['battery'],w.build_wp,
         len(w.buildings),w.b_stride,50.,b['reward'],b['reward_components'],
         b['safety_reason'],b['zhang_violations'],blocked,30.,20.])
-    # D5-18 intentional semantic correction (RED on former expectation):
-    # blocked step is a no-op; preserve the final violation evidence until
-    # the *selective episode reset* clears the selected world's counters.
-    assert (b['zhang_violations'].numpy()==7).all()
+    # V399: blocked steps must not re-count previous violations; the
+    # per-step diagnostics reset to zero before the blocked early return.
+    assert (b['zhang_violations'].numpy()==0).all()

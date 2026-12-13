@@ -1,0 +1,21 @@
+..F                                                                      [100%]
+=================================== FAILURES ===================================
+____________ test_masac_counterfactual_rf_matches_executed_dead_rf _____________
+
+    def test_masac_counterfactual_rf_matches_executed_dead_rf():
+        from tests.test_v60_algorithm_smoke import _config
+        from uav_network.algorithms.masac.learner import MASAC
+        c=_config('masac');c.network.power_control='learned';m=MASAC(c,21,126)
+        obs=torch.zeros(2,21);obs[:,-7:]=1.
+        raw,logp,probs,logs=m._sample(m.actors[0],obs)
+>       assert (raw[:,:2]==0.).all() and (raw[:,2]==-1.).all()
+E       assert (tensor(True) and tensor(False))
+E        +  where tensor(True) = <built-in method all of Tensor object at 0x7be7b27b6080>()
+E        +    where <built-in method all of Tensor object at 0x7be7b27b6080> = tensor([[0., 0.],\n        [-0., 0.]], grad_fn=<SliceBackward0>) == 0.0.all
+E        +  and   tensor(False) = <built-in method all of Tensor object at 0x7be7b27b6850>()
+E        +    where <built-in method all of Tensor object at 0x7be7b27b6850> = tensor([0., -0.], grad_fn=<SelectBackward0>) == -1.0.all
+
+tests/test_v388_core_rf_canonical.py:21: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_v388_core_rf_canonical.py::test_masac_counterfactual_rf_matches_executed_dead_rf
+1 failed, 2 passed in 1.94s

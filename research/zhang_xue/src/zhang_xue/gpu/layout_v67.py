@@ -81,6 +81,7 @@ def make_shapes_v67(
         "rng": ((r_n,), np.uint64),
         "hello_rng": ((2*r_n,), np.uint64),  # [0:R] HELLO RNG, [R:2R] source channel RNG
         "radio_alive": ((r_n,), np.uint8),
+        "radio_in_blackout_v396": ((r_n,), np.uint8),
         "gain": ((r_n, r_n), np.float32),
         "state": ((r_n,), np.int8),
         "deadline": ((r_n,), np.int32),
@@ -174,7 +175,7 @@ def make_shapes_v67(
         "q_arrival": ((r_n, q_cap), np.int32),
         # [0:Q] immutable packet expiration; [Q:2Q] source DSDV waiting check
         # due (0=normal TX queue; nonzero=waiting_list).
-        "q_expiry": ((r_n, 3*q_cap), np.int32),  # [0:Q] expiration; [Q:2Q] waiting tag; [2Q:3Q] source channel
+        "q_expiry": ((r_n, 4*q_cap), np.int32),  # [0:Q] effective TTL; [Q:2Q] waiting tag; [2Q:3Q] channel; [3Q:4Q] blackout extension
         "q_visited": ((r_n, q_cap), np.uint32),
         "q_hops": ((r_n, q_cap), np.uint8),
         "q_upstream_ttl": ((r_n, q_cap), np.uint16),

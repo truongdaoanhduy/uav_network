@@ -9,7 +9,7 @@ from zhang_xue.gpu.metrics_v312 import read_uavnetsim_gcs_metrics_v312
 @wp.kernel
 def _register_original_failure_v394(s:NetworkBuffersV67,d:SimDimsV67):
     e=wp.tid()
-    pdr_offer_v251(s,e,0,1,s.now[e]+PKT_TTL_US)
+    pdr_offer_v251(s.pdr_cohort_v308_enabled,s.pdr_expiry,s.pdr_expiry_v308,s.pdr_gcs_offered,s.pdr_invalid,s.pdr_offer_idx,s.pdr_seq,s.pdr_seq_v308,e,0,1,s.now[e]+PKT_TTL_US)
 
 
 def test_actual_zero_gain_radio_transmission_expires_and_pdr_zero():

@@ -33,12 +33,13 @@ def test_eval_uses_torch_borrowed_stream_for_warp_step():
     assert any(any(call in ast.walk(w) for call in step_calls) for w in scoped_blocks)
 
 
-def test_direct_constructed_gpu_params_reject_unused_tp_unlatch():
-    """Cannot bypass from_scenario() guard by building GPUWorldV79Params directly."""
+def test_direct_constructed_gpu_params_v401_tp_unlatch_optin_is_supported():
+    """D3-06: genuine live GCS belief, default false remains V395 compatible."""
     from zhang_xue.gpu.mission_v79 import GPUWorldV79Params
-    with pytest.raises(ValueError,match="enable_tp_unlatch"):
-        GPUWorldV79Params(enable_tp_unlatch=True).validate()
+    assert GPUWorldV79Params(enable_tp_unlatch=True).validate() is None
     assert GPUWorldV79Params(enable_tp_unlatch=False).validate() is None
+    with pytest.raises(ValueError,match="boolean|bool"):
+        GPUWorldV79Params(enable_tp_unlatch=1).validate()
 
 
 def test_masked_matd3_actual_actor_and_polyak_path_after_two_updates():

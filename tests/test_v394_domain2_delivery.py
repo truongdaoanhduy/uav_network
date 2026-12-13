@@ -60,14 +60,14 @@ def test_d2_06_uq88_256_equals_one_not_256():
     assert int(n.data['gcs_max_pos_hwm'].numpy()[0,1])==256
 
 
-def test_d2_05_neighbor82_real_phy_mac_ack_e2e_cpu_18_steps():
+def test_d2_05_neighbor82_100mw_real_phy_mac_ack_e2e_cpu_18_steps():
     import torch
     from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365
     w=make_one_hop_world_v365(envs=1,seed=44,hello_frame_bytes=82,neighbor82_v377=True)
     assert w.params.static_raw_count and w.params.enforce_xue_blackout_c3_v395
     xy=wp.zeros((1,6,2),dtype=wp.float32,device='cpu')
     destination=wp.full((1,6),7,dtype=wp.int32,device='cpu')
-    power=torch.full((1,6),.5,dtype=torch.float32)
+    power=torch.full((1,6),.1,dtype=torch.float32)  # Miền1 Neighbor82 physical cap
     for _ in range(18):
         w.step_radio_power(xy,destination,power,power)
         assert int(w.network.data['overflow'].numpy()[0])==0

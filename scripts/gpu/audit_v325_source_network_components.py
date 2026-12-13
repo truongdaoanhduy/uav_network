@@ -63,9 +63,8 @@ def audit() -> dict:
         SOURCE_CHANNEL_OVERLAP_LIMIT, UPSTREAM_HELLO_US, HELLO_V89_TX_US,
     )
 
-    pinned = subprocess.check_output(
-        ["git", "-C", str(UPSTREAM), "rev-parse", "HEAD"], text=True
-    ).strip()
+    from scripts.gpu.v309_uavnetsim_borrowed_contract import verify_pinned_upstream_files
+    pinned,_=verify_pinned_upstream_files(ROOT)
     if pinned != PIN or SOURCE["source_pin"] != PIN:
         raise RuntimeError(f"Original UavNetSim pin mismatched: {pinned!r}")
     status = subprocess.run(
@@ -258,9 +257,9 @@ def audit() -> dict:
         "effective_mission":config,
         "source_checked_classes":sorted(list(classes)),
         "source_code_contract_status":"PASS",
-        "audited_branch":subprocess.check_output(
+        "audited_branch":(subprocess.check_output(
             ["git","-C",str(ROOT),"branch","--show-current"],text=True,
-        ).strip(),
+        ).strip() if (ROOT/'.git').exists() else 'verified_source_archive_no_git'),
         "source_policy":rows,
         "high_risk_remaining":[
             "SimPy simultaneous event ordering and source wait/ACK coroutine interleavings are not exhaustively equivalent",

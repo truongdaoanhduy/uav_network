@@ -1,0 +1,23 @@
+Warp 1.18.0 initialized:
+   CUDA Toolkit 12.9, Driver 13.2
+   Devices:
+     "cpu"      : "x86_64"
+     "cuda:0"   : "NVIDIA GeForce RTX 3060" (12 GiB, sm_86, mempool enabled)
+   Kernel cache:
+     /root/.cache/warp/1.18.0
+Module scripts.gpu.gcs_information_gain_v387 08c37e4 load on device 'cpu' took 1.62 ms  (cached)
+Module zhang_xue.gpu.mission_v288 4239f66 load on device 'cpu' took 0.40 ms  (cached)
+Module zhang_xue.gpu.gcs_ds_cache_v407 2a36b70 load on device 'cpu' took 0.41 ms  (cached)
+Module zhang_xue.gpu.kernels.diagnostic_reset_v383 8889397 load on device 'cpu' took 0.40 ms  (cached)
+Module zhang_xue.gpu.kernels.blackout_aoi_v395 5c7a39c load on device 'cpu' took 0.37 ms  (cached)
+Module zhang_xue.gpu.kernels.reset_v67 233b3ce load on device 'cpu' took 0.38 ms  (cached)
+Module zhang_xue.gpu.kernels.random_scene_v230 a929685 load on device 'cpu' took 0.40 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_reset_obs a89713e load on device 'cpu' took 0.55 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v93_validation 7d9c2e4 load on device 'cpu' took 0.46 ms  (cached)
+Module zhang_xue.gpu.kernels.gcs_rf_v323 ac66a83 load on device 'cpu' took 0.44 ms  (cached)
+Module zhang_xue.gpu.kernels.phy_v67 e26f648 load on device 'cpu' took 0.42 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v89_hello_peer d16f590 load on device 'cpu' took 0.48 ms  (cached)
+Module scripts.gpu.one_hop_world_v365 424f796 load on device 'cpu' took 0.44 ms  (cached)
+Module step_v67_masked_ecddc673 f6503ee load on device 'cpu' took 0.51 ms  (cached)
+Module zhang_xue.gpu.kernels.inject_v67 c1da0fb load on device 'cpu' took 0.45 ms  (cached)
+METRICS={"aggregation": "per_world", "all_valid_cohorts": true, "caveat": "Neighbor82 actor-selected next hops; not source-derived DSDV multihop. PDR at cutoff, with pending cohort maturity reported separately.", "routing_mode": "neighbor82", "rows": [{"active_unmatured_cohorts_in_ring": 0, "average_forward_hops": 2.4, "cohort_invalid": false, "delivered_to_gcs": 5, "gcs_delivered_wire_bits": 2048, "generated_to_gcs": 10, "hello_generated": 14, "hello_only_routing_load": 2.8, "mean_e2e_delay_ms": 20.0, "pdr_definition": "received_unique_gcs_data/generated_unique_gcs_data", "pdr_matured_at_cutoff": true, "pdr_percent_at_cutoff": 50.0, "time_us": 600000, "window_goodput_kbps": 2048000.0, "world": 0}, {"active_unmatured_cohorts_in_ring": 0, "average_forward_hops": 2.4, "cohort_invalid": false, "delivered_to_gcs": 5, "gcs_delivered_wire_bits": 2048, "generated_to_gcs": 10, "hello_generated": 14, "hello_only_routing_load": 2.8, "mean_e2e_delay_ms": 20.0, "pdr_definition": "received_unique_gcs_data/generated_unique_gcs_data", "pdr_matured_at_cutoff": true, "pdr_percent_at_cutoff": 50.0, "time_us": 600000, "window_goodput_kbps": 2048000.0, "world": 1}], "source": "Neighbor82 direct-neighbor application GCS packet counters; not UavNetSim DSDV parity", "whole_uavnetsim_metrics_equivalence": false}

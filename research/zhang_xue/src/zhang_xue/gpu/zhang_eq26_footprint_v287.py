@@ -22,6 +22,7 @@ if HAS_WARP:
     @wp.kernel
     def _zhang_eq26_footprint_v287(
         positions: wp.array3d(dtype=wp.float32),
+        battery: wp.array2d(dtype=wp.float32),
         buildings: wp.array2d(dtype=wp.float32),
         output: wp.array3d(dtype=wp.float32),
         num_buildings: int,
@@ -36,6 +37,8 @@ if HAS_WARP:
         for k in range(MAX_NFZ_V286):
             output[e,u,2*k] = 1.0
             output[e,u,2*k+1] = 1.0
+        if battery[e,u]<=0.0:
+            return
         # Zhang Eq.(26): detected relative-center positions, then R padding.
         # Deterministic selection is nearest-center-first (ties by scene index).
         last_d2 = float(-1.0)
@@ -86,14 +89,14 @@ def eq26_footprint_from_world_v287(world, *, learner_device: str):
         raise ValueError('V287 requires at most 20 rectangular buildings')
     if int(world.buffers['positions'].shape[1]) < 6:
         raise ValueError('V287 requires six UAV slots')
-    if not 0.0 < float(p.fov_radius_m) <= 200.0:
+    if not 0.0 < float(p.fov_radius_m) <= 250.0:
         raise ValueError('V287 invalid footprint-sensing radius')
     if getattr(world,'_zhang_eq26_footprint_scratch_v287',None) is None:
         world._zhang_eq26_footprint_scratch_v287 = wp.empty(
             (world.envs,6,NFZ_OBS_DIM_V286),dtype=wp.float32,device=world.device)
     cache=world._zhang_eq26_footprint_scratch_v287
     world._launch(_zhang_eq26_footprint_v287, (world.envs,6), [
-        world.buffers['positions'],world.build_wp,cache,
+        world.buffers['positions'],world.buffers['battery'],world.build_wp,cache,
         num_buildings,int(world.b_stride),float(p.fov_radius_m),1000.0,
     ])
     return wp.to_torch(cache).to(device=learner_device,dtype=torch.float32,copy=True)

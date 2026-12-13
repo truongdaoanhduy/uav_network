@@ -83,10 +83,7 @@ def test_gcs_freshest_generation_and_rx_timestamp_stay_paired(device, second_gen
     else:
         # Same-generation novel evidence refreshes the pair as on the CPU.
         assert second_rx > epoch + 105_000_000
-    # D2-12 reward uses the last novel packet, preserving the cell pair above.
-    assert n["gcs_trigger_gen"].numpy()[0,cid] == second_gen
-    trigger_rx = int(n["gcs_trigger_rx_us"].numpy()[0,cid])
-    pair_age = (trigger_rx - epoch) / 1e6 - second_gen
+    pair_age = (second_rx - epoch) / 1e6 - latest
     expected = params.r_tp + params.w_aoi * np.exp(-pair_age / params.t_ref_s)
     assert w["reward_components"].numpy()[0, 1] == pytest.approx(expected)
 

@@ -21,6 +21,6 @@ def test_rejected_neighbor_sequence_cannot_overwrite_decoded_telemetry(stored,fr
     n.data['hello_rx_pose'].numpy()[0,0,1,:]=.1
     n.data['hello_active_pose'].numpy()[0,1,:]=.9
     wp.launch(receive,dim=1,inputs=[n.state,n.dims],device='cpu')
-    # D4-11: decoded pose is the TX snapshot, cache lifetime starts at RX=100.
+    # RX cache records successful receive time, not the old active TX timestamp.
     assert int(n.data['hello_rx_at_us'].numpy()[0,0,1])==(100 if accepted else 50)
     assert float(n.data['hello_rx_pose'].numpy()[0,0,1,0])==pytest.approx(.9 if accepted else .1)

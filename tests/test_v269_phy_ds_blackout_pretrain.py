@@ -137,7 +137,7 @@ def _v269_hello_rx(s:NetworkBuffersV67,dims:SimDimsV67):
 
 @wp.kernel
 def _v269_ack_rx(s:NetworkBuffersV67,dims:SimDimsV67,src:int):
-    _deliver_e2e_ack_v67(s,dims,0,0,src,1001)
+    _deliver_e2e_ack_v67(s.ack_origin_gen,s.delivered_ack_ptr,s.delivered_ack_seq,s.now,s.pending_dst,s.pending_entries,s.pending_expiry,s.pending_seq,s.pending_valid,s.pending_word0,s.stats_e2e,dims,0,0,src,1001)
 
 
 @pytest.mark.parametrize('device',['cpu','cuda:0'])

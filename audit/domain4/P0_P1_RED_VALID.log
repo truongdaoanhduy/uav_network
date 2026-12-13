@@ -1,0 +1,53 @@
+F.F                                                                      [100%]
+=================================== FAILURES ===================================
+_________ test_d4_01_full_attempt_table_preflight_before_any_mutation __________
+
+    def test_d4_01_full_attempt_table_preflight_before_any_mutation():
+        n=WarpCompressedRadioNetworkV67(1,num_uavs=2,grid_w=2,device='cpu',routing_profile='dsdv')
+        assert SOURCE_ATTEMPT_CAP==512
+        n.data['source_attempt_key'].numpy()[0,0,0,:]=np.arange(1,513,dtype=np.int32)
+        n.data['source_attempt_expiry'].numpy()[0,0,0,:]=10_000_000
+        out=wp.zeros(5,dtype=wp.int32,device='cpu')
+        wp.launch(_d4_start_full,1,[n.state,n.dims,out],device='cpu')
+        a=out.numpy().tolist()
+        assert a[0]==1
+>       assert a[1:]==[ST_BACKOFF,100,0,0],a
+E       AssertionError: [1, 2, 100, 1, 0]
+E       assert [2, 100, 1, 0] == [2, 100, 0, 0]
+E         
+E         At index 2 diff: 1 != 0
+E         Use -v to get more diff
+
+tests/test_v394_domain4_mac.py:31: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Warp 1.18.0 initialized:
+   CUDA Toolkit 13.4, CUDA driver not available (NVRTC compilation available)
+   Devices:
+     "cpu"      : "x86_64"
+   Kernel cache:
+     /home/aduy/.cache/warp/1.18.0
+Module zhang_xue.gpu.kernels.reset_v67 29aa169 load on device 'cpu' took 1.41 ms  (cached)
+Module tests.test_v394_domain4_mac 0a723e2 load on device 'cpu' took 0.25 ms  (cached)
+----------------------------- Captured stderr call -----------------------------
+Warp CUDA warning: Could not find or load the NVIDIA CUDA driver. GPU execution will not be available.
+_______ test_d4_05_eviction_preserves_pending_when_packet_was_sent[1-1] ________
+
+attempted = 1, expected = 1
+
+    @pytest.mark.parametrize('attempted,expected',[(0,0),(1,1)])
+    def test_d4_05_eviction_preserves_pending_when_packet_was_sent(attempted,expected):
+        n=WarpCompressedRadioNetworkV67(1,num_uavs=2,grid_w=2,q_cap=2,device='cpu',
+           routing_profile='neighbor82',neighbor82_v377=True,enable_peer_telemetry=True)
+        out=wp.zeros(3,dtype=wp.int32,device='cpu')
+        wp.launch(_d4_eviction,1,[n.state,n.dims,attempted,out],device='cpu')
+>       assert out.numpy().tolist()==[expected,1,2]
+E       assert [0, 1, 2] == [1, 1, 2]
+E         
+E         At index 0 diff: 0 != 1
+E         Use -v to get more diff
+
+tests/test_v394_domain4_mac.py:54: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_v394_domain4_mac.py::test_d4_01_full_attempt_table_preflight_before_any_mutation
+FAILED tests/test_v394_domain4_mac.py::test_d4_05_eviction_preserves_pending_when_packet_was_sent[1-1]
+2 failed, 1 passed in 0.45s

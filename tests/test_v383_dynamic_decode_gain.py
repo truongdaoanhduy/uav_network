@@ -23,7 +23,7 @@ def overlap_then_gain_refresh(s: NetworkBuffersV67, d: SimDimsV67, old: float,
     s.gain[e,0,2]=0.002
     s.gain[e,1,2]=0.004
     _source_overlap_energy_v319(s,d,e,100,0.1)
-    out[e]=_source_frame_sinr_v319(s,d,e,0,2,0,100,0.00001)
+    out[e]=_source_frame_sinr_v319(s.radio_alive,s.rx_interf_energy,s.rx_rf_exposure_v383,d,e,0,2,0,100,0.00001)
 
 @pytest.mark.parametrize('old_gain',[0.0,0.001,0.01])
 def test_integrated_gain_preserves_completed_interference_without_retroactive_reweight(old_gain):

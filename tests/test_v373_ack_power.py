@@ -130,7 +130,7 @@ def _v373_no_self_interference_single_ack(
     _source_overlap_energy_v319(s,d,e,120,0.1)
     idx=n+(2*0+1)*n+1
     out[e,0]=s.rx_interf_energy[e,idx]
-    out[e,1]=_source_frame_sinr_v319(s,d,e,0,1,1,120,4.3895770929e-13)
+    out[e,1]=_source_frame_sinr_v319(s.radio_alive,s.rx_interf_energy,s.rx_rf_exposure_v383,d,e,0,1,1,120,4.3895770929e-13)
 
 
 def test_v373_ack_self_interference_is_subtracted_at_actual_ack_power():

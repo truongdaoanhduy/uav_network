@@ -1,0 +1,45 @@
+FFFF                                                                     [100%]
+=================================== FAILURES ===================================
+______ test_ack_learned_actor_is_real_fifth_continuous_action_and_float32 ______
+
+    def test_ack_learned_actor_is_real_fifth_continuous_action_and_float32():
+>       m=HybridMATD3V344(obs_dim=90,device='cpu',learn_ack_power=True,max_learned_power_w=.1)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: HybridMATD3V344.__init__() got an unexpected keyword argument 'learn_ack_power'
+
+tests/test_v392_learned_ack_cpu.py:11: TypeError
+__________ test_fixed_and_learned_ack_same_cpu_profile_and_both_train __________
+
+    def test_fixed_and_learned_ack_same_cpu_profile_and_both_train():
+        base=dict(envs=2,steps=6,batch_size=4,learning_starts_transitions=4,
+                  updates_per_step=1,replay_capacity=64,neighbor82_v377=True,
+                  hello_frame_bytes=82,actor_obs_mode='compact90',power_mode='learned_both',
+                  max_learned_power_w=.1,learner_device='cpu',seed=44)
+>       fixed=run_one_hop_cpu_v365(**base,ack_power_mode='fixed')
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: run_one_hop_cpu_v365() got an unexpected keyword argument 'ack_power_mode'. Did you mean 'power_mode'?
+
+tests/test_v392_learned_ack_cpu.py:29: TypeError
+________ test_ack_power_per_receiver_separate_from_sender_data_setting _________
+
+    def test_ack_power_per_receiver_separate_from_sender_data_setting():
+        from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365
+>       w=make_one_hop_world_v365(envs=1,hello_frame_bytes=82,neighbor82_v377=True,
+                                    learned_ack_power_v392=True)
+E       TypeError: make_one_hop_world_v365() got an unexpected keyword argument 'learned_ack_power_v392'
+
+tests/test_v392_learned_ack_cpu.py:45: TypeError
+__________ test_learned_ack_disallows_unmatched_fixed_hello_ablation ___________
+
+    def test_learned_ack_disallows_unmatched_fixed_hello_ablation():
+        with pytest.raises(ValueError):
+>           HybridMATD3V344(obs_dim=90,learn_ack_power=True,fixed_hello_power_w=.1)
+E           TypeError: HybridMATD3V344.__init__() got an unexpected keyword argument 'learn_ack_power'
+
+tests/test_v392_learned_ack_cpu.py:56: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_v392_learned_ack_cpu.py::test_ack_learned_actor_is_real_fifth_continuous_action_and_float32
+FAILED tests/test_v392_learned_ack_cpu.py::test_fixed_and_learned_ack_same_cpu_profile_and_both_train
+FAILED tests/test_v392_learned_ack_cpu.py::test_ack_power_per_receiver_separate_from_sender_data_setting
+FAILED tests/test_v392_learned_ack_cpu.py::test_learned_ack_disallows_unmatched_fixed_hello_ablation
+4 failed in 1.54s

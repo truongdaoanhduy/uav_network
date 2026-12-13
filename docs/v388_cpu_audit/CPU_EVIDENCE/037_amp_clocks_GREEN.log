@@ -1,0 +1,54 @@
+FF................                                                       [100%]
+=================================== FAILURES ===================================
+______ test_skipped_critic_cannot_advance_policy_or_targets[matd3-MATD3] _______
+
+algorithm = 'matd3', cls = <class 'uav_network.algorithms.matd3.learner.MATD3'>
+
+    @pytest.mark.parametrize('algorithm,cls',[('matd3',MATD3),('masac',MASAC)])
+    def test_skipped_critic_cannot_advance_policy_or_targets(algorithm,cls):
+        torch.set_num_threads(1);torch.manual_seed(44)
+        c=_config(algorithm);c.runtime.amp_mode='fp16'
+        if algorithm=='matd3':c.matd3.policy_delay=1
+        m=cls(c,21,126);before=[p.detach().clone() for p in m.target_critics.parameters()]
+        handle=next(m.critics.parameters()).register_hook(lambda g:torch.full_like(g,float('inf')))
+        try:out=m.update(_batch())
+        finally:handle.remove()
+        assert m.precision.counts['critic']['skipped']==1
+        assert m.updates==0 and m.actor_updates==0
+        assert m.precision.counts['actor']['attempted']==0
+        assert all(torch.equal(p,q) for p,q in zip(m.target_critics.parameters(),before))
+        assert out.get('critic_gradient_clipped',0.)==0.
+>       m.update(_batch());assert m.updates==1
+                           ^^^^^^^^^^^^^^^^^^^
+E       assert 0 == 1
+E        +  where 0 = MATD3(\n  (actors): ModuleList(\n    (0-5): 6 x DeterministicActor(\n      (encoder): Sequential(\n        (0): Linear(in_...s=32, bias=True)\n        (3): ReLU()\n        (4): Linear(in_features=32, out_features=1, bias=True)\n      )\n    )\n  )\n).updates
+
+tests/test_v388_amp_applied_clocks.py:22: AssertionError
+______ test_skipped_critic_cannot_advance_policy_or_targets[masac-MASAC] _______
+
+algorithm = 'masac', cls = <class 'uav_network.algorithms.masac.learner.MASAC'>
+
+    @pytest.mark.parametrize('algorithm,cls',[('matd3',MATD3),('masac',MASAC)])
+    def test_skipped_critic_cannot_advance_policy_or_targets(algorithm,cls):
+        torch.set_num_threads(1);torch.manual_seed(44)
+        c=_config(algorithm);c.runtime.amp_mode='fp16'
+        if algorithm=='matd3':c.matd3.policy_delay=1
+        m=cls(c,21,126);before=[p.detach().clone() for p in m.target_critics.parameters()]
+        handle=next(m.critics.parameters()).register_hook(lambda g:torch.full_like(g,float('inf')))
+        try:out=m.update(_batch())
+        finally:handle.remove()
+        assert m.precision.counts['critic']['skipped']==1
+        assert m.updates==0 and m.actor_updates==0
+        assert m.precision.counts['actor']['attempted']==0
+        assert all(torch.equal(p,q) for p,q in zip(m.target_critics.parameters(),before))
+        assert out.get('critic_gradient_clipped',0.)==0.
+>       m.update(_batch());assert m.updates==1
+                           ^^^^^^^^^^^^^^^^^^^
+E       assert 0 == 1
+E        +  where 0 = MASAC(\n  (actors): ModuleList(\n    (0-5): 6 x HybridActor(\n      (encoder): Sequential(\n        (0): Linear(in_feature...s=32, bias=True)\n        (3): ReLU()\n        (4): Linear(in_features=32, out_features=1, bias=True)\n      )\n    )\n  )\n).updates
+
+tests/test_v388_amp_applied_clocks.py:22: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_v388_amp_applied_clocks.py::test_skipped_critic_cannot_advance_policy_or_targets[matd3-MATD3]
+FAILED tests/test_v388_amp_applied_clocks.py::test_skipped_critic_cannot_advance_policy_or_targets[masac-MASAC]
+2 failed, 16 passed in 4.40s

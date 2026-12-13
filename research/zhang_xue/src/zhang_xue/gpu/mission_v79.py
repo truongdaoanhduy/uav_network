@@ -8,7 +8,7 @@ Resolves V78 P0/P1 defects while keeping `mission_v78.py` untouched for V78 test
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import math
 from pathlib import Path
 from typing import Optional
@@ -168,6 +168,7 @@ class WarpParallelMissionV79:
             neighbor82_v377=bool(getattr(params,'neighbor82_v377',False)),
             dsdv_app_ack_priority_v388=params.dsdv_app_ack_priority_v388,
             coalesce_queued_app_ack_v388=params.coalesce_queued_app_ack_v388,
+            initial_reset=False,  # V399-D1-03: world.reset() below is authoritative
             pdr_cohort_v308_optin=(params.pdr_cohort_v308_optin or params.routing_profile != "legacy"),
         )
         self.network.dims.tx_power_w = float(params.tx_power_w)
@@ -259,88 +260,59 @@ class WarpParallelMissionV79:
         wp.launch(kernel, dim=dim, inputs=inputs, device=self.device)
 
     def _reset_with_device_mask(self, done_wp):
-        from zhang_xue.gpu.kernels.mission_v79_reset_obs import (
-            _finalize_reset_v79, _reset_world_v79, _clear_masked_diagnostics_v79, step_v67_masked,
-        )
-        from zhang_xue.gpu.kernels.reset_v67 import reset_cells_v67, reset_world_v67
-        from zhang_xue.gpu.kernels.mission_v93_validation import (
-            prepare_reset_masks_v248, finish_reset_outcomes_v246, reject_mac_overflow_v248,
-        )
-        w = self.buffers
-        n = self.network
-        from zhang_xue.gpu.kernels.diagnostic_reset_v383 import clear_step_scratch_v395
-        clear_step_scratch_v395(self,done_wp)
-        from zhang_xue.gpu.kernels.blackout_aoi_v395 import reset_blackout_aoi_v395
-        self._launch(reset_blackout_aoi_v395,(self.envs,6),[
-            done_wp,w['blackout_aoi_steps'],w['blackout_staleness_norm']])
-        if "zhang_violations" in w:
-            from zhang_xue.gpu.kernels.diagnostic_reset_v383 import clear_violations_v383
-            self._launch(clear_violations_v383,(self.envs,3),[done_wp,w["zhang_violations"]])
-        from zhang_xue.gpu.kernels.diagnostic_reset_v383 import clear_float_rows_v388,clear_byte_rows_v388
-        for key in ("battery_pre_motion_v384","step_radio_energy_j","step_retired_writeoff_j","preflight_retire_v383"):
-            if key in w:
-                kernel=clear_byte_rows_v388 if key=="preflight_retire_v383" else clear_float_rows_v388
-                self._launch(kernel,(self.envs,w[key].shape[1]),[done_wp,w[key]])
-        self._launch(reset_world_v67, self.envs, [n.state, n.dims, done_wp, int(self.params.seed)])
-        self._launch(reset_cells_v67, (self.envs, 400), [n.state, n.dims, done_wp])
-        if self.params.random_geometry:
-            from zhang_xue.gpu.kernels.random_scene_v230 import reset_random_scene_v230
-            self._launch(reset_random_scene_v230, self.envs, [
-                done_wp, w["episode_id"], self.build_wp, self.blackout_wp,
-                w["launch_xy"], w["geometry_error"], len(self.buildings), len(self.blackouts), int(self.params.seed),
-                int(self.params.randomize_sizes), int(self.params.blackout_shape_id),
-                int(self.params.uav_initialization_id), float(self.params.launch_radius_m),
-                int(self.params.rectangular_buildings),
-                int(self.params.blackout_radius_min_m), int(self.params.blackout_radius_max_m),
-                int(self.params.scene_v240),
-            ])
-        u_prev_init = (math.log(3.0) / math.log(5.0)) if self.params.exploration_reward_mode == "deng_entropy" else 1.0
-        self._launch(_reset_world_v79, self.envs, [
-            w["positions"], w["velocities"], w["battery"], w["battery_comp"], w["truth"], w["team_u_prev"],
-            w["gcs_tp"], w["gcs_tp_active"], w["gcs_tp_drops"], w["gcs_fp"], w["gcs_fp_ever"],
-            w["episode_step"], w["episode_id"],
-            done_wp, w["terminated"], w["truncated"], w["failed"], w["unsafe_mask"],
-            w["reward"], w["intervention"], w["pos_xy"], self.legal, int(len(self.legal)),
-            int(self.params.num_targets), self.build_wp, len(self.buildings), int(self.b_stride),
-            int(self.params.random_geometry), w["target_legal_mask"], w["target_reservoir"],
-            float(self.params.gcs_target_exclusion_m), int(self.params.scene_v240),
-            float(self.params.gcs_x_m), float(self.params.gcs_y_m), float(self.params.gcs_z_m),
-            w["geometry_error"], w["launch_xy"], int(self.params.uav_initialization_id),
-            float(self.params.e_max_j), float(self.params.uav_alt_m), int(self.params.seed),
-            float(u_prev_init),
-        ])
-        self._launch(_clear_masked_diagnostics_v79, self.envs, [
-            done_wp, w["termination_reason"], w["safety_reason"], w["reward_components"],
-        ])
-        # Refresh network state only in successfully initialized selected worlds.
-        # Reuse post-step scratch; step() overwrites it before its next read.
-        refresh_blocked = w["post_step_blocked"]
-        self._launch(prepare_reset_masks_v248, self.envs, [
-            done_wp, w["failed"], w["warmup_mask"], refresh_blocked,
-        ])
-        self._update_phy(refresh_blocked)
-        self._capture_hello_offers(refresh_blocked)
-        self._launch(step_v67_masked, self.envs, [
-            n.state, n.dims, w["warmup_mask"], 600_000, int(self.params.max_events),
-            float(self.params.tx_power_w), float(self.cca_w),
-            float(self.params.noise_power_w), float(self.snr_lin),
-        ])
-        self._launch(reject_mac_overflow_v248, self.envs, [
-            n.data["overflow"], refresh_blocked, w["failed"], w["safety_reason"],
-        ])
-        self._launch(prepare_reset_masks_v248, self.envs, [
-            done_wp, w["failed"], w["warmup_mask"], refresh_blocked,
-        ])
-        self._launch(_finalize_reset_v79, self.envs, [n.state, w["warmup_mask"]])
-        self._launch(finish_reset_outcomes_v246, self.envs, [
-            done_wp, w["failed"], w["done"], w["terminated"], w["safety_reason"],
-            w["termination_reason"], w["reward"], w["reward_components"], w["v215_disk_penalty"],
-            float(self.params.safety_failure_penalty),
-        ])
-        self._observe(refresh_blocked)
-        return w["obs"], w["mask"]
+        from zhang_xue.gpu.gcs_ds_cache_v407 import reset_ds_cache_state_v412
+        reset_ds_cache_state_v412(self,done_wp)
+        from zhang_xue.gpu.mission_v79_reset_helper_v399 import reset_with_device_mask_v399
+        return reset_with_device_mask_v399(self,done_wp)
+    def _clear_seeded_stream_lifetime_v398(self) -> None:
+        """Start an explicit seeded run without carrying lifetime metrics/scratch.
 
-    def reset(self, done: Optional[np.ndarray] = None):
+        Kernel-local seed and episode counters alone are insufficient: the
+        preceding episode would otherwise be rolled into v313 totals by
+        reset_world_v67 after the next explicit reset(seed).
+        """
+        for key in ("episode_id", "step_radio_req_j", "step_listen_req_j"):
+            arr = self.buffers.get(key)
+            if isinstance(arr, wp.array):
+                arr.zero_()
+        dest = getattr(self.network, "_dest_buf", None)
+        if isinstance(dest, wp.array):
+            dest.zero_()
+        # V399-D1-13: optional V330 dynamic PHY owns cache arrays outside
+        # world.buffers. A seeded stream restart must invalidate all of them.
+        for attr in ('_v330_last_sample_us','_v330_last_episode'):
+            a=getattr(self,attr,None)
+            if isinstance(a,wp.array):
+                a.fill_(-1)
+        for attr in ('_v330_last_tx','_v330_last_rx','_v330_events_start','_v330_scratch_gain'):
+            a=getattr(self,attr,None)
+            if isinstance(a,wp.array):
+                a.zero_()
+        for key, arr in self.network.data.items():
+            if not isinstance(arr, wp.array):
+                continue
+            if key in ("episode", "now", "mission_epoch_us") or key.startswith(
+                ("v313_", "v329_", "v383_", "stats_")
+            ):
+                arr.zero_()
+
+    def reset(self, done: Optional[np.ndarray] = None, *, seed: int | None = None):
+        if seed is not None:
+            if done is not None:
+                raise ValueError("reset(seed=...) requires full reset, not a partial done mask")
+            if type(seed) is not int or not 0 <= seed <= 2**31-1:
+                raise ValueError('seed must be an int in [0, 2147483647]')
+            # Do not mutate caller-owned dataclass (e.g. shared experiment config).
+            self.params = replace(self.params,seed=seed)
+            self.network.seed = seed
+            # V412 P2 D1-02: keep the checkpoint's V405 runtime seed
+            # consistent with the actual reseeded world/PHY RNG state.
+            contract = getattr(self, 'effective_contract_report_v405', None)
+            if isinstance(contract, dict):
+                overrides = contract.get('v405_executed_overrides')
+                if isinstance(overrides, dict):
+                    overrides['seed'] = seed
+            self._clear_seeded_stream_lifetime_v398()
         from .host_masks import checked_reset_mask
         a = checked_reset_mask(done, self.envs)
         reset_mask = wp.array(a, dtype=wp.uint8, device=self.device)
@@ -351,21 +323,25 @@ class WarpParallelMissionV79:
         return self._reset_with_device_mask(self.buffers["done"])
 
     def _update_blackout_aoi_v395(self, blocked):
-        from zhang_xue.gpu.kernels.blackout_aoi_v395 import update_blackout_aoi_v395
+        from zhang_xue.gpu.kernels.blackout_aoi_v395 import update_blackout_aoi_timed_v413
         w=self.buffers;p=self.params
-        self._launch(update_blackout_aoi_v395,(self.envs,6),[
+        step_battery=(w['battery_pre_motion_v384'] if getattr(p,'zhang_reward_no_shield',False)
+                      and 'battery_pre_motion_v384' in w else w['battery'])
+        self._launch(update_blackout_aoi_timed_v413,(self.envs,6),[
             w['positions'],w['blackout_aoi_steps'],w['blackout_staleness_norm'],
-            w['battery'],self.blackout_wp,len(self.blackouts),int(self.blackout_r),
+            step_battery,self.blackout_wp,len(self.blackouts),int(self.blackout_r),
             int(self.bo_stride),int(p.blackout_shape_id),blocked,w['failed'],
-            float(p.blackout_theta_f_s)])
+            float(p.blackout_theta_f_s),float(getattr(p,'dt_s',1.0))])
 
     def _apply_blackout_penalty_v395(self, blocked):
         if self.params.w_blackout_aoi_v395<=0.0:return
         from zhang_xue.gpu.kernels.blackout_aoi_v395 import apply_blackout_penalty_v395
         w=self.buffers
+        step_battery=(w['battery_pre_motion_v384'] if getattr(self.params,'zhang_reward_no_shield',False)
+                      and 'battery_pre_motion_v384' in w else w['battery'])
         self._launch(apply_blackout_penalty_v395,self.envs,[
-            w['blackout_staleness_norm'],w['battery'],w['reward'],
-            w['reward_components'],blocked,float(self.params.w_blackout_aoi_v395)])
+            w['blackout_staleness_norm'],step_battery,w['reward'],
+            w['reward_components'],blocked,w['failed'],float(self.params.w_blackout_aoi_v395)])
 
     def _capture_hello_offers(self, failed=None):
         if not self.params.obs_schema_v2:
@@ -380,13 +356,17 @@ class WarpParallelMissionV79:
     def _update_phy(self, failed=None):
         from zhang_xue.gpu.kernels.phy_v67 import compute_channel_gain_v67, compute_channel_gain_v67_unfailed
         n = self.network
-        from zhang_xue.gpu.kernels.gcs_rf_v323 import build_rf_positions_v323
+        from zhang_xue.gpu.kernels.gcs_rf_v323 import build_rf_positions_v323, build_rf_positions_unfailed_v399
         # Ground-station logical/world coordinates remain (0,0,0).
         # Only the radio antenna position changes; UavNetSim A2A still handles
         # 3D distance+building LoS. GCS is not a flying drone.
-        self._launch(build_rf_positions_v323, (self.envs, self.network.radio_n), [
+        rf_args=[
             self.buffers["positions"],self.buffers["rf_positions"],float(self.params.gcs_rf_antenna_height_m),
-        ])
+        ]
+        if failed is None:
+            self._launch(build_rf_positions_v323, (self.envs, self.network.radio_n), rf_args)
+        else:
+            self._launch(build_rf_positions_unfailed_v399, (self.envs, self.network.radio_n), [*rf_args, failed])
         args = [
             self.buffers["rf_positions"], n.data["radio_alive"], self.build_wp, self.blackout_wp,
             n.data["gain"], 7, len(self.buildings), len(self.blackouts), self.blackout_r,
@@ -396,10 +376,17 @@ class WarpParallelMissionV79:
             self._launch(compute_channel_gain_v67, (self.envs, 7), args)
         else:
             self._launch(compute_channel_gain_v67_unfailed, (self.envs, 7), [*args, failed])
+        if getattr(self.params, 'neighbor82_v377', False):
+            from zhang_xue.gpu.kernels.phy_v67 import update_radio_blackout_v396
+            self._launch(update_radio_blackout_v396,(self.envs,n.radio_n),[
+                self.buffers["rf_positions"],n.data["radio_alive"],self.blackout_wp,
+                n.data["radio_in_blackout_v396"],n.radio_n,len(self.blackouts),
+                int(self.blackout_r),20,50.0,int(self.bo_stride),int(self.params.blackout_shape_id),
+                failed if failed is not None else self.buffers["failed"]])
 
     def _observe(self, failed=None):
         from zhang_xue.gpu.kernels.inject_v67 import compute_dirty_dest_v67, compute_dirty_dest_v67_unfailed
-        from zhang_xue.gpu.kernels.mission_v79_reset_obs import _observe_core_v79, _observe_map_v79
+        from zhang_xue.gpu.kernels.mission_v79_reset_obs import (_observe_core_v79, _observe_core_v79_unfailed, _observe_map_v79, _observe_map_v79_unfailed)
         n = self.network
         w = self.buffers
         p = self.params
@@ -407,25 +394,36 @@ class WarpParallelMissionV79:
             self._launch(compute_dirty_dest_v67, (self.envs, 6, 7), [n.state, n.dims])
         else:
             self._launch(compute_dirty_dest_v67_unfailed, (self.envs, 6, 7), [n.state, n.dims, failed])
-        self._launch(_observe_core_v79, (self.envs, 6), [
+        core=(_observe_core_v79 if failed is None else _observe_core_v79_unfailed)
+        self._launch(core, (self.envs, 6), [
             n.state, n.dims, w["positions"], w["velocities"], w["battery"],
             self.blackout_wp, len(self.blackouts), self.blackout_r, int(self.bo_stride), int(self.params.blackout_shape_id),
             w["obs"], w["mask"], float(p.e_max_j), float(p.queue_capacity), float(p.v_max_mps),
+            *([] if failed is None else [failed]),
         ])
         if p.emit_pooled_observation:
-            self._launch(_observe_map_v79, (self.envs, 6, 100), [
+            use_fp32=bool(self.logmf==self.logme)
+            if use_fp32:
+                from zhang_xue.gpu.kernels.ds_fp32_obs_v404 import _observe_map_fp32_v404, _observe_map_fp32_v404_unfailed
+            kernel=(_observe_map_fp32_v404 if use_fp32 else _observe_map_v79) if failed is None else (_observe_map_fp32_v404_unfailed if use_fp32 else _observe_map_v79_unfailed)
+            self._launch(kernel, (self.envs, 6, 100), [
                 n.state, w["positions"], w["episode_step"], w["obs"],
-                self.logmf, self.logme, float(p.ds_aoi_eta), float(p.t_ref_s),
+                *([float(self.logmf)] if use_fp32 else [self.logmf,self.logme]),
+                float(p.ds_aoi_eta), float(p.t_ref_s),
                 int(p.static_raw_count), int(p.zhang_max_fusion_v364),
+                *([] if failed is None else [failed]),
             ])
-        if p.obs_schema_v2:
-            from zhang_xue.gpu.kernels.mission_v89_hello_peer import observe_hello_peers_v89
-            self._launch(observe_hello_peers_v89, (self.envs, self.network.dims.n_uav), [
+        if p.obs_schema_v2 and not getattr(self,'_v409_skip_discarded_peer_obs',False):
+            from zhang_xue.gpu.kernels.mission_v89_hello_peer import observe_hello_peers_v89, observe_hello_peers_v89_unfailed
+            peer=observe_hello_peers_v89 if failed is None else observe_hello_peers_v89_unfailed
+            self._launch(peer, (self.envs, self.network.dims.n_uav), [
                 n.state, w["positions"], w["velocities"], w["obs"], float(p.v_max_mps),
+                *([] if failed is None else [failed]),
             ])
 
     def step(self, continuous, discrete):
-        from zhang_xue.gpu.kernels.inject_v67 import compute_dirty_dest_v67, resolve_compact3_v67_unfailed, inject_v67
+        from zhang_xue.gpu.kernels.inject_v67 import compute_dirty_dest_v67_unfailed, resolve_compact3_v67_unfailed, inject_v67_unfailed
+        from zhang_xue.gpu.kernels.mission_v93_validation import reject_mac_overflow_v248, finalize_rejected_v248
         from zhang_xue.gpu.kernels.mission_v79_kernels import _move_v79, _reward_v79, _sense_visible_v79, _sense_visible_v249
         from zhang_xue.gpu.mission_v78 import _candidate_v78
         w = self.buffers
@@ -433,13 +431,27 @@ class WarpParallelMissionV79:
         p = self.params
         if tuple(continuous.shape) != (self.envs, 6, 2) or tuple(discrete.shape) != (self.envs, 6):
             raise ValueError("act shape should be (E,6,2) and (E,6)")
-        self._launch(compute_dirty_dest_v67, (self.envs, 6, 7), [n.state, n.dims])
+        from zhang_xue.gpu.kernels.blackout_aoi_v395 import snapshot_v79_step_blocked_v401
+        # Snapshot pre-step done. Valid NEWLY done horizon ticks still get the
+        # exact final-step blackout penalty (only prior-done ticks are blocked).
+        self._launch(snapshot_v79_step_blocked_v401,self.envs,[
+            w["done"],w["failed"],w["step_blocked"]])
+        # D2-14: an invalid/incomplete MAC window must never reach motion or
+        # debit. Reject existing overflows before injecting into the queue.
+        self._launch(reject_mac_overflow_v248,self.envs,[n.data['overflow'],w['step_blocked'],w['failed'],w['safety_reason']])
+        self._launch(compute_dirty_dest_v67_unfailed, (self.envs, 6, 7), [n.state, n.dims,w['step_blocked']])
         self._launch(resolve_compact3_v67_unfailed, (self.envs, 6), [n.state, n.dims, discrete, w["pos_xy"], n._dest_buf, w['failed'],w['mask']])
-        self._launch(inject_v67, (self.envs, 6), [n.state, n.dims, n._dest_buf])
-        self._capture_hello_offers()
+        self._launch(inject_v67_unfailed, (self.envs, 6), [n.state, n.dims, n._dest_buf,w['step_blocked']])
+        self._capture_hello_offers(w['step_blocked'])
         n.step(duration_us=1_000_000, max_events=p.max_events, tx_power_w=p.tx_power_w,
                cca_threshold_w=self.cca_w, noise_w=p.noise_power_w, snr_threshold=self.snr_lin,
                check_host_guards=False)
+        self._launch(reject_mac_overflow_v248,self.envs,[n.data['overflow'],w['step_blocked'],w['failed'],w['safety_reason']])
+        self._launch(finalize_rejected_v248,self.envs,[
+            w['safety_reason'],w['reward'],w['reward_components'],w['terminated'],
+            w['truncated'],w['done'],w['termination_reason'],w['v215_disk_penalty'],
+            w['intervention'],w['unsafe_mask'],float(p.safety_failure_penalty),
+        ])
         self._launch(_candidate_v78, (self.envs, 6), [continuous, w["velocities"], w["candidates"]])
         self._launch(_move_v79, self.envs, [
             w["positions"], w["velocities"], w["candidates"], w["v_safe"], w["pos_xy"],
@@ -462,20 +474,8 @@ class WarpParallelMissionV79:
         if p.fov_radius_m != 50.0:
             sense_args.extend([float(p.fov_radius_m),int(p.scene_v240)])
         self._launch(sense_kernel, (self.envs, 6), sense_args)
-        self._launch(_reward_v79, self.envs, [
-            n.state, w["truth"], w["team_u_prev"], w["gcs_tp"], w["gcs_tp_active"], w["gcs_tp_drops"],
-            w["gcs_fp"], w["gcs_fp_ever"],
-            w["battery"], w["episode_step"], w["failed"], w["intervention"], w["reward"],
-            w["reward_components"], w["terminated"], w["truncated"], w["done"], w["termination_reason"], self.logmf, self.logme,
-            float(p.ds_aoi_eta), int(p.static_raw_count),
-            float(p.confirm_th), float(p.ds_uncertainty_ceiling),
-            float(p.r_tp), float(p.r_fp), float(p.fp_hold), int(p.enable_fp_unlatch),
-            float(p.safety_failure_penalty), float(p.w_aoi), float(p.w_loc_team),
-            float(p.w_blocked_motion), float(p.lambda_b), float(p.continuous_aoi_penalty_w),
-            float(p.t_ref_s), int(p.horizon), int(p.shared_coverage_reward),
-            {"ds_ignorance": 0, "deng_entropy": 1, "first_visit": 2}[p.exploration_reward_mode], int(p.num_targets),
-            int(p.zhang_max_fusion_v364),
-        ])
+        from zhang_xue.gpu.mission_v79_reward_dispatch_v405 import launch_reward_v405
+        launch_reward_v405(self)
         self._apply_blackout_penalty_v395(w['step_blocked'])
         self._observe()
         return w["obs"], w["mask"], w["reward"], w["terminated"], w["truncated"], w["done"]

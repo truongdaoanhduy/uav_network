@@ -17,7 +17,7 @@ from scripts.gpu.one_hop_metrics_v387 import accumulate_neighbor82_completed_v38
 def _make_one_undelivered_offer_v394(s:NetworkBuffersV67,d:SimDimsV67):
     e=wp.tid()
     s.now[e]=1_000_000
-    pdr_offer_v251(s,e,0,777,s.now[e]+PKT_TTL_US)
+    pdr_offer_v251(s.pdr_cohort_v308_enabled,s.pdr_expiry,s.pdr_expiry_v308,s.pdr_gcs_offered,s.pdr_invalid,s.pdr_offer_idx,s.pdr_seq,s.pdr_seq_v308,e,0,777,s.now[e]+PKT_TTL_US)
 
 
 def test_expired_packet_remains_in_denominator_and_final_matured_pdr_is_zero():

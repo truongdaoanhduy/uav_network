@@ -245,7 +245,7 @@ def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full
     zhang_obstacle_peer65: 50D Zhang obstacle baseline + 5 UAV peers x 3D
       [distance, self_x-peer_x, self_y-peer_y] gated by configured FoV
       (200m historical V333/V334; h-derived in V336),
-      pad all three values by one outside FoV (D5-05), no HELLO pose telemetry.
+      pad all three values by zero outside FoV, no HELLO pose telemetry.
     zhang_obstacle3_50: source HELLO90, 514D raw -> 50D learner;
       10x3 distance to rectangular boundary plus relative center xy, normalized;
       circular 50 m FOV and zero padding (Drones 2024, Sec. 4.2 adaptation).
@@ -289,19 +289,16 @@ def encode_actor_observation_v277(raw_observation, route_mask, mode: str = 'full
         if isinstance(peer_fov, _torch.Tensor):
             if strict_host_checks:
                 triples=peer_fov.reshape(*peer_fov.shape[:-1],5,3)
-                sentinel=(triples == 1.).all(dim=-1)
-                visible=((triples[...,0]>=0.)&(triples[...,0]<=radius_norm)
-                         & (triples[...,1:].abs()<=radius_norm).all(dim=-1))
                 ok=(bool(_torch.isfinite(triples).all())
-                    and bool((sentinel | visible).all()))
+                    and bool(((triples[...,0]>=0.)&(triples[...,0]<=radius_norm)).all())
+                    and bool((triples[...,1:].abs()<=radius_norm).all()))
             else:
                 ok=True
         else:
             triples=np.asarray(peer_fov,dtype=np.float32).reshape(*peer_fov.shape[:-1],5,3)
-            sentinel=np.all(triples == 1.,axis=-1)
-            visible=((triples[...,0]>=0.)&(triples[...,0]<=radius_norm)
-                     & np.all(np.abs(triples[...,1:])<=radius_norm,axis=-1))
-            ok=np.isfinite(triples).all() and np.all(sentinel | visible)
+            ok=(np.isfinite(triples).all()
+                and np.all((triples[...,0]>=0.)&(triples[...,0]<=radius_norm))
+                and np.all(np.abs(triples[...,1:])<=radius_norm))
         if not ok:
             raise ValueError('Peer triples must be finite and inside configured altitude-derived FoV')
     elif peer_fov is not None:

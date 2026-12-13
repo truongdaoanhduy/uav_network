@@ -1,0 +1,41 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________ test_actual_zero_gain_radio_transmission_expires_and_pdr_zero _________
+
+    def test_actual_zero_gain_radio_transmission_expires_and_pdr_zero():
+        net=_network_for_data()
+        net.dims.enable_pdr_audit=1
+        net.data['pdr_cohort_v308_enabled'].fill_(1)
+        _copy_cell(net,'q_expiry',(0,0,0),PKT_TTL_US)
+        wp.launch(_register_original_failure_v394,1,inputs=[net.state,net.dims],device='cpu')
+        net.set_channel_gain(np.zeros((1,2,2),dtype=np.float32))
+        net.step(duration_us=1_000_000,max_events=10000)
+>       before=read_neighbor82_gcs_metrics_v381(net)['rows'][0]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_v394_real_rf_packet_loss_matured.py:23:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+net = <zhang_xue.gpu.runtime_v67.WarpCompressedRadioNetworkV67 object at 0x7f93ecaf9550>
+
+    def read_neighbor82_gcs_metrics_v381(net) -> dict:
+        if getattr(net,'routing_profile','legacy') != 'neighbor82':
+>           raise ValueError('Neighbor82 GCS metrics require routing_profile=neighbor82')
+E           ValueError: Neighbor82 GCS metrics require routing_profile=neighbor82
+
+research/zhang_xue/src/zhang_xue/gpu/metrics_v312.py:24: ValueError
+----------------------------- Captured stdout call -----------------------------
+Warp 1.18.0 initialized:
+   CUDA Toolkit 13.4, CUDA driver not available (NVRTC compilation available)
+   Devices:
+     "cpu"      : "x86_64"
+   Kernel cache:
+     /home/aduy/.cache/warp/1.18.0
+Module zhang_xue.gpu.kernels.reset_v67 b260f91 load on device 'cpu' took 2.72 ms  (cached)
+Module tests.test_v394_real_rf_packet_loss_matured 192999f load on device 'cpu' took 2685.33 ms  (compiled)
+Module zhang_xue.gpu.kernels.events_v67 6775461 load on device 'cpu' took 0.38 ms  (cached)
+----------------------------- Captured stderr call -----------------------------
+Warp CUDA warning: Could not find or load the NVIDIA CUDA driver. GPU execution will not be available.
+=========================== short test summary info ============================
+FAILED tests/test_v394_real_rf_packet_loss_matured.py::test_actual_zero_gain_radio_transmission_expires_and_pdr_zero
+1 failed in 4.48s

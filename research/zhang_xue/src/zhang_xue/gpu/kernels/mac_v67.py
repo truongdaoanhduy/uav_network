@@ -2,6 +2,7 @@
 from __future__ import annotations
 from zhang_xue.gpu.state_v67 import HAS_WARP
 if HAS_WARP:
+    from zhang_xue.gpu.network_view_v411_busy_v67 import NV411_busy_v67_0,NV411_busy_v67_1
     from zhang_xue.gpu.kernels.ack_rf_v383 import ack_tx_w_v383, ack_tx_w_v392, ack_sidecar_w_v392
     from .frame_rf_v383 import _v337_main_tx_w
     from .source_overlap_v383 import _source_overlap_energy_v319, _source_overlap_energy_v384, _source_frame_sinr_v319
@@ -45,73 +46,78 @@ if HAS_WARP:
 
     @wp.func
     def _sum_interf_v67(
-        s: NetworkBuffersV67, dims: SimDimsV67, e: int, rx: int, excl: int, tx_p: float,
+        nb_direct_ack_end: wp.array2d(dtype=wp.int32),nb_direct_ack_power_v392: wp.array2d(dtype=wp.float32),nb_dsdv_purge_due: wp.array2d(dtype=wp.int32),nb_frame_tx_power: wp.array2d(dtype=wp.float32),nb_gain: wp.array3d(dtype=wp.float32),nb_now: wp.array(dtype=wp.int32),nb_radio_alive: wp.array2d(dtype=wp.uint8),nb_rx_lock_direct_ack: wp.array2d(dtype=wp.uint8),nb_state: wp.array2d(dtype=wp.int8), dims: SimDimsV67, e: int, rx: int, excl: int, tx_p: float,
     ) -> float:
         tot = float(0.0)
-        wanted_channel = int(s.dsdv_purge_due[e,excl+2*dims.n_radio])
-        if s.rx_lock_direct_ack[e,rx] == wp.uint8(1):
-            wanted_channel = int(s.dsdv_purge_due[e,excl+3*dims.n_radio])
+        wanted_channel = int(nb_dsdv_purge_due[e,excl+2*dims.n_radio])
+        if nb_rx_lock_direct_ack[e,rx] == wp.uint8(1):
+            wanted_channel = int(nb_dsdv_purge_due[e,excl+3*dims.n_radio])
         for o in range(dims.n_radio):
-            if o == rx or s.radio_alive[e, o] == wp.uint8(0):
+            if o == rx or nb_radio_alive[e, o] == wp.uint8(0):
                 continue
-            st = int(s.state[e, o])
+            st = int(nb_state[e, o])
             main_active = st == ST_TX or st == ST_TX_ACK
             # Original PHY frames (including multiple independent ACK sidecars)
             # contribute their own received power when their channels overlap.
-            if main_active and _channel_overlaps_v323(dims.source_multichannel,wanted_channel,int(s.dsdv_purge_due[e,o + 2*dims.n_radio])) != 0 and (o != excl or s.rx_lock_direct_ack[e, rx] == wp.uint8(1)):
-                tot += _v337_main_tx_w(s, dims, e, o, tx_p) * s.gain[e, o, rx]
+            if main_active and _channel_overlaps_v323(dims.source_multichannel,wanted_channel,int(nb_dsdv_purge_due[e,o + 2*dims.n_radio])) != 0 and (o != excl or nb_rx_lock_direct_ack[e, rx] == wp.uint8(1)):
+                tot += _v337_main_tx_w(nb_frame_tx_power,nb_state,dims, e, o, tx_p) * nb_gain[e, o, rx]
             ack_cap = SOURCE_PHY_ACK_CAP if dims.route_mode == 2 else 1
             for ack_k in range(ack_cap):
                 ack_idx=o+ack_k*dims.n_radio
-                ack_active=s.direct_ack_end[e,ack_idx] > s.now[e] and s.direct_ack_end[e,ack_idx] != NEVER_US
+                ack_active=nb_direct_ack_end[e,ack_idx] > nb_now[e] and nb_direct_ack_end[e,ack_idx] != NEVER_US
                 channel_idx=o+(3 if ack_k==0 else 4+ack_k)*dims.n_radio
-                if ack_active and _channel_overlaps_v323(dims.source_multichannel,wanted_channel,int(s.dsdv_purge_due[e,channel_idx])) != 0 and (o != excl or s.rx_lock_direct_ack[e,rx] == wp.uint8(0) or ack_k != 0):
-                    tot += ack_sidecar_w_v392(s,dims,e,o,ack_k,tx_p) * s.gain[e,o,rx]
+                if ack_active and _channel_overlaps_v323(dims.source_multichannel,wanted_channel,int(nb_dsdv_purge_due[e,channel_idx])) != 0 and (o != excl or nb_rx_lock_direct_ack[e,rx] == wp.uint8(0) or ack_k != 0):
+                    tot += ack_sidecar_w_v392(nb_direct_ack_power_v392,dims,e,o,ack_k,tx_p) * nb_gain[e,o,rx]
         return tot
 
     @wp.func
-    def _flush_rx_interf_v307(s: NetworkBuffersV67, e: int, rx: int, t: int):
+    def _flush_rx_interf_v307(nb_rx_interf_energy: wp.array2d(dtype=wp.float32),nb_rx_interf_inst: wp.array2d(dtype=wp.float32),nb_rx_interf_last_us: wp.array2d(dtype=wp.int32),nb_rx_sig: wp.array2d(dtype=wp.float32),nb_rx_sig_energy: wp.array2d(dtype=wp.float32), e: int, rx: int, t: int):
         # Integrate over the prior constant-active-transmitter segment.
-        dt = t - s.rx_interf_last_us[e, rx]
+        dt = t - nb_rx_interf_last_us[e, rx]
         if dt > 0:
             fdt = float(dt)
-            s.rx_interf_energy[e, rx] = s.rx_interf_energy[e, rx] + s.rx_interf_inst[e, rx] * fdt
-            s.rx_sig_energy[e, rx] = s.rx_sig_energy[e, rx] + s.rx_sig[e, rx] * fdt
-            s.rx_interf_last_us[e, rx] = t
+            nb_rx_interf_energy[e, rx] = nb_rx_interf_energy[e, rx] + nb_rx_interf_inst[e, rx] * fdt
+            nb_rx_sig_energy[e, rx] = nb_rx_sig_energy[e, rx] + nb_rx_sig[e, rx] * fdt
+            nb_rx_interf_last_us[e, rx] = t
 
     @wp.func
-    def _refresh_interf_v307(s: NetworkBuffersV67, dims: SimDimsV67, e: int, tx_p: float):
+    def _refresh_interf_v307(nb_direct_ack_end: wp.array2d(dtype=wp.int32),nb_direct_ack_power_v392: wp.array2d(dtype=wp.float32),nb_dsdv_purge_due: wp.array2d(dtype=wp.int32),nb_frame_tx_power: wp.array2d(dtype=wp.float32),nb_gain: wp.array3d(dtype=wp.float32),nb_now: wp.array(dtype=wp.int32),nb_radio_alive: wp.array2d(dtype=wp.uint8),nb_rx_interf_inst: wp.array2d(dtype=wp.float32),nb_rx_lock: wp.array2d(dtype=wp.int8),nb_rx_lock_direct_ack: wp.array2d(dtype=wp.uint8),nb_state: wp.array2d(dtype=wp.int8), dims: SimDimsV67, e: int, tx_p: float):
         for rx in range(dims.n_radio):
-            locked_tx = int(s.rx_lock[e,rx])
+            locked_tx = int(nb_rx_lock[e,rx])
             if locked_tx >= 0:
-                s.rx_interf_inst[e,rx] = _sum_interf_v67(s,dims,e,rx,locked_tx,tx_p)
+                nb_rx_interf_inst[e,rx] = _sum_interf_v67(nb_direct_ack_end,nb_direct_ack_power_v392,nb_dsdv_purge_due,nb_frame_tx_power,nb_gain,nb_now,nb_radio_alive,nb_rx_lock_direct_ack,nb_state,dims,e,rx,locked_tx,tx_p)
 
     @wp.func
     def _busy_v67(
-        s: NetworkBuffersV67, dims: SimDimsV67, e: int, r: int, tx_p: float, cca_th: float,
+        nv_0: NV411_busy_v67_0,nv_1: NV411_busy_v67_1, dims: SimDimsV67, e: int, r: int, tx_p: float, cca_th: float,
     ) -> int:
-        if int(s.state[e, r]) == ST_TX or int(s.state[e, r]) == ST_TX_ACK:
+        if int(nv_1.state[e, r]) == ST_TX or int(nv_1.state[e, r]) == ST_TX_ACK:
             return 1
+        if dims.route_mode==2 and dims.neighbor82_v377!=0:
+            for k in range(SOURCE_PHY_ACK_CAP):
+                idx=r+k*dims.n_radio
+                if nv_0.direct_ack_end[e,idx]>nv_0.now[e] and nv_0.direct_ack_end[e,idx]!=NEVER_US:
+                    return 1
         tot = float(0.0)
-        wanted = _selected_cca_channel_v384(s,dims,e,r)
+        wanted = _selected_cca_channel_v384(nv_0.active_slot,nv_0.dsdv_ctrl_arrival,nv_0.dsdv_ctrl_head,nv_0.dsdv_ctrl_ids,nv_0.hello_pending,nv_0.now,nv_0.q_arrival,nv_0.q_count,nv_0.q_dst,nv_0.q_expiry,nv_1.q_order,nv_1.q_type,nv_1.q_used,nv_1.retries,nv_1.route_expiry,nv_1.route_hop,dims,e,r)
         for o in range(dims.n_radio):
-            if o != r and s.radio_alive[e, o] != wp.uint8(0):
-                st = int(s.state[e, o])
-                if (st == ST_TX or st == ST_TX_ACK) and _channel_overlaps_v323(dims.source_multichannel,wanted,int(s.dsdv_purge_due[e,o + 2*dims.n_radio])) != 0:
-                    tot += _v337_main_tx_w(s,dims,e,o,tx_p) * s.gain[e, o, r]
+            if o != r and nv_1.radio_alive[e, o] != wp.uint8(0):
+                st = int(nv_1.state[e, o])
+                if (st == ST_TX or st == ST_TX_ACK) and _channel_overlaps_v323(dims.source_multichannel,wanted,int(nv_0.dsdv_purge_due[e,o + 2*dims.n_radio])) != 0:
+                    tot += _v337_main_tx_w(nv_0.frame_tx_power,nv_1.state,dims,e,o,tx_p) * nv_0.gain[e, o, r]
                 # Original UavNetSim Channel.is_busy_for sees network-layer
                 # ACK direct Phy transmissions independently from MAC DATA.
                 ack_cap = SOURCE_PHY_ACK_CAP if dims.route_mode == 2 else 1
                 for ack_slot in range(ack_cap):
                     ack_idx=o+ack_slot*dims.n_radio
                     ch_idx=o+(3 if ack_slot==0 else 4+ack_slot)*dims.n_radio
-                    if s.direct_ack_end[e,ack_idx] > s.now[e] and s.direct_ack_end[e,ack_idx] != NEVER_US and _channel_overlaps_v323(dims.source_multichannel,wanted,int(s.dsdv_purge_due[e,ch_idx])) != 0:
-                        tot += ack_sidecar_w_v392(s,dims,e,o,ack_slot,tx_p)*s.gain[e,o,r]
+                    if nv_0.direct_ack_end[e,ack_idx] > nv_0.now[e] and nv_0.direct_ack_end[e,ack_idx] != NEVER_US and _channel_overlaps_v323(dims.source_multichannel,wanted,int(nv_0.dsdv_purge_due[e,ch_idx])) != 0:
+                        tot += ack_sidecar_w_v392(nv_0.direct_ack_power_v392,dims,e,o,ack_slot,tx_p)*nv_0.gain[e,o,r]
         return 1 if tot >= cca_th else 0
 
     @wp.func
     def _start_v67(
-        s: NetworkBuffersV67, dims: SimDimsV67, e: int, tx: int, dur: int,
+        s: wp.ref[NetworkBuffersV67], dims: SimDimsV67, e: int, tx: int, dur: int,
         nh: int, is_ack: int, pid: int, tx_p: float, cca_th: float, noise_w: float, snr_th: float,
         ready_mask: wp.uint32,
     ):
@@ -124,7 +130,7 @@ if HAS_WARP:
             if slot0>=0 and int(s.q_type[e,tx,slot0])==PKT_DATA:
                 attempt_org=int(s.q_src[e,tx,slot0]);attempt_seq=int(s.q_seq[e,tx,slot0])
                 if attempt_org>=0 and attempt_org<dims.n_uav and attempt_seq>0:
-                    attempt_bucket=_source_attempt_bucket_v318(s,e,tx,attempt_org,attempt_seq,s.now[e])
+                    attempt_bucket=_source_attempt_bucket_v318(s.source_attempt_expiry,s.source_attempt_key,e,tx,attempt_org,attempt_seq,s.now[e])
                     if attempt_bucket<0:
                         s.overflow[e]=wp.uint8(1)
                         return
@@ -133,7 +139,7 @@ if HAS_WARP:
             # Flush ongoing locks before changing active transmitters.
             for rx in range(dims.n_radio):
                 if int(s.rx_lock[e, rx]) >= 0:
-                    _flush_rx_interf_v307(s,e,rx,s.now[e])
+                    _flush_rx_interf_v307(s.rx_interf_energy,s.rx_interf_inst,s.rx_interf_last_us,s.rx_sig,s.rx_sig_energy,e,rx,s.now[e])
         if dims.route_mode == 2:
             for rx in range(dims.n_radio):
                 # All receiver-target overlaps are stored independent of any
@@ -172,6 +178,10 @@ if HAS_WARP:
                     s.source_attempt_expiry[e,tx,attempt_org,attempt_bucket]=s.q_expiry[e,tx,slot]
                     s.source_attempt_count[e,tx,attempt_org,attempt_bucket]=wp.uint8(
                         wp.min(255,int(s.source_attempt_count[e,tx,attempt_org,attempt_bucket])+1))
+            elif (slot>=0 and dims.neighbor82_v377!=0 and
+                  int(s.q_type[e,tx,slot])==PKT_E2E_ACK):
+                s.q_upstream_ttl[e,tx,slot]=wp.uint16(
+                    wp.min(65535,int(s.q_upstream_ttl[e,tx,slot])+1))
         # Half-duplex: starting TX corrupts any frame currently locked on this radio.
         if int(s.rx_lock[e, tx]) >= 0:
             s.rx_corrupt[e, tx] = wp.uint8(1)
@@ -186,13 +196,13 @@ if HAS_WARP:
         # Direct ACK sidecars use the same power in source-specific PHY paths.
         active_power=tx_p
         if is_ack == 1:
-            active_power=ack_tx_w_v392(s,dims,e,tx,tx_p)
+            active_power=ack_tx_w_v392(s.ack_power_setting_v392,dims,e,tx,tx_p)
         if dims.hello_power_control != 0 and nh < 0 and is_ack == 0:
             active_power=s.hello_power_setting[e,tx]
         elif nh >= 0 and is_ack == 0:
             active_slot=int(s.active_slot[e,tx])
             if active_slot>=0 and int(s.q_type[e,tx,active_slot])==PKT_E2E_ACK:
-                active_power=ack_tx_w_v392(s,dims,e,tx,tx_p)
+                active_power=ack_tx_w_v392(s.ack_power_setting_v392,dims,e,tx,tx_p)
             elif dims.data_power_control != 0 and active_slot>=0 and int(s.q_type[e,tx,active_slot])==PKT_DATA:
                 # Retransmissions snapshot the DATA setting at each TX start.
                 active_power=s.data_power_setting[e,tx]
@@ -210,7 +220,7 @@ if HAS_WARP:
             # All contenders were selected from the same pre-start channel.
             # A same-slot contender cannot hear a frame that starts with it.
             same_slot = (ready_mask & (wp.uint32(1) << wp.uint32(rx))) != wp.uint32(0)
-            if not same_slot and _busy_v67(s, dims, e, rx, tx_p, cca_th) != 0:
+            if not same_slot and _busy_v67(NV411_busy_v67_0(active_slot=s.active_slot,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_expiry=s.q_expiry),NV411_busy_v67_1(q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,state=s.state), dims, e, rx, tx_p, cca_th) != 0:
                 rst = int(s.state[e, rx])
                 if dims.route_mode == 2 and is_ack == 0 and (rst == ST_DIFS or rst == ST_BACKOFF):
                     # UavNetSim CsmaCa.listen polls every 1us. For DATA/HELLO
@@ -241,7 +251,7 @@ if HAS_WARP:
                     s.rx_lock_direct_ack[e, rx] = wp.uint8(0)
                     s.rx_corrupt[e, rx] = wp.uint8(0)
                     s.rx_sig[e, rx] = p_rx
-                    s.rx_interf[e, rx] = _sum_interf_v67(s, dims, e, rx, tx, tx_p)
+                    s.rx_interf[e, rx] = _sum_interf_v67(s.direct_ack_end,s.direct_ack_power_v392,s.dsdv_purge_due,s.frame_tx_power,s.gain,s.now,s.radio_alive,s.rx_lock_direct_ack,s.state, dims, e, rx, tx, tx_p)
                     if dims.overlap_weighted_sinr_optin != 0:
                         s.rx_lock_dur_us[e,rx] = dur
                         s.rx_interf_last_us[e,rx] = s.now[e]
@@ -257,7 +267,7 @@ if HAS_WARP:
                 locked_tx = int(s.rx_lock[e, rx])
                 old_same_slot = (ready_mask & (wp.uint32(1) << wp.uint32(locked_tx))) != wp.uint32(0)
                 if dims.enable_strongest_capture != 0 and old_same_slot and p_rx > s.rx_sig[e, rx]:
-                    candidate_interf = _sum_interf_v67(s, dims, e, rx, tx, tx_p)
+                    candidate_interf = _sum_interf_v67(s.direct_ack_end,s.direct_ack_power_v392,s.dsdv_purge_due,s.frame_tx_power,s.gain,s.now,s.radio_alive,s.rx_lock_direct_ack,s.state, dims, e, rx, tx, tx_p)
                     if p_rx >= (noise_w + candidate_interf) * snr_th and p_rx >= rx_lock_th:
                         s.rx_lock[e, rx] = wp.int8(tx)
                         s.rx_lock_direct_ack[e, rx] = wp.uint8(0)
@@ -271,9 +281,9 @@ if HAS_WARP:
                             s.rx_sig_energy[e,rx] = 0.0
                 # Compute maximal concurrent interference for the *currently*
                 # locked sender. This remains the only effect in default mode.
-                interf = _sum_interf_v67(s, dims, e, rx, int(s.rx_lock[e, rx]), tx_p)
+                interf = _sum_interf_v67(s.direct_ack_end,s.direct_ack_power_v392,s.dsdv_purge_due,s.frame_tx_power,s.gain,s.now,s.radio_alive,s.rx_lock_direct_ack,s.state, dims, e, rx, int(s.rx_lock[e, rx]), tx_p)
                 if interf > s.rx_interf[e, rx]:
                     s.rx_interf[e, rx] = interf
         if dims.overlap_weighted_sinr_optin != 0:
-            _refresh_interf_v307(s,dims,e,tx_p)
+            _refresh_interf_v307(s.direct_ack_end,s.direct_ack_power_v392,s.dsdv_purge_due,s.frame_tx_power,s.gain,s.now,s.radio_alive,s.rx_interf_inst,s.rx_lock,s.rx_lock_direct_ack,s.state,dims,e,tx_p)
 

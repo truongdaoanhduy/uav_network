@@ -25,7 +25,7 @@ if HAS_WARP:
         if active_mask[e] == wp.uint8(0):
             return
         if clear_accumulators!=0:
-            _clear_step_accumulators_v395(s,dims,e)
+            _clear_step_accumulators_v395(s.ack_extra_energy_j_v392,s.data_extra_energy_j,s.data_tx_airtime_us,s.hello_extra_energy_j,s.hello_tx_airtime_us,s.radio_listen_energy_j,s.rx_decoded_airtime_us,s.tx_airtime,s.tx_union_airtime_us_v388,dims,e)
         used=s.event_count[e]-event_budget_start[e]
         if used<0 or used>max_ev:
             s.overflow[e]=wp.uint8(1)

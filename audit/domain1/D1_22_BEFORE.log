@@ -1,0 +1,25 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____________ test_d1_22_cylinder_five_tuple_xy_segment_is_supported ____________
+
+    def test_d1_22_cylinder_five_tuple_xy_segment_is_supported():
+        from zhang_xue.environment.rect_geometry_v234 import building_segment_hits
+>       assert building_segment_hits((0.,0.),(100.,0.),(50.,0.,10.,75.,0.))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_v394_domain1_fixes.py:69: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+p0 = (0.0, 0.0), p1 = (100.0, 0.0), b = (50.0, 0.0, 10.0, 75.0, 0.0)
+margin = 0.0
+
+    def building_segment_hits(p0,p1,b,margin:float=0.0) -> bool:
+        if is_rectangle(b): return segment_box_hit(p0,p1,b,margin)
+>       cx,cy,r,h=b
+        ^^^^^^^^^
+E       ValueError: too many values to unpack (expected 4)
+
+research/zhang_xue/src/zhang_xue/environment/rect_geometry_v234.py:61: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_v394_domain1_fixes.py::test_d1_22_cylinder_five_tuple_xy_segment_is_supported
+1 failed, 4 deselected in 0.33s

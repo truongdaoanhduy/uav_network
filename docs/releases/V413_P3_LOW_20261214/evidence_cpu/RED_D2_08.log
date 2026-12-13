@@ -1,0 +1,22 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_________________ test_v406_domain2_tests_use_package_imports __________________
+
+    def test_v406_domain2_tests_use_package_imports():
+        source=(Path(__file__).resolve().parent/"test_v406_d2_04_to_11.py").read_text()
+>       assert "from test_v400_domain2_verified import" not in source
+E       assert 'from test_v...ified import' not in '"""V406 dom...all(b==1.)\n'
+E         
+E         'from test_v400_domain2_verified import' is contained here:
+E           ng():
+E               from test_v400_domain2_verified import _ledger_world
+E               w,b=_ledger_world(5,excess_j=1.e-8)
+E               out=decompose_step_energy_v386(w,b,.1)
+E               accounted=sum(out[k] for k in (...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_v413_p3_d2_08_test_import.py:5: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_v413_p3_d2_08_test_import.py::test_v406_domain2_tests_use_package_imports
+1 failed in 0.21s

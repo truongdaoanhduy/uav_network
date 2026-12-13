@@ -1,0 +1,35 @@
+Warp CUDA warning: Could not find or load the NVIDIA CUDA driver. GPU execution will not be available.
+/home/aduy/.cache/warp/1.18.0/wp_zhang_xue.gpu.kernels.mission_v79_reset_obs_468e0e9_p516363_t132479098451456/wp_zhang_xue.gpu.kernels.mission_v79_reset_obs_468e0e9.cpp:4247:31: warning: implicit conversion from 'long' to 'const wp::int32' (aka 'const int') changes value from 2654435761 to -1640531535 [-Wconstant-conversion]
+ 4247 |     const wp::int32 var_414 = 2654435761;
+      |                     ~~~~~~~   ^~~~~~~~~~
+1 warning generated.
+Warp 1.18.0 initialized:
+   CUDA Toolkit 13.4, CUDA driver not available (NVRTC compilation available)
+   Devices:
+     "cpu"      : "x86_64"
+   Kernel cache:
+     /home/aduy/.cache/warp/1.18.0
+Module zhang_xue.gpu.kernels.reset_v67 c41c9ce load on device 'cpu' took 1.44 ms  (cached)
+Module zhang_xue.gpu.kernels.random_scene_v230 a5e42da load on device 'cpu' took 0.27 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_reset_obs 468e0e9 load on device 'cpu' took 2802.25 ms  (compiled)
+Module zhang_xue.gpu.kernels.mission_v93_validation c4153a1 load on device 'cpu' took 0.21 ms  (cached)
+Module zhang_xue.gpu.kernels.gcs_rf_v323 ce45e95 load on device 'cpu' took 0.15 ms  (cached)
+Module zhang_xue.gpu.kernels.phy_v67 302e553 load on device 'cpu' took 0.18 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v89_hello_peer dbc9897 load on device 'cpu' took 0.18 ms  (cached)
+Module scripts.gpu.one_hop_world_v365 ea69bef load on device 'cpu' took 0.17 ms  (cached)
+Module step_v67_masked_70da92a0 d3e753b load on device 'cpu' took 0.24 ms  (cached)
+Module zhang_xue.gpu.kernels.inject_v67 2bbac0d load on device 'cpu' took 0.32 ms  (cached)
+Module zhang_xue.gpu.zhang_local_ds_v280 d03e3a2 load on device 'cpu' took 0.29 ms  (cached)
+Module zhang_xue.gpu.zhang_obstacle3_v332 5dace4e load on device 'cpu' took 0.28 ms  (cached)
+Module scripts.gpu.network_peer_observation_v347 e7ff9df load on device 'cpu' took 0.32 ms  (cached)
+Module zhang_xue.gpu.kernels.dest_v341 bfdcc5f load on device 'cpu' took 0.30 ms  (cached)
+Module zhang_xue.gpu.kernels.energy_preflight_v383 86aaf6e load on device 'cpu' took 0.24 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_energy_v252 9aaabfb load on device 'cpu' took 0.19 ms  (cached)
+Module zhang_xue.gpu.kernels.events_v67 45ccda1 load on device 'cpu' took 5959.49 ms  (compiled)
+Module zhang_xue.gpu.kernels.radio_energy_v383 648795d load on device 'cpu' took 0.23 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v80_shield c8c1ecc load on device 'cpu' took 0.25 ms  (cached)
+Module zhang_xue.gpu.zhang_no_shield_v284 5a10dc8 load on device 'cpu' took 0.22 ms  (cached)
+Module zhang_xue.gpu.kernels.sensing_v267 593fe39 load on device 'cpu' took 0.20 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_kernels 7bc5451 load on device 'cpu' took 0.25 ms  (cached)
+Module zhang_xue.gpu.mission_v288 a9cff2f load on device 'cpu' took 0.24 ms  (cached)
+Module scripts.gpu.gcs_information_gain_v387 58cc9ea load on device 'cpu' took 0.34 ms  (cached)

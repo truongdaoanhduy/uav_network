@@ -2,6 +2,7 @@
 
 Exercises the real bounded Warp packet FIFO, cohort register and reset kernels.
 """
+from zhang_xue.gpu.network_view_v411_qpush_v67 import NV411_qpush_v67_0,NV411_qpush_v67_1,NV411_qpush_v67_2
 import numpy as np
 import warp as wp
 
@@ -20,22 +21,22 @@ def _evict_with_ack(s: NetworkBuffersV67, d: SimDimsV67,
     s.now[e] = 1_000_000
     tx = relay  # Either the original source 0 or relay 1.
     expiry = s.now[e] + PKT_TTL_US
-    first = _qpush_v67(s,d,e,tx,PKT_DATA,101,0,d.gcs_id,101,expiry,wp.uint32(1),0,1)
-    second = _qpush_v67(s,d,e,tx,PKT_DATA,102,0,d.gcs_id,102,expiry,wp.uint32(1),0,1)
+    first = _qpush_v67(NV411_qpush_v67_0(active_slot=s.active_slot,frozen=s.frozen,hello_rng=s.hello_rng,now=s.now,pdr_cohort_v308_enabled=s.pdr_cohort_v308_enabled,pdr_expiry=s.pdr_expiry,pdr_expiry_v308=s.pdr_expiry_v308,pdr_offer_idx=s.pdr_offer_idx,pdr_seq=s.pdr_seq,pdr_seq_v308=s.pdr_seq_v308,pending_dst=s.pending_dst,pending_entries=s.pending_entries,pending_expiry=s.pending_expiry,pending_seq=s.pending_seq,pending_valid=s.pending_valid),NV411_qpush_v67_1(q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_entries=s.q_entries,q_expiry=s.q_expiry,q_hops=s.q_hops,q_order=s.q_order,q_pid=s.q_pid,q_seq=s.q_seq,q_src=s.q_src,q_type=s.q_type,q_upstream_ttl=s.q_upstream_ttl,q_used=s.q_used,q_visited=s.q_visited,state=s.state),NV411_qpush_v67_2(stats_drop=s.stats_drop,tx_arrival_next=s.tx_arrival_next),d,e,tx,PKT_DATA,101,0,d.gcs_id,101,expiry,wp.uint32(1),0,1)
+    second = _qpush_v67(NV411_qpush_v67_0(active_slot=s.active_slot,frozen=s.frozen,hello_rng=s.hello_rng,now=s.now,pdr_cohort_v308_enabled=s.pdr_cohort_v308_enabled,pdr_expiry=s.pdr_expiry,pdr_expiry_v308=s.pdr_expiry_v308,pdr_offer_idx=s.pdr_offer_idx,pdr_seq=s.pdr_seq,pdr_seq_v308=s.pdr_seq_v308,pending_dst=s.pending_dst,pending_entries=s.pending_entries,pending_expiry=s.pending_expiry,pending_seq=s.pending_seq,pending_valid=s.pending_valid),NV411_qpush_v67_1(q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_entries=s.q_entries,q_expiry=s.q_expiry,q_hops=s.q_hops,q_order=s.q_order,q_pid=s.q_pid,q_seq=s.q_seq,q_src=s.q_src,q_type=s.q_type,q_upstream_ttl=s.q_upstream_ttl,q_used=s.q_used,q_visited=s.q_visited,state=s.state),NV411_qpush_v67_2(stats_drop=s.stats_drop,tx_arrival_next=s.tx_arrival_next),d,e,tx,PKT_DATA,102,0,d.gcs_id,102,expiry,wp.uint32(1),0,1)
     if first >= 0 and second >= 0:
-        pdr_offer_v251(s,e,0,101,expiry)
-        pdr_offer_v251(s,e,0,102,expiry)
+        pdr_offer_v251(s.pdr_cohort_v308_enabled,s.pdr_expiry,s.pdr_expiry_v308,s.pdr_gcs_offered,s.pdr_invalid,s.pdr_offer_idx,s.pdr_seq,s.pdr_seq_v308,e,0,101,expiry)
+        pdr_offer_v251(s.pdr_cohort_v308_enabled,s.pdr_expiry,s.pdr_expiry_v308,s.pdr_gcs_offered,s.pdr_invalid,s.pdr_offer_idx,s.pdr_seq,s.pdr_seq_v308,e,0,102,expiry)
         if attempted_tail != 0:
             s.q_upstream_ttl[e,tx,second]=wp.uint16(1)
         if delivered_first != 0:
-            pdr_receive_v251(s,e,0,101,expiry)
+            pdr_receive_v251(s.now,s.pdr_cohort_v308_enabled,s.pdr_expiry,s.pdr_expiry_v308,s.pdr_gcs_received,s.pdr_invalid,s.pdr_offer_idx,s.pdr_seq,s.pdr_seq_v308,e,0,101,expiry)
         if relay == 0:
             s.pending_valid[e,0,0] = wp.uint8(1)
             s.pending_seq[e,0,0] = 102
             s.pending_dst[e,0,0] = wp.int8(d.gcs_id)
             s.pending_expiry[e,0,0] = expiry
             s.pending_entries[e,0,0] = wp.uint8(1)
-        _qpush_v67(s,d,e,tx,PKT_E2E_ACK,103,1,0,103,expiry,wp.uint32(1),0,0)
+        _qpush_v67(NV411_qpush_v67_0(active_slot=s.active_slot,frozen=s.frozen,hello_rng=s.hello_rng,now=s.now,pdr_cohort_v308_enabled=s.pdr_cohort_v308_enabled,pdr_expiry=s.pdr_expiry,pdr_expiry_v308=s.pdr_expiry_v308,pdr_offer_idx=s.pdr_offer_idx,pdr_seq=s.pdr_seq,pdr_seq_v308=s.pdr_seq_v308,pending_dst=s.pending_dst,pending_entries=s.pending_entries,pending_expiry=s.pending_expiry,pending_seq=s.pending_seq,pending_valid=s.pending_valid),NV411_qpush_v67_1(q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_entries=s.q_entries,q_expiry=s.q_expiry,q_hops=s.q_hops,q_order=s.q_order,q_pid=s.q_pid,q_seq=s.q_seq,q_src=s.q_src,q_type=s.q_type,q_upstream_ttl=s.q_upstream_ttl,q_used=s.q_used,q_visited=s.q_visited,state=s.state),NV411_qpush_v67_2(stats_drop=s.stats_drop,tx_arrival_next=s.tx_arrival_next),d,e,tx,PKT_E2E_ACK,103,1,0,103,expiry,wp.uint32(1),0,0)
 
 
 def _run(relay=0, attempted_tail=0, delivered_first=0):

@@ -1,0 +1,56 @@
+F
+=================================== FAILURES ===================================
+____________ test_hello_20b_is_for_actor_not_required_for_dsdv[cpu] ____________
+
+device = 'cpu'
+
+    @pytest.mark.parametrize("device",["cpu","cuda:0"])
+    def test_hello_20b_is_for_actor_not_required_for_dsdv(device):
+        if device=="cuda:0" and not wp.is_cuda_available():
+            pytest.skip("CUDA deferred")
+        assert HELLO_TELEMETRY_BYTES==20
+        assert HELLO_V89_TX_US==UPSTREAM_HELLO_US+HELLO_TELEMETRY_BYTES*US_PER_BYTE
+        assert (UPSTREAM_HELLO_US,HELLO_V89_TX_US)==(360,440)
+    
+        def run(enable):
+            net=WarpCompressedRadioNetworkV67(
+                1,num_uavs=6,grid_w=20,q_cap=8,k_entries=1,
+                device=device,enable_peer_telemetry=enable,
+                routing_profile="dsdv",source_multichannel=True,
+            )
+            wp.launch(_controlled_decode_dsdv_hello,dim=1,inputs=[net.state,net.dims],device=device)
+            xyz=np.zeros((1,7,3),np.float32)
+            xyz[0,0,:]=[100,100,50]
+            v=np.zeros((1,6,2),np.float32)
+            pos=wp.array(xyz,dtype=wp.float32,device=device)
+            vel=wp.array(v,dtype=wp.float32,device=device)
+            obs=wp.zeros((1,6,549),dtype=wp.float32,device=device)
+            wp.launch(observe_hello_peers_v89,dim=(1,6),
+                    inputs=[net.state,pos,vel,obs,50.],device=device)
+            return obs.numpy()[0,0,514:521],\
+                int(net.data["hello_rx_at_us"].numpy()[0,0,1]),\
+                int(net.data["route_hop"].numpy()[0,0,1])
+        without,without_time,without_hop=run(False)
+        with_tele,with_time,with_hop=run(True)
+        assert without_hop==with_hop, "DSDV routing should not depend on peer pose"
+        assert without_time==-1
+>       assert with_time==500_000
+E       assert 600000 == 500000
+
+tests/test_v327_hello_telemetry_actor_ablation.py:64: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Warp 1.18.0 initialized:
+   CUDA Toolkit 13.4, CUDA driver not available (NVRTC compilation available)
+   Devices:
+     "cpu"      : "x86_64"
+   Kernel cache:
+     /home/aduy/.cache/warp/1.18.0
+Module zhang_xue.gpu.kernels.reset_v67 b1a0765 load on device 'cpu' took 2.28 ms  (cached)
+Module tests.test_v327_hello_telemetry_actor_ablation 2705db0 load on device 'cpu' took 3234.91 ms  (compiled)
+Module zhang_xue.gpu.kernels.mission_v89_hello_peer 4e9a99c load on device 'cpu' took 979.66 ms  (compiled)
+----------------------------- Captured stderr call -----------------------------
+Warp CUDA warning: Could not find or load the NVIDIA CUDA driver. GPU execution will not be available.
+=========================== short test summary info ============================
+FAILED tests/test_v327_hello_telemetry_actor_ablation.py::test_hello_20b_is_for_actor_not_required_for_dsdv[cpu]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed in 6.43s

@@ -4,6 +4,7 @@ Source DSDV places HELLO and DATA in one ordered MAC admission queue. When
 DATA came first and a HELLO is also pending, CCA for that DATA must NOT sense
 the later HELLO channel. Test this at the actual Warp _busy_v67 function.
 """
+from zhang_xue.gpu.network_view_v411_busy_v67 import NV411_busy_v67_0,NV411_busy_v67_1
 import pytest
 import warp as wp
 from zhang_xue.gpu.runtime_v67 import WarpCompressedRadioNetworkV67
@@ -41,7 +42,7 @@ def probe_v352_fifo_cca(s:NetworkBuffersV67,d:SimDimsV67,
     s.gain[e,1,0]=5.e-10
     # Sensitivity for channel 1: 500mW*5e-10=2.5e-10W > CCA threshold.
     # For channel 11: channel 1 does NOT overlap (|11-1|=10 >=5).
-    out[e]=_busy_v67(s,d,e,0,.1,6.30957344e-12)
+    out[e]=_busy_v67(NV411_busy_v67_0(active_slot=s.active_slot,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_expiry=s.q_expiry),NV411_busy_v67_1(q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,state=s.state),d,e,0,.1,6.30957344e-12)
 
 
 @pytest.mark.parametrize('hello_first,ack_priority,packet_state,expected_busy',[
@@ -84,8 +85,8 @@ def probe_v352_variable_frame_sinr(s:NetworkBuffersV67,d:SimDimsV67,
     _source_overlap_energy_v319(s,d,e,100,.1)
     idx=n+2*0*n+2
     out[e,0]=s.rx_interf_energy[e,idx]
-    out[e,1]=_source_frame_sinr_v319(s,d,e,0,2,0,100,4.3895770929e-13)
-    out[e,2]=float(_busy_v67(s,d,e,2,.1,6.30957344e-12))
+    out[e,1]=_source_frame_sinr_v319(s.radio_alive,s.rx_interf_energy,s.rx_rf_exposure_v383,d,e,0,2,0,100,4.3895770929e-13)
+    out[e,2]=float(_busy_v67(NV411_busy_v67_0(active_slot=s.active_slot,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_expiry=s.q_expiry),NV411_busy_v67_1(q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,state=s.state),d,e,2,.1,6.30957344e-12))
 
 
 @pytest.mark.parametrize('desired_p,other_p,other_ch,is_hello',[

@@ -1,13 +1,9 @@
 #!/usr/bin/env python3
 """Unified End-to-End Kaggle 2xT4 Strict-FP32 Training & Vectorized Evaluation Runner.
 
-Supports ALL 4 off-policy CTDE MARL algorithms:
-  - Standard Baselines:
-      * ``matd3``              -> CanonicalMATD3FP32
-      * ``masac``              -> CanonicalMASACFP32
-  - Accelerated High-Convergence (Q1/A*):
-      * ``fast_matd3_simbav2`` -> FastMATD3SimbaV2FP32 (FastTD3 + SimbaV2 + C51)
-      * ``flash_masac_dist``   -> FlashMASACDistFP32   (FlashSAC + C51/HL-Gauss + Radial-Tanh)
+Supports exactly two canonical off-policy CTDE MARL algorithms:
+  - ``matd3`` -> CanonicalMATD3FP32
+  - ``masac`` -> CanonicalMASACFP32
 
 Resolves all runner gaps identified by Scout A & B:
   1. Exact Full Checkpoint Save & ``--resume-from`` (``T3-LIMIT-06``): saves and restores
@@ -42,7 +38,7 @@ import random
 import subprocess
 import sys
 import time
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
@@ -57,7 +53,7 @@ for _p in (str(_REPO_ROOT), str(_THIS_DIR)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from baselines_clean.world_device_bridge import WorldLearnerDeviceBridge
+from baselines_clean.domain5_kpis_v404 import mean_blackout_age_alive_v404, metric_active_v404
 
 # Physical RF constants for Neighbor82 (V394 contract).
 P_MIN_W: float = 0.025
@@ -67,12 +63,7 @@ ALIVE_OBS_INDEX: int = 9
 NUM_AGENTS_DEFAULT: int = 6
 DISC_DIM_DEFAULT: int = 8  # 0=SILENT, 1..6=UAV0..5, 7=GCS
 
-ALL_ALGOS: Tuple[str, ...] = (
-    "matd3",
-    "masac",
-    "fast_matd3_simbav2",
-    "flash_masac_dist",
-)
+ALL_ALGOS: Tuple[str, ...] = ("matd3", "masac")
 FULL_CKPT_SCHEMA: str = "V395_UNIFIED_E2E_FULL_SESSION"
 
 # Immutable training contract: allow increasing --outer-steps and changing
@@ -80,34 +71,15 @@ FULL_CKPT_SCHEMA: str = "V395_UNIFIED_E2E_FULL_SESSION"
 _CHECKPOINT_CONFIG_KEYS = (
     "algo", "seed", "share_param", "num_envs", "replay_steps_per_env",
     "boundary_capacity", "batch_size", "utd", "warmup_outer_steps",
-    "horizon", "obs_dim", "cont_dim", "disc_dim", "use_warp_world", "world_device",
-    "reward_mode", "xy_geometry", "dist_loss", "strict_host_checks", "compile",
+    "horizon", "obs_dim", "cont_dim", "disc_dim", "use_warp_world",
+    "reward_mode", "xy_geometry", "strict_host_checks", "compile",
     "eval_envs", "eval_interval", "eval_horizon", "eval_tail_silent_steps",
-    "matd3_pre_tanh_l2", "matd3_actor_feature_norm",
-    "deterministic", "q1_preset", "use_layer_norm",
-    "actor_head_bound_max", "critic_warmup_updates",
 )
-
-_CHECKPOINT_CONFIG_DEFAULTS: Dict[str, Any] = {
-    "world_device": None,
-    "deterministic": False,
-    "q1_preset": "vanilla",
-    "use_layer_norm": None,
-    "actor_head_bound_max": None,
-    "critic_warmup_updates": None,
-}
 
 
 def _checkpoint_config(args: argparse.Namespace, seed: int) -> Dict[str, Any]:
-    out: Dict[str, Any] = {}
-    for key in _CHECKPOINT_CONFIG_KEYS:
-        if key == "seed":
-            out[key] = int(seed)
-        elif key in _CHECKPOINT_CONFIG_DEFAULTS:
-            out[key] = getattr(args, key, _CHECKPOINT_CONFIG_DEFAULTS[key])
-        else:
-            out[key] = getattr(args, key)
-    return out
+    return {key: (int(seed) if key == "seed" else getattr(args, key))
+            for key in _CHECKPOINT_CONFIG_KEYS}
 
 
 def _baseline_source_digest() -> str:
@@ -123,23 +95,41 @@ def _baseline_source_digest() -> str:
 
 
 
+def compute_v395_step_kpis(*, pre_battery, post_battery, retirement_writeoff,
+                           violations, alive_after, pre_battery_comp=None,
+                           post_battery_comp=None) -> Dict[str, torch.Tensor]:
+    """Per-step physical use and safety proxy; never count reserve writeoff as consumption."""
+    battery_drop = pre_battery - post_battery
+    if pre_battery_comp is not None and post_battery_comp is not None:
+        battery_drop = battery_drop + (post_battery_comp - pre_battery_comp)
+    battery_drop = battery_drop.clamp_min(0.0)
+    writeoff = retirement_writeoff.clamp_min(0.0)
+    actual_use = (battery_drop - writeoff).clamp_min(0.0)
+    return {
+        "energy_j": actual_use.sum(-1),
+        "battery_delta_j": battery_drop.sum(-1),
+        "retirement_writeoff_j": writeoff.sum(-1),
+        "collision": ((violations[:, 0] + violations[:, 1]) > 0).to(torch.float32),
+        "out_of_bounds": (violations[:, 2] > 0).to(torch.float32),
+        # D5-18: retain per-UAV / per-violation multiplicity, not merely
+        # the binary env-step flags used by historical collision RATE.
+        "collision_uav_events":(violations[:,0]+violations[:,1]).to(torch.float32),
+        "oob_uav_events":violations[:,2].to(torch.float32),
+        "alive_count": alive_after.to(torch.float32).sum(-1),
+    }
+
+
 # ---------------------------------------------------------------------------
 # Strict IEEE-754 FP32 Enforcement & Device Resolution
 # ---------------------------------------------------------------------------
-def configure_strict_fp32(deterministic: bool = False) -> None:
-    """Enforce strict IEEE-754 FP32 math (no TF32, no AMP/FP16) and optional determinism."""
-    if deterministic:
-        os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
+def configure_strict_fp32() -> None:
+    """Enforce strict IEEE-754 FP32 math (no TF32, no AMP/FP16)."""
     if hasattr(torch, "set_float32_matmul_precision"):
         torch.set_float32_matmul_precision("highest")
     if torch.cuda.is_available():
         torch.backends.cuda.matmul.allow_tf32 = False
         torch.backends.cudnn.allow_tf32 = False
         torch.backends.cudnn.benchmark = False
-        if deterministic:
-            torch.backends.cudnn.deterministic = True
-    if deterministic:
-        torch.use_deterministic_algorithms(True, warn_only=False)
 
 
 def resolve_device(device_str: str) -> torch.device:
@@ -385,6 +375,7 @@ class SyntheticNeighbor82Env:
         term_coverage = self._coverage.clone()
         term_energy = self._cum_energy.clone()
         term_collisions = self._cum_collisions.clone()
+        alive_post_count = (self._battery > 0.0).to(torch.float32).sum(dim=-1)
 
         if auto_reset:
             done_2d = done_b.view(self.num_envs, 1, 1)
@@ -407,7 +398,7 @@ class SyntheticNeighbor82Env:
 
         info: Dict[str, torch.Tensor] = {
             "reset_obs": reset_obs,
-            "alive_count": alive_f.sum(dim=-1),
+            "alive_count": alive_post_count,
             "gcs_tx_count": step_offered,
             "overflow": self._overflow,
             "aoi": term_aoi,
@@ -452,13 +443,18 @@ class WarpOneHopZeroSyncAdapter:
         device: torch.device | str = "cuda:0",
         seed: int = 44,
         horizon: int = 1000,
-        learned_ack_power_v392: bool = False,
+        learned_ack_power_v392: bool = True,
         compact_obs: bool = True,
         strict_host_checks: bool = False,
-        reward_mode: str = "zhang_oracle_v392",
+        reward_mode: str = "auto",
+        obs_schema_v404: str = "v395_91d",
     ) -> None:
         import warp as wp
+        # stream_from_torch may be the first Warp operation in a fresh process.
+        # Explicit initialization is required before that interoperability call.
+        wp.init()
         from scripts.gpu.compact_actor_obs_v370 import compact_peer_distance_v370
+        from scripts.gpu.compact_actor_obs_v404 import hop_observation91_compact_v404
         from scripts.gpu.gcs_information_gain_v387 import gcs_information_gain_v387
         from scripts.gpu.one_hop_energy_ledger_v386 import funded_idle_baseline_v386
         from scripts.gpu.one_hop_reward_v393 import compose_information_reward_v393
@@ -467,6 +463,9 @@ class WarpOneHopZeroSyncAdapter:
             make_one_hop_world_v365,
         )
 
+        # Mirror GPUWorldV79Params strict seed policy before int(seed) casts.
+        if type(seed) is not int or not 0 <= seed <= 2**31 - 1:
+            raise ValueError("Warp adapter seed must be int in [0, 2147483647]")
         self.wp = wp
         self.device = resolve_device(str(device))
         self.num_envs = int(num_envs)
@@ -477,10 +476,19 @@ class WarpOneHopZeroSyncAdapter:
         self.cont_dim = 5 if self.learned_ack_power_v392 else 4
         self.compact_obs = bool(compact_obs)
         self.strict_host_checks = bool(strict_host_checks)
-        self.reward_mode = str(reward_mode)
+        self.reward_mode = ('gcs_c3_strict_v401' if reward_mode=='auto' else str(reward_mode))
+        if obs_schema_v404 not in ("v395_91d", "v404_92d_xue_zhang"):
+            raise ValueError("obs_schema_v404 must be a versioned 91D or 92D schema")
+        if obs_schema_v404 == "v404_92d_xue_zhang" and (not compact_obs or not self.learned_ack_power_v392):
+            raise ValueError("92D schema requires compact observations and learned ACK (3RF)")
+        self.obs_schema_v404=obs_schema_v404
 
         # Cached helper functions (zero per-step imports)
         self._hop_obs_fn = hop_observation95_v365
+        # D5-05: a direct sender-ID 5x6 kernel avoids computing peer-distance
+        # wp.sqrt merely to discard it 1 ms later, plus the 85D clone.
+        # CPU bit-exact parity with legacy compact(95D) is separately tested.
+        self._hop_compact91_fn=hop_observation91_compact_v404
         self._compact_obs_fn = compact_peer_distance_v370
         self._gcs_gain_fn = gcs_information_gain_v387
         self._idle_baseline_fn = funded_idle_baseline_v386
@@ -489,12 +497,14 @@ class WarpOneHopZeroSyncAdapter:
         # Cached signature checks (zero per-step inspect.signature calls)
         self._hop_obs_accepts_strict = "strict_host_checks" in inspect.signature(hop_observation95_v365).parameters
 
+        # Reentrant Warp interop: nested helpers reuse the same Torch stream.
+        self._warp_scope_depth = 0
+        self._cached_torch_stream_ptr = 0
         if self.device.type == "cuda":
-            # Warp 1.18 lazily initializes its CUDA runtime; converting the
-            # Torch stream before wp.init() dereferences a None runtime.
-            wp.init()
             torch.cuda.set_device(self.device)
-            self._wp_stream = wp.stream_from_torch(torch.cuda.current_stream(self.device))
+            current_stream = torch.cuda.current_stream(self.device)
+            self._cached_torch_stream_ptr = int(current_stream.cuda_stream)
+            self._wp_stream = wp.stream_from_torch(current_stream)
         else:
             self._wp_stream = None
 
@@ -505,10 +515,14 @@ class WarpOneHopZeroSyncAdapter:
                 device=str(self.device),
                 hello_frame_bytes=82,
                 neighbor82_v377=True,
+                c3_gates_cognition_v401=(self.reward_mode=='gcs_c3_strict_v401'),
                 learned_ack_power_v392=self.learned_ack_power_v392,
                 horizon=self.horizon,
             )
 
+        # Versioned compact path reads direct decoded HELLO sender slots.
+        # It never consumes legacy raw obs[514:549] sqrt-based peer sorting.
+        self.world._v409_skip_discarded_peer_obs=bool(self.compact_obs and self.learned_ack_power_v392)
         self._step_accepts_strict = "strict" in inspect.signature(self.world.step_radio_power).parameters
         self._ack_accepts_strict = (
             hasattr(self.world, "set_ack_power_v392")
@@ -516,25 +530,57 @@ class WarpOneHopZeroSyncAdapter:
         )
 
         self._init_power_w = 0.1
-        self.prior_hello = torch.full(
-            (self.num_envs, self.num_agents), self._init_power_w, dtype=torch.float32, device=self.device
-        )
-        self.prior_data = torch.full(
-            (self.num_envs, self.num_agents), self._init_power_w, dtype=torch.float32, device=self.device
-        )
-        self.prior_ack = (
-            torch.full((self.num_envs, self.num_agents), self._init_power_w, dtype=torch.float32, device=self.device)
-            if self.learned_ack_power_v392
-            else None
-        )
+        # Persistent mutable priors must never become Inference Tensors, even
+        # when the adapter is constructed from @torch.inference_mode() eval.
+        with torch.inference_mode(False), torch.no_grad():
+            self.prior_hello = torch.full(
+                (self.num_envs, self.num_agents), self._init_power_w, dtype=torch.float32, device=self.device
+            )
+            self.prior_data = torch.full(
+                (self.num_envs, self.num_agents), self._init_power_w, dtype=torch.float32, device=self.device
+            )
+            self.prior_ack = (
+                torch.full((self.num_envs, self.num_agents), self._init_power_w, dtype=torch.float32, device=self.device)
+                if self.learned_ack_power_v392
+                else None
+            )
+            with self._warp_scope():
+                self._prev_retry = wp.to_torch(self.world.network.data["stats_retry"]).to(torch.float32).clone()
         self._obs_dim: Optional[int] = None
-        self._prev_retry = wp.to_torch(self.world.network.data["stats_retry"]).clone().to(torch.float32)
+        # World has already executed its authoritative seeded episode-one reset.
+        self._fresh_from_init = True
+        self._init_seed = int(seed)
 
+    @contextmanager
     def _warp_scope(self):
         if self._wp_stream is None:
-            return nullcontext()
-        stream = self.wp.stream_from_torch(torch.cuda.current_stream(self.device))
-        return self.wp.ScopedStream(stream, sync_enter=False, sync_exit=False)
+            yield
+            return
+        torch_stream = torch.cuda.current_stream(self.device)
+        ptr = int(torch_stream.cuda_stream)
+        if self._warp_scope_depth:
+            # Moving onto a different Torch stream inside nested operations
+            # would violate FIFO ordering; reject it rather than race.
+            if ptr != self._cached_torch_stream_ptr:
+                raise RuntimeError("Torch CUDA stream changed inside nested Warp scope")
+            self._warp_scope_depth += 1
+            try:
+                yield
+            finally:
+                self._warp_scope_depth -= 1
+            return
+        switched=(ptr!=self._cached_torch_stream_ptr)
+        if switched:
+            self._cached_torch_stream_ptr = ptr
+            self._wp_stream = self.wp.stream_from_torch(torch_stream)
+        self._warp_scope_depth = 1
+        try:
+            # Same underlying CUDA stream is ordered FIFO by the driver.
+            # Only a real Torch stream change needs an inter-stream wait.
+            with self.wp.ScopedStream(self._wp_stream, sync_enter=switched, sync_exit=False):
+                yield
+        finally:
+            self._warp_scope_depth = 0
 
     def _use_strict(self) -> bool:
         return bool(self.strict_host_checks)
@@ -546,46 +592,85 @@ class WarpOneHopZeroSyncAdapter:
     @torch.no_grad()
     def _read_alive_direct(self) -> torch.Tensor:
         """Read (E, N) bool alive mask directly from GPU buffers without calling _read_obs()."""
-        net_data = self.world.network.data
-        if "radio_alive" in net_data:
-            return (self.wp.to_torch(net_data["radio_alive"])[:, : self.num_agents] != 0)
-        bufs = self.world.buffers
-        if "battery" in bufs:
-            return (self.wp.to_torch(bufs["battery"])[:, : self.num_agents] > 0.0)
-        return self._read_obs()[..., ALIVE_OBS_INDEX] > 0.5
+        with self._warp_scope():
+            net_data = self.world.network.data
+            if "radio_alive" in net_data:
+                return (self.wp.to_torch(net_data["radio_alive"])[:, : self.num_agents] != 0)
+            bufs = self.world.buffers
+            if "battery" in bufs:
+                return (self.wp.to_torch(bufs["battery"])[:, : self.num_agents] > 0.0)
+            return self._read_obs()[..., ALIVE_OBS_INDEX] > 0.5
 
     @torch.no_grad()
-    def _read_obs(self) -> torch.Tensor:
-        kwargs: Dict[str, Any] = {
-            "max_power_w": P_MAX_W,
-            "learner_device": str(self.device),
-            "prior_ack": self.prior_ack,
-        }
-        if self._hop_obs_accepts_strict:
-            kwargs["strict_host_checks"] = self._use_strict()
-        obs = self._hop_obs_fn(self.world, self.prior_hello, self.prior_data, **kwargs)
-        if self.compact_obs and obs.shape[-1] >= 95:
-            obs = self._compact_obs_fn(obs, strict=self._use_strict())
-        self._obs_dim = int(obs.shape[-1])
-        return obs.contiguous()
+    def _read_obs(self, only_reset_mask=None) -> torch.Tensor:
+        with self._warp_scope():
+            kwargs: Dict[str, Any] = {
+                "max_power_w": P_MAX_W,
+                "learner_device": str(self.device),
+                "prior_ack": self.prior_ack,
+            }
+            if self._hop_obs_accepts_strict:
+                kwargs["strict_host_checks"] = self._use_strict()
+            if self.compact_obs and self.learned_ack_power_v392:
+                # Canonical 91D/92D source, same values as old 96D->91D
+                # conversion, no double 35D peer materialization.
+                obs=self._hop_compact91_fn(self.world,self.prior_hello,self.prior_data,
+                    prior_ack=self.prior_ack,learner_device=str(self.device),
+                    max_power_w=P_MAX_W,strict_host_checks=self._use_strict(),
+                    only_mask_u8=only_reset_mask)
+            else:
+                obs = self._hop_obs_fn(self.world, self.prior_hello, self.prior_data, **kwargs)
+                if self.compact_obs and obs.shape[-1] >= 95:
+                    obs = self._compact_obs_fn(obs, strict=self._use_strict())
+            if self.obs_schema_v404 == "v404_92d_xue_zhang":
+                # Opt-in Xue normalized blackout staleness and consistent
+                # Zhang Eq26 relative orientation: SELF minus peer/GCS.
+                # The immutable 91D actor receives NO sign/schema change.
+                if obs.shape!=(self.num_envs,self.num_agents,91):
+                    raise RuntimeError("Versioned Xue-Zhang 92D requires compact 91D input")
+                obs=obs.clone()
+                obs[...,7:9].neg_()  # GCS relative XY: self - GCS
+                peer6=obs[...,47:77].reshape(self.num_envs,self.num_agents,5,6)
+                peer6[...,:4].neg_()  # relative XY and velocity: self - peer
+                stale=self.wp.to_torch(self.world.buffers['blackout_staleness_norm']).to(
+                    device=self.device,dtype=torch.float32)
+                alive=self._read_alive_direct()
+                stale=torch.where(alive,stale,torch.zeros_like(stale)).clamp(0.,1.)
+                # 92D ABI: blackout dwell is idx83; onehop_mask8 MUST remain
+                # the trailing eight bits used by MATD3/MASAC and warmup.
+                obs=torch.cat((obs[...,:-self.disc_dim],stale.unsqueeze(-1),
+                               obs[...,-self.disc_dim:]),dim=-1)
+            self._obs_dim = int(obs.shape[-1])
+            return obs.contiguous()
 
     @property
     def obs_dim(self) -> int:
         if self._obs_dim is None:
-            _ = self._read_obs()
+            with self._warp_scope():
+                _ = self._read_obs()
         return int(self._obs_dim)
 
     @torch.no_grad()
     def reset(self, seed: Optional[int] = None) -> torch.Tensor:
-        if seed is not None and hasattr(self.world, "reset"):
-            with self._warp_scope():
-                self.world.reset()
-        self.prior_hello.fill_(self._init_power_w)
-        self.prior_data.fill_(self._init_power_w)
-        if self.prior_ack is not None:
-            self.prior_ack.fill_(self._init_power_w)
-        self._prev_retry = self.wp.to_torch(self.world.network.data["stats_retry"]).clone().to(torch.float32)
-        return self._read_obs()
+        # Validate before reuse_init so bool/float coercion cannot bypass it.
+        if seed is not None and (type(seed) is not int or not 0 <= seed <= 2**31 - 1):
+            raise ValueError("Warp adapter reset seed must be int in [0, 2147483647]")
+        with self._warp_scope():
+            # Mission's seeded reset clears the entire seeded stream (not just
+            # episode IDs), including PDR lifetime totals and scratch arrays.
+            reuse_init = self._fresh_from_init and (seed is None or int(seed) == self._init_seed)
+            self._fresh_from_init = False
+            if not reuse_init:
+                self.world.reset(seed=seed)
+            with torch.inference_mode(False), torch.no_grad():
+                self.prior_hello.fill_(self._init_power_w)
+                self.prior_data.fill_(self._init_power_w)
+                if self.prior_ack is not None:
+                    self.prior_ack.fill_(self._init_power_w)
+                self._prev_retry.copy_(
+                    self.wp.to_torch(self.world.network.data["stats_retry"]).to(torch.float32)
+                )
+            return self._read_obs()
 
     @torch.no_grad()
     def state_dict(self) -> Dict[str, Any]:
@@ -607,6 +692,9 @@ class WarpOneHopZeroSyncAdapter:
             "schema": "V395_WARP_ADAPTER_STATE",
             "num_envs": self.num_envs,
             "learned_ack_power_v392": self.learned_ack_power_v392,
+            "obs_schema_v404": self.obs_schema_v404,
+            "reward_mode": self.reward_mode,
+            "effective_runtime_overrides_v405": dict(getattr(self.world, "effective_contract_report_v405", {}).get("v405_executed_overrides", {})),
             "world_state": world_state,
             "prior_hello": self.prior_hello.detach().cpu().clone(),
             "prior_data": self.prior_data.detach().cpu().clone(),
@@ -621,27 +709,48 @@ class WarpOneHopZeroSyncAdapter:
             raise ValueError("WarpOneHopZeroSyncAdapter checkpoint schema mismatch.")
         if int(state.get("num_envs", -1)) != self.num_envs:
             raise ValueError("WarpOneHopZeroSyncAdapter num_envs mismatch.")
+        if bool(state.get("learned_ack_power_v392", False)) != bool(self.learned_ack_power_v392):
+            raise ValueError("WarpOneHopZeroSyncAdapter learned_ack_power_v392 mismatch.")
+        if state.get("obs_schema_v404","v395_91d")!=self.obs_schema_v404:
+            raise ValueError("Warp adapter 91D/92D schema cannot be cross-loaded")
+        if state.get("reward_mode") != self.reward_mode:
+            raise ValueError("Warp adapter reward_mode mismatch or missing in legacy checkpoint")
+        active_overrides=getattr(self.world, "effective_contract_report_v405", {}).get("v405_executed_overrides")
+        if state.get("effective_runtime_overrides_v405") != active_overrides:
+            raise ValueError("Warp adapter active Neighbor82 scientific runtime contract mismatch")
 
         ws = state["world_state"]
         with self._warp_scope():
             if ws["mode"] == "export_state_dict" and hasattr(self.world, "load_state_dict"):
                 self.world.load_state_dict(ws["data"])
             else:
-                from scripts.gpu.one_hop_checkpoint_v383 import world_arrays
+                from scripts.gpu.one_hop_checkpoint_v383 import world_arrays, is_ephemeral_world_key
 
                 dst_map = world_arrays(self.world)
-                src_map = ws["data"]
+                src_map = {k:v for k,v in ws["data"].items() if not is_ephemeral_world_key(k)}
                 if set(src_map.keys()) != set(dst_map.keys()):
                     raise ValueError("Warp world_arrays keys mismatch on resume.")
+                # Pre-validate every shape/dtype before touching world buffers.
                 for k, dst_wp in dst_map.items():
-                    src_t = src_map[k].to(device=self.device).contiguous()
-                    self.wp.copy(dst_wp, self.wp.from_torch(src_t))
+                    src_t=src_map[k]
+                    if not isinstance(src_t, torch.Tensor):
+                        raise ValueError(f"Warp array {k} is not a tensor")
+                    src_np=src_t.detach().cpu().numpy()
+                    if tuple(src_np.shape)!=tuple(dst_wp.shape) or src_np.dtype!=np.dtype(self.wp.dtype_to_numpy(dst_wp.dtype)):
+                        raise ValueError(f"Warp array {k} checkpoint shape/dtype mismatch")
+                for k, dst_wp in dst_map.items():
+                    src_t=src_map[k].detach()
+                    if src_t.dtype in (torch.uint16,torch.uint32,torch.uint64):
+                        dst_wp.assign(src_t.cpu().numpy())
+                    else:
+                        self.wp.copy(dst_wp, self.wp.from_torch(src_t.to(device=self.device).contiguous()))
 
         self.prior_hello.copy_(state["prior_hello"].to(self.device))
         self.prior_data.copy_(state["prior_data"].to(self.device))
         if self.prior_ack is not None and state.get("prior_ack") is not None:
             self.prior_ack.copy_(state["prior_ack"].to(self.device))
         self._prev_retry.copy_(state["prev_retry"].to(self.device))
+        self._fresh_from_init = False
 
     @torch.no_grad()
     def step(
@@ -662,6 +771,7 @@ class WarpOneHopZeroSyncAdapter:
         *,
         auto_reset: bool = True,
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, Dict[str, torch.Tensor]]:
+        self._fresh_from_init = False
         wp = self.wp
         strict = self._use_strict()
 
@@ -684,29 +794,33 @@ class WarpOneHopZeroSyncAdapter:
                 self._norm_to_watts(exec_cont[..., 4], P_ACK_MAX_W),
                 torch.full_like(self.prior_ack, P_MIN_W),
             )
-            if self._ack_accepts_strict:
-                self.world.set_ack_power_v392(a_w.contiguous(), strict=strict)
-            else:
-                self.world.set_ack_power_v392(a_w.contiguous())
+            # Do NOT mutate ACK separately before validating HELLO/DATA.
+            # The world commits all three controls in one checked step below.
         else:
             a_w = None
 
         # True flight + radio energy is measured by the funded battery ledger.
         # The previous V395 report mislabeled radio-only joules as total energy.
         battery_pre_step = wp.to_torch(self.world.buffers["battery"])[:, :self.num_agents].to(torch.float32).clone()
+        battery_comp_pre_step = wp.to_torch(self.world.buffers["battery_comp"])[:, :self.num_agents].to(torch.float32).clone()
         xy_wp = wp.from_torch(exec_cont[..., :2].contiguous())
         dst_wp = wp.from_torch(chosen_i32)
 
         if self._step_accepts_strict:
-            self.world.step_radio_power(xy_wp, dst_wp, h_w.contiguous(), d_w.contiguous(), strict=strict)
+            self.world.step_radio_power(xy_wp, dst_wp, h_w.contiguous(), d_w.contiguous(),
+                ack_power_w=a_w.contiguous() if a_w is not None else None,strict=strict)
         else:
-            self.world.step_radio_power(xy_wp, dst_wp, h_w.contiguous(), d_w.contiguous())
+            self.world.step_radio_power(xy_wp, dst_wp, h_w.contiguous(), d_w.contiguous(),
+                ack_power_w=a_w.contiguous() if a_w is not None else None)
 
         bufs = self.world.buffers
         net_data = self.world.network.data
 
         mission_reward = wp.to_torch(bufs["reward"]).to(dtype=torch.float32).clone()
-        gain = self._gcs_gain_fn(self.world)
+        gain = (torch.zeros_like(mission_reward)
+                if self.reward_mode == 'gcs_c3_strict_v401'
+                else self._gcs_gain_fn(self.world,
+                    freeze_confirmed_targets_v401=bool(self.world.params.zhang_once_per_cell_v387)))
         radio_j = wp.to_torch(bufs["step_radio_energy_j"])[:, : self.num_agents].to(torch.float32).sum(-1)
         idle_exemption = self._idle_baseline_fn(
             self.world, alive, float(self.world.params.radio_idle_power_w_v345)
@@ -729,6 +843,8 @@ class WarpOneHopZeroSyncAdapter:
             radio_idle_baseline_j=idle_exemption,
             mode=self.reward_mode,
             strict_idle_validation=strict,
+            discovery_is_gcs_verified=bool(self.world.params.enforce_xue_blackout_c3_v395 and self.world.params.neighbor82_v377),
+            cognition_is_gcs_verified=bool(self.world.params.c3_gates_cognition_v401),
         )
         terminated = wp.to_torch(bufs["terminated"]).to(dtype=torch.uint8).clone()
         truncated = wp.to_torch(bufs["truncated"]).to(dtype=torch.uint8).clone()
@@ -749,26 +865,40 @@ class WarpOneHopZeroSyncAdapter:
         # Real, named mission metrics: never use belief mass U as age in seconds.
         # GCS coverage follows one_hop_episode_metrics_v383 (GCS TP / truth).
         true_targets = wp.to_torch(bufs["truth"]).to(torch.bool)
-        known_true = wp.to_torch(bufs["gcs_tp"]).to(torch.bool)
+        known_true = wp.to_torch(
+            bufs["gcs_tp_active"] if self.world.params.enable_tp_unlatch
+            else bufs["gcs_tp"]).to(torch.bool)
         total_targets = true_targets.sum(dim=-1).to(torch.float32)
         cov_t = torch.where(
             total_targets > 0.0,
             (true_targets & known_true).sum(dim=-1).to(torch.float32) / total_targets.clamp_min(1.0),
             torch.zeros_like(total_targets),
         )
-        # This is BLACKOUT freshness age (steps), *not* generic GCS AoI.
-        aoi_t = wp.to_torch(bufs["blackout_aoi_steps"]).to(torch.float32).mean(dim=-1)
+        # D5-08: blackout staleness belongs only to ALIVE UAVs; dead UAVs
+        # carry zero age in the kernel, and must not dilute the mean.
+        # Keep the denominator as a separate KPI for undefined all-dead cases.
+        alive_after=self._read_alive_direct()
+        aoi_t,aoi_alive_count=mean_blackout_age_alive_v404(
+            wp.to_torch(bufs["blackout_aoi_steps"])[:, :self.num_agents],
+            alive_after)
         battery_post_step = wp.to_torch(bufs["battery"])[:, :self.num_agents].to(torch.float32)
-        total_energy_j = torch.clamp(battery_pre_step - battery_post_step, min=0.0).sum(dim=-1)
-        # Simulator reports unsafe geometry flags, not an actual impact trace.
-        # Pair physical proximity/obstacle flags are a *collision-risk proxy*.
-        safety_bits = wp.to_torch(bufs["safety_reason"]).to(torch.int32)
-        coll_t = ((safety_bits & 7) != 0).to(torch.float32)
+        # Per-step geometry flags (not episode-latched safety_reason).
+        # These are violation/risk proxies, not measured physical impact.
+        step_kpi = compute_v395_step_kpis(
+            pre_battery=battery_pre_step,
+            post_battery=battery_post_step,
+            pre_battery_comp=battery_comp_pre_step,
+            post_battery_comp=wp.to_torch(bufs["battery_comp"])[:, :self.num_agents].to(torch.float32),
+            retirement_writeoff=wp.to_torch(bufs["step_retired_writeoff_j"])[:, :self.num_agents].to(torch.float32),
+            violations=wp.to_torch(bufs["zhang_violations"]).to(torch.int32),
+            alive_after=alive_after,
+        )
 
-        self.prior_hello.copy_(h_w)
-        self.prior_data.copy_(d_w)
-        if a_w is not None and self.prior_ack is not None:
-            self.prior_ack.copy_(a_w)
+        with torch.inference_mode(False), torch.no_grad():
+            self.prior_hello.copy_(h_w)
+            self.prior_data.copy_(d_w)
+            if a_w is not None and self.prior_ack is not None:
+                self.prior_ack.copy_(a_w)
         next_obs = self._read_obs()
 
         if auto_reset:
@@ -778,37 +908,56 @@ class WarpOneHopZeroSyncAdapter:
                 self.world._reset_with_device_mask(bufs["done"])
 
             done_mask = done.bool().unsqueeze(-1)
-            self._prev_retry = torch.where(done.bool(), torch.zeros_like(retry_now), retry_now)
-            self.prior_hello = torch.where(
-                done_mask, torch.full_like(self.prior_hello, self._init_power_w), self.prior_hello
-            )
-            self.prior_data = torch.where(
-                done_mask, torch.full_like(self.prior_data, self._init_power_w), self.prior_data
-            )
-            if self.prior_ack is not None:
-                self.prior_ack = torch.where(
-                    done_mask, torch.full_like(self.prior_ack, self._init_power_w), self.prior_ack
-                )
-            if self.device.type == "cuda" or bool(done.detach().numpy().any()):
-                reset_obs = self._read_obs()
-            else:
+            with torch.inference_mode(False), torch.no_grad():
+                # Update stable normal tensors in place; torch.where under
+                # InferenceMode would poison the persistent adapter state.
+                self._prev_retry.copy_(retry_now)
+                self._prev_retry.masked_fill_(done.bool(), 0.0)
+                self.prior_hello.masked_fill_(done_mask, self._init_power_w)
+                self.prior_data.masked_fill_(done_mask, self._init_power_w)
+                if self.prior_ack is not None:
+                    self.prior_ack.masked_fill_(done_mask, self._init_power_w)
+            # CPU can skip the expensive full-batch observation materialization
+            # if no env reset. CUDA stays sync-free: never call done.any().item().
+            if self.device.type == 'cpu' and not bool(done.any()):
                 reset_obs = next_obs
+            elif self.compact_obs and self.learned_ack_power_v392 and self.world.logmf==self.world.logme:
+                # The pre-reset clone is the authoritative eligibility mask;
+                # world.auto_reset_gpu already cleared the live Warp done buffer.
+                # Only reset lanes execute costly DS/obstacle/peer/mask kernels.
+                reset_mask_wp = wp.from_torch(done.contiguous())
+                refreshed=self._read_obs(only_reset_mask=reset_mask_wp)
+                reset_obs=torch.where(done_mask.unsqueeze(-1),refreshed,next_obs)
+            else:
+                reset_obs = self._read_obs()
         else:
-            self._prev_retry = retry_now
+            with torch.inference_mode(False), torch.no_grad():
+                self._prev_retry.copy_(retry_now)
             reset_obs = next_obs
 
         gcs_tx = ((chosen_i32 == (self.disc_dim - 1)) & alive).to(torch.float32).sum(dim=-1)
         info: Dict[str, torch.Tensor] = {
             "reset_obs": reset_obs,
-            "alive_count": alive.to(torch.float32).sum(dim=-1),
+            "alive_count": step_kpi["alive_count"],
+            "alive_count_pre_step":alive.to(torch.float32).sum(-1),
+            "alive_count_post_step":step_kpi["alive_count"],
             "gcs_tx_count": gcs_tx,
             "overflow": overflow,
             "aoi": aoi_t,
+            "aoi_valid_uavs": aoi_alive_count,
+            "aoi_scope": "mean_blackout_age_steps_alive_uavs_only",
             "coverage": cov_t,
-            "energy_j": total_energy_j,
+            "energy_j": step_kpi["energy_j"],
+            "battery_delta_j": step_kpi["battery_delta_j"],
+            "retirement_writeoff_j": step_kpi["retirement_writeoff_j"],
+            "out_of_bounds": step_kpi["out_of_bounds"],
             "radio_energy_j": radio_j,
+            "funded_radio_j": radio_j,
+            "reward_mode": self.reward_mode,
             "avoidable_radio_j": torch.clamp(radio_j - idle_exemption, min=0.0),
-            "collision": coll_t,
+            "collision": step_kpi["collision"],
+            "collision_uav_events":step_kpi["collision_uav_events"],
+            "oob_uav_events":step_kpi["oob_uav_events"],
             "mac_retry_timeouts": retry_delta,
             "gcs_offered": gcs_offered,
             "gcs_received": gcs_received,
@@ -819,7 +968,7 @@ class WarpOneHopZeroSyncAdapter:
 
 
 # ---------------------------------------------------------------------------
-# Builders for Replay & All 4 Algorithms (Deterministic Seeding)
+# Builders for Replay & Canonical MATD3/MASAC (Deterministic Seeding)
 # ---------------------------------------------------------------------------
 def build_replay_buffer(
     num_envs: int,
@@ -845,36 +994,6 @@ def build_replay_buffer(
     )
 
 
-def validate_preset_options(algo, preset, l2, feature_norm, layer_norm, head_bound, warmup):
-    allowed = {
-        "matd3": ("vanilla", "q1_layernorm"),
-        "masac": ("vanilla", "q1_layernorm"),
-        "fast_matd3_simbav2": ("vanilla", "v399_stable"),
-        "flash_masac_dist": ("vanilla",),
-    }
-    if algo not in allowed or preset not in allowed[algo]:
-        migration = ("; historical Fast q1_layernorm alias: use vanilla + "
-                     "--actor-head-bound-max 2.5") if algo == "fast_matd3_simbav2" else ""
-        raise ValueError(f"Unsupported preset {preset!r} for {algo!r}{migration}")
-    if l2 is not None and (not math.isfinite(l2) or l2 < 0):
-        raise ValueError("MATD3 pre-tanh L2 must be finite and nonnegative")
-    if algo != "matd3" and l2 not in (None, 0.0):
-        raise ValueError("pre-tanh L2 is supported only for matd3")
-    if not isinstance(feature_norm, bool) or (algo != "matd3" and feature_norm):
-        raise ValueError("actor feature norm is a bool supported only for matd3")
-    if layer_norm is not None and not isinstance(layer_norm, bool):
-        raise ValueError("use_layer_norm must be bool or None")
-    if layer_norm is not None and algo not in ("matd3", "masac"):
-        raise ValueError("use_layer_norm is supported only for Canonical MATD3/MASAC")
-    if head_bound is not None:
-        if not math.isfinite(head_bound) or head_bound < 0:
-            raise ValueError("actor_head_bound_max must be finite and nonnegative")
-        if algo != "fast_matd3_simbav2":
-            raise ValueError("actor_head_bound_max is supported only for FastMATD3SimbaV2")
-    if warmup is not None and (isinstance(warmup, bool) or not isinstance(warmup, int) or warmup < 0):
-        raise ValueError("critic_warmup_updates must be a nonnegative int")
-
-
 def build_agent(
     algo: str,
     share_param: bool,
@@ -886,22 +1005,10 @@ def build_agent(
     seed: int,
     *,
     num_envs: int = 1024,
-    dist_loss: str = "c51",
     xy_geometry: str = "radial_disk",
-    matd3_pre_tanh_l2: Optional[float] = None,
-    matd3_actor_feature_norm: bool = False,
-    deterministic: bool = False,
-    q1_preset: str = "vanilla",
-    use_layer_norm: Optional[bool] = None,
-    actor_head_bound_max: Optional[float] = None,
-    critic_warmup_updates: Optional[int] = None,
 ) -> Any:
-    """Instantiate any of the 4 supported algorithms with isolated deterministic seeding."""
+    """Instantiate canonical MATD3/MASAC with isolated deterministic seeding."""
     algo_l = algo.lower()
-    validate_preset_options(algo_l, q1_preset, matd3_pre_tanh_l2,
-                            matd3_actor_feature_norm, use_layer_norm,
-                            actor_head_bound_max, critic_warmup_updates)
-
     fork_devices = [device.index] if device.type == "cuda" and device.index is not None else []
     with torch.random.fork_rng(devices=fork_devices):
         torch.manual_seed(int(seed))
@@ -921,67 +1028,13 @@ def build_agent(
         )
 
         if algo_l == "matd3":
-            from dataclasses import fields as _dc_fields
-            from baselines_clean.matd3_benchmarl_fp32 import CanonicalMATD3FP32, MATD3Config
+            from baselines_clean.matd3_benchmarl_fp32 import CanonicalMATD3FP32
 
-            cfg_fields = {f.name for f in _dc_fields(MATD3Config)}
-            extra: Dict[str, Any] = {
-                "actor_feature_norm": matd3_actor_feature_norm,
-            }
-            if matd3_pre_tanh_l2 is not None:
-                extra["pre_tanh_l2_weight"] = float(matd3_pre_tanh_l2)
-            if "num_envs" in cfg_fields:
-                extra["num_envs"] = int(num_envs)
-            if "preset" in cfg_fields and q1_preset == "q1_layernorm":
-                extra["preset"] = "q1_layernorm"
-            if "use_layer_norm" in cfg_fields and use_layer_norm is not None:
-                extra["use_layer_norm"] = use_layer_norm
-            if "critic_warmup_updates" in cfg_fields and critic_warmup_updates is not None:
-                extra["critic_warmup_updates"] = int(critic_warmup_updates)
-            return CanonicalMATD3FP32(**extra, **common)
-
+            return CanonicalMATD3FP32(**common)
         if algo_l == "masac":
-            from dataclasses import fields as _dc_fields
-            from baselines_clean.masac_benchmarl_fp32 import CanonicalMASACFP32, MASACConfig
+            from baselines_clean.masac_benchmarl_fp32 import CanonicalMASACFP32
 
-            cfg_fields = {f.name for f in _dc_fields(MASACConfig)}
-            extra = {"xy_geometry": xy_geometry}
-            if "num_envs" in cfg_fields:
-                extra["num_envs"] = int(num_envs)
-            if "preset" in cfg_fields and q1_preset == "q1_layernorm":
-                extra["preset"] = "q1_layernorm"
-            if "use_layer_norm" in cfg_fields and use_layer_norm is not None:
-                extra["use_layer_norm"] = use_layer_norm
-            if "critic_warmup_updates" in cfg_fields and critic_warmup_updates is not None:
-                extra["critic_warmup_updates"] = int(critic_warmup_updates)
-            return CanonicalMASACFP32(**extra, **common)
-
-        if algo_l == "fast_matd3_simbav2":
-            from baselines_clean.fast_matd3_simbav2_fp32 import FastMATD3SimbaV2FP32
-
-            extra = {
-                "num_envs": num_envs,
-                "preset": "v399_stable" if q1_preset == "v399_stable" else "vanilla",
-            }
-            if deterministic:
-                extra["deterministic_c51"] = True
-            if actor_head_bound_max is not None:
-                extra["actor_head_bound_max"] = float(actor_head_bound_max)
-            if critic_warmup_updates is not None:
-                extra["critic_warmup_updates"] = int(critic_warmup_updates)
-            return FastMATD3SimbaV2FP32(**extra, **common)
-
-        if algo_l == "flash_masac_dist":
-            from baselines_clean.flash_masac_dist_fp32 import FlashMASACDistFP32
-
-            return FlashMASACDistFP32(
-                num_envs=num_envs,
-                dist_loss=dist_loss,
-                xy_geometry=xy_geometry,
-                deterministic_c51=bool(deterministic),
-                critic_warmup_updates=0 if critic_warmup_updates is None else critic_warmup_updates,
-                **common,
-            )
+            return CanonicalMASACFP32(xy_geometry=xy_geometry, **common)
         raise ValueError(f"Unsupported --algo {algo!r}; expected one of {ALL_ALGOS}")
 
 
@@ -1048,9 +1101,9 @@ def load_actor_weights(agent: Any, sd_cpu: Dict[str, Any], device: torch.device)
         return
     sd_dev = {k: v.to(device=device, non_blocking=True) for k, v in sd_cpu.items()}
     if hasattr(agent, "actor") and isinstance(agent.actor, nn.Module):
-        agent.actor.load_state_dict(sd_dev, strict=True)
+        agent.actor.load_state_dict(sd_dev, strict=False)
     else:
-        agent.load_state_dict(sd_dev, strict=True)
+        agent.load_state_dict(sd_dev, strict=False)
 
 
 # ---------------------------------------------------------------------------
@@ -1072,8 +1125,6 @@ def save_full_checkpoint(
     best_eval_return: float,
 ) -> None:
     """Atomically save complete resumable training session (agent, replay, env, obs, RNGs)."""
-    from baselines_clean.checkpoint_contract_fp32 import require_production_agent
-    require_production_agent(agent)
     rng_states: Dict[str, Any] = {
         "python": random.getstate(),
         "numpy": np.random.get_state(),
@@ -1138,8 +1189,6 @@ def load_full_checkpoint(
         raise ValueError("Resume baseline source SHA256 mismatch; cannot claim bit-exact code parity")
 
     ag_st = ckpt["agent_state"]
-    from baselines_clean.checkpoint_contract_fp32 import validate_native_checkpoint
-    validate_native_checkpoint(agent, ag_st)
     sd = {k: v.to(device=device) for k, v in ag_st["model_state_dict"].items()}
     if hasattr(agent, "rew_norm") and "rew_norm.G_r" in sd and sd["rew_norm.G_r"].shape != agent.rew_norm.G_r.shape:
         agent.rew_norm.G_r = torch.zeros_like(sd["rew_norm.G_r"], device=device)
@@ -1205,7 +1254,13 @@ def evaluate_vectorized(
     ep_terminated = torch.zeros((num_envs,), dtype=torch.float32, device=device)
     ep_energy = torch.zeros((num_envs,), dtype=torch.float32, device=device)
     ep_collisions = torch.zeros((num_envs,), dtype=torch.float32, device=device)
+    ep_oob = torch.zeros_like(ep_collisions)
+    ep_collision_uav_events=torch.zeros_like(ep_collisions)
+    ep_oob_uav_events=torch.zeros_like(ep_collisions)
+    ep_writeoff = torch.zeros_like(ep_collisions)
+    ep_battery_delta = torch.zeros_like(ep_collisions)
     ep_aoi_sum = torch.zeros((num_envs,), dtype=torch.float32, device=device)
+    ep_aoi_valid_steps = torch.zeros_like(ep_aoi_sum)
     ep_cov_final = torch.zeros((num_envs,), dtype=torch.float32, device=device)
     ep_gcs_offered_final = torch.zeros((num_envs,), dtype=torch.float32, device=device)
     ep_gcs_received_final = torch.zeros((num_envs,), dtype=torch.float32, device=device)
@@ -1223,16 +1278,28 @@ def evaluate_vectorized(
 
         _, reward, terminated, _truncated, done, info = eval_env.step(cont, disc, auto_reset=False)
         active_f = active_ep.to(torch.float32)
+        # D5-09: preserve final PDR cohort maturation separately from task
+        # metrics. A forced SILENT tail is not a rollout of the learned policy.
+        metric_f = metric_active_v404(active_ep,t,offer_cutoff)
 
-        ep_return.add_(reward * active_f)
-        ep_length.add_(active_f)
-        ep_alive_uavs.add_(info["alive_count"] * active_f)
-        ep_gcs_tx.add_(info["gcs_tx_count"] * active_f)
-        ep_terminated.add_(terminated.to(torch.float32) * active_f)
-        ep_energy.add_(info["energy_j"] * active_f)
-        ep_collisions.add_(info["collision"] * active_f)
-        ep_aoi_sum.add_(info["aoi"] * active_f)
-        ep_cov_final = torch.where(active_ep, info["coverage"], ep_cov_final)
+        ep_return.add_(reward * metric_f)
+        ep_length.add_(metric_f)
+        ep_alive_uavs.add_(info["alive_count"] * metric_f)
+        ep_gcs_tx.add_(info["gcs_tx_count"] * metric_f)
+        ep_terminated.add_(terminated.to(torch.float32) * metric_f)
+        ep_energy.add_(info["energy_j"] * metric_f)
+        ep_collisions.add_(info["collision"] * metric_f)
+        ep_oob.add_(info.get("out_of_bounds", torch.zeros_like(active_f)) * metric_f)
+        ep_collision_uav_events.add_(
+            info.get("collision_uav_events",info["collision"])*metric_f)
+        ep_oob_uav_events.add_(
+            info.get("oob_uav_events",info.get("out_of_bounds",torch.zeros_like(active_f)))*metric_f)
+        ep_writeoff.add_(info.get("retirement_writeoff_j", torch.zeros_like(active_f)) * metric_f)
+        ep_battery_delta.add_(info.get("battery_delta_j", info["energy_j"]) * metric_f)
+        aoi_ok=(info.get("aoi_valid_uavs", torch.ones_like(active_f))>0).to(torch.float32)
+        ep_aoi_sum.add_(info["aoi"] * metric_f * aoi_ok)
+        ep_aoi_valid_steps.add_(metric_f * aoi_ok)
+        ep_cov_final = torch.where(metric_f>0., info["coverage"], ep_cov_final)
         ep_gcs_offered_final = torch.where(active_ep, info["gcs_offered"], ep_gcs_offered_final)
         ep_gcs_received_final = torch.where(active_ep, info["gcs_received"], ep_gcs_received_final)
         overflow_any = torch.maximum(overflow_any, (info["overflow"] != 0).any().to(torch.float32))
@@ -1257,7 +1324,8 @@ def evaluate_vectorized(
             (ep_alive_uavs / ep_length.clamp_min(1.0)).mean(),
             ep_gcs_tx.mean(),
             ep_terminated.mean(),
-            (ep_aoi_sum / ep_length.clamp_min(1.0)).mean(),
+            (ep_aoi_sum / ep_aoi_valid_steps.clamp_min(1.0)).sum() /
+            (ep_aoi_valid_steps>0).to(torch.float32).sum().clamp_min(1.0),
             ep_cov_final.mean(),
             ep_energy.mean(),
             (ep_collisions > 0.0).to(torch.float32).mean(),
@@ -1265,8 +1333,18 @@ def evaluate_vectorized(
             total_offered,
             total_received,
             overflow_any,
+            (ep_oob > 0.0).to(torch.float32).mean(),
+            ep_oob.mean(),
+            ep_collisions.mean(),
+            ep_writeoff.mean(),
+            ep_battery_delta.mean(),
+            (ep_aoi_valid_steps>0).to(torch.float32).sum(),
+            ep_collision_uav_events.mean(),
+            ep_oob_uav_events.mean(),
         ]
     )
+    metric_count = summary_gpu.numel()
+    summary_gpu = torch.cat((summary_gpu, (~active_ep).to(torch.float32)))
     vals = summary_gpu.cpu().tolist()
     elapsed_s = max(time.perf_counter() - t0, 1e-9)
 
@@ -1277,7 +1355,12 @@ def evaluate_vectorized(
         "eval_alive_uavs_mean": float(vals[3]),
         "eval_gcs_tx_mean": float(vals[4]),
         "eval_term_rate": float(vals[5]),
-        "eval_aoi_mean": float(vals[6]),
+        "eval_aoi_mean": float(vals[6]) if float(vals[19])>0 else None,
+        "eval_aoi_valid_episodes": float(vals[19]),
+        "eval_collision_uav_events_mean":float(vals[20]),
+        "eval_oob_uav_events_mean":float(vals[21]),
+        "eval_policy_steps": float(offer_cutoff),
+        "eval_drain_steps": float(tail_steps),
         "eval_coverage_mean": float(vals[7]),
         "eval_energy_mean": float(vals[8]),
         "eval_collision_rate": float(vals[9]),
@@ -1285,27 +1368,36 @@ def evaluate_vectorized(
         "eval_gcs_offered": float(vals[11]),
         "eval_gcs_received": float(vals[12]),
         "eval_overflow": float(vals[13]),
+        "eval_oob_rate": float(vals[14]),
+        "eval_oob_steps_mean": float(vals[15]),
+        "eval_collision_steps_mean": float(vals[16]),
+        "eval_retirement_writeoff_j_mean": float(vals[17]),
+        "eval_battery_delta_j_mean": float(vals[18]),
         "eval_envs": float(num_envs),
         "eval_wall_s": float(elapsed_s),
         "eval_sps": float(num_envs * horizon_i / elapsed_s),
-        "eval_aoi_scope": "blackout_uav_age_in_steps_not_gcs_data_aoi" if _is_warp_env(eval_env) else "synthetic_aoi_model",
-        "eval_coverage_scope": "GCS_true_target_coverage" if _is_warp_env(eval_env) else "synthetic_coverage_model",
-        "eval_energy_scope": "flight_plus_radio_battery_debit_j" if _is_warp_env(eval_env) else "synthetic_energy_j",
-        "eval_collision_scope": "unsafe_geometry_risk_flag_not_physical_impact" if _is_warp_env(eval_env) else "synthetic_collision_model",
-        "eval_pdr_scope": "synthetic_delivery_queue_at_cutoff_not_UavNetSim_TTL_cohort" if not _is_warp_env(eval_env) else "pending_aggregate_read",
+        "eval_aoi_scope": "alive_uav_mean_blackout_age_steps_before_PDR_drain_not_GCS_AoI" if isinstance(eval_env, WarpOneHopZeroSyncAdapter) else "synthetic_aoi_model_before_PDR_drain",
+        "eval_coverage_scope": "GCS_true_target_coverage" if isinstance(eval_env, WarpOneHopZeroSyncAdapter) else "synthetic_coverage_model",
+        "eval_energy_scope": "flight_plus_radio_excluding_retirement_writeoff_j_before_PDR_drain" if isinstance(eval_env, WarpOneHopZeroSyncAdapter) else "synthetic_energy_j_before_PDR_drain",
+        "eval_collision_scope": "unsafe_geometry_risk_flag_not_physical_impact" if isinstance(eval_env, WarpOneHopZeroSyncAdapter) else "synthetic_collision_model",
+        "eval_alive_scope":"post_step_alive_over_policy_steps_pre_PDR_tail",
+        "eval_gcs_tx_scope":"pre_step_alive_actor_GCS_actions_over_policy_steps_pre_PDR_tail",
+        "eval_safety_multiplicity_scope":"within_step_per_UAV_violation_counts_not_binary_environment_step",
+        "eval_pdr_scope": "synthetic_delivery_queue_at_cutoff_not_UavNetSim_TTL_cohort" if not isinstance(eval_env, WarpOneHopZeroSyncAdapter) else "pending_aggregate_read",
     }
 
     # The real PDR definition is only valid for completed, TTL-matured,
     # non-invalid cohorts. A zero/partial at cutoff is NOT a matured-PDR.
     # Errors propagate rather than silently accepting a synthetic fallback.
-    if _is_warp_env(eval_env):
+    if isinstance(eval_env, WarpOneHopZeroSyncAdapter):
         from scripts.gpu.one_hop_metrics_v387 import (
             accumulate_neighbor82_completed_v387,
-            neighbor82_snapshot_before_reset_v388,
         )
-        done_np = np.ones((num_envs,), dtype=np.bool_)
-        _snapshot = neighbor82_snapshot_before_reset_v388(eval_env.world.network, done_np)
-        score = accumulate_neighbor82_completed_v387(eval_env.world.network, done_np)
+        done_np = np.asarray(vals[metric_count:], dtype=np.bool_)
+        # Terminal D2H/Warp metric reads must follow the same non-default
+        # Torch CUDA stream as the final environment step.
+        with eval_env._warp_scope():
+            score = accumulate_neighbor82_completed_v387(eval_env.world.network, done_np)
         matured = score.get("matured_valid_pdr_percent_v393")
         result["eval_matured_pdr_pct"] = float(matured) if matured is not None else None
         result["eval_gcs_offered"] = float(score["generated_to_gcs"])
@@ -1327,33 +1419,50 @@ def evaluate_vectorized(
 # ---------------------------------------------------------------------------
 # Async GPU 1 Evaluation Worker (Mode B: train_plus_async_eval)
 # ---------------------------------------------------------------------------
-def _is_warp_env(env):
-    base = env.world_env if isinstance(env, WorldLearnerDeviceBridge) else env
-    return isinstance(base, WarpOneHopZeroSyncAdapter)
-
-
 def _make_env(
-    *, use_warp: bool, num_envs: int, obs_dim: int, cont_dim: int,
-    disc_dim: int, horizon: int, device: torch.device, seed: int,
-    reward_mode: str = "zhang_oracle_v392", strict_host_checks: bool = False,
-    world_device: Optional[str] = None,
+    *,
+    use_warp: bool,
+    num_envs: int,
+    obs_dim: int,
+    cont_dim: int,
+    disc_dim: int,
+    horizon: int,
+    device: torch.device,
+    seed: int,
+    reward_mode: str = "auto",
+    strict_host_checks: bool = False,
 ) -> Any:
-    physical_device = device if world_device is None else resolve_device(str(world_device))
     if use_warp:
-        env = WarpOneHopZeroSyncAdapter(
-            num_envs=num_envs, device=physical_device, seed=seed, horizon=horizon,
-            learned_ack_power_v392=(cont_dim == 5), strict_host_checks=strict_host_checks,
+        if type(cont_dim) is not int or cont_dim not in (4,5) or type(disc_dim) is not int or disc_dim != 8:
+            raise ValueError('Warp ABI requires legacy cont4 or production cont5 with disc8')
+        # Explicitly support CLI-advertised legacy fixed-ACK obs90/cont4.
+        # 92D remains a versioned 3RF-only schema.
+        obs_allowed=(90,) if cont_dim==4 else (91,92)
+        if type(obs_dim) is not int or obs_dim not in obs_allowed:
+            raise ValueError('Warp observation/action dimensionality mismatch')
+        result = WarpOneHopZeroSyncAdapter(
+            num_envs=num_envs,
+            device=device,
+            seed=seed,
+            horizon=horizon,
+            learned_ack_power_v392=(cont_dim==5),
+            strict_host_checks=strict_host_checks,
             reward_mode=reward_mode,
+            obs_schema_v404=("v404_92d_xue_zhang" if obs_dim==92 else "v395_91d"),
         )
-    else:
-        env = SyntheticNeighbor82Env(
-            num_envs=num_envs, num_agents=NUM_AGENTS_DEFAULT, obs_dim=obs_dim,
-            cont_dim=cont_dim, disc_dim=disc_dim, horizon=horizon,
-            device=physical_device, seed=seed,
-        )
-    if world_device is not None:
-        return WorldLearnerDeviceBridge(env, device)
-    return env
+        if result.obs_dim != obs_dim or result.disc_dim != disc_dim or result.cont_dim != cont_dim:
+            raise ValueError('V399 Warp adapter runtime dimension mismatch')
+        return result
+    return SyntheticNeighbor82Env(
+        num_envs=num_envs,
+        num_agents=NUM_AGENTS_DEFAULT,
+        obs_dim=obs_dim,
+        cont_dim=cont_dim,
+        disc_dim=disc_dim,
+        horizon=horizon,
+        device=device,
+        seed=seed,
+    )
 
 
 def _async_eval_worker(
@@ -1363,10 +1472,15 @@ def _async_eval_worker(
     result_queue: mp.Queue,
 ) -> None:
     """Dedicated OS process on GPU 1 running non-blocking vectorized eval."""
-    configure_strict_fp32(deterministic=bool(args_dict.get("deterministic", False)))
+    configure_strict_fp32()
     device = resolve_device(eval_device_str)
     if device.type == "cuda":
         torch.cuda.set_device(device)
+    if bool(args_dict["use_warp_world"]):
+        # D5-01: a fresh spawned evaluator must not depend on an incidental
+        # module import to initialize Warp before stream_from_torch().
+        import warp as wp
+        wp.init()
 
     eval_env = _make_env(
         use_warp=bool(args_dict["use_warp_world"]),
@@ -1376,9 +1490,8 @@ def _async_eval_worker(
         disc_dim=int(args_dict["disc_dim"]),
         horizon=int(args_dict["eval_horizon"]),
         device=device,
-        world_device=args_dict.get("world_device"),
         seed=int(args_dict["seed"]) + 10_000,
-        reward_mode=str(args_dict.get("reward_mode", "zhang_oracle_v392")),
+        reward_mode=str(args_dict.get("reward_mode", "auto")),
         strict_host_checks=False,
     )
     eval_agent = build_agent(
@@ -1391,15 +1504,7 @@ def _async_eval_worker(
         device=device,
         seed=int(args_dict["seed"]) + 10_000,
         num_envs=int(args_dict["eval_envs"]),
-        dist_loss=str(args_dict.get("dist_loss", "c51")),
         xy_geometry=str(args_dict.get("xy_geometry", "radial_disk")),
-        matd3_pre_tanh_l2=args_dict.get("matd3_pre_tanh_l2"),
-        matd3_actor_feature_norm=bool(args_dict.get("matd3_actor_feature_norm", False)),
-        deterministic=bool(args_dict.get("deterministic", False)),
-        q1_preset=str(args_dict.get("q1_preset", "vanilla")),
-        use_layer_norm=args_dict.get("use_layer_norm"),
-        actor_head_bound_max=args_dict.get("actor_head_bound_max"),
-        critic_warmup_updates=args_dict.get("critic_warmup_updates"),
     )
 
     while True:
@@ -1450,13 +1555,21 @@ class RunSummary:
     last_eval: Optional[Dict[str, float]]
 
 
+def _fmt_eval_optional_v405(value: object, digits: int = 2) -> str:
+    """Undefined all-dead AoI is reported as N/A instead of crashing."""
+    if value is None:
+        return "N/A"
+    number = float(value)
+    return f"{number:.{digits}f}" if math.isfinite(number) else "N/A"
+
+
 def run_training_process(
     args: argparse.Namespace,
     train_device_str: str,
     seed: int,
     async_eval_device_str: Optional[str] = None,
 ) -> RunSummary:
-    configure_strict_fp32(deterministic=bool(getattr(args, "deterministic", False)))
+    configure_strict_fp32()
     device = resolve_device(train_device_str)
     if device.type == "cuda":
         torch.cuda.set_device(device)
@@ -1494,7 +1607,6 @@ def run_training_process(
         disc_dim=int(args.disc_dim),
         horizon=int(args.horizon),
         device=device,
-        world_device=getattr(args, "world_device", None),
         seed=int(seed),
         reward_mode=str(args.reward_mode),
         strict_host_checks=bool(args.strict_host_checks),
@@ -1521,15 +1633,7 @@ def run_training_process(
         device=device,
         seed=int(seed),
         num_envs=int(args.num_envs),
-        dist_loss=str(args.dist_loss),
         xy_geometry=str(args.xy_geometry),
-        matd3_pre_tanh_l2=args.matd3_pre_tanh_l2,
-        matd3_actor_feature_norm=bool(args.matd3_actor_feature_norm),
-        deterministic=bool(getattr(args, "deterministic", False)),
-        q1_preset=str(getattr(args, "q1_preset", "vanilla")),
-        use_layer_norm=getattr(args, "use_layer_norm", None),
-        actor_head_bound_max=getattr(args, "actor_head_bound_max", None),
-        critic_warmup_updates=getattr(args, "critic_warmup_updates", None),
     )
 
     # Restore exact full training state when --resume-from is supplied
@@ -1597,7 +1701,6 @@ def run_training_process(
             disc_dim=int(args.disc_dim),
             horizon=int(args.eval_horizon),
             device=device,
-            world_device=getattr(args, "world_device", None),
             seed=int(seed) + 10_000,
             reward_mode=str(args.reward_mode),
             strict_host_checks=False,
@@ -1723,7 +1826,7 @@ def run_training_process(
                     print(
                         f"  [EVAL inline step={step}] ret={last_eval['eval_return_mean']:.3f} "
                         f"pdr={(str(round(last_eval['eval_matured_pdr_pct'], 1)) if last_eval['eval_matured_pdr_pct'] is not None else 'N/A')}% "
-                        f"aoi={last_eval['eval_aoi_mean']:.2f} "
+                        f"aoi={_fmt_eval_optional_v405(last_eval['eval_aoi_mean'])} "
                         f"cov={last_eval['eval_coverage_mean']:.3f} "
                         f"E={last_eval['eval_energy_mean']:.3f} "
                         f"coll={last_eval['eval_collision_rate']:.3f} "
@@ -1745,7 +1848,7 @@ def run_training_process(
                             f"  [EVAL async@{int(last_eval['train_outer_step'])}] "
                             f"ret={last_eval['eval_return_mean']:.3f} "
                             f"pdr={(str(round(last_eval['eval_matured_pdr_pct'], 1)) if last_eval['eval_matured_pdr_pct'] is not None else 'N/A')}% "
-                            f"aoi={last_eval['eval_aoi_mean']:.2f} "
+                            f"aoi={_fmt_eval_optional_v405(last_eval['eval_aoi_mean'])} "
                             f"cov={last_eval['eval_coverage_mean']:.3f}",
                             flush=True,
                         )
@@ -1823,9 +1926,6 @@ def run_training_process(
             "algo": args.algo,
             "seed": int(seed),
             "device": str(device),
-            "learner_device": str(device),
-            "world_device": str(getattr(env, "world_device", env.device)),
-            "cross_device_transfers": str(getattr(env, "world_device", env.device)) != str(device),
             "exact_resume_supported": full_saved,
             "full_session_path": str(full_file) if full_saved else None,
             "policy_path": str(policy_file),
@@ -1835,19 +1935,6 @@ def run_training_process(
             "completed_outer_steps": int(completed_step),
             "completed_updates": int(total_updates),
             "source_mode": "real_neighbor82" if args.use_warp_world else "synthetic_self_test",
-            "matd3_pre_tanh_l2": getattr(agent.cfg, "pre_tanh_l2_weight", 0.0),
-            "matd3_actor_feature_norm": bool(args.matd3_actor_feature_norm),
-            "deterministic": bool(getattr(args, "deterministic", False)),
-            "q1_preset": str(getattr(args, "q1_preset", "vanilla")),
-            "use_layer_norm": getattr(agent.cfg, "use_layer_norm", False),
-            "actor_head_bound_max": getattr(agent.cfg, "actor_head_bound_max", 0.0),
-            "critic_warmup_updates": agent.cfg.critic_warmup_updates,
-            "resolved_agent_config": asdict(agent.cfg),
-            "actor_metric_scope": "learned raw components before action mapping; component tanh derivative is not executed-action Jacobian",
-            "actor_metric_aggregation": "include only actor_diagnostics_count > 0; weight by count",
-            "requested_stabilizers": {k: getattr(args, k, None) for k in (
-                "q1_preset", "matd3_pre_tanh_l2", "use_layer_norm",
-                "actor_head_bound_max", "critic_warmup_updates")},
             "last_eval": last_eval,
         }
         (out / f"{tag}_manifest.json").write_text(json.dumps(meta, indent=2) + "\n")
@@ -1884,8 +1971,6 @@ def launch_dual_seed_mode(args: argparse.Namespace) -> int:
         str(Path(__file__).resolve()),
         "--algo",
         args.algo,
-        "--dist-loss",
-        args.dist_loss,
         "--xy-geometry",
         args.xy_geometry,
         "--reward-mode",
@@ -1930,26 +2015,12 @@ def launch_dual_seed_mode(args: argparse.Namespace) -> int:
         "--device",
         "cuda:0",
     ]
-    if getattr(args, "world_device", None) is not None:
-        base_cmd.extend(["--world-device", str(args.world_device)])
     if args.compile:
         base_cmd.append("--compile")
     if args.strict_host_checks:
         base_cmd.append("--strict-host-checks")
     if args.checkpoint_dir is not None:
         base_cmd.extend(["--checkpoint-dir", str(args.checkpoint_dir)])
-    if args.matd3_actor_feature_norm:
-        base_cmd.append("--matd3-actor-feature-norm")
-    if getattr(args, "deterministic", False):
-        base_cmd.append("--deterministic")
-    if getattr(args, "q1_preset", "vanilla") != "vanilla":
-        base_cmd.extend(["--q1-preset", str(args.q1_preset)])
-    if getattr(args, "use_layer_norm", None) is not None:
-        base_cmd.append("--use-layer-norm" if args.use_layer_norm else "--no-use-layer-norm")
-    for name in ("matd3_pre_tanh_l2", "actor_head_bound_max", "critic_warmup_updates"):
-        value = getattr(args, name, None)
-        if value is not None:
-            base_cmd.extend(["--" + name.replace("_", "-"), str(value)])
     if args.save_full_checkpoint:
         base_cmd.append("--save-full-checkpoint")
     if args.self_test:
@@ -1979,24 +2050,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         description="Unified End-to-End Kaggle 2xT4 FP32 Training & Vectorized Eval Runner"
     )
-    p.add_argument("--algo", choices=ALL_ALGOS, default="fast_matd3_simbav2")
-    p.add_argument("--dist-loss", choices=("c51", "hl_gauss"), default="c51")
+    p.add_argument("--algo", choices=ALL_ALGOS, default="matd3")
     p.add_argument("--xy-geometry", choices=("radial_disk", "box"), default="radial_disk")
-    p.add_argument("--reward-mode", type=str, default="zhang_oracle_v392")
-    p.add_argument("--matd3-pre-tanh-l2", type=float, default=None,
-                   help="MATD3 raw-logit L2. Omit for preset default; explicit zero disables it.")
-    p.add_argument("--matd3-actor-feature-norm", action="store_true",
-                   help="Optional unit-norm features before the MATD3 actor's final layer.")
-    p.add_argument("--deterministic", action="store_true", default=False,
-                   help="Enable deterministic CUDA/cuBLAS algorithms and deterministic C51 projection.")
-    p.add_argument("--q1-preset", choices=("vanilla", "q1_layernorm", "v399_stable"), default="vanilla",
-                   help="Baseline / V399 stabilization preset (default: vanilla).")
-    p.add_argument("--use-layer-norm", action=argparse.BooleanOptionalAction, default=None,
-                   help="Enable post-Linear pre-Activation LayerNorm on Canonical MATD3/MASAC trunks.")
-    p.add_argument("--actor-head-bound-max", type=float, default=None,
-                   help="Exact Cauchy-Schwarz continuous head bound R (e.g. 2.5) for FastMATD3SimbaV2.")
-    p.add_argument("--critic-warmup-updates", type=int, default=None,
-                   help="Number of initial critic-only updates before unfreezing actor updates.")
+    p.add_argument("--reward-mode", type=str, default="auto")
 
     param_grp = p.add_mutually_exclusive_group()
     param_grp.add_argument("--share-param", dest="share_param", action="store_true", default=True)
@@ -2014,8 +2070,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--outer-steps", type=int, default=200)
     p.add_argument("--warmup-outer-steps", type=int, default=4)
     p.add_argument("--horizon", type=int, default=1000)
-    p.add_argument("--obs-dim", type=int, default=90)
-    p.add_argument("--cont-dim", type=int, default=4)
+    p.add_argument("--obs-dim", type=int, default=91)
+    p.add_argument("--cont-dim", type=int, default=5)
     p.add_argument("--disc-dim", type=int, default=8)
 
     p.add_argument("--eval-envs", type=int, default=256)
@@ -2029,9 +2085,7 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("dual_seed", "train_plus_async_eval", "single_gpu"),
         default="dual_seed",
     )
-    p.add_argument("--device", "--learner-device", dest="device", type=str, default="cuda:0")
-    p.add_argument("--world-device", type=str, default=None,
-                   help="World device; omit to use learner device. CPU/CUDA mixing uses explicit synchronizing transfers.")
+    p.add_argument("--device", type=str, default="cuda:0")
     p.add_argument("--eval-device", type=str, default="cuda:1")
     p.add_argument("--seed", type=int, default=44)
     p.add_argument("--seed2", type=int, default=45)
@@ -2069,17 +2123,15 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
-    try:
-        validate_preset_options(args.algo, args.q1_preset, args.matd3_pre_tanh_l2,
-                                args.matd3_actor_feature_norm, args.use_layer_norm,
-                                args.actor_head_bound_max, args.critic_warmup_updates)
-    except ValueError as exc:
-        parser.error(str(exc))
-    if args.deterministic:
-        os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
-
     if int(args.num_envs) <= 0:
         parser.error("--num-envs must be positive")
+    if args.use_warp_world and (
+        args.disc_dim != DISC_DIM_DEFAULT
+        or args.cont_dim not in (4, 5)
+        or args.obs_dim not in ((91,92) if args.cont_dim == 5 else (90,))
+    ):
+        parser.error("Neighbor82 with learned ACK supports default obs91/cont5/disc8 "
+                     "or explicitly versioned obs92/cont5/disc8. Legacy fixed-ACK uses obs90/cont4.")
     if args.replay_capacity is not None:
         if int(args.replay_capacity) <= 0:
             parser.error("--replay-capacity must be positive")
@@ -2128,4 +2180,3 @@ def main(argv: Optional[list[str]] = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

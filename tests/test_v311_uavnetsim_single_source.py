@@ -2,7 +2,6 @@
 from __future__ import annotations
 import subprocess
 import sys
-import os
 from pathlib import Path
 import pytest
 
@@ -12,10 +11,8 @@ UP=ROOT/'third_party/UavNetSim'
 
 
 def test_generated_source_is_current_and_reproducible():
-    clean_env=os.environ.copy()
-    clean_env.pop('PYTHONPATH',None)
     p=subprocess.run([sys.executable,'scripts/gpu/generate_v311_uavnetsim_source.py','--check'],
-                     cwd=ROOT, env=clean_env, capture_output=True,text=True)
+                     cwd=ROOT, capture_output=True,text=True)
     assert p.returncode==0, p.stdout+p.stderr
 
 

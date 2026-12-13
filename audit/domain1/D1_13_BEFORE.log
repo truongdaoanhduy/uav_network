@@ -1,0 +1,39 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+__________ test_d1_13_rounded_rectangle_margin_exact_diagonal_gap_cpu __________
+
+    def test_d1_13_rounded_rectangle_margin_exact_diagonal_gap_cpu():
+        from zhang_xue.environment.rect_geometry_v234 import building_segment_hits
+        b=(500.,500.,10.,-10.)
+>       assert not building_segment_hits((511.7,511.7),(511.7,511.7),b,margin=2.)
+E       assert not True
+E        +  where True = <function building_segment_hits at 0x728031f71300>((511.7, 511.7), (511.7, 511.7), (500.0, 500.0, 10.0, -10.0), margin=2.0)
+
+tests/test_v394_domain1_fixes.py:286: AssertionError
+_____________ test_d1_13_rounded_rectangle_gpu_physical_flags_cpu ______________
+
+    def test_d1_13_rounded_rectangle_gpu_physical_flags_cpu():
+        b=wp.array(np.array([[500.,500.,10.,-10.]],np.float32),device='cpu')
+        out=wp.zeros(2,dtype=wp.int32,device='cpu')
+        wp.launch(_probe_d1_13_gpu_geometry,1,inputs=[out,b],device='cpu')
+>       assert out.numpy().tolist()==[0,2]
+E       assert [2, 2] == [0, 2]
+E         
+E         At index 0 diff: 2 != 0
+E         Use -v to get more diff
+
+tests/test_v394_domain1_fixes.py:300: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Warp 1.18.0 initialized:
+   CUDA Toolkit 13.4, CUDA driver not available (NVRTC compilation available)
+   Devices:
+     "cpu"      : "x86_64"
+   Kernel cache:
+     /home/aduy/.cache/warp/1.18.0
+Module tests.test_v394_domain1_fixes bdb5fb2 load on device 'cpu' took 1948.84 ms  (compiled)
+----------------------------- Captured stderr call -----------------------------
+Warp CUDA warning: Could not find or load the NVIDIA CUDA driver. GPU execution will not be available.
+=========================== short test summary info ============================
+FAILED tests/test_v394_domain1_fixes.py::test_d1_13_rounded_rectangle_margin_exact_diagonal_gap_cpu
+FAILED tests/test_v394_domain1_fixes.py::test_d1_13_rounded_rectangle_gpu_physical_flags_cpu
+2 failed, 21 deselected in 2.37s

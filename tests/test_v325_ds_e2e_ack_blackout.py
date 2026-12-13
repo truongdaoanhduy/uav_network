@@ -24,7 +24,7 @@ def _accept_data_at_gcs(s: NetworkBuffersV67,d:SimDimsV67,seq:int):
 
 @wp.kernel
 def _receive_app_ack_at_uav(s: NetworkBuffersV67,d:SimDimsV67,seq:int):
-    _deliver_e2e_ack_v67(s,d,0,0,d.gcs_id,seq)
+    _deliver_e2e_ack_v67(s.ack_origin_gen,s.delivered_ack_ptr,s.delivered_ack_seq,s.now,s.pending_dst,s.pending_entries,s.pending_expiry,s.pending_seq,s.pending_valid,s.pending_word0,s.stats_e2e,d,0,0,d.gcs_id,seq)
 
 
 @pytest.mark.parametrize("device",["cpu","cuda:0"])

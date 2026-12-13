@@ -1,4 +1,6 @@
 """V394 D4 regression: MAC attempt exhaustion, overflow and queue ownership."""
+from zhang_xue.gpu.network_view_v411_qpush_v67 import NV411_qpush_v67_0,NV411_qpush_v67_1,NV411_qpush_v67_2
+from zhang_xue.gpu.network_view_v411_select_routable_slot_v67 import NV411_select_routable_slot_v67_0,NV411_select_routable_slot_v67_1
 import numpy as np
 import pytest
 import warp as wp
@@ -11,7 +13,7 @@ from zhang_xue.gpu.kernels.event_queue_v383 import _select_routable_slot_v67
 @wp.kernel
 def _d4_start_full(s:NetworkBuffersV67,d:SimDimsV67,out:wp.array(dtype=wp.int32)):
     s.now[0]=100
-    q=_qpush_v67(s,d,0,0,PKT_DATA,9999,0,1,9999,10000000,wp.uint32(1),0,1)
+    q=_qpush_v67(NV411_qpush_v67_0(active_slot=s.active_slot,frozen=s.frozen,hello_rng=s.hello_rng,now=s.now,pdr_cohort_v308_enabled=s.pdr_cohort_v308_enabled,pdr_expiry=s.pdr_expiry,pdr_expiry_v308=s.pdr_expiry_v308,pdr_offer_idx=s.pdr_offer_idx,pdr_seq=s.pdr_seq,pdr_seq_v308=s.pdr_seq_v308,pending_dst=s.pending_dst,pending_entries=s.pending_entries,pending_expiry=s.pending_expiry,pending_seq=s.pending_seq,pending_valid=s.pending_valid),NV411_qpush_v67_1(q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_entries=s.q_entries,q_expiry=s.q_expiry,q_hops=s.q_hops,q_order=s.q_order,q_pid=s.q_pid,q_seq=s.q_seq,q_src=s.q_src,q_type=s.q_type,q_upstream_ttl=s.q_upstream_ttl,q_used=s.q_used,q_visited=s.q_visited,state=s.state),NV411_qpush_v67_2(stats_drop=s.stats_drop,tx_arrival_next=s.tx_arrival_next),d,0,0,PKT_DATA,9999,0,1,9999,10000000,wp.uint32(1),0,1)
     s.active_slot[0,0]=wp.int16(q)
     s.state[0,0]=wp.int8(ST_BACKOFF)
     s.deadline[0,0]=100
@@ -35,15 +37,15 @@ def test_d4_01_full_attempt_table_preflight_before_any_mutation():
 def _d4_eviction(s:NetworkBuffersV67,d:SimDimsV67,attempted:int,out:wp.array(dtype=wp.int32)):
     s.now[0]=1000000
     expiry=11000000
-    a=_qpush_v67(s,d,0,0,PKT_DATA,101,0,d.gcs_id,101,expiry,wp.uint32(1),0,1)
-    b=_qpush_v67(s,d,0,0,PKT_DATA,102,0,d.gcs_id,102,expiry,wp.uint32(1),0,1)
+    a=_qpush_v67(NV411_qpush_v67_0(active_slot=s.active_slot,frozen=s.frozen,hello_rng=s.hello_rng,now=s.now,pdr_cohort_v308_enabled=s.pdr_cohort_v308_enabled,pdr_expiry=s.pdr_expiry,pdr_expiry_v308=s.pdr_expiry_v308,pdr_offer_idx=s.pdr_offer_idx,pdr_seq=s.pdr_seq,pdr_seq_v308=s.pdr_seq_v308,pending_dst=s.pending_dst,pending_entries=s.pending_entries,pending_expiry=s.pending_expiry,pending_seq=s.pending_seq,pending_valid=s.pending_valid),NV411_qpush_v67_1(q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_entries=s.q_entries,q_expiry=s.q_expiry,q_hops=s.q_hops,q_order=s.q_order,q_pid=s.q_pid,q_seq=s.q_seq,q_src=s.q_src,q_type=s.q_type,q_upstream_ttl=s.q_upstream_ttl,q_used=s.q_used,q_visited=s.q_visited,state=s.state),NV411_qpush_v67_2(stats_drop=s.stats_drop,tx_arrival_next=s.tx_arrival_next),d,0,0,PKT_DATA,101,0,d.gcs_id,101,expiry,wp.uint32(1),0,1)
+    b=_qpush_v67(NV411_qpush_v67_0(active_slot=s.active_slot,frozen=s.frozen,hello_rng=s.hello_rng,now=s.now,pdr_cohort_v308_enabled=s.pdr_cohort_v308_enabled,pdr_expiry=s.pdr_expiry,pdr_expiry_v308=s.pdr_expiry_v308,pdr_offer_idx=s.pdr_offer_idx,pdr_seq=s.pdr_seq,pdr_seq_v308=s.pdr_seq_v308,pending_dst=s.pending_dst,pending_entries=s.pending_entries,pending_expiry=s.pending_expiry,pending_seq=s.pending_seq,pending_valid=s.pending_valid),NV411_qpush_v67_1(q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_entries=s.q_entries,q_expiry=s.q_expiry,q_hops=s.q_hops,q_order=s.q_order,q_pid=s.q_pid,q_seq=s.q_seq,q_src=s.q_src,q_type=s.q_type,q_upstream_ttl=s.q_upstream_ttl,q_used=s.q_used,q_visited=s.q_visited,state=s.state),NV411_qpush_v67_2(stats_drop=s.stats_drop,tx_arrival_next=s.tx_arrival_next),d,0,0,PKT_DATA,102,0,d.gcs_id,102,expiry,wp.uint32(1),0,1)
     s.pending_valid[0,0,0]=wp.uint8(1)
     s.pending_seq[0,0,0]=102
     s.pending_dst[0,0,0]=wp.int8(d.gcs_id)
     s.pending_expiry[0,0,0]=expiry
     s.pending_entries[0,0,0]=wp.uint8(1)
     if attempted!=0:s.q_upstream_ttl[0,0,b]=wp.uint16(1)
-    _qpush_v67(s,d,0,0,PKT_E2E_ACK,201,1,0,201,expiry,wp.uint32(1),0,1)
+    _qpush_v67(NV411_qpush_v67_0(active_slot=s.active_slot,frozen=s.frozen,hello_rng=s.hello_rng,now=s.now,pdr_cohort_v308_enabled=s.pdr_cohort_v308_enabled,pdr_expiry=s.pdr_expiry,pdr_expiry_v308=s.pdr_expiry_v308,pdr_offer_idx=s.pdr_offer_idx,pdr_seq=s.pdr_seq,pdr_seq_v308=s.pdr_seq_v308,pending_dst=s.pending_dst,pending_entries=s.pending_entries,pending_expiry=s.pending_expiry,pending_seq=s.pending_seq,pending_valid=s.pending_valid),NV411_qpush_v67_1(q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_entries=s.q_entries,q_expiry=s.q_expiry,q_hops=s.q_hops,q_order=s.q_order,q_pid=s.q_pid,q_seq=s.q_seq,q_src=s.q_src,q_type=s.q_type,q_upstream_ttl=s.q_upstream_ttl,q_used=s.q_used,q_visited=s.q_visited,state=s.state),NV411_qpush_v67_2(stats_drop=s.stats_drop,tx_arrival_next=s.tx_arrival_next),d,0,0,PKT_E2E_ACK,201,1,0,201,expiry,wp.uint32(1),0,1)
     out[0]=int(s.pending_valid[0,0,0]);out[1]=int(s.stats_drop[0]);out[2]=int(s.q_count[0,0])
 
 @pytest.mark.parametrize('attempted,expected',[(0,0),(1,1)])
@@ -58,7 +60,7 @@ def test_d4_05_eviction_preserves_pending_when_packet_was_sent(attempted,expecte
 @wp.kernel
 def _d4_retry_bounded(s:NetworkBuffersV67,d:SimDimsV67,attempts:int,out:wp.array(dtype=wp.int32)):
     s.now[0]=100
-    q=_qpush_v67(s,d,0,0,PKT_DATA,11,0,1,11,10000000,wp.uint32(1),0,1)
+    q=_qpush_v67(NV411_qpush_v67_0(active_slot=s.active_slot,frozen=s.frozen,hello_rng=s.hello_rng,now=s.now,pdr_cohort_v308_enabled=s.pdr_cohort_v308_enabled,pdr_expiry=s.pdr_expiry,pdr_expiry_v308=s.pdr_expiry_v308,pdr_offer_idx=s.pdr_offer_idx,pdr_seq=s.pdr_seq,pdr_seq_v308=s.pdr_seq_v308,pending_dst=s.pending_dst,pending_entries=s.pending_entries,pending_expiry=s.pending_expiry,pending_seq=s.pending_seq,pending_valid=s.pending_valid),NV411_qpush_v67_1(q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_entries=s.q_entries,q_expiry=s.q_expiry,q_hops=s.q_hops,q_order=s.q_order,q_pid=s.q_pid,q_seq=s.q_seq,q_src=s.q_src,q_type=s.q_type,q_upstream_ttl=s.q_upstream_ttl,q_used=s.q_used,q_visited=s.q_visited,state=s.state),NV411_qpush_v67_2(stats_drop=s.stats_drop,tx_arrival_next=s.tx_arrival_next),d,0,0,PKT_DATA,11,0,1,11,10000000,wp.uint32(1),0,1)
     s.route_expiry[0,0,1]=10000000
     s.route_hop[0,0,1]=wp.int8(1)
     # Packet's MAC transient retry counter was cleared during route loss,
@@ -70,7 +72,7 @@ def _d4_retry_bounded(s:NetworkBuffersV67,d:SimDimsV67,attempts:int,out:wp.array
     s.source_attempt_count[0,0,0,b]=wp.uint8(attempts)
     from_slot=0
     out[0]=from_slot
-    out[0]=_select_routable_slot_v67(s,d,0,0,100)
+    out[0]=_select_routable_slot_v67(NV411_select_routable_slot_v67_0(active_slot=s.active_slot,backoff_rem=s.backoff_rem,dsdv_purge_due=s.dsdv_purge_due,frozen=s.frozen,now=s.now,overflow=s.overflow,pending_dst=s.pending_dst,pending_entries=s.pending_entries,pending_expiry=s.pending_expiry,pending_seq=s.pending_seq,pending_valid=s.pending_valid,q_count=s.q_count,q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order),NV411_select_routable_slot_v67_1(q_pid=s.q_pid,q_seq=s.q_seq,q_src=s.q_src,q_type=s.q_type,q_upstream_ttl=s.q_upstream_ttl,q_used=s.q_used,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,source_attempt_count=s.source_attempt_count,source_attempt_expiry=s.source_attempt_expiry,source_attempt_key=s.source_attempt_key,stats_drop=s.stats_drop,stats_ttl=s.stats_ttl),d,0,0,100)
     out[1]=int(s.q_count[0,0]);out[2]=int(s.stats_drop[0]);out[3]=int(s.stats_ttl[0])
 
 

@@ -16,7 +16,7 @@ CFG = Path(__file__).resolve().parents[1] / "research/zhang_xue/configs/scenario
 
 
 @pytest.mark.parametrize("older_gen", [90, 100, 101])
-def test_independent_cpu_confirmation_uses_novel_packet_age_and_keeps_freshest_pair(older_gen):
+def test_independent_cpu_confirmation_uses_freshest_paired_receive_time(older_gen):
     env = ZhangXue7NodePacketEnv(load_scenario(CFG), seed=44)
     env.reset(seed=44)
     net = env.net
@@ -46,8 +46,7 @@ def test_independent_cpu_confirmation_uses_novel_packet_age_and_keeps_freshest_p
     assert net.gcs_latest_u_s[cid] == latest
     assert net.gcs_last_rx_us[cid] - env.epoch_us == expected_rx_us
     assert net.gcs_last_novel_rx_us[cid] - env.epoch_us == 105_000_738
-    # Confirmation freshness is independent from the freshest mapwide pair.
-    age_s = 105_000_738 / 1e6 - older_gen
+    age_s = expected_rx_us / 1e6 - latest
     assert env.confirm_latencies_s == [pytest.approx(age_s)]
     assert info["r_gcs_aoi"] == pytest.approx(env.cfg.w_aoi * np.exp(-age_s / env.cfg.t_ref_s), abs=5.1e-5)
 

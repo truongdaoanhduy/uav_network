@@ -40,12 +40,12 @@ def test_peer_sensor_fov_boundary_slots_and_no_oracle():
     x=peer_fov_from_world_v333(w,learner_device='cpu')
     assert x.shape==(2,6,15)
     torch.testing.assert_close(x[0,0,:3],torch.tensor([.2,-.2,0.]),rtol=0,atol=1e-6)
-    torch.testing.assert_close(x[1,0],torch.ones(15))
-    torch.testing.assert_close(x[0,0,3:],torch.ones(12))
+    torch.testing.assert_close(x[1,0],torch.zeros(15))
+    torch.testing.assert_close(x[0,0,3:],torch.zeros(12))
     torch.testing.assert_close(x[0,1,:3],torch.tensor([.2,.2,0.]),rtol=0,atol=1e-6)
-    # D5-05: an invisible peer uses the max-distance sentinel in all fields.
+    # Losing visibility immediately zeroes ALL three fields (including coordinates).
     p[0,1,0]=301.
-    torch.testing.assert_close(peer_fov_from_world_v333(w,learner_device='cpu')[0,0],torch.ones(15))
+    torch.testing.assert_close(peer_fov_from_world_v333(w,learner_device='cpu')[0,0],torch.zeros(15))
     # No source-HELLO pose required for the local perception model.
     assert w.network.dims.enable_peer_telemetry==0
 
@@ -120,7 +120,7 @@ def test_peer_fov_randomized_numpy_oracle_per_agent_and_world():
     poses=rng.uniform(0.,1000.,(4,6,2)).astype(np.float32)
     wp.to_torch(w.buffers['positions'])[:,:6,:2].copy_(torch.from_numpy(poses))
     obs=peer_fov_from_world_v333(w,learner_device='cpu').numpy()
-    ref=np.ones((4,6,15),dtype=np.float32)
+    ref=np.zeros((4,6,15),dtype=np.float32)
     for e in range(4):
         for u in range(6):
             peer_ids=[j for j in range(6) if j!=u]

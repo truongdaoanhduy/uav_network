@@ -9,14 +9,67 @@ from zhang_xue.gpu.kernels.mission_v79_kernels import _mix_seed_v103
 
 if HAS_WARP:
     @wp.func
+    def _low_square_f32_v409(v:float,rounded_square:float)->float:
+        # Dekker 12+12-bit split of FP32 mantissa, no fp64 or wp.fma builtin.
+        tmp=4097.0*v
+        hi=tmp-(tmp-v)
+        lo=v-hi
+        return (hi*hi-rounded_square)+(2.0*hi*lo)+(lo*lo)
+
+    @wp.func
+    def _sqsum_le_fp32_v409(x:float,y:float,limit2:float)->int:
+        # Exact product rounding residual from IEEE-754 fused multiply-add.
+        x2=x*x
+        y2=y*y
+        xlo=_low_square_f32_v409(x,x2)
+        ylo=_low_square_f32_v409(y,y2)
+        hi=x2+y2
+        # Knuth TwoSum, compensate both squared products before comparison.
+        bv=hi-x2
+        lo=(x2-(hi-bv))+(y2-bv)+xlo+ylo
+        return 1 if lo<=limit2-hi else 0
+
+    @wp.func
+    def _sqsum_le_radius_fp32_v413(x:float,y:float,radius:float)->int:
+        # Knuth TwoSum and Dekker product residual for both sides of bound.
+        x2=x*x
+        y2=y*y
+        r2=radius*radius
+        hi=x2+y2
+        bv=hi-x2
+        lo=(x2-(hi-bv))+(y2-bv)+_low_square_f32_v409(x,x2)+_low_square_f32_v409(y,y2)
+        rlo=_low_square_f32_v409(radius,r2)
+        return 1 if lo-rlo<=r2-hi else 0
+
+    @wp.func
+    def _sep_sq_le_fp32_v409(x:float,y:float,px:float,py:float,limit2:float)->int:
+        # TwoDiff recovers the rounding error in FP32 coordinate subtraction.
+        dx=x-px
+        dy=y-py
+        bx=x-dx
+        by=y-dy
+        ex=(x-(dx+bx))+(bx-px)
+        ey=(y-(dy+by))+(by-py)
+        a2=dx*dx
+        b2=dy*dy
+        alo=_low_square_f32_v409(dx,a2)
+        blo=_low_square_f32_v409(dy,b2)
+        hi=a2+b2
+        bv=hi-a2
+        lo=(a2-(hi-bv))+(b2-bv)+alo+blo
+        # Exact squared length of (dx+ex,dy+ey), residuals are tiny.
+        lo+=2.0*dx*ex+2.0*dy*ey+ex*ex+ey*ey
+        return 1 if lo<=limit2-hi else 0
+
+    @wp.func
     def _v232_unit_counter(e: int, ep: int, drone: int, trial: int, seed_value: int, axis: int) -> float:
         # Stateless, domain-separated 32-bit hash. No rejection-stream merge:
         # each (world, episode, UAV, trial, x-vs-y) is keyed afresh.
         world_episode = wp.uint32(ep + 1) * wp.uint32(8192) + wp.uint32(e)
-        salt = wp.uint32(drone * 4096 + trial) * wp.uint32(2654435761)
+        salt = wp.uint32(drone * 4096 + trial) * wp.uint32(-1640531535)
         key = wp.uint32(seed_value) ^ world_episode ^ salt ^ wp.uint32(0x234f5)
         if axis != 0:
-            key = key ^ wp.uint32(0xC6BC2796)
+            key = key ^ wp.uint32(-960747626)
         hashed = wp.uint32(_mix_seed_v103(wp.int32(key)))
         return float(hashed >> wp.uint32(8)) * (1.0 / 16777216.0)
 
@@ -83,7 +136,7 @@ if HAS_WARP:
             rng = wp.rand_init(_v242_geometry_seed(e, int(ep_id[e]), seed) if scene_v240 != 0 else _mix_seed_v103(seed_key))
         else:
             rng = wp.rand_init(_v242_geometry_seed(e, int(ep_id[e]), seed) if scene_v240 != 0 else
-                _mix_seed_v103(seed ^ (e * 2654435761) ^ ((ep_id[e] + 1) * 11939) ^ 0x234f5))
+                _mix_seed_v103(seed ^ (wp.int32(wp.uint32(e)*wp.uint32(-1640531535))) ^ ((ep_id[e] + 1) * 11939) ^ 0x234f5))
         if scene_v240 != 0 and uav_initialization_id == 1:
             launch_success=int(0)
             for _restart in range(100):
@@ -93,16 +146,14 @@ if HAS_WARP:
                     for _trial in range(4096):
                         sx=launch_radius_m*_v240_unit_counter(e,ep_id[e],u,_restart,_trial,seed,0)
                         sy=launch_radius_m*_v240_unit_counter(e,ep_id[e],u,_restart,_trial,seed,1)
-                        r2=wp.float64(sx)*wp.float64(sx)+wp.float64(sy)*wp.float64(sy)
-                        if r2>wp.float64(launch_radius_m)*wp.float64(launch_radius_m):
+                        if _sqsum_le_radius_fp32_v413(sx,sy,launch_radius_m)==0:
                             continue
                         if sx<10.0 or sy<10.0 or sx>990.0 or sy>990.0:
                             continue
                         valid=int(1)
                         for j in range(u):
-                            dx64=wp.float64(sx)-wp.float64(launch_xy[e,j,0])
-                            dy64=wp.float64(sy)-wp.float64(launch_xy[e,j,1])
-                            if dx64*dx64+dy64*dy64<=wp.float64(2500.0):
+                            if _sep_sq_le_fp32_v409(
+                                    sx,sy,launch_xy[e,j,0],launch_xy[e,j,1],2500.0)!=0:
                                 valid=0
                                 break
                         if valid != 0:
@@ -132,21 +183,17 @@ if HAS_WARP:
                         # V233 direct random XY; no polar angle, sqrt, cos, or sin.
                         sx = launch_radius_m * _v232_unit_counter(e, ep_id[e], u, _trial, seed, 0)
                         sy = launch_radius_m * _v232_unit_counter(e, ep_id[e], u, _trial, seed, 1)
-                        # Compare stored FP32 XY at FP64 precision: float32
-                        # squared distance can round a point just OUTSIDE 200m
-                        # back inside at the boundary.
-                        r2_exact = wp.float64(sx) * wp.float64(sx) + wp.float64(sy) * wp.float64(sy)
-                        radius2_exact = wp.float64(launch_radius_m) * wp.float64(launch_radius_m)
-                        if r2_exact > radius2_exact:
+                        # D5-06: compensated FP32 Dekker distance rejects
+                        # outside-radius samples without FP64 device ops.
+                        if _sqsum_le_radius_fp32_v413(sx,sy,launch_radius_m)==0:
                             continue
                         # Physical Safety Shield has a 10-m map wall buffer.
                         if sx < 10.0 or sy < 10.0 or sx > 990.0 or sy > 990.0:
                             continue
                         valid = int(1)
                         for j in range(u):
-                            dx64=wp.float64(sx)-wp.float64(launch_xy[e,j,0])
-                            dy64=wp.float64(sy)-wp.float64(launch_xy[e,j,1])
-                            if dx64*dx64+dy64*dy64<=wp.float64(2500.0):
+                            if _sep_sq_le_fp32_v409(
+                                    sx,sy,launch_xy[e,j,0],launch_xy[e,j,1],2500.0)!=0:
                                 valid = 0
                                 break
                         if valid != 0:
@@ -157,91 +204,102 @@ if HAS_WARP:
                     if placed == 0:
                         errors[e] = wp.uint8(3)
                         return
-        for k in range(n_buildings):
-            radius = 45.0
-            half_len = 0.0
-            if rectangular_buildings != 0:
-                if scene_v240 != 0:
-                    radius = 0.5 * float(wp.randi(rng,70,121))  # full width 70..120m
-                    half_len = 0.5 * float(wp.randi(rng,80,141)) # full length 80..140m
-                else:
+        building_layout_success=int(0)
+        # Preserve the first candidate stream for existing seeds. Retry only
+        # when a greedy placement reaches a dead-end (scene_v240 only).
+        for _building_restart in range(100 if scene_v240 != 0 else 1):
+            buildings_ok=int(1)
+            for k in range(n_buildings):
+                radius = 45.0
+                half_len = 0.0
+                if rectangular_buildings != 0:
+                    if scene_v240 != 0:
+                        radius = 0.5 * float(wp.randi(rng,70,121))  # full width 70..120m
+                        half_len = 0.5 * float(wp.randi(rng,80,141)) # full length 80..140m
+                    else:
+                        radius = float(wp.randi(rng,30,61))
+                        half_len = float(wp.randi(rng,25,56))
+                elif randomize_sizes != 0:
                     radius = float(wp.randi(rng,30,61))
-                    half_len = float(wp.randi(rng,25,56))
-            elif randomize_sizes != 0:
-                radius = float(wp.randi(rng,30,61))
-            if rectangular_buildings == 0:
-                half_len=radius  # circles must use radius on BOTH axes
-            ok = int(0)
-            for _try in range(512):
-                ix = wp.randi(rng, 2, 18)
-                iy = wp.randi(rng, 2, 18)
-                x = (float(ix) + 0.5) * 50.0
-                y = (float(iy) + 0.5) * 50.0
-                if scene_v240 != 0:
-                    x = wp.randf(rng, radius + 10.0, 990.0 - radius)
-                    y = wp.randf(rng, half_len + 10.0, 990.0 - half_len)
-                valid = int(1)
-                if scene_v240 != 0:
-                    # Keep obstacle footprint >=160m from GCS launch region.
-                    if rectangular_buildings != 0:
-                        d0x=wp.max(x-radius,0.0)
-                        d0y=wp.max(y-half_len,0.0)
-                        if d0x*d0x+d0y*d0y < 160.0*160.0:
-                            valid=0
-                    else:
-                        required=160.0+radius
-                        if x*x+y*y < required*required:
-                            valid=0
-                for u in range(6):
-                    sx = launch_xy[e,u,0]
-                    sy = launch_xy[e,u,1]
-                    if rectangular_buildings != 0:
-                        dx = wp.max(wp.abs(x-sx)-radius,0.0)
-                        dy = wp.max(wp.abs(y-sy)-half_len,0.0)
-                        if dx*dx + dy*dy < 70.0*70.0:
-                            valid = 0
-                            break
-                    else:
-                        clearance = 115.0
-                        if randomize_sizes != 0:
-                            clearance = radius + 70.0
-                        if (x - sx) * (x - sx) + (y - sy) * (y - sy) < clearance * clearance:
-                            valid = 0
-                            break
-                if valid != 0:
-                    for j in range(k):
-                        dx = x - buildings[e * n_buildings + j, 0]
-                        dy = y - buildings[e * n_buildings + j, 1]
+                if rectangular_buildings == 0:
+                    half_len=radius  # circles must use radius on BOTH axes
+                ok = int(0)
+                for _try in range(512):
+                    ix = wp.randi(rng, 2, 18)
+                    iy = wp.randi(rng, 2, 18)
+                    x = (float(ix) + 0.5) * 50.0
+                    y = (float(iy) + 0.5) * 50.0
+                    if scene_v240 != 0:
+                        x = wp.randf(rng, radius + 10.0, 990.0 - radius)
+                        y = wp.randf(rng, half_len + 10.0, 990.0 - half_len)
+                    valid = int(1)
+                    if scene_v240 != 0:
+                        # Keep obstacle footprint >=160m from GCS launch region.
                         if rectangular_buildings != 0:
-                            prev_hx=buildings[e*n_buildings+j,2]
-                            prev_hy=-buildings[e*n_buildings+j,3]
-                            margin=20.0 if scene_v240 != 0 else 35.0
-                            if wp.abs(dx)<radius+prev_hx+margin and wp.abs(dy)<half_len+prev_hy+margin:
+                            d0x=wp.max(x-radius,0.0)
+                            d0y=wp.max(y-half_len,0.0)
+                            if d0x*d0x+d0y*d0y < 160.0*160.0:
                                 valid=0
-                                break
                         else:
-                            spacing = 120.0
-                            if randomize_sizes != 0:
-                                spacing = wp.max(120.0, radius + buildings[e * n_buildings + j, 2] + 50.0)
-                            if dx * dx + dy * dy < spacing * spacing:
+                            required=160.0+radius
+                            if x*x+y*y < required*required:
+                                valid=0
+                    for u in range(6):
+                        sx = launch_xy[e,u,0]
+                        sy = launch_xy[e,u,1]
+                        if rectangular_buildings != 0:
+                            dx = wp.max(wp.abs(x-sx)-radius,0.0)
+                            dy = wp.max(wp.abs(y-sy)-half_len,0.0)
+                            if dx*dx + dy*dy < 70.0*70.0:
                                 valid = 0
                                 break
-                if valid != 0:
-                    buildings[e * n_buildings + k, 0] = x
-                    buildings[e * n_buildings + k, 1] = y
-                    buildings[e * n_buildings + k, 2] = radius
-                    if rectangular_buildings != 0:
-                        # Negative 4th coordinate tags AABB rather than cylinder.
-                        buildings[e * n_buildings + k, 3] = -half_len
-                    elif randomize_sizes != 0:
-                        buildings[e * n_buildings + k, 3] = 75.0
-                    else:
-                        buildings[e * n_buildings + k, 3] = float(wp.randi(rng, 70, 81))
-                    ok = 1
+                        else:
+                            clearance = 115.0
+                            if randomize_sizes != 0:
+                                clearance = radius + 70.0
+                            if (x - sx) * (x - sx) + (y - sy) * (y - sy) < clearance * clearance:
+                                valid = 0
+                                break
+                    if valid != 0:
+                        for j in range(k):
+                            dx = x - buildings[e * n_buildings + j, 0]
+                            dy = y - buildings[e * n_buildings + j, 1]
+                            if rectangular_buildings != 0:
+                                prev_hx=buildings[e*n_buildings+j,2]
+                                prev_hy=-buildings[e*n_buildings+j,3]
+                                margin=20.0 if scene_v240 != 0 else 35.0
+                                if wp.abs(dx)<radius+prev_hx+margin and wp.abs(dy)<half_len+prev_hy+margin:
+                                    valid=0
+                                    break
+                            else:
+                                spacing = 120.0
+                                if randomize_sizes != 0:
+                                    spacing = wp.max(120.0, radius + buildings[e * n_buildings + j, 2] + 50.0)
+                                if dx * dx + dy * dy < spacing * spacing:
+                                    valid = 0
+                                    break
+                    if valid != 0:
+                        buildings[e * n_buildings + k, 0] = x
+                        buildings[e * n_buildings + k, 1] = y
+                        buildings[e * n_buildings + k, 2] = radius
+                        if rectangular_buildings != 0:
+                            # Negative 4th coordinate tags AABB rather than cylinder.
+                            buildings[e * n_buildings + k, 3] = -half_len
+                        elif randomize_sizes != 0:
+                            buildings[e * n_buildings + k, 3] = 75.0
+                        else:
+                            buildings[e * n_buildings + k, 3] = float(wp.randi(rng, 70, 81))
+                        ok = 1
+                        break
+                if ok == 0:
+                    buildings_ok = int(0)
                     break
-            if ok == 0:
-                errors[e] = wp.uint8(1)
-                return
+            if buildings_ok!=0:
+                building_layout_success=1
+                break
+        if building_layout_success==0:
+            errors[e]=wp.uint8(1)
+            return
         blackout_layout_success=int(0)
         for _blackout_restart in range(100 if scene_v240 != 0 else 1):
             blackouts_ok=int(1)

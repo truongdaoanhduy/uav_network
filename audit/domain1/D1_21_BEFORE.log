@@ -1,0 +1,16 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________ test_d1_21_legacy_post_mac_retirement_is_fail_closed _____________
+
+    def test_d1_21_legacy_post_mac_retirement_is_fail_closed():
+        from zhang_xue.gpu.kernels.mission_energy_v252 import commit_retirement_v252
+>       with pytest.raises(RuntimeError,match='post-MAC|snapshot_preflight'):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'post-MAC|snapshot_preflight'
+E         Actual message: 'Kernel.__call__() is not implemented, please use wp.launch() instead'
+
+tests/test_v394_domain1_fixes.py:235: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_v394_domain1_fixes.py::test_d1_21_legacy_post_mac_retirement_is_fail_closed
+1 failed, 17 deselected in 0.38s

@@ -1,0 +1,36 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________ test_d1_08_warp_many_scene_v240_circle_geometry_cpu ______________
+
+    def test_d1_08_warp_many_scene_v240_circle_geometry_cpu():
+        from zhang_xue.gpu.kernels.random_scene_v230 import reset_random_scene_v230
+        E=64;nb=3;nbo=2;d='cpu'
+        eps=wp.array(np.arange(1,E+1,dtype=np.int32),device=d)
+        build=wp.zeros((E*nb,4),dtype=wp.float32,device=d)
+        black=wp.zeros((E*nbo,3),dtype=wp.int32,device=d)
+        launch=wp.zeros((E,6,2),dtype=wp.float32,device=d)
+        error=wp.zeros(E,dtype=wp.uint8,device=d)
+        wp.launch(reset_random_scene_v230,E,inputs=[wp.ones(E,dtype=wp.uint8,device=d),
+            eps,build,black,launch,error,nb,nbo,44,0,0,1,150.,0,100,140,1],device=d)
+        assert not np.any(error.numpy()), ('failed worlds',np.flatnonzero(error.numpy()))
+        B=build.numpy().reshape(E,nb,4);BO=black.numpy().reshape(E,nbo,3)
+        assert np.all(B[...,0] >= B[...,2]+10.)
+>       assert np.all(B[...,1] >= B[...,2]+10.)
+E       assert np.False_
+E        +  where np.False_ = <function all at 0x765fc7800630>(array([[ 72.89209 , 607.0903  , 175.08427 ],\n       [459.6223  ,  11.112526,  12.042804],\n       [953.18585 , 150.4127... 248.11153 ],\n       [267.78125 , 506.20932 , 247.0796  ],\n       [154.89969 , 718.2216  , 301.36987 ]], dtype=float32) >= (array([[45., 45., 45.],\n       [45., 45., 45.],\n       [45., 45., 45.],\n       [45., 45., 45.],\n       [45., 45., 45.]..., 45.],\n       [45., 45., 45.],\n       [45., 45., 45.],\n       [45., 45., 45.],\n       [45., 45., 45.]], dtype=float32) + 10.0))
+E        +    where <function all at 0x765fc7800630> = np.all
+
+tests/test_v394_domain1_fixes.py:135: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Warp 1.18.0 initialized:
+   CUDA Toolkit 13.4, CUDA driver not available (NVRTC compilation available)
+   Devices:
+     "cpu"      : "x86_64"
+   Kernel cache:
+     /home/aduy/.cache/warp/1.18.0
+Module zhang_xue.gpu.kernels.random_scene_v230 a5e42da load on device 'cpu' took 1.28 ms  (cached)
+----------------------------- Captured stderr call -----------------------------
+Warp CUDA warning: Could not find or load the NVIDIA CUDA driver. GPU execution will not be available.
+=========================== short test summary info ============================
+FAILED tests/test_v394_domain1_fixes.py::test_d1_08_warp_many_scene_v240_circle_geometry_cpu
+1 failed, 9 deselected in 0.38s

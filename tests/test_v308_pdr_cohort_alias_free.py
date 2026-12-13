@@ -16,12 +16,12 @@ from zhang_xue.gpu.state_v67 import (
 
 @wp.kernel
 def _k_offer(s: NetworkBuffersV67, src: int, seq: int, expiry: int):
-    pdr_offer_v251(s, 0, src, seq, expiry)
+    pdr_offer_v251(s.pdr_cohort_v308_enabled,s.pdr_expiry,s.pdr_expiry_v308,s.pdr_gcs_offered,s.pdr_invalid,s.pdr_offer_idx,s.pdr_seq,s.pdr_seq_v308, 0, src, seq, expiry)
 
 
 @wp.kernel
 def _k_receive(s: NetworkBuffersV67, src: int, seq: int, expiry: int):
-    pdr_receive_v251(s, 0, src, seq, expiry)
+    pdr_receive_v251(s.now,s.pdr_cohort_v308_enabled,s.pdr_expiry,s.pdr_expiry_v308,s.pdr_gcs_received,s.pdr_invalid,s.pdr_offer_idx,s.pdr_seq,s.pdr_seq_v308, 0, src, seq, expiry)
 
 
 @pytest.mark.parametrize("window", [1, 2, 4])

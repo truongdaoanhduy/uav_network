@@ -1,3 +1,4 @@
+from zhang_xue.gpu.network_view_v411_qpush_v67 import NV411_qpush_v67_0,NV411_qpush_v67_1,NV411_qpush_v67_2
 import numpy as np
 import pytest
 
@@ -20,7 +21,7 @@ def _emulate_copy_and_receptions(s: NetworkBuffersV67, dims: SimDimsV67, mode: i
         # Relay preserves original source, sequence and expiry. The later
         # original-hop replay is not a second distinct application arrival.
         relay = 1
-        slot = _qpush_v67(s, dims, 0, relay, PKT_DATA, 100, src, gcs, seq, expiry, wp.uint32(3), 1, 1)
+        slot = _qpush_v67(NV411_qpush_v67_0(active_slot=s.active_slot,frozen=s.frozen,hello_rng=s.hello_rng,now=s.now,pdr_cohort_v308_enabled=s.pdr_cohort_v308_enabled,pdr_expiry=s.pdr_expiry,pdr_expiry_v308=s.pdr_expiry_v308,pdr_offer_idx=s.pdr_offer_idx,pdr_seq=s.pdr_seq,pdr_seq_v308=s.pdr_seq_v308,pending_dst=s.pending_dst,pending_entries=s.pending_entries,pending_expiry=s.pending_expiry,pending_seq=s.pending_seq,pending_valid=s.pending_valid),NV411_qpush_v67_1(q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_entries=s.q_entries,q_expiry=s.q_expiry,q_hops=s.q_hops,q_order=s.q_order,q_pid=s.q_pid,q_seq=s.q_seq,q_src=s.q_src,q_type=s.q_type,q_upstream_ttl=s.q_upstream_ttl,q_used=s.q_used,q_visited=s.q_visited,state=s.state),NV411_qpush_v67_2(stats_drop=s.stats_drop,tx_arrival_next=s.tx_arrival_next), dims, 0, relay, PKT_DATA, 100, src, gcs, seq, expiry, wp.uint32(3), 1, 1)
         _deliver_data_v67(s, dims, 0, gcs, relay, slot, src, seq)
         _deliver_data_v67(s, dims, 0, gcs, src, 0, src, seq)
     elif mode == 1:
@@ -73,15 +74,15 @@ def test_peer_destination_does_not_enter_gcs_data_cohort():
 
 @wp.kernel
 def _test_ring(s: NetworkBuffersV67, delivered: int):
-    pdr_offer_v251(s, 0, 0, 1, PKT_TTL_US)
-    pdr_offer_v251(s, 0, 0, 2, PKT_TTL_US + 11_000_000)
+    pdr_offer_v251(s.pdr_cohort_v308_enabled,s.pdr_expiry,s.pdr_expiry_v308,s.pdr_gcs_offered,s.pdr_invalid,s.pdr_offer_idx,s.pdr_seq,s.pdr_seq_v308, 0, 0, 1, PKT_TTL_US)
+    pdr_offer_v251(s.pdr_cohort_v308_enabled,s.pdr_expiry,s.pdr_expiry_v308,s.pdr_gcs_offered,s.pdr_invalid,s.pdr_offer_idx,s.pdr_seq,s.pdr_seq_v308, 0, 0, 2, PKT_TTL_US + 11_000_000)
     s.now[0] = 11_000_000
     # Late old arrival must not match or invalidate after its TTL.
-    pdr_receive_v251(s, 0, 0, 1, PKT_TTL_US)
+    pdr_receive_v251(s.now,s.pdr_cohort_v308_enabled,s.pdr_expiry,s.pdr_expiry_v308,s.pdr_gcs_received,s.pdr_invalid,s.pdr_offer_idx,s.pdr_seq,s.pdr_seq_v308, 0, 0, 1, PKT_TTL_US)
     if delivered != 0:
-        pdr_receive_v251(s, 0, 0, 2, PKT_TTL_US + 11_000_000)
+        pdr_receive_v251(s.now,s.pdr_cohort_v308_enabled,s.pdr_expiry,s.pdr_expiry_v308,s.pdr_gcs_received,s.pdr_invalid,s.pdr_offer_idx,s.pdr_seq,s.pdr_seq_v308, 0, 0, 2, PKT_TTL_US + 11_000_000)
     # Unsupported same-source burst aliases a still-live reservation.
-    pdr_offer_v251(s, 0, 0, 3, PKT_TTL_US + 11_500_000)
+    pdr_offer_v251(s.pdr_cohort_v308_enabled,s.pdr_expiry,s.pdr_expiry_v308,s.pdr_gcs_offered,s.pdr_invalid,s.pdr_offer_idx,s.pdr_seq,s.pdr_seq_v308, 0, 0, 3, PKT_TTL_US + 11_500_000)
 
 
 @pytest.mark.parametrize("delivered", [False, True])

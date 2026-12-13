@@ -1,0 +1,22 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______________ test_ds_nonfinite_counts_yield_vacuous_mass[cpu] _______________
+tests/test_v413_p3_d3_08_nonfinite_ds.py:30: in test_ds_nonfinite_counts_yield_vacuous_mass
+    assert np.isfinite(out).all()
+E   AssertionError: assert np.False_
+E    +  where np.False_ = <built-in method all of numpy.ndarray object at 0x75966c909b90>()
+E    +    where <built-in method all of numpy.ndarray object at 0x75966c909b90> = array([[False,  True,  True],\n       [ True,  True,  True],\n       [ True,  True,  True],\n       [ True,  True,  True],\n       [ True,  True,  True],\n       [ True,  True,  True]]).all
+E    +      where array([[False,  True,  True],\n       [ True,  True,  True],\n       [ True,  True,  True],\n       [ True,  True,  True],\n       [ True,  True,  True],\n       [ True,  True,  True]]) = <ufunc 'isfinite'>(array([[          nan, 1.0000000e+20, 0.0000000e+00],\n       [1.0000000e+00, 0.0000000e+00, 0.0000000e+00],\n       [0....   [0.0000000e+00, 0.0000000e+00, 1.0000000e+00],\n       [1.9999999e-01, 0.0000000e+00, 8.0000001e-01]], dtype=float32))
+E    +        where <ufunc 'isfinite'> = np.isfinite
+----------------------------- Captured stdout call -----------------------------
+Warp 1.18.0 initialized:
+   CUDA Toolkit 12.9, Driver 13.2
+   Devices:
+     "cpu"      : "x86_64"
+     "cuda:0"   : "NVIDIA GeForce RTX 3060" (12 GiB, sm_86, mempool enabled)
+   Kernel cache:
+     /root/.cache/warp/1.18.0
+Module tests.test_v413_p3_d3_08_nonfinite_ds 43bc449 load on device 'cpu' took 3615.91 ms  (compiled)
+=========================== short test summary info ============================
+FAILED tests/test_v413_p3_d3_08_nonfinite_ds.py::test_ds_nonfinite_counts_yield_vacuous_mass[cpu]
+1 failed in 4.54s

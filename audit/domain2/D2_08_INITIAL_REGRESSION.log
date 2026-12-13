@@ -1,0 +1,70 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+_______ test_one_hovered_cell_has_finite_information_credit_and_gcs_gate _______
+
+    def test_one_hovered_cell_has_finite_information_credit_and_gcs_gate():
+>       w=make_one_hop_world_v365(envs=1,neighbor82_v377=True,hello_frame_bytes=82)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_v387_x5_c01_information_credit.py:9: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+scripts/gpu/one_hop_world_v365.py:291: in make_one_hop_world_v365
+    return OneHopWorldV365(p,learned_ack_power_v392=learned_ack_power_v392)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/gpu/one_hop_world_v365.py:144: in __init__
+    super().__init__(params)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <scripts.gpu.one_hop_world_v365.OneHopWorldV365 object at 0x7127f8bdb0e0>
+params = GPUWorldV80Params(envs=1, device='cpu', seed=44, queue_capacity=200, data_frame_profile='uavnetsim_plus_ds_app', packe...y_v345=True, ack_power_w_v373=0.1, gcs_hello_power_w_v373=0.1, radio_idle_power_w_v345=0.2, radio_rx_power_w_v345=0.25)
+
+    def __init__(self,params):
+        if params.radio_listen_energy_v345 and (
+            not math.isfinite(params.radio_idle_power_w_v345) or
+            not math.isfinite(params.radio_rx_power_w_v345) or
+            params.radio_idle_power_w_v345<0 or
+            params.radio_rx_power_w_v345<params.radio_idle_power_w_v345):
+            raise ValueError('Invalid radio RX/idle power profile')
+        if (not params.zhang_force_action or not params.zhang_reward_no_shield
+                or params.exploration_reward_mode!='ds_ignorance'
+                or params.w_loc_team!=0.0 or params.r_tp!=0.0):
+>           raise ValueError('V345 requires Zhang force, no shield, Eq27/28 and zero legacy cognitive reward')
+E           ValueError: V345 requires Zhang force, no shield, Eq27/28 and zero legacy cognitive reward
+
+scripts/gpu/radio_listen_world_v345.py:28: ValueError
+______ test_peer_gossip_untouched_gcs_cannot_create_gcs_information_gain _______
+
+    def test_peer_gossip_untouched_gcs_cannot_create_gcs_information_gain():
+>       w=make_one_hop_world_v365(envs=1,neighbor82_v377=True,hello_frame_bytes=82)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_v387_x5_c01_information_credit.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+scripts/gpu/one_hop_world_v365.py:291: in make_one_hop_world_v365
+    return OneHopWorldV365(p,learned_ack_power_v392=learned_ack_power_v392)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/gpu/one_hop_world_v365.py:144: in __init__
+    super().__init__(params)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <scripts.gpu.one_hop_world_v365.OneHopWorldV365 object at 0x7127f8189d10>
+params = GPUWorldV80Params(envs=1, device='cpu', seed=44, queue_capacity=200, data_frame_profile='uavnetsim_plus_ds_app', packe...y_v345=True, ack_power_w_v373=0.1, gcs_hello_power_w_v373=0.1, radio_idle_power_w_v345=0.2, radio_rx_power_w_v345=0.25)
+
+    def __init__(self,params):
+        if params.radio_listen_energy_v345 and (
+            not math.isfinite(params.radio_idle_power_w_v345) or
+            not math.isfinite(params.radio_rx_power_w_v345) or
+            params.radio_idle_power_w_v345<0 or
+            params.radio_rx_power_w_v345<params.radio_idle_power_w_v345):
+            raise ValueError('Invalid radio RX/idle power profile')
+        if (not params.zhang_force_action or not params.zhang_reward_no_shield
+                or params.exploration_reward_mode!='ds_ignorance'
+                or params.w_loc_team!=0.0 or params.r_tp!=0.0):
+>           raise ValueError('V345 requires Zhang force, no shield, Eq27/28 and zero legacy cognitive reward')
+E           ValueError: V345 requires Zhang force, no shield, Eq27/28 and zero legacy cognitive reward
+
+scripts/gpu/radio_listen_world_v345.py:28: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_v387_x5_c01_information_credit.py::test_one_hovered_cell_has_finite_information_credit_and_gcs_gate
+FAILED tests/test_v387_x5_c01_information_credit.py::test_peer_gossip_untouched_gcs_cannot_create_gcs_information_gain
+2 failed in 1.37s

@@ -1,0 +1,10 @@
+[git_diff_check] starting: git diff HEAD --check
+[git_diff_check] PASS: exit=0 in 0.007s
+[unit_tests:tests/test_v327_dsdv_fifo_source_capacity.py] starting: /home/aduy/miniconda3/bin/python3.13 -m pytest -q tests/test_v327_dsdv_fifo_source_capacity.py
+[unit_tests:tests/test_v327_dsdv_fifo_source_capacity.py] PASS: exit=0 in 1.492s
+[property_tests:tests/test_v327_dsdv_waiting_deadline_source_parity.py] starting: /home/aduy/miniconda3/bin/python3.13 -m pytest -q tests/test_v327_dsdv_waiting_deadline_source_parity.py
+[property_tests:tests/test_v327_dsdv_waiting_deadline_source_parity.py] PASS: exit=0 in 1.541s
+[differential_tests:tests/test_v327_rng_common_random_simpy_parity.py] starting: /home/aduy/miniconda3/bin/python3.13 -m pytest -q tests/test_v327_rng_common_random_simpy_parity.py
+[differential_tests:tests/test_v327_rng_common_random_simpy_parity.py] PASS: exit=0 in 3.502s
+REPORT=/tmp/V327_100X_CPU_NETWORK_SELF_REVIEW.json
+VERDICT=PASS {"pass": 4, "fail": 0, "blocked": 0, "timeout": 0}

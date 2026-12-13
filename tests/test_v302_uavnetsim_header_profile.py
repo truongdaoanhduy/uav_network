@@ -15,7 +15,7 @@ from zhang_xue.gpu.mission_v79 import GPUWorldV79Params
 
 @wp.kernel
 def _tx_duration(s: NetworkBuffersV67, dims: SimDimsV67, output: wp.array(dtype=wp.int32)):
-    output[0] = _frame_airtime_v67(s, dims, 0, 0)
+    output[0] = _frame_airtime_v67(s.active_slot,s.q_entries,s.q_type,s.state, dims, 0, 0)
 
 
 @pytest.mark.parametrize('profile,header', [

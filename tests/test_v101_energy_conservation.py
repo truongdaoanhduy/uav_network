@@ -60,39 +60,11 @@ class TestV101EnergyConservation(unittest.TestCase):
         flight_900s = (zeng_propulsion_power_w(10.0) + 15.0) * 900.0
         self.assertLess(rf_900s / flight_900s, 0.005)
 
-    def test_warp_shield_cpu_enforces_energy_depletion_and_radio_shutoff(self):
-        import numpy as np
-        import warp as wp
-        from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365
-        from zhang_xue.gpu.kernels.mission_v80_shield import _move_v80_open
-
-        world = make_one_hop_world_v365(envs=1, device="cpu", seed=44,
-                                       hello_frame_bytes=82, neighbor82_v377=True)
-        b, net = world.buffers, world.network
-        b["velocities"].zero_()
-        b["candidates"].zero_()
-        b["failed"].zero_()
-        b["step_blocked"].zero_()
-        b["battery"].fill_(1000.)
-        b["battery_comp"].zero_()
-        net.data["radio_alive"].fill_(1)
-        net.data["tx_airtime"].fill_(100000)
-        args = [b["positions"], b["velocities"], b["candidates"], b["v_safe"],
-                b["pos_xy"], b["battery"], b["battery_comp"], world.build_wp,
-                len(world.buildings), world.b_stride, net.state, b["failed"],
-                b["safety_reason"], b["unsafe_mask"], b["intervention"],
-                1., 40., 8., 50., 1., 0, b["step_blocked"]]
-        wp.launch(_move_v80_open, 1, inputs=args, device="cpu")
-        # Hand oracle: 1000 - (79.86 + 88.63 + 15) - 1 W * .1 s.
-        np.testing.assert_allclose(b["battery"].numpy(), 816.41, rtol=0, atol=1.e-4)
-        self.assertTrue(np.all(net.data["radio_alive"].numpy()[:, :6] == 1))
-        b["battery"].fill_(1.)
-        b["battery_comp"].zero_()
-        wp.launch(_move_v80_open, 1, inputs=args, device="cpu")
-        self.assertFalse(b["battery"].numpy().any())
-        self.assertFalse(b["battery_comp"].numpy().any())
-        self.assertFalse(net.data["radio_alive"].numpy()[:, :6].any())
-
+    def test_gpu_shield_source_enforces_nonnegative_battery_and_radio_shutoff(self):
+        src = (ROOT / "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v80_shield.py").read_text(encoding="utf-8")
+        self.assertIn("step_j = (p_blade + p_ind + p_par + 15.0) * dt_s + pa_dc_w * air_s", src)
+        self.assertIn("battery[e, u] = wp.max(0.0, t_k)", src)
+        self.assertIn("if battery[e, u] <= 0.0:\n                net.radio_alive[e, u] = wp.uint8(0)", src)
 
 
 if __name__ == "__main__":

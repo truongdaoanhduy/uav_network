@@ -9,13 +9,18 @@ from zhang_xue.gpu.state_v67 import (
     HAS_WARP,
     PKT_DATA,
     PKT_TTL_US,
+    NEVER_US,
     NetworkBuffersV67,
     SimDimsV67,
     wp,
 )
 
 if HAS_WARP:
+    from zhang_xue.gpu.network_view_v411_qpush_v67 import NV411_qpush_v67_0,NV411_qpush_v67_1,NV411_qpush_v67_2
     from .inject_payload_v388 import (_pack_w0_v67, _inflight_covers_v305, _pack_pending_entry_v276, _pack_mule_tier_topk_v384)
+
+    # Forward-only packet simulation; gradients belong to the PyTorch learner.
+    wp.set_module_options({"enable_backward": False})
 
     @wp.kernel
     def validate_sensing_generations_v67(
@@ -380,15 +385,18 @@ if HAS_WARP:
             return
         pid = wp.atomic_add(s.next_pid, e, 1)
         seq = wp.atomic_add(s.next_seq, e, 1)
+        # D4-16: never store a packet timestamp equal/above the never-timer
+        # sentinel. The canonical 1-1980s scenario normally never clamps.
+        exp_us=wp.min(NEVER_US-1,now+PKT_TTL_US)
         if dims.enable_pdr_audit != 0 and dst == dims.gcs_id:
             wp.atomic_add(s.pdr_gcs_offered, e, 1)
         slot = _qpush_v67(
-            s, dims, e, u, PKT_DATA, pid, u, dst, seq,
-            now + PKT_TTL_US, wp.uint32(1) << wp.uint32(u), 0, cnt,
+            NV411_qpush_v67_0(active_slot=s.active_slot,frozen=s.frozen,hello_rng=s.hello_rng,now=s.now,pdr_cohort_v308_enabled=s.pdr_cohort_v308_enabled,pdr_expiry=s.pdr_expiry,pdr_expiry_v308=s.pdr_expiry_v308,pdr_offer_idx=s.pdr_offer_idx,pdr_seq=s.pdr_seq,pdr_seq_v308=s.pdr_seq_v308,pending_dst=s.pending_dst,pending_entries=s.pending_entries,pending_expiry=s.pending_expiry,pending_seq=s.pending_seq,pending_valid=s.pending_valid),NV411_qpush_v67_1(q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_entries=s.q_entries,q_expiry=s.q_expiry,q_hops=s.q_hops,q_order=s.q_order,q_pid=s.q_pid,q_seq=s.q_seq,q_src=s.q_src,q_type=s.q_type,q_upstream_ttl=s.q_upstream_ttl,q_used=s.q_used,q_visited=s.q_visited,state=s.state),NV411_qpush_v67_2(stats_drop=s.stats_drop,tx_arrival_next=s.tx_arrival_next), dims, e, u, PKT_DATA, pid, u, dst, seq,
+            exp_us, wp.uint32(1) << wp.uint32(u), 0, cnt,
         )
         if slot >= 0:
             if dims.enable_pdr_audit != 0 and dst == dims.gcs_id:
-                pdr_register_admitted_v384(s, e, u, seq, now + PKT_TTL_US)
+                pdr_register_admitted_v384(s.pdr_cohort_v308_enabled,s.pdr_expiry,s.pdr_expiry_v308,s.pdr_invalid,s.pdr_offer_idx,s.pdr_seq,s.pdr_seq_v308, e, u, seq, exp_us)
                 wp.atomic_add(s.pdr_gcs_admitted,e,1)
             for k in range(cnt):
                 s.q_word0[e, u, slot, k] = s.pending_word0[e, u, p_idx, k]
@@ -396,7 +404,7 @@ if HAS_WARP:
             s.pending_seq[e, u, p_idx] = seq
             s.pending_dst[e, u, p_idx] = wp.int8(dst)
             s.pending_valid[e, u, p_idx] = wp.uint8(1)
-            s.pending_expiry[e, u, p_idx] = now + PKT_TTL_US
+            s.pending_expiry[e, u, p_idx] = exp_us
             s.pending_entries[e, u, p_idx] = wp.uint8(cnt)
 
     @wp.kernel

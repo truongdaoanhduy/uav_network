@@ -60,7 +60,9 @@ def test_t3_limit04_real_neighbor82_matured_pdr_and_metric_names():
     assert result['eval_gcs_offered']>=result['eval_matured_valid_offered']
     assert result['eval_aoi_scope']=='blackout_uav_age_in_steps_not_gcs_data_aoi'
     assert result['eval_coverage_scope']=='GCS_true_target_coverage'
-    assert result['eval_energy_scope']=='flight_plus_radio_battery_debit_j'
+    assert result['eval_energy_scope']=='flight_plus_radio_excluding_retirement_writeoff_j'
+    assert result['eval_battery_delta_j_mean'] == pytest.approx(
+        result['eval_energy_mean'] + result['eval_retirement_writeoff_j_mean'], abs=0.1)
     assert result['eval_collision_scope']=='unsafe_geometry_risk_flag_not_physical_impact'
     assert result['eval_energy_mean']>1000.0  # prior V395 radio-only ~32.56J at this seed
 

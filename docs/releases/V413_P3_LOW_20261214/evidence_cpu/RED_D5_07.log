@@ -1,0 +1,36 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________ test_secondary_runner_propagates_92d_obs_schema_cpu ______________
+tests/test_v413_p3_d5_07_92d_runner.py:10: in test_secondary_runner_propagates_92d_obs_schema_cpu
+    assert w.obs_dim==92
+E   assert 91 == 92
+E    +  where 91 = <baselines_clean.unified_e2e_train_eval_2xt4.WarpOneHopZeroSyncAdapter object at 0x731032f536b0>.obs_dim
+----------------------------- Captured stdout call -----------------------------
+Warp 1.18.0 initialized:
+   CUDA Toolkit 12.9, Driver 13.2
+   Devices:
+     "cpu"      : "x86_64"
+     "cuda:0"   : "NVIDIA GeForce RTX 3060" (12 GiB, sm_86, mempool enabled)
+   Kernel cache:
+     /root/.cache/warp/1.18.0
+Module scripts.gpu.gcs_information_gain_v387 8915437 load on device 'cpu' took 1.70 ms  (cached)
+Module zhang_xue.gpu.mission_v288 8892857 load on device 'cpu' took 0.39 ms  (cached)
+Module zhang_xue.gpu.gcs_ds_cache_v407 89e7448 load on device 'cpu' took 0.37 ms  (cached)
+Module zhang_xue.gpu.kernels.diagnostic_reset_v383 8889397 load on device 'cpu' took 0.39 ms  (cached)
+Module zhang_xue.gpu.kernels.blackout_aoi_v395 a85557b load on device 'cpu' took 0.41 ms  (cached)
+Module zhang_xue.gpu.kernels.reset_v67 233b3ce load on device 'cpu' took 0.36 ms  (cached)
+Module zhang_xue.gpu.kernels.random_scene_v230 dd5b879 load on device 'cpu' took 0.39 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_reset_obs 3fea00f load on device 'cpu' took 0.44 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v93_validation 7d9c2e4 load on device 'cpu' took 0.37 ms  (cached)
+Module zhang_xue.gpu.kernels.gcs_rf_v323 ac66a83 load on device 'cpu' took 0.40 ms  (cached)
+Module zhang_xue.gpu.kernels.phy_v67 e26f648 load on device 'cpu' took 0.35 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v89_hello_peer d16f590 load on device 'cpu' took 0.39 ms  (cached)
+Module scripts.gpu.one_hop_world_v365 424f796 load on device 'cpu' took 0.31 ms  (cached)
+Module step_v67_masked_ecddc673 f6503ee load on device 'cpu' took 0.51 ms  (cached)
+Module zhang_xue.gpu.kernels.inject_v67 c1da0fb load on device 'cpu' took 0.47 ms  (cached)
+Module zhang_xue.gpu.kernels.ds_fp32_obs_v404 a959d4f load on device 'cpu' took 0.44 ms  (cached)
+Module zhang_xue.gpu.zhang_obstacle3_v332 fddb3fe load on device 'cpu' took 0.34 ms  (cached)
+Module scripts.gpu.compact_actor_obs_v404 e455ba0 load on device 'cpu' took 0.35 ms  (cached)
+=========================== short test summary info ============================
+FAILED tests/test_v413_p3_d5_07_92d_runner.py::test_secondary_runner_propagates_92d_obs_schema_cpu
+1 failed in 3.34s

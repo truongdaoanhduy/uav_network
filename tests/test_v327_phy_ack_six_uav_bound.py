@@ -46,7 +46,7 @@ def _six_simultaneous_source_phy_acks(s:NetworkBuffersV67,d:SimDimsV67,slots:wp.
     e=wp.tid()
     s.now[e]=10_000
     for sender in range(1,7):
-        slots[sender-1]=_v324_enqueue_source_phy_ack(s,d,e,0,sender,1000+sender,1)
+        slots[sender-1]=_v324_enqueue_source_phy_ack(s.direct_ack_dst,s.direct_ack_due,s.direct_ack_end,s.direct_ack_pid,s.dsdv_purge_due,s.now,s.overflow,d,e,0,sender,1000+sender,1)
 
 
 def test_six_uavs_six_overlapping_hop_acks_admitted_without_overflow():

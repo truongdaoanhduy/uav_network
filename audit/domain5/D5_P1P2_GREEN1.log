@@ -1,0 +1,48 @@
+.F
+=================================== FAILURES ===================================
+_____________ test_d5_16_reset_power_settings_respect_world_config _____________
+
+    def test_d5_16_reset_power_settings_respect_world_config():
+        from dataclasses import replace
+        from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365,OneHopWorldV365
+        from scripts.gpu.hello_data_experiment_v338 import make_world_params
+        base=make_one_hop_world_v365(envs=1,seed=44,hello_frame_bytes=82,neighbor82_v377=True).params
+        p=replace(base,routing_profile='neighbor82',neighbor82_v377=True,obs_schema_v2=True,
+                 enable_peer=True,enable_data_mule=True,decentralized_peer_select=True,
+                 zhang_max_fusion_v364=True, data_power_control_v343=True,
+                 ack_power_w_v373=.25,gcs_hello_power_w_v373=.35)
+        w=OneHopWorldV365(p)
+        n=w.network.data
+        nu=int(w.network.dims.n_uav)
+>       assert float(n['ack_power_setting_v392'].numpy()[0,0])==pytest.approx(.25)
+E       assert 0.10000000149011612 == 0.25 ± 2.5e-07
+E         
+E         comparison failed
+E         Obtained: 0.10000000149011612
+E         Expected: 0.25 ± 2.5e-07
+
+tests/test_v394_domain5_fixes_p1p2.py:30: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Module scripts.gpu.gcs_information_gain_v387 29bc3b2 load on device 'cpu' took 833.57 ms  (compiled)
+Module zhang_xue.gpu.mission_v288 069e48d load on device 'cpu' took 970.68 ms  (compiled)
+Module zhang_xue.gpu.kernels.blackout_aoi_v395 c7074b9 load on device 'cpu' took 0.25 ms  (cached)
+Module zhang_xue.gpu.kernels.diagnostic_reset_v383 7483172 load on device 'cpu' took 0.18 ms  (cached)
+Module zhang_xue.gpu.kernels.random_scene_v230 9e85a69 load on device 'cpu' took 0.21 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_reset_obs 41a972c load on device 'cpu' took 1128.85 ms  (compiled)
+Module zhang_xue.gpu.kernels.mission_v93_validation c513455 load on device 'cpu' took 487.28 ms  (compiled)
+Module zhang_xue.gpu.kernels.gcs_rf_v323 85960d3 load on device 'cpu' took 0.16 ms  (cached)
+Module zhang_xue.gpu.kernels.phy_v67 8aa8ceb load on device 'cpu' took 0.18 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v89_hello_peer 0896cfe load on device 'cpu' took 982.13 ms  (compiled)
+Module scripts.gpu.one_hop_world_v365 a5344d9 load on device 'cpu' took 577.85 ms  (compiled)
+Module step_v67_masked_6f679bee ec9fac5 load on device 'cpu' took 5170.32 ms  (compiled)
+Module zhang_xue.gpu.kernels.inject_v67 2829dc0 load on device 'cpu' took 2097.60 ms  (compiled)
+Module zhang_xue.gpu.kernels.gcs_hello_power_v373 43ba9d5 load on device 'cpu' took 230.91 ms  (compiled)
+----------------------------- Captured stderr call -----------------------------
+/home/aduy/.cache/warp/1.18.0/wp_zhang_xue.gpu.kernels.mission_v79_reset_obs_41a972c_p93697_t123420109895168/wp_zhang_xue.gpu.kernels.mission_v79_reset_obs_41a972c.cpp:4870:31: warning: implicit conversion from 'long' to 'const wp::int32' (aka 'const int') changes value from 2654435761 to -1640531535 [-Wconstant-conversion]
+ 4870 |     const wp::int32 var_414 = 2654435761;
+      |                     ~~~~~~~   ^~~~~~~~~~
+1 warning generated.
+=========================== short test summary info ============================
+FAILED tests/test_v394_domain5_fixes_p1p2.py::test_d5_16_reset_power_settings_respect_world_config
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 1 passed in 25.92s

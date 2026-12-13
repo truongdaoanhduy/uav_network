@@ -21,3 +21,18 @@ if HAS_WARP:
             writeoff[e,u]=wp.max(0.0,battery[e,u]-compensation[e,u])
             battery[e,u]=0.0
             compensation[e,u]=0.0
+
+    @wp.kernel
+    def snapshot_preflight_v400(battery:wp.array2d(dtype=wp.float32),
+        compensation:wp.array2d(dtype=wp.float32),blocked:wp.array(dtype=wp.uint8),
+        reserve_j:float,retire:wp.array2d(dtype=wp.uint8),
+        writeoff:wp.array2d(dtype=wp.float32)):
+        """V400: single Kahan-adjusted eligibility decision for pre-MAC muting."""
+        e,u=wp.tid()
+        writeoff[e,u]=0.0
+        retire[e,u]=wp.uint8(0)
+        effective=battery[e,u]-compensation[e,u]
+        # A restored/corrupt Kahan state with raw-positive but effective<=0
+        # must be muted; charge is reconciled at complete-step retirement.
+        if blocked[e]==wp.uint8(0) and battery[e,u]>0.0 and effective<reserve_j:
+            retire[e,u]=wp.uint8(1)

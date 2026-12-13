@@ -1,0 +1,1140 @@
+--- a/baselines_clean/fast_train_eval_2xt4.py
++++ b/baselines_clean/fast_train_eval_2xt4.py
+@@ -353,6 +353,7 @@
+             seed=seed,
+             horizon=horizon,
+             learned_ack_power_v392=(cont_dim == 5),
++            obs_schema_v404=("v404_92d_xue_zhang" if obs_dim==92 else "v395_91d"),
+         )
+     return SyntheticNeighbor82Env(
+         num_envs=num_envs,
+@@ -402,8 +403,9 @@
+     if device.type=='cuda' and bool(args.use_warp_world):
+         from audit.track3.t4_fp32_memory_preflight_v395 import (
+             estimate_track3_fp32,require_free_vram)
+-        if args.disc_dim!=8 or args.cont_dim not in (4,5) or args.obs_dim!=(91 if args.cont_dim==5 else 90):
+-            raise ValueError('Production Neighbor82 expects (obs90,cont4,disc8) or (obs91,cont5,disc8)')
++        if (args.disc_dim!=8 or args.cont_dim not in (4,5) or
++                args.obs_dim not in ((90,) if args.cont_dim==4 else (91,92))):
++            raise ValueError('Production Neighbor82 expects obs90/cont4 or obs91/92/cont5 with disc8')
+         estimate=estimate_track3_fp32(envs=args.num_envs,T=args.replay_steps_per_env,
+             batch=args.batch_size,obs_dim=args.obs_dim,cont_dim=args.cont_dim,q_cap=200)
+         preflight=require_free_vram(estimate,str(device))
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/blackout_aoi_v395.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/blackout_aoi_v395.py
+@@ -5,7 +5,7 @@
+ 
+ if HAS_WARP:
+     @wp.kernel
+-    def update_blackout_aoi_v395(
++    def update_blackout_aoi_timed_v413(
+         pos:wp.array3d(dtype=wp.float32),
+         theta:wp.array2d(dtype=wp.int32),
+         norm:wp.array2d(dtype=wp.float32),
+@@ -27,6 +27,32 @@
+         steps=theta[e,u]+1 if inside!=0 else 0
+         theta[e,u]=steps
+         norm[e,u]=wp.min(1.0,float(steps)*dt_s/wp.max(1.0e-6,theta_f))
++
++
++    # V413: 12-argument V395 compatibility keeps the historical dt=1s semantics.
++    @wp.kernel
++    def update_blackout_aoi_v395(
++        pos:wp.array3d(dtype=wp.float32),
++        theta:wp.array2d(dtype=wp.int32),
++        norm:wp.array2d(dtype=wp.float32),
++        battery:wp.array2d(dtype=wp.float32),
++        blackouts:wp.array2d(dtype=wp.int32),
++        n_bo:int,rad:int,bo_stride:int,shape:int,
++        blocked:wp.array(dtype=wp.uint8),failed:wp.array(dtype=wp.uint8),
++        theta_f:float,
++    ):
++        e,u=wp.tid()
++        if blocked[e]!=wp.uint8(0) or failed[e]!=wp.uint8(0):
++            return
++        if battery[e,u]<=0.0:
++            theta[e,u]=0
++            norm[e,u]=0.0
++            return
++        inside=_in_blackout_v67(pos[e,u,0],pos[e,u,1],20,50.0,
++            blackouts,n_bo,rad,e*bo_stride,bo_stride,shape)
++        steps=theta[e,u]+1 if inside!=0 else 0
++        theta[e,u]=steps
++        norm[e,u]=wp.min(1.0,float(steps)/wp.max(1.0e-6,theta_f))
+ 
+     @wp.kernel
+     def reset_blackout_aoi_v395(
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/ds_fp32_core_v404.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/ds_fp32_core_v404.py
+@@ -10,7 +10,7 @@
+ 
+     @wp.func
+     def _ds_sym_fp32_v404(p:float,n:float,logm:float)->wp.vec3:
+-        if not (p>=0.0) or not (n>=0.0) or not (logm<=0.0) or p+n<=0.0:
++        if not wp.isfinite(p) or not wp.isfinite(n) or not (p>=0.0) or not (n>=0.0) or not (logm<=0.0) or p+n<=0.0:
+             return wp.vec3(0.0,0.0,1.0)
+         certain_true=p>0.0 and logm< -1.0e30
+         certain_false=n>0.0 and logm< -1.0e30
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/ds_fp32_obs_v404.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/ds_fp32_obs_v404.py
+@@ -113,6 +113,9 @@
+             post_blocked[e]!=wp.uint8(0) or s.overflow[e]!=wp.uint8(0)):
+             return
+         if frozen[e,c]!=wp.uint8(0):
++            if ever_confirmed[e,c]==wp.uint8(0):
++                minimum[e,c]=_fuse_uq88_fp32_v404(s,e,d.gcs_id,c,int(step[e]),logm,eta,raw_count,zhang_max)[2]
++                frozen[e,c]=wp.uint8(0)
+             return
+         u=_fuse_uq88_fp32_v404(s,e,d.gcs_id,c,int(step[e]),logm,eta,raw_count,zhang_max)[2]
+         was=minimum[e,c]
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/event_finish_v383.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/event_finish_v383.py
+@@ -150,6 +150,7 @@
+                         s.wait_ack_nh[e, nh] = wp.int8(-1)
+                         s.frozen[e, nh] = wp.uint8(0)
+                         s.backoff_rem[e, nh] = 0
++                        s.backoff_rem[e, nh + dims.n_radio] = 0
+                     else:
+                         s.state[e, nh] = wp.int8(ST_IDLE)
+                         s.deadline[e, nh] = NEVER_US
+@@ -328,6 +329,11 @@
+             s.dsdv_feed_poll_phase[e,tx]=wp.uint8(s.now[e] % DSDV_FEED_POLL_US)
+         if is_hello == 0:
+             if expired_n82!=0:
++                # Current expired TX cannot have generated a new downstream E2E ACK.
++                # Only earlier admitted attempts justify Neighbor82's pending grace.
++                if (int(s.q_type[e,tx,slot])==PKT_DATA and int(s.q_src[e,tx,slot])==tx
++                        and int(s.q_upstream_ttl[e,tx,slot])>0):
++                    s.q_upstream_ttl[e,tx,slot]=wp.uint16(int(s.q_upstream_ttl[e,tx,slot])-1)
+                 _drop_source_pending_v402(s.now,s.pending_dst,s.pending_entries,s.pending_expiry,s.pending_seq,s.pending_valid,s.q_dst,s.q_seq,s.q_src,s.q_type,s.q_upstream_ttl,dims,e,tx,slot)
+                 for pos in range(int(s.q_count[e,tx])):
+                     if int(s.q_order[e,tx,pos])==slot:
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/event_phases_v395.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/event_phases_v395.py
+@@ -180,6 +180,7 @@
+             nv_1.retries[e,r]=wp.uint8(0)
+             nv_0.frozen[e,r]=wp.uint8(0)
+             nv_0.backoff_rem[e,r]=0
++            nv_0.backoff_rem[e,r+dims.n_radio]=0
+         if decoupled!=0:
+             nv_2.wait_ack_deadline[e,r]=NEVER_US
+             nv_2.wait_ack_pid[e,r]=-1
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py
+@@ -442,6 +442,7 @@
+                     nv_2.wait_ack_nh[e, rx] = wp.int8(-1)
+                     nv_0.frozen[e, rx] = wp.uint8(0)
+                     nv_0.backoff_rem[e, rx] = 0
++                    nv_0.backoff_rem[e, rx + dims.n_radio] = 0
+                 else:
+                     nv_2.state[e, rx] = wp.int8(ST_IDLE)
+                     nv_0.deadline[e, rx] = NEVER_US
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py
+@@ -7,6 +7,7 @@
+     from zhang_xue.gpu.network_view_v411_select_routable_slot_v67 import NV411_select_routable_slot_v67_0,NV411_select_routable_slot_v67_1
+     from zhang_xue.gpu.network_view_v411_source_overlap_energy_v384 import NV411_source_overlap_energy_v384_0,NV411_source_overlap_energy_v384_1,NV411_source_overlap_energy_v384_2
+     from .blackout_ack_wait_v399 import suspend_ack_wait_v399,abort_main_tx_on_blackout_v408
++    from .mac_storage_v383 import _source_attempts_used_v395
+     from zhang_xue.gpu.kernels.ack_rf_v383 import ack_tx_w_v383
+     from zhang_xue.gpu.kernels.ack_carry_energy_v392 import apply_ack_carry_energy_v392
+ 
+@@ -166,6 +167,20 @@
+             for r in range(dims.n_radio):
+                 if s.radio_in_blackout_v396[e,r]==wp.uint8(0):
+                     continue
++                # D4-10: a completed final TX aborted in ACK-wait counts
++                # as a retry when blackout makes ACK reception impossible.
++                if (int(s.state[e,r])==ST_WAIT_ACK or
++                        s.wait_ack_deadline[e,r]!=NEVER_US):
++                    slot=int(s.active_slot[e,r])
++                    if slot>=0 and slot<dims.q_cap and s.q_used[e,r,slot]!=wp.uint8(0):
++                        attempted=int(s.retries[e,r])+1
++                        if dims.route_mode==2:
++                            attempted=wp.max(attempted,_source_attempts_used_v395(
++                                s.overflow,s.q_seq,s.q_src,s.q_type,s.q_upstream_ttl,
++                                s.source_attempt_count,s.source_attempt_expiry,
++                                s.source_attempt_key,dims,e,r,slot,int(s.now[e])))
++                        if attempted>=dims.max_retx:
++                            wp.atomic_add(s.stats_retry,e,1)
+                 suspend_ack_wait_v399(s.active_slot,s.deadline,s.next_hop,s.q_used,s.retries,s.state,s.tx_pkt_id,s.wait_ack_deadline,s.wait_ack_nh,s.wait_ack_pid,dims,e,r)
+                 s.source_listen_poll_due[e,r]=NEVER_US
+                 s.source_listen_poll_due[e,r+dims.n_radio]=NEVER_US
+@@ -323,7 +338,7 @@
+             if dims.route_mode == 2:
+                 # Integrate all ongoing main and PHY sidecar frames up to the
+                 # event instant BEFORE any TX/ACK begins/ends at that timestamp.
+-                _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388),dims,e,t_min,tx_p,cca_th)
++                _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388,overflow=s.overflow),dims,e,t_min,tx_p,cca_th)
+             s.now[e] = t_min
+             ev = ev + 1
+             _barrier1_finish_tx_v395(s,dims,e,t_min,noise_w,snr_th)
+@@ -349,7 +364,7 @@
+             return
+         else:
+             if dims.route_mode == 2:
+-                _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388),dims,e,end_t,tx_p,cca_th)
++                _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388,overflow=s.overflow),dims,e,end_t,tx_p,cca_th)
+             s.now[e] = end_t
+         for r in range(dims.n_radio):
+             carry_us=_carry_airtime_v67(s.active_slot,s.deadline,s.now,s.q_entries,s.q_type,s.radio_alive,s.state,dims,e,r)
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_ds.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_ds.py
+@@ -25,7 +25,7 @@
+ 
+     @wp.func
+     def _ds_v79(p: float, n: float, logmf: wp.float64, logme: wp.float64) -> wp.vec3:
+-        if (not (p>=0.0) or not (n>=0.0) or
++        if (not wp.isfinite(p) or not wp.isfinite(n) or not (p>=0.0) or not (n>=0.0) or
+             not (logmf<=wp.float64(0.0)) or not (logme<=wp.float64(0.0)) or
+             p+n<=0.0):
+             return wp.vec3(0.0,0.0,1.0)
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/radio_energy_v383.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/radio_energy_v383.py
+@@ -37,7 +37,7 @@
+         if dims.route_mode==2:
+             busy_union=net.tx_union_airtime_us_v388[e,u]
+             if (busy_union<0 or busy_union>total_us or
+-                    float(busy_union)>dt_s*1.e6+1.0):
++                    (total_us>0 and busy_union==0) or float(busy_union)>dt_s*1.e6+1.0):
+                 net.overflow[e]=wp.uint8(1)
+                 return
+ 
+@@ -153,7 +153,7 @@
+             if dims.route_mode==2:
+                 busy_union=net.tx_union_airtime_us_v388[e,j]
+                 if (busy_union<0 or busy_union>total_us or
+-                        float(busy_union)>dt_s*1.e6+1.0):
++                        (total_us>0 and busy_union==0) or float(busy_union)>dt_s*1.e6+1.0):
+                     net.overflow[e]=wp.uint8(1)
+                     _zero_radio_scratch_v406(net,actual,e)
+                     return
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/random_scene_v230.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/random_scene_v230.py
+@@ -28,6 +28,18 @@
+         bv=hi-x2
+         lo=(x2-(hi-bv))+(y2-bv)+xlo+ylo
+         return 1 if lo<=limit2-hi else 0
++
++    @wp.func
++    def _sqsum_le_radius_fp32_v413(x:float,y:float,radius:float)->int:
++        # Knuth TwoSum and Dekker product residual for both sides of bound.
++        x2=x*x
++        y2=y*y
++        r2=radius*radius
++        hi=x2+y2
++        bv=hi-x2
++        lo=(x2-(hi-bv))+(y2-bv)+_low_square_f32_v409(x,x2)+_low_square_f32_v409(y,y2)
++        rlo=_low_square_f32_v409(radius,r2)
++        return 1 if lo-rlo<=r2-hi else 0
+ 
+     @wp.func
+     def _sep_sq_le_fp32_v409(x:float,y:float,px:float,py:float,limit2:float)->int:
+@@ -134,7 +146,7 @@
+                     for _trial in range(4096):
+                         sx=launch_radius_m*_v240_unit_counter(e,ep_id[e],u,_restart,_trial,seed,0)
+                         sy=launch_radius_m*_v240_unit_counter(e,ep_id[e],u,_restart,_trial,seed,1)
+-                        if _sqsum_le_fp32_v409(sx,sy,launch_radius_m*launch_radius_m)==0:
++                        if _sqsum_le_radius_fp32_v413(sx,sy,launch_radius_m)==0:
+                             continue
+                         if sx<10.0 or sy<10.0 or sx>990.0 or sy>990.0:
+                             continue
+@@ -173,7 +185,7 @@
+                         sy = launch_radius_m * _v232_unit_counter(e, ep_id[e], u, _trial, seed, 1)
+                         # D5-06: compensated FP32 Dekker distance rejects
+                         # outside-radius samples without FP64 device ops.
+-                        if _sqsum_le_fp32_v409(sx,sy,launch_radius_m*launch_radius_m)==0:
++                        if _sqsum_le_radius_fp32_v413(sx,sy,launch_radius_m)==0:
+                             continue
+                         # Physical Safety Shield has a 10-m map wall buffer.
+                         if sx < 10.0 or sy < 10.0 or sx > 990.0 or sy > 990.0:
+--- a/research/zhang_xue/src/zhang_xue/gpu/kernels/source_overlap_v383.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/kernels/source_overlap_v383.py
+@@ -110,6 +110,7 @@
+                         elif ch==1:b1+=received
+                         elif ch==6:b6+=received
+                         elif ch==11:b11+=received
++                        else:nv_2.overflow[e]=wp.uint8(6)
+                     for k in range(cap):
+                         if nv_0.direct_ack_end[e,other+k*n]!=NEVER_US:
+                             ch=int(nv_0.dsdv_purge_due[e,other+(3 if k==0 else 4+k)*n])
+@@ -119,6 +120,7 @@
+                             elif ch==1:b1+=received
+                             elif ch==6:b6+=received
+                             elif ch==11:b11+=received
++                            else:nv_2.overflow[e]=wp.uint8(6)
+                 if (busy>=cca_th or (dims.source_multichannel!=0 and
+                         (b1>=cca_th or b6>=cca_th or b11>=cca_th))):
+                     nv_1.rx_decoded_airtime_us[e,rx]+=dt
+@@ -127,7 +129,7 @@
+     @wp.func
+     def _source_overlap_energy_v319(s:wp.ref[NetworkBuffersV67],dims:SimDimsV67,e:int,
+                                     until_us:int,tx_p:float):
+-        _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388),dims,e,until_us,tx_p,float(UAVNETSIM_CCA_W))
++        _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388,overflow=s.overflow),dims,e,until_us,tx_p,float(UAVNETSIM_CCA_W))
+ 
+     @wp.func
+     def _source_frame_sinr_v319(nb_radio_alive: wp.array2d(dtype=wp.uint8),nb_rx_interf_energy: wp.array2d(dtype=wp.float32),nb_rx_rf_exposure_v383: wp.array2d(dtype=wp.float32),dims:SimDimsV67,e:int,
+--- a/research/zhang_xue/src/zhang_xue/gpu/metrics_v312.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/metrics_v312.py
+@@ -30,26 +30,63 @@
+ 
+ 
+ def _read_gcs_packet_metrics_common_v381(net) -> dict:
+-    if net.dims.enable_pdr_audit != 1 or net.data['pdr_cohort_v308_enabled'].numpy().min() != 1:
++    if net.dims.enable_pdr_audit != 1:
+         raise ValueError('V312 metrics require audited per-source PDR cohorts')
+-    offered=net.data['pdr_gcs_offered'].numpy().astype(np.int64)
+-    delivered=net.data['pdr_gcs_received'].numpy().astype(np.int64)
+-    delays=net.data['stats_gcs_delivery_delay_us_v312'].numpy().astype(np.int64)
+-    bits=net.data['stats_gcs_delivery_bits_v312'].numpy().astype(np.int64)
+-    hops=net.data['stats_gcs_hops_v312'].numpy().astype(np.int64)
+-    ctrl=net.data['stats_control_generated_v312'].numpy().astype(np.int64)
+-    invalid=np.any(net.data['pdr_invalid'].numpy()!=0,axis=1)
+-    now=net.data['now'].numpy().astype(np.int64)
+-    episode_start=net.data['mission_epoch_us'].numpy().astype(np.int64)
+-    cohort_exp=net.data['pdr_expiry_v308'].numpy().astype(np.int64)
+-    cohort_seq=net.data['pdr_seq_v308'].numpy().astype(np.int32)
+-    # In the V308 cohort registry, positive seq means offered but not yet
+-    # delivered, whereas negative seq marks successfully delivered packets.
+-    unmatured=np.logical_and(cohort_seq>0,cohort_exp>now[:,None,None]).sum(axis=(1,2))
++    if hasattr(net.data['pdr_cohort_v308_enabled'],'device'):
++        # D5-06: scalar KPIs + invalid/immature reductions stay on one device
++        # and cross the device/host boundary in a SINGLE bounded transfer.
++        import torch
++        import warp as wp
++        def t(k):
++            return wp.to_torch(net.data[k]).to(dtype=torch.int64)
++        enabled=t('pdr_cohort_v308_enabled')
++        offered_d=t('pdr_gcs_offered')
++        delivered_d=t('pdr_gcs_received')
++        now_d=t('now')
++        cohort_unmatured=((t('pdr_seq_v308')>0) &
++            (t('pdr_expiry_v308')>now_d[:,None,None])).sum(dim=(1,2))
++        invalid_d=(t('pdr_invalid')!=0).any(dim=1).to(dtype=torch.int64)
++        names=('enabled','offered','delivered','delays','bits','hops','ctrl',
++               'invalid','now','episode_start','unmatured','actual_gcs')
++        packed=torch.stack((
++            enabled,offered_d,delivered_d,
++            t('stats_gcs_delivery_delay_us_v312'),
++            t('stats_gcs_delivery_bits_v312'),t('stats_gcs_hops_v312'),
++            t('stats_control_generated_v312'),invalid_d,now_d,
++            t('mission_epoch_us'),cohort_unmatured,t('stats_gcs')),dim=1
++        ).cpu().numpy()
++        (enabled,offered,delivered,delays,bits,hops,ctrl,invalid,now,
++         episode_start,unmatured,actual_gcs)=packed.T
++        invalid=invalid.astype(bool)
++        if np.any(enabled!=1):
++            raise ValueError('V312 metrics require audited per-source PDR cohorts')
++    else:
++        # Legacy test stand-ins expose only .numpy(), not Warp .device.
++        # This branch is not used for CUDA simulation.
++        if net.dims.enable_pdr_audit != 1 or net.data['pdr_cohort_v308_enabled'].numpy().min() != 1:
++            raise ValueError('V312 metrics require audited per-source PDR cohorts')
++        offered=net.data['pdr_gcs_offered'].numpy().astype(np.int64)
++        delivered=net.data['pdr_gcs_received'].numpy().astype(np.int64)
++        delays=net.data['stats_gcs_delivery_delay_us_v312'].numpy().astype(np.int64)
++        bits=net.data['stats_gcs_delivery_bits_v312'].numpy().astype(np.int64)
++        hops=net.data['stats_gcs_hops_v312'].numpy().astype(np.int64)
++        ctrl=net.data['stats_control_generated_v312'].numpy().astype(np.int64)
++        invalid=np.any(net.data['pdr_invalid'].numpy()!=0,axis=1)
++        now=net.data['now'].numpy().astype(np.int64)
++        episode_start=net.data['mission_epoch_us'].numpy().astype(np.int64)
++        cohort_exp=net.data['pdr_expiry_v308'].numpy().astype(np.int64)
++        cohort_seq=net.data['pdr_seq_v308'].numpy().astype(np.int32)
++        # In the V308 cohort registry, positive seq means offered but not yet
++        # delivered, whereas negative seq marks successfully delivered packets.
++        unmatured=np.logical_and(cohort_seq>0,cohort_exp>now[:,None,None]).sum(axis=(1,2))
++        denom=np.maximum(1,offered)
++        ddenom=np.maximum(1,delivered)
++        elapsed=np.maximum(1,now-episode_start)
++        actual_gcs=net.data['stats_gcs'].numpy().astype(np.int64)
++        actual_gcs=net.data['stats_gcs'].numpy().astype(np.int64)
+     denom=np.maximum(1,offered)
+     ddenom=np.maximum(1,delivered)
+     elapsed=np.maximum(1,now-episode_start)
+-    actual_gcs=net.data['stats_gcs'].numpy().astype(np.int64)
+     if np.any(delivered>offered) or np.any(delivered>actual_gcs):
+         raise RuntimeError('Inconsistent GCS PDR packet-accounting registry')
+     out=[]
+--- a/research/zhang_xue/src/zhang_xue/gpu/mission_v288.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/mission_v288.py
+@@ -176,7 +176,7 @@
+         world._gcs_ds_cache_prepared_for_apply_v407=False
+     world._launch(kernel,(world.envs,NUM_CELLS),[
+         world.network.state,b['truth'],
+-        (b['gcs_tp_active_pre_reward_v407'] if world.params.c3_gates_cognition_v401 else b['gcs_tp']),
++        (b['gcs_tp_active_pre_reward_v407'] if (world.params.c3_gates_cognition_v401 and 'gcs_tp_active_pre_reward_v407' in b) else (b['gcs_tp_active'] if world.params.c3_gates_cognition_v401 else b['gcs_tp'])),
+         b['episode_step'],b['v288_prev_ignorance'],b['v288_was_above'],
+         b['v288_u_delta'],b['v288_crossed'],b['post_step_blocked'],b['failed'],
+         *([float(world.logmf)] if use_fp32 else [float(world.logmf),float(world.logme)]),
+--- a/research/zhang_xue/src/zhang_xue/gpu/mission_v79.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/mission_v79.py
+@@ -323,11 +323,11 @@
+         return self._reset_with_device_mask(self.buffers["done"])
+ 
+     def _update_blackout_aoi_v395(self, blocked):
+-        from zhang_xue.gpu.kernels.blackout_aoi_v395 import update_blackout_aoi_v395
++        from zhang_xue.gpu.kernels.blackout_aoi_v395 import update_blackout_aoi_timed_v413
+         w=self.buffers;p=self.params
+         step_battery=(w['battery_pre_motion_v384'] if getattr(p,'zhang_reward_no_shield',False)
+                       and 'battery_pre_motion_v384' in w else w['battery'])
+-        self._launch(update_blackout_aoi_v395,(self.envs,6),[
++        self._launch(update_blackout_aoi_timed_v413,(self.envs,6),[
+             w['positions'],w['blackout_aoi_steps'],w['blackout_staleness_norm'],
+             step_battery,self.blackout_wp,len(self.blackouts),int(self.blackout_r),
+             int(self.bo_stride),int(p.blackout_shape_id),blocked,w['failed'],
+--- a/research/zhang_xue/src/zhang_xue/gpu/network_view_v411_source_overlap_energy_v384.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/network_view_v411_source_overlap_energy_v384.py
+@@ -40,3 +40,4 @@
+ @wp.struct
+ class NV411_source_overlap_energy_v384_2:
+     tx_union_airtime_us_v388: wp.array2d(dtype=wp.int32)
++    overflow: wp.array(dtype=wp.uint8)
+--- a/research/zhang_xue/src/zhang_xue/gpu/zhang_local_ds_v280.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/zhang_local_ds_v280.py
+@@ -82,4 +82,4 @@
+         int(world.params.zhang_max_fusion_v364),
+         *([only_mask_u8] if only_mask_u8 is not None else []),
+     ])
+-    return wp.to_torch(buf).to(device=learner_device, dtype=torch.float32,copy=True)
++    return wp.to_torch(buf).to(device=learner_device, dtype=torch.float32,copy=(only_mask_u8 is None))
+--- a/research/zhang_xue/src/zhang_xue/gpu/zhang_obstacle3_v332.py
++++ b/research/zhang_xue/src/zhang_xue/gpu/zhang_obstacle3_v332.py
+@@ -220,4 +220,4 @@
+         n,int(world.b_stride),float(p.fov_radius_m),1000.0,
+         *([only_mask_u8] if only_mask_u8 is not None else []),
+     ])
+-    return wp.to_torch(cache).to(device=learner_device,dtype=torch.float32,copy=True)
++    return wp.to_torch(cache).to(device=learner_device,dtype=torch.float32,copy=(only_mask_u8 is None))
+--- a/scripts/gpu/gcs_information_gain_v387.py
++++ b/scripts/gpu/gcs_information_gain_v387.py
+@@ -72,6 +72,11 @@
+         # Freeze is latched only AFTER paying the confirming tick's gain.
+         # A minimum uncertainty <1 also occurs on unconfirmed tick 1.
+         if frozen[e,c]!=wp.uint8(0):
++            if ever_confirmed[e,c]==wp.uint8(0):
++                # D3-07: rebase to the CURRENT DS uncertainty on unlatch.
++                # Clearing frozen without rebasing minimum cannot re-credit evidence.
++                minimum[e,c]=_fuse_uq88_v364(s,e,d.gcs_id,c,int(step[e]),logmf,logme,eta,raw_count,zhang_max)[2]
++                frozen[e,c]=wp.uint8(0)
+             return
+         u=_fuse_uq88_v364(s,e,d.gcs_id,c,int(step[e]),logmf,logme,eta,raw_count,zhang_max)[2]
+         was=minimum[e,c]
+@@ -114,7 +119,7 @@
+         else:
+             kernel=(update_gcs_info_freeze_v401 if freeze_confirmed_targets_v401
+                     else update_gcs_info_v387)
+-        extras=([b['gcs_tp'],b['gcs_info_frozen_v407']] if freeze_confirmed_targets_v401 else [])
++        extras=([(b['gcs_tp_active'] if getattr(world.params,'enable_tp_unlatch',False) else b['gcs_tp']),b['gcs_info_frozen_v407']] if freeze_confirmed_targets_v401 else [])
+         world._launch(kernel,(world.envs,cells),[
+             world.network.state,world.network.dims,b['episode_id'],b['episode_step'],
+             b['gcs_info_last_ep_v387'],b['gcs_info_last_step_v387'],
+--- a/scripts/gpu/neighbor82_rf_guard_v399.py
++++ b/scripts/gpu/neighbor82_rf_guard_v399.py
+@@ -14,7 +14,6 @@
+     Non-strict CUDA value checks remain tensor-only, with no GPU-host sync.
+     The returned mask identifies worlds with invalid XY/destination payloads.
+     """
+-    from scripts.gpu.one_hop_action_units_v383 import enforce_same_device_v395
+     if (tuple(getattr(xy, 'shape', ())) != (world.envs, 6, 2) or
+             tuple(getattr(dest, 'shape', ())) != (world.envs, 6) or
+             getattr(xy, 'dtype', None) != wp.float32 or
+--- a/scripts/gpu/one_hop_energy_ledger_v386.py
++++ b/scripts/gpu/one_hop_energy_ledger_v386.py
+@@ -44,11 +44,12 @@
+     h=torch.clamp(hu*1.e-6*effective_pa+t(n['hello_extra_energy_j']),min=0.)
+     d=torch.clamp(du*1.e-6*effective_pa+t(n['data_extra_energy_j']),min=0.)
+     dims_ack=float(world.network.dims.ack_tx_power_w)
+-    ack_rf=dims_ack if dims_ack>0. else base_rf
++    ack_rf_cfg=dims_ack if dims_ack>0. else base_rf
+     if ack_power_w is not None and world.network.dims.ack_power_control_v392==0:
+         supplied=float(ack_power_w) if float(ack_power_w)>0. else base_rf
+-        if abs(supplied-ack_rf)>1.e-6:
+-            raise ValueError(f'Caller ack_power_w={supplied} disagrees with dims.ack_tx_power_w={ack_rf}')
++        if abs(supplied-ack_rf_cfg)>1.e-6:
++            raise ValueError(f'Caller ack_power_w={supplied} disagrees with dims.ack_tx_power_w={ack_rf_cfg}')
++    ack_rf=dims_ack if dims_ack>0. else base_rf_live
+     if world.network.dims.ack_power_control_v392!=0:
+         a=torch.clamp(ack_us*1.e-6*effective_pa+t(n['ack_extra_energy_j_v392']),min=0.)
+     else:
+--- a/scripts/gpu/one_hop_world_v365.py
++++ b/scripts/gpu/one_hop_world_v365.py
+@@ -175,22 +175,6 @@
+                 hello_power_w,data_power_w=validate_two_rf(self,hello_power_w,data_power_w,strict,invalid_actor)
+             if self._learned_ack_power_v392:
+                 from scripts.gpu.one_hop_action_units_v383 import enforce_same_device_v395
+-                # Validate World ABI before any mutation, including ACK.
+-                if (tuple(getattr(xy,'shape',())) != (self.envs,6,2) or
+-                    tuple(getattr(dest,'shape',())) != (self.envs,6) or
+-                    getattr(xy,'dtype',None) != wp.float32 or
+-                    getattr(dest,'dtype',None) != wp.int32):
+-                    raise ValueError('RF action XY/destination Warp ABI mismatch')
+-                expected_device=self.network.data['ack_power_setting_v392'].device
+-                if xy.device != expected_device or dest.device != expected_device:
+-                    raise ValueError('RF action device mismatch')
+-                if strict:
+-                    xy_t=wp.to_torch(xy)
+-                    dest_t=wp.to_torch(dest)
+-                    if not bool(torch.isfinite(xy_t).all()):
+-                        raise ValueError('RF action XY must be finite')
+-                    if not bool(((dest_t>=0)&(dest_t<=7)).all()):
+-                        raise ValueError('RF destination out of range')
+                 for name, power in (("HELLO",hello_power_w),("DATA",data_power_w),
+                                     ("ACK",ack_power_w)):
+                     if power is None:
+@@ -357,7 +341,7 @@
+             world.network.state,world.network.dims,world.buffers['mask'],
+             world._v365_hop_mask,*([only_mask_u8] if only_mask_u8 is not None else []),
+         ])
+-        return wp.to_torch(world._v365_hop_mask).to(device=target,dtype=torch.bool,copy=True)
++        return wp.to_torch(world._v365_hop_mask).to(device=target,dtype=torch.bool,copy=(only_mask_u8 is None))
+ 
+     def hop_observation95_v365(world:OneHopWorldV365,prior_hello:torch.Tensor,prior_data:torch.Tensor,*,max_power_w:float=.5,learner_device:str|None=None,prior_ack:torch.Tensor|None=None,strict_host_checks:bool|None=None):
+         if strict_host_checks is None:
+--- a/scripts/gpu/radio_listen_world_v345.py
++++ b/scripts/gpu/radio_listen_world_v345.py
+@@ -37,6 +37,9 @@
+         # or the model/observation ABI.
+         dims=(self.envs,NUM_CELLS)
+         b=self.buffers
++        # D3-06: legacy V345 must snapshot pre-reward GCS TP for C3, just as V80.
++        b.setdefault('gcs_ds_cache_v407',wp.zeros((self.envs,NUM_CELLS,3),dtype=wp.float32,device=self.device))
++        b.setdefault('gcs_tp_active_pre_reward_v407',wp.zeros(dims,dtype=wp.uint8,device=self.device))
+         b['v288_prev_ignorance']=wp.full(dims,1.0,dtype=wp.float32,device=self.device)
+         b['v288_was_above']=wp.zeros(dims,dtype=wp.uint8,device=self.device)
+         b['v288_u_delta']=wp.zeros(dims,dtype=wp.float32,device=self.device)
+--- a/scripts/gpu/train_one_hop_power_v365.py
++++ b/scripts/gpu/train_one_hop_power_v365.py
+@@ -86,8 +86,8 @@
+         or not np.isfinite(fixed_hello_w_override)
+         or not P_MIN<=fixed_hello_w_override<=max_learned_power_w):
+         raise ValueError('fixed_hello_w_override requires fixed-HELLO mode and valid RF cap')
+-    if not isinstance(max_learned_power_w,(int,float)) or not np.isfinite(max_learned_power_w) or not P_MIN<max_learned_power_w<=P_MAX:
+-        raise ValueError('max_learned_power_w must be in (0.025,0.5]')
++    if not isinstance(max_learned_power_w,(int,float)) or not np.isfinite(max_learned_power_w) or not P_MIN<max_learned_power_w<=(POWER_REF if neighbor82_v377 else P_MAX):
++        raise ValueError('Neighbor82 RF ceiling is 0.1 W; legacy max_learned_power_w must be in (0.025,0.5]')
+     if prune_fixed_power_obs_v376 and (
+         max_learned_power_w!=POWER_REF or ack_power_w!=POWER_REF or
+         gcs_hello_power_w!=POWER_REF or
+@@ -426,10 +426,8 @@
+             discovery_is_gcs_verified=bool(world.params.enforce_xue_blackout_c3_v395 and world.params.neighbor82_v377),
+             cognition_is_gcs_verified=bool(world.params.c3_gates_cognition_v401))
+         sum_fields['v393_oracle_information_reward_total']+=float(oracle_information.sum())
+-        local_info=(oracle_cog if (world.params.enforce_xue_blackout_c3_v395 and world.params.neighbor82_v377)
+-                    else oracle_information)
+-        sum_fields['v393_adjusted_mission_total']+=float((mission-
+-            (1.-local_weight)*local_info).sum())
++        local_info=(0.0 if world.params.c3_gates_cognition_v401 else (oracle_cog if (world.params.enforce_xue_blackout_c3_v395 and world.params.neighbor82_v377) else oracle_information))
++        sum_fields['v393_adjusted_mission_total']+=float((mission-(1.-local_weight)*local_info).sum())
+         terminated=wp.to_torch(world.buffers['terminated']).float().clone()
+         done=wp.to_torch(world.buffers['done']).bool().clone()
+         replay.add_batch({'observation':obs.detach(),'next_observation':next_obs,
+--- a/tests/test_v384_rx_union_energy.py
++++ b/tests/test_v384_rx_union_energy.py
+@@ -13,7 +13,7 @@
+ 
+ @wp.kernel
+ def _rf_segment(s:NetworkBuffersV67,d:SimDimsV67,until_us:int):
+-    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388),d,wp.tid(),until_us,0.1,1.e-9)
++    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388,overflow=s.overflow),d,wp.tid(),until_us,0.1,1.e-9)
+ 
+ 
+ def _world(n_tx):
+--- a/tests/test_v388_tx_union_energy.py
++++ b/tests/test_v388_tx_union_energy.py
+@@ -12,17 +12,17 @@
+ @wp.kernel
+ def overlap(s:NetworkBuffersV67,d:SimDimsV67):
+     s.state[0,0]=wp.int8(ST_TX);s.next_hop[0,0]=wp.int8(1)
+-    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388),d,0,80,.1,1.e-9)
++    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388,overflow=s.overflow),d,0,80,.1,1.e-9)
+     s.direct_ack_end[0,0]=180
+-    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388),d,0,120,.1,1.e-9)
++    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388,overflow=s.overflow),d,0,120,.1,1.e-9)
+     s.direct_ack_end[0,d.n_radio]=220
+-    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388),d,0,180,.1,1.e-9)
++    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388,overflow=s.overflow),d,0,180,.1,1.e-9)
+     s.direct_ack_end[0,0]=NEVER_US
+-    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388),d,0,220,.1,1.e-9)
++    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388,overflow=s.overflow),d,0,220,.1,1.e-9)
+     s.direct_ack_end[0,d.n_radio]=NEVER_US
+-    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388),d,0,300,.1,1.e-9)
++    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388,overflow=s.overflow),d,0,300,.1,1.e-9)
+     s.state[0,0]=wp.int8(ST_IDLE)
+-    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388),d,0,1000000,.1,1.e-9)
++    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388,overflow=s.overflow),d,0,1000000,.1,1.e-9)
+     s.tx_airtime[0,0]=500;s.data_tx_airtime_us[0,0]=300
+ 
+ 
+--- a/tests/test_v394_domain3_energy.py
++++ b/tests/test_v394_domain3_energy.py
+@@ -25,6 +25,9 @@
+     d['data_tx_airtime_us'].zero_();d['ack_extra_energy_j_v392'].zero_()
+     d['hello_extra_energy_j'].zero_();d['data_extra_energy_j'].zero_()
+     d['tx_airtime'].numpy()[0,0]=tx_us
++    # A positive mode-2 TX necessarily occupies the union airtime window.
++    d['tx_union_airtime_us_v388'].zero_()
++    d['tx_union_airtime_us_v388'].numpy()[0,0]=tx_us
+     d['tx_power_current'].numpy()[0]=base_power
+     if extra!=0.:
+         n.dims.ack_power_control_v392=1
+--- a/tests/test_v394_domain3_phy.py
++++ b/tests/test_v394_domain3_phy.py
+@@ -34,13 +34,13 @@
+     s.dsdv_purge_due[0,1+2*d.n_radio]=other_ch
+     s.gain[0,0,2]=.001
+     s.gain[0,1,2]=.002
+-    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388),d,0,50,.1,1.e-9)
++    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388,overflow=s.overflow),d,0,50,.1,1.e-9)
+     if turn_off!=0:
+         s.radio_alive[0,1]=wp.uint8(0)
+         s.gain[0,1,2]=0.0
+         s.state[0,1]=wp.int8(ST_IDLE)
+         s.gain[0,0,2]=.001
+-    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388),d,0,100,.1,1.e-9)
++    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388,overflow=s.overflow),d,0,100,.1,1.e-9)
+     out[0]=_source_frame_sinr_v319(s.radio_alive,s.rx_interf_energy,s.rx_rf_exposure_v383,d,0,0,2,0,100,1.e-5)
+     out[1]=s.rx_interf_energy[0,d.n_radio+2*d.n_radio*0+2]
+     out[2]=s.rx_rf_exposure_v383[0,d.n_radio+2*d.n_radio*0+2]
+@@ -65,7 +65,7 @@
+     s.state[0,1]=wp.int8(ST_IDLE)
+     s.dsdv_purge_due[0,0+2*d.n_radio]=6
+     s.gain[0,0,1]=.01
+-    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388),d,0,400,.1,1.e-9)
++    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388,overflow=s.overflow),d,0,400,.1,1.e-9)
+ 
+ 
+ def test_d3_03_half_duplex_rx_energy_covers_each_nonoverlapping_channel():
+@@ -148,7 +148,7 @@
+     s.direct_ack_power_v392[0,0]=.5
+     s.dsdv_purge_due[0,0+3*d.n_radio]=6
+     s.gain[0,0,2]=.01
+-    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388),d,0,100,.1,1.e-9)
++    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388,overflow=s.overflow),d,0,100,.1,1.e-9)
+     out[0]=s.rx_rf_exposure_v383[0,d.n_radio+1*d.n_radio+2]
+     out[1]=s.rx_interf_energy[0,d.n_radio+1*d.n_radio+2]
+ 
+--- a/tests/test_v394_domain5_fixes_p1p2.py
++++ b/tests/test_v394_domain5_fixes_p1p2.py
+@@ -271,6 +271,8 @@
+     src=n.data['tx_airtime'].numpy()
+     src[0,0]=1000
+     wp.copy(n.data['tx_airtime'],wp.array(src,dtype=wp.int32,device='cpu'))
++    # Source TX union must cover the programmed airtime (D2-06 invariant).
++    wp.copy(n.data['tx_union_airtime_us_v388'],wp.array(src,dtype=wp.int32,device='cpu'))
+     w._launch(validate_radio_energy_v383,(1,6),[n.state,n.dims,w.buffers['battery'],w.buffers['step_blocked'],
+         w.buffers['step_radio_req_j'],w.buffers['step_listen_req_j'],float(w.params.dt_s),float(w.pa_dc_w),0.,0.])
+     assert int(n.data['overflow'].numpy()[0])==0
+--- a/tests/test_v401_domain3_verified.py
++++ b/tests/test_v401_domain3_verified.py
+@@ -179,6 +179,8 @@
+     w=make_one_hop_world_v365(envs=1,neighbor82_v377=True,hello_frame_bytes=82)
+     cid=int(torch.nonzero(wp.to_torch(w.buffers['truth'])[0])[0]);b=w.buffers;n=w.network.data
+     wp.to_torch(b['gcs_tp'])[0,cid]=1
++    # V413 D3-07: active confirmation must accompany sticky confirmation.
++    wp.to_torch(b['gcs_tp_active'])[0,cid]=1
+     wp.to_torch(n['ledger_pos'])[0,6,0,cid]=2
+     wp.to_torch(n['ledger_gen'])[0,6,0,cid]=0
+     first=gcs_information_gain_v387(w,freeze_confirmed_targets_v401=True)
+--- a/tests/test_v403_domain4_multichannel.py
++++ b/tests/test_v403_domain4_multichannel.py
+@@ -60,7 +60,7 @@
+     s.gain[e,0,1]=1e-5
+     s.rx_interf_last_us[e,0]=0
+     s.radio_in_blackout_v396[e,1]=wp.uint8(1 if e==0 else 0)
+-    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388),d,e,500,0.1,1e-12)
++    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388,overflow=s.overflow),d,e,500,0.1,1e-12)
+ 
+ @pytest.mark.parametrize('device',['cpu','cuda:0'])
+ def test_d4_14_blackout_does_not_accumulate_false_cca_busy(device):
+--- a/tests/test_v406_d2_04_to_11.py
++++ b/tests/test_v406_d2_04_to_11.py
+@@ -63,7 +63,7 @@
+     assert int(net.data['overflow'].numpy()[0])==1
+ 
+ def test_d2_06_energy_ledger_microjoule_accounting():
+-    from test_v400_domain2_verified import _ledger_world
++    from tests.test_v400_domain2_verified import _ledger_world
+     w,b=_ledger_world(5,excess_j=1.e-8)
+     out=decompose_step_energy_v386(w,b,.1)
+     accounted=sum(out[k] for k in (
+@@ -87,7 +87,7 @@
+             ack_power_w=.5)
+ 
+ def test_d2_09_live_pa_static_ledger_matches_current_tx_power():
+-    from test_v400_domain2_verified import _ledger_world
++    from tests.test_v400_domain2_verified import _ledger_world
+     w,b=_ledger_world(100)
+     from zhang_xue.gpu.state_v67 import wp
+     # D2-09 is legacy/conditional when callers mutate tx power out-of-band.
+--- a/tests/test_v407_d3_01_02_06_13.py
++++ b/tests/test_v407_d3_01_02_06_13.py
+@@ -21,6 +21,8 @@
+     def gain(p,ever,step):
+         wp.to_torch(b['episode_step'])[0]=step
+         wp.to_torch(b['gcs_tp'])[0,cid]=ever
++        # V413 D3-07: a confirmed TP also has the corresponding active latch.
++        wp.to_torch(b['gcs_tp_active'])[0,cid]=ever
+         wp.to_torch(n['ledger_pos'])[0,6,0,cid]=p
+         wp.to_torch(n['ledger_gen'])[0,6,0,cid]=step
+         return float(gcs_information_gain_v387(w,freeze_confirmed_targets_v401=True)[0].item())
+--- a/tests/test_v407_d3_03_05_09_10_11_12.py
++++ b/tests/test_v407_d3_03_05_09_10_11_12.py
+@@ -53,7 +53,7 @@
+     assert n['wait_ack_deadline'].numpy()[0,0]==NEVER_US
+ 
+ def test_d3_12_blackout_age_step_to_seconds():
+-    from zhang_xue.gpu.kernels.blackout_aoi_v395 import update_blackout_aoi_v395
++    from zhang_xue.gpu.kernels.blackout_aoi_v395 import update_blackout_aoi_timed_v413
+     w=world()
+     b=w.buffers
+     box=w.blackout_wp.numpy()[0]
+@@ -65,7 +65,7 @@
+     b['blackout_staleness_norm'].zero_()
+     b['failed'].zero_()
+     b['step_blocked'].zero_()
+-    w._launch(update_blackout_aoi_v395,(1,6),[
++    w._launch(update_blackout_aoi_timed_v413,(1,6),[
+         b['positions'],b['blackout_aoi_steps'],b['blackout_staleness_norm'],
+         b['battery'],w.blackout_wp,len(w.blackouts),int(w.blackout_r),
+         int(w.bo_stride),int(w.params.blackout_shape_id),b['step_blocked'],
+--- a/tests/test_v408_d4_additional_contracts.py
++++ b/tests/test_v408_d4_additional_contracts.py
+@@ -17,7 +17,7 @@
+         s.gain[e,tx,2]=1.e-4
+         s.dsdv_purge_due[e,tx+2*d.n_radio]=1 if tx==0 else 6
+     s.rx_interf_last_us[e,0]=0
+-    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388),d,e,500,0.1,1.e-11)
++    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388,overflow=s.overflow),d,e,500,0.1,1.e-11)
+ 
+ @pytest.mark.parametrize('device',['cpu','cuda:0'])
+ def test_d4_02_two_independent_channels_charge_one_rx_interval(device):
+--- a/tests/test_v408_domain4_p1_critical.py
++++ b/tests/test_v408_domain4_p1_critical.py
+@@ -22,7 +22,7 @@
+ @wp.kernel
+ def overlap(s:NetworkBuffersV67,d:SimDimsV67):
+     e=wp.tid()
+-    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388),d,e,500,0.1,1e-11)
++    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388,overflow=s.overflow),d,e,500,0.1,1e-11)
+ from tests.test_v402_domain4_verified import arm as arm_start
+ @wp.kernel
+ def difs_finish(s:NetworkBuffersV67,d:SimDimsV67):
+--- /dev/null
++++ b/tests/test_v413_p3_d1_09_rf_preflight.py
+@@ -0,0 +1,17 @@
++"""P3 D1-09: Neighbor82 max power must fail before expensive allocation."""
++import pytest
++import scripts.gpu.train_one_hop_power_v365 as training
++
++@pytest.mark.parametrize("kwargs", [
++    {"max_learned_power_w": 0.5},
++    {"max_learned_power_w": 0.10001},
++])
++def test_neighbor82_2rf_power_cap_is_preflight(monkeypatch, kwargs):
++    def must_not_allocate(*args, **kws):
++        raise AssertionError("Warp world allocated before invalid RF cap rejected")
++    monkeypatch.setattr(training, "make_one_hop_world_v365", must_not_allocate)
++    with pytest.raises(ValueError, match="Neighbor82"):
++        training.run_one_hop_cpu_v365(
++            envs=1, steps=1, batch_size=1, neighbor82_v377=True,
++            hello_frame_bytes=82, ack_power_mode="fixed", **kwargs
++        )
+--- /dev/null
++++ b/tests/test_v413_p3_d1_10_c3_diagnostic_alignment.py
+@@ -0,0 +1,18 @@
++"""D1-10: diagnostic contract mirrors the actual reward's C3 local-oracle gate."""
++from pathlib import Path
++import torch
++from scripts.gpu.one_hop_reward_v393 import compose_information_reward_v393
++
++def test_weighted_c3_verified_local_oracle_is_zero():
++    x=torch.tensor([8.],dtype=torch.float32)
++    z=torch.zeros_like(x)
++    r=compose_information_reward_v393(mission=x,oracle_cognitive=x,
++        oracle_discovery=z,gcs_information_gain=z,peer_information_gain=z,
++        radio_energy_j=z,mac_retry_timeouts=z,failed=None,
++        radio_idle_baseline_j=z,mode="weighted_gcs_v394",
++        local_weight_v394=.5,gcs_weight_v394=0.,
++        cognition_is_gcs_verified=True,discovery_is_gcs_verified=True)
++    assert float(r.item())==8.
++    source=(Path(__file__).resolve().parents[1]/"scripts/gpu/train_one_hop_power_v365.py").read_text()
++    start=source.index("local_info=")
++    assert "world.params.c3_gates_cognition_v401 else" in source[start:start+200]
+--- /dev/null
++++ b/tests/test_v413_p3_d1_11_3rf_no_double_validation.py
+@@ -0,0 +1,21 @@
++"""D1-11: validation is centralized before radio power mutation; no second 3RF check."""
++from pathlib import Path
++SRC=Path(__file__).resolve().parents[1]/"scripts/gpu"
++
++def test_xy_dest_validation_only_in_shared_guard():
++    w=(SRC/"one_hop_world_v365.py").read_text()
++    shared=w.index("invalid_actor=validate_actor_action_v405(self,xy,dest,strict)")
++    start=w.index("if self._learned_ack_power_v392:",shared)
++    stop=w.index("for name, power",start)
++    pre=w[start:stop]
++    assert shared < start
++    assert "getattr(xy,'shape'" not in pre
++    assert "getattr(dest,'shape'" not in pre
++    assert "RF action device mismatch" not in pre
++    assert "xy_t=wp.to_torch(xy)" not in pre
++    assert "dest_t=wp.to_torch(dest)" not in pre
++
++def test_shared_actor_guard_has_no_unused_device_import():
++    code=(SRC/"neighbor82_rf_guard_v399.py").read_text()
++    pre=code[:code.index("def validate_two_rf")]
++    assert "from scripts.gpu.one_hop_action_units_v383 import enforce_same_device_v395" not in pre
+--- /dev/null
++++ b/tests/test_v413_p3_d2_06_union_invariant.py
+@@ -0,0 +1,36 @@
++"""D2-06: mode-2 TX airtime needs a nonzero TX-union interval."""
++import pytest
++import warp as wp
++from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365
++from zhang_xue.gpu.kernels.radio_energy_v383 import (
++    validate_radio_energy_v383, debit_actual_radio_v383,
++)
++
++@pytest.mark.parametrize("path", ["production_validate", "legacy_atomic"])
++def test_positive_tx_airtime_zero_union_fails_closed(path):
++    w = make_one_hop_world_v365(envs=1, seed=44, device="cpu",
++        hello_frame_bytes=82, neighbor82_v377=True, horizon=10)
++    n=w.network
++    assert n.dims.route_mode==2
++    n.data["radio_alive"].fill_(1)
++    n.data["overflow"].zero_()
++    for k in ("tx_airtime","hello_tx_airtime_us","data_tx_airtime_us",
++              "tx_union_airtime_us_v388"):
++        n.data[k].zero_()
++    wp.to_torch(n.data["tx_airtime"])[0,0]=1000
++    wp.to_torch(n.data["hello_tx_airtime_us"])[0,0]=1000
++    w.buffers["battery"].fill_(100)
++    w.buffers["battery_comp"].zero_()
++    w.buffers["step_blocked"].zero_()
++    if path=="production_validate":
++        w._launch(validate_radio_energy_v383,(1,6),[
++            n.state,n.dims,w.buffers["battery"],w.buffers["step_blocked"],
++            w.buffers["step_radio_req_j"],w.buffers["step_listen_req_j"],1.0,
++            float(w.pa_dc_w),0.2,0.25])
++    else:
++        w._launch(debit_actual_radio_v383,(1,6),[
++            n.state,n.dims,w.buffers["battery"],w.buffers["battery_comp"],
++            w.buffers["step_blocked"],w.buffers["step_radio_energy_j"],1.0,
++            float(w.pa_dc_w),0.2,0.25])
++    assert int(n.data["overflow"].numpy()[0])!=0
++    assert float(w.buffers["battery"].numpy()[0,0])==100.0
+--- /dev/null
++++ b/tests/test_v413_p3_d2_07_live_ack_fallback.py
+@@ -0,0 +1,31 @@
++"""D2-07: legacy fixed ACK inherits currently applied TX power, not YAML snapshot."""
++import numpy as np
++import pytest
++import warp as wp
++from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365
++from scripts.gpu.one_hop_energy_ledger_v386 import decompose_step_energy_v386
++
++@pytest.mark.parametrize("device",["cpu","cuda:0"])
++def test_legacy_ack_rf_fallback_matches_live_hello(device):
++    if device.startswith("cuda") and not wp.is_cuda_available():pytest.skip("Vast only")
++    w=make_one_hop_world_v365(envs=1,seed=44,device=device,
++                              hello_frame_bytes=82,neighbor82_v377=True)
++    n=w.network.data
++    w.network.dims.ack_tx_power_w=0.
++    w.network.dims.ack_power_control_v392=0
++    n["tx_power_current"].fill_(.06)
++    for k in ("tx_airtime","hello_tx_airtime_us","data_tx_airtime_us",
++              "tx_union_airtime_us_v388","radio_listen_energy_j",
++              "hello_extra_energy_j","data_extra_energy_j",
++              "ack_extra_energy_j_v392"):
++        n[k].zero_()
++    n["tx_airtime"].fill_(100)
++    n["tx_union_airtime_us_v388"].fill_(100)
++    n["hello_tx_airtime_us"].fill_(50)
++    w.buffers["step_radio_energy_j"].zero_()
++    w.buffers["step_retired_writeoff_j"].zero_()
++    # Audit the classifier with synthetic, funded energy equal to 100us TX.
++    w._actual_radio_v383=False
++    before=w.buffers["battery"].numpy().astype(np.float64)
++    result=decompose_step_energy_v386(w,before,None)
++    assert result["hello_j"]==pytest.approx(result["ack_j"],rel=1e-6,abs=1e-8)
+--- /dev/null
++++ b/tests/test_v413_p3_d2_08_test_import.py
+@@ -0,0 +1,6 @@
++"""D2-08: tests must not rely on pytest adding tests/ as top-level sys.path."""
++from pathlib import Path
++def test_v406_domain2_tests_use_package_imports():
++    source=(Path(__file__).resolve().parent/"test_v406_d2_04_to_11.py").read_text()
++    assert "from test_v400_domain2_verified import" not in source
++    assert "from tests.test_v400_domain2_verified import _ledger_world" in source
+--- /dev/null
++++ b/tests/test_v413_p3_d3_06_radio_listen_c3_cache.py
+@@ -0,0 +1,14 @@
++"""D3-06: legacy RadioListenWorld V345 C3 gate uses a real cache, not a missing key."""
++from dataclasses import replace
++import torch
++import warp as wp
++from scripts.gpu.radio_listen_world_v345 import make_radio_energy_world_v345
++from zhang_xue.gpu.mission_v288 import apply_zhang_reward_v288
++
++def test_v345_c3_cached_reward_cpu_finite():
++    w=make_radio_energy_world_v345(envs=1,seed=44)
++    w.params=replace(w.params,c3_gates_cognition_v401=True)
++    apply_zhang_reward_v288(w)
++    assert "gcs_tp_active_pre_reward_v407" in w.buffers
++    assert "gcs_ds_cache_v407" in w.buffers
++    assert bool(torch.isfinite(wp.to_torch(w.buffers["reward"])).all())
+--- /dev/null
++++ b/tests/test_v413_p3_d3_07_unlatch_refreeze.py
+@@ -0,0 +1,34 @@
++"""D3-07: unlatch requires rearming GCS gain baseline, not just clearing frozen."""
++from dataclasses import replace
++import pytest
++import warp as wp
++import torch
++from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365
++from scripts.gpu.gcs_information_gain_v387 import gcs_information_gain_v387
++
++def test_gcs_unlatch_rebases_uncertainty_then_pays_only_new_data():
++    w=make_one_hop_world_v365(envs=1,device="cpu",seed=44,
++         neighbor82_v377=True,hello_frame_bytes=82)
++    w.params=replace(w.params,enable_tp_unlatch=True)
++    b=w.buffers;n=w.network.data
++    c=int(torch.nonzero(wp.to_torch(b["truth"])[0])[0])
++    def gain(p,active,sticky,step):
++        wp.to_torch(b["episode_step"])[0]=step
++        wp.to_torch(b["gcs_tp_active"])[0,c]=active
++        wp.to_torch(b["gcs_tp"])[0,c]=sticky
++        wp.to_torch(n["ledger_gen"])[0,6,0,c]=step if p else -1
++        wp.to_torch(n["ledger_pos"])[0,6,0,c]=p
++        return float(gcs_information_gain_v387(w,freeze_confirmed_targets_v401=True)[0])
++    g1=gain(1,0,0,1)
++    g2=gain(2,1,1,2)
++    assert g1>0.79 and g2>0.15
++    assert int(b["gcs_info_frozen_v407"].numpy()[0,c])==1
++    g3=gain(0,0,1,3)
++    assert g3==pytest.approx(0.0,abs=1e-7)
++    assert int(b["gcs_info_frozen_v407"].numpy()[0,c])==0
++    assert float(b["gcs_min_u_v387"].numpy()[0,c])==pytest.approx(1.0,abs=1e-5)
++    g4=gain(1,0,1,4)
++    assert g4>0.79
++    g5=gain(2,1,1,5)
++    assert g5>0.15
++    assert int(b["gcs_info_frozen_v407"].numpy()[0,c])==1
+--- /dev/null
++++ b/tests/test_v413_p3_d3_08_nonfinite_ds.py
+@@ -0,0 +1,33 @@
++"""D3-08: malformed nonfinite belief evidence cannot poison 3-simplex DS mass."""
++import math
++import numpy as np
++import pytest
++import warp as wp
++from zhang_xue.gpu.kernels.ds_fp32_core_v404 import _ds_sym_fp32_v404
++from zhang_xue.gpu.kernels.mission_v79_ds import _ds_v79
++
++@wp.kernel
++def _probe_nonfinite_ds(inp:wp.array2d(dtype=wp.float32),
++                        out32:wp.array2d(dtype=wp.float32),
++                        outlegacy:wp.array2d(dtype=wp.float32)):
++    i=wp.tid()
++    p=inp[i,0];n=inp[i,1]
++    a=_ds_sym_fp32_v404(p,n,-0.22314355)
++    b=_ds_v79(p,n,wp.float64(-0.2231435513),wp.float64(-0.2231435513))
++    for k in range(3):
++        out32[i,k]=a[k]
++        outlegacy[i,k]=b[k]
++
++@pytest.mark.parametrize("device",["cpu","cuda:0"])
++def test_ds_nonfinite_counts_yield_vacuous_mass(device):
++    if device.startswith("cuda") and not wp.is_cuda_available():pytest.skip("Vast only")
++    data=np.array([[np.inf,np.inf],[np.inf,1.],[1.,np.inf],
++                   [np.nan,1.],[-np.inf,1.],[1.,0.]],dtype=np.float32)
++    a=wp.zeros((len(data),3),dtype=wp.float32,device=device)
++    b=wp.zeros_like(a)
++    wp.launch(_probe_nonfinite_ds,len(data),[wp.array(data,device=device),a,b],device=device)
++    for out in (a.numpy(),b.numpy()):
++        assert np.isfinite(out).all()
++        np.testing.assert_array_equal(out[:5],
++              np.tile(np.array([0.,0.,1.],np.float32),(5,1)))
++        np.testing.assert_allclose(out[5].sum(),1.,atol=1e-6)
+--- /dev/null
++++ b/tests/test_v413_p3_d4_09_midflight_pending.py
+@@ -0,0 +1,28 @@
++"""D4-09: TTL-expired TX cannot hold original source pending when first attempt never admitted."""
++import pytest
++import warp as wp
++from zhang_xue.gpu.state_v67 import ST_TX, PKT_DATA
++from tests.test_v408_domain4_p1_critical import network, setval, finish
++
++@pytest.mark.parametrize("attempts,expected", [(1,0),(2,1)])
++def test_midflight_expiry_pending_counts_only_prior_possible_inflight_acks(attempts,expected):
++    n=network(device="cpu")
++    for k,idx,v in [
++        ("state",(0,0),ST_TX),("next_hop",(0,0),1),
++        ("active_slot",(0,0),0),("q_used",(0,0,0),1),
++        ("q_order",(0,0,0),0),("q_count",(0,0),1),
++        ("q_type",(0,0,0),PKT_DATA),("q_src",(0,0,0),0),
++        ("q_dst",(0,0,0),1),("q_seq",(0,0,0),7),
++        ("q_pid",(0,0,0),91),("tx_pkt_id",(0,0),91),
++        ("q_expiry",(0,0,0),999999),
++        ("q_upstream_ttl",(0,0,0),attempts),
++        ("pending_valid",(0,0,0),1),
++        ("pending_seq",(0,0,0),7),("pending_dst",(0,0,0),1),
++        ("pending_expiry",(0,0,0),3000000),
++    ]: setval(n,k,idx,v)
++    wp.launch(finish,1,[n.state,n.dims],device="cpu")
++    assert int(n.data["overflow"].numpy()[0])==0
++    assert int(n.data["stats_ttl"].numpy()[0])==1
++    assert int(n.data["pending_valid"].numpy()[0,0,0])==expected
++    if expected:
++        assert int(n.data["pending_expiry"].numpy()[0,0,0])==1500000
+--- /dev/null
++++ b/tests/test_v413_p3_d4_10_blackout_final_attempt_telemetry.py
+@@ -0,0 +1,31 @@
++"""D4-10: final completed attempt denied its ACK by blackout must count retry."""
++import warp as wp
++from zhang_xue.gpu.state_v67 import ST_WAIT_ACK,PKT_DATA,NEVER_US
++from tests.test_v408_domain4_p1_critical import network,setval
++from tests.test_v408_d4_05_blackout_attempt5 import _seed_bucket,_choose
++
++def test_blackout_suspend_final_wait_ack_keeps_drop_retry_symmetric():
++    n=network(device="cpu")
++    n.dims.max_retx=5
++    for k,idx,v in [
++        ("state",(0,0),ST_WAIT_ACK),("deadline",(0,0),1001000),
++        ("wait_ack_deadline",(0,0),1001000),("wait_ack_pid",(0,0),99),
++        ("wait_ack_nh",(0,0),1),("next_hop",(0,0),1),
++        ("tx_pkt_id",(0,0),99),("active_slot",(0,0),0),
++        ("retries",(0,0),4),("q_used",(0,0,0),1),
++        ("q_count",(0,0),1),("q_order",(0,0,0),0),
++        ("q_type",(0,0,0),PKT_DATA),("q_src",(0,0,0),0),
++        ("q_dst",(0,0,0),1),("q_pid",(0,0,0),99),
++        ("q_seq",(0,0,0),77),("q_upstream_ttl",(0,0,0),5),
++        ("q_expiry",(0,0,0),1100000),("route_expiry",(0,0,1),1100000),
++        ("route_hop",(0,0,1),1),("radio_in_blackout_v396",(0,0),1),
++    ]:setval(n,k,idx,v)
++    wp.launch(_seed_bucket,1,[n.state,n.dims],device="cpu")
++    before=int(n.data["stats_retry"].numpy()[0])
++    n.step(duration_us=10000,max_events=10000)
++    assert int(n.data["overflow"].numpy()[0])==0
++    setval(n,"radio_in_blackout_v396",(0,0),0)
++    out=wp.zeros(1,dtype=wp.int32,device="cpu")
++    wp.launch(_choose,1,[n.state,n.dims,out],device="cpu")
++    assert int(n.data["stats_drop"].numpy()[0])==1
++    assert int(n.data["stats_retry"].numpy()[0])==before+1
+--- /dev/null
++++ b/tests/test_v413_p3_d4_12_backoff_owner_clearing.py
+@@ -0,0 +1,18 @@
++"""D4-12: decoupled ACK and retry-exhaustion must release backoff owner PID."""
++from pathlib import Path
++import pytest
++
++ROOT=Path(__file__).resolve().parents[1] / "research/zhang_xue/src/zhang_xue/gpu/kernels"
++SITES={
++    "event_phases_v395.py": ("nv_0.frozen[e,r]=wp.uint8(0)", "nv_0.backoff_rem[e,r]=0", "nv_0.backoff_rem[e,r+dims.n_radio]=0"),
++    "event_finish_v383.py": ("s.frozen[e, nh] = wp.uint8(0)", "s.backoff_rem[e, nh] = 0", "s.backoff_rem[e, nh + dims.n_radio] = 0"),
++    "event_queue_v383.py": ("nv_0.frozen[e, rx] = wp.uint8(0)", "nv_0.backoff_rem[e, rx] = 0", "nv_0.backoff_rem[e, rx + dims.n_radio] = 0"),
++}
++
++@pytest.mark.parametrize("file", list(SITES))
++def test_ack_or_exhaustion_releases_backoff_owner(file):
++    s=(ROOT/file).read_text()
++    anchor,remaining,owner=SITES[file]
++    start=s.index(anchor)
++    assert remaining in s[start:start+180],file
++    assert owner in s[start:start+240],file
+--- /dev/null
++++ b/tests/test_v413_p3_d4_13_bad_channel.py
+@@ -0,0 +1,30 @@
++"""D3 PHY/802.11b physical semantics, RED/GREEN Warp CPU verification."""
++from zhang_xue.gpu.network_view_v411_source_overlap_energy_v384 import NV411_source_overlap_energy_v384_0,NV411_source_overlap_energy_v384_1,NV411_source_overlap_energy_v384_2
++import math
++import numpy as np
++import pytest
++import warp as wp
++from zhang_xue.gpu.runtime_v67 import WarpCompressedRadioNetworkV67
++from zhang_xue.gpu.state_v67 import NetworkBuffersV67, SimDimsV67,ST_TX,ST_IDLE
++from zhang_xue.gpu.kernels.source_overlap_v383 import _source_overlap_energy_v384,_source_frame_sinr_v319
++from zhang_xue.gpu.kernels.phy_v67 import _in_blackout_v67
++from zhang_xue.gpu.kernels.phy_motion_v330 import apply_source_snapshot_policy_v330
++
++
++
++@wp.kernel
++def _p3_invalid_multichannel(s:NetworkBuffersV67,d:SimDimsV67):
++    s.state[0,0]=wp.int8(ST_TX)
++    s.frame_tx_power[0,0]=.2
++    s.state[0,1]=wp.int8(ST_IDLE)
++    s.dsdv_purge_due[0,0+2*d.n_radio]=3
++    s.gain[0,0,1]=.01
++    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388,overflow=s.overflow),d,0,400,.1,1.e-9)
++
++
++def test_invalid_main_tx_channel_fails_closed():
++    n=WarpCompressedRadioNetworkV67(1,num_uavs=2,grid_w=2,device="cpu",
++        routing_profile="dsdv",source_multichannel=True)
++    n.dims.radio_listen_energy=1
++    wp.launch(_p3_invalid_multichannel,1,[n.state,n.dims],device="cpu")
++    assert int(n.data["overflow"].numpy()[0])!=0
+--- /dev/null
++++ b/tests/test_v413_p3_d5_07_92d_runner.py
+@@ -0,0 +1,11 @@
++"""D5-07: secondary 2×T4 runner must actually instantiate 92D Xue/Zhang ABI."""
++import torch
++from baselines_clean.fast_train_eval_2xt4 import _make_env, build_parser
++
++def test_secondary_runner_propagates_92d_obs_schema_cpu():
++    args=build_parser().parse_args(["--obs-dim","92","--cont-dim","5"])
++    w=_make_env(use_warp=True,num_envs=1,obs_dim=args.obs_dim,
++        cont_dim=args.cont_dim,disc_dim=args.disc_dim,horizon=8,
++        device=torch.device("cpu"),seed=44)
++    assert w.obs_dim==92
++    assert w.obs_schema_v404=="v404_92d_xue_zhang"
+--- /dev/null
++++ b/tests/test_v413_p3_d5_08_masked_copy_policy.py
+@@ -0,0 +1,11 @@
++"""D1-08/D5-08: under masked refresh producers can borrow scratch without eager full-batch clone."""
++from pathlib import Path
++import pytest
++ROOT=Path(__file__).resolve().parents[1]
++PATHS=["research/zhang_xue/src/zhang_xue/gpu/zhang_local_ds_v280.py",
++       "research/zhang_xue/src/zhang_xue/gpu/zhang_obstacle3_v332.py",
++       "scripts/gpu/one_hop_world_v365.py"]
++@pytest.mark.parametrize("path",PATHS)
++def test_only_mask_path_does_not_force_copy_true(path):
++    s=(ROOT/path).read_text()
++    assert "copy=(only_mask_u8 is None)" in s
+--- /dev/null
++++ b/tests/test_v413_p3_d5_09_exact_radius.py
+@@ -0,0 +1,30 @@
++"""D5-09: compensated circle radius² as well as two position squares."""
++import numpy as np
++import pytest
++import warp as wp
++from zhang_xue.gpu.kernels.random_scene_v230 import _sqsum_le_radius_fp32_v413
++
++@wp.kernel
++def radius_lookups(x:wp.array2d(dtype=wp.float32),
++                   out:wp.array(dtype=wp.int32)):
++    i=wp.tid()
++    out[i]=_sqsum_le_radius_fp32_v413(x[i,0],x[i,1],x[i,2])
++
++@pytest.mark.parametrize("device",["cpu","cuda:0"])
++def test_fractional_radii_compensated_matches_fp64(device):
++    if device.startswith("cuda") and not wp.is_cuda_available():pytest.skip("Vast only")
++    rs=np.array([199.33333,199.7,123.456,200.0001,200.0],np.float32)
++    rng=np.random.default_rng(413)
++    arr=[]
++    for r in rs:
++        for theta in rng.uniform(0.025,1.5,2048):
++            x=np.float32(float(r)*np.cos(theta))
++            y0=np.float32(np.sqrt(max(0.,float(r)**2-float(x)**2)))
++            for y in [np.nextafter(y0,np.float32(-np.inf)),y0,np.nextafter(y0,np.float32(np.inf))]:
++                arr.append((x,y,r))
++    arr=np.array(arr,dtype=np.float32)
++    out=wp.zeros(len(arr),dtype=wp.int32,device=device)
++    wp.launch(radius_lookups,len(arr),[wp.array(arr,device=device),out],device=device)
++    d=arr.astype(np.float64)
++    ref=((d[:,0]*d[:,0]+d[:,1]*d[:,1]) <= d[:,2]*d[:,2]).astype(np.int32)
++    np.testing.assert_array_equal(out.numpy(),ref)

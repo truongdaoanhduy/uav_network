@@ -1,0 +1,153 @@
+{
+  "seed": 44,
+  "envs": 64,
+  "ticks": 25,
+  "FoV_cell_centers_per_uav_at_tick1": {
+    "count": 384,
+    "mean": 2.5885416666666665,
+    "median": 3.0,
+    "min": 1.0,
+    "max": 4.0
+  },
+  "target_20x20_mapped_to_10x10": {
+    "true_targets_per_env": 40,
+    "multiple_targets_in_same_100m_block": {
+      "count": 64,
+      "mean": 5.625,
+      "median": 5.5,
+      "min": 1.0,
+      "max": 12.0
+    },
+    "target_cells_not_individually_identifiable_after_pooling": {
+      "count": 64,
+      "mean": 5.96875,
+      "median": 6.0,
+      "min": 1.0,
+      "max": 12.0
+    }
+  },
+  "buildings": {
+    "count_per_env": 20,
+    "occupied_native_50m_cell_fraction": {
+      "count": 64,
+      "mean": 0.2130859375,
+      "median": 0.215,
+      "min": 0.1725,
+      "max": 0.2625
+    },
+    "mixed_obstacle_100m_blocks_per_env": {
+      "count": 64,
+      "mean": 40.703125,
+      "median": 40.0,
+      "min": 29.0,
+      "max": 54.0
+    }
+  },
+  "same_map_geometry_prior_upper_bound": {
+    "goal_m": [
+      925,
+      925
+    ],
+    "straight_paths_intersect_building_count": 64,
+    "straight_paths_total": 64,
+    "straight_intersections_per_path": {
+      "count": 64,
+      "mean": 3.75,
+      "median": 4.0,
+      "min": 1.0,
+      "max": 6.0
+    },
+    "Astar_found": 49,
+    "Astar_not_found": 15,
+    "Astar_path_over_direct_ratio": {
+      "count": 49,
+      "mean": 1.1517722771604422,
+      "median": 1.1468960801035846,
+      "min": 1.0654879606095864,
+      "max": 1.306744562186938
+    }
+  },
+  "observation_snapshots": [
+    {
+      "tick": 1,
+      "known_native_cells_per_uav": {
+        "count": 384,
+        "mean": 2.5885416666666665,
+        "median": 3.0,
+        "min": 1.0,
+        "max": 4.0
+      },
+      "partial_2x2_blocks_per_uav": {
+        "count": 384,
+        "mean": 1.5598958333333333,
+        "median": 1.0,
+        "min": 0.0,
+        "max": 4.0
+      },
+      "touched_2x2_blocks_per_uav": {
+        "count": 384,
+        "mean": 1.609375,
+        "median": 1.0,
+        "min": 1.0,
+        "max": 4.0
+      },
+      "partial_fraction_of_touched": 0.9692556634304207,
+      "pooled_unknown_mean": 0.9948229193687439,
+      "gcs_evidence_cells_mean": 0.0
+    },
+    {
+      "tick": 5,
+      "known_native_cells_per_uav": {
+        "count": 384,
+        "mean": 3.8359375,
+        "median": 4.0,
+        "min": 2.0,
+        "max": 6.0
+      },
+      "partial_2x2_blocks_per_uav": {
+        "count": 384,
+        "mean": 1.6848958333333333,
+        "median": 2.0,
+        "min": 0.0,
+        "max": 4.0
+      },
+      "touched_2x2_blocks_per_uav": {
+        "count": 384,
+        "mean": 1.9322916666666667,
+        "median": 2.0,
+        "min": 1.0,
+        "max": 4.0
+      },
+      "partial_fraction_of_touched": 0.871967654986523,
+      "pooled_unknown_mean": 0.9907383322715759,
+      "gcs_evidence_cells_mean": 0.0
+    },
+    {
+      "tick": 25,
+      "known_native_cells_per_uav": {
+        "count": 384,
+        "mean": 10.234375,
+        "median": 10.0,
+        "min": 3.0,
+        "max": 18.0
+      },
+      "partial_2x2_blocks_per_uav": {
+        "count": 384,
+        "mean": 3.7317708333333335,
+        "median": 4.0,
+        "min": 0.0,
+        "max": 8.0
+      },
+      "touched_2x2_blocks_per_uav": {
+        "count": 384,
+        "mean": 4.611979166666667,
+        "median": 4.0,
+        "min": 1.0,
+        "max": 9.0
+      },
+      "partial_fraction_of_touched": 0.8091473743647657,
+      "pooled_unknown_mean": 0.9747747778892517,
+      "gcs_evidence_cells_mean": 0.0
+    }
+  ]
+}

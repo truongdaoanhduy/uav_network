@@ -62,11 +62,12 @@ class TestV130FinalScenarioHardening(unittest.TestCase):
         self.assertIn("s.route_dist[e, r, d] = wp.int8(127)", ev_src)
 
     def test_c110_warp_int32_horizon_ceiling_enforced(self) -> None:
-        # s.now is int32 with NEVER_US=2_000_000_000 (2000s); horizon >= 2000 overflows clock
+        # D4-16: reserve 20s for packet TTL and HELLO timers before NEVER_US
         GPUWorldV79Params(horizon=900).validate()
-        GPUWorldV79Params(horizon=1999).validate()
-        with self.assertRaises(ValueError):
-            GPUWorldV79Params(horizon=2000).validate()
+        GPUWorldV79Params(horizon=1980).validate()
+        for bad in (1981,1999,2000):
+            with self.assertRaises(ValueError):
+                GPUWorldV79Params(horizon=bad).validate()
 
     def test_v130_canonical_invariants_preserved(self) -> None:
         self.assertEqual(hashlib.sha256(BASE_YAML.read_bytes()).hexdigest(), EXPECTED_BASE_SHA)

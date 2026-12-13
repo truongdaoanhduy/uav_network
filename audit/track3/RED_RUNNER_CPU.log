@@ -1,0 +1,77 @@
+FFF....                                                                  [100%]
+=================================== FAILURES ===================================
+________ test_t3_06_production_defaults_to_real_neighbor82_and_dual_gpu ________
+
+    def test_t3_06_production_defaults_to_real_neighbor82_and_dual_gpu():
+        a=build_parser().parse_args([])
+>       assert a.use_warp_world is True,'Production must not silently train a synthetic simulator'
+E       AssertionError: Production must not silently train a synthetic simulator
+E       assert False is True
+E        +  where False = Namespace(algo='matd3', share_param=True, num_envs=1024, replay_steps_per_env=977, batch_size=2048, utd=2, outer_steps...e_gpu', device='cuda:0', eval_device='cuda:1', seed=44, seed2=45, compile=False, use_warp_world=False, self_test=False).use_warp_world
+
+tests/test_v395_track3_trainer_contract.py:12: AssertionError
+___________ test_t3_07_horizon_direct_factory_single_initialization ____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x727ae95f3bb0>
+
+    def test_t3_07_horizon_direct_factory_single_initialization(monkeypatch):
+        from scripts.gpu import one_hop_world_v365 as mod
+        called=[];original=mod.OneHopWorldV365.__init__
+        def capture(self,*args,**kwargs):
+            called.append(1)
+            return original(self,*args,**kwargs)
+        monkeypatch.setattr(mod.OneHopWorldV365,'__init__',capture)
+        adapter=WarpOneHopZeroSyncAdapter(num_envs=1,device='cpu',seed=44,horizon=17)
+        assert adapter.world.params.horizon==17
+>       assert len(called)==1, 'Previous adapter initialized 2 Warp worlds for horizon override'
+E       AssertionError: Previous adapter initialized 2 Warp worlds for horizon override
+E       assert 2 == 1
+E        +  where 2 = len([1, 1])
+
+tests/test_v395_track3_trainer_contract.py:26: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Warp 1.18.0 initialized:
+   CUDA Toolkit 13.4, CUDA driver not available (NVRTC compilation available)
+   Devices:
+     "cpu"      : "x86_64"
+   Kernel cache:
+     /home/aduy/.cache/warp/1.18.0
+Module zhang_xue.gpu.kernels.reset_v67 992e31c load on device 'cpu' took 1.47 ms  (cached)
+Module scripts.gpu.gcs_information_gain_v387 88c231e load on device 'cpu' took 0.26 ms  (cached)
+Module zhang_xue.gpu.mission_v288 95fd969 load on device 'cpu' took 0.20 ms  (cached)
+Module zhang_xue.gpu.kernels.diagnostic_reset_v383 1fa7ea8 load on device 'cpu' took 0.22 ms  (cached)
+Module zhang_xue.gpu.kernels.blackout_aoi_v395 c7074b9 load on device 'cpu' took 0.19 ms  (cached)
+Module zhang_xue.gpu.kernels.random_scene_v230 9e85a69 load on device 'cpu' took 0.29 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_reset_obs 37b79f2 load on device 'cpu' took 0.25 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v93_validation c513455 load on device 'cpu' took 0.19 ms  (cached)
+Module zhang_xue.gpu.kernels.gcs_rf_v323 85960d3 load on device 'cpu' took 0.15 ms  (cached)
+Module zhang_xue.gpu.kernels.phy_v67 8aa8ceb load on device 'cpu' took 0.16 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v89_hello_peer 0896cfe load on device 'cpu' took 0.20 ms  (cached)
+Module scripts.gpu.one_hop_world_v365 d6cd310 load on device 'cpu' took 0.16 ms  (cached)
+Module step_v67_masked_145d7b1b c193253 load on device 'cpu' took 0.23 ms  (cached)
+Module zhang_xue.gpu.kernels.inject_v67 a6d98d3 load on device 'cpu' took 0.28 ms  (cached)
+----------------------------- Captured stderr call -----------------------------
+Warp CUDA warning: Could not find or load the NVIDIA CUDA driver. GPU execution will not be available.
+_____________ test_t3_08_compact90_actual_neighbor82_and_power_cap _____________
+
+    def test_t3_08_compact90_actual_neighbor82_and_power_cap():
+        adapter=WarpOneHopZeroSyncAdapter(num_envs=1,device='cpu',seed=44,horizon=17,compact_obs=True)
+        o=adapter.reset()
+>       assert o.shape==(1,6,90),('No silently disabled compact90',o.shape)
+E       AssertionError: ('No silently disabled compact90', torch.Size([1, 6, 95]))
+E       assert torch.Size([1, 6, 95]) == (1, 6, 90)
+E         
+E         At index 2 diff: 95 != 90
+E         Use -v to get more diff
+
+tests/test_v395_track3_trainer_contract.py:32: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Module zhang_xue.gpu.zhang_local_ds_v280 5c16595 load on device 'cpu' took 0.27 ms  (cached)
+Module zhang_xue.gpu.zhang_obstacle3_v332 c6f7b0e load on device 'cpu' took 0.17 ms  (cached)
+Module scripts.gpu.network_peer_observation_v347 9a429d3 load on device 'cpu' took 0.17 ms  (cached)
+Module zhang_xue.gpu.kernels.dest_v341 de34043 load on device 'cpu' took 0.18 ms  (cached)
+=========================== short test summary info ============================
+FAILED tests/test_v395_track3_trainer_contract.py::test_t3_06_production_defaults_to_real_neighbor82_and_dual_gpu
+FAILED tests/test_v395_track3_trainer_contract.py::test_t3_07_horizon_direct_factory_single_initialization
+FAILED tests/test_v395_track3_trainer_contract.py::test_t3_08_compact90_actual_neighbor82_and_power_cap
+3 failed, 4 passed in 2.58s

@@ -1,0 +1,166 @@
+{
+  "release": "V413_FULL_FLOW_CPU_CUDA_VERIFIED",
+  "source_zip_sha256": "e4c347c228ed86db73926f58b680888c51879f1a30c248b95801bbc65d688e7e",
+  "original_source_archive": "UAV_NETWORK_V413_P3_LOW_VERIFIED_PARTIAL_FULL_SOURCE_CPU_CUDA_20261214.zip",
+  "host": "Vast NVIDIA RTX3060 12GB",
+  "checks": {
+    "manifest_source": {
+      "log": "reports/01_SOURCE_MANIFEST.log",
+      "status": "PASS"
+    },
+    "manifest_scenario": {
+      "log": "reports/01_SOURCE_MANIFEST.log",
+      "status": "PASS"
+    },
+    "cpu_baseline": {
+      "log": "evidence_cpu/02_CORE_CPU_SUITE.log",
+      "status": "PASS"
+    },
+    "cpu_p2_p3_e2e": {
+      "log": "evidence_cpu/03_P1_P2_P3_E2E_CHECKPOINT_CPU.log",
+      "status": "PASS"
+    },
+    "cuda_e2e": {
+      "log": "evidence_cuda/05_E2E_P2_P3_NUMERICAL_CUDA_TESTS.log",
+      "status": "PASS"
+    },
+    "cpu_long_harness": {
+      "log": "evidence_cpu/07_LONG_HORIZON_HARNESS_CPU_SMOKE.log",
+      "status": "PASS"
+    },
+    "cuda_1000tick": {
+      "log": "evidence_cuda/08_REAL_WARP_1000TICK_2ENV_GPU.log",
+      "status": "PASS"
+    },
+    "cuda_1024env": {
+      "log": "evidence_cuda/09_GPU_1024ENV_36TICK_STRESS.log",
+      "status": "PASS"
+    }
+  },
+  "train": [
+    {
+      "algo": "matd3",
+      "device": "cpu",
+      "obs_dim": 91,
+      "envs": 8,
+      "outer_steps": 12,
+      "optimizer_updates": 10,
+      "checkpoint_resume": "PASS",
+      "full_checkpoint": "/root/V413_FULL_FLOW_VERIFICATION_20261214/checkpoints/matd3_cpu_obs91/matd3_seed44_E8_T20_cpu_full_session.pt",
+      "bytes": 22196255,
+      "log": "evidence_cpu/04_MATD3_REAL_WARP_FULL_FLOW_CPU_RUNNER.log"
+    },
+    {
+      "algo": "matd3",
+      "device": "cuda",
+      "obs_dim": 91,
+      "envs": 64,
+      "outer_steps": 12,
+      "optimizer_updates": 10,
+      "checkpoint_resume": "PASS",
+      "full_checkpoint": "/root/V413_FULL_FLOW_VERIFICATION_20261214/checkpoints/matd3_cuda_0_obs91/matd3_seed44_E64_T20_cuda_full_session.pt",
+      "bytes": 111423659,
+      "log": "evidence_cuda/06_MATD3_REAL_WARP_GPU_RUNNER.log"
+    },
+    {
+      "algo": "masac",
+      "device": "cpu",
+      "obs_dim": 92,
+      "envs": 8,
+      "outer_steps": 12,
+      "optimizer_updates": 10,
+      "checkpoint_resume": "PASS",
+      "full_checkpoint": "/root/V413_FULL_FLOW_VERIFICATION_20261214/checkpoints/masac_cpu_obs92/masac_seed44_E8_T20_cpu_full_session.pt",
+      "bytes": 21898869,
+      "log": "evidence_cpu/04_MASAC_REAL_WARP_FULL_FLOW_CPU_RUNNER.log"
+    },
+    {
+      "algo": "masac",
+      "device": "cuda",
+      "obs_dim": 92,
+      "envs": 64,
+      "outer_steps": 12,
+      "optimizer_updates": 10,
+      "checkpoint_resume": "PASS",
+      "full_checkpoint": "/root/V413_FULL_FLOW_VERIFICATION_20261214/checkpoints/masac_cuda_0_obs92/masac_seed44_E64_T20_cuda_full_session.pt",
+      "bytes": 111157195,
+      "log": "evidence_cuda/06_MASAC_REAL_WARP_GPU_RUNNER.log"
+    }
+  ],
+  "cuda_1000tick": {
+    "kind": "V413 scripted observation-only long-horizon simulation; NO RL optimizer",
+    "device": "cuda:0",
+    "envs": 2,
+    "global_ticks": 1000,
+    "per_episode_horizon": 1000,
+    "observation_shape": [
+      2,
+      6,
+      91
+    ],
+    "episode_boundaries": 3,
+    "reward_sum": -99616.4765625,
+    "overflow": 0,
+    "final_offered_to_gcs": 957,
+    "final_received_at_gcs": 917,
+    "elapsed_s": 207.42,
+    "last_info_fields": [
+      "alive_count",
+      "alive_count_post_step",
+      "alive_count_pre_step",
+      "aoi",
+      "aoi_scope",
+      "aoi_valid_uavs",
+      "avoidable_radio_j",
+      "battery_delta_j",
+      "collision",
+      "collision_uav_events",
+      "coverage",
+      "energy_j",
+      "funded_radio_j",
+      "gcs_information_gain",
+      "gcs_offered",
+      "gcs_received",
+      "gcs_tx_count",
+      "mac_retry_timeouts",
+      "oob_uav_events",
+      "out_of_bounds",
+      "overflow",
+      "radio_energy_j",
+      "reset_obs",
+      "retirement_writeoff_j",
+      "reward_mission",
+      "reward_mode"
+    ]
+  },
+  "cuda_1024env_36tick": {
+    "envs": 1024,
+    "ticks": 36,
+    "observation_shape": [
+      1024,
+      6,
+      549
+    ],
+    "finite_obs": true,
+    "overflow_sum": 0,
+    "seconds": 56.55
+  },
+  "unresolved_p3": [
+    "V410-D2-05",
+    "V410-D4-11",
+    "V410-D5-05"
+  ],
+  "partial_p3": [
+    "V410-D1-08",
+    "V410-D2-08",
+    "V410-D5-08"
+  ],
+  "not_proven": [
+    "16-env 1000-tick completion: stopped due slow throughput",
+    "20k-episode convergence",
+    "exact UavNetSim packet-trace parity",
+    "whole 708-file pytest suite",
+    "CUDA compute-sanitizer",
+    "T4 hardware"
+  ]
+}

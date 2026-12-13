@@ -1,0 +1,40 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________ test_d1_10_import_energy_modules_without_warp_installed ____________
+
+    def test_d1_10_import_energy_modules_without_warp_installed():
+        import subprocess,sys,os
+        code='''import sys,importlib
+    sys.modules['warp']=None
+    mods=['propulsion_energy_v393','energy_preflight_v383','radio_energy_v383','ack_rf_v383']
+    for module in mods:
+        importlib.import_module('zhang_xue.gpu.kernels.'+module)
+    '''
+        env=os.environ.copy();env['PYTHONPATH']='.:src:research/zhang_xue/src'
+        result=subprocess.run([sys.executable,'-c',code],capture_output=True,text=True,env=env,cwd=os.getcwd())
+>       assert result.returncode==0,result.stdout+result.stderr
+E       AssertionError: Traceback (most recent call last):
+E           File "<string>", line 5, in <module>
+E             importlib.import_module('zhang_xue.gpu.kernels.'+module)
+E             ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/home/aduy/miniconda3/lib/python3.13/importlib/__init__.py", line 88, in import_module
+E             return _bootstrap._gcd_import(name[level:], package, level)
+E                    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+E           File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+E           File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+E           File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
+E           File "<frozen importlib._bootstrap_external>", line 1026, in exec_module
+E           File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+E           File "/home/aduy/Downloads/UAV_NETWORK_V394_D1_CPU_FIXES_20261211/research/zhang_xue/src/zhang_xue/gpu/kernels/propulsion_energy_v393.py", line 9, in <module>
+E             @wp.func
+E              ^^^^^^^
+E         AttributeError: 'NoneType' object has no attribute 'func'
+E         
+E       assert 1 == 0
+E        +  where 1 = CompletedProcess(args=['/home/aduy/miniconda3/bin/python', '-c', "import sys,importlib\nsys.modules['warp']=None\nmods...py", line 9, in <module>\n    @wp.func\n     ^^^^^^^\nAttributeError: \'NoneType\' object has no attribute \'func\'\n').returncode
+
+tests/test_v394_domain1_fixes.py:249: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_v394_domain1_fixes.py::test_d1_10_import_energy_modules_without_warp_installed
+1 failed, 18 deselected in 0.45s

@@ -15,7 +15,7 @@ Architecture locked by Adjudicators 2C & 3C:
 - Clipped double-Q target using ``terminated`` ONLY (never ``truncated``).
 - Unified critic loss ``MSE(Q1, y) + MSE(Q2, y)``, ``critic.requires_grad_(False)`` inside
   ``try...finally`` during actor updates, ``torch._foreach_*`` Polyak EMA,
-  ``ZeroDriftMaskedAdamFP32``, ``zero_grad(set_to_none=True)``, zero ``.item()`` in
+  ``Adam(..., fused=is_cuda)``, ``zero_grad(set_to_none=True)``, zero ``.item()`` in
   ``update()``.
 """
 
@@ -25,27 +25,12 @@ import copy
 import math
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Dict, Mapping, Optional, Sequence, Tuple, Union
+from typing import Dict, Optional, Sequence, Tuple, Union
 
 import torch
-from baselines_clean.checkpoint_contract_fp32 import (
-    actor_contract, validate_actor_snapshot, validate_native_checkpoint,
-)
 import torch.nn as nn
 import torch.nn.functional as F
 from baselines_clean.zero_drift_adam_fp32 import ZeroDriftMaskedAdamFP32
-from baselines_clean.actor_feature_norm_fp32 import normalize_actor_features
-
-try:
-    from .normalization_fp32 import (
-        EmpiricalObsNormalizerFP32,
-        ReturnScaledRewardNormalizerFP32,
-    )
-except ImportError:
-    from normalization_fp32 import (
-        EmpiricalObsNormalizerFP32,
-        ReturnScaledRewardNormalizerFP32,
-    )
 
 
 def masked_st_gumbel_softmax(
@@ -100,9 +85,9 @@ class Neighbor82ActionAdapter:
         motion_dim: int = 2,
         alive_obs_idx: Optional[int] = 9,
         project_xy: bool = True,
-        power_cap_w: float = 0.5,
+        power_cap_w: float = 0.1,
         p_min_w: float = 0.025,
-        p_max_w: float = 0.5,
+        p_max_w: float = 0.5,  # Adapter normalization ABI; Config max is 0.1W.
         silent_idx: int = 0,
         fixed_rf_power_w: Optional[Sequence[Optional[float]]] = None,
     ) -> None:
@@ -132,7 +117,7 @@ class Neighbor82ActionAdapter:
             else:
                 fixed_normalized.append(None)
         self.fixed_rf_normalized=tuple(fixed_normalized)
-        self.learned_cont_mask=tuple([True]*self.motion_dim+[x is None and self.power_scale > 0.0 for x in fixed_normalized])
+        self.learned_cont_mask=tuple([True]*self.motion_dim+[x is None for x in fixed_normalized])
 
     def get_alive_mask(
         self,
@@ -235,47 +220,15 @@ class _BatchedLinear(nn.Module):
         return torch.bmm(x, self.weight) + self.bias
 
 
-class _BatchedLayerNormFP32(nn.Module):
-    """Per-network independent LayerNorm over last dim for batched ``(K, B, D)`` tensors.
-
-    Parameters ``weight`` and ``bias`` have shape ``(K, 1, D)`` (dim 0 = ``num_nets``)
-    so ``ZeroDriftMaskedAdamFP32`` and per-agent clipping/Polyak preserve exact 0.0
-    dead-agent drift with zero cross-agent coupling.
-    """
-
-    def __init__(self, num_nets: int, dim: int, eps: float = 1e-5) -> None:
-        super().__init__()
-        self.num_nets = int(num_nets)
-        self.dim = int(dim)
-        self.eps = float(eps)
-        self.weight = nn.Parameter(torch.ones((self.num_nets, 1, self.dim), dtype=torch.float32))
-        self.bias = nn.Parameter(torch.zeros((self.num_nets, 1, self.dim), dtype=torch.float32))
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        # x: (K, B, D)
-        mean = x.mean(dim=-1, keepdim=True)
-        var = (x - mean).pow(2).mean(dim=-1, keepdim=True)
-        return (x - mean) * torch.rsqrt(var + self.eps) * self.weight + self.bias
-
-
 class _SharedMLP(nn.Module):
-    """Standard FP32 MLP with ReLU activations and optional post-Linear LayerNorm."""
+    """Standard FP32 MLP with ReLU activations."""
 
-    def __init__(
-        self,
-        in_dim: int,
-        hidden_dims: Sequence[int],
-        out_dim: int,
-        *,
-        use_layer_norm: bool = False,
-    ) -> None:
+    def __init__(self, in_dim: int, hidden_dims: Sequence[int], out_dim: int) -> None:
         super().__init__()
         layers = []
         prev = in_dim
         for h in hidden_dims:
             layers.append(nn.Linear(prev, h))
-            if use_layer_norm:
-                layers.append(nn.LayerNorm(h))
             layers.append(nn.ReLU())
             prev = h
         layers.append(nn.Linear(prev, out_dim))
@@ -289,21 +242,13 @@ class _BatchedEnsembleMLP(nn.Module):
     """``K`` independent FP32 MLPs evaluated simultaneously with ``torch.bmm``."""
 
     def __init__(
-        self,
-        num_nets: int,
-        in_dim: int,
-        hidden_dims: Sequence[int],
-        out_dim: int,
-        *,
-        use_layer_norm: bool = False,
+        self, num_nets: int, in_dim: int, hidden_dims: Sequence[int], out_dim: int
     ) -> None:
         super().__init__()
         layers = []
         prev = in_dim
         for h in hidden_dims:
             layers.append(_BatchedLinear(num_nets, prev, h))
-            if use_layer_norm:
-                layers.append(_BatchedLayerNormFP32(num_nets, h))
             layers.append(nn.ReLU())
             prev = h
         layers.append(_BatchedLinear(num_nets, prev, out_dim))
@@ -326,9 +271,6 @@ class _MATD3Actor(nn.Module):
         disc_dim: int,
         hidden_dims: Sequence[int],
         share_actor: bool,
-        actor_feature_norm: bool = False,
-        use_layer_norm: bool = False,
-        small_head_init: bool = False,
     ) -> None:
         super().__init__()
         self.num_agents = int(num_agents)
@@ -339,24 +281,12 @@ class _MATD3Actor(nn.Module):
         out_dim = self.cont_dim + self.disc_dim
 
         if self.share_actor:
-            self.mlp: nn.Module = _SharedMLP(
-                obs_dim + num_agents, hidden_dims, out_dim, use_layer_norm=use_layer_norm
-            )
+            self.mlp: nn.Module = _SharedMLP(obs_dim + num_agents, hidden_dims, out_dim)
             self.register_buffer("_agent_eye", torch.eye(num_agents, dtype=torch.float32))
         else:
-            self.mlp = _BatchedEnsembleMLP(
-                num_agents, obs_dim, hidden_dims, out_dim, use_layer_norm=use_layer_norm
-            )
-        if small_head_init:
-            final_layer = self.mlp.net[-1]
-            nn.init.uniform_(final_layer.weight, -3e-3, 3e-3)
-            nn.init.zeros_(final_layer.bias)
-        if actor_feature_norm:
-            normalize_actor_features(self.mlp)
+            self.mlp = _BatchedEnsembleMLP(num_agents, obs_dim, hidden_dims, out_dim)
 
-    def forward(
-        self, obs: torch.Tensor, *, return_pre_tanh: bool = False,
-    ) -> Tuple[torch.Tensor, ...]:
+    def forward(self, obs: torch.Tensor) -> Tuple[torch.Tensor, Optional[torch.Tensor]]:
         """Forward pass.
 
         Args:
@@ -375,11 +305,8 @@ class _MATD3Actor(nn.Module):
             # (B, N, O) -> (N, B, O) -> bmm -> (N, B, out) -> (B, N, out)
             raw = self.mlp(obs.transpose(0, 1).contiguous()).transpose(0, 1)
 
-        pre_tanh = raw[..., : self.cont_dim]
-        cont_tanh = torch.tanh(pre_tanh)
+        cont_tanh = torch.tanh(raw[..., : self.cont_dim])
         disc_logits = raw[..., self.cont_dim :] if self.disc_dim > 0 else None
-        if return_pre_tanh:
-            return cont_tanh, disc_logits, pre_tanh
         return cont_tanh, disc_logits
 
 
@@ -393,7 +320,6 @@ class _TwinCentralizedCritic(nn.Module):
         q_in_dim: int,
         hidden_dims: Sequence[int],
         share_critic: bool,
-        use_layer_norm: bool = False,
     ) -> None:
         super().__init__()
         self.num_agents = int(num_agents)
@@ -401,19 +327,11 @@ class _TwinCentralizedCritic(nn.Module):
         self.share_critic = bool(share_critic)
 
         if self.share_critic:
-            self.q1: nn.Module = _SharedMLP(
-                q_in_dim, hidden_dims, 1, use_layer_norm=use_layer_norm
-            )
-            self.q2: nn.Module = _SharedMLP(
-                q_in_dim, hidden_dims, 1, use_layer_norm=use_layer_norm
-            )
+            self.q1: nn.Module = _SharedMLP(q_in_dim, hidden_dims, 1)
+            self.q2: nn.Module = _SharedMLP(q_in_dim, hidden_dims, 1)
         else:
-            self.q1 = _BatchedEnsembleMLP(
-                num_agents, q_in_dim, hidden_dims, 1, use_layer_norm=use_layer_norm
-            )
-            self.q2 = _BatchedEnsembleMLP(
-                num_agents, q_in_dim, hidden_dims, 1, use_layer_norm=use_layer_norm
-            )
+            self.q1 = _BatchedEnsembleMLP(num_agents, q_in_dim, hidden_dims, 1)
+            self.q2 = _BatchedEnsembleMLP(num_agents, q_in_dim, hidden_dims, 1)
 
     def forward(self, q_in: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
         """Evaluate both critics.
@@ -499,28 +417,6 @@ def _clip_grad_norm_batched_or_global(
         g.mul_(scales.view(*view_shape))
 
 
-_MATD3_PRESET_DEFAULTS: Dict[str, Dict[str, object]] = {
-    "vanilla": {
-        "use_layer_norm": False,
-        "use_obs_norm": False,
-        "use_reward_norm": False,
-        "critic_warmup_updates": 0,
-        "small_head_init": False,
-        "pre_tanh_l2_weight": 0.0,
-        "pre_tanh_deadzone_tau": 0.0,
-    },
-    "q1_layernorm": {
-        "use_layer_norm": True,
-        "use_obs_norm": True,
-        "use_reward_norm": True,
-        "critic_warmup_updates": 100,
-        "small_head_init": True,
-        "pre_tanh_l2_weight": 1e-3,
-        "pre_tanh_deadzone_tau": 2.0,
-    },
-}
-
-
 @dataclass
 class MATD3Config:
     """Configuration for ``CanonicalMATD3FP32``."""
@@ -545,58 +441,14 @@ class MATD3Config:
     noise_clip: float = 0.5
     gumbel_tau: float = 1.0
     grad_clip_norm: float = 10.0
-    # Preset: "vanilla" (exact V398 backward-compatible defaults) or "q1_layernorm".
-    preset: str = "vanilla"
-    use_layer_norm: Optional[bool] = None
-    use_obs_norm: Optional[bool] = None
-    use_reward_norm: Optional[bool] = None
-    critic_warmup_updates: Optional[int] = None
-    small_head_init: Optional[bool] = None
-    # Optional actor pre-activation L2 penalty. 0 keeps the original MATD3
-    # baseline exactly unchanged; positive coefficients require real ablations.
-    pre_tanh_l2_weight: Optional[float] = None
-    pre_tanh_deadzone_tau: Optional[float] = None
-    obs_norm_eps: float = 1e-2
-    obs_norm_clip: float = 10.0
-    reward_norm_g_max: float = 10.0
-    reward_norm_eps: float = 1e-8
-    num_envs: int = 1024
-    actor_feature_norm: bool = False
     motion_dim: int = 2
     alive_obs_idx: Optional[int] = 9
     project_xy: bool = True
-    power_cap_w: float = 0.5
+    power_cap_w: float = 0.1
     p_min_w: float = 0.025
-    p_max_w: float = 0.5
+    p_max_w: float = 0.1
     silent_idx: int = 0
     fixed_rf_power_w: Optional[Tuple[Optional[float], ...]] = None
-
-    def __post_init__(self) -> None:
-        if self.preset not in _MATD3_PRESET_DEFAULTS:
-            raise ValueError(
-                f"preset must be one of {tuple(_MATD3_PRESET_DEFAULTS)}, got {self.preset!r}"
-            )
-        defaults = _MATD3_PRESET_DEFAULTS[self.preset]
-        for field_name, default_val in defaults.items():
-            if getattr(self, field_name) is None:
-                setattr(self, field_name, default_val)
-        if not isinstance(self.use_layer_norm, bool):
-            raise ValueError("use_layer_norm must be a bool")
-        if not isinstance(self.use_obs_norm, bool):
-            raise ValueError("use_obs_norm must be a bool")
-        if not isinstance(self.use_reward_norm, bool):
-            raise ValueError("use_reward_norm must be a bool")
-        if not isinstance(self.small_head_init, bool):
-            raise ValueError("small_head_init must be a bool")
-        if isinstance(self.critic_warmup_updates, bool) or int(self.critic_warmup_updates) < 0:
-            raise ValueError("critic_warmup_updates must be a non-negative int")
-        self.critic_warmup_updates = int(self.critic_warmup_updates)
-        if not math.isfinite(float(self.pre_tanh_l2_weight)) or float(self.pre_tanh_l2_weight) < 0.0:
-            raise ValueError("pre_tanh_l2_weight must be finite and nonnegative")
-        self.pre_tanh_l2_weight = float(self.pre_tanh_l2_weight)
-        if not math.isfinite(float(self.pre_tanh_deadzone_tau)) or float(self.pre_tanh_deadzone_tau) < 0.0:
-            raise ValueError("pre_tanh_deadzone_tau must be finite and nonnegative")
-        self.pre_tanh_deadzone_tau = float(self.pre_tanh_deadzone_tau)
 
 
 class CanonicalMATD3FP32(nn.Module):
@@ -617,8 +469,6 @@ class CanonicalMATD3FP32(nn.Module):
             merged.update(kwargs)
             config = MATD3Config(**merged)
 
-        if not isinstance(config.actor_feature_norm, bool):
-            raise ValueError("actor_feature_norm must be a bool")
         self.cfg = config
         self.device = torch.device(device)
         self.num_agents = int(config.num_agents)
@@ -650,36 +500,9 @@ class CanonicalMATD3FP32(nn.Module):
             fixed_rf_power_w=config.fixed_rf_power_w,
         )
 
-        # Do not penalize inactive/fixed RF axes whose policy logits are
-        # physically overridden by the action adapter.
-        self.register_buffer("_pre_tanh_learned_mask",
-            torch.tensor(self.adapter.learned_cont_mask, dtype=torch.float32),
-            persistent=False)
         self.act_dim_per_agent = self.cont_dim + self.disc_dim
         self.state_dim = self.num_agents * self.obs_dim + self.privileged_dim
         self.q_in_dim = self.state_dim + self.num_agents * self.act_dim_per_agent
-
-        self.obs_norm: Optional[EmpiricalObsNormalizerFP32] = (
-            EmpiricalObsNormalizerFP32(
-                self.obs_dim,
-                eps=config.obs_norm_eps,
-                clip=config.obs_norm_clip,
-                device=self.device,
-            )
-            if config.use_obs_norm
-            else None
-        )
-        self.rew_norm: Optional[ReturnScaledRewardNormalizerFP32] = (
-            ReturnScaledRewardNormalizerFP32(
-                num_envs=config.num_envs,
-                gamma=config.gamma,
-                g_max=config.reward_norm_g_max,
-                eps=config.reward_norm_eps,
-                device=self.device,
-            )
-            if config.use_reward_norm
-            else None
-        )
 
         self.actor = _MATD3Actor(
             num_agents=self.num_agents,
@@ -688,9 +511,6 @@ class CanonicalMATD3FP32(nn.Module):
             disc_dim=self.disc_dim,
             hidden_dims=config.hidden_dims,
             share_actor=self.share_actor,
-            actor_feature_norm=config.actor_feature_norm,
-            use_layer_norm=bool(config.use_layer_norm),
-            small_head_init=bool(config.small_head_init),
         )
         self.target_actor = copy.deepcopy(self.actor)
         self.target_actor.requires_grad_(False)
@@ -700,13 +520,13 @@ class CanonicalMATD3FP32(nn.Module):
             q_in_dim=self.q_in_dim,
             hidden_dims=config.hidden_dims,
             share_critic=self.share_critic,
-            use_layer_norm=bool(config.use_layer_norm),
         )
         self.target_critic = copy.deepcopy(self.critic)
         self.target_critic.requires_grad_(False)
 
         self.to(device=self.device, dtype=torch.float32)
 
+        is_cuda = self.device.type == "cuda"
         # Track2: Adam with independent per-agent steps; a dead actor must not
         # drift via optimizer momentum after previously active batches.
         self.actor_opt = ZeroDriftMaskedAdamFP32(
@@ -726,49 +546,7 @@ class CanonicalMATD3FP32(nn.Module):
             "_agent_mask_eye",
             torch.eye(self.num_agents, dtype=torch.bool, device=self.device),
         )
-        pending_shape = () if self.share_critic else (self.num_agents,)
-        self.register_buffer(
-            "_pending_critic_mask",
-            torch.zeros(pending_shape, dtype=torch.bool, device=self.device),
-        )
         self.update_steps: int = 0
-
-    @torch.no_grad()
-    def update_normalizers(
-        self,
-        obs: torch.Tensor,
-        reward: torch.Tensor,
-        done: torch.Tensor,
-        *,
-        alive_mask: Optional[torch.Tensor] = None,
-    ) -> None:
-        """Update observation & return-scaled reward normalizers on GPU (zero syncs)."""
-        if self.obs_norm is not None:
-            obs_f32 = obs.to(device=self.device, dtype=torch.float32)
-            alive = self.adapter.get_alive_mask(obs_f32, alive_mask)
-            self.obs_norm.update(obs_f32, mask=alive)
-        if self.rew_norm is not None:
-            self.rew_norm.update(reward, done)
-
-    def _norm_obs(self, obs: torch.Tensor) -> torch.Tensor:
-        if self.obs_norm is not None and self.cfg.use_obs_norm:
-            return self.obs_norm.normalize(obs)
-        return obs
-
-    @torch.no_grad()
-    def _actor_cont_head_norm(self) -> torch.Tensor:
-        """Mean Cauchy-Schwarz row norm (||w_k||_2 + |b_k|) of continuous actor head."""
-        if hasattr(self.actor, "cont_head_bound_norm"):
-            return self.actor.cont_head_bound_norm()
-        head = self.actor.mlp.net[-1]
-        c = self.cont_dim
-        if self.share_actor:
-            w = head.weight[:c]
-            b = head.bias[:c]
-            return (torch.linalg.vector_norm(w, ord=2, dim=-1) + b.abs()).mean()
-        w = head.weight[:, :, :c]
-        b = head.bias[:, :, :c].squeeze(1)
-        return (torch.linalg.vector_norm(w, ord=2, dim=1) + b.abs()).mean()
 
     def _build_state(
         self, obs: torch.Tensor, privileged: Optional[torch.Tensor] = None
@@ -808,8 +586,7 @@ class CanonicalMATD3FP32(nn.Module):
         """
         obs_f32 = obs.to(device=self.device, dtype=torch.float32)
         alive = self.adapter.get_alive_mask(obs_f32, alive_mask)
-        obs_norm = self._norm_obs(obs_f32)
-        cont_raw, disc_logits = self.actor(obs_norm)
+        cont_raw, disc_logits = self.actor(obs_f32)
 
         if explore:
             scale = self.cfg.expl_noise if noise_scale is None else noise_scale
@@ -852,7 +629,6 @@ class CanonicalMATD3FP32(nn.Module):
         next_priv = batch.get("next_privileged", None)
 
         bsz = obs.shape[0]
-        # Masks MUST be extracted from RAW unnormalized observations.
         alive = self.adapter.get_alive_mask(obs, batch.get("alive_mask", None))
         next_alive = self.adapter.get_alive_mask(next_obs, batch.get("next_alive_mask", None))
         # A replay time-row may be valid while every UAV in it is retired.
@@ -862,9 +638,6 @@ class CanonicalMATD3FP32(nn.Module):
         valid_world = valid_agent.any(dim=-1)
         critic_mask = valid_world.any() if self.share_critic else valid_agent.any(dim=0)
 
-        obs_norm = self._norm_obs(obs)
-        next_obs_norm = self._norm_obs(next_obs)
-        reward_eff = self.rew_norm.scale(reward) if self.rew_norm is not None and self.cfg.use_reward_norm else reward
 
         if self.disc_dim > 0:
             act_disc_idx = batch["act_disc"].to(dtype=torch.int64)
@@ -872,13 +645,13 @@ class CanonicalMATD3FP32(nn.Module):
         else:
             act_disc_oh = None
 
-        state = self._build_state(obs_norm, priv)
-        next_state = self._build_state(next_obs_norm, next_priv)
+        state = self._build_state(obs, priv)
+        next_state = self._build_state(next_obs, next_priv)
         replay_joint_act = self._pack_joint_action(act_cont, act_disc_oh)
 
         # ---- 1. Critic Update (every step) ----
         with torch.no_grad():
-            next_cont_raw, next_disc_logits = self.target_actor(next_obs_norm)
+            next_cont_raw, next_disc_logits = self.target_actor(next_obs)
             noise = (
                 torch.randn_like(next_cont_raw) * float(self.cfg.target_policy_noise)
             ).clamp(-float(self.cfg.noise_clip), float(self.cfg.noise_clip))
@@ -907,13 +680,13 @@ class CanonicalMATD3FP32(nn.Module):
             # Terminated ONLY (never truncated)
             not_term = 1.0 - terminated
             if not self.share_critic:
-                if reward_eff.ndim == 1:
-                    rew_t = reward_eff.unsqueeze(-1)
+                if reward.ndim == 1:
+                    rew_t = reward.unsqueeze(-1)
                 else:
-                    rew_t = reward_eff
+                    rew_t = reward
                 not_term_t = not_term.unsqueeze(-1)
             else:
-                rew_t = reward_eff.mean(dim=-1) if reward_eff.ndim == 2 else reward_eff
+                rew_t = reward.mean(dim=-1) if reward.ndim == 2 else reward
                 not_term_t = not_term
 
             y = rew_t + float(self.cfg.gamma) * not_term_t * target_q
@@ -922,17 +695,10 @@ class CanonicalMATD3FP32(nn.Module):
         q1, q2 = self.critic(q_in)
 
         w = (valid_world if self.share_critic else valid_agent).to(torch.float32)
-        err1 = (q1 - y).square()
-        err2 = (q2 - y).square()
-        if self.share_critic:
-            denom = w.sum().clamp_min(1.0)
-            loss_q1 = (w * err1).sum() / denom
-            loss_q2 = (w * err2).sum() / denom
-            critic_loss = loss_q1 + loss_q2
-        else:
-            # S2-03: normalize each independent critic over its own valid batch rows
-            denom_per_agent = w.sum(dim=0).clamp_min(1.0)
-            critic_loss = (((w * err1).sum(dim=0) + (w * err2).sum(dim=0)) / denom_per_agent).sum()
+        denom = w.sum().clamp_min(1.0)
+        loss_q1 = (w * (q1 - y).square()).sum() / denom
+        loss_q2 = (w * (q2 - y).square()).sum() / denom
+        critic_loss = loss_q1 + loss_q2
 
         self.critic_opt.zero_grad(set_to_none=True)
         critic_loss.backward()
@@ -943,228 +709,107 @@ class CanonicalMATD3FP32(nn.Module):
             num_agents=self.num_agents,
         )
         self.critic_opt.step(critic_mask)
-        # S2-04 (T2-19): accumulate active critic mask across policy_delay steps
-        self._pending_critic_mask |= critic_mask
 
         self.update_steps += 1
         actor_loss = torch.zeros((), dtype=torch.float32, device=self.device)
-        pre_tanh_l2_penalty = torch.zeros((), dtype=torch.float32, device=self.device)
-        actor_diagnostics_count = torch.zeros((), dtype=torch.float32, device=self.device)
-        actor_sat95 = torch.zeros((), dtype=torch.float32, device=self.device)
-        actor_sat99 = torch.zeros((), dtype=torch.float32, device=self.device)
-        actor_tanh_grad_mean = torch.zeros((), dtype=torch.float32, device=self.device)
 
         # ---- 2. Delayed Actor & Polyak Target Update ----
         if self.update_steps % int(self.cfg.policy_delay) == 0:
-            if self.update_steps > int(self.cfg.critic_warmup_updates):
-                self.critic.requires_grad_(False)
-                try:
-                    pi_cont_raw, pi_disc_logits, pre_tanh_logits = self.actor(
-                        obs_norm, return_pre_tanh=True
+            self.critic.requires_grad_(False)
+            try:
+                pi_cont_raw, pi_disc_logits = self.actor(obs)
+                pi_cont = self.adapter.apply_continuous(pi_cont_raw, alive)
+
+                if self.disc_dim > 0:
+                    assert pi_disc_logits is not None
+                    valid_disc = self.adapter.get_valid_disc_mask(
+                        obs, alive, batch.get("valid_disc_mask", None)
                     )
-                    pi_cont = self.adapter.apply_continuous(pi_cont_raw, alive)
-
-                    if self.disc_dim > 0:
-                        assert pi_disc_logits is not None
-                        valid_disc = self.adapter.get_valid_disc_mask(
-                            obs, alive, batch.get("valid_disc_mask", None)
-                        )
-                        pi_oh, pi_idx = masked_st_gumbel_softmax(
-                            pi_disc_logits,
-                            valid_disc,
-                            tau=self.cfg.gumbel_tau,
-                            add_gumbel_noise=True,
-                        )
-                        pi_oh, _ = self.adapter.apply_discrete_dead_mask(pi_oh, pi_idx, alive)
-                        pi_act_per_agent = torch.cat([pi_cont, pi_oh], dim=-1)  # (B, N, A)
-                        replay_act_per_agent = torch.cat([act_cont, act_disc_oh], dim=-1)  # (B, N, A)
-                    else:
-                        pi_act_per_agent = pi_cont
-                        replay_act_per_agent = act_cont
-
-                    use_counterfactual = (
-                        (not self.share_actor)
-                        or (not self.share_critic)
-                        or self.cfg.counterfactual_actor
+                    pi_oh, pi_idx = masked_st_gumbel_softmax(
+                        pi_disc_logits,
+                        valid_disc,
+                        tau=self.cfg.gumbel_tau,
+                        add_gumbel_noise=True,
                     )
+                    pi_oh, _ = self.adapter.apply_discrete_dead_mask(pi_oh, pi_idx, alive)
+                    pi_act_per_agent = torch.cat([pi_cont, pi_oh], dim=-1)  # (B, N, A)
+                    replay_act_per_agent = torch.cat([act_cont, act_disc_oh], dim=-1)  # (B, N, A)
+                else:
+                    pi_act_per_agent = pi_cont
+                    replay_act_per_agent = act_cont
 
-                    if not use_counterfactual:
-                        # Shared cooperative joint update (1 critic forward)
-                        pi_joint = pi_act_per_agent.reshape(bsz, -1)
-                        q1_pi = self.critic.q1_forward(torch.cat([state, pi_joint], dim=-1))
-                        team_alive = alive.any(dim=-1).to(dtype=torch.float32)
-                        if valid_sample is not None:
-                            team_alive = team_alive * valid_sample.to(dtype=torch.float32)
-                        actor_loss = -(q1_pi * team_alive).sum() / team_alive.sum().clamp_min(1.0)
-                    else:
-                        # Batched counterfactual replacement: (N, B, N, A) with ZERO Python loop
-                        # Agent i uses pi_act_per_agent[:, i]; teammates j != i use replay actions.
-                        eye = self._agent_mask_eye.view(self.num_agents, 1, self.num_agents, 1)
-                        cf_acts = torch.where(
-                            eye,
-                            pi_act_per_agent.unsqueeze(0),
-                            replay_act_per_agent.unsqueeze(0).detach(),
-                        ).reshape(self.num_agents, bsz, -1)  # (N, B, N*A)
-                        cf_state = state.unsqueeze(0).expand(self.num_agents, -1, -1)
-                        cf_q_in = torch.cat([cf_state, cf_acts], dim=-1)  # (N, B, q_in)
-
-                        if self.share_critic:
-                            q1_cf = self.critic.q1_forward(
-                                cf_q_in.reshape(self.num_agents * bsz, -1)
-                            ).reshape(self.num_agents, bsz).transpose(0, 1)  # (B, N)
-                        else:
-                            q1_cf = self.critic.q1_forward(cf_q_in)  # (B, N)
-
-                        m = alive.to(dtype=torch.float32)
-                        if valid_sample is not None:
-                            m = m * valid_sample.to(dtype=torch.float32).unsqueeze(-1)
-                        per_agent_loss = -(q1_cf * m).sum(dim=0) / m.sum(dim=0).clamp_min(1.0)
-                        actor_loss = per_agent_loss.mean()
-
-                    liveness = valid_agent.to(torch.float32).unsqueeze(-1)
-                    learned_axes = self._pre_tanh_learned_mask.view(1, 1, -1)
-                    reg_mask = liveness * learned_axes
-
-                    if float(self.cfg.pre_tanh_l2_weight) > 0.0:
-                        # Crucially operate on RAW logits, not atanh(tanh(z)):
-                        # the latter has zero gradient after FP32 tanh saturation.
-                        tau_dz = float(self.cfg.pre_tanh_deadzone_tau)
-                        if tau_dz > 0.0:
-                            reg_sq = F.relu(pre_tanh_logits.abs() - tau_dz).square()
-                        else:
-                            reg_sq = pre_tanh_logits.square()
-                        if self.share_actor:
-                            pre_tanh_l2_penalty = (
-                                (reg_sq * reg_mask).sum()
-                                / reg_mask.sum().clamp_min(1.0)
-                            )
-                        else:
-                            per_agent_reg = (
-                                (reg_sq * reg_mask).sum(dim=(0, 2))
-                                / reg_mask.sum(dim=(0, 2)).clamp_min(1.0)
-                            )
-                            pre_tanh_l2_penalty = per_agent_reg.mean()
-                        actor_loss = actor_loss + float(self.cfg.pre_tanh_l2_weight) * pre_tanh_l2_penalty
-
-                    with torch.no_grad():
-                        actor_diagnostics_count = reg_mask.sum()
-                        sat_denom = actor_diagnostics_count.clamp_min(1.0)
-                        abs_z = pre_tanh_logits.detach().abs()
-                        actor_sat95 = (
-                            ((abs_z > 1.8317808).to(dtype=torch.float32) * reg_mask).sum()
-                            / sat_denom
-                        )
-                        actor_sat99 = (
-                            ((abs_z > 2.6466524).to(dtype=torch.float32) * reg_mask).sum()
-                            / sat_denom
-                        )
-                        actor_tanh_grad_mean = (
-                            ((1.0 - pi_cont_raw.detach().square()) * reg_mask).sum()
-                            / sat_denom
-                        )
-
-                    self.actor_opt.zero_grad(set_to_none=True)
-                    actor_loss.backward()
-                    _clip_grad_norm_batched_or_global(
-                        self._actor_params,
-                        self.cfg.grad_clip_norm,
-                        per_agent_dim0=not self.share_actor,
-                        num_agents=self.num_agents,
-                    )
-                    actor_valid = alive
-                    if valid_sample is not None:
-                        actor_valid = actor_valid & valid_sample.to(dtype=torch.bool).unsqueeze(-1)
-                    actor_mask = (
-                        actor_valid.any(dim=0) if not self.share_actor else actor_valid.any()
-                    )
-                    self.actor_opt.step(actor_mask)
-                finally:
-                    self.critic.requires_grad_(True)
-
-                _foreach_polyak_update(
-                    self._target_actor_params,
-                    self._actor_params,
-                    self.cfg.tau,
-                    active=actor_mask,
+                use_counterfactual = (
+                    (not self.share_actor)
+                    or (not self.share_critic)
+                    or self.cfg.counterfactual_actor
                 )
 
-            _foreach_polyak_update(
-                self._target_critic_params,
-                self._critic_params,
-                self.cfg.tau,
-                active=self._pending_critic_mask,
-            )
-            self._pending_critic_mask.zero_()
+                if not use_counterfactual:
+                    # Shared cooperative joint update (1 critic forward)
+                    pi_joint = pi_act_per_agent.reshape(bsz, -1)
+                    q1_pi = self.critic.q1_forward(torch.cat([state, pi_joint], dim=-1))
+                    team_alive = alive.any(dim=-1).to(dtype=torch.float32)
+                    if valid_sample is not None:
+                        team_alive = team_alive * valid_sample.to(dtype=torch.float32)
+                    actor_loss = -(q1_pi * team_alive).sum() / team_alive.sum().clamp_min(1.0)
+                else:
+                    # Batched counterfactual replacement: (N, B, N, A) with ZERO Python loop
+                    # Agent i uses pi_act_per_agent[:, i]; teammates j != i use replay actions.
+                    eye = self._agent_mask_eye.view(self.num_agents, 1, self.num_agents, 1)
+                    cf_acts = torch.where(
+                        eye,
+                        pi_act_per_agent.unsqueeze(0),
+                        replay_act_per_agent.unsqueeze(0).detach(),
+                    ).reshape(self.num_agents, bsz, -1)  # (N, B, N*A)
+                    cf_state = state.unsqueeze(0).expand(self.num_agents, -1, -1)
+                    cf_q_in = torch.cat([cf_state, cf_acts], dim=-1)  # (N, B, q_in)
+
+                    if self.share_critic:
+                        q1_cf = self.critic.q1_forward(
+                            cf_q_in.reshape(self.num_agents * bsz, -1)
+                        ).reshape(self.num_agents, bsz).transpose(0, 1)  # (B, N)
+                    else:
+                        q1_cf = self.critic.q1_forward(cf_q_in)  # (B, N)
+
+                    m = alive.to(dtype=torch.float32)
+                    if valid_sample is not None:
+                        m = m * valid_sample.to(dtype=torch.float32).unsqueeze(-1)
+                    per_agent_loss = -(q1_cf * m).sum(dim=0) / m.sum(dim=0).clamp_min(1.0)
+                    actor_loss = per_agent_loss.mean()
+
+                self.actor_opt.zero_grad(set_to_none=True)
+                actor_loss.backward()
+                _clip_grad_norm_batched_or_global(
+                    self._actor_params,
+                    self.cfg.grad_clip_norm,
+                    per_agent_dim0=not self.share_actor,
+                    num_agents=self.num_agents,
+                )
+                actor_valid=alive
+                if valid_sample is not None:
+                    actor_valid=actor_valid & valid_sample.to(dtype=torch.bool).unsqueeze(-1)
+                actor_mask=(actor_valid.any(dim=0) if not self.share_actor
+                            else actor_valid.any())
+                self.actor_opt.step(actor_mask)
+            finally:
+                self.critic.requires_grad_(True)
+
+            _foreach_polyak_update(self._target_actor_params,self._actor_params,
+                                    self.cfg.tau,active=actor_mask)
+            _foreach_polyak_update(self._target_critic_params,self._critic_params,
+                                    self.cfg.tau,active=critic_mask)
 
         return {
             "critic_loss": critic_loss.detach(),
             "actor_loss": actor_loss.detach(),
-            "pre_tanh_l2_penalty": pre_tanh_l2_penalty.detach(),
             "q1_mean": q1.detach().mean(),
             "q2_mean": q2.detach().mean(),
             "target_q_mean": y.detach().mean(),
-            "actor_diagnostics_count": actor_diagnostics_count.detach(),
-            "actor_diagnostics_measured": (actor_diagnostics_count > 0).detach(),
-            "actor_component_tanh_grad_mean": actor_tanh_grad_mean.detach(),
-            "actor_sat95": actor_sat95.detach(),
-            "actor_sat99": actor_sat99.detach(),
-            "actor_tanh_grad_mean": actor_tanh_grad_mean.detach(),
-            "actor_cont_head_norm": self._actor_cont_head_norm().detach(),
         }
-
-    def actor_state_dict_cpu(self) -> Dict[str, object]:
-        """Lightweight CPU snapshot of actor (+ optional obs_norm) for async eval."""
-        snap: Dict[str, object] = {
-            "_actor_contract": actor_contract(self),
-            "actor": {k: v.detach().to("cpu", copy=True) for k, v in self.actor.state_dict().items()},
-        }
-        if self.obs_norm is not None:
-            snap["obs_norm"] = {
-                k: v.detach().to("cpu", copy=True) for k, v in self.obs_norm.state_dict().items()
-            }
-        return snap
-
-    def load_actor_state_dict(self, snapshot: Dict[str, object]) -> None:
-        """Load lightweight actor (+ optional obs_norm) snapshot onto ``self.device``."""
-        validate_actor_snapshot(self, snapshot)
-        if "actor" in snapshot and isinstance(snapshot["actor"], dict):
-            self.actor.load_state_dict(
-                {k: v.to(device=self.device, non_blocking=True) for k, v in snapshot["actor"].items()},
-                strict=True,
-            )
-            if self.obs_norm is not None and "obs_norm" in snapshot and isinstance(snapshot["obs_norm"], dict):
-                self.obs_norm.load_state_dict(
-                    {k: v.to(device=self.device, non_blocking=True) for k, v in snapshot["obs_norm"].items()},
-                    strict=True,
-                )
-        else:
-            self.actor.load_state_dict(
-                {k: v.to(device=self.device, non_blocking=True) for k, v in snapshot.items()},
-                strict=True,
-            )
-
-    def load_state_dict(
-        self,
-        state_dict: Mapping[str, torch.Tensor],
-        strict: bool = True,
-        assign: bool = False,
-    ):
-        sd = dict(state_dict)
-        if (
-            self.rew_norm is not None
-            and "rew_norm.G_r" in sd
-            and sd["rew_norm.G_r"].shape != self.rew_norm.G_r.shape
-        ):
-            self.rew_norm.G_r = torch.zeros_like(sd["rew_norm.G_r"], device=self.device)
-            self.rew_norm.num_envs = int(sd["rew_norm.G_r"].shape[0])
-        if "_pending_critic_mask" not in sd:
-            sd["_pending_critic_mask"] = torch.zeros_like(self._pending_critic_mask)
-        return super().load_state_dict(sd, strict=strict, assign=assign)
 
     def save(self, path: Union[str, Path]) -> None:
-        """Save model, optimizers, config, normalizers, and update counter."""
+        """Save model, optimizers, config, and update counter."""
         ckpt = {
-            "learner_class": type(self).__name__,
             "config": asdict(self.cfg),
             "model_state_dict": self.state_dict(),
             "actor_opt": self.actor_opt.state_dict(),
@@ -1178,7 +823,6 @@ class CanonicalMATD3FP32(nn.Module):
     ) -> Dict[str, object]:
         """Load checkpoint onto ``self.device``."""
         ckpt = torch.load(str(path), map_location=self.device, weights_only=False)
-        validate_native_checkpoint(self, ckpt, load_optimizers=load_optimizers)
         self.load_state_dict(ckpt["model_state_dict"])
         if load_optimizers and "actor_opt" in ckpt and "critic_opt" in ckpt:
             self.actor_opt.load_state_dict(ckpt["actor_opt"])

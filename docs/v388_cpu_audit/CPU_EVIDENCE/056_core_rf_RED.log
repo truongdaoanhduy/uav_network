@@ -1,0 +1,41 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+______ test_alive_silent_keeps_selected_power_and_dead_maps_to_minimum[0] ______
+
+dest = 0
+
+    @pytest.mark.parametrize('dest',[0,1])
+    def test_alive_silent_keeps_selected_power_and_dead_maps_to_minimum(dest):
+        obs=torch.zeros(2,21);obs[0,9]=1.
+        cont=torch.tensor([[.2,-.3,.75],[.2,-.3,.75]],requires_grad=True)
+        out=canonical_continuous(cont,obs,torch.full((2,),dest),learn_power=True)
+>       torch.testing.assert_close(out[0],cont[0])
+E       AssertionError: Tensor-likes are not close!
+E       
+E       Mismatched elements: 1 / 3 (33.3%)
+E       Greatest absolute difference: 0.75 at index (2,) (up to 1e-05 allowed)
+E       Greatest relative difference: 1.0 at index (2,) (up to 1.3e-06 allowed)
+
+tests/test_v388_core_rf_canonical.py:11: AssertionError
+______ test_alive_silent_keeps_selected_power_and_dead_maps_to_minimum[1] ______
+
+dest = 1
+
+    @pytest.mark.parametrize('dest',[0,1])
+    def test_alive_silent_keeps_selected_power_and_dead_maps_to_minimum(dest):
+        obs=torch.zeros(2,21);obs[0,9]=1.
+        cont=torch.tensor([[.2,-.3,.75],[.2,-.3,.75]],requires_grad=True)
+        out=canonical_continuous(cont,obs,torch.full((2,),dest),learn_power=True)
+        torch.testing.assert_close(out[0],cont[0])
+>       torch.testing.assert_close(out[1],torch.tensor([0.,0.,-1.]))
+E       AssertionError: Tensor-likes are not close!
+E       
+E       Mismatched elements: 1 / 3 (33.3%)
+E       Greatest absolute difference: 1.0 at index (2,) (up to 1e-05 allowed)
+E       Greatest relative difference: 1.0 at index (2,) (up to 1.3e-06 allowed)
+
+tests/test_v388_core_rf_canonical.py:12: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_v388_core_rf_canonical.py::test_alive_silent_keeps_selected_power_and_dead_maps_to_minimum[0]
+FAILED tests/test_v388_core_rf_canonical.py::test_alive_silent_keeps_selected_power_and_dead_maps_to_minimum[1]
+2 failed in 1.15s

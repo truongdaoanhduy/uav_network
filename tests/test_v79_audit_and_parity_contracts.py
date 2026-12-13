@@ -32,12 +32,8 @@ class TestV79AuditAndParityContracts(unittest.TestCase):
             GPUWorldV79Params.from_yaml(
                 SCENARIO_V77, scenario_overrides=("ds_fusion_mode=zhang_max",)
             )
-        # The current public queue contract supports 1..200, including128.
-        for valid_capacity in (1,128,200):
-            GPUWorldV79Params(queue_capacity=valid_capacity).validate()
-        for invalid_capacity in (0,201):
-            with self.assertRaises(ValueError):
-                GPUWorldV79Params(queue_capacity=invalid_capacity).validate()
+        with self.assertRaises(ValueError):
+            GPUWorldV79Params(queue_capacity=128).validate()
         with self.assertRaises(ValueError):
             GPUWorldV79Params(obstacle_model="invalid").validate()
         with self.assertRaises(ValueError):

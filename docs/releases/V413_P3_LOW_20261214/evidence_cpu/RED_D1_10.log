@@ -1,0 +1,9 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________________ test_weighted_c3_verified_local_oracle_is_zero ________________
+tests/test_v413_p3_d1_10_c3_diagnostic_alignment.py:18: in test_weighted_c3_verified_local_oracle_is_zero
+    assert "world.params.c3_gates_cognition_v401 else" in source[start:start+200]
+E   assert 'world.params.c3_gates_cognition_v401 else' in "local_info=(oracle_cog if (world.params.enforce_xue_blackout_c3_v395 and world.params.neighbor82_v377)\n                    else oracle_information)\n        sum_fields['v393_adjusted_mission_total']+=f"
+=========================== short test summary info ============================
+FAILED tests/test_v413_p3_d1_10_c3_diagnostic_alignment.py::test_weighted_c3_verified_local_oracle_is_zero
+1 failed in 2.38s

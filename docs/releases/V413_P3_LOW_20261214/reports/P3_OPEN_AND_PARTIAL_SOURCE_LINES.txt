@@ -1,0 +1,50 @@
+D2-05 RAW BATTERY CHECKS
+research/zhang_xue/src/zhang_xue/gpu/zhang_wall_motion_v400.py:61:            if battery[e,u]<=0.0:
+research/zhang_xue/src/zhang_xue/gpu/zhang_wall_motion_v400.py:103:            if battery[e,u]<=0.0:
+research/zhang_xue/src/zhang_xue/gpu/zhang_wall_motion_v400.py:129:            if battery[e,u]<=0.0:
+research/zhang_xue/src/zhang_xue/gpu/zhang_wall_motion_v400.py:172:            if battery[e,u]<=0.0:
+research/zhang_xue/src/zhang_xue/gpu/zhang_obstacle3_v332.py:164:        if battery[e,u]<=0.0:
+research/zhang_xue/src/zhang_xue/gpu/zhang_obstacle3_v332.py:177:        if battery[e,u]<=0.0:
+research/zhang_xue/src/zhang_xue/gpu/kernels/radio_energy_v383.py:88:            if battery[e,u]<=0.0:
+D4-11 RX LOCK CALLERS
+research/zhang_xue/src/zhang_xue/gpu/kernels/event_phases_v395.py:52:                        _v316_finish_source_direct_ack(NV411_v316_finish_source_direct_ack_0(ack_extra_energy_j_v392=s.ack_extra_energy_j_v392,active_slot=s.active_slot,backoff_rem=s.backoff_rem,deadline=s.deadline,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_pid=s.direct_ack_pid,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,frozen=s.frozen,gain=s.gain,now=s.now,q_count=s.q_count,q_order=s.q_order),NV411_v316_finish_source_direct_ack_1(q_used=s.q_used,radio_alive=s.radio_alive,retries=s.retries,rx_corrupt=s.rx_corrupt,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf=s.rx_interf,rx_interf_energy=s.rx_interf_energy,rx_interf_inst=s.rx_interf_inst,rx_interf_last_us=s.rx_interf_last_us,rx_lock=s.rx_lock,rx_lock_direct_ack=s.rx_lock_direct_ack,rx_lock_dur_us=s.rx_lock_dur_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,rx_sig=s.rx_sig,rx_sig_energy=s.rx_sig_energy),NV411_v316_finish_source_direct_ack_2(source_direct_ack_last_sinr_db=s.source_direct_ack_last_sinr_db,source_direct_ack_phy_fail=s.source_direct_ack_phy_fail,source_direct_ack_phy_ok=s.source_direct_ack_phy_ok,state=s.state,stats_mac_ack=s.stats_mac_ack,tx_airtime=s.tx_airtime,tx_pkt_id=s.tx_pkt_id,tx_power_current=s.tx_power_current,wait_ack_deadline=s.wait_ack_deadline,wait_ack_nh=s.wait_ack_nh,wait_ack_pid=s.wait_ack_pid),dims,e,r,ack_k,noise_w,snr_th)
+research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py:209:                        if int(s.rx_lock[e,rx])==r:
+research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py:210:                            s.rx_lock[e,rx]=wp.int8(-1)
+research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py:211:                            s.rx_lock_direct_ack[e,rx]=wp.uint8(0)
+research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py:212:                            s.rx_corrupt[e,rx]=wp.uint8(0)
+research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py:215:                            s.rx_lock_dur_us[e,rx]=0
+research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py:276:            tx = int(s.rx_lock[e, r])
+research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py:279:                    s.rx_lock[e, r] = wp.int8(-1)
+research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py:280:                    s.rx_corrupt[e, r] = wp.uint8(0)
+research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py:283:                    s.rx_lock_direct_ack[e, r] = wp.uint8(0)
+research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py:296:                        s.rx_interf_inst[e, r] = _sum_interf_v67(s.direct_ack_end,s.direct_ack_power_v392,s.dsdv_purge_due,s.frame_tx_power,s.gain,s.now,s.radio_alive,s.rx_lock_direct_ack,s.state,dims,e,r,tx,tx_p)
+research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py:300:                        interf = _sum_interf_v67(s.direct_ack_end,s.direct_ack_power_v392,s.dsdv_purge_due,s.frame_tx_power,s.gain,s.now,s.radio_alive,s.rx_lock_direct_ack,s.state, dims, e, r, tx, tx_p)
+research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py:302:                            s.rx_corrupt[e, r] = wp.uint8(1)
+research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py:327:                if int(s.rx_lock[e, rx]) >= 0:
+research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py:344:            rx_lock_th = cca_th if dims.rx_lock_on_cca != 0 else noise_w * snr_th
+research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py:345:            if (int(s.rx_lock[e, rx]) < 0 and
+research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py:347:                p_rx >= rx_lock_th):
+research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py:348:                s.rx_lock[e, rx] = wp.int8(tx)
+research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py:349:                s.rx_lock_direct_ack[e, rx] = wp.uint8(1)
+research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py:350:                s.rx_corrupt[e, rx] = wp.uint8(0)
+research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py:352:                s.rx_interf[e, rx] = _sum_interf_v67(s.direct_ack_end,s.direct_ack_power_v392,s.dsdv_purge_due,s.frame_tx_power,s.gain,s.now,s.radio_alive,s.rx_lock_direct_ack,s.state,dims,e,rx,tx,tx_p)
+research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py:354:                    s.rx_lock_dur_us[e, rx] = TX_MAC_ACK_US
+research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py:381:            _refresh_interf_v307(s.direct_ack_end,s.direct_ack_power_v392,s.dsdv_purge_due,s.frame_tx_power,s.gain,s.now,s.radio_alive,s.rx_interf_inst,s.rx_lock,s.rx_lock_direct_ack,s.state,dims,e,tx_p)
+research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py:391:                if int(nv_1.rx_lock[e, rx]) >= 0:
+research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py:402:        if rx >= 0 and (dims.route_mode == 2 or (int(nv_1.rx_lock[e, rx]) == tx and nv_1.rx_lock_direct_ack[e, rx] != wp.uint8(0))):
+research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py:407:                duration = wp.max(1.0, float(nv_1.rx_lock_dur_us[e, rx]))
+research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py:409:            ok = ((dims.route_mode == 2 or nv_1.rx_corrupt[e, rx] == wp.uint8(0)) and
+research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py:418:            nv_1.rx_lock[e, rx] = wp.int8(-1)
+research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py:419:            nv_1.rx_lock_direct_ack[e, rx] = wp.uint8(0)
+research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py:420:            nv_1.rx_corrupt[e, rx] = wp.uint8(0)
+research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py:422:                nv_1.rx_lock_dur_us[e,rx] = 0
+research/zhang_xue/src/zhang_xue/gpu/kernels/event_queue_v383.py:461:            _refresh_interf_v307(nv_0.direct_ack_end,nv_0.direct_ack_power_v392,nv_0.dsdv_purge_due,nv_0.frame_tx_power,nv_0.gain,nv_0.now,nv_1.radio_alive,nv_1.rx_interf_inst,nv_1.rx_lock,nv_1.rx_lock_direct_ack,nv_2.state,dims,e,nv_2.tx_power_current[e])
+D5-05 FILES OVER 500
+  2182 baselines_clean/unified_e2e_train_eval_2xt4.py
+  1133 scripts/gpu/run_v81_real_rollout.py
+   831 baselines_clean/matd3_benchmarl_fp32.py
+   794 baselines_clean/fast_train_eval_2xt4.py
+   754 baselines_clean/masac_benchmarl_fp32.py
+  5694 total
+D5-06 METRICS BATCH
+57:        ).cpu().numpy()

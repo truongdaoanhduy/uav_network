@@ -130,17 +130,15 @@ def simulate_case(*,seed:int,power_w:float,frame_bytes:int,steps:int,
 
         # These are end-of-second STATE SAMPLES, NOT event-integrated
         # CCA-busy durations or complete collision counts.
-        # Only the first n_radio slots are backoff timers. The remaining
-        # packed slots hold ACK identity metadata, not extra radios.
-        n_radio=int(w.network.dims.n_radio)
-        rem=n["backoff_rem"].numpy()[0,:n_radio]
+        # The second n_radio entries hold owner packet IDs, not backoffs.
+        rem=n["backoff_rem"].numpy()[0,:int(w.network.dims.n_radio)]
         frozen=n["frozen"].numpy()[0]
         states=n["state"].numpy()[0]
         q_count=n["q_count"].numpy()[0]
         totals["sampled_radio_backoff_or_frozen"]+=int(((rem>0)|(frozen!=0)).sum())
         totals["sampled_radio_queue_nonempty"]+=int((q_count>0).sum())
         totals["sampled_radio_busy_state"]+=int((states!=0).sum())
-        totals["sampled_radio_observations"]+=n_radio
+        totals["sampled_radio_observations"]+=7
 
         # SNR-only eligibility under actual dynamic geometry and blackout
         # gain. This is NOT actual SINR during simultaneous transmit events.

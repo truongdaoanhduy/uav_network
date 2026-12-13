@@ -1,0 +1,166 @@
+FFFFFFF                                                                  [100%]
+=================================== FAILURES ===================================
+_ test_return_normalizer_final_reward_included_before_reset_and_next_episode_clean _
+
+    def test_return_normalizer_final_reward_included_before_reset_and_next_episode_clean():
+        n=ReturnScaledRewardNormalizerFP32(num_envs=1,gamma=0.9,device='cpu')
+        n.update(torch.tensor([2.],dtype=torch.float32),torch.tensor([0.]))
+        assert torch.equal(n.G_r,torch.tensor([2.]))
+        n.update(torch.tensor([5.]),torch.tensor([1.]))
+>       assert torch.equal(n.G_r,torch.tensor([0.])), f'G_r after final transition MUST be zero, got {n.G_r}'
+E       AssertionError: G_r after final transition MUST be zero, got tensor([5.])
+E       assert False
+E        +  where False = <built-in method equal of type object at 0x7ee943780fc0>(tensor([5.]), tensor([0.]))
+E        +    where <built-in method equal of type object at 0x7ee943780fc0> = torch.equal
+E        +    and   tensor([5.]) = ReturnScaledRewardNormalizerFP32().G_r
+E        +    and   tensor([0.]) = <built-in method tensor of type object at 0x7ee943780fc0>([0.0])
+E        +      where <built-in method tensor of type object at 0x7ee943780fc0> = torch.tensor
+
+tests/test_v395_four_algo_deep_contracts.py:46: AssertionError
+_ test_distributional_no_parameter_or_optimizer_drift_on_all_invalid[True-fast] _
+
+algo = 'fast', share_param = True
+
+    @pytest.mark.parametrize('algo',['fast','flash'])
+    @pytest.mark.parametrize('share_param',[True,False])
+    def test_distributional_no_parameter_or_optimizer_drift_on_all_invalid(algo,share_param):
+        torch.manual_seed(77)
+        model=create_agent(algo,share_param)
+        b=small_batch(valid=True)
+        model.update(b)
+        # warm-up done; active optimizers retain momentum
+        before=snapshot(model)
+        opt_a=copy.deepcopy(model.actor_opt.state_dict())
+        opt_c=copy.deepcopy(model.critic_opt.state_dict())
+        b0=small_batch(valid=False,seed=999)
+        model.update(b0)
+        after=snapshot(model)
+        bad=diff(before,after)
+>       assert not bad, f'{algo} shared={share_param}: param/buffers changed on invalid batch: {bad[:15]}'
+E       AssertionError: fast shared=True: param/buffers changed on invalid batch: ['actor.embedder.dense.weight', 'actor.embedder.scaler.weight', 'actor.blocks.0.fc1.weight', 'actor.blocks.0.fc2.weight', 'actor.blocks.0.alpha_scaler.weight', 'actor.head.weight', 'actor.head.bias', 'target_actor.embedder.dense.weight', 'target_actor.embedder.scaler.weight', 'target_actor.blocks.0.fc1.weight', 'target_actor.blocks.0.fc2.weight', 'target_actor.blocks.0.alpha_scaler.weight', 'target_actor.head.weight', 'target_actor.head.bias', 'critic.q1.embedder.dense.weight']
+E       assert not ['actor.embedder.dense.weight', 'actor.embedder.scaler.weight', 'actor.blocks.0.fc1.weight', 'actor.blocks.0.fc2.weight', 'actor.blocks.0.alpha_scaler.weight', 'actor.head.weight', ...]
+
+tests/test_v395_four_algo_deep_contracts.py:68: AssertionError
+_ test_distributional_no_parameter_or_optimizer_drift_on_all_invalid[True-flash] _
+
+algo = 'flash', share_param = True
+
+    @pytest.mark.parametrize('algo',['fast','flash'])
+    @pytest.mark.parametrize('share_param',[True,False])
+    def test_distributional_no_parameter_or_optimizer_drift_on_all_invalid(algo,share_param):
+        torch.manual_seed(77)
+        model=create_agent(algo,share_param)
+        b=small_batch(valid=True)
+        model.update(b)
+        # warm-up done; active optimizers retain momentum
+        before=snapshot(model)
+        opt_a=copy.deepcopy(model.actor_opt.state_dict())
+        opt_c=copy.deepcopy(model.critic_opt.state_dict())
+        b0=small_batch(valid=False,seed=999)
+        model.update(b0)
+        after=snapshot(model)
+        bad=diff(before,after)
+>       assert not bad, f'{algo} shared={share_param}: param/buffers changed on invalid batch: {bad[:15]}'
+E       AssertionError: flash shared=True: param/buffers changed on invalid batch: ['actor.embedder.dense.weight', 'actor.embedder.scaler.weight', 'actor.blocks.0.fc1.weight', 'actor.blocks.0.fc2.weight', 'actor.blocks.0.alpha_scaler.weight', 'actor.head.weight', 'actor.head.bias', 'critic.embedder.dense.weight', 'critic.embedder.scaler.weight', 'critic.blocks.0.fc1.weight', 'critic.blocks.0.fc2.weight', 'critic.blocks.0.alpha_scaler.weight', 'critic.head.weight', 'critic.head.bias', 'target_critic.embedder.dense.weight']
+E       assert not ['actor.embedder.dense.weight', 'actor.embedder.scaler.weight', 'actor.blocks.0.fc1.weight', 'actor.blocks.0.fc2.weight', 'actor.blocks.0.alpha_scaler.weight', 'actor.head.weight', ...]
+
+tests/test_v395_four_algo_deep_contracts.py:68: AssertionError
+_ test_distributional_no_parameter_or_optimizer_drift_on_all_invalid[False-fast] _
+
+algo = 'fast', share_param = False
+
+    @pytest.mark.parametrize('algo',['fast','flash'])
+    @pytest.mark.parametrize('share_param',[True,False])
+    def test_distributional_no_parameter_or_optimizer_drift_on_all_invalid(algo,share_param):
+        torch.manual_seed(77)
+        model=create_agent(algo,share_param)
+        b=small_batch(valid=True)
+        model.update(b)
+        # warm-up done; active optimizers retain momentum
+        before=snapshot(model)
+        opt_a=copy.deepcopy(model.actor_opt.state_dict())
+        opt_c=copy.deepcopy(model.critic_opt.state_dict())
+        b0=small_batch(valid=False,seed=999)
+        model.update(b0)
+        after=snapshot(model)
+        bad=diff(before,after)
+>       assert not bad, f'{algo} shared={share_param}: param/buffers changed on invalid batch: {bad[:15]}'
+E       AssertionError: fast shared=False: param/buffers changed on invalid batch: ['actor.embedder.dense.weight', 'actor.embedder.scaler.weight', 'actor.blocks.0.fc1.weight', 'actor.blocks.0.fc2.weight', 'actor.blocks.0.alpha_scaler.weight', 'actor.head.weight', 'actor.head.bias', 'target_actor.embedder.dense.weight', 'target_actor.embedder.scaler.weight', 'target_actor.blocks.0.fc1.weight', 'target_actor.blocks.0.fc2.weight', 'target_actor.blocks.0.alpha_scaler.weight', 'target_actor.head.weight', 'target_actor.head.bias', 'critic.q1.embedder.dense.weight']
+E       assert not ['actor.embedder.dense.weight', 'actor.embedder.scaler.weight', 'actor.blocks.0.fc1.weight', 'actor.blocks.0.fc2.weight', 'actor.blocks.0.alpha_scaler.weight', 'actor.head.weight', ...]
+
+tests/test_v395_four_algo_deep_contracts.py:68: AssertionError
+_ test_distributional_no_parameter_or_optimizer_drift_on_all_invalid[False-flash] _
+
+algo = 'flash', share_param = False
+
+    @pytest.mark.parametrize('algo',['fast','flash'])
+    @pytest.mark.parametrize('share_param',[True,False])
+    def test_distributional_no_parameter_or_optimizer_drift_on_all_invalid(algo,share_param):
+        torch.manual_seed(77)
+        model=create_agent(algo,share_param)
+        b=small_batch(valid=True)
+        model.update(b)
+        # warm-up done; active optimizers retain momentum
+        before=snapshot(model)
+        opt_a=copy.deepcopy(model.actor_opt.state_dict())
+        opt_c=copy.deepcopy(model.critic_opt.state_dict())
+        b0=small_batch(valid=False,seed=999)
+        model.update(b0)
+        after=snapshot(model)
+        bad=diff(before,after)
+>       assert not bad, f'{algo} shared={share_param}: param/buffers changed on invalid batch: {bad[:15]}'
+E       AssertionError: flash shared=False: param/buffers changed on invalid batch: ['actor.embedder.dense.weight', 'actor.embedder.scaler.weight', 'actor.blocks.0.fc1.weight', 'actor.blocks.0.fc2.weight', 'actor.blocks.0.alpha_scaler.weight', 'actor.head.weight', 'actor.head.bias', 'critic.embedder.dense.weight', 'critic.embedder.scaler.weight', 'critic.blocks.0.fc1.weight', 'critic.blocks.0.fc2.weight', 'critic.blocks.0.alpha_scaler.weight', 'critic.head.weight', 'critic.head.bias', 'target_critic.embedder.dense.weight']
+E       assert not ['actor.embedder.dense.weight', 'actor.embedder.scaler.weight', 'actor.blocks.0.fc1.weight', 'actor.blocks.0.fc2.weight', 'actor.blocks.0.alpha_scaler.weight', 'actor.head.weight', ...]
+
+tests/test_v395_four_algo_deep_contracts.py:68: AssertionError
+_ test_distributional_shared_dead_batch_does_not_change_actor_or_critic[fast] __
+
+algo = 'fast'
+
+    @pytest.mark.parametrize('algo',['fast','flash'])
+    def test_distributional_shared_dead_batch_does_not_change_actor_or_critic(algo):
+        torch.manual_seed(24)
+        model=create_agent(algo,share_param=True)
+        b=small_batch(valid=True)
+        model.update(b)
+        before=snapshot(model)
+        dead=small_batch(valid=True,seed=101)
+        dead['obs'][...,0]=0.0
+        dead['next_obs'][...,0]=0.0
+        model.update(dead)
+        changed=diff(before,snapshot(model))
+>       assert not changed,f'{algo}: all dead batch caused state drift: {changed[:12]}'
+E       AssertionError: fast: all dead batch caused state drift: ['actor.embedder.dense.weight', 'actor.embedder.scaler.weight', 'actor.blocks.0.fc1.weight', 'actor.blocks.0.fc2.weight', 'actor.blocks.0.alpha_scaler.weight', 'actor.head.weight', 'actor.head.bias', 'target_actor.embedder.dense.weight', 'target_actor.embedder.scaler.weight', 'target_actor.blocks.0.fc1.weight', 'target_actor.blocks.0.fc2.weight', 'target_actor.blocks.0.alpha_scaler.weight']
+E       assert not ['actor.embedder.dense.weight', 'actor.embedder.scaler.weight', 'actor.blocks.0.fc1.weight', 'actor.blocks.0.fc2.weight', 'actor.blocks.0.alpha_scaler.weight', 'actor.head.weight', ...]
+
+tests/test_v395_four_algo_deep_contracts.py:83: AssertionError
+_ test_distributional_shared_dead_batch_does_not_change_actor_or_critic[flash] _
+
+algo = 'flash'
+
+    @pytest.mark.parametrize('algo',['fast','flash'])
+    def test_distributional_shared_dead_batch_does_not_change_actor_or_critic(algo):
+        torch.manual_seed(24)
+        model=create_agent(algo,share_param=True)
+        b=small_batch(valid=True)
+        model.update(b)
+        before=snapshot(model)
+        dead=small_batch(valid=True,seed=101)
+        dead['obs'][...,0]=0.0
+        dead['next_obs'][...,0]=0.0
+        model.update(dead)
+        changed=diff(before,snapshot(model))
+>       assert not changed,f'{algo}: all dead batch caused state drift: {changed[:12]}'
+E       AssertionError: flash: all dead batch caused state drift: ['actor.embedder.dense.weight', 'actor.embedder.scaler.weight', 'actor.blocks.0.fc1.weight', 'actor.blocks.0.fc2.weight', 'actor.blocks.0.alpha_scaler.weight', 'actor.head.weight', 'actor.head.bias', 'critic.embedder.dense.weight', 'critic.embedder.scaler.weight', 'critic.blocks.0.fc1.weight', 'critic.blocks.0.fc2.weight', 'critic.blocks.0.alpha_scaler.weight']
+E       assert not ['actor.embedder.dense.weight', 'actor.embedder.scaler.weight', 'actor.blocks.0.fc1.weight', 'actor.blocks.0.fc2.weight', 'actor.blocks.0.alpha_scaler.weight', 'actor.head.weight', ...]
+
+tests/test_v395_four_algo_deep_contracts.py:83: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_v395_four_algo_deep_contracts.py::test_return_normalizer_final_reward_included_before_reset_and_next_episode_clean
+FAILED tests/test_v395_four_algo_deep_contracts.py::test_distributional_no_parameter_or_optimizer_drift_on_all_invalid[True-fast]
+FAILED tests/test_v395_four_algo_deep_contracts.py::test_distributional_no_parameter_or_optimizer_drift_on_all_invalid[True-flash]
+FAILED tests/test_v395_four_algo_deep_contracts.py::test_distributional_no_parameter_or_optimizer_drift_on_all_invalid[False-fast]
+FAILED tests/test_v395_four_algo_deep_contracts.py::test_distributional_no_parameter_or_optimizer_drift_on_all_invalid[False-flash]
+FAILED tests/test_v395_four_algo_deep_contracts.py::test_distributional_shared_dead_batch_does_not_change_actor_or_critic[fast]
+FAILED tests/test_v395_four_algo_deep_contracts.py::test_distributional_shared_dead_batch_does_not_change_actor_or_critic[flash]
+7 failed in 2.20s

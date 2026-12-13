@@ -219,18 +219,18 @@ if HAS_WARP:
         y = pos[e, u, 1]
         # A drone already outside the modeled AoI must not observe border
         # cells from across the invisible outer boundary in no-shield mode.
-        if x < 0.0 or x >= 1000.0 or y < 0.0 or y >= 1000.0:
+        if x < 0.0 or x > 1000.0 or y < 0.0 or y > 1000.0:
             return
         z = pos[e, u, 2]
-        cx = int(wp.floor(x / 50.0))
-        cy = int(wp.floor(y / 50.0))
+        cx = wp.clamp(int(wp.floor(x / 50.0)), 0, GRID - 1)
+        cy = wp.clamp(int(wp.floor(y / 50.0)), 0, GRID - 1)
         t = int(ep_step[e]) + 1
         rng = wp.uint32(0)
         salt = wp.uint64(0)
         if counter_rng != 0:
             salt = _mission_seed_salt_v249(seed)
         else:
-            rng = wp.uint32(seed) ^ (wp.uint32(e) * wp.uint32(2654435761)) ^ (wp.uint32(ep_id[e]) * wp.uint32(11939)) ^ (wp.uint32(u) * wp.uint32(131)) ^ (wp.uint32(t) * wp.uint32(1013))
+            rng = wp.uint32(seed) ^ (wp.uint32(e) * wp.uint32(-1640531535)) ^ (wp.uint32(ep_id[e]) * wp.uint32(11939)) ^ (wp.uint32(u) * wp.uint32(131)) ^ (wp.uint32(t) * wp.uint32(1013))
         span = int(wp.ceil(fov_radius_m / 50.0))
         for i in range(2 * span + 1):
             for j in range(2 * span + 1):
@@ -276,7 +276,7 @@ if HAS_WARP:
                 q = wp.float32(pd) if truth[e, cid] != wp.uint8(0) else wp.float32(pf)
                 # Same visible cell, tick, origin and map seed use the same draw across policies.
                 # Occlusion and cooldown decisions for other cells cannot shift this stream.
-                draw = _sensor_uniform_v249(salt, e, int(ep_id[e]), u, t, cid) if counter_rng != 0 else wp.randf(wp.rand_init(_mix_seed_v103(int(rng ^ (wp.uint32(cid)*wp.uint32(2246822519))))))
+                draw = _sensor_uniform_v249(salt, e, int(ep_id[e]), u, t, cid) if counter_rng != 0 else wp.randf(wp.rand_init(_mix_seed_v103(int(rng ^ (wp.uint32(cid)*wp.uint32(-2048144777))))))
                 detected = draw < q
                 if static_raw_count != 0:
                     np_v = int(net.ledger_pos[e, u, u, cid])
@@ -301,8 +301,8 @@ if HAS_WARP:
                     p = p + 1.0
                 else:
                     n = n + 1.0
-                net.ledger_pos[e, u, u, cid] = wp.uint16(wp.clamp(int(wp.round(p * 256.0)), 1 if p>0.0 else 0, 65535))
-                net.ledger_neg[e, u, u, cid] = wp.uint16(wp.clamp(int(wp.round(n * 256.0)), 1 if n>0.0 else 0, 65535))
+                net.ledger_pos[e, u, u, cid] = wp.uint16(wp.clamp(int(wp.round(p * 256.0)), 0, 65535))
+                net.ledger_neg[e, u, u, cid] = wp.uint16(wp.clamp(int(wp.round(n * 256.0)), 0, 65535))
                 net.ledger_gen[e, u, u, cid] = wp.int16(t)
     @wp.kernel
     def _sense_visible_v79(
@@ -354,7 +354,7 @@ if HAS_WARP:
         terminal_reason: wp.array(dtype=wp.uint8),
         logmf: wp.float64, logme: wp.float64, eta: float, static_raw_count: int,
         confirm: float, uncert_ceiling: float,
-        r_tp: float, r_fp: float, fp_hold: float, enable_fp_unlatch: int,
+        r_tp: float, r_fp: float, fp_hold: float, unlatch_flags: int,
         safety_pen: float, w_aoi: float, w_loc: float, w_block: float,
         lambda_b: float, aoi_penalty: float, ref_age: float, horizon: int,
         shared_coverage_reward: int, explore_mode: int, num_targets: int,
@@ -362,6 +362,9 @@ if HAS_WARP:
     ):
         e = wp.tid()
         if done[e] != wp.uint8(0):
+            reward[e]=0.0
+            for i in range(8):
+                components[e,i]=0.0
             return
         t = int(ep_step[e]) + 1
         loc = float(0.0)
@@ -371,32 +374,33 @@ if HAS_WARP:
         aoi = float(0.0)
         confirmed = int(0)
         for cid in range(NUM_CELLS):
-            p = float(0.0)
-            n = float(0.0)
-            for u in range(N_UAV):
-                if net.ledger_gen[e, u, u, cid] < 0:
-                    continue
-                age = wp.max(0.0, float(t - int(net.ledger_gen[e, u, u, cid])))
-                discount = 1.0 if static_raw_count != 0 else wp.exp(-eta * age) * (1.0 / 256.0)
-                plus = float(net.ledger_pos[e, u, u, cid]) * discount
-                minus = float(net.ledger_neg[e, u, u, cid]) * discount
-                if zhang_max != 0:
-                    p = wp.max(p, plus)
-                    n = wp.max(n, minus)
-                else:
-                    p += plus
-                    n += minus
-            if p + n > 0.0:
-                if explore_mode == 2:
-                    u_cov = float(0.0)
-                elif shared_coverage_reward != 0:
-                    u_cov = wp.pow(0.5, p + n)
-                else:
-                    ds = _ds_v79(p, n, logmf, logme)
-                    u_cov = _deng_norm_v79(ds[0], ds[1], ds[2]) if explore_mode == 1 else ds[2]
-                if u_cov < prev_u[e, cid]:
-                    loc += w_loc * (prev_u[e, cid] - u_cov)
-                    prev_u[e, cid] = u_cov
+            if w_loc>0.0:
+                p = float(0.0)
+                n = float(0.0)
+                for u in range(N_UAV):
+                    if net.ledger_gen[e, u, u, cid] < 0:
+                        continue
+                    age = wp.max(0.0, float(t - int(net.ledger_gen[e, u, u, cid])))
+                    discount = 1.0 if static_raw_count != 0 else wp.exp(-eta * age) * (1.0 / 256.0)
+                    plus = float(net.ledger_pos[e, u, u, cid]) * discount
+                    minus = float(net.ledger_neg[e, u, u, cid]) * discount
+                    if zhang_max != 0:
+                        p = wp.max(p, plus)
+                        n = wp.max(n, minus)
+                    else:
+                        p += plus
+                        n += minus
+                if p + n > 0.0:
+                    if explore_mode == 2:
+                        u_cov = float(0.0)
+                    elif shared_coverage_reward != 0:
+                        u_cov = wp.pow(0.5, p + n)
+                    else:
+                        ds = _ds_v79(p, n, logmf, logme)
+                        u_cov = _deng_norm_v79(ds[0], ds[1], ds[2]) if explore_mode == 1 else ds[2]
+                    if u_cov < prev_u[e, cid]:
+                        loc += w_loc * (prev_u[e, cid] - u_cov)
+                        prev_u[e, cid] = u_cov
             m = _fuse_uq88_v364(net, e, N_UAV, cid, t, logmf, logme, eta, static_raw_count, zhang_max)
             # Zhang Eq.(18),(28): when ceiling=1 the decision is ONLY m(F)>=tau.
             # Earlier variants keep the optional m(U)<=ceiling criterion.
@@ -420,8 +424,13 @@ if HAS_WARP:
                         fp_ever[e, cid] = wp.uint8(1)
                         fp_pen += r_fp
             else:
-                if enable_fp_unlatch != 0 and truth[e, cid] == wp.uint8(0) and fp[e, cid] == wp.uint8(1):
-                    fp[e, cid] = wp.uint8(0)
+                # Bit 0 preserves original FP unlatch; bit 1 is explicit V401
+                # TP LIVE belief unlatch. Ever-confirmed tp[] never clears.
+                if (unlatch_flags & 2)!=0 and truth[e,cid]!=wp.uint8(0) and tp_active[e,cid]!=wp.uint8(0):
+                    tp_active[e,cid]=wp.uint8(0)
+                    tp_drops[e]=tp_drops[e]+1
+                if (unlatch_flags & 1)!=0 and truth[e,cid]==wp.uint8(0) and fp[e,cid]!=wp.uint8(0):
+                    fp[e,cid]=wp.uint8(0)
             if fp[e, cid] != wp.uint8(0):
                 fp_active += 1
             if truth[e, cid] != wp.uint8(0) and tp_active[e, cid] != wp.uint8(0):

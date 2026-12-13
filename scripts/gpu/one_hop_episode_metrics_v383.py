@@ -37,7 +37,8 @@ def capture_completed_episodes(world,reward,state):
         else:state['_returns_t']=ret
         return
     # One read per buffer for the whole E-vector, regardless of N_done.
-    fields=('truth','gcs_tp','gcs_fp_ever','episode_id','episode_step',
+    tp_key=('gcs_tp_active' if getattr(getattr(world,'params',None),'enable_tp_unlatch',False) else 'gcs_tp')
+    fields=('truth',tp_key,'gcs_fp_ever','episode_id','episode_step',
             'termination_reason','terminated','truncated')
     if isinstance(b_done,wp.array):
         ts=[wp.to_torch(b[k]) for k in fields]

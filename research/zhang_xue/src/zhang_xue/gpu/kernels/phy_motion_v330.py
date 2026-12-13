@@ -53,6 +53,26 @@ if HAS_WARP:
         if u==gcs_id:rf[e,u,2]=pos[e,u,2]+gcs_height
 
     @wp.kernel
+    def predict_rf_pose_padding_v400(pos:wp.array3d(dtype=wp.float32),
+        cand:wp.array3d(dtype=wp.float32),battery:wp.array2d(dtype=wp.float32),
+        blocked:wp.array(dtype=wp.uint8),rf:wp.array3d(dtype=wp.float32),
+        state:NetworkBuffersV67,fraction:float,dt_s:float,gcs_height:float,
+        world_size_m:float,padding_margin_m:float):
+        """V400 D2-16: predict the exact soft-wall extent used by Zhang motion."""
+        e,u=wp.tid()
+        if blocked[e]!=wp.uint8(0):return
+        for k in range(3):rf[e,u,k]=pos[e,u,k]
+        gcs_id=state.radio_alive.shape[1]-1
+        if u<gcs_id and battery[e,u]>0.0 and state.radio_alive[e,u]!=wp.uint8(0):
+            vx=cand[e,u,0];vy=cand[e,u,1]
+            if wp.isfinite(vx) and wp.isfinite(vy):
+                lo=-padding_margin_m
+                hi=world_size_m+padding_margin_m
+                rf[e,u,0]=wp.clamp(pos[e,u,0]+vx*dt_s*fraction,lo,hi)
+                rf[e,u,1]=wp.clamp(pos[e,u,1]+vy*dt_s*fraction,lo,hi)
+        if u==gcs_id:rf[e,u,2]=pos[e,u,2]+gcs_height
+
+    @wp.kernel
     def capture_predicted_hello_v330(
         state: NetworkBuffersV67,
         rf: wp.array3d(dtype=wp.float32),

@@ -35,9 +35,11 @@ def test_scientific_reward_checkpoint_cannot_resume_different_objective(tmp_path
         run_one_hop_cpu_v365(**dict(args,reward_information_mode_v393='gcs_balanced_v393'),resume_path=ck)
 
 
-def test_default_legacy_reward_matches_unmodified_v392_named_mode():
+def test_v401_auto_c3_is_explicit_new_objective_and_old_v392_can_be_requested():
     args=_params();a=run_one_hop_cpu_v365(**args)
     b=run_one_hop_cpu_v365(**dict(args,reward_information_mode_v393='zhang_oracle_v392'))
-    assert a['reward_total']==pytest.approx(b['reward_total'])
-    assert a['mission_reward_total']==pytest.approx(b['mission_reward_total'])
-    assert a['gcs_packets']==b['gcs_packets']
+    assert a['reward_information_mode_v393']=='gcs_c3_strict_v401'
+    assert b['reward_information_mode_v393']=='zhang_oracle_v392'
+    # Replacing a global-oracle reward with delivered-only reward changes
+    # the scientific learning objective; do not pretend bit-exact legacy parity.
+    assert a['reward_total']!=pytest.approx(b['reward_total'])

@@ -1,0 +1,100 @@
+BEGIN_REAL_WARP_TRAINING algorithm=matd3 device=cuda:0 obs_dim=91
+[VRAM preflight] {'device': 'cuda:0', 'device_total_bytes': 12488343552, 'device_free_bytes': 12365725696, 'safe_free_bytes': 10510866841, 'required_bytes': 3392958584, 'preflight_passed': True, 'note': 'Necessary memory condition only, actual runtime allocations not yet profiled'}
+Warp 1.18.0 initialized:
+   CUDA Toolkit 12.9, Driver 13.2
+   Devices:
+     "cpu"      : "x86_64"
+     "cuda:0"   : "NVIDIA GeForce RTX 3060" (12 GiB, sm_86, mempool enabled)
+   Kernel cache:
+     /root/.cache/warp/1.18.0
+Module scripts.gpu.gcs_information_gain_v387 70321a0 load on device 'cuda:0' took 2.00 ms  (cached)
+Module zhang_xue.gpu.mission_v288 647193c load on device 'cuda:0' took 1.36 ms  (cached)
+Module zhang_xue.gpu.gcs_ds_cache_v407 60822db load on device 'cuda:0' took 0.95 ms  (cached)
+Module zhang_xue.gpu.kernels.diagnostic_reset_v383 32de25f load on device 'cuda:0' took 0.84 ms  (cached)
+Module zhang_xue.gpu.kernels.blackout_aoi_v395 edd64cb load on device 'cuda:0' took 0.88 ms  (cached)
+Module zhang_xue.gpu.kernels.reset_v67 54b08ce load on device 'cuda:0' took 1.24 ms  (cached)
+Module zhang_xue.gpu.kernels.random_scene_v230 b2ee060 load on device 'cuda:0' took 4.40 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_reset_obs 4b49acd load on device 'cuda:0' took 4.30 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v93_validation b089556 load on device 'cuda:0' took 0.90 ms  (cached)
+Module zhang_xue.gpu.kernels.gcs_rf_v323 72f9a86 load on device 'cuda:0' took 0.65 ms  (cached)
+Module zhang_xue.gpu.kernels.phy_v67 23aacd1 load on device 'cuda:0' took 0.97 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v89_hello_peer ab11503 load on device 'cuda:0' took 1.26 ms  (cached)
+Module scripts.gpu.one_hop_world_v365 8ab9f3c load on device 'cuda:0' took 0.93 ms  (cached)
+Module step_v67_masked_ecddc673 ecddc67 load on device 'cuda:0' took 15.25 ms  (cached)
+Module zhang_xue.gpu.kernels.inject_v67 eb6d627 load on device 'cuda:0' took 356.29 ms  (cached)
+Module zhang_xue.gpu.kernels.ds_fp32_obs_v404 7b63768 load on device 'cuda:0' took 4.46 ms  (cached)
+Module zhang_xue.gpu.zhang_obstacle3_v332 99fad66 load on device 'cuda:0' took 1.04 ms  (cached)
+Module scripts.gpu.compact_actor_obs_v404 9aea559 load on device 'cuda:0' took 0.81 ms  (cached)
+Module zhang_xue.gpu.kernels.dest_v341 0265b36 load on device 'cuda:0' took 0.97 ms  (cached)
+Module zhang_xue.gpu.kernels.energy_preflight_v383 a962d2d load on device 'cuda:0' took 0.76 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_energy_v252 c21c1b9 load on device 'cuda:0' took 0.84 ms  (cached)
+Module zhang_xue.gpu.kernels.events_v67 f925480 load on device 'cuda:0' took 15.88 ms  (cached)
+Module zhang_xue.gpu.kernels.radio_energy_v383 14be916 load on device 'cuda:0' took 360.40 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v80_shield 17392de load on device 'cuda:0' took 8.28 ms  (cached)
+Module zhang_xue.gpu.zhang_wall_motion_v400 671c9c6 load on device 'cuda:0' took 0.91 ms  (cached)
+Module zhang_xue.gpu.kernels.sensing_v267 d6efb58 load on device 'cuda:0' took 0.84 ms  (cached)
+Module zhang_xue.gpu.kernels.ds_fp32_reward_v404 415a00b load on device 'cuda:0' took 1.31 ms  (cached)
+Module zhang_xue.gpu.zhang_no_shield_v284 bf7cb01 load on device 'cuda:0' took 1.12 ms  (cached)
+Module scripts.gpu.one_hop_masked_v409 c421b90 load on device 'cuda:0' took 0.84 ms  (cached)
+[MATD3 | cuda:0 | seed=44] step=2/8 env_steps=128 updates=0 sps=113 rew=1.4049 q_loss=0.0000 pi_loss=0.0000
+[MATD3 | cuda:0 | seed=44] step=4/8 env_steps=256 updates=2 sps=40 rew=23.9366 q_loss=31753.5801 pi_loss=-0.1331
+  [EVAL inline step=4] ret=474.479 pdr=100.0% aoi=0.00 cov=0.000 E=4359.836 coll=0.000 sps=32
+[MATD3 | cuda:0 | seed=44] step=6/8 env_steps=384 updates=4 sps=29 rew=-74.6019 q_loss=40991.6562 pi_loss=-0.2128
+[MATD3 | cuda:0 | seed=44] step=8/8 env_steps=512 updates=6 sps=95 rew=54.3032 q_loss=27645.8633 pi_loss=-0.1641
+  [EVAL inline step=8] ret=450.592 pdr=100.0% aoi=0.00 cov=0.000 E=4193.927 coll=0.250 sps=29
+{
+  "algo": "matd3",
+  "mode": "single_gpu",
+  "device": "cuda:0",
+  "seed": 44,
+  "share_param": true,
+  "num_envs": 64,
+  "outer_steps": 8,
+  "total_env_steps": 512,
+  "total_updates": 6,
+  "wall_s": 11.705399272002978,
+  "env_sps": 43.74049855989139,
+  "last_eval": {
+    "eval_return_mean": 450.591796875,
+    "eval_return_std": 44.58734893798828,
+    "eval_ep_len_mean": 4.0,
+    "eval_alive_uavs_mean": 6.0,
+    "eval_gcs_tx_mean": 18.0,
+    "eval_term_rate": 0.0,
+    "eval_aoi_mean": 0.0,
+    "eval_aoi_valid_episodes": 8.0,
+    "eval_collision_uav_events_mean": 0.75,
+    "eval_oob_uav_events_mean": 0.0,
+    "eval_policy_steps": 4.0,
+    "eval_drain_steps": 2.0,
+    "eval_coverage_mean": 0.0,
+    "eval_energy_mean": 4193.9267578125,
+    "eval_collision_rate": 0.25,
+    "eval_matured_pdr_pct": 100.0,
+    "eval_gcs_offered": 144.0,
+    "eval_gcs_received": 144.0,
+    "eval_overflow": 0.0,
+    "eval_oob_rate": 0.0,
+    "eval_oob_steps_mean": 0.0,
+    "eval_collision_steps_mean": 0.375,
+    "eval_retirement_writeoff_j_mean": 0.0,
+    "eval_battery_delta_j_mean": 4193.9267578125,
+    "eval_envs": 8.0,
+    "eval_wall_s": 1.6420210490032332,
+    "eval_sps": 29.232268386046425,
+    "eval_aoi_scope": "alive_uav_mean_blackout_age_steps_before_PDR_drain_not_GCS_AoI",
+    "eval_coverage_scope": "GCS_true_target_coverage",
+    "eval_energy_scope": "flight_plus_radio_excluding_retirement_writeoff_j_before_PDR_drain",
+    "eval_collision_scope": "unsafe_geometry_risk_flag_not_physical_impact",
+    "eval_alive_scope": "post_step_alive_over_policy_steps_pre_PDR_tail",
+    "eval_gcs_tx_scope": "pre_step_alive_actor_GCS_actions_over_policy_steps_pre_PDR_tail",
+    "eval_safety_multiplicity_scope": "within_step_per_UAV_violation_counts_not_binary_environment_step",
+    "eval_pdr_scope": "completed_valid_TTL_matured_cohorts_only",
+    "eval_matured_valid_episodes": 8.0,
+    "eval_matured_valid_offered": 144.0,
+    "eval_matured_valid_received": 144.0,
+    "eval_invalid_cohort_episodes": 0.0,
+    "eval_unmatured_cohort_episodes": 0.0,
+    "eval_gcs_cutoff_pdr_pct": 100.0
+  }
+}

@@ -12,7 +12,7 @@ Physical radio control and critic executed action ABI remains 4D.
 from __future__ import annotations
 import torch
 
-BASE_DIMS=(60,90,95)
+BASE_DIMS=(60,90,95,91)
 POWER_MODES=("learned_both","fixed_hello_learn_data","fixed_both_learn_route")
 REMOVED={"learned_both":0,"fixed_hello_learn_data":1,"fixed_both_learn_route":2}
 
@@ -21,16 +21,20 @@ def actor_obs_dim_v376(base_obs_dim:int,power_mode:str,*,prune:bool=True)->int:
         raise ValueError("V376 observation source must be 60D,90D,95D")
     if power_mode not in POWER_MODES:
         raise ValueError("V376 only supports three actually-trainable MATD3 modes")
+    if base_obs_dim==91 and power_mode!="learned_both":
+        raise ValueError('V395 91D ACK prior cannot use fixed power pruning')
     return base_obs_dim-(REMOVED[power_mode] if prune else 0)
 
-def prune_fixed_radio_obs_v376(obs:torch.Tensor,power_mode:str)->torch.Tensor:
+def prune_fixed_radio_obs_v376(obs:torch.Tensor,power_mode:str,*,strict:bool|None=None)->torch.Tensor:
     if not isinstance(obs,torch.Tensor) or obs.ndim!=3 or obs.shape[1]!=6 or obs.shape[2] not in (*BASE_DIMS,96):
-        raise ValueError("V376 requires canonical (E,6,60|90|95) observed schema")
+        raise ValueError("V376 requires canonical (E,6,60|90|91|95|96) observed schema")
     if power_mode not in POWER_MODES:
         raise ValueError("Unknown V376 radio learning mode")
-    if not bool(torch.isfinite(obs).all()):
+    if strict is None:
+        strict=obs.device.type=='cpu'
+    if strict and not bool(torch.isfinite(obs).all()):
         raise ValueError("Non-finite V376 observation")
-    if obs.shape[2]==96 and power_mode!="learned_both":
+    if obs.shape[2] in (91,96) and power_mode!="learned_both":
         raise ValueError("V392 ACK prior is incompatible with fixed power pruning")
     if power_mode=="learned_both":
         return obs.contiguous()

@@ -80,7 +80,7 @@ if HAS_WARP:
         cap=cnt+limit
         over=int(0)
         for kk in range(dims.n_uav):
-            org=(kk+u+rotation) % dims.n_uav if tier==1 else kk
+            org=((kk+u+rotation) % dims.n_uav + dims.n_uav) % dims.n_uav if tier==1 else kk
             if tier==0 and org!=u:
                 continue
             if tier==1 and (org==u or org==dst):
@@ -127,7 +127,7 @@ if HAS_WARP:
                 hi=mid
         for pass_id in range(2):
             for kk in range(dims.n_uav):
-                org=(kk+u+rotation) % dims.n_uav if tier==1 else kk
+                org=((kk+u+rotation) % dims.n_uav + dims.n_uav) % dims.n_uav if tier==1 else kk
                 if tier==0 and org!=u:
                     continue
                 if tier==1 and (org==u or org==dst):

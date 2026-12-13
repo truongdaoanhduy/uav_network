@@ -1,0 +1,50 @@
+......F
+=================================== FAILURES ===================================
+____ test_main_and_two_ack_overlaps_charge_idle_using_union_not_additive_tx ____
+
+    def test_main_and_two_ack_overlaps_charge_idle_using_union_not_additive_tx():
+>       w=make_one_hop_world_v365(envs=1,hello_frame_bytes=82,neighbor82_v377=True)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_v388_tx_union_energy.py:29: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+scripts/gpu/one_hop_world_v365.py:292: in make_one_hop_world_v365
+    return OneHopWorldV365(p,learned_ack_power_v392=learned_ack_power_v392)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/gpu/one_hop_world_v365.py:144: in __init__
+    super().__init__(params)
+scripts/gpu/radio_listen_world_v345.py:29: in __init__
+    super().__init__(params)
+scripts/gpu/data_power_world_v343.py:23: in __init__
+    super().__init__(params)
+scripts/gpu/recipient_world_v341.py:17: in __init__
+    super().__init__(params)
+scripts/gpu/peer_ds_evidence_v340.py:45: in __init__
+    WarpParallelMissionV80.__init__(self,params)
+research/zhang_xue/src/zhang_xue/gpu/mission_v80.py:152: in __init__
+    super().__init__(params)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <scripts.gpu.one_hop_world_v365.OneHopWorldV365 object at 0x7d68be137620>
+params = GPUWorldV80Params(envs=1, device='cpu', seed=44, queue_capacity=200, data_frame_profile='uavnetsim_plus_ds_app', packe...y_v345=True, ack_power_w_v373=0.1, gcs_hello_power_w_v373=0.1, radio_idle_power_w_v345=0.2, radio_rx_power_w_v345=0.25)
+
+    def __init__(self, params: GPUWorldV79Params):
+        if not HAS_WARP:
+            raise RuntimeError("Requires NVIDIA Warp")
+        params.validate()
+        self.params = params
+        self.device = params.device
+        self.envs = params.envs
+        self.cca_w = 1e-3 * math.pow(10.0, params.cca_threshold_dbm / 10.0)
+        self.snr_lin = math.pow(10.0, params.snr_threshold_db / 10.0)
+        self.pa_static_w = float(params.pa_static_w)
+        self.pa_slope = float(params.pa_slope)
+>       self.network.dims.pa_slope = self.pa_slope
+        ^^^^^^^^^^^^
+E       AttributeError: 'OneHopWorldV365' object has no attribute 'network'
+
+research/zhang_xue/src/zhang_xue/gpu/mission_v79.py:146: AttributeError
+=========================== short test summary info ============================
+FAILED tests/test_v388_tx_union_energy.py::test_main_and_two_ack_overlaps_charge_idle_using_union_not_additive_tx
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 6 passed in 17.64s

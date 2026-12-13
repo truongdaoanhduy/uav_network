@@ -94,7 +94,10 @@ class WarpCompressedRadioNetworkV67:
         neighbor82_v377: bool = False,
         dsdv_app_ack_priority_v388: bool = False,
         coalesce_queued_app_ack_v388: bool = False,
+        initial_reset: bool = True,
     ):
+        if type(initial_reset) is not bool:
+            raise ValueError('initial_reset must be bool')
         if not HAS_WARP:
             raise RuntimeError("warp-lang is required for WarpCompressedRadioNetworkV67")
         for key,value in (("dsdv_app_ack_priority_v388",dsdv_app_ack_priority_v388),
@@ -230,6 +233,7 @@ class WarpCompressedRadioNetworkV67:
         # Neighbor82 deliberately retains source-compatible mode-2 MAC/ACK,
         # but has NO DSDV distance-vector computation or advertisements.
         self.dims.neighbor82_v377 = int(neighbor82_v377)
+        self.dims.mission_one_hop_guard_v396 = 0  # raw UavNetSim DSDV/Greedy remain upstream compatible
         self.dims.dsdv_app_ack_priority_v388 = int(dsdv_app_ack_priority_v388)
         self.dims.coalesce_queued_app_ack_v388 = int(coalesce_queued_app_ack_v388)
         self.neighbor82_v377 = neighbor82_v377
@@ -293,7 +297,9 @@ class WarpCompressedRadioNetworkV67:
         wp.copy(self.data["pdr_cohort_v308_enabled"],
                 wp.full(self.envs, int(pdr_cohort_v308_optin), dtype=wp.int32, device=device))
         self._dest_buf = wp.zeros((self.envs, self.num_uavs), dtype=wp.int32, device=device)
-        self.reset()
+        # Mission owns one authoritative first reset; standalone network keeps old behavior.
+        if initial_reset:
+            self.reset()
 
     def reset(self, done: np.ndarray | None = None) -> None:
         from .kernels.reset_v67 import reset_all_v67
@@ -322,6 +328,9 @@ class WarpCompressedRadioNetworkV67:
         *,
         obstacle_model: str = "binary_nlos",
         per_building_loss_db: float = 12.0,
+        blackout_shape: str = "manhattan",
+        b_stride: int = 0,
+        bo_stride: int = 0,
     ) -> None:
         models = ("binary_nlos", "multi_obstacle", "rf_opaque", "rooftop_knife_edge", "uavnetsim_a2a")
         if obstacle_model not in models:
@@ -329,14 +338,22 @@ class WarpCompressedRadioNetworkV67:
         if not np.isfinite(per_building_loss_db) or per_building_loss_db < 0:
             raise ValueError("per_building_loss_db must be finite and >= 0")
         model_id = models.index(obstacle_model)
-        from .kernels.phy_v67 import compute_channel_gain_v67
+        from .kernels.phy_v67 import compute_channel_gain_v67, update_radio_blackout_v396
         p, b, bo = normalize_phy_inputs(positions, buildings, blackout_centers,
                                         envs=self.envs, radios=self.radio_n)
         if model_id == 3 and np.any(b[:, 3] >= 0.0):
             raise ValueError("rooftop model requires rectangular buildings")
         if not (np.isfinite(cell_size_m) and cell_size_m > 0) or blackout_r < 0:
             raise ValueError("cell_size_m > 0 and blackout_r >= 0 required")
-        n_bld, n_bo = b.shape[0], bo.shape[0]
+        shapes = ("manhattan", "circle", "circle_m")
+        if blackout_shape not in shapes:
+            raise ValueError("unknown blackout_shape")
+        for label, stride, rows in (("b_stride", b_stride, b.shape[0]), ("bo_stride", bo_stride, bo.shape[0])):
+            if type(stride) is not int or stride < 0 or (stride > 0 and rows != self.envs * stride):
+                raise ValueError(f"{label} must be zero or match envs * stride geometry rows")
+        n_bld = b_stride if b_stride else b.shape[0]
+        n_bo = bo_stride if bo_stride else bo.shape[0]
+        shape_id = shapes.index(blackout_shape)
         b_safe = b if n_bld > 0 else np.zeros((1, 4), dtype=np.float32)
         bo_safe = bo if n_bo > 0 else np.zeros((1, 2), dtype=np.int32)
         p_gpu = wp.array(p, dtype=wp.float32, device=self.device)
@@ -348,10 +365,16 @@ class WarpCompressedRadioNetworkV67:
             inputs=[
                 p_gpu, self.data["radio_alive"], b_gpu, bo_gpu, self.data["gain"],
                 self.radio_n, n_bld, n_bo, int(blackout_r),
-                self.grid_w, float(cell_size_m), model_id, float(per_building_loss_db), 0, 0, 0,
+                self.grid_w, float(cell_size_m), model_id, float(per_building_loss_db), b_stride, bo_stride, shape_id,
             ],
             device=self.device,
         )
+        if self.dims.neighbor82_v377 != 0:
+            wp.launch(update_radio_blackout_v396, dim=(self.envs, self.radio_n), inputs=[
+                p_gpu, self.data["radio_alive"], bo_gpu, self.data["radio_in_blackout_v396"],
+                self.radio_n, n_bo, int(blackout_r), self.grid_w, float(cell_size_m), bo_stride,
+                shape_id, self.data["overflow"],
+            ], device=self.device)
 
     def sense_batch(
         self, cell_id: np.ndarray, detected: np.ndarray, t_s: int,

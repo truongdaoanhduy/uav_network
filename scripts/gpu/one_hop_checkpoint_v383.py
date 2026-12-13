@@ -34,11 +34,19 @@ def unpack(value):
     if isinstance(value,(tuple,list)):return type(value)(unpack(v) for v in value)
     return value
 
+def is_ephemeral_world_key(key: str) -> bool:
+    # Observation/reward workspace is derived on demand, never restart state.
+    attr = key.rsplit('/', 1)[-1]
+    return ('scratch' in attr or attr in
+            ('gcs_ds_cache_v407','gcs_tp_active_pre_reward_v407'))
+
+
 def world_arrays(world):
-    result={f'buffers/{k}':v for k,v in world.buffers.items() if isinstance(v,wp.array)}
+    result={f'buffers/{k}':v for k,v in world.buffers.items()
+            if isinstance(v,wp.array) and not is_ephemeral_world_key(k)}
     result.update({f'network_data/{k}':v for k,v in world.network.data.items() if isinstance(v,wp.array)})
     for label,obj in (('world',world),('network',world.network)):
-        result.update({f'{label}/{k}':v for k,v in vars(obj).items() if isinstance(v,wp.array)})
+        result.update({f'{label}/{k}':v for k,v in vars(obj).items() if isinstance(v,wp.array) and not is_ephemeral_world_key(k)})
     return result
 
 def training_contract(world,settings):
@@ -70,10 +78,11 @@ def restore_one_hop_checkpoint(path,world,model,replay,contract):
     if saved.get('version')!=VERSION or saved.get('contract')!=contract:
         raise ValueError('Checkpoint physical/policy/training/source contract mismatch')
     arrays=world_arrays(world)
-    if arrays.keys()!=saved['world'].keys():raise ValueError('Checkpoint Warp array layout mismatch')
+    saved_arrays={k:v for k,v in saved['world'].items() if not is_ephemeral_world_key(k)}
+    if arrays.keys()!=saved_arrays.keys():raise ValueError('Checkpoint Warp array layout mismatch')
     for k,v in arrays.items():
-        x=saved['world'][k]
-        if tuple(x.shape)!=v.shape or x.numpy().dtype!=v.numpy().dtype:
+        x=saved_arrays[k]
+        if tuple(x.shape)!=v.shape or x.numpy().dtype!=np.dtype(wp.dtype_to_numpy(v.dtype)):
             raise ValueError(f'Checkpoint Warp shape/dtype mismatch: {k}')
     for k in MODULES:getattr(model,k).load_state_dict(saved['model']['modules'][k])
     for name,key in (('actor_opt','actors_adam'),('critic_opt','critics_adam')):
@@ -81,7 +90,7 @@ def restore_one_hop_checkpoint(path,world,model,replay,contract):
         if len(opts)!=len(states):raise ValueError('Checkpoint Adam group count mismatch')
         for opt,state in zip(opts,states):opt.load_state_dict(state)
     replay.load_state_dict(saved['replay'])
-    for k,v in arrays.items():v.assign(saved['world'][k].numpy())
+    for k,v in arrays.items():v.assign(saved_arrays[k].numpy())
     model.updates=int(saved['model']['updates'])
     torch.random.set_rng_state(saved['torch_rng'])
     np.random.set_state(unpack(saved['numpy_rng']));random.setstate(saved['python_rng'])

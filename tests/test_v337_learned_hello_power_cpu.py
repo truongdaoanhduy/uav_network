@@ -1,4 +1,5 @@
 """V337 causality tests: actual PHY packet/link and HELLO-only battery charge."""
+from zhang_xue.gpu.network_view_v411_busy_v67 import NV411_busy_v67_0,NV411_busy_v67_1
 import math
 import numpy as np
 import pytest
@@ -61,8 +62,8 @@ def _probe_carrier_and_interference_v337(s:NetworkBuffersV67,d:SimDimsV67,out:wp
     s.frame_tx_power[e,0]=s.hello_power_setting[e,0]
     s.gain[e,0,1]=2e-11
     s.gain[e,0,2]=3e-11
-    out[e,0]=float(_busy_v67(s,d,e,1,.1,6.30957344e-12))
-    out[e,1]=_sum_interf_v67(s,d,e,2,1,.1)
+    out[e,0]=float(_busy_v67(NV411_busy_v67_0(active_slot=s.active_slot,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_expiry=s.q_expiry),NV411_busy_v67_1(q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,state=s.state),d,e,1,.1,6.30957344e-12))
+    out[e,1]=_sum_interf_v67(s.direct_ack_end,s.direct_ack_power_v392,s.dsdv_purge_due,s.frame_tx_power,s.gain,s.now,s.radio_alive,s.rx_lock_direct_ack,s.state,d,e,2,1,.1)
 
 
 def test_v337_power_affects_cca_and_third_party_interference_not_channel_gain():

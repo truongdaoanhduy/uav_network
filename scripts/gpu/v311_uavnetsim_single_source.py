@@ -21,7 +21,7 @@ PROJECT_EXTENSIONS = (
     'GCS endpoint, E2E generation watermark ACK and multi-origin data mule',
     'blackout geometry and 20B pose telemetry appended to DSDV HELLO (not upstream)',
     'UAV force-action mobility, sensor FoV and mission reward',
-    'single-channel receiver lock/capture, one-second radio geometry sampling',
+    'route_mode=2 uses source UavNetSim independent overlapping-frame SINR, not single-channel receiver lock/capture; historical one-second radio geometry sampling',
 )
 
 

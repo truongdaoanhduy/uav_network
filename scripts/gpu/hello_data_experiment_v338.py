@@ -44,7 +44,7 @@ def make_world_params(*,envs:int,steps:int,seed:int,device:str='cpu'):
     if not isinstance(device,str) or not (device=='cpu' or device=='cuda' or (device.startswith('cuda:') and device[5:].isdigit())):
         raise ValueError(f'Unsupported Warp device: {device!r}')
     return GPUWorldV80Params.from_yaml(
-        SCENARIO,envs=envs,device=device,seed=seed,
+        SCENARIO,envs=envs,device=device,seed=seed,horizon=steps,
         **canonical_network_overrides(),zhang_force_action=True,
         zhang_reward_no_shield=True,strict_braking_terminate=False,
         emit_pooled_observation=False,hello_power_control_v337=True,
@@ -64,18 +64,54 @@ def _delta(old,new):
 
 
 def _radio_tx_energy_tick(world):
+    """Diagnostic decomposition of funded TX power, not idle/RX listen cost.
+
+    Count static PA only once across concurrent 802.11 sidecar PHY ACK and
+    main transmissions. Match validate_radio_energy_v383's per-step policy.
+    """
     s=world.network.data
-    # node 6 is the GCS: its radio energy is deliberately excluded from UAV battery.
-    all_us=s['tx_airtime'].numpy()[:,:6].astype(np.int64)
-    hello_us=s['hello_tx_airtime_us'].numpy()[:,:6].astype(np.int64)
-    delta=s['hello_extra_energy_j'].numpy()[:,:6].astype(np.float64)
-    if np.any(hello_us>all_us) or np.any(all_us<0):
-        raise RuntimeError('HELLO airtime exceeds aggregate radio TX airtime')
-    hello=float(hello_us.sum())*1e-6 + float(delta.sum())
-    data_ack=float((all_us-hello_us).sum())*1e-6  # DATA/ACK fixed 100mW => 1W DC
-    if hello<0 or data_ack<0:
-        raise RuntimeError('Negative measured radio energy')
-    return hello,data_ack
+    d=world.network.dims
+    n=int(d.n_uav)
+    all_us=s['tx_airtime'].numpy()[:,:n].astype(np.int64)
+    hello_us=s['hello_tx_airtime_us'].numpy()[:,:n].astype(np.int64)
+    data_us=s['data_tx_airtime_us'].numpy()[:,:n].astype(np.int64)
+    ack_us=all_us-hello_us-data_us
+    if (np.any(all_us<0) or np.any(hello_us<0) or np.any(data_us<0)
+            or np.any(ack_us<0)):
+        raise RuntimeError('Invalid radio TX airtime partition')
+    pa=float(world.pa_dc_w)
+    slope=float(world.pa_slope)
+    power=s['tx_power_current'].numpy().astype(np.float64)
+    if power.shape!=(world.envs,):
+        raise RuntimeError('Live RF power shape mismatch in TX diagnostic')
+    base=pa*all_us.astype(np.float64)*1.e-6
+    hello=pa*hello_us.astype(np.float64)*1.e-6
+    if d.hello_power_control!=0:
+        hello+=s['hello_extra_energy_j'].numpy()[:,:n].astype(np.float64)
+        base+=s['hello_extra_energy_j'].numpy()[:,:n].astype(np.float64)
+    if d.data_power_control!=0:
+        base+=s['data_extra_energy_j'].numpy()[:,:n].astype(np.float64)
+    if d.ack_power_control_v392!=0:
+        base+=s['ack_extra_energy_j_v392'].numpy()[:,:n].astype(np.float64)
+    else:
+        ack_w=float(d.ack_tx_power_w)
+        if ack_w>0.:
+            base+=(ack_w-power[:,None])*slope*ack_us.astype(np.float64)*1.e-6
+    if d.route_mode==2:
+        union_us=s['tx_union_airtime_us_v388'].numpy()[:,:n].astype(np.int64)
+        if (np.any(union_us<0) or np.any(union_us>all_us)):
+            raise RuntimeError('Invalid TX union airtime in diagnostic')
+        extra_overlap=np.where(union_us>0,all_us-union_us,0)
+        pa_static=np.maximum(0.,pa-slope*power[:,None])
+        base-=pa_static*extra_overlap.astype(np.float64)*1.e-6
+    total=float(base.sum())
+    hello_total=float(hello.sum())
+    # PA overlap reduction may consume part of a nominal HELLO contribution.
+    # This is a diagnostic partition; the SUM must match funded TX joules.
+    data_ack=total-hello_total
+    if not np.isfinite(total) or total < -1e-7 or not np.isfinite(data_ack) or data_ack < -1e-7:
+        raise RuntimeError('Non-finite or negative radio TX energy diagnostic')
+    return hello_total,data_ack
 
 
 def _last_gcs_age(world):

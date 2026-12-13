@@ -103,7 +103,7 @@ def test_no_shield_kernel_dispatch_and_reward_component_conservation():
     world_dest=wp.zeros((2,6),dtype=wp.int32,device='cpu')
     w.step(world_action,world_dest)
     assert '_move_v80_open' not in w.kernel_names
-    assert '_move_nominal_force_v284' in w.kernel_names
+    assert '_move_nominal_force_v400' in w.kernel_names
     assert '_zhang_penalty_v284' in w.kernel_names
     assert '_observe_map_v79' not in w.kernel_names
     r=wp.to_torch(w.buffers['reward'])

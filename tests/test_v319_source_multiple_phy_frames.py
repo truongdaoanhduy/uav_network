@@ -46,12 +46,12 @@ def two_source_phy_overlap_test(s: NetworkBuffersV67,dims: SimDimsV67,
         float(UAVNETSIM_CCA_W),float(UAVNETSIM_NOISE_W),float(UAVNETSIM_SNR_TH_LIN),wp.uint32(0))
     _source_overlap_energy_v319(s,dims,e,260,float(UAVNETSIM_TX_POWER_W))
     s.now[e]=260
-    strong=_source_frame_sinr_v319(s,dims,e,2,1,0,200,float(UAVNETSIM_NOISE_W))
+    strong=_source_frame_sinr_v319(s.radio_alive,s.rx_interf_energy,s.rx_rf_exposure_v383,dims,e,2,1,0,200,float(UAVNETSIM_NOISE_W))
     results[e,0]=float(4.3429448190325175)*wp.log(strong)
     _finish_tx_v67(s,dims,e,2,float(UAVNETSIM_NOISE_W),float(UAVNETSIM_SNR_TH_LIN))
     _source_overlap_energy_v319(s,dims,e,300,float(UAVNETSIM_TX_POWER_W))
     s.now[e]=300
-    weak=_source_frame_sinr_v319(s,dims,e,0,1,0,300,float(UAVNETSIM_NOISE_W))
+    weak=_source_frame_sinr_v319(s.radio_alive,s.rx_interf_energy,s.rx_rf_exposure_v383,dims,e,0,1,0,300,float(UAVNETSIM_NOISE_W))
     results[e,1]=float(4.3429448190325175)*wp.log(weak)
     _finish_tx_v67(s,dims,e,0,float(UAVNETSIM_NOISE_W),float(UAVNETSIM_SNR_TH_LIN))
     results[e,2]=float(s.stats_peer[e])

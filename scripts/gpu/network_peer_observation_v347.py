@@ -9,7 +9,7 @@ Existing V339 experiments remain unchanged; V347 runners use this explicitly.
 from __future__ import annotations
 
 import torch
-import warp as wp
+from zhang_xue.gpu.state_v67 import wp
 
 from scripts.gpu.network_peer_observation_v339 import network_actor85_from_world_v339
 from zhang_xue.gpu.state_v67 import HAS_WARP, NetworkBuffersV67, ROUTE_TTL_US
@@ -39,7 +39,8 @@ if HAS_WARP:
             out[e,u,offset+5]=1.0
             out[e,u,offset+6]=1.0
             stamp=int(state.hello_rx_at_us[e,u,peer])
-            if stamp>=0 and now>=stamp and now-stamp<ROUTE_TTL_US:
+            if (state.radio_alive[e,u]!=wp.uint8(0)
+                    and stamp>=0 and now>=stamp and now-stamp<ROUTE_TTL_US):
                 dx=state.hello_rx_pose[e,u,peer,0]-x
                 dy=state.hello_rx_pose[e,u,peer,1]-y
                 out[e,u,offset+0]=dx/1000.0

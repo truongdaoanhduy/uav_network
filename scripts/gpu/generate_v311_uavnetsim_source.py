@@ -19,10 +19,6 @@ import subprocess
 import sys
 
 ROOT=Path(__file__).resolve().parents[2]
-# Direct script execution starts sys.path at scripts/gpu, not the repo root.
-# The documented CLI must work without an inherited PYTHONPATH.
-if __package__ in (None, ''):
- sys.path.insert(0, str(ROOT))
 UPSTREAM=ROOT/'third_party/UavNetSim'
 OUTPUT=ROOT/'research/zhang_xue/src/zhang_xue/communication/uavnetsim_borrowed_v311.py'
 WATCHED=(
@@ -117,18 +113,10 @@ def _source_channel_contract_from_ast() -> tuple[tuple[int,int,int],int,int]:
 
 def build_snapshot() -> tuple[dict,dict]:
  # Use the same source pin contract as V309, not a separate manual commit ID.
- from scripts.gpu.v309_uavnetsim_borrowed_contract import UPSTREAM_COMMIT
+ from scripts.gpu.v309_uavnetsim_borrowed_contract import verify_pinned_upstream_files
  if not UPSTREAM.is_dir():
   raise RuntimeError('Missing third_party/UavNetSim original source checkout')
- head=_checked(['git','rev-parse','HEAD'],UPSTREAM).decode().strip()
- if head!=UPSTREAM_COMMIT:
-  raise RuntimeError(f'UavNetSim source pin changed: {head} != {UPSTREAM_COMMIT}')
- hashes={}
- for f in WATCHED:
-  raw=(UPSTREAM/f).read_bytes()
-  if raw != _checked(['git','show',f'{head}:{f}'],UPSTREAM):
-   raise RuntimeError('Pinned upstream file locally modified: '+f)
-  hashes[f]=hashlib.sha256(raw).hexdigest()
+ head,hashes=verify_pinned_upstream_files(ROOT,WATCHED)
  # Import the upstream config and models without importing them in learner space.
  # Direct original UavNetSim modules, not a rewritten Python approximation.
  program="""import json, math
@@ -136,7 +124,7 @@ from utils import config as c
 from phy import a2a
 from routing.parameters import ROUTING_PARAMETER_DEFINITIONS as rp
 radio=dict(
- source_pin=__import__('subprocess').check_output(['git','rev-parse','HEAD'],text=True).strip(),
+ source_pin=__import__('sys').argv[1],
  frequency_hz=c.CARRIER_FREQUENCY,
  bit_rate=c.BIT_RATE,
  bandwidth_hz=c.BANDWIDTH,
@@ -187,7 +175,7 @@ radio['a2a_reference_gain_1m']=(radio['light_speed_m_s']/(4*math.pi*radio['frequ
 radio['a2a_nlos_loss_linear']=10**(-radio['a2a_nlos_extra_loss_db']/10)
 print(json.dumps(radio,sort_keys=True))
 """
- snapshot=json.loads(_checked([sys.executable,'-c',program],UPSTREAM))
+ snapshot=json.loads(_checked([sys.executable,'-c',program,head],UPSTREAM))
  jitter_min,jitter_max=_jitter_from_ast()
  snapshot['hello_jitter_min_us']=jitter_min
  snapshot['hello_jitter_max_us']=jitter_max

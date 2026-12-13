@@ -5,6 +5,10 @@ import math
 
 try:
     import warp as wp
+    # The discrete network/mission simulator is forward-only. Learner
+    # gradients are computed in PyTorch, never through a Warp Tape.
+    # Reference parameters require callers to omit unused Warp adjoints.
+    wp.config.enable_backward = False
     HAS_WARP = True
 except ImportError:
     wp = None
@@ -99,6 +103,7 @@ if HAS_WARP:
         # 0 legacy path-vector; 1 upstream Greedy; 2 upstream DSDV.
         route_mode: wp.int32
         neighbor82_v377: wp.int32  # 1: direct neighbor only; DSDV mode2 MAC, no DV advertise/relay
+        mission_one_hop_guard_v396: wp.int32  # V365 task: no intermediate transit, independently of protocol
         dsdv_app_ack_priority_v388: wp.int32
         coalesce_queued_app_ack_v388: wp.int32
         enable_pdr_audit: wp.int32
@@ -151,6 +156,7 @@ if HAS_WARP:
         rng: wp.array2d(dtype=wp.uint64)
         hello_rng: wp.array2d(dtype=wp.uint64)
         radio_alive: wp.array2d(dtype=wp.uint8)
+        radio_in_blackout_v396: wp.array2d(dtype=wp.uint8)  # independent of battery; Neighbor82 RF suspension only
         gain: wp.array3d(dtype=wp.float32)
         state: wp.array2d(dtype=wp.int8)
         deadline: wp.array2d(dtype=wp.int32)

@@ -132,7 +132,7 @@ if HAS_WARP:
                     truth[e,selected] = wp.uint8(1)
                     count += 1
         else:
-            rng = wp.rand_init(_mix_seed_v103(seed ^ (e * 2654435761) ^ (ep_id[e] * 11939)))
+            rng = wp.rand_init(_mix_seed_v103(seed ^ (wp.int32(wp.uint32(e)*wp.uint32(-1640531535))) ^ (ep_id[e] * 11939)))
             for _ in range(300):
                 if count >= n_targets:
                     break
@@ -267,6 +267,91 @@ if HAS_WARP:
         mask[e, u, 2] = allowed
 
     @wp.kernel
+    def _observe_core_v79_unfailed(
+        net: NetworkBuffersV67, dims: SimDimsV67, pos: wp.array3d(dtype=wp.float32),
+        vel: wp.array3d(dtype=wp.float32), batt: wp.array2d(dtype=wp.float32),
+        blackout_xy: wp.array2d(dtype=wp.int32), n_bo: int, blackout_r: int, bo_stride: int, blackout_shape_id: int,
+        obs: wp.array3d(dtype=wp.float32), mask: wp.array3d(dtype=wp.uint8),
+        battery_max: float, qcap: float, v_max: float,
+        blocked: wp.array(dtype=wp.uint8),
+    ):
+        e, u = wp.tid()
+        if blocked[e] != wp.uint8(0):
+            return
+        x = pos[e, u, 0]
+        y = pos[e, u, 1]
+        gx = pos[e, N_UAV, 0]
+        gy = pos[e, N_UAV, 1]
+        dx = (gx - x) / 1000.0
+        dy = (gy - y) / 1000.0
+        soc = wp.clamp(batt[e, u] / battery_max, 0.0, 1.0)
+        in_bo = _in_blackout_v67(x, y, GRID, 50.0, blackout_xy, n_bo, blackout_r, e * bo_stride, bo_stride, blackout_shape_id)
+        own_radio = 1 if (net.radio_alive[e, u] != wp.uint8(0) and in_bo == 0 and soc > 0.0) else 0
+        obs[e, u, 0] = x / 1000.0
+        obs[e, u, 1] = y / 1000.0
+        obs[e, u, 2] = vel[e, u, 0] / v_max
+        obs[e, u, 3] = vel[e, u, 1] / v_max
+        obs[e, u, 4] = soc
+        obs[e, u, 5] = float(own_radio)
+        obs[e, u, 6] = float(net.q_count[e, u]) / qcap
+        obs[e, u, 7] = dx
+        obs[e, u, 8] = dy
+        obs[e, u, 9] = wp.sqrt(dx * dx + dy * dy)
+        valid_gcs = net.route_hop[e, u, N_UAV] >= 0 and net.route_expiry[e, u, N_UAV] > net.now[e]
+        obs[e, u, 10] = 1.0 if valid_gcs else 0.0
+        # Receiver-local dirty_gcs fraction [0, 1], scaled by eligible origin-cell capacity
+        dirty_cnt = int(0)
+        for org in range(N_UAV):
+            if org != u and dims.enable_data_mule == 0:
+                continue
+            base = org * NUM_CELLS
+            for cid in range(NUM_CELLS):
+                if int(net.ledger_gen[e, u, org, cid]) > int(net.ack_origin_gen[e, u, N_UAV, base + cid]):
+                    dirty_cnt += 1
+        dirty_capacity = N_UAV * NUM_CELLS if dims.enable_data_mule != 0 else NUM_CELLS
+        obs[e, u, 11] = wp.min(1.0, float(dirty_cnt) / float(dirty_capacity))
+        # Normalize only across legal nonself destinations, matching NumPy.
+        wm_cnt = int(0)
+        if dims.enable_data_mule != 0:
+            for dst in range(N_UAV + 1):
+                if dst == u:
+                    continue
+                for idx in range(N_UAV * NUM_CELLS):
+                    if int(net.ack_origin_gen[e, u, dst, idx]) >= 0:
+                        wm_cnt += 1
+            obs[e, u, 12] = float(wm_cnt) / float(N_UAV * N_UAV * NUM_CELLS)
+        else:
+            own_base = u * NUM_CELLS
+            for dst in range(N_UAV + 1):
+                if dst == u:
+                    continue
+                for cid in range(NUM_CELLS):
+                    if int(net.ack_origin_gen[e, u, dst, own_base + cid]) >= 0:
+                        wm_cnt += 1
+            obs[e, u, 12] = float(wm_cnt) / float(N_UAV * NUM_CELLS)
+        rcount = int(0)
+        for peer in range(N_UAV + 1):
+            if peer == u:
+                continue
+            if net.route_hop[e, u, peer] >= 0 and net.route_expiry[e, u, peer] > net.now[e]:
+                rcount += 1
+        obs[e, u, 13] = float(rcount) / float(N_UAV)
+        mask[e, u, 0] = wp.uint8(1)
+        mask[e, u, 1] = wp.uint8(1) if (own_radio != 0 and valid_gcs and net.dirty_dest[e, u, N_UAV] != wp.uint8(0)) else wp.uint8(0)
+        allowed = wp.uint8(0)
+        # A valid GCS route does not make a peer transmission physically illegal.
+        # Keep the selective GCS-first rule in the non-RL heuristic, not in the POMDP action mask.
+        if own_radio != 0 and dims.enable_peer != 0:
+            for peer in range(N_UAV):
+                if peer == u:
+                    continue
+                hops = int(net.route_dist[e, u, peer])
+                if (net.route_hop[e, u, peer] >= 0 and net.route_expiry[e, u, peer] > net.now[e]
+                        and hops > 0 and hops <= dims.max_hops and net.dirty_dest[e, u, peer] != wp.uint8(0)):
+                    allowed = wp.uint8(1)
+        mask[e, u, 2] = allowed
+
+    @wp.kernel
     def _observe_map_v79(  # S06: semantic pooling (max m_T, min m_F, mean m_U) is a non-simplex actor feature
         net: NetworkBuffersV67, pos: wp.array3d(dtype=wp.float32),
         ep_step: wp.array(dtype=wp.int32), obs: wp.array3d(dtype=wp.float32),
@@ -300,9 +385,53 @@ if HAS_WARP:
         obs[e, u, 314 + bid] = age_max
         ux=pos[e,u,0]
         uy=pos[e,u,1]
-        if ux>=0.0 and ux<1000.0 and uy>=0.0 and uy<1000.0:
-            px=int(wp.floor(ux/50.0))//2
-            py=int(wp.floor(uy/50.0))//2
+        if ux>=0.0 and ux<=1000.0 and uy>=0.0 and uy<=1000.0:
+            px=wp.clamp(int(wp.floor(ux/50.0)),0,19)//2
+            py=wp.clamp(int(wp.floor(uy/50.0)),0,19)//2
+            obs[e,u,414+bid]=1.0 if px==cx and py==cy else 0.0
+        else:
+            obs[e,u,414+bid]=0.0
+
+    @wp.kernel
+    def _observe_map_v79_unfailed(  # S06: semantic pooling (max m_T, min m_F, mean m_U) is a non-simplex actor feature
+        net: NetworkBuffersV67, pos: wp.array3d(dtype=wp.float32),
+        ep_step: wp.array(dtype=wp.int32), obs: wp.array3d(dtype=wp.float32),
+        logmf: wp.float64, logme: wp.float64, eta: float, ref_age: float,
+        static_raw_count: int, zhang_max: int,
+        blocked: wp.array(dtype=wp.uint8),
+    ):
+        e, u, bid = wp.tid()
+        if blocked[e] != wp.uint8(0):
+            return
+        cy = bid // 10
+        cx = bid % 10
+        t_max = float(0.0)
+        f_min = float(1.0)
+        u_avg = float(0.0)
+        age_max = float(0.0)
+        now = int(ep_step[e])
+        for yy in range(2):
+            for xx in range(2):
+                cid = (2 * cy + yy) * 20 + 2 * cx + xx
+                ds = _fuse_uq88_v364(net, e, u, cid, now, logmf, logme, eta, static_raw_count, zhang_max)
+                t_max = wp.max(t_max, ds[0])
+                f_min = wp.min(f_min, ds[1])
+                u_avg += 0.25 * ds[2]
+                latest = int(-1)
+                for org in range(N_UAV):
+                    if int(net.ledger_pos[e, u, org, cid]) + int(net.ledger_neg[e, u, org, cid]) > 0:
+                        latest = wp.max(latest, int(net.ledger_gen[e, u, org, cid]))
+                age = 1.0 if latest < 0 else wp.clamp(float(now - latest) / ref_age, 0.0, 1.0)
+                age_max = wp.max(age_max, age)
+        obs[e, u, 14 + bid] = t_max
+        obs[e, u, 114 + bid] = f_min
+        obs[e, u, 214 + bid] = u_avg
+        obs[e, u, 314 + bid] = age_max
+        ux=pos[e,u,0]
+        uy=pos[e,u,1]
+        if ux>=0.0 and ux<=1000.0 and uy>=0.0 and uy<=1000.0:
+            px=wp.clamp(int(wp.floor(ux/50.0)),0,19)//2
+            py=wp.clamp(int(wp.floor(uy/50.0)),0,19)//2
             obs[e,u,414+bid]=1.0 if px==cx and py==cy else 0.0
         else:
             obs[e,u,414+bid]=0.0

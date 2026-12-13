@@ -5,6 +5,8 @@ sim.env.now > creation_time + deadline. If next hop appears at the deadline,
 packet is promoted to transmitting_queue, not removed.
 """
 from __future__ import annotations
+from zhang_xue.gpu.network_view_v411_qpush_v67 import NV411_qpush_v67_0,NV411_qpush_v67_1,NV411_qpush_v67_2
+from zhang_xue.gpu.network_view_v411_v319_dsdv_poll_waiting_list import NV411_v319_dsdv_poll_waiting_list_0,NV411_v319_dsdv_poll_waiting_list_1
 from pathlib import Path
 from types import SimpleNamespace
 import queue
@@ -46,7 +48,7 @@ def source_simpy_polls_at_exact_expiry(*, route_available:bool):
 def _waiting_exact_deadline_cpu(s:NetworkBuffersV67,d:SimDimsV67,route_available:int,out:wp.array2d(dtype=wp.int32)):
     e=wp.tid()
     r=0
-    slot=_qpush_v67(s,d,e,r,PKT_DATA,100,0,1,1,EXACT_DEADLINE_US,wp.uint32(1),0,1)
+    slot=_qpush_v67(NV411_qpush_v67_0(active_slot=s.active_slot,frozen=s.frozen,hello_rng=s.hello_rng,now=s.now,pdr_cohort_v308_enabled=s.pdr_cohort_v308_enabled,pdr_expiry=s.pdr_expiry,pdr_expiry_v308=s.pdr_expiry_v308,pdr_offer_idx=s.pdr_offer_idx,pdr_seq=s.pdr_seq,pdr_seq_v308=s.pdr_seq_v308,pending_dst=s.pending_dst,pending_entries=s.pending_entries,pending_expiry=s.pending_expiry,pending_seq=s.pending_seq,pending_valid=s.pending_valid),NV411_qpush_v67_1(q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_entries=s.q_entries,q_expiry=s.q_expiry,q_hops=s.q_hops,q_order=s.q_order,q_pid=s.q_pid,q_seq=s.q_seq,q_src=s.q_src,q_type=s.q_type,q_upstream_ttl=s.q_upstream_ttl,q_used=s.q_used,q_visited=s.q_visited,state=s.state),NV411_qpush_v67_2(stats_drop=s.stats_drop,tx_arrival_next=s.tx_arrival_next),d,e,r,PKT_DATA,100,0,1,1,EXACT_DEADLINE_US,wp.uint32(1),0,1)
     s.q_expiry[e,r,slot+d.q_cap]=EXACT_DEADLINE_US
     s.now[e]=EXACT_DEADLINE_US
     if route_available!=0:
@@ -55,7 +57,7 @@ def _waiting_exact_deadline_cpu(s:NetworkBuffersV67,d:SimDimsV67,route_available
     else:
         s.route_hop[e,r,1]=wp.int8(-1)
         s.route_expiry[e,r,1]=0
-    _v319_dsdv_poll_waiting_list(s,d,e,r,EXACT_DEADLINE_US)
+    _v319_dsdv_poll_waiting_list(NV411_v319_dsdv_poll_waiting_list_0(now=s.now,pending_dst=s.pending_dst,pending_entries=s.pending_entries,pending_expiry=s.pending_expiry,pending_seq=s.pending_seq,pending_valid=s.pending_valid,q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_seq=s.q_seq,q_src=s.q_src,q_type=s.q_type,q_upstream_ttl=s.q_upstream_ttl),NV411_v319_dsdv_poll_waiting_list_1(q_used=s.q_used,route_expiry=s.route_expiry,route_hop=s.route_hop,stats_ttl=s.stats_ttl,tx_arrival_next=s.tx_arrival_next),d,e,r,EXACT_DEADLINE_US)
     out[e,0]=int(s.q_count[e,r])
     out[e,1]=int(s.q_expiry[e,r,slot+d.q_cap])
 

@@ -1,0 +1,65 @@
+{
+  "original_1024": {
+    "status": "FAIL",
+    "envs": 1024,
+    "world_steps": 0,
+    "updates": 0,
+    "replay_capacity_requested": 499712,
+    "error": "Error launching kernel: step_v67_masked on device cuda:0: Warp CUDA error 2: out of memory (in function wp_cuda_launch_kernel, /builds/omniverse/warp/warp/native/warp.cu:5718)",
+    "elapsed_s": 343.032
+  },
+  "forward_only_1024": {
+    "status": "FAIL",
+    "envs": 1024,
+    "world_steps": 0,
+    "updates": 0,
+    "replay_capacity_requested": 499712,
+    "error": "Error launching kernel: step_v67_masked on device cuda:0: Warp CUDA error 2: out of memory (in function wp_cuda_launch_kernel, /builds/omniverse/warp/warp/native/warp.cu:5718)",
+    "elapsed_s": 121.504
+  },
+  "blockdim32_1024": {
+    "status": "FAIL",
+    "envs": 1024,
+    "world_steps": 0,
+    "updates": 0,
+    "replay_capacity_requested": 499712,
+    "error": "Error launching kernel: step_v67_masked on device cuda:0: Warp CUDA error 2: out of memory (in function wp_cuda_launch_kernel, /builds/omniverse/warp/warp/native/warp.cu:5718)",
+    "elapsed_s": 121.653
+  },
+  "chunk64_1024": {
+    "status": "FAIL",
+    "envs": 1024,
+    "world_steps": 0,
+    "updates": 0,
+    "replay_capacity_requested": 499712,
+    "error": "Error launching kernel: step_v316_masked_chunk on device cuda:0: Warp CUDA error 2: out of memory (in function wp_cuda_launch_kernel, /builds/omniverse/warp/warp/native/warp.cu:5718)",
+    "elapsed_s": 120.428
+  },
+  "forward_only_smoke64": {
+    "status": "FAIL",
+    "envs": 64,
+    "world_steps": 0,
+    "updates": 0,
+    "replay_capacity_requested": 4096,
+    "error": "Compact FP32 replay needs 0.148 GiB plus 4 GiB learner safety reserve on cuda:0; free 0.672 GiB. GPUs cannot pool VRAM.",
+    "elapsed_s": 12.107
+  },
+  "restored_backward_smoke64": {
+    "status": "FAIL",
+    "envs": 64,
+    "world_steps": 0,
+    "updates": 0,
+    "replay_capacity_requested": 4096,
+    "error": "Compact FP32 replay needs 0.148 GiB plus 4 GiB learner safety reserve on cuda:0; free 0.662 GiB. GPUs cannot pool VRAM.",
+    "elapsed_s": 3.025
+  },
+  "previous_smoke64": {
+    "status": "V84_ROLLOUT_COMPLETED",
+    "envs": 64,
+    "world_steps": 5,
+    "updates": 4,
+    "replay_capacity_requested": 4096,
+    "error": null,
+    "elapsed_s": 120.416
+  }
+}

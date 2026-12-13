@@ -1,0 +1,29 @@
+Warp CUDA warning: Could not find or load the NVIDIA CUDA driver. GPU execution will not be available.
+Warp 1.18.0 initialized:
+   CUDA Toolkit 13.4, CUDA driver not available (NVRTC compilation available)
+   Devices:
+     "cpu"      : "x86_64"
+   Kernel cache:
+     /home/aduy/.cache/warp/1.18.0
+Module zhang_xue.gpu.kernels.reset_v67 41bb45b load on device 'cpu' took 1.36 ms  (cached)
+Module zhang_xue.gpu.kernels.random_scene_v230 a5e42da load on device 'cpu' took 0.26 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_reset_obs a918ad6 load on device 'cpu' took 0.20 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v93_validation c4153a1 load on device 'cpu' took 0.18 ms  (cached)
+Module zhang_xue.gpu.kernels.gcs_rf_v323 ce45e95 load on device 'cpu' took 0.14 ms  (cached)
+Module zhang_xue.gpu.kernels.phy_v67 cbb3bd8 load on device 'cpu' took 0.16 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v89_hello_peer af42d0e load on device 'cpu' took 0.17 ms  (cached)
+Module scripts.gpu.one_hop_world_v365 4d41376 load on device 'cpu' took 0.17 ms  (cached)
+Module step_v67_masked_8d3c61d7 35955dc load on device 'cpu' took 0.23 ms  (cached)
+Module zhang_xue.gpu.kernels.inject_v67 2750944 load on device 'cpu' took 0.24 ms  (cached)
+Module zhang_xue.gpu.kernels.dest_v341 3888139 load on device 'cpu' took 0.27 ms  (cached)
+Module zhang_xue.gpu.kernels.events_v67 f26c9dc load on device 'cpu' took 0.23 ms  (cached)
+Module zhang_xue.gpu.kernels.radio_energy_v383 ba4f3df load on device 'cpu' took 0.18 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v80_shield 8b5e07f load on device 'cpu' took 0.21 ms  (cached)
+Module zhang_xue.gpu.zhang_no_shield_v284 d0a8909 load on device 'cpu' took 0.19 ms  (cached)
+Module zhang_xue.gpu.kernels.sensing_v267 819e1fa load on device 'cpu' took 0.17 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_kernels 7a1d52b load on device 'cpu' took 0.19 ms  (cached)
+Module zhang_xue.gpu.mission_v288 9cb3d63 load on device 'cpu' took 0.17 ms  (cached)
+P 0.1 st mission_ended_before_all_batteries_empty steps 8 drain 8292.375 breakdown {'flight_propulsion_plus_avionics': 8282.69173720479, 'radio_hello_tx': 0.03455996077229552, 'radio_data_tx': 0.03026399261427047, 'radio_other_tx_ack': 0.006119998220184505, 'radio_rx_idle': 9.612318843603134, 'retired_reserve_writeoff': 0.0}
+PASS 0.1
+P 0.5 st mission_ended_before_all_batteries_empty steps 8 drain 8292.46875 breakdown {'flight_propulsion_plus_avionics': 8282.655839145184, 'radio_hello_tx': 0.10367999674346214, 'radio_data_tx': 0.09079201363232053, 'radio_other_tx_ack': 0.006120000837519934, 'radio_rx_idle': 9.612318843603134, 'retired_reserve_writeoff': 0.0}
+PASS 0.5

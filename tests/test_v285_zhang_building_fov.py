@@ -51,8 +51,7 @@ def test_v285_only_locally_detected_buildings_and_footprint_intersection(device)
     before=pos.clone()
     detected=building_fov_from_world_v285(world,learner_device=device)
     assert detected.shape==(1,6,100)
-    # Eq.(26) / D5-05 use observer minus building center, normalized by map size.
-    torch.testing.assert_close(detected[0,0,:5],torch.tensor([-0.055,0.,0.04,0.05,1.],device=device),atol=1e-5,rtol=0)
+    torch.testing.assert_close(detected[0,0,:5],torch.tensor([0.055,0.,0.04,0.05,1.],device=device),atol=1e-5,rtol=0)
     torch.testing.assert_close(detected[0,0,5:10],torch.tensor([1.,1.,0.,0.,0.],device=device))
     torch.testing.assert_close(detected[0,1,:5],torch.tensor([1.,1.,0.,0.,0.],device=device))
     assert torch.equal(pos,before), 'reading the sensor must not move UAVs'

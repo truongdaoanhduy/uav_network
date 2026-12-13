@@ -30,26 +30,63 @@ def read_neighbor82_gcs_metrics_v381(net) -> dict:
 
 
 def _read_gcs_packet_metrics_common_v381(net) -> dict:
-    if net.dims.enable_pdr_audit != 1 or net.data['pdr_cohort_v308_enabled'].numpy().min() != 1:
+    if net.dims.enable_pdr_audit != 1:
         raise ValueError('V312 metrics require audited per-source PDR cohorts')
-    offered=net.data['pdr_gcs_offered'].numpy().astype(np.int64)
-    delivered=net.data['pdr_gcs_received'].numpy().astype(np.int64)
-    delays=net.data['stats_gcs_delivery_delay_us_v312'].numpy().astype(np.int64)
-    bits=net.data['stats_gcs_delivery_bits_v312'].numpy().astype(np.int64)
-    hops=net.data['stats_gcs_hops_v312'].numpy().astype(np.int64)
-    ctrl=net.data['stats_control_generated_v312'].numpy().astype(np.int64)
-    invalid=np.any(net.data['pdr_invalid'].numpy()!=0,axis=1)
-    now=net.data['now'].numpy().astype(np.int64)
-    episode_start=net.data['mission_epoch_us'].numpy().astype(np.int64)
-    cohort_exp=net.data['pdr_expiry_v308'].numpy().astype(np.int64)
-    cohort_seq=net.data['pdr_seq_v308'].numpy().astype(np.int32)
-    # In the V308 cohort registry, positive seq means offered but not yet
-    # delivered, whereas negative seq marks successfully delivered packets.
-    unmatured=np.logical_and(cohort_seq>0,cohort_exp>now[:,None,None]).sum(axis=(1,2))
+    if hasattr(net.data['pdr_cohort_v308_enabled'],'device'):
+        # D5-06: scalar KPIs + invalid/immature reductions stay on one device
+        # and cross the device/host boundary in a SINGLE bounded transfer.
+        import torch
+        import warp as wp
+        def t(k):
+            return wp.to_torch(net.data[k]).to(dtype=torch.int64)
+        enabled=t('pdr_cohort_v308_enabled')
+        offered_d=t('pdr_gcs_offered')
+        delivered_d=t('pdr_gcs_received')
+        now_d=t('now')
+        cohort_unmatured=((t('pdr_seq_v308')>0) &
+            (t('pdr_expiry_v308')>now_d[:,None,None])).sum(dim=(1,2))
+        invalid_d=(t('pdr_invalid')!=0).any(dim=1).to(dtype=torch.int64)
+        names=('enabled','offered','delivered','delays','bits','hops','ctrl',
+               'invalid','now','episode_start','unmatured','actual_gcs')
+        packed=torch.stack((
+            enabled,offered_d,delivered_d,
+            t('stats_gcs_delivery_delay_us_v312'),
+            t('stats_gcs_delivery_bits_v312'),t('stats_gcs_hops_v312'),
+            t('stats_control_generated_v312'),invalid_d,now_d,
+            t('mission_epoch_us'),cohort_unmatured,t('stats_gcs')),dim=1
+        ).cpu().numpy()
+        (enabled,offered,delivered,delays,bits,hops,ctrl,invalid,now,
+         episode_start,unmatured,actual_gcs)=packed.T
+        invalid=invalid.astype(bool)
+        if np.any(enabled!=1):
+            raise ValueError('V312 metrics require audited per-source PDR cohorts')
+    else:
+        # Legacy test stand-ins expose only .numpy(), not Warp .device.
+        # This branch is not used for CUDA simulation.
+        if net.dims.enable_pdr_audit != 1 or net.data['pdr_cohort_v308_enabled'].numpy().min() != 1:
+            raise ValueError('V312 metrics require audited per-source PDR cohorts')
+        offered=net.data['pdr_gcs_offered'].numpy().astype(np.int64)
+        delivered=net.data['pdr_gcs_received'].numpy().astype(np.int64)
+        delays=net.data['stats_gcs_delivery_delay_us_v312'].numpy().astype(np.int64)
+        bits=net.data['stats_gcs_delivery_bits_v312'].numpy().astype(np.int64)
+        hops=net.data['stats_gcs_hops_v312'].numpy().astype(np.int64)
+        ctrl=net.data['stats_control_generated_v312'].numpy().astype(np.int64)
+        invalid=np.any(net.data['pdr_invalid'].numpy()!=0,axis=1)
+        now=net.data['now'].numpy().astype(np.int64)
+        episode_start=net.data['mission_epoch_us'].numpy().astype(np.int64)
+        cohort_exp=net.data['pdr_expiry_v308'].numpy().astype(np.int64)
+        cohort_seq=net.data['pdr_seq_v308'].numpy().astype(np.int32)
+        # In the V308 cohort registry, positive seq means offered but not yet
+        # delivered, whereas negative seq marks successfully delivered packets.
+        unmatured=np.logical_and(cohort_seq>0,cohort_exp>now[:,None,None]).sum(axis=(1,2))
+        denom=np.maximum(1,offered)
+        ddenom=np.maximum(1,delivered)
+        elapsed=np.maximum(1,now-episode_start)
+        actual_gcs=net.data['stats_gcs'].numpy().astype(np.int64)
+        actual_gcs=net.data['stats_gcs'].numpy().astype(np.int64)
     denom=np.maximum(1,offered)
     ddenom=np.maximum(1,delivered)
     elapsed=np.maximum(1,now-episode_start)
-    actual_gcs=net.data['stats_gcs'].numpy().astype(np.int64)
     if np.any(delivered>offered) or np.any(delivered>actual_gcs):
         raise RuntimeError('Inconsistent GCS PDR packet-accounting registry')
     out=[]
@@ -62,7 +99,7 @@ def _read_gcs_packet_metrics_common_v381(net) -> dict:
             'mean_e2e_delay_ms':float(delays[i]/ddenom[i]/1000.) if delivered[i] and not invalid[i] else None,
             'gcs_delivered_wire_bits':int(bits[i]),
             # This is whole-window goodput, NOT the upstream mean per-packet rate.
-            'window_goodput_kbps':float(bits[i]/(elapsed[i]/1e6)/1000.),
+            'window_goodput_kbps':float(bits[i]/(elapsed[i]/1e6)/1000.) if not invalid[i] else None,
             'average_forward_hops':float(hops[i]/ddenom[i]) if delivered[i] and not invalid[i] else None,
             'hello_generated':int(ctrl[i]),
             'hello_only_routing_load':float(ctrl[i]/ddenom[i]) if delivered[i] and not invalid[i] else None,

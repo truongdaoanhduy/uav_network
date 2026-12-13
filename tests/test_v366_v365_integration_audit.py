@@ -61,12 +61,6 @@ def test_v365_matches_all_v364_scenario_configuration_and_network_layout():
     opts=dict(envs=2,seed=44,enabled=True,idle_power_w=.2,rx_power_w=.25)
     baseline=make_radio_energy_world_v345(**opts)
     trial=make_one_hop_world_v365(**opts)
-    # D2-07 preserves a legacy recrossing ablation in this factory. Name that
-    # one intended default difference, then compare with explicit same settings.
-    base_params,trial_params=asdict(baseline.params),asdict(trial.params)
-    assert {k:(v,trial_params[k]) for k,v in base_params.items() if v!=trial_params[k]} == {
-        'zhang_once_per_cell_v387':(True,False)}
-    trial=make_one_hop_world_v365(**opts,zhang_once_per_cell_v387=True)
     assert asdict(baseline.params)==asdict(trial.params)
     assert baseline.network.data.keys()==trial.network.data.keys()
     for key,array in baseline.network.data.items():

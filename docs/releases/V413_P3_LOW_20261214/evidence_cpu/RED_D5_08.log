@@ -1,0 +1,19 @@
+FFF                                                                      [100%]
+=================================== FAILURES ===================================
+_ test_only_mask_path_does_not_force_copy_true[research/zhang_xue/src/zhang_xue/gpu/zhang_local_ds_v280.py] _
+tests/test_v413_p3_d5_08_masked_copy_policy.py:11: in test_only_mask_path_does_not_force_copy_true
+    assert "copy=(only_mask_u8 is None)" in s
+E   assert 'copy=(only_mask_u8 is None)' in '"""Zhang Eq.(26) native-cell F/U from *private* per-UAV DS evidence.\n\nThe full 20x20 DS ledger is unchanged. No glo... is not None else []),\n    ])\n    return wp.to_torch(buf).to(device=learner_device, dtype=torch.float32,copy=True)\n'
+_ test_only_mask_path_does_not_force_copy_true[research/zhang_xue/src/zhang_xue/gpu/zhang_obstacle3_v332.py] _
+tests/test_v413_p3_d5_08_masked_copy_policy.py:11: in test_only_mask_path_does_not_force_copy_true
+    assert "copy=(only_mask_u8 is None)" in s
+E   assert 'copy=(only_mask_u8 is None)' in '"""V332 abstract circular-FOV recognition with 3 features per urban rectangle.\n\nInspired by Zhang et al., Drones 20...is not None else []),\n    ])\n    return wp.to_torch(cache).to(device=learner_device,dtype=torch.float32,copy=True)\n'
+_ test_only_mask_path_does_not_force_copy_true[scripts/gpu/one_hop_world_v365.py] _
+tests/test_v413_p3_d5_08_masked_copy_policy.py:11: in test_only_mask_path_does_not_force_copy_true
+    assert "copy=(only_mask_u8 is None)" in s
+E   assert 'copy=(only_mask_u8 is None)' in '"""V407 Neighbor82 source; full historical design notes in docs/V407_MIGRATED_CODE_HEADER_NOTES.md."""\nfrom __future...\n    def make_one_hop_world_v365(*args,**kwargs):\n        raise RuntimeError(\'OneHopWorld requires NVIDIA Warp\')\n'
+=========================== short test summary info ============================
+FAILED tests/test_v413_p3_d5_08_masked_copy_policy.py::test_only_mask_path_does_not_force_copy_true[research/zhang_xue/src/zhang_xue/gpu/zhang_local_ds_v280.py]
+FAILED tests/test_v413_p3_d5_08_masked_copy_policy.py::test_only_mask_path_does_not_force_copy_true[research/zhang_xue/src/zhang_xue/gpu/zhang_obstacle3_v332.py]
+FAILED tests/test_v413_p3_d5_08_masked_copy_policy.py::test_only_mask_path_does_not_force_copy_true[scripts/gpu/one_hop_world_v365.py]
+3 failed in 0.21s

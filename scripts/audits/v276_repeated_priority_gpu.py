@@ -8,7 +8,7 @@ from zhang_xue.gpu.state_v67 import NetworkBuffersV67, SimDimsV67
 
 @wp.kernel
 def _ack(s:NetworkBuffersV67, dims:SimDimsV67, seq:int):
-    _deliver_e2e_ack_v67(s,dims,0,0,6,seq)
+    _deliver_e2e_ack_v67(s.ack_origin_gen,s.delivered_ack_ptr,s.delivered_ack_seq,s.now,s.pending_dst,s.pending_entries,s.pending_expiry,s.pending_seq,s.pending_valid,s.pending_word0,s.stats_e2e,dims,0,0,6,seq)
 
 def main():
  p=argparse.ArgumentParser();p.add_argument('--out',default='/tmp/v276_repeated_priority_gpu.json');x=p.parse_args()

@@ -26,7 +26,9 @@ class GPUWorldV80Params(GPUWorldV79Params):
     accel_energy_optin_v393: bool = False  # V393 only: CPU parity acceleration-aware Zeng Eq69+kinetic
     swept_penalty_optin: bool = False  # V306: optional continuous swept-path diagnostic, not Zhang baseline
     source_dynamic_phy_v330: bool = False  # 10ms moving PHY ablation, NOT exact SimPy
+    dynamic_phy_slices_v411: int = 10  # Neighbor82 opt-in: 10x100ms; frozen DSDV remains 100x10ms
     allow_unverified_cuda_v330: bool = False  # explicit, opt-in CUDA experiment; NOT parity proven
+    c3_gates_cognition_v401: bool = False  # V401 explicit strict GCS belief in Zhang r1, not legacy local oracle
     neighbor82_v377: bool = False  # New 82B HELLO, one-hop RX-only Neighbor Table, NOT DSDV DV
     zhang_once_per_cell_v387: bool = True  # no oscillation farming by default
     zhang_require_truth_v395: bool = True  # discovery cannot reward false alarms
@@ -39,7 +41,7 @@ class GPUWorldV80Params(GPUWorldV79Params):
     ack_power_w_v373: float = 0.1  # V373 opt-in fixed RF for both DSDV hop and E2E ACK
     gcs_hello_power_w_v373: float = 0.1  # opt-in GCS DSDV HELLO RF
     radio_idle_power_w_v345: float = 0.0  # listening/CCA when not TX
-    radio_rx_power_w_v345: float = 0.0  # absolute power on successfully decoded RX
+    radio_rx_power_w_v345: float = 0.0  # route_mode2: CCA-busy demodulation, NOT successfully decoded frames
 
 
     def validate(self) -> None:
@@ -68,13 +70,16 @@ class GPUWorldV80Params(GPUWorldV79Params):
             raise ValueError('Zhang truth/Xue C3 flags must be bool')
         if type(self.network_information_gain_reward_v387) is not bool:
             raise ValueError('network_information_gain_reward_v387 must be bool')
+        if type(self.c3_gates_cognition_v401) is not bool:
+            raise ValueError('c3_gates_cognition_v401 must be bool')
+        if self.c3_gates_cognition_v401 and (not self.neighbor82_v377 or not self.enforce_xue_blackout_c3_v395):
+            raise ValueError('V401 strict GCS cognition requires Neighbor82 and Xue C3')
         if type(self.neighbor82_v377) is not bool:
             raise ValueError("V377 neighbor82_v377 must be bool")
         if self.neighbor82_v377 and (
                 self.hello90_only_v369 or not self.obs_schema_v2 or
                 self.routing_profile != 'neighbor82' or
-                not self.hello_power_control_v337 or
-                self.source_dynamic_phy_v330):
+                not self.hello_power_control_v337):
             raise ValueError("V377 neighbor82 requires routing_profile=neighbor82, 20B decoded HELLO telemetry, source-compatible MAC, Zhang actor")
         if type(self.hello90_only_v369) is not bool:
             raise ValueError('V369 HELLO90 switch must be boolean')
@@ -85,7 +90,7 @@ class GPUWorldV80Params(GPUWorldV79Params):
             raise ValueError('V369 HELLO90 requires DSDV and 95D network-actor opt-in')
         if type(self.hello_power_control_v337) is not bool:
             raise ValueError('V337 HELLO power switch must be boolean')
-        if self.hello_power_control_v337 and (self.routing_profile not in ('dsdv','neighbor82') or self.source_dynamic_phy_v330 or self.tx_power_w!=0.1):
+        if self.hello_power_control_v337 and (self.routing_profile not in ('dsdv','neighbor82') or self.tx_power_w!=0.1):
             raise ValueError('HELLO power requires mode-2 packet MAC (DSDV or Neighbor82), 0.1W reference and V330 disabled')
         if (type(self.ack_power_w_v373) not in (float,int) or
             not math.isfinite(self.ack_power_w_v373) or
@@ -93,16 +98,19 @@ class GPUWorldV80Params(GPUWorldV79Params):
             raise ValueError('V373 ack_power_w_v373 must be in [0.025,0.5] W')
         if self.ack_power_w_v373 != 0.1 and (
             not self.hello_power_control_v337 or
-            not self.data_power_control_v343 or
-            self.source_dynamic_phy_v330):
+            not self.data_power_control_v343):
             raise ValueError('V373 ACK opt-in requires HELLO/DATA power controls, no moving PHY')
         if (type(self.gcs_hello_power_w_v373) not in (float,int) or
             not math.isfinite(self.gcs_hello_power_w_v373) or
             not 0.025<=self.gcs_hello_power_w_v373<=0.5):
             raise ValueError('V373 GCS HELLO power must be in [0.025,0.5] W')
-        if self.gcs_hello_power_w_v373!=.1 and (
-            not self.hello_power_control_v337 or
-            self.source_dynamic_phy_v330):
+        # V412 P2: direct V80 construction must obey the same physical
+        # Neighbor82 radio front-end ceiling as the one-hop factory.
+        if self.neighbor82_v377 and (
+            self.ack_power_w_v373 > 0.1 or self.gcs_hello_power_w_v373 > 0.1
+        ):
+            raise ValueError('Neighbor82 100mW (0.1 W) ACK/GCS RF ceiling exceeded')
+        if self.gcs_hello_power_w_v373!=.1 and not self.hello_power_control_v337:
             raise ValueError('V373 GCS HELLO opt-in requires Neighbor82/DSDV RF control')
         if type(self.radio_listen_energy_v345) is not bool:
             raise ValueError("V345 radio listen switch must be boolean")
@@ -118,6 +126,8 @@ class GPUWorldV80Params(GPUWorldV79Params):
             raise ValueError("V343 DATA power switch must be boolean")
         if self.data_power_control_v343 and not self.hello_power_control_v337:
             raise ValueError("V343 DATA power requires V337 HELLO control")
+        if type(self.dynamic_phy_slices_v411) is not int or self.dynamic_phy_slices_v411 not in (10,20,50,100):
+            raise ValueError('dynamic_phy_slices_v411 must be one of (10,20,50,100)')
         if type(self.source_dynamic_phy_v330) is not bool:
             raise ValueError("source_dynamic_phy_v330 must be bool")
         if type(self.allow_unverified_cuda_v330) is not bool:
@@ -126,9 +136,9 @@ class GPUWorldV80Params(GPUWorldV79Params):
             raise ValueError('V330 moving PHY requires allow_unverified_cuda_v330=True until CUDA parity passes')
         if self.source_dynamic_phy_v330 and (
             not self.zhang_reward_no_shield or
-            self.routing_profile != "dsdv" or self.obstacle_model != "uavnetsim_a2a"
+            self.routing_profile not in ("dsdv","neighbor82") or self.obstacle_model != "uavnetsim_a2a"
         ):
-            raise ValueError("V330 moving PHY requires Zhang no-shield, UavNetSim A2A and DSDV")
+            raise ValueError("V330 moving PHY requires Zhang no-shield, UavNetSim A2A and DSDV/Neighbor82")
 
         if self.swept_penalty_optin and not self.zhang_reward_no_shield:
             raise ValueError("swept_penalty_optin requires Zhang no-shield reward")
@@ -152,6 +162,8 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
         if dynamic_flag not in ("0", "1"):
             raise ValueError("UAV_V330_DYNAMIC_PHY_CPU must be 0 or 1")
         if dynamic_flag == "1":
+            if params.neighbor82_v377:
+                raise ValueError('Neighbor82 V395 forbids hidden dynamic PHY CPU override')
             from dataclasses import replace
             params=replace(params, source_dynamic_phy_v330=True)
         from zhang_xue.gpu.mission_v80_runtime_env_v395 import resolve_motion_ablation_v395
@@ -201,17 +213,23 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
             from zhang_xue.mobility.rotary_energy import (
                 steady_full_step_reserve_j,accel_full_step_reserve_v393_j,
             )
-            maximum_rf_w=(0.5 if (params.hello_power_control_v337
-                              or params.data_power_control_v343
-                              or self.network.dims.ack_power_control_v392!=0)
-                          else max(float(params.tx_power_w),float(params.ack_power_w_v373)))
+            # Three-head learned Neighbor82 is physically capped at 100mW.
+            # Reserve at 500mW would retire UAVs with otherwise sufficient
+            # energy before this policy can even take an action.
+            maximum_rf_w=(0.1 if params.neighbor82_v377
+                          else (0.5 if (params.hello_power_control_v337
+                                     or params.data_power_control_v343
+                                     or self.network.dims.ack_power_control_v392!=0)
+                                else max(float(params.tx_power_w),float(params.ack_power_w_v373))))
+            self.maximum_rf_w = float(maximum_rf_w)
             max_tx_dc_w=self.pa_static_w+self.pa_slope*maximum_rf_w
             base_radio_w=(max(max_tx_dc_w,float(params.radio_rx_power_w_v345))
                          if params.radio_listen_energy_v345 else max_tx_dc_w)
             # D5-17: the sidecar scheduling capacity, not n_radio - 1,
             # bounds concurrently overlapping ACK transmission demand.
             ack_streams=SOURCE_PHY_ACK_CAP
-            extra_ack_w=(ack_streams*max_tx_dc_w if self.network.dims.route_mode==2 else 0.0)
+            extra_ack_w=(ack_streams*self.pa_slope*maximum_rf_w if self.network.dims.route_mode==2 else 0.0)
+            # D4-02: static PA already included once in base_radio_w.
             radio_bound_w=base_radio_w+extra_ack_w
             if params.accel_energy_optin_v393:
                 self.full_step_reserve_j=accel_full_step_reserve_v393_j(
@@ -233,52 +251,8 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
         return super()._capture_hello_offers(failed)
 
     def _network_moving_phy_v330(self):
-        """10ms interpolated PHY windows on the same no-shield candidate motion.
-
-        The source resolves snapshots at receive/CCA query event timestamps;
-        this 10ms approximation cannot claim bit-level source-equivalence.
-        """
-        from zhang_xue.gpu.kernels.phy_motion_v330 import (
-            predict_rf_pose_clamped_v396, capture_predicted_hello_v330,
-            apply_source_snapshot_policy_v330,
-        )
-        from zhang_xue.gpu.kernels.phy_v67 import compute_channel_gain_v67_unfailed
-        w, n, p = self.buffers, self.network, self.params
-        # Preserve cumulative event_count (used by stats); the snapshot is
-        # only the budget origin for THIS one-second moving-PHY mission step.
-        wp.copy(self._v330_events_start, n.data['event_count'])
-        for slice_index in range(100):
-            self._launch(predict_rf_pose_clamped_v396, (self.envs, n.radio_n), [
-                w["positions"], w["candidates"], w["battery"], w["step_blocked"],
-                w["rf_positions"], n.state,
-                float(slice_index / 100.0), float(p.dt_s), float(p.gcs_rf_antenna_height_m),
-                float(n.grid_w*50.0), int(0 if p.zhang_reward_no_shield else 1),
-            ])
-            self._launch(compute_channel_gain_v67_unfailed, (self.envs, n.radio_n), [
-                w["rf_positions"], n.data["radio_alive"],
-                self.build_wp, self.blackout_wp, self._v330_scratch_gain, n.radio_n,
-                len(self.buildings), len(self.blackouts), self.blackout_r,
-                20, 50.0, self.obstacle_model_id, float(p.per_building_loss_db),
-                int(self.b_stride), int(self.bo_stride), int(p.blackout_shape_id),
-                w["step_blocked"],
-            ])
-            self._launch(apply_source_snapshot_policy_v330,(self.envs,n.radio_n,n.radio_n),[
-                n.state, w["rf_positions"], self._v330_scratch_gain,
-                self._v330_last_sample_us, self._v330_last_episode,
-                self._v330_last_tx, self._v330_last_rx, w["step_blocked"],
-            ])
-            if p.obs_schema_v2:
-                self._launch(capture_predicted_hello_v330, (self.envs, n.radio_n), [
-                    n.state, w["rf_positions"], w["candidates"], w["step_blocked"],
-                ])
-            n.step(
-                duration_us=10_000, max_events=p.max_events,
-                tx_power_w=p.tx_power_w, cca_threshold_w=self.cca_w,
-                noise_w=p.noise_power_w, snr_threshold=self.snr_lin,
-                check_host_guards=False, failed=w["step_blocked"],
-                clear_accumulators=(slice_index == 0),
-                event_budget_baseline=self._v330_events_start,
-            )
+        from zhang_xue.gpu.mission_v80_dynamic_phy_v411 import run_network_moving_phy_v411
+        run_network_moving_phy_v411(self)
 
     # V341 opt-in extension points: source-compatible V80 behavior by default.
     # Experimental worlds may validate eight application destination IDs and
@@ -326,15 +300,20 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
         squared_text=ablation['squared_text']
         accel_mode=ablation['accel_mode']
         self._validate_application_actions(continuous,discrete)
+        # V399-D1-02: Atomic RF/MAC failure gate before touching any preflight,
+        # injection, HELLO or network buffers of an invalid environment.
+        self._launch(reject_mac_overflow_v248, self.envs, [
+            n.data["overflow"], w["step_blocked"], w["failed"], w["safety_reason"],
+        ])
         if p.energy_full_step_preflight:
-            from zhang_xue.gpu.kernels.mission_energy_v252 import mute_unfunded_v252
-            from zhang_xue.gpu.kernels.energy_preflight_v383 import snapshot_preflight_v383, commit_retirement_v383
-            self._launch(snapshot_preflight_v383,(self.envs,6),[
-                w["battery"],w["step_blocked"],self.full_step_reserve_j,
-                w["preflight_retire_v383"],w["step_retired_writeoff_j"],
+            from zhang_xue.gpu.kernels.mission_energy_v252 import mute_unfunded_v400
+            from zhang_xue.gpu.kernels.energy_preflight_v383 import snapshot_preflight_v400, commit_retirement_v383
+            self._launch(snapshot_preflight_v400,(self.envs,6),[
+                w["battery"], w["battery_comp"], w["step_blocked"],
+                self.full_step_reserve_j, w["preflight_retire_v383"], w["step_retired_writeoff_j"],
             ])
-            self._launch(mute_unfunded_v252, self.envs, [
-                n.state, w["battery"], w["step_blocked"], self.full_step_reserve_j,
+            self._launch(mute_unfunded_v400, self.envs, [
+                n.state, w["preflight_retire_v383"], w["step_blocked"],
             ])
         self._launch(compute_dirty_dest_v67_unfailed, (self.envs, 6, 7), [n.state, n.dims, w["step_blocked"]])
         self._resolve_application_destination(discrete)
@@ -390,15 +369,15 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
             from zhang_xue.gpu.kernels.diagnostic_reset_v383 import copy_unblocked_rows_v395
             self._launch(copy_unblocked_rows_v395,(self.envs,6),[
                 w["battery"],w["battery_pre_motion_v384"],w["step_blocked"]])
-            from zhang_xue.gpu.zhang_no_shield_v284 import (
-                _move_nominal_force_v284, _move_nominal_force_accel_v393)
-            motion_kernel=(_move_nominal_force_accel_v393 if p.accel_energy_optin_v393
-                           else _move_nominal_force_v284)
+            from zhang_xue.gpu.zhang_wall_motion_v400 import (
+                _move_nominal_force_v400, _move_nominal_force_accel_v400)
+            motion_kernel=(_move_nominal_force_accel_v400 if p.accel_energy_optin_v393
+                           else _move_nominal_force_v400)
             self._launch(motion_kernel,self.envs,[
                 w["positions"],w["velocities"],w["candidates"],w["v_safe"],w["pos_xy"],w["pos_prev_xy"],
                 w["battery"],w["battery_comp"],n.state,w["failed"],w["unsafe_mask"],
                 w["intervention"],w["step_blocked"],float(p.dt_s),float(p.zhang_padding_margin_m),
-                float(0.0 if self._actual_radio_v383 else self.pa_dc_w),
+                float(0.0 if self._actual_radio_v383 else self.pa_dc_w),float(p.a_max_mps2),
             ])
         else:
             self._launch(_move_v80_open, self.envs, [
@@ -436,28 +415,15 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
             w["v215_disk_penalty"], w["intervention"], w["unsafe_mask"],
             float(p.safety_failure_penalty),
         ])
-        self._launch(_reward_v79, self.envs, [
-            n.state, w["truth"], w["team_u_prev"], w["gcs_tp"], w["gcs_tp_active"], w["gcs_tp_drops"],
-            w["gcs_fp"], w["gcs_fp_ever"],
-            w["battery"], w["episode_step"], w["failed"], w["intervention"], w["reward"],
-            w["reward_components"], w["terminated"], w["truncated"], w["done"], w["termination_reason"],
-            self.logmf, self.logme, float(p.ds_aoi_eta), int(p.static_raw_count),
-            float(p.confirm_th),
-            float(p.ds_uncertainty_ceiling), float(p.r_tp), float(p.r_fp), float(p.fp_hold),
-            int(p.enable_fp_unlatch), float(p.safety_failure_penalty), float(p.w_aoi),
-            float(p.w_loc_team), float(p.w_blocked_motion), float(p.lambda_b),
-            float(p.continuous_aoi_penalty_w), float(p.t_ref_s), int(p.horizon),
-            int(p.shared_coverage_reward), {"ds_ignorance": 0, "deng_entropy": 1, "first_visit": 2}[p.exploration_reward_mode],
-            int(p.num_targets),
-            int(p.zhang_max_fusion_v364),
-        ])
+        from zhang_xue.gpu.mission_v79_reward_dispatch_v405 import launch_reward_v405
+        launch_reward_v405(self)
         self._apply_blackout_penalty_v395(w['post_step_blocked'])
         if p.zhang_reward_no_shield:
             from zhang_xue.gpu.zhang_no_shield_v284 import _zhang_penalty_v284
             self._launch(_zhang_penalty_v284,self.envs,[
                 w["positions"],w["battery_pre_motion_v384"],self.build_wp,len(self.buildings),int(self.b_stride),
                 float(p.uav_safe_distance_m),w["reward"],w["reward_components"],w["safety_reason"],
-                w["zhang_violations"],w["step_blocked"],float(p.zhang_omega3),float(p.zhang_omega4),
+                w["zhang_violations"],w["post_step_blocked"],float(p.zhang_omega3),float(p.zhang_omega4),
             ])
             if p.swept_penalty_optin:
                 from zhang_xue.gpu.zhang_no_shield_v284 import _extra_swept_penalty_v306
@@ -466,12 +432,13 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
                     self.build_wp,len(self.buildings),int(self.b_stride),
                     float(p.uav_safe_distance_m),
                     w["reward"],w["reward_components"],w["safety_reason"],
-                    w["zhang_violations"],w["step_blocked"],float(p.zhang_omega3),
+                    w["zhang_violations"],w["post_step_blocked"],float(p.zhang_omega3),
                 ])
         if disk_weight > 0:
             self._launch(_v215_post_reward_disk_excess_open,self.envs,[
-                continuous,w["battery"],w["reward"],w["reward_components"],w["v215_disk_penalty"],
-                disk_weight,int(squared_text),w["step_blocked"],
+                continuous,(w["battery_pre_motion_v384"] if p.zhang_reward_no_shield else w["battery"]),
+                w["reward"],w["reward_components"],w["v215_disk_penalty"],
+                disk_weight,int(squared_text),w["post_step_blocked"],
             ])
         self._observe(w["post_step_blocked"])
         return w["obs"], w["mask"], w["reward"], w["terminated"], w["truncated"], w["done"]

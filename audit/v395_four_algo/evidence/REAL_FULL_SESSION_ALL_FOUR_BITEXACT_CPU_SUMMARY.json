@@ -1,0 +1,58 @@
+{
+  "matd3": {
+    "status": "PASS",
+    "whole_steps": 8,
+    "half_steps": 4,
+    "update_steps": 6,
+    "compare_scope": [
+      "agent_state",
+      "replay_state",
+      "env_state",
+      "obs",
+      "rng_states"
+    ],
+    "source_digest_guard_inherited_from_V395": true
+  },
+  "masac": {
+    "status": "PASS",
+    "whole_steps": 8,
+    "half_steps": 4,
+    "update_steps": 6,
+    "compare_scope": [
+      "agent_state",
+      "replay_state",
+      "env_state",
+      "obs",
+      "rng_states"
+    ],
+    "source_digest_guard_inherited_from_V395": true
+  },
+  "fast_matd3_simbav2": {
+    "status": "PASS",
+    "whole_steps": 8,
+    "half_steps": 4,
+    "update_steps": 6,
+    "compare_scope": [
+      "agent_state",
+      "replay_state",
+      "env_state",
+      "obs",
+      "rng_states"
+    ],
+    "source_digest_guard_inherited_from_V395": true
+  },
+  "flash_masac_dist": {
+    "status": "PASS",
+    "whole_steps": 8,
+    "half_steps": 4,
+    "update_steps": 6,
+    "compare_scope": [
+      "agent_state",
+      "replay_state",
+      "env_state",
+      "obs",
+      "rng_states"
+    ],
+    "source_digest_guard_inherited_from_V395": true
+  }
+}

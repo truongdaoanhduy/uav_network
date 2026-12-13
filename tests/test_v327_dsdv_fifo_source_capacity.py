@@ -19,7 +19,7 @@ def _burst_controls(s:NetworkBuffersV67,d:SimDimsV67,n:int):
     e=wp.tid()
     for k in range(n):
         # Explicit source channel to isolate queue admission from RNG.
-        _v315_ctrl_enqueue(s,d,e,0,k+1,1)
+        _v315_ctrl_enqueue(s.dsdv_control_enqueued,s.dsdv_control_lost,s.dsdv_ctrl_arrival,s.dsdv_ctrl_count,s.dsdv_ctrl_head,s.dsdv_ctrl_ids,s.hello_pending,s.hello_rng,s.overflow,s.route_seq,s.stats_control_generated_v312,s.tx_arrival_next,d,e,0,k+1,1)
 
 
 @pytest.mark.parametrize("device",["cpu","cuda:0"])

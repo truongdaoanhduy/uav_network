@@ -16,7 +16,7 @@ def _deliver_hello(s: NetworkBuffersV67, dims: SimDimsV67):
 
 @wp.kernel
 def _deliver_end_ack(s: NetworkBuffersV67, dims: SimDimsV67, origin: int):
-    _deliver_e2e_ack_v67(s, dims, 0, 0, origin, 1001)
+    _deliver_e2e_ack_v67(s.ack_origin_gen,s.delivered_ack_ptr,s.delivered_ack_seq,s.now,s.pending_dst,s.pending_entries,s.pending_expiry,s.pending_seq,s.pending_valid,s.pending_word0,s.stats_e2e, dims, 0, 0, origin, 1001)
 
 
 def _test_net(device):

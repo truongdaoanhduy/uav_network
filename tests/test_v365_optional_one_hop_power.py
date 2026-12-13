@@ -194,8 +194,7 @@ def test_in_flight_dsdv_route_change_cannot_relay_to_unselected_middle_uav():
             for i in range(int(n['q_count'].numpy()[0,0])):
                 slot=int(n['q_order'].numpy()[0,0,i])
                 if int(n['q_type'].numpy()[0,0,slot])==0 and int(n['q_dst'].numpy()[0,0,slot])==6:
-                    visited=int(n['q_visited'].numpy()[0,0,slot])
-                    observed['guarded_packet']=(visited & 0x7fffffff)==0b0111111 and bool(visited & 0x80000000)
+                    observed['guarded_packet']=int(n['q_visited'].numpy()[0,0,slot])==0b0111111
         wp.to_torch(n['route_hop'])[0,0,6]=1
         wp.to_torch(n['route_dist'])[0,0,6]=2
         wp.to_torch(n['route_expiry'])[0,0,6]=int(n['now'].numpy()[0])+1_000_000

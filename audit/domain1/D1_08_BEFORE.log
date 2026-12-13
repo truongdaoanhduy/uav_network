@@ -1,0 +1,62 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________ test_d1_08_cpu_scene_v240_circle_and_blackout_nonrandom_sizes _________
+
+    def test_d1_08_cpu_scene_v240_circle_and_blackout_nonrandom_sizes():
+        from zhang_xue.environment.random_scene_v230 import generate_scene, SPAWNS_XY
+        rng = np.random.default_rng(44)
+>       buildings, blacks, radius = generate_scene(
+            rng, num_buildings=3, num_blackouts=2,
+            randomize_sizes=False, blackout_shape='manhattan',
+            obstacle_shape='circle', spawn_xy=np.asarray(SPAWNS_XY),
+            scene_v240=True)
+
+tests/test_v394_domain1_fixes.py:75: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+rng = Generator(PCG64) at 0x74AD01FF73E0, num_buildings = 3, num_blackouts = 2
+randomize_sizes = False, blackout_shape = 'manhattan'
+spawn_xy = array([[ 90., 110.],
+       [210., 140.],
+       [330., 110.],
+       [450., 140.],
+       [570., 110.],
+       [690., 140.]])
+obstacle_shape = 'circle', blackout_radius_min_m = 60
+blackout_radius_max_m = 110, scene_v240 = True, rect_building_height_m = 75.0
+
+    def generate_scene(rng: np.random.Generator, num_buildings: int = 10, num_blackouts: int = 5, *, randomize_sizes: bool = False, blackout_shape: str = "manhattan", spawn_xy: np.ndarray | None = None, obstacle_shape: str = "circle", blackout_radius_min_m: int = 60, blackout_radius_max_m: int = 110, scene_v240: bool = False, rect_building_height_m: float = 75.0):
+        if obstacle_shape not in ("circle", "rectangle"):
+            raise ValueError("invalid obstacle_shape")
+        if obstacle_shape == "rectangle" and not randomize_sizes:
+            raise ValueError("rectangular buildings require randomize_sizes")
+        if blackout_shape not in ("manhattan", "circle", "circle_m"):
+            raise ValueError("invalid blackout_shape")
+        if blackout_shape in ("circle", "circle_m") and not randomize_sizes:
+            raise ValueError("circle mode requires randomize_sizes")
+        if blackout_shape == "circle_m" and not (type(blackout_radius_min_m) is int and type(blackout_radius_max_m) is int
+                                               and 1 <= blackout_radius_min_m <= blackout_radius_max_m <= 500):
+            raise ValueError("invalid metric blackout radius bounds")
+        spawn = np.asarray(SPAWNS_XY if spawn_xy is None else spawn_xy, dtype=np.float64)
+        if spawn.shape != (6,2) or not np.isfinite(spawn).all():
+            raise ValueError("spawn_xy must contain six finite XY coordinates")
+        buildings: list[tuple[float, ...]] = []
+        for _ in range(num_buildings):
+            if obstacle_shape == "rectangle":
+                if scene_v240:
+                    hx,hy=float(rng.integers(70,121))*.5,float(rng.integers(80,141))*.5
+                else:
+                    hx,hy=float(rng.integers(30,61)),float(rng.integers(25,56))
+            else:
+                radius=float(rng.integers(30,61)) if randomize_sizes else 45.0
+                height=75.0 if randomize_sizes else None
+            for _attempt in range(512):
+                if scene_v240:
+>                   x=float(rng.uniform(hx+10.0,990.0-hx))
+                                        ^^
+E                   UnboundLocalError: cannot access local variable 'hx' where it is not associated with a value
+
+research/zhang_xue/src/zhang_xue/environment/random_scene_v230.py:91: UnboundLocalError
+=========================== short test summary info ============================
+FAILED tests/test_v394_domain1_fixes.py::test_d1_08_cpu_scene_v240_circle_and_blackout_nonrandom_sizes
+1 failed, 5 deselected in 0.34s

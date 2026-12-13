@@ -1,0 +1,22 @@
+{
+  "status": "V84_ROLLOUT_COMPLETED",
+  "version": "V87",
+  "algorithm": "matd3",
+  "envs": 256,
+  "world_steps": 2,
+  "updates": 2,
+  "replay_rows_inserted": 512,
+  "true_transition_count": 512,
+  "overflow_checked_steps": 2,
+  "integration_pass": true,
+  "episode_target_met": true,
+  "episodes_ended_total": 0,
+  "v323_uavnetsim_source_multichannel": true,
+  "v323_gcs_rf_antenna_height_m": 1.5,
+  "world_device": "cpu",
+  "learner_device": "cpu",
+  "scientific_status": "CONVERGENCE_AND_MISSION_SUCCESS_UNPROVEN",
+  "stop_reason": "vector_step_cap",
+  "elapsed_s": 10.79,
+  "safety_gate_pass": false
+}

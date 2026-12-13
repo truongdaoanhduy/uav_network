@@ -70,13 +70,14 @@ def orbit_until_empty_v372(*,power_w:float,frame_bytes:int=90,
                     dest[0,u]=candidates[0]
         nonzero_sent_decisions+=int((dest!=0).sum())
         bpre=w.buffers['battery'].numpy().astype('float64').copy()
+        bcpre=w.buffers['battery_comp'].numpy().astype('float64').copy()
         pospre=w.buffers['positions'].numpy()[:,:,:2].astype('float64').copy()
         w.step_radio_power(wp.from_torch(d),wp.from_torch(torch.from_numpy(dest)),
                            radios[0],radios[1])
         if bool(w.network.data['overflow'].numpy().any()):
             raise RuntimeError(f'Network MAC overflow at {t=}')
         frame=w.network.data
-        led=decompose_step_energy_v386(w,bpre,ack_power_w)
+        led=decompose_step_energy_v386(w,bpre,ack_power_w,battery_comp_pre=bcpre)
         t_us=led['us'][0];h_us=led['hu'][0];d_us=led['du'][0]
         newhello=led['hello_j'];newdata=led['data_j']
         newother=led['ack_j'];newlisten=led['listen_j']

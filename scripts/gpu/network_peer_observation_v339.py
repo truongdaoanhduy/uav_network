@@ -9,7 +9,7 @@ READ ONLY from the receiver's last successfully decoded HELLO.
 from __future__ import annotations
 
 import torch
-import warp as wp
+from zhang_xue.gpu.state_v67 import wp
 
 from zhang_xue.gpu.zhang_local_ds_v280 import local_ds_from_world_v280
 from zhang_xue.gpu.zhang_obstacle3_v332 import obstacle3_from_world_v332
@@ -17,7 +17,8 @@ from zhang_xue.learners.actor_adapter import encode_actor_observation_v277
 
 
 def network_actor85_from_world_v339(world,*,learner_device:str='cpu',
-    allow_hello90_no_peer:bool=False,strict_host_checks:bool=True):
+    allow_hello90_no_peer:bool=False,strict_host_checks:bool=True,
+    include_blackout_aoi_obs_v401:bool=False):
     if not world.params.obs_schema_v2 or not world.params.hello_power_control_v337:
         raise ValueError('Network actor requires network local-observation opt-in')
     enabled=int(world.network.dims.enable_peer_telemetry)
@@ -48,7 +49,22 @@ def network_actor85_from_world_v339(world,*,learner_device:str='cpu',
         decoded=raw[...,514:549]
     if strict_host_checks and not bool(torch.isfinite(decoded).all()):
         raise ValueError('Nonfinite HELLO telemetry in actor observation')
-    out=torch.cat((base[...,:-3],decoded,base[...,-3:]),dim=-1)
-    if out.shape!=(world.envs,6,85):
-        raise RuntimeError('V339 actor observation should be 50 + 35 = 85D')
+    parts=[base[...,:-3],decoded]
+    if type(include_blackout_aoi_obs_v401) is not bool:
+        raise ValueError('include_blackout_aoi_obs_v401 must be bool')
+    if include_blackout_aoi_obs_v401:
+        # Xue Eq.(20): explicit per-UAV blackout dwell in [0,1]. A retired
+        # UAV is inactive, so its stale dwell must never masquerade as a sensor.
+        age=wp.to_torch(world.buffers['blackout_staleness_norm']).to(
+            learner_device,dtype=torch.float32)
+        battery=wp.to_torch(world.buffers['battery']).to(
+            learner_device,dtype=torch.float32)
+        age=torch.where(battery>0.,age,torch.zeros_like(age))
+        age=age.clamp(0.,1.)
+        parts.append(age.unsqueeze(-1))
+    parts.append(base[...,-3:])
+    out=torch.cat(parts,dim=-1)
+    expected_dim=86 if include_blackout_aoi_obs_v401 else 85
+    if out.shape!=(world.envs,6,expected_dim):
+        raise RuntimeError('V401 actor observation should be '+str(expected_dim)+'D')
     return out.contiguous()

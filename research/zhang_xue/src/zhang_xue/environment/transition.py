@@ -170,14 +170,12 @@ class _TransitionMixin(_TransitionCommMixin):
                     self.gcs_tp_active[cid] = 1
                     if self.gcs_tp_latch[cid] == 0:
                         self.gcs_tp_latch[cid] = 1
-                        # D2-12: confirmation uses the last novel packet pair.
-                        # Keep the freshest cell pair separate for mapwide AoI.
-                        rx_us = int(self.net.gcs_last_novel_rx_us[cid])
+                        # Match Warp: measure reception age of the freshest cell
+                        # update. A later arrival from an older origin can confirm
+                        # the cell without changing that generation/receipt pair.
+                        rx_us = int(self.net.gcs_last_rx_us[cid])
                         rx_t_s = ((rx_us - self.epoch_us) / 1e6) if rx_us >= 0 else float(t_step_s)
-                        gen_s = int(self.net.gcs_trigger_gen_s[cid])
-                        if gen_s < 0:
-                            gen_s = int(self.net.gcs_latest_u_s[cid])
-                        lat_s = max(0.0, rx_t_s - float(gen_s))
+                        lat_s = max(0.0, rx_t_s - float(self.net.gcs_latest_u_s[cid]))
                         self.confirm_latencies_s.append(lat_s)
                         r_gcs_tp += c.r_tp
                         if c.aoi_reward_mode == 'exponential':

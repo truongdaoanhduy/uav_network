@@ -11,7 +11,7 @@ SC=ROOT/"research/zhang_xue/configs/scenario_v308_A5_15mps_PILOT_CANDIDATE.yaml"
 def test_v308_a5_candidate_world_real_sensing_reward_network(device):
     if device=="cuda:0" and not wp.is_cuda_available(): pytest.skip("CUDA unavailable")
     p=GPUWorldV80Params.from_yaml(SC,envs=4,device=device,seed=44,
-        zhang_force_action=True,zhang_reward_no_shield=True,r_tp=0.0,emit_pooled_observation=False,
+        zhang_force_action=True,zhang_reward_no_shield=True,emit_pooled_observation=False,
         cw_inclusive_upper=0,enable_strongest_capture=True,pdr_cohort_v308_optin=True,
         overlap_weighted_sinr_optin=True,decouple_wait_ack=True,
         scenario_overrides=("w_loc_team=0.0","exploration_reward_mode=ds_ignorance"))

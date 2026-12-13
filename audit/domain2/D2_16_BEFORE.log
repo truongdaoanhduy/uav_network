@@ -1,0 +1,34 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_________________ test_d2_16_ds_asymmetric_near_conflict_fp64 __________________
+
+    def test_d2_16_ds_asymmetric_near_conflict_fp64():
+        from zhang_xue.belief.dempster_shafer import counts_to_canonical_ds_stable
+        out=wp.zeros((2,3),dtype=wp.float32,device='cpu')
+        wp.launch(_probe_d2_16_ds,dim=1,inputs=[out],device='cpu')
+        oracle=counts_to_canonical_ds_stable(10000,13684,.8,.9)
+        assert float(np.max(np.abs(out.numpy()[0]-oracle))) < 1.e-6,(out.numpy()[0],oracle)
+>       np.testing.assert_array_equal(out.numpy()[1],[0.,0.,1.])
+E       AssertionError: 
+E       Arrays are not equal
+E       
+E       Mismatched elements: 2 / 3 (66.7%)
+E       Max absolute difference among violations: 0.992
+E       Max relative difference among violations: 0.992
+E        ACTUAL: array([0.   , 0.992, 0.008], dtype=float32)
+E        DESIRED: array([0., 0., 1.])
+
+tests/test_v394_domain2_fixes.py:176: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Warp 1.18.0 initialized:
+   CUDA Toolkit 13.4, CUDA driver not available (NVRTC compilation available)
+   Devices:
+     "cpu"      : "x86_64"
+   Kernel cache:
+     /home/aduy/.cache/warp/1.18.0
+Module tests.test_v394_domain2_fixes 32e8d1d load on device 'cpu' took 2602.62 ms  (compiled)
+----------------------------- Captured stderr call -----------------------------
+Warp CUDA warning: Could not find or load the NVIDIA CUDA driver. GPU execution will not be available.
+=========================== short test summary info ============================
+FAILED tests/test_v394_domain2_fixes.py::test_d2_16_ds_asymmetric_near_conflict_fp64
+1 failed, 9 deselected in 3.04s

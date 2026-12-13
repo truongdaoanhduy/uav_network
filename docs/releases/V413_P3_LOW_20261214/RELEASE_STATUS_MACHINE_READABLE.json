@@ -1,0 +1,41 @@
+{
+  "release": "V413 P3 LOW Verified Partial",
+  "base": "V412 P2 safe partial",
+  "date_Vietnam": "2026-12-14",
+  "V410_P3_issues": {
+    "AS_DESIGNED": 1,
+    "FIXED": 16,
+    "FIXED_INHERITED_V412": 2,
+    "OPEN": 3,
+    "PARTIAL": 3
+  },
+  "scope": "P3_LOW only; all V412 P1/P2 unclosed remain unclosed",
+  "evidence": {
+    "cpu_selected": "443 passed, 2 skipped, 57 deselected",
+    "cpu_new_p3": "24 passed, 3 deselected",
+    "cuda_targeted": "8 passed, 4 deselected",
+    "cuda_1024env_36ticks": "passed: finite reward and observation, zero MAC overflow",
+    "patch_vs_v412": "git apply --check against frozen V412 passed",
+    "source_manifest": "official SOURCE_SHA256_MANIFEST.json checked"
+  },
+  "open_issues": [
+    "V410-D2-05",
+    "V410-D4-11",
+    "V410-D5-05"
+  ],
+  "partial": [
+    "V410-D1-08",
+    "V410-D2-08",
+    "V410-D5-08"
+  ],
+  "as_designed": [
+    "V410-D4-08"
+  ],
+  "limitations": [
+    "No full RL optimizer training convergence",
+    "No UavNetSim exact 20us trace parity",
+    "No RTX T4 GPU parity",
+    "No CUDA compute-sanitizer run",
+    "Not independently verified by 25 external agents"
+  ]
+}

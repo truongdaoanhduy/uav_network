@@ -1,10 +1,11 @@
 """Selective resets for mission-only diagnostic rows."""
 from zhang_xue.gpu.state_v67 import HAS_WARP,wp
 
-@wp.kernel
-def clear_violations_v383(mask:wp.array(dtype=wp.uint8),counts:wp.array2d(dtype=wp.int32)):
-    e,k=wp.tid()
-    if mask[e]!=wp.uint8(0):counts[e,k]=0
+if HAS_WARP:
+    @wp.kernel
+    def clear_violations_v383(mask:wp.array(dtype=wp.uint8),counts:wp.array2d(dtype=wp.int32)):
+        e,k=wp.tid()
+        if mask[e]!=wp.uint8(0):counts[e,k]=0
 
 if HAS_WARP:
     @wp.kernel
@@ -38,3 +39,12 @@ def clear_step_scratch_v395(world,done_wp):
         a=world.buffers.get(name)
         if a is not None:
             world._launch(clear_float3_rows_v395,a.shape,[done_wp,a])
+
+
+if HAS_WARP:
+    @wp.kernel
+    def clear_masked_blocked_v399(mask:wp.array(dtype=wp.uint8),
+                                  blocked:wp.array(dtype=wp.uint8)):
+        e=wp.tid()
+        if mask[e]!=wp.uint8(0):
+            blocked[e]=wp.uint8(0)

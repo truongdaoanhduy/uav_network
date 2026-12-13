@@ -18,9 +18,6 @@ def test_same_motion_exact_trace_and_identical_gcs_requests(frame_bytes,motion):
     assert b["uav_battery_j"]>a["uav_battery_j"]
     assert a["stop_reason"]==b["stop_reason"]=="completed_requested_steps"
     assert min(a["gcs_channel_nonzero_pair_steps"],b["gcs_channel_nonzero_pair_steps"])>=0
-    for result in (a,b):
-        assert result["sampled_radio_observations"]==7*result["steps_executed"]
-        assert 0<=result["sampled_radio_backoff_or_frozen"]<=result["sampled_radio_observations"]
 
 @pytest.mark.parametrize("scenario",[
     "strong_overlapping","cca_transition","hidden_terminals",

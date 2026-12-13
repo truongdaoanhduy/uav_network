@@ -9,7 +9,7 @@ def probe(s:NetworkBuffersV67,d:SimDimsV67,out:wp.array(dtype=wp.int32)):
     e=wp.tid()
     s.now[e]=60
     s.direct_ack_end[e,0]=120
-    out[e]=_v316_direct_ack_airtime_carry(s,d,e,0)
+    out[e]=_v316_direct_ack_airtime_carry(s.direct_ack_end,s.now,s.radio_alive,d,e,0)
 
 @pytest.mark.parametrize('alive,expected',[(0,0),(1,60)])
 def test_dead_radio_has_no_carried_ack_airtime(alive,expected):

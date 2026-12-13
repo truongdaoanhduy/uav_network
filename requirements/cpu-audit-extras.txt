@@ -1,9 +1,0 @@
-# Additional CPU-only dependencies needed to collect the entire historical suite.
-# Install after cpu.txt; extras.txt supplies the existing dashboard/notebook pins.
-# These geometry/scientific versions match the prior CPU environment's metadata.
--r extras.txt
-trimesh==4.12.2
-shapely==2.1.2
-scipy==1.15.3
-networkx==3.5
-psutil==7.0.0

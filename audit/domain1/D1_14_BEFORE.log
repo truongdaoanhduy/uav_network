@@ -1,0 +1,66 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+____ test_d1_14_obstacle_adapter_accepts_15_rectangles_with_10_output_slots ____
+
+    def test_d1_14_obstacle_adapter_accepts_15_rectangles_with_10_output_slots():
+        from types import SimpleNamespace
+        from zhang_xue.gpu.zhang_obstacle3_v332 import obstacle3_from_world_v332
+        positions=wp.zeros((1,6,3),dtype=wp.float32,device='cpu')
+        buildings=np.zeros((15,4),np.float32)
+        buildings[:,:2]=300.;buildings[:,2]=10.;buildings[:,3]=-10.
+        w=SimpleNamespace(envs=1,device='cpu',b_stride=15,
+            params=SimpleNamespace(num_buildings=15,rectangular_buildings=True,fov_radius_m=100.,neighbor82_v377=True),
+            buffers={'positions':positions},build_wp=wp.array(buildings,device='cpu'),
+            _launch=lambda kernel,dim,inputs:wp.launch(kernel,dim,inputs=inputs,device='cpu'))
+>       got=obstacle3_from_world_v332(w,learner_device='cpu')
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_v394_domain1_fixes.py:220: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+world = namespace(envs=1, device='cpu', b_stride=15, params=namespace(num_buildings=15, rectangular_buildings=True, fov_radius...=<function test_d1_14_obstacle_adapter_accepts_15_rectangles_with_10_output_slots.<locals>.<lambda> at 0x7b9713e5b9c0>)
+learner_device = 'cpu'
+
+    def obstacle3_from_world_v332(world, *, learner_device: str):
+        """Emit (env, 6, 30) source-HELLO90 local abstract obstacle observations."""
+        import torch
+        if not HAS_WARP:
+            raise RuntimeError('V332 obstacle sensing requires NVIDIA Warp')
+        p=world.params
+        n=int(p.num_buildings)
+        if not bool(p.rectangular_buildings) or n!=MAX_RECT_V332:
+>           raise ValueError('V332 production requires exactly 10 rectangular buildings')
+E           ValueError: V332 production requires exactly 10 rectangular buildings
+
+research/zhang_xue/src/zhang_xue/gpu/zhang_obstacle3_v332.py:147: ValueError
+----------------------------- Captured stdout call -----------------------------
+Warp 1.18.0 initialized:
+   CUDA Toolkit 13.4, CUDA driver not available (NVRTC compilation available)
+   Devices:
+     "cpu"      : "x86_64"
+   Kernel cache:
+     /home/aduy/.cache/warp/1.18.0
+----------------------------- Captured stderr call -----------------------------
+Warp CUDA warning: Could not find or load the NVIDIA CUDA driver. GPU execution will not be available.
+_____ test_d1_14_circular_building_kernel_uses_radial_edge_not_negative_hy _____
+
+    def test_d1_14_circular_building_kernel_uses_radial_edge_not_negative_hy():
+        from zhang_xue.gpu.zhang_obstacle3_v332 import _obstacle3_v385
+        p=np.zeros((1,6,3),np.float32);p[0,0,:2]=(500.,500.)
+        b=np.array([[555.,500.,45.,75.]],np.float32)
+        o=wp.zeros((1,6,30),dtype=wp.float32,device='cpu')
+        wp.launch(_obstacle3_v385,(1,6),inputs=[wp.array(p,device='cpu'),wp.array(b,device='cpu'),o,1,1,100.,1000.],device='cpu')
+>       assert float(o.numpy()[0,0,0])==pytest.approx(.01,abs=1.e-6)
+E       assert 0.0756637305021286 == 0.01 ± 1.0e-06
+E         
+E         comparison failed
+E         Obtained: 0.0756637305021286
+E         Expected: 0.01 ± 1.0e-06
+
+tests/test_v394_domain1_fixes.py:230: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Module zhang_xue.gpu.zhang_obstacle3_v332 5dace4e load on device 'cpu' took 1.51 ms  (cached)
+=========================== short test summary info ============================
+FAILED tests/test_v394_domain1_fixes.py::test_d1_14_obstacle_adapter_accepts_15_rectangles_with_10_output_slots
+FAILED tests/test_v394_domain1_fixes.py::test_d1_14_circular_building_kernel_uses_radial_edge_not_negative_hy
+2 failed, 15 deselected in 1.47s

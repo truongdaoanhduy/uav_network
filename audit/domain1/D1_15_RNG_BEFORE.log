@@ -1,0 +1,35 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________ test_d1_15_legacy_reset_consumes_first_mac_rng_draw ______________
+
+    def test_d1_15_legacy_reset_consumes_first_mac_rng_draw():
+        from zhang_xue.gpu.runtime_v67 import WarpCompressedRadioNetworkV67
+        n=WarpCompressedRadioNetworkV67(1,num_uavs=3,grid_w=2,device='cpu',routing_profile='legacy',seed=44)
+        MASK=(1<<64)-1
+        def mix(x):
+            x=((x^(x>>30))*0xBF58476D1CE4E5B9)&MASK
+            x=((x^(x>>27))*0x94D049BB133111EB)&MASK
+            return x^(x>>31)
+        episode=int(n.data['episode'].numpy()[0])
+        r=0;e=0
+        seed_domain=mix(44^0x4D41435F76323531)
+        raw=mix((((episode<<32)|(e<<5)|r)^seed_domain)&MASK)
+        expected=(raw+0x9E3779B97F4A7C15)&MASK
+>       assert int(n.data['rng'].numpy()[e,r])==expected
+E       assert 8237778787994850274 == 1191749533608497143
+E        +  where 8237778787994850274 = int(np.uint64(8237778787994850274))
+
+tests/test_v394_domain1_fixes.py:265: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Warp 1.18.0 initialized:
+   CUDA Toolkit 13.4, CUDA driver not available (NVRTC compilation available)
+   Devices:
+     "cpu"      : "x86_64"
+   Kernel cache:
+     /home/aduy/.cache/warp/1.18.0
+Module zhang_xue.gpu.kernels.reset_v67 084c1e9 load on device 'cpu' took 1.39 ms  (cached)
+----------------------------- Captured stderr call -----------------------------
+Warp CUDA warning: Could not find or load the NVIDIA CUDA driver. GPU execution will not be available.
+=========================== short test summary info ============================
+FAILED tests/test_v394_domain1_fixes.py::test_d1_15_legacy_reset_consumes_first_mac_rng_draw
+1 failed, 19 deselected in 0.40s

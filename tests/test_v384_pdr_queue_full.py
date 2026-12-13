@@ -43,7 +43,7 @@ def _pdr_deliver_admitted_probe(s: NetworkBuffersV67):
     # Source 0 was admitted to the MAC; source 2 was rejected.
     seq = s.q_seq[0,0,0]
     expiry = s.q_expiry[0,0,0]
-    pdr_receive_v251(s,0,0,seq,expiry)
+    pdr_receive_v251(s.now,s.pdr_cohort_v308_enabled,s.pdr_expiry,s.pdr_expiry_v308,s.pdr_gcs_received,s.pdr_invalid,s.pdr_offer_idx,s.pdr_seq,s.pdr_seq_v308,0,0,seq,expiry)
 
 
 @pytest.mark.parametrize("v308",[False,True])

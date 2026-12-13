@@ -1,0 +1,29 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________ test_d1_15_selective_reset_clears_expiry_low_segment _____________
+
+    def test_d1_15_selective_reset_clears_expiry_low_segment():
+        from zhang_xue.gpu.runtime_v67 import WarpCompressedRadioNetworkV67
+        n=WarpCompressedRadioNetworkV67(2,num_uavs=3,grid_w=2,device='cpu',routing_profile='neighbor82',neighbor82_v377=True,enable_peer_telemetry=True)
+        n.data['q_expiry'].fill_(12345)
+        n.reset(np.array([True,False]))
+>       assert np.all(n.data['q_expiry'].numpy()[0,:,:n.dims.q_cap]==0), 'old expiry retained in reset world'
+E       AssertionError: old expiry retained in reset world
+E       assert np.False_
+E        +  where np.False_ = <function all at 0x7f703c6e17f0>(array([[12345, 12345, 12345, 12345, 12345, 12345, 12345, 12345, 12345,\n        12345, 12345, 12345, 12345, 12345, 1234...2345, 12345, 12345, 12345, 12345, 12345, 12345, 12345, 12345,\n        12345, 12345, 12345, 12345, 12345]], dtype=int32) == 0)
+E        +    where <function all at 0x7f703c6e17f0> = np.all
+
+tests/test_v394_domain1_fixes.py:89: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Warp 1.18.0 initialized:
+   CUDA Toolkit 13.4, CUDA driver not available (NVRTC compilation available)
+   Devices:
+     "cpu"      : "x86_64"
+   Kernel cache:
+     /home/aduy/.cache/warp/1.18.0
+Module zhang_xue.gpu.kernels.reset_v67 b260f91 load on device 'cpu' took 1.35 ms  (cached)
+----------------------------- Captured stderr call -----------------------------
+Warp CUDA warning: Could not find or load the NVIDIA CUDA driver. GPU execution will not be available.
+=========================== short test summary info ============================
+FAILED tests/test_v394_domain1_fixes.py::test_d1_15_selective_reset_clears_expiry_low_segment
+1 failed, 6 deselected in 0.37s

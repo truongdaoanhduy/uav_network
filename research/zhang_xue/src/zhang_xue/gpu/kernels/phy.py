@@ -65,7 +65,7 @@ def compute_channel_gain_3d_nlos_numpy(
     for e in range(e_n):
         in_blk = np.zeros(7, dtype=bool)
         for r in range(7):
-            if not (0.0<=float(pos[e,r,0])<1000.0 and 0.0<=float(pos[e,r,1])<1000.0):
+            if not (0.0<=float(pos[e,r,0])<=1000.0 and 0.0<=float(pos[e,r,1])<=1000.0):
                 continue
             cx = int(np.clip(math.floor(float(pos[e,r,0]) / CELL_SIZE_M), 0, 19))
             cy = int(np.clip(math.floor(float(pos[e,r,1]) / CELL_SIZE_M), 0, 19))
@@ -166,7 +166,7 @@ if HAS_WARP:
 
     @wp.func
     def _is_blackout_wp(px: float, py: float) -> int:
-        if px<0.0 or py<0.0 or px>=1000.0 or py>=1000.0:
+        if px<0.0 or py<0.0 or px>1000.0 or py>1000.0:
             return 0
         cx = wp.clamp(wp.int32(wp.floor(px / 50.0)), 0, 19)
         cy = wp.clamp(wp.int32(wp.floor(py / 50.0)), 0, 19)

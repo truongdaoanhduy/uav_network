@@ -1,0 +1,128 @@
+{
+  "schema": 2,
+  "mode": "single-agent-risk-based-verification",
+  "project": "/tmp/V323_GITHUB_SYNC_REVIEW_20261208",
+  "created_utc": "2026-12-07T18:49:12.686011+00:00",
+  "python": "/home/aduy/miniconda3/bin/python3.13",
+  "reviewer_called": false,
+  "risk_policy": {
+    "profile": "critical",
+    "critical_area": "network",
+    "required_errors": [],
+    "selected": [
+      "diff_evidence",
+      "unit",
+      "property",
+      "differential"
+    ],
+    "skipped": [
+      {
+        "check": "smoke",
+        "status": "NOT_RUN",
+        "reason": "Not selected for this change"
+      },
+      {
+        "check": "roundtrip",
+        "status": "NOT_RUN",
+        "reason": "Not selected for this change"
+      },
+      {
+        "check": "ruff",
+        "status": "NOT_RUN",
+        "reason": "Not selected for this change"
+      },
+      {
+        "check": "mutation",
+        "status": "NOT_RUN",
+        "reason": "Not selected for this change"
+      },
+      {
+        "check": "100x_ledger",
+        "status": "NOT_RUN",
+        "reason": "Not selected for this change"
+      },
+      {
+        "check": "100x_checker",
+        "status": "NOT_RUN",
+        "reason": "Not selected for this change"
+      }
+    ],
+    "self_review": "Must be done by the same AI in the chat, over the actual diff; this deterministic tool cannot assess design correctness.",
+    "gpu_parity_claimed": false
+  },
+  "risk_rationale": "Source-pinned network CPU release: malicious/stale ACK custody invariant, no false CUDA success, source Airspace A2A differential, fail-closed capacity; no GPU available; limited self-review only",
+  "self_review_status": "PENDING_IN_CHAT_NOT_AN_AUTOMATED_GATE",
+  "formal_scope": "Only the properties explicitly recorded in the project ledger",
+  "gpu_parity": "Only validated when explicitly named differential tests actually test CPU-GPU",
+  "steps": [
+    {
+      "stage": "git_diff_check",
+      "status": "PASS",
+      "exit_code": 0,
+      "seconds": 0.006,
+      "command": [
+        "git",
+        "diff",
+        "HEAD",
+        "--check"
+      ],
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "stage": "unit_tests:tests/test_v326_gpu_handoff_manifest_guards.py",
+      "status": "PASS",
+      "exit_code": 0,
+      "seconds": 3.82,
+      "command": [
+        "/home/aduy/miniconda3/bin/python3.13",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_v326_gpu_handoff_manifest_guards.py"
+      ],
+      "stdout": "....                                                                     [100%]\n4 passed in 2.66s\n",
+      "stderr": ""
+    },
+    {
+      "stage": "property_tests:tests/test_v326_e2e_ack_custody_stats.py",
+      "status": "PASS",
+      "exit_code": 0,
+      "seconds": 2.481,
+      "command": [
+        "/home/aduy/miniconda3/bin/python3.13",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_v326_e2e_ack_custody_stats.py"
+      ],
+      "stdout": ".s                                                                       [100%]\n1 passed, 1 skipped in 1.27s\n",
+      "stderr": ""
+    },
+    {
+      "stage": "differential_tests:tests/test_v325_blackout_building_gcs.py",
+      "status": "PASS",
+      "exit_code": 0,
+      "seconds": 1.727,
+      "command": [
+        "/home/aduy/miniconda3/bin/python3.13",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_v325_blackout_building_gcs.py"
+      ],
+      "stdout": ".s                                                                       [100%]\n1 passed, 1 skipped in 0.73s\n",
+      "stderr": ""
+    }
+  ],
+  "git_status_snapshot": " M research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py\n M scripts/gpu/audit_v324_cpu_source_fullflow.py\n M scripts/gpu/audit_v324_gpu_final.py\n M scripts/gpu/run_v81_real_rollout.py\n?? docs/V325_UAVNETSIM_NETWORKING_COMPONENTS_20261208/\n?? docs/V326_CPU_NETWORK_RELEASE_20261208/\n?? scripts/gpu/audit_v325_source_network_components.py\n?? scripts/gpu/audit_v326_gpu_final.py\n?? tests/test_v325_blackout_building_gcs.py\n?? tests/test_v325_ds_e2e_ack_blackout.py\n?? tests/test_v325_source_network_components.py\n?? tests/test_v326_e2e_ack_custody_stats.py\n?? tests/test_v326_gpu_handoff_manifest_guards.py\n?? tests/test_v326_network_source_layout_accounting.py\n?? tests/test_v326_pending_mask_semantics.py\n",
+  "git_diff_scope": "Tracked changes only; untracked paths listed but not diff-checked",
+  "summary": {
+    "pass": 4,
+    "fail": 0,
+    "blocked": 0,
+    "timeout": 0
+  },
+  "verdict": "PASS",
+  "verdict_scope": "Only selected mechanical checks passed; same-chat skeptical review and any unselected tests remain unverified"
+}

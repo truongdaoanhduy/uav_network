@@ -23,7 +23,7 @@ def _fill_direct_ack_cap(
     for k in range(SOURCE_PHY_ACK_CAP+1):
         ch=1 if k%3==0 else (6 if k%3==1 else 11)
         allocations[e,k]=_v324_enqueue_source_phy_ack(
-            s,dims,e,1,0,1000+100*e+k,ch,
+            s.direct_ack_dst,s.direct_ack_due,s.direct_ack_end,s.direct_ack_pid,s.dsdv_purge_due,s.now,s.overflow,dims,e,1,0,1000+100*e+k,ch,
         )
 
 

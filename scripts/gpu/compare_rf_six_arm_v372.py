@@ -10,17 +10,12 @@ from scripts.gpu.train_one_hop_power_v365 import run_one_hop_cpu_v365
 
 MODES=("fixed_both_learn_route","fixed_hello_learn_data","learned_both")
 CAPS=(.1,.5)
-ENERGY_DRAIN_FIELDS=("energy_flight_j","energy_hello_tx_j","energy_data_tx_j",
- "energy_ack_tx_j","energy_rx_idle_j","energy_radio_unattributed_j",
- "energy_retired_reserve_j","energy_battery_rounding_j")
 SUM_FIELDS=("gcs_packets","peer_packets","hello_packets","gcs_max_count_gain",
  "peer_max_count_gain","mac_retries","radio_energy_j","reward_total",
  "mission_reward_total","training_updates","candidate_peer_decisions",
  "candidate_gcs_decisions","candidate_silent_decisions",
- "energy_hello_tx_j","energy_data_tx_j","energy_ack_tx_j",
+ "energy_hello_tx_j","energy_data_tx_j","energy_other_tx_j",
  "energy_rx_idle_j","energy_flight_j","energy_total_battery_drain_j",
- "energy_radio_unattributed_j","energy_retired_reserve_j",
- "energy_battery_rounding_j","energy_total_consumed_j",
  "total_uav_distance_m","active_uav_seconds",
  "hello_tx_airtime_us","data_tx_airtime_us","uav_total_tx_airtime_us")
 def compare_six_v372(*,seeds=(44,55,66,77),envs=4,steps=40,
@@ -67,12 +62,14 @@ def compare_six_v372(*,seeds=(44,55,66,77),envs=4,steps=40,
             out["max_p_data_setting_w"]=max(x["max_p_data_setting_w"] for x in group)
             total=out["energy_total_battery_drain_j"]
             out["battery_fraction_percent"]={
-                k:100*out[k]/total for k in ENERGY_DRAIN_FIELDS
+                k:100*out[k]/total for k in (
+                "energy_flight_j","energy_hello_tx_j","energy_data_tx_j",
+                "energy_other_tx_j","energy_rx_idle_j")
             }
             out["battery_j_per_uav_second"]=total/(len(seeds)*envs*steps*6)
             arm[mode]=out
         by_cap_w[str(cap)]=arm
-    return dict(schema="V397_SIX_POWER_MODES_CURRENT_ENERGY_LEDGER",
+    return dict(schema="V372_SIX_POWER_MODES_REAL_MOVEMENT_AND_DATA",
         note="Ablation of 3 trained Actor modes x 2 common maximum RF power levels; no PDR parity or policy convergence claim.",
         seeds=list(seeds),envs=envs,steps=steps,world_device="cpu",
         learner_device=learner_device,hello_frame_bytes=hello_frame_bytes,
@@ -80,7 +77,6 @@ def compare_six_v372(*,seeds=(44,55,66,77),envs=4,steps=40,
         data_and_hello_same_cap_within_each_trial=True,
         active_control_modes=list(MODES),full_training_completed=False,
         battery_measured_from_real_world_before_after_each_step=True,
-        battery_fraction_note="Drain includes physical consumption, retired reserve and signed FP32 battery rounding. ACK is counted once as energy_ack_tx_j; the deprecated energy_other_tx_j alias is not a second component.",
         full_depletion_in_this_trial=False,
         runs=runs,by_cap_w=by_cap_w)
 def main():

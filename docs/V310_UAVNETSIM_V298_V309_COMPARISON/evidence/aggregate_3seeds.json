@@ -1,0 +1,57 @@
+{
+  "scope": "scripted flight, same truth and per-seed final UAV poses, 128 CUDA env x 20s x seed44-46, no training",
+  "src_v298": "scripts/gpu/run_v298_uavnetsim_warp_matd3.py",
+  "src_v309": "scripts/gpu/run_v309_uavnetsim_borrowed_core.py",
+  "upstream_pin": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
+  "aggregate_384env_x20steps_gcs_first": {
+    "gcs_packets_delivered": {
+      "v298": 22381,
+      "v309": 22477,
+      "pct_change": 0.42893525758455836
+    },
+    "peer_packets_delivered": {
+      "v298": 5361,
+      "v309": 5346,
+      "pct_change": -0.27979854504756574
+    },
+    "retry_events": {
+      "v298": 38154,
+      "v309": 36631,
+      "pct_change": -3.9917177753315514
+    },
+    "packet_drops": {
+      "v298": 4631,
+      "v309": 4559,
+      "pct_change": -1.554739797020082
+    },
+    "gcs_requests": {
+      "v298": 23760,
+      "v309": 23849,
+      "pct_change": 0.37457912457912457
+    },
+    "mac_acks": {
+      "v298": 58989,
+      "v309": 59151,
+      "pct_change": 0.2746274729186798
+    },
+    "gcs_cells_with_received_generation_total": {
+      "v298": 26228,
+      "v309": 26515,
+      "pct_change": 1.0942504193991156
+    }
+  },
+  "seed_results": [
+    {
+      "seed": 44,
+      "report": "V310_V298_V309_GPU_AB_VERIFIED_128E_20STEPS_SEED44.json"
+    },
+    {
+      "seed": 45,
+      "report": "V310_V298_V309_GPU_AB_VERIFIED_128E_20STEPS_SEED45.json"
+    },
+    {
+      "seed": 46,
+      "report": "V310_V298_V309_GPU_AB_VERIFIED_128E_20STEPS_SEED46.json"
+    }
+  ]
+}

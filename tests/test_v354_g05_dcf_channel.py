@@ -3,6 +3,7 @@
 Test the REAL Warp _busy_v67, not a local reimplementation. Expected selector
 priority is taken from _select_routable_slot_v67 in events_v67.py.
 """
+from zhang_xue.gpu.network_view_v411_busy_v67 import NV411_busy_v67_0,NV411_busy_v67_1
 import pytest
 import warp as wp
 from zhang_xue.gpu.runtime_v67 import WarpCompressedRadioNetworkV67
@@ -48,7 +49,7 @@ def g05_probe_channel(s:NetworkBuffersV67,d:SimDimsV67,
     s.frame_tx_power[e,1]=.5
     s.dsdv_purge_due[e,1+2*d.n_radio]=1
     s.gain[e,1,0]=5e-10
-    out[e]=_busy_v67(s,d,e,0,.1,6.30957344e-12)
+    out[e]=_busy_v67(NV411_busy_v67_0(active_slot=s.active_slot,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_expiry=s.q_expiry),NV411_busy_v67_1(q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,state=s.state),d,e,0,.1,6.30957344e-12)
 
 
 @pytest.mark.parametrize('condition,expected_busy',[(0,0),(1,0),(2,1),(3,1)])

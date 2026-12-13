@@ -1,0 +1,35 @@
+...................F.........s.s....s..s.s...s.s.s.s...F................ [ 39%]
+........................................................................ [ 78%]
+........................................                                 [100%]
+=================================== FAILURES ===================================
+__ test_max_mode_is_rejected_for_decaying_nonraw_evidence_or_nonboolean_flag ___
+
+    def test_max_mode_is_rejected_for_decaying_nonraw_evidence_or_nonboolean_flag():
+        from dataclasses import replace
+        from scripts.gpu.hello_data_experiment_v338 import make_world_params
+        base=make_world_params(envs=1,steps=12,seed=44)
+>       with pytest.raises(ValueError,match='nondecaying raw cumulative'):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'nondecaying raw cumulative'
+E         Actual message: 'Zhang MAX requires static_raw_count=True; AoI is upload-delay mass discount'
+
+tests/test_v364_zhang_max_production_antispam.py:311: AssertionError
+_ TestV79AuditAndParityContracts.test_v79_params_zhang_max_disables_aoi_eta_and_fails_closed _
+
+self = <tests.test_v79_audit_and_parity_contracts.TestV79AuditAndParityContracts testMethod=test_v79_params_zhang_max_disables_aoi_eta_and_fails_closed>
+
+    def test_v79_params_zhang_max_disables_aoi_eta_and_fails_closed(self):
+        with self.assertRaisesRegex(ValueError, "ds_fusion_mode"):
+            GPUWorldV79Params.from_yaml(
+                SCENARIO_V77, scenario_overrides=("ds_fusion_mode=zhang_max",)
+            )
+>       with self.assertRaises(ValueError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: ValueError not raised
+
+tests/test_v79_audit_and_parity_contracts.py:35: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_v364_zhang_max_production_antispam.py::test_max_mode_is_rejected_for_decaying_nonraw_evidence_or_nonboolean_flag
+FAILED tests/test_v79_audit_and_parity_contracts.py::TestV79AuditAndParityContracts::test_v79_params_zhang_max_disables_aoi_eta_and_fails_closed
+2 failed, 173 passed, 9 skipped in 39.91s

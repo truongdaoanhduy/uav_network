@@ -8,7 +8,7 @@ See backup-set control literature for stronger inductive claims and assumptions.
 from __future__ import annotations
 
 from zhang_xue.gpu.kernels.mission_v79_kernels import N_UAV, _segment_dist2_v79
-from zhang_xue.gpu.kernels.rect_geometry_v234 import _segment_hits_rect_xy_v234, _rect_nearest_xy_v234
+from zhang_xue.gpu.kernels.rect_geometry_v234 import _segment_hits_rect_xy_v234, _segment_hits_rounded_rect_xy_v394, _rect_nearest_xy_v234
 from zhang_xue.gpu.state_v67 import HAS_WARP, wp
 
 if HAS_WARP:
@@ -105,7 +105,7 @@ if HAS_WARP:
                 for k in range(n_b):
                     rad = b[e * b_stride + k, 2] + 2.001
                     if b[e*b_stride+k,3]<0.0:
-                        if _segment_hits_rect_xy_v234(x0,y0,x1,y1,b[e*b_stride+k,0],b[e*b_stride+k,1],rad,-b[e*b_stride+k,3]+2.001)!=0:
+                        if _segment_hits_rounded_rect_xy_v394(x0,y0,x1,y1,b[e*b_stride+k,0],b[e*b_stride+k,1],b[e*b_stride+k,2],-b[e*b_stride+k,3],2.001)!=0:
                             return 0
                     elif _segment_dist2_v79(x0, y0, x1, y1, b[e * b_stride + k, 0], b[e * b_stride + k, 1]) < rad * rad:
                         return 0

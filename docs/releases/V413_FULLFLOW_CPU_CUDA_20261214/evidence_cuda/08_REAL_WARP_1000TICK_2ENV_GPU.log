@@ -1,0 +1,43 @@
+Warp 1.18.0 initialized:
+   CUDA Toolkit 12.9, Driver 13.2
+   Devices:
+     "cpu"      : "x86_64"
+     "cuda:0"   : "NVIDIA GeForce RTX 3060" (12 GiB, sm_86, mempool enabled)
+   Kernel cache:
+     /root/.cache/warp/1.18.0
+Module scripts.gpu.gcs_information_gain_v387 70321a0 load on device 'cuda:0' took 1.94 ms  (cached)
+Module zhang_xue.gpu.mission_v288 647193c load on device 'cuda:0' took 1.40 ms  (cached)
+Module zhang_xue.gpu.gcs_ds_cache_v407 60822db load on device 'cuda:0' took 0.90 ms  (cached)
+Module zhang_xue.gpu.kernels.diagnostic_reset_v383 32de25f load on device 'cuda:0' took 0.83 ms  (cached)
+Module zhang_xue.gpu.kernels.blackout_aoi_v395 edd64cb load on device 'cuda:0' took 0.86 ms  (cached)
+Module zhang_xue.gpu.kernels.reset_v67 54b08ce load on device 'cuda:0' took 1.23 ms  (cached)
+Module zhang_xue.gpu.kernels.random_scene_v230 b2ee060 load on device 'cuda:0' took 0.97 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_reset_obs 4b49acd load on device 'cuda:0' took 4.18 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v93_validation b089556 load on device 'cuda:0' took 0.87 ms  (cached)
+Module zhang_xue.gpu.kernels.gcs_rf_v323 72f9a86 load on device 'cuda:0' took 0.65 ms  (cached)
+Module zhang_xue.gpu.kernels.phy_v67 23aacd1 load on device 'cuda:0' took 0.99 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v89_hello_peer ab11503 load on device 'cuda:0' took 1.37 ms  (cached)
+Module scripts.gpu.one_hop_world_v365 8ab9f3c load on device 'cuda:0' took 1.25 ms  (cached)
+Module step_v67_masked_ecddc673 ecddc67 load on device 'cuda:0' took 18.15 ms  (cached)
+Module zhang_xue.gpu.kernels.inject_v67 eb6d627 load on device 'cuda:0' took 18.61 ms  (cached)
+Module zhang_xue.gpu.kernels.ds_fp32_obs_v404 7b63768 load on device 'cuda:0' took 4.45 ms  (cached)
+Module zhang_xue.gpu.zhang_obstacle3_v332 99fad66 load on device 'cuda:0' took 1.02 ms  (cached)
+Module scripts.gpu.compact_actor_obs_v404 9aea559 load on device 'cuda:0' took 0.81 ms  (cached)
+Module zhang_xue.gpu.kernels.dest_v341 0265b36 load on device 'cuda:0' took 0.93 ms  (cached)
+Module zhang_xue.gpu.kernels.energy_preflight_v383 a962d2d load on device 'cuda:0' took 0.74 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_energy_v252 c21c1b9 load on device 'cuda:0' took 0.75 ms  (cached)
+Module zhang_xue.gpu.kernels.events_v67 f925480 load on device 'cuda:0' took 17.35 ms  (cached)
+Module zhang_xue.gpu.kernels.radio_energy_v383 14be916 load on device 'cuda:0' took 47.76 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v80_shield 17392de load on device 'cuda:0' took 7.28 ms  (cached)
+Module zhang_xue.gpu.zhang_wall_motion_v400 671c9c6 load on device 'cuda:0' took 1.07 ms  (cached)
+Module zhang_xue.gpu.kernels.sensing_v267 d6efb58 load on device 'cuda:0' took 0.86 ms  (cached)
+Module zhang_xue.gpu.kernels.ds_fp32_reward_v404 415a00b load on device 'cuda:0' took 1.30 ms  (cached)
+Module zhang_xue.gpu.zhang_no_shield_v284 bf7cb01 load on device 'cuda:0' took 1.08 ms  (cached)
+Module scripts.gpu.one_hop_masked_v409 c421b90 load on device 'cuda:0' took 0.92 ms  (cached)
+E2E 1 of 1000 finished_episodes 0 invalid False mean_reward_sum -0.04920065402984619 gcs_offered 0 gcs_received 0
+E2E 100 of 1000 finished_episodes 0 invalid False mean_reward_sum -5978.9287109375 gcs_offered 434 gcs_received 430
+E2E 250 of 1000 finished_episodes 0 invalid False mean_reward_sum -10551.9384765625 gcs_offered 894 gcs_received 865
+E2E 500 of 1000 finished_episodes 2 invalid False mean_reward_sum -23277.453125 gcs_offered 182 gcs_received 182
+E2E 750 of 1000 finished_episodes 2 invalid False mean_reward_sum -34360.32421875 gcs_offered 810 gcs_received 776
+E2E 1000 of 1000 finished_episodes 3 invalid False mean_reward_sum -49808.23828125 gcs_offered 957 gcs_received 917
+V413_LONG_HORIZON_REAL_WARP_FULLFLOW_PASS {"kind": "V413 scripted observation-only long-horizon simulation; NO RL optimizer", "device": "cuda:0", "envs": 2, "global_ticks": 1000, "per_episode_horizon": 1000, "observation_shape": [2, 6, 91], "episode_boundaries": 3, "reward_sum": -99616.4765625, "overflow": 0, "final_offered_to_gcs": 957, "final_received_at_gcs": 917, "elapsed_s": 207.42}

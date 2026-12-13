@@ -17,7 +17,7 @@ def die_mid_frame(s:NetworkBuffersV67,d:SimDimsV67,ack:int,dead_initially:int,ou
     _source_overlap_energy_v319(s,d,0,50,.1)
     s.radio_alive[0,1]=wp.uint8(0)
     _source_overlap_energy_v319(s,d,0,100,.1)
-    out[0]=_source_frame_sinr_v319(s,d,0,0,2,0,100,.00001)
+    out[0]=_source_frame_sinr_v319(s.radio_alive,s.rx_interf_energy,s.rx_rf_exposure_v383,d,0,0,2,0,100,.00001)
     out[1]=s.rx_interf_energy[0,d.n_radio+2]
 
 @pytest.mark.parametrize('ack',[False,True])

@@ -1,0 +1,15 @@
+scenario_and_power,offered_packets,received_by_10ms,received_fraction,mac_retries,mac_drop_events,ack_phy_fail,sampled_backoff_ticks,sampled_frozen_ticks
+strong_overlapping_0.1W,40,40,1.0,2,0,0,614,240
+strong_overlapping_0.5W,40,40,1.0,2,0,0,614,240
+cca_transition_0.1W,40,40,1.0,20,0,0,237,48
+cca_transition_0.5W,40,40,1.0,2,0,0,614,240
+hidden_terminals_0.1W,40,40,1.0,20,0,0,237,48
+hidden_terminals_0.5W,40,40,1.0,20,0,0,237,48
+nlos_100m_weak_0.1W,40,0,0.0,168,8,0,0,0
+nlos_100m_weak_0.5W,40,37,0.925,67,1,13,0,0
+nlos_120m_weak_0.1W,40,0,0.0,168,8,0,0,0
+nlos_120m_weak_0.5W,40,36,0.9,69,1,12,0,0
+nlos_150m_weak_0.1W,40,0,0.0,168,8,0,0,0
+nlos_150m_weak_0.5W,40,0,0.0,168,8,0,0,0
+nlos_200m_weak_0.1W,40,0,0.0,168,8,0,0,0
+nlos_200m_weak_0.5W,40,0,0.0,168,8,0,0,0

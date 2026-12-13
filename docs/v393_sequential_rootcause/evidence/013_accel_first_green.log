@@ -1,0 +1,126 @@
+F..                                                                      [100%]
+=================================== FAILURES ===================================
+___ test_accel_energy_warp_matches_authoritative_cpu_function_8_motion_cases ___
+
+    def test_accel_energy_warp_matches_authoritative_cpu_function_8_motion_cases():
+        cases=[((0.,0.),(0.,0.)),((0.,0.),(8.,0.)),((10.,0.),(18.,0.)),
+               ((20.,0.),(12.,0.)),((20.,0.),(20.,8.)),((32.,0.),(40.,0.)),
+               ((-10.,10.),(-2.,10.)),((10.,15.),(7.,8.))]
+        prev=torch.tensor([a for a,b in cases],dtype=torch.float32)
+        new=torch.tensor([b for a,b in cases],dtype=torch.float32)
+        got=wp.zeros(len(cases),dtype=wp.float32,device='cpu')
+>       wp.launch(accel_power_samples_v393,dim=len(cases),inputs=[wp.from_torch(prev),wp.from_torch(new),got],device='cpu')
+
+tests/test_v393_accel_energy_optin.py:27:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+../../Documents/NCKH/uav_network/.venv/lib/python3.13/site-packages/warp/_src/context.py:11712: in launch
+    module_exec = kernel.module.load(device, block_dim)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../Documents/NCKH/uav_network/.venv/lib/python3.13/site-packages/warp/_src/context.py:5059: in load
+    raise e
+../../Documents/NCKH/uav_network/.venv/lib/python3.13/site-packages/warp/_src/context.py:5056: in load
+    compiled = self._compile(device, module_dir, output_name, output_arch, options=options)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../Documents/NCKH/uav_network/.venv/lib/python3.13/site-packages/warp/_src/context.py:4916: in _compile
+    raise (e)
+../../Documents/NCKH/uav_network/.venv/lib/python3.13/site-packages/warp/_src/context.py:4860: in _compile
+    warp._src.build.build_cpu(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+obj_path = b'/home/aduy/.cache/warp/1.18.0/wp_tests.test_v393_accel_energy_optin_5dfd352_p639953_t139129284826624/wp_tests.test_v393_accel_energy_optin_5dfd352.cpu348b7037.o'
+cpp_path = b'/home/aduy/.cache/warp/1.18.0/wp_tests.test_v393_accel_energy_optin_5dfd352_p639953_t139129284826624/wp_tests.test_v393_accel_energy_optin_5dfd352.cpp'
+mode = 'release', verify_fp = False, fast_math = False, fuse_fp = True
+extra_flags = '-march=native', optimization_level = 2, verbose = False
+use_precompiled_headers = True, pch_dir = '/tmp/wp_pch_ij1g50f2', block_dim = 1
+enable_tiles_in_stack_memory = True, extra_include_dirs = ()
+
+    def build_cpu(
+        obj_path,
+        cpp_path,
+        mode="release",
+        verify_fp=False,
+        fast_math=False,
+        fuse_fp=True,
+        extra_flags="",
+        optimization_level=2,
+        verbose=False,
+        use_precompiled_headers=False,
+        pch_dir=None,
+        block_dim=256,
+        enable_tiles_in_stack_memory=True,
+        extra_include_dirs=(),
+    ):
+        with open(cpp_path, "rb") as cpp:
+            src = cpp.read()
+        cpp_path = cpp_path.encode("utf-8")
+        inc_path = os.path.join(warp_home, "native").encode("utf-8")
+        obj_path = obj_path.encode("utf-8")
+
+        flags_list = extra_flags.split()
+        for include_dir in _get_extra_include_dirs(extra_include_dirs):
+            flags_list.extend(("-I", include_dir))
+        flags_array = (ctypes.c_char_p * (len(flags_list) + 1))(*[f.encode("utf-8") for f in flags_list], None)
+
+        pch_dir_bytes = pch_dir.encode("utf-8") if pch_dir else None
+
+        err = warp._src.context.runtime.llvm.wp_compile_cpp(
+            src,
+            cpp_path,
+            inc_path,
+            obj_path,
+            mode == "debug",
+            verify_fp,
+            fuse_fp,
+            enable_tiles_in_stack_memory,
+            flags_array,
+            optimization_level,
+            verbose,
+            use_precompiled_headers,
+            pch_dir_bytes,
+            block_dim,
+        )
+        if err != 0:
+>           raise Exception(f"CPU kernel build failed with error code {err}")
+E           Exception: CPU kernel build failed with error code -1
+
+../../Documents/NCKH/uav_network/.venv/lib/python3.13/site-packages/warp/_src/build.py:200: Exception
+----------------------------- Captured stdout call -----------------------------
+Warp 1.18.0 initialized:
+   CUDA Toolkit 13.4, CUDA driver not available (NVRTC compilation available)
+   Devices:
+     "cpu"      : "x86_64"
+   Kernel cache:
+     /home/aduy/.cache/warp/1.18.0
+Module tests.test_v393_accel_energy_optin 5dfd352 load on device 'cpu' took 2726.68 ms  (error)
+----------------------------- Captured stderr call -----------------------------
+Warp CUDA warning: Could not find or load the NVIDIA CUDA driver. GPU execution will not be available.
+/home/aduy/.cache/warp/1.18.0/wp_tests.test_v393_accel_energy_optin_5dfd352_p639953_t139129284826624/wp_tests.test_v393_accel_energy_optin_5dfd352.cpp:553:30: error: expected member name or ';' after declaration specifiers
+  553 |     wp::array_t<wp::float32> new;
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~ ^
+/home/aduy/.cache/warp/1.18.0/wp_tests.test_v393_accel_energy_optin_5dfd352_p639953_t139129284826624/wp_tests.test_v393_accel_energy_optin_5dfd352.cpp:566:50: error: expected unqualified-id
+  566 |     wp::array_t<wp::float32> var_new = _wp_args->new;
+      |                                                  ^
+/home/aduy/.cache/warp/1.18.0/wp_tests.test_v393_accel_energy_optin_5dfd352_p639953_t139129284826624/wp_tests.test_v393_accel_energy_optin_5dfd352.cpp:614:50: error: expected unqualified-id
+  614 |     wp::array_t<wp::float32> var_new = _wp_args->new;
+      |                                                  ^
+/home/aduy/.cache/warp/1.18.0/wp_tests.test_v393_accel_energy_optin_5dfd352_p639953_t139129284826624/wp_tests.test_v393_accel_energy_optin_5dfd352.cpp:617:54: error: expected unqualified-id
+  617 |     wp::array_t<wp::float32> adj_new = _wp_adj_args->new;
+      |                                                      ^
+4 errors generated.
+Warp: Compilation with PCH failed, retrying without precompiled headers
+/home/aduy/.cache/warp/1.18.0/wp_tests.test_v393_accel_energy_optin_5dfd352_p639953_t139129284826624/wp_tests.test_v393_accel_energy_optin_5dfd352.cpp:553:30: error: expected member name or ';' after declaration specifiers
+  553 |     wp::array_t<wp::float32> new;
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~ ^
+/home/aduy/.cache/warp/1.18.0/wp_tests.test_v393_accel_energy_optin_5dfd352_p639953_t139129284826624/wp_tests.test_v393_accel_energy_optin_5dfd352.cpp:566:50: error: expected unqualified-id
+  566 |     wp::array_t<wp::float32> var_new = _wp_args->new;
+      |                                                  ^
+/home/aduy/.cache/warp/1.18.0/wp_tests.test_v393_accel_energy_optin_5dfd352_p639953_t139129284826624/wp_tests.test_v393_accel_energy_optin_5dfd352.cpp:614:50: error: expected unqualified-id
+  614 |     wp::array_t<wp::float32> var_new = _wp_args->new;
+      |                                                  ^
+/home/aduy/.cache/warp/1.18.0/wp_tests.test_v393_accel_energy_optin_5dfd352_p639953_t139129284826624/wp_tests.test_v393_accel_energy_optin_5dfd352.cpp:617:54: error: expected unqualified-id
+  617 |     wp::array_t<wp::float32> adj_new = _wp_adj_args->new;
+      |                                                      ^
+4 errors generated.
+=========================== short test summary info ============================
+FAILED tests/test_v393_accel_energy_optin.py::test_accel_energy_warp_matches_authoritative_cpu_function_8_motion_cases
+1 failed, 2 passed in 7.38s

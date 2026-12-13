@@ -9,7 +9,7 @@ import hashlib
 from pathlib import Path
 import subprocess
 
-from scripts.gpu.v309_uavnetsim_borrowed_contract import UPSTREAM_COMMIT
+from scripts.gpu.v309_uavnetsim_borrowed_contract import UPSTREAM_COMMIT, verify_pinned_upstream_files
 
 ROUTING_SOURCE_FILES = (
     'routing/greedy/greedy.py',
@@ -31,17 +31,7 @@ def verify_v312_routing_source(root: Path, params) -> dict:
         raise ValueError('V312 requires explicit greedy or dsdv routing')
     if params.obstacle_model != 'uavnetsim_a2a':
         raise ValueError('V312 requires source-pinned UavNetSim A2A PHY')
-    up=Path(root)/'third_party/UavNetSim'
-    current=subprocess.check_output(['git','-C',str(up),'rev-parse','HEAD'],text=True).strip()
-    if current!=UPSTREAM_COMMIT:
-        raise RuntimeError(f'V312 wrong upstream pin: {current}')
-    hashes={}
-    for rel in ROUTING_SOURCE_FILES:
-        on_disk=(up/rel).read_bytes()
-        pinned=subprocess.check_output(['git','-C',str(up),'show',f'{current}:{rel}'])
-        if on_disk!=pinned:
-            raise RuntimeError(f'V312 original UavNetSim source modified: {rel}')
-        hashes[rel]=hashlib.sha256(on_disk).hexdigest()
+    current,hashes=verify_pinned_upstream_files(Path(root),ROUTING_SOURCE_FILES)
     return {
         'status':'V312_PINNED_ROUTING_SOURCE_PASS',
         'source_pin':UPSTREAM_COMMIT,

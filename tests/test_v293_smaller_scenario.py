@@ -12,7 +12,7 @@ NEW=ROOT/'research/zhang_xue/configs/scenario_v293_t15_b10_no_network3.yaml'
 
 def world(device='cpu',envs=8,seed=44):
     p=GPUWorldV80Params.from_yaml(NEW,envs=envs,device=device,seed=seed,
-         zhang_force_action=True,zhang_reward_no_shield=True,r_tp=0.0,emit_pooled_observation=False,
+         zhang_force_action=True,zhang_reward_no_shield=True,emit_pooled_observation=False,
          scenario_overrides=['w_loc_team=0.0','exploration_reward_mode=ds_ignorance',
              'enable_peer_dissemination=true','enable_data_mule_forwarding=true'])
     return WarpParallelMissionV288(p)

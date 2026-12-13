@@ -99,13 +99,11 @@ def test_optional_disk_penalty_only_excludes_invalid_action(device):
     actions = np.ones((2, 6, 2), np.float32)
     actions[1, 0, 0] = np.nan
     action = wp.array(actions, dtype=wp.float32, device=device)
-    # Current D1-11 penalty excludes retired agents via the battery input.
-    battery = wp.array(np.ones((2, 6), np.float32), dtype=wp.float32, device=device)
     rewards = wp.array(np.array([-100.0, -100.0], np.float32), dtype=wp.float32, device=device)
     components = wp.zeros((2, 8), dtype=wp.float32, device=device)
     residual = wp.zeros(2, dtype=wp.float32, device=device)
     flags = wp.array(np.array([2, 16], np.uint8), dtype=wp.uint8, device=device)
-    wp.launch(_v215_post_reward_disk_excess, 2, [action, battery, rewards, components, residual, 0.5, 0, flags], device=device)
+    wp.launch(_v215_post_reward_disk_excess, 2, [action, rewards, components, residual, 0.5, 0, flags], device=device)
     assert residual.numpy()[0] > 0
     assert rewards.numpy()[0] < -100
     assert residual.numpy()[1] == 0

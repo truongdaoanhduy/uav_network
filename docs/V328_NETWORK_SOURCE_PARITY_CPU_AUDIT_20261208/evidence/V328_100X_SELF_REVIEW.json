@@ -1,0 +1,117 @@
+{
+  "schema": 2,
+  "mode": "single-agent-risk-based-verification",
+  "project": "/tmp/V327_NETWORK_SOURCE_CPU_20261208",
+  "created_utc": "2026-12-08T06:16:15.297262+00:00",
+  "python": "/home/aduy/miniconda3/bin/python3.13",
+  "reviewer_called": false,
+  "risk_policy": {
+    "profile": "critical",
+    "critical_area": "network",
+    "required_errors": [],
+    "selected": [
+      "diff_evidence",
+      "unit",
+      "property"
+    ],
+    "skipped": [
+      {
+        "check": "differential",
+        "status": "NOT_RUN",
+        "reason": "Not selected for this change"
+      },
+      {
+        "check": "smoke",
+        "status": "NOT_RUN",
+        "reason": "Not selected for this change"
+      },
+      {
+        "check": "roundtrip",
+        "status": "NOT_RUN",
+        "reason": "Not selected for this change"
+      },
+      {
+        "check": "ruff",
+        "status": "NOT_RUN",
+        "reason": "Not selected for this change"
+      },
+      {
+        "check": "mutation",
+        "status": "NOT_RUN",
+        "reason": "Not selected for this change"
+      },
+      {
+        "check": "100x_ledger",
+        "status": "NOT_RUN",
+        "reason": "Not selected for this change"
+      },
+      {
+        "check": "100x_checker",
+        "status": "NOT_RUN",
+        "reason": "Not selected for this change"
+      }
+    ],
+    "self_review": "Must be done by the same AI in the chat, over the actual diff; this deterministic tool cannot assess design correctness.",
+    "gpu_parity_claimed": false
+  },
+  "risk_rationale": "Network source forensic audit; 7 expected inequalities source-V327 Warp on CPU; no production changed. Passing script confirms divergence, not equivalence; GPU unavailable",
+  "self_review_status": "PENDING_IN_CHAT_NOT_AN_AUTOMATED_GATE",
+  "formal_scope": "Only the properties explicitly recorded in the project ledger",
+  "gpu_parity": "Only validated when explicitly named differential tests actually test CPU-GPU",
+  "steps": [
+    {
+      "stage": "git_diff_check",
+      "status": "PASS",
+      "exit_code": 0,
+      "seconds": 0.008,
+      "command": [
+        "git",
+        "diff",
+        "HEAD",
+        "--check"
+      ],
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "stage": "unit_tests:tests/test_v328_network_source_parity_counterexamples.py",
+      "status": "PASS",
+      "exit_code": 0,
+      "seconds": 5.602,
+      "command": [
+        "/home/aduy/miniconda3/bin/python3.13",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_v328_network_source_parity_counterexamples.py"
+      ],
+      "stdout": ".                                                                        [100%]\n1 passed in 4.48s\n",
+      "stderr": ""
+    },
+    {
+      "stage": "property_tests:tests/test_v328_network_source_parity_counterexamples.py",
+      "status": "PASS",
+      "exit_code": 0,
+      "seconds": 4.872,
+      "command": [
+        "/home/aduy/miniconda3/bin/python3.13",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_v328_network_source_parity_counterexamples.py"
+      ],
+      "stdout": ".                                                                        [100%]\n1 passed in 4.01s\n",
+      "stderr": ""
+    }
+  ],
+  "git_status_snapshot": "A  docs/V328_NETWORK_SOURCE_PARITY_CPU_AUDIT_20261208/README.md\nA  docs/V328_NETWORK_SOURCE_PARITY_CPU_AUDIT_20261208/evidence/V328_7_COUNTEREXAMPLES.json\nA  docs/V328_NETWORK_SOURCE_PARITY_CPU_AUDIT_20261208/evidence/V328_7_COUNTEREXAMPLES_RUN.log\nA  docs/V328_NETWORK_SOURCE_PARITY_CPU_AUDIT_20261208/evidence/V328_CPU1024ENV5_MATD3_DSDV.json\nA  docs/V328_NETWORK_SOURCE_PARITY_CPU_AUDIT_20261208/evidence/V328_CPU256ENV60_MATD3_DSDV.json\nA  docs/V328_NETWORK_SOURCE_PARITY_CPU_AUDIT_20261208/evidence/V328_CPU_AUDIT_VERDICT.json\nA  docs/V328_NETWORK_SOURCE_PARITY_CPU_AUDIT_20261208/evidence/V328_FINAL_CPU_NETWORK_REGRESSION.log\nA  docs/V328_NETWORK_SOURCE_PARITY_CPU_AUDIT_20261208/evidence/V328_PINNED_UAVNETSIM_ORIGINAL_TESTS.log\nA  docs/V328_NETWORK_SOURCE_PARITY_CPU_AUDIT_20261208/evidence/V328_SOURCE_COMPONENTS12.json\nA  docs/V328_NETWORK_SOURCE_PARITY_CPU_AUDIT_20261208/evidence/V328_SOURCE_NUMERIC30.json\nA  scripts/gpu/audit_v328_cases/a2a_snapshot.py\nA  scripts/gpu/audit_v328_cases/dsdv_max_metric.py\nA  scripts/gpu/audit_v328_cases/duplicate_ring16.py\nA  scripts/gpu/audit_v328_cases/exact_expiry_send.py\nA  scripts/gpu/audit_v328_cases/late_receive_expiry.py\nA  scripts/gpu/audit_v328_cases/mixed_fifo_priority.py\nA  scripts/gpu/audit_v328_cases/pdr_offer_action_gate.py\nA  scripts/gpu/audit_v328_network_parity.py\nA  tests/test_v328_network_source_parity_counterexamples.py\n",
+  "git_diff_scope": "Tracked changes only; untracked paths listed but not diff-checked",
+  "summary": {
+    "pass": 3,
+    "fail": 0,
+    "blocked": 0,
+    "timeout": 0
+  },
+  "verdict": "PASS",
+  "verdict_scope": "Only selected mechanical checks passed; same-chat skeptical review and any unselected tests remain unverified"
+}

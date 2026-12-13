@@ -3,6 +3,7 @@
 Original upstream code imported unchanged. Tests all non-overlapping 1,6,11
 and co-channel CCA/SINR, not just numerical thresholds.
 """
+from zhang_xue.gpu.network_view_v411_busy_v67 import NV411_busy_v67_0,NV411_busy_v67_1
 from pathlib import Path
 import math,sys
 import numpy as np
@@ -40,7 +41,6 @@ def exercise_source_multichannel(s:NetworkBuffersV67,d:SimDimsV67,ch_a:int,ch_b:
     s.q_count[e,1]=wp.uint8(1)
     s.q_order[e,1,0]=wp.uint8(0)
     s.q_used[e,1,0]=wp.uint8(1)
-    s.q_dst[e,1,0]=wp.int8(0)  # Live destination is required by V384 CCA owner selection.
     # A real queued packet must be live and routable to be the CCA owner.
     s.q_expiry[e,1,0]=wp.int32(400)
     s.route_hop[e,1,0]=wp.int8(0)
@@ -49,9 +49,9 @@ def exercise_source_multichannel(s:NetworkBuffersV67,d:SimDimsV67,ch_a:int,ch_b:
     s.now[e]=0
     s.rx_interf_last_us[e,0]=0
     _source_overlap_energy_v319(s,d,e,200,float(UAVNETSIM_TX_POWER_W))
-    ratio=_source_frame_sinr_v319(s,d,e,0,1,0,200,float(UAVNETSIM_NOISE_W))
+    ratio=_source_frame_sinr_v319(s.radio_alive,s.rx_interf_energy,s.rx_rf_exposure_v383,d,e,0,1,0,200,float(UAVNETSIM_NOISE_W))
     ans[e,0]=4.3429448190325175*wp.log(ratio)
-    ans[e,1]=float(_busy_v67(s,d,e,1,float(UAVNETSIM_TX_POWER_W),float(UAVNETSIM_CCA_W)))
+    ans[e,1]=float(_busy_v67(NV411_busy_v67_0(active_slot=s.active_slot,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_expiry=s.q_expiry),NV411_busy_v67_1(q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,state=s.state),d,e,1,float(UAVNETSIM_TX_POWER_W),float(UAVNETSIM_CCA_W)))
 
 def source_result(a,b):
     prev=config.CHANNEL_MODE

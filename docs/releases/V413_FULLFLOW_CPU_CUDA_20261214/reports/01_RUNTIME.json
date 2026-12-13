@@ -1,0 +1,8 @@
+{
+  "python": "3.12.3",
+  "torch": "2.7.1+cu118",
+  "warp": "1.18.0",
+  "cuda": true,
+  "gpu": "NVIDIA GeForce RTX 3060",
+  "precision": "float32 enforced by training runner"
+}

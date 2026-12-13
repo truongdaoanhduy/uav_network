@@ -1,0 +1,22 @@
+FFF                                                                      [100%]
+=================================== FAILURES ===================================
+_____ test_ack_or_exhaustion_releases_backoff_owner[event_phases_v395.py] ______
+tests/test_v413_p3_d4_12_backoff_owner_clearing.py:18: in test_ack_or_exhaustion_releases_backoff_owner
+    assert owner in s[start:start+240],file
+E   AssertionError: event_phases_v395.py
+E   assert 'nv_0.backoff_rem[e,r+dims.n_radio]=0' in 'nv_0.frozen[e,r]=wp.uint8(0)\n            nv_0.backoff_rem[e,r]=0\n        if decoupled!=0:\n            nv_2.wait_ac...,r]=NEVER_US\n            nv_2.wait_ack_pid[e,r]=-1\n            nv_2.wait_ack_nh[e,r]=wp.int8(-1)\n        else:\n   '
+_____ test_ack_or_exhaustion_releases_backoff_owner[event_finish_v383.py] ______
+tests/test_v413_p3_d4_12_backoff_owner_clearing.py:18: in test_ack_or_exhaustion_releases_backoff_owner
+    assert owner in s[start:start+240],file
+E   AssertionError: event_finish_v383.py
+E   assert 's.backoff_rem[e, nh + dims.n_radio] = 0' in 's.frozen[e, nh] = wp.uint8(0)\n                        s.backoff_rem[e, nh] = 0\n                    else:\n         ...     s.state[e, nh] = wp.int8(ST_IDLE)\n                        s.deadline[e, nh] = NEVER_US\n                    s.re'
+______ test_ack_or_exhaustion_releases_backoff_owner[event_queue_v383.py] ______
+tests/test_v413_p3_d4_12_backoff_owner_clearing.py:18: in test_ack_or_exhaustion_releases_backoff_owner
+    assert owner in s[start:start+240],file
+E   AssertionError: event_queue_v383.py
+E   assert 'nv_0.backoff_rem[e, rx + dims.n_radio] = 0' in 'nv_0.frozen[e, rx] = wp.uint8(0)\n                    nv_0.backoff_rem[e, rx] = 0\n                else:\n           ...v_2.state[e, rx] = wp.int8(ST_IDLE)\n                    nv_0.deadline[e, rx] = NEVER_US\n                nv_1.retries'
+=========================== short test summary info ============================
+FAILED tests/test_v413_p3_d4_12_backoff_owner_clearing.py::test_ack_or_exhaustion_releases_backoff_owner[event_phases_v395.py]
+FAILED tests/test_v413_p3_d4_12_backoff_owner_clearing.py::test_ack_or_exhaustion_releases_backoff_owner[event_finish_v383.py]
+FAILED tests/test_v413_p3_d4_12_backoff_owner_clearing.py::test_ack_or_exhaustion_releases_backoff_owner[event_queue_v383.py]
+3 failed in 0.22s

@@ -1,0 +1,87 @@
+FF.FF..                                                                  [100%]
+=================================== FAILURES ===================================
+___ test_neighbor82_empty_obstacle_slots_cannot_alias_centered_real_obstacle ___
+
+    def test_neighbor82_empty_obstacle_slots_cannot_alias_centered_real_obstacle():
+        w=make_one_hop_world_v365(envs=1,hello_frame_bytes=82,neighbor82_v377=True)
+        p=wp.to_torch(w.buffers['positions']);b=wp.to_torch(w.build_wp)
+        b[:,:2]=-1000.;b[0,:4]=torch.tensor([200.,200.,20.,-20.])
+        p[0,0,:2]=torch.tensor([200.,200.])
+        obs=obstacle3_from_world_v332(w,learner_device='cpu')[0,0].reshape(10,3)
+        torch.testing.assert_close(obs[0],torch.zeros(3))
+>       torch.testing.assert_close(obs[1:],torch.ones(9,3))
+E       AssertionError: Tensor-likes are not close!
+E       
+E       Mismatched elements: 27 / 27 (100.0%)
+E       Greatest absolute difference: 1.0 at index (0, 0) (up to 1e-05 allowed)
+E       Greatest relative difference: 1.0 at index (0, 0) (up to 1.3e-06 allowed)
+
+test_v385_active_obstacle_edge.py:15: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Warp 1.18.0 initialized:
+   CUDA Toolkit 13.4, CUDA driver not available (NVRTC compilation available)
+   Devices:
+     "cpu"      : "x86_64"
+   Kernel cache:
+     /home/aduy/.cache/warp/1.18.0
+Module zhang_xue.gpu.kernels.reset_v67 41bb45b load on device 'cpu' took 1.86 ms  (cached)
+Module zhang_xue.gpu.kernels.random_scene_v230 a5e42da load on device 'cpu' took 0.40 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_reset_obs a918ad6 load on device 'cpu' took 0.39 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v93_validation c4153a1 load on device 'cpu' took 0.27 ms  (cached)
+Module zhang_xue.gpu.kernels.gcs_rf_v323 ce45e95 load on device 'cpu' took 0.21 ms  (cached)
+Module zhang_xue.gpu.kernels.phy_v67 eb90d38 load on device 'cpu' took 0.29 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v89_hello_peer af42d0e load on device 'cpu' took 0.31 ms  (cached)
+Module scripts.gpu.one_hop_world_v365 4d41376 load on device 'cpu' took 0.25 ms  (cached)
+Module step_v67_masked_2b8c3bda 0927b87 load on device 'cpu' took 0.39 ms  (cached)
+Module zhang_xue.gpu.kernels.inject_v67 66c4be0 load on device 'cpu' took 0.43 ms  (cached)
+Module zhang_xue.gpu.zhang_obstacle3_v332 cbe13a2 load on device 'cpu' took 0.30 ms  (cached)
+----------------------------- Captured stderr call -----------------------------
+Warp CUDA warning: Could not find or load the NVIDIA CUDA driver. GPU execution will not be available.
+________ test_neighbor82_obstacle_ranking_uses_closest_edge_not_center _________
+
+    def test_neighbor82_obstacle_ranking_uses_closest_edge_not_center():
+        w=make_one_hop_world_v365(envs=1,hello_frame_bytes=82,neighbor82_v377=True)
+        p=wp.to_torch(w.buffers['positions']);b=wp.to_torch(w.build_wp)
+        b[:,:2]=-1000.;p[0,0,:2]=torch.tensor([100.,100.])
+        # Large rectangle center 80m away, near edge only 5m away.
+        b[0,:4]=torch.tensor([180.,100.,75.,-30.])
+        # Smaller rectangle center 40m away, nearest edge 30m.
+        b[1,:4]=torch.tensor([140.,100.,10.,-10.])
+        obs=obstacle3_from_world_v332(w,learner_device='cpu')[0,0].reshape(10,3)
+>       torch.testing.assert_close(obs[0],torch.tensor([.005,-.08,0.]),atol=1e-6,rtol=0)
+E       AssertionError: Tensor-likes are not close!
+E       
+E       Mismatched elements: 2 / 3 (66.7%)
+E       Greatest absolute difference: 0.03999999910593033 at index (1,) (up to 1e-06 allowed)
+E       Greatest relative difference: 5.0 at index (0,) (up to 0 allowed)
+
+test_v385_active_obstacle_edge.py:27: AssertionError
+__________ test_v3_c18_priority_e2e_ack_can_evict_nonactive_data_only __________
+
+    def test_v3_c18_priority_e2e_ack_can_evict_nonactive_data_only():
+        new,seqs,kinds,drops,active=_case()
+>       assert new>=0
+E       assert -1 >= 0
+
+test_v385_ack_full_queue.py:34: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Module test_v385_ack_full_queue 6d44ee5 load on device 'cpu' took 2670.02 ms  (compiled)
+________________ test_v3_c18_active_data_is_not_evicted_for_ack ________________
+
+    def test_v3_c18_active_data_is_not_evicted_for_ack():
+        new,seqs,kinds,drops,active=_case(active=True)
+>       assert new>=0 and 1 in seqs and 3 in seqs and 2 not in seqs
+E       assert (-1 >= 0)
+
+test_v385_ack_full_queue.py:41: AssertionError
+=========================== short test summary info ============================
+FAILED test_v385_active_obstacle_edge.py::test_neighbor82_empty_obstacle_slots_cannot_alias_centered_real_obstacle
+FAILED test_v385_active_obstacle_edge.py::test_neighbor82_obstacle_ranking_uses_closest_edge_not_center
+FAILED test_v385_ack_full_queue.py::test_v3_c18_priority_e2e_ack_can_evict_nonactive_data_only
+FAILED test_v385_ack_full_queue.py::test_v3_c18_active_data_is_not_evicted_for_ack
+4 failed, 3 passed in 4.87s
+BASELINE_SOURCE_PATHS:
+/home/aduy/Downloads/UAV_NETWORK_V384_REMAINING_CPU_FIXES_20261210/research/zhang_xue/src/zhang_xue/gpu/zhang_obstacle3_v332.py
+/home/aduy/Downloads/UAV_NETWORK_V384_REMAINING_CPU_FIXES_20261210/scripts/gpu/one_hop_world_v365.py
+/home/aduy/Downloads/UAV_NETWORK_V384_REMAINING_CPU_FIXES_20261210/research/zhang_xue/src/zhang_xue/gpu/kernels/mac_storage_v383.py
+NO_V385_OBSTACLE_VARIANT True

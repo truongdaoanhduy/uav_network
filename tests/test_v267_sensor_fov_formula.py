@@ -49,7 +49,7 @@ def test_v267_gpu_kernel_respects_computed_fov_on_cpu(altitude,dist,seen):
     wp.launch(_sense_visible_radius_v267,dim=(1,6),inputs=[
         n.state,b['positions'],b['truth'],b['episode_step'],b['episode_id'],
         b['battery'],b['unsafe_mask'],b['failed'],w.build_wp,0,int(w.b_stride),
-        44,.9,.1,0.,1,0,float(p.fov_radius_m),int(p.scene_v240)],device='cpu')
+        44,.9,.1,0.,1,0,float(p.fov_radius_m)],device='cpu')
     # 575,575 is 70.710678m from 525,525.
     got=int(n.data['ledger_gen'].numpy()[0,0,0,11*20+11])>=0
     assert got is seen

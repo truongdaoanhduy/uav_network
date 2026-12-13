@@ -1,0 +1,112 @@
+{
+  "algorithm": "masac",
+  "eval_seed": 10044,
+  "training_seed": 44,
+  "source": "Exploratory matched 8 heldout worlds after only 353 learner updates; bootstrap describes evaluation-scene variability, NOT training-seed variability",
+  "metrics": {
+    "gcs_delivery_pct": {
+      "n": 8,
+      "full553_mean": 2.1875,
+      "lean353_mean": 8.125,
+      "lean_minus_full_mean": 5.9375,
+      "boot95_paired_difference": [
+        1.875,
+        11.25
+      ],
+      "lean_higher_count": 6,
+      "full_higher_count": 0,
+      "tie_count": 2
+    },
+    "team_coverage_pct": {
+      "n": 8,
+      "full553_mean": 4.999999910593033,
+      "lean353_mean": 12.812499642372131,
+      "lean_minus_full_mean": 7.8124997317790985,
+      "boot95_paired_difference": [
+        4.1562498807907104,
+        10.843749761581421
+      ],
+      "lean_higher_count": 7,
+      "full_higher_count": 1,
+      "tie_count": 0
+    },
+    "gcs_delivered_coverage_pct": {
+      "n": 8,
+      "full553_mean": 5.0,
+      "lean353_mean": 8.78125,
+      "lean_minus_full_mean": 3.78125,
+      "boot95_paired_difference": [
+        1.375,
+        6.46875
+      ],
+      "lean_higher_count": 7,
+      "full_higher_count": 1,
+      "tie_count": 0
+    },
+    "return": {
+      "n": 8,
+      "full553_mean": -22.65277546667494,
+      "lean353_mean": 32.89128020172939,
+      "lean_minus_full_mean": 55.544055668404326,
+      "boot95_paired_difference": [
+        1.4913561104331166,
+        121.37314727792085
+      ],
+      "lean_higher_count": 6,
+      "full_higher_count": 2,
+      "tie_count": 0
+    },
+    "battery_pct": {
+      "n": 8,
+      "full553_mean": 16.721333026885986,
+      "lean353_mean": 16.93504023551941,
+      "lean_minus_full_mean": 0.21370720863342285,
+      "boot95_paired_difference": [
+        0.09715898633003235,
+        0.30703260302543633
+      ],
+      "lean_higher_count": 7,
+      "full_higher_count": 1,
+      "tie_count": 0
+    },
+    "false_confirmed_cells": {
+      "n": 8,
+      "full553_mean": 0.0,
+      "lean353_mean": 0.0,
+      "lean_minus_full_mean": 0.0,
+      "boot95_paired_difference": [
+        0.0,
+        0.0
+      ],
+      "lean_higher_count": 0,
+      "full_higher_count": 0,
+      "tie_count": 8
+    },
+    "safety_failed": {
+      "n": 8,
+      "full553_mean": 0.0,
+      "lean353_mean": 0.0,
+      "lean_minus_full_mean": 0.0,
+      "boot95_paired_difference": [
+        0.0,
+        0.0
+      ],
+      "lean_higher_count": 0,
+      "full_higher_count": 0,
+      "tie_count": 8
+    },
+    "full40_success": {
+      "n": 8,
+      "full553_mean": 0.0,
+      "lean353_mean": 0.0,
+      "lean_minus_full_mean": 0.0,
+      "boot95_paired_difference": [
+        0.0,
+        0.0
+      ],
+      "lean_higher_count": 0,
+      "full_higher_count": 0,
+      "tie_count": 8
+    }
+  }
+}

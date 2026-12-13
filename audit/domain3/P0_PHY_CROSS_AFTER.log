@@ -1,0 +1,26 @@
+..........F
+=================================== FAILURES ===================================
+__________ test_decode_time_gain_applies_to_completed_interferer[0.0] __________
+
+old_gain = 0.0
+
+    @pytest.mark.parametrize('old_gain',[0.0,0.001,0.01])
+    def test_decode_time_gain_applies_to_completed_interferer(old_gain):
+        n=WarpCompressedRadioNetworkV67(1,num_uavs=2,grid_w=2,device='cpu',routing_profile='dsdv')
+        out=wp.zeros(1,dtype=wp.float32,device='cpu')
+        wp.launch(overlap_then_gain_refresh,dim=1,inputs=[n.state,n.dims,old_gain,out],device='cpu')
+        expected=(0.1*0.002)/(0.00001+0.2*0.004*0.5)
+>       assert out.numpy()[0]==pytest.approx(expected,rel=2e-6)
+E       assert np.float32(15.000001) == 0.4878048780487805 ± 9.8e-07
+E         
+E         comparison failed
+E         Obtained: 15.000000953674316
+E         Expected: 0.4878048780487805 ± 9.8e-07
+
+tests/test_v383_dynamic_decode_gain.py:34: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Module tests.test_v383_dynamic_decode_gain 65c89f6 load on device 'cpu' took 1631.18 ms  (compiled)
+=========================== short test summary info ============================
+FAILED tests/test_v383_dynamic_decode_gain.py::test_decode_time_gain_applies_to_completed_interferer[0.0]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 10 passed in 7.52s

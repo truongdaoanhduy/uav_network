@@ -14,8 +14,8 @@ def validate_v79_params(self) -> None:
         raise ValueError("zhang_max_fusion_v364 must be boolean")
     if self.zhang_max_fusion_v364 and not self.static_raw_count:
         raise ValueError("Zhang MAX requires static_raw_count=True; AoI is upload-delay mass discount")
-    if self.source_multichannel and self.routing_profile != "dsdv":
-        raise ValueError("V323 original channel port currently supports DSDV")
+    if self.source_multichannel and self.routing_profile not in ("dsdv", "neighbor82"):
+        raise ValueError("V403 UavNetSim 1/6/11 channel port requires DSDV or opt-in Neighbor82")
     if type(self.gcs_rf_antenna_height_m) not in (float,int) or (
         not math.isfinite(self.gcs_rf_antenna_height_m) or not 0.0 <= self.gcs_rf_antenna_height_m <= 30.0
     ):
@@ -23,8 +23,8 @@ def validate_v79_params(self) -> None:
     if type(self.enable_strongest_capture) is not bool:
         raise ValueError("enable_strongest_capture must be boolean (opt-in experimental mode)")
     # V167 N001: strict type & finiteness checks (reject bool-as-int, float-as-int, NaN, invalid str)
-    if type(self.envs) is not int or type(self.horizon) is not int or not (1 <= self.envs <= 8192 and 1 <= self.horizon <= 1999):
-        raise ValueError("envs must be int in [1, 8192] and horizon must be int in [1, 1999] (int32 NEVER_US=2e9 us ceiling)")
+    if type(self.envs) is not int or type(self.horizon) is not int or not (1 <= self.envs <= 8192 and 1 <= self.horizon <= 1980):
+        raise ValueError("envs must be int in [1, 8192] and horizon must be int in [1, 1980] (20s deadline headroom before int32 NEVER_US=2e9)")
     if type(self.fov_radius_m) not in (float, int) or not math.isfinite(self.fov_radius_m) or not 0 < self.fov_radius_m <= 250.0:
         raise ValueError("fov_radius_m must be finite in (0,250] for bounded Warp sensing")
     # V168 N007: Warp int32 seed wraps modulo 2**32; reject colliding seeds.
@@ -87,8 +87,6 @@ def validate_v79_params(self) -> None:
         raise ValueError("Invalid GCS position")
     # V161: direct Params construction must obey the same unsupported-feature
     # contract as from_scenario(). TP unlatch is not implemented by GPU kernels.
-    if self.enable_tp_unlatch:
-        raise ValueError("enable_tp_unlatch=True unsupported by Warp GPU runtime")
     if not self.enable_peer and self.enable_data_mule:
         raise ValueError("enable_data_mule=True requires enable_peer=True")
     if self.obstacle_model == "rooftop_knife_edge" and not (self.scene_v240 and self.rectangular_buildings):
@@ -111,7 +109,7 @@ def validate_v79_params(self) -> None:
         raise ValueError("data_frame_profile must be v300_legacy, uavnetsim_header or uavnetsim_plus_ds_app")
     if self.routing_profile not in ("legacy", "greedy", "dsdv", "neighbor82"):
         raise ValueError("routing_profile must be legacy, greedy, dsdv or neighbor82")
-    if self.routing_profile == "neighbor82" and not self.neighbor82_v377:
+    if self.routing_profile == "neighbor82" and not getattr(self, "neighbor82_v377", False):
         raise ValueError("neighbor82 routing_profile requires neighbor82_v377 packet mode")
     if self.routing_profile != "legacy" and self.obstacle_model != "uavnetsim_a2a":
         raise ValueError("V312 upstream routing requires UavNetSim A2A PHY")
@@ -231,7 +229,7 @@ def from_scenario_v79(cls, scenario, *, envs: int = 4, device: str = "cpu", seed
         "coalesce_duplicate_queue": False, "reward_scale_mode": "raw",
         "aoi_reward_mode": "exponential", "battery_termination_mode": "all_depleted",
         "safety_failure_terminate": True, "w_p2p": 0.0,
-        "enable_tp_unlatch": False, "scale_obstacles_with_map": True,
+        "scale_obstacles_with_map": True,
         "peer_reward_mode": "info_gain",
         "target_min_separation_m": 0.0,
         "mac_difs_us": 50, "mac_sifs_us": 10, "mac_slot_us": 20,

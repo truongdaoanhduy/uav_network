@@ -25,7 +25,7 @@ if HAS_WARP:
 
     @wp.func
     def _ds_v79(p: float, n: float, logmf: wp.float64, logme: wp.float64) -> wp.vec3:
-        if (not (p>=0.0) or not (n>=0.0) or
+        if (not wp.isfinite(p) or not wp.isfinite(n) or not (p>=0.0) or not (n>=0.0) or
             not (logmf<=wp.float64(0.0)) or not (logme<=wp.float64(0.0)) or
             p+n<=0.0):
             return wp.vec3(0.0,0.0,1.0)
@@ -34,6 +34,28 @@ if HAS_WARP:
         if certain_true and certain_false:return wp.vec3(0.0,0.0,1.0)
         if certain_true:return wp.vec3(1.0,0.0,0.0)
         if certain_false:return wp.vec3(0.0,1.0,0.0)
+        # E-09: V395 canonical DS uses equal log masses (mf=me=0.80).
+        # Raw U16 count magnitudes <= 65535 are exact in float32. Compute the
+        # relative log likelihood as (n-p)*logm BEFORE multiplication to
+        # avoid FP32 catastrophic cancellation of two large log products.
+        # Keep the original FP64 path for ASYMMETRIC priors and legacy tests.
+        if logmf == logme:
+            logm = wp.float32(logmf)
+            a = p*logm if p>0.0 else float(0.0)
+            b = n*logm if n>0.0 else float(0.0)
+            delta = (n - p) * logm
+            if p <= n:
+                pa=float(1.0)
+                pb=wp.exp(delta)
+                pu=wp.exp(b)  # V401: exact FP32 underflow, not fake U>=exp(-80)
+            else:
+                pa=wp.exp(-delta)
+                pb=float(1.0)
+                pu=wp.exp(a)
+            mt=pb*_neg_expm1_v79(a) if p>0.0 else 0.0
+            me=pa*_neg_expm1_v79(b) if n>0.0 else 0.0
+            norm=wp.max(1.0e-20,mt+me+pu)
+            return wp.vec3(mt/norm,me/norm,pu/norm)
         a64=wp.float64(p)*logmf if p>0.0 else wp.float64(0.0)
         b64=wp.float64(n)*logme if n>0.0 else wp.float64(0.0)
         a=wp.float32(a64)
@@ -41,11 +63,11 @@ if HAS_WARP:
         if a64>=b64:
             pa=float(1.0)
             pb=wp.exp(wp.float32(b64-a64))
-            pu=wp.exp(wp.max(-80.0,b))
+            pu=wp.exp(b)
         else:
             pa=wp.exp(wp.float32(a64-b64))
             pb=float(1.0)
-            pu=wp.exp(wp.max(-80.0,a))
+            pu=wp.exp(a)
         mt=pb*_neg_expm1_v79(a) if p>0.0 else 0.0
         me=pa*_neg_expm1_v79(b) if n>0.0 else 0.0
         norm=wp.max(1.0e-20,mt+me+pu)
@@ -55,7 +77,7 @@ if HAS_WARP:
     @wp.func
     def _xue_discounted_count_v395(count:float,rx_age_s:float,eta:float,logm:float)->float:
         """Mass discount at upload time; return equivalent count for MAX fusion."""
-        if count<=0.0:
+        if count<=0.0 or logm>=-1.0e-12 or not wp.isfinite(logm):
             return 0.0
         if eta<=0.0 or rx_age_s<=0.0:
             return count
@@ -66,7 +88,7 @@ if HAS_WARP:
         disc=wp.clamp(psi*raw_mass,0.0,1.0)
         if disc<=0.5:
             return wp.log(wp.max(1.0e-37,1.0-disc))/logm
-        complement=_neg_expm1_v79(-eta_age)+psi*wp.exp(wp.max(-80.0,logmass))
+        complement=_neg_expm1_v79(-eta_age)+psi*wp.exp(logmass)
         return wp.log(wp.max(1.0e-37,complement))/logm
 
     @wp.func

@@ -32,7 +32,9 @@ class DataPowerWorldV343(HelloRecipientWorldV341):
         elif self._motion_ablation_v80 is None:
             raise RuntimeError('Motion ablation snapshot was not initialized')
 
-    def step_radio_power(self,xy,dest,hello_power_w,data_power_w,*,strict:bool=True):
+    def step_radio_power(self,xy,dest,hello_power_w,data_power_w,*,strict:bool|None=None):
+        if strict is None:
+            strict=torch.device(str(self.device)).type=='cpu'
         # Stage zero: validate the complete 5-action ABI BEFORE writing either
         # power setting. On V347 invalid XY or destination mutated settings.
         if tuple(getattr(xy,'shape',()))!=(self.envs,6,2) or tuple(getattr(dest,'shape',()))!=(self.envs,6):

@@ -1,24 +1,16 @@
 #!/usr/bin/env python3
-"""CPU one-hop DS training with two RF power actions and 8-way recipient.
-
-Neighbor82 discovers direct HELLO senders. Successful peer delivery merges
-source-provenanced DS; forwarding requires that receiver's later Actor action.
-Fixed-100mW mode is evaluation only. CUDA parity/full training are separate gates.
-"""
+"""V407 Neighbor82 source; full historical design notes in docs/V407_MIGRATED_CODE_HEADER_NOTES.md."""
 from __future__ import annotations
 
 from pathlib import Path
 import sys
-
 # Match the V364 runner: direct `python scripts/gpu/...py` must work without
 # an externally supplied PYTHONPATH; source modules are resolved locally.
 ROOT=Path(__file__).resolve().parents[2]
 sys.path[:0]=[str(ROOT),str(ROOT/'research/zhang_xue/src')]
-
 import numpy as np
 import torch
 import warp as wp
-
 from zhang_xue.gpu.mission_v80_runtime_env_v395 import motion_ablation_snapshot_for_contract_v395
 from scripts.gpu.hello_data_experiment_v338 import _counters,_fresh_stats
 from scripts.gpu.train_joint_radio_v345 import _reward_from_novel_gcs_evidence_v362
@@ -37,14 +29,11 @@ from scripts.gpu.one_hop_metrics_v387 import powered_sample_v387,mean_active_pow
 from scripts.gpu.one_hop_final_metrics_v392 import build_final_one_hop_metrics_v392
 from scripts.gpu.one_hop_checkpoint_v383 import training_contract, save_one_hop_checkpoint, restore_one_hop_checkpoint
 from scripts.gpu.warmup_units_v380 import (resolve_learning_starts_v380, is_warmup_v380, may_update_v380)
-
 P_MIN=.025
 P_MAX=.5
 POWER_REF=.1
 
-
 from scripts.gpu.one_hop_action_units_v383 import normalized_power_w_v365, mask_actor_peer_telemetry_v369, resolve_torch_device_v395
-
 
 def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16,
      learning_starts:int|None=None,learning_starts_transitions:int|None=None,
@@ -55,7 +44,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
      peer_observation_mode:str='auto',actor_obs_mode:str='full95',
      max_learned_power_w:float=.1,fixed_hello_w_override:float|None=None,
      ack_power_w:float=0.1,ack_power_mode:str='fixed',
-     reward_information_mode_v393:str='zhang_oracle_v392',
+     reward_information_mode_v393:str='auto',
      reward_local_weight_v394:float|None=None,reward_gcs_weight_v394:float|None=None,
      accel_energy_optin_v393:bool=False,max_events_per_step:int|None=None,
      gcs_hello_power_w:float=.1,
@@ -77,6 +66,8 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         raise ValueError('dsdv anti-farm requires HELLO90/110 and DSDV')
     if type(accel_energy_optin_v393) is not bool:
         raise ValueError('accel_energy_optin_v393 must be bool')
+    if reward_information_mode_v393=='auto':
+        reward_information_mode_v393=('gcs_c3_strict_v401' if neighbor82_v377 else 'zhang_oracle_v392')
     reward_local_coefficient_v394,reward_gcs_coefficient_v394=coefficients_v393(
         reward_information_mode_v393,reward_local_weight_v394,reward_gcs_weight_v394)
     if reward_information_mode_v393!='zhang_oracle_v392' and not neighbor82_v377:
@@ -95,8 +86,8 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         or not np.isfinite(fixed_hello_w_override)
         or not P_MIN<=fixed_hello_w_override<=max_learned_power_w):
         raise ValueError('fixed_hello_w_override requires fixed-HELLO mode and valid RF cap')
-    if not isinstance(max_learned_power_w,(int,float)) or not np.isfinite(max_learned_power_w) or not P_MIN<max_learned_power_w<=P_MAX:
-        raise ValueError('max_learned_power_w must be in (0.025,0.5]')
+    if not isinstance(max_learned_power_w,(int,float)) or not np.isfinite(max_learned_power_w) or not P_MIN<max_learned_power_w<=(POWER_REF if neighbor82_v377 else P_MAX):
+        raise ValueError('Neighbor82 RF ceiling is 0.1 W; legacy max_learned_power_w must be in (0.025,0.5]')
     if prune_fixed_power_obs_v376 and (
         max_learned_power_w!=POWER_REF or ack_power_w!=POWER_REF or
         gcs_hello_power_w!=POWER_REF or
@@ -169,6 +160,7 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
                                  max_events_per_step=max_events_per_step,
                                  gcs_hello_power_w=gcs_hello_power_w,
                                  neighbor82_v377=neighbor82_v377,
+                                 c3_gates_cognition_v401=(reward_information_mode_v393=='gcs_c3_strict_v401'),
                                  learned_ack_power_v392=(ack_power_mode=='learned'),
                                  accel_energy_optin_v393=accel_energy_optin_v393,
                                  dsdv_anti_farm_v394=dsdv_anti_farm_v394,
@@ -338,9 +330,10 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             a=torch.where(active,a,torch.full_like(a,P_MIN))
             if bool((a>max_learned_power_w+1e-6).any()):
                 raise RuntimeError('Learned ACK RF cap exceeded')
-            world.set_ack_power_v392(a)
+        else:
+            a=None
         world.step_radio_power(wp.from_torch(executed[...,:2].contiguous()),
-                               wp.from_torch(chosen),h,d)
+                               wp.from_torch(chosen),h,d,ack_power_w=a)
         # V372 measured battery accounting: propulsion is residual after
         # physically charged frame TX (with PA corrections) and RX/IDLE.
         # Snapshot before optional episode auto-reset.
@@ -409,7 +402,10 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
         sum_fields['radio_idle_baseline_exempt_j']+=float(idle_baseline.sum())
         # Neighbor82 uses bounded GCS received DS information, not infinite
         # raw-count hover/gossip credits. Retain old diagnostics for metrics.
-        novel=(gcs_information_gain_v387(world) if world.params.network_information_gain_reward_v387
+        novel=(torch.zeros_like(mission) if reward_information_mode_v393=='gcs_c3_strict_v401'
+               else gcs_information_gain_v387(world,
+                   freeze_confirmed_targets_v401=bool(world.params.zhang_once_per_cell_v387))
+               if world.params.network_information_gain_reward_v387
                else torch.as_tensor(delta['gcs_max_gain_v364'],device=world_dev,dtype=torch.float32))
         peer_novel=(torch.zeros_like(novel) if world.params.network_information_gain_reward_v387
                     else torch.as_tensor(delta['peer_max_gain_v364'],device=world_dev,dtype=torch.float32))
@@ -426,10 +422,12 @@ def run_one_hop_cpu_v365(*,envs:int=8,steps:int=12,seed:int=44,batch_size:int=16
             failed=wp.to_torch(world.buffers['failed']),
             radio_idle_baseline_j=idle_baseline,mode=reward_information_mode_v393,
             local_weight_v394=reward_local_weight_v394,
-            gcs_weight_v394=reward_gcs_weight_v394)
+            gcs_weight_v394=reward_gcs_weight_v394,
+            discovery_is_gcs_verified=bool(world.params.enforce_xue_blackout_c3_v395 and world.params.neighbor82_v377),
+            cognition_is_gcs_verified=bool(world.params.c3_gates_cognition_v401))
         sum_fields['v393_oracle_information_reward_total']+=float(oracle_information.sum())
-        sum_fields['v393_adjusted_mission_total']+=float((mission-
-            (1.-local_weight)*oracle_information).sum())
+        local_info=(0.0 if world.params.c3_gates_cognition_v401 else (oracle_cog if (world.params.enforce_xue_blackout_c3_v395 and world.params.neighbor82_v377) else oracle_information))
+        sum_fields['v393_adjusted_mission_total']+=float((mission-(1.-local_weight)*local_info).sum())
         terminated=wp.to_torch(world.buffers['terminated']).float().clone()
         done=wp.to_torch(world.buffers['done']).bool().clone()
         replay.add_batch({'observation':obs.detach(),'next_observation':next_obs,

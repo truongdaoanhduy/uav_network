@@ -451,29 +451,9 @@ class GpuRingReplayFP32:
 
     @torch.no_grad()
     def boundary_telemetry(self) -> Dict[str, float]:
-        """Batched host readback of boundary ring telemetry (log/checkpoint boundaries only)."""
-        packed = torch.stack(
-            [
-                self._boundary_ptr.to(dtype=torch.float64),
-                self.boundary_overflow_count.to(dtype=torch.float64),
-                self.last_valid_sample_ratio.to(dtype=torch.float64),
-                self._stat_samples_drawn.to(dtype=torch.float64),
-                self._stat_pre_resample_overwritten.to(dtype=torch.float64),
-                self._stat_post_resample_invalid.to(dtype=torch.float64),
-            ]
-        ).cpu().tolist()
-        b_ptr, b_ovf, last_ratio, drawn, pre_ovf, post_inv = packed
-        denom = max(drawn, 1.0)
-        return {
-            "boundary_capacity": float(self.boundary_capacity),
-            "boundary_ptr": float(b_ptr),
-            "boundary_overflow_count": float(b_ovf),
-            "boundary_utilization": float(b_ptr) / float(self.boundary_capacity),
-            "last_valid_sample_ratio": float(last_ratio),
-            "samples_drawn": float(drawn),
-            "pre_resample_overwritten_rate": float(pre_ovf) / denom,
-            "post_resample_invalid_rate": float(post_inv) / denom,
-        }
+        """One D2H transfer at logging boundaries; no FP64 GPU casts."""
+        from baselines_clean.replay_boundary_telemetry_v409 import read_boundary_telemetry_v409
+        return read_boundary_telemetry_v409(self)
 
     @torch.no_grad()
     def state_dict(self) -> dict:

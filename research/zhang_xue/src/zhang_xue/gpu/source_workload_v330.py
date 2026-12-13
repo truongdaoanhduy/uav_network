@@ -20,6 +20,7 @@ import numpy as np
 from zhang_xue.gpu.state_v67 import HAS_WARP, NetworkBuffersV67, SimDimsV67, PKT_DATA, PKT_TTL_US, wp
 
 if HAS_WARP:
+    from zhang_xue.gpu.network_view_v411_qpush_v67 import NV411_qpush_v67_0,NV411_qpush_v67_1,NV411_qpush_v67_2
     from zhang_xue.gpu.kernels.mac_v67 import _qpush_v67
 
     @wp.kernel
@@ -42,7 +43,7 @@ if HAS_WARP:
         # Metrics.record_generated runs *before* the finite source MAC queue.
         # Packet ID stays stable across MAC retries and relay shallow-copy.
         slot=_qpush_v67(
-            s,dims,e,src,PKT_DATA,seq,src,dst,seq,
+            NV411_qpush_v67_0(active_slot=s.active_slot,frozen=s.frozen,hello_rng=s.hello_rng,now=s.now,pdr_cohort_v308_enabled=s.pdr_cohort_v308_enabled,pdr_expiry=s.pdr_expiry,pdr_expiry_v308=s.pdr_expiry_v308,pdr_offer_idx=s.pdr_offer_idx,pdr_seq=s.pdr_seq,pdr_seq_v308=s.pdr_seq_v308,pending_dst=s.pending_dst,pending_entries=s.pending_entries,pending_expiry=s.pending_expiry,pending_seq=s.pending_seq,pending_valid=s.pending_valid),NV411_qpush_v67_1(q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_entries=s.q_entries,q_expiry=s.q_expiry,q_hops=s.q_hops,q_order=s.q_order,q_pid=s.q_pid,q_seq=s.q_seq,q_src=s.q_src,q_type=s.q_type,q_upstream_ttl=s.q_upstream_ttl,q_used=s.q_used,q_visited=s.q_visited,state=s.state),NV411_qpush_v67_2(stats_drop=s.stats_drop,tx_arrival_next=s.tx_arrival_next),dims,e,src,PKT_DATA,seq,src,dst,seq,
             s.now[e]+PKT_TTL_US,wp.uint32(1)<<wp.uint32(src),0,0,
         )
         if slot >= 0:

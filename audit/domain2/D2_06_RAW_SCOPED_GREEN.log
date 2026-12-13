@@ -1,0 +1,18 @@
+...................F                                                     [100%]
+=================================== FAILURES ===================================
+__ test_max_mode_is_rejected_for_decaying_nonraw_evidence_or_nonboolean_flag ___
+
+    def test_max_mode_is_rejected_for_decaying_nonraw_evidence_or_nonboolean_flag():
+        from dataclasses import replace
+        from scripts.gpu.hello_data_experiment_v338 import make_world_params
+        base=make_world_params(envs=1,steps=12,seed=44)
+        with pytest.raises(ValueError,match='static_raw_count'):
+            replace(base,zhang_max_fusion_v364=True,static_raw_count=False).validate()
+>       with pytest.raises(ValueError,match='static_raw_count'):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_v364_zhang_max_production_antispam.py:331: Failed
+=========================== short test summary info ============================
+FAILED tests/test_v364_zhang_max_production_antispam.py::test_max_mode_is_rejected_for_decaying_nonraw_evidence_or_nonboolean_flag
+1 failed, 19 passed in 3.66s

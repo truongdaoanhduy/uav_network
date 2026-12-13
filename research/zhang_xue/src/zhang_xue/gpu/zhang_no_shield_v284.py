@@ -46,9 +46,11 @@ if HAS_WARP:
             pos[e,u,0]=nx
             pos[e,u,1]=ny
             if nx!=x_raw:
+                vx=(nx-pos_prev_xy[e,u,0])/dt_s
                 vel[e,u,0]=0.0
                 v_actual[e,u,0]=0.0
             if ny!=y_raw:
+                vy=(ny-pos_prev_xy[e,u,1])/dt_s
                 vel[e,u,1]=0.0
                 v_actual[e,u,1]=0.0
             pos_xy[e,u,0]=nx
@@ -112,9 +114,11 @@ if HAS_WARP:
             pos[e,u,0]=nx
             pos[e,u,1]=ny
             if nx!=x_raw:
+                vx=(nx-pos_prev_xy[e,u,0])/dt_s
                 vel[e,u,0]=0.0
                 v_actual[e,u,0]=0.0
             if ny!=y_raw:
+                vy=(ny-pos_prev_xy[e,u,1])/dt_s
                 vel[e,u,1]=0.0
                 v_actual[e,u,1]=0.0
             pos_xy[e,u,0]=nx
@@ -143,9 +147,9 @@ if HAS_WARP:
         blocked:wp.array(dtype=wp.uint8),omega3:float,omega4:float,
     ):
         e=wp.tid()
+        for k in range(3):violation_counts[e,k]=0
         if blocked[e]!=wp.uint8(0):
             return
-        for k in range(3):violation_counts[e,k]=0
         entry=int(0)
         collision=int(0)
         outside=int(0)
@@ -177,7 +181,10 @@ if HAS_WARP:
                 entry+=1
                 flags=flags|2
             for j in range(6):
-                if j==i:
+                # A retired aircraft is no longer an airborne participant.
+                # Use the pre-motion energy snapshot so aircraft retiring
+                # DURING this tick still participate in swept safety checks.
+                if j==i or battery[e,j]<=0.0:
                     continue
                 dx=x-pos[e,j,0]
                 dy=y-pos[e,j,1]
@@ -244,33 +251,39 @@ if HAS_WARP:
                     hy = -fourth
                     if wp.abs(x1-cx) <= hx and wp.abs(y1-cy) <= hy:
                         end_inside_any = 1
-                    if _segment_hits_rect_xy_v234(x0,y0,x1,y1,cx,cy,hx,hy) != 0:
-                        crossed_any = 1
+                    # An already-occupied convex building was charged in
+                    # the previous step; exiting it is not a new crossing.
+                    if wp.abs(x0-cx) > hx or wp.abs(y0-cy) > hy:
+                        if _segment_hits_rect_xy_v234(x0,y0,x1,y1,cx,cy,hx,hy) != 0:
+                            crossed_any = 1
                 else:
                     dx1 = x1-cx
                     dy1 = y1-cy
                     if dx1*dx1+dy1*dy1 <= hx*hx:
                         end_inside_any = 1
-                    dx = x1-x0
-                    dy = y1-y0
-                    denom = dx*dx+dy*dy
-                    t = float(0.0)
-                    if denom > 1.0e-12:
-                        t = wp.clamp(-((x0-cx)*dx+(y0-cy)*dy)/denom,0.0,1.0)
-                    px = x0+t*dx-cx
-                    py = y0+t*dy-cy
-                    if px*px+py*py <= hx*hx:
-                        crossed_any = 1
+                    dx0 = x0-cx
+                    dy0 = y0-cy
+                    if dx0*dx0+dy0*dy0 > hx*hx:
+                        dx = x1-x0
+                        dy = y1-y0
+                        denom = dx*dx+dy*dy
+                        t = float(0.0)
+                        if denom > 1.0e-12:
+                            t = wp.clamp(-(dx0*dx+dy0*dy)/denom,0.0,1.0)
+                        px = dx0+t*dx
+                        py = dy0+t*dy
+                        if px*px+py*py <= hx*hx:
+                            crossed_any = 1
             if end_inside_any == 0 and crossed_any != 0:
                 extra_building += 1
-        # Pair sweep checks count only live participants, but must include
-        # dead stationary drones as physical obstacles.
+        # Pair sweep checks must require TWO active airborne participants.
+        # Dead drones retain their last-known XY for telemetry, not collision.
         safe2 = safe_distance * safe_distance
         for i in range(6):
             alive_i = battery[e,i] > 0.0
             for j in range(i+1,6):
                 alive_j = battery[e,j] > 0.0
-                if not (alive_i or alive_j):
+                if not (alive_i and alive_j):
                     continue
                 end_dx = pos[e,i,0]-pos[e,j,0]
                 end_dy = pos[e,i,1]-pos[e,j,1]
@@ -284,6 +297,11 @@ if HAS_WARP:
                 start_dy=pos_prev_xy[e,i,1]-pos_prev_xy[e,j,1]
                 mov_dx=end_dx-start_dx
                 mov_dy=end_dy-start_dy
+                start_d2=start_dx*start_dx+start_dy*start_dy
+                # Only forgive a resolving, monotonically separating pair.
+                # Starting too close and crossing even closer is still unsafe.
+                if start_d2 < safe2 and start_dx*mov_dx+start_dy*mov_dy >= 0.0:
+                    continue
                 denom=mov_dx*mov_dx+mov_dy*mov_dy
                 t=float(0.0)
                 if denom>1.0e-12:

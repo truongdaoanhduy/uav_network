@@ -31,6 +31,13 @@ BORROWED_SOURCES = (
     "routing/dsdv/dsdv_packet.py", "simulator/metrics.py",
 )
 
+# Additional routing files verified against the official GitHub tree at the
+# same pin (V399 release evidence records their original blob IDs).
+_ARCHIVE_ROUTING_HASHES = {
+    'routing/greedy/greedy_neighbor_table.py': 'b55d497c20eb2e569b84c4300c272c5f75d264f2d04fa85164d605e0943b0b28',
+    'routing/greedy/greedy_packet.py': 'ef83784abfe41f1427ae9b910d9a93b338cc58ed1061748f3d5c4d82f4401bb9',
+}
+
 
 def _run_checked(args, *, cwd: Path) -> bytes:
     result = subprocess.run(args, cwd=str(cwd), stdout=subprocess.PIPE,
@@ -43,20 +50,40 @@ def _run_checked(args, *, cwd: Path) -> bytes:
     return result.stdout
 
 
-def read_pinned_upstream(root: Path) -> dict:
+def verify_pinned_upstream_files(root: Path, watched=BORROWED_SOURCES) -> tuple[str, dict]:
+    """Check Git bytes, or the frozen SHA256 manifest in a source archive.
+
+    A source archive intentionally has no Git object database. Its manifest
+    is the generated snapshot checked against upstream when releasing it.
+    A real checkout always keeps the stronger commit/object comparison.
+    """
     upstream = root / "third_party" / "UavNetSim"
     if not upstream.is_dir():
         raise RuntimeError(f"Missing pinned UavNetSim submodule: {upstream}")
-    head = _run_checked(["git", "rev-parse", "HEAD"], cwd=upstream).decode().strip()
+    from zhang_xue.communication.uavnetsim_borrowed_v311 import SOURCE_PIN, SOURCE_HASHES
+    has_git = (upstream / '.git').exists()
+    head = (_run_checked(["git", "rev-parse", "HEAD"], cwd=upstream).decode().strip()
+            if has_git else SOURCE_PIN)
     if head != UPSTREAM_COMMIT:
         raise RuntimeError(f"UavNetSim checkout {head} != pinned {UPSTREAM_COMMIT}")
     hashes = {}
-    for rel in BORROWED_SOURCES:
-        expected_bytes = _run_checked(["git", "show", f"{UPSTREAM_COMMIT}:{rel}"], cwd=upstream)
+    for rel in watched:
         live_bytes = (upstream / rel).read_bytes()
-        if expected_bytes != live_bytes:
+        digest = hashlib.sha256(live_bytes).hexdigest()
+        if has_git:
+            expected_bytes = _run_checked(["git", "show", f"{UPSTREAM_COMMIT}:{rel}"], cwd=upstream)
+            matches = expected_bytes == live_bytes
+        else:
+            matches = digest == SOURCE_HASHES.get(rel, _ARCHIVE_ROUTING_HASHES.get(rel))
+        if not matches:
             raise RuntimeError(f"Upstream source modified relative to pin: {rel}")
-        hashes[rel] = hashlib.sha256(live_bytes).hexdigest()
+        hashes[rel] = digest
+    return head, hashes
+
+
+def read_pinned_upstream(root: Path) -> dict:
+    upstream = root / "third_party" / "UavNetSim"
+    head, hashes = verify_pinned_upstream_files(root)
     # Import the actual upstream library in a separate interpreter.  Never import
     # its generic "utils" package into the UAV learner's Python process.
     source = """

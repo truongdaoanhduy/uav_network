@@ -1,0 +1,32 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____________________ test_v345_c3_cached_reward_cpu_finite _____________________
+tests/test_v413_p3_d3_06_radio_listen_c3_cache.py:11: in test_v345_c3_cached_reward_cpu_finite
+    apply_zhang_reward_v288(w)
+research/zhang_xue/src/zhang_xue/gpu/mission_v288.py:179: in apply_zhang_reward_v288
+    (b['gcs_tp_active_pre_reward_v407'] if world.params.c3_gates_cognition_v401 else b['gcs_tp']),
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'gcs_tp_active_pre_reward_v407'
+----------------------------- Captured stdout call -----------------------------
+Warp 1.18.0 initialized:
+   CUDA Toolkit 12.9, Driver 13.2
+   Devices:
+     "cpu"      : "x86_64"
+     "cuda:0"   : "NVIDIA GeForce RTX 3060" (12 GiB, sm_86, mempool enabled)
+   Kernel cache:
+     /root/.cache/warp/1.18.0
+Module zhang_xue.gpu.mission_v288 8892857 load on device 'cpu' took 1.69 ms  (cached)
+Module zhang_xue.gpu.kernels.diagnostic_reset_v383 8889397 load on device 'cpu' took 0.40 ms  (cached)
+Module zhang_xue.gpu.kernels.blackout_aoi_v395 a85557b load on device 'cpu' took 0.41 ms  (cached)
+Module zhang_xue.gpu.kernels.reset_v67 233b3ce load on device 'cpu' took 0.37 ms  (cached)
+Module zhang_xue.gpu.kernels.random_scene_v230 dd5b879 load on device 'cpu' took 0.40 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_reset_obs 3fea00f load on device 'cpu' took 0.54 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v93_validation 7d9c2e4 load on device 'cpu' took 0.49 ms  (cached)
+Module zhang_xue.gpu.kernels.gcs_rf_v323 ac66a83 load on device 'cpu' took 0.46 ms  (cached)
+Module zhang_xue.gpu.kernels.phy_v67 e26f648 load on device 'cpu' took 0.34 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v89_hello_peer d16f590 load on device 'cpu' took 0.38 ms  (cached)
+Module step_v67_masked_ecddc673 f6503ee load on device 'cpu' took 0.49 ms  (cached)
+Module zhang_xue.gpu.kernels.inject_v67 c1da0fb load on device 'cpu' took 0.48 ms  (cached)
+=========================== short test summary info ============================
+FAILED tests/test_v413_p3_d3_06_radio_listen_c3_cache.py::test_v345_c3_cached_reward_cpu_finite
+1 failed in 3.29s

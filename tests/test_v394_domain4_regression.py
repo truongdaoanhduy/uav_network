@@ -1,6 +1,7 @@
 """Domain4 CPU edge cases: HELLO immutability, DIFS PID ownership, PDR cohorts,
 W2 inflight deduplication, and parameterized 8-UAV neighbor telemetry.
 """
+from zhang_xue.gpu.network_view_v411_qpush_v67 import NV411_qpush_v67_0,NV411_qpush_v67_1,NV411_qpush_v67_2
 import numpy as np
 import pytest
 import warp as wp
@@ -20,15 +21,15 @@ from zhang_xue.communication.neighbor_hello_v377 import (NeighborHelloV377,
 def _hello_immutable(s:NetworkBuffersV67,d:SimDimsV67,out:wp.array(dtype=wp.int32)):
     s.route_seq[0,0,2]=10
     s.route_dist[0,0,2]=wp.int8(1)
-    _v315_snapshot_hello(s,d,0,0)
+    _v315_snapshot_hello(s.active_slot,s.hello_dv_dist,s.hello_dv_hop,s.hello_dv_mask,s.hello_dv_seq,s.route_dist,s.route_hop,s.route_mask,s.route_seq,s.state,d,0,0)
     s.route_seq[0,0,2]=11
     s.route_dist[0,0,2]=wp.int8(127)
     s.state[0,0]=wp.int8(ST_TX)
     s.active_slot[0,0]=wp.int16(-1)
-    _v315_snapshot_hello(s,d,0,0)
+    _v315_snapshot_hello(s.active_slot,s.hello_dv_dist,s.hello_dv_hop,s.hello_dv_mask,s.hello_dv_seq,s.route_dist,s.route_hop,s.route_mask,s.route_seq,s.state,d,0,0)
     out[0]=int(s.hello_dv_seq[0,0,2]);out[1]=int(s.hello_dv_dist[0,0,2])
     s.state[0,0]=wp.int8(ST_IDLE)
-    _v315_snapshot_hello(s,d,0,0)
+    _v315_snapshot_hello(s.active_slot,s.hello_dv_dist,s.hello_dv_hop,s.hello_dv_mask,s.hello_dv_seq,s.route_dist,s.route_hop,s.route_mask,s.route_seq,s.state,d,0,0)
     out[2]=int(s.hello_dv_seq[0,0,2]);out[3]=int(s.hello_dv_dist[0,0,2])
 
 def test_d4_03_dv_hello_snapshot_cannot_mutate_while_on_air():
@@ -42,14 +43,14 @@ def _check_backoff_owner(s:NetworkBuffersV67,d:SimDimsV67,out:wp.array(dtype=wp.
     s.now[0]=100
     s.route_hop[0,0,1]=wp.int8(1)
     s.route_expiry[0,0,1]=10_000_000
-    _qpush_v67(s,d,0,0,PKT_DATA,501,0,1,501,10_000_000,wp.uint32(1),0,1)
+    _qpush_v67(NV411_qpush_v67_0(active_slot=s.active_slot,frozen=s.frozen,hello_rng=s.hello_rng,now=s.now,pdr_cohort_v308_enabled=s.pdr_cohort_v308_enabled,pdr_expiry=s.pdr_expiry,pdr_expiry_v308=s.pdr_expiry_v308,pdr_offer_idx=s.pdr_offer_idx,pdr_seq=s.pdr_seq,pdr_seq_v308=s.pdr_seq_v308,pending_dst=s.pending_dst,pending_entries=s.pending_entries,pending_expiry=s.pending_expiry,pending_seq=s.pending_seq,pending_valid=s.pending_valid),NV411_qpush_v67_1(q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_entries=s.q_entries,q_expiry=s.q_expiry,q_hops=s.q_hops,q_order=s.q_order,q_pid=s.q_pid,q_seq=s.q_seq,q_src=s.q_src,q_type=s.q_type,q_upstream_ttl=s.q_upstream_ttl,q_used=s.q_used,q_visited=s.q_visited,state=s.state),NV411_qpush_v67_2(stats_drop=s.stats_drop,tx_arrival_next=s.tx_arrival_next),d,0,0,PKT_DATA,501,0,1,501,10_000_000,wp.uint32(1),0,1)
     _arm_idle_v67(s,d,0,0,100,.1,1e-8)
     out[0]=wp.int64(s.rng[0,0]);out[1]=wp.int64(s.backoff_rem[0,0]);out[2]=wp.int64(s.backoff_rem[0,d.n_radio]);out[3]=wp.int64(s.deadline[0,0])
     s.state[0,0]=wp.int8(ST_IDLE)   # channel interrupted the DIFS
     s.now[0]=400
     _arm_idle_v67(s,d,0,0,400,.1,1e-8)
     out[4]=wp.int64(s.rng[0,0]);out[5]=wp.int64(s.backoff_rem[0,0]);out[6]=wp.int64(s.backoff_rem[0,d.n_radio]);out[7]=wp.int64(s.deadline[0,0])
-    _qpush_v67(s,d,0,0,PKT_E2E_ACK,502,0,1,502,10_000_000,wp.uint32(1),0,1)
+    _qpush_v67(NV411_qpush_v67_0(active_slot=s.active_slot,frozen=s.frozen,hello_rng=s.hello_rng,now=s.now,pdr_cohort_v308_enabled=s.pdr_cohort_v308_enabled,pdr_expiry=s.pdr_expiry,pdr_expiry_v308=s.pdr_expiry_v308,pdr_offer_idx=s.pdr_offer_idx,pdr_seq=s.pdr_seq,pdr_seq_v308=s.pdr_seq_v308,pending_dst=s.pending_dst,pending_entries=s.pending_entries,pending_expiry=s.pending_expiry,pending_seq=s.pending_seq,pending_valid=s.pending_valid),NV411_qpush_v67_1(q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_entries=s.q_entries,q_expiry=s.q_expiry,q_hops=s.q_hops,q_order=s.q_order,q_pid=s.q_pid,q_seq=s.q_seq,q_src=s.q_src,q_type=s.q_type,q_upstream_ttl=s.q_upstream_ttl,q_used=s.q_used,q_visited=s.q_visited,state=s.state),NV411_qpush_v67_2(stats_drop=s.stats_drop,tx_arrival_next=s.tx_arrival_next),d,0,0,PKT_E2E_ACK,502,0,1,502,10_000_000,wp.uint32(1),0,1)
     s.state[0,0]=wp.int8(ST_IDLE)
     s.now[0]=800
     _arm_idle_v67(s,d,0,0,800,.1,1e-8)
@@ -61,13 +62,15 @@ def test_d4_09_difs_interrupt_retains_pid_and_rng_then_new_packet_redraws():
     wp.launch(_check_backoff_owner,1,[n.state,n.dims,out],device='cpu')
     a=out.numpy().tolist()
     assert a[0]==a[4] and a[1]==a[5] and a[2]==a[6]==501,a
-    assert a[9]==502 and a[8]!=a[4],a
+    # D4-12: draw only at DIFS expiry, not in _arm_idle.
+    # A different owner updates PID but must not advance RNG yet.
+    assert a[9]==502 and a[8]==a[4],a
 
 @wp.kernel
 def _negative_born_offer(s:NetworkBuffersV67):
     s.now[0]=100
-    pdr_offer_v251(s,0,0,11,5_000_000)
-    pdr_receive_v251(s,0,0,11,5_000_000)
+    pdr_offer_v251(s.pdr_cohort_v308_enabled,s.pdr_expiry,s.pdr_expiry_v308,s.pdr_gcs_offered,s.pdr_invalid,s.pdr_offer_idx,s.pdr_seq,s.pdr_seq_v308,0,0,11,5_000_000)
+    pdr_receive_v251(s.now,s.pdr_cohort_v308_enabled,s.pdr_expiry,s.pdr_expiry_v308,s.pdr_gcs_received,s.pdr_invalid,s.pdr_offer_idx,s.pdr_seq,s.pdr_seq_v308,0,0,11,5_000_000)
 
 def test_d4_17_negative_born_safe_legacy_bucket_and_mode2_default():
     n=WarpCompressedRadioNetworkV67(1,num_uavs=2,grid_w=2,device='cpu')

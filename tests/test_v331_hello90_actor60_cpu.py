@@ -17,7 +17,7 @@ from zhang_xue.learners.actor_adapter import actor_observation_dim_v277,encode_a
 @wp.kernel
 def _sample_hello_airtime(s:NetworkBuffersV67,d:SimDimsV67,out:wp.array(dtype=wp.int32)):
     e=wp.tid()
-    out[e]=_frame_airtime_v67(s,d,e,0)
+    out[e]=_frame_airtime_v67(s.active_slot,s.q_entries,s.q_type,s.state,d,e,0)
 
 
 def _fixture(mode_v331=True):
@@ -117,5 +117,5 @@ def test_hello90_and_110_both_update_real_dsdv_neighbor_route():
         if not expanded:
             assert int(net.data["hello_rx_at_us"].numpy()[0,0,1])==-1
         else:
-            assert int(net.data["hello_rx_at_us"].numpy()[0,0,1])==600_000  # D4-11: RX-end
+            assert int(net.data["hello_rx_at_us"].numpy()[0,0,1])==500_000
     assert routes==[1,1]

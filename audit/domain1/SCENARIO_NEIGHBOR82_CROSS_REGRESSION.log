@@ -1,0 +1,33 @@
+............F.........s.s.s.s....s.......F...... [ 73%]
+.................                                                        [100%]
+=================================== FAILURES ===================================
+_ TestV79AuditAndParityContracts.test_v79_params_zhang_max_disables_aoi_eta_and_fails_closed _
+
+self = <tests.test_v79_audit_and_parity_contracts.TestV79AuditAndParityContracts testMethod=test_v79_params_zhang_max_disables_aoi_eta_and_fails_closed>
+
+    def test_v79_params_zhang_max_disables_aoi_eta_and_fails_closed(self):
+        with self.assertRaisesRegex(ValueError, "ds_fusion_mode"):
+            GPUWorldV79Params.from_yaml(
+                SCENARIO_V77, scenario_overrides=("ds_fusion_mode=zhang_max",)
+            )
+>       with self.assertRaises(ValueError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: ValueError not raised
+
+tests/test_v79_audit_and_parity_contracts.py:35: AssertionError
+_ TestV83L2CornerViabilityAndContracts.test_v83_source_parity_and_500_line_policy _
+
+self = <tests.test_v83_l2_corner_viability_and_contracts.TestV83L2CornerViabilityAndContracts testMethod=test_v83_source_parity_and_500_line_policy>
+
+    def test_v83_source_parity_and_500_line_policy(self):
+        for path in (CPU_SHIELD, GPU_K79, GPU_SH80, RUNNER_V83, CONTRACTS_V83):
+            text = path.read_text(encoding="utf-8")
+            ast.parse(text, filename=str(path))
+>           self.assertLessEqual(len(text.splitlines()), 500, f"{path.name} exceeded 500 lines")
+E           AssertionError: 1125 not less than or equal to 500 : run_v81_real_rollout.py exceeded 500 lines
+
+tests/test_v83_l2_corner_viability_and_contracts.py:138: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_v79_audit_and_parity_contracts.py::TestV79AuditAndParityContracts::test_v79_params_zhang_max_disables_aoi_eta_and_fails_closed
+FAILED tests/test_v83_l2_corner_viability_and_contracts.py::TestV83L2CornerViabilityAndContracts::test_v83_source_parity_and_500_line_policy
+2 failed, 58 passed, 5 skipped, 24 subtests passed in 29.74s

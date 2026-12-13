@@ -1,0 +1,9 @@
+runner=100x-solo-risk-v0.1.4
+profiles=simple,logic,critical,train,release
+pytest=9.2.0
+hypothesis=6.170.24
+mutmut=3.9.0
+ruff=0.17.6
+pytest-cov=7.1.0
+100x_cli=present
+reviewer=none; this runner never calls a model

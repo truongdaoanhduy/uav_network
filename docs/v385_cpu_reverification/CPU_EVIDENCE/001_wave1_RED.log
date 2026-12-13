@@ -1,0 +1,58 @@
+FF.                                                                      [100%]
+=================================== FAILURES ===================================
+____ test_v1_c09_joint_pilot_rejects_impossible_batch_before_world_creation ____
+
+    def test_v1_c09_joint_pilot_rejects_impossible_batch_before_world_creation():
+>       with pytest.raises(ValueError,match='batch_size exceeds'):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_v385_wave1_red.py:16: Failed
+----------------------------- Captured stdout call -----------------------------
+Warp 1.18.0 initialized:
+   CUDA Toolkit 13.4, CUDA driver not available (NVRTC compilation available)
+   Devices:
+     "cpu"      : "x86_64"
+   Kernel cache:
+     /home/aduy/.cache/warp/1.18.0
+Module zhang_xue.gpu.kernels.reset_v67 41bb45b load on device 'cpu' took 1.44 ms  (cached)
+Module zhang_xue.gpu.kernels.random_scene_v230 a5e42da load on device 'cpu' took 0.25 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_reset_obs a918ad6 load on device 'cpu' took 0.21 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v93_validation c4153a1 load on device 'cpu' took 0.17 ms  (cached)
+Module zhang_xue.gpu.kernels.gcs_rf_v323 ce45e95 load on device 'cpu' took 0.14 ms  (cached)
+Module zhang_xue.gpu.kernels.phy_v67 eb90d38 load on device 'cpu' took 0.17 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v89_hello_peer af42d0e load on device 'cpu' took 0.19 ms  (cached)
+Module step_v67_masked_2b8c3bda 0927b87 load on device 'cpu' took 0.22 ms  (cached)
+Module zhang_xue.gpu.kernels.inject_v67 66c4be0 load on device 'cpu' took 0.27 ms  (cached)
+Module zhang_xue.gpu.zhang_local_ds_v280 e6979fd load on device 'cpu' took 0.23 ms  (cached)
+Module zhang_xue.gpu.zhang_obstacle3_v332 cbe13a2 load on device 'cpu' took 0.19 ms  (cached)
+Module scripts.gpu.network_peer_observation_v347 2a42d31 load on device 'cpu' took 0.17 ms  (cached)
+Module zhang_xue.gpu.kernels.dest_v341 3888139 load on device 'cpu' took 0.18 ms  (cached)
+Module zhang_xue.gpu.kernels.energy_preflight_v383 86aaf6e load on device 'cpu' took 0.22 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_energy_v252 28e807f load on device 'cpu' took 0.18 ms  (cached)
+Module zhang_xue.gpu.kernels.events_v67 2914d9f load on device 'cpu' took 0.22 ms  (cached)
+Module zhang_xue.gpu.kernels.radio_energy_v383 cd8321d load on device 'cpu' took 0.17 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v80_shield 8b5e07f load on device 'cpu' took 0.22 ms  (cached)
+Module zhang_xue.gpu.zhang_no_shield_v284 d0a8909 load on device 'cpu' took 0.26 ms  (cached)
+Module zhang_xue.gpu.kernels.sensing_v267 819e1fa load on device 'cpu' took 0.19 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_kernels 7a1d52b load on device 'cpu' took 0.19 ms  (cached)
+Module zhang_xue.gpu.mission_v288 9cb3d63 load on device 'cpu' took 0.17 ms  (cached)
+----------------------------- Captured stderr call -----------------------------
+Warp CUDA warning: Could not find or load the NVIDIA CUDA driver. GPU execution will not be available.
+_______ test_v5_c06_neighbor82_power_ceiling_maps_its_full_action_range ________
+
+    def test_v5_c06_neighbor82_power_ceiling_maps_its_full_action_range():
+        w=make_one_hop_world_v365(envs=1,seed=44,hello_frame_bytes=82,neighbor82_v377=True)
+        for val,expect in ((.025,-1.0),(.0625,0.0),(.1,1.0)):
+            prior=torch.full((1,6),val)
+>           obs=hop_observation95_v365(w,prior,prior,max_power_w=.1)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: hop_observation95_v365() got an unexpected keyword argument 'max_power_w'
+
+tests/test_v385_wave1_red.py:25: TypeError
+----------------------------- Captured stdout call -----------------------------
+Module scripts.gpu.one_hop_world_v365 4d41376 load on device 'cpu' took 0.26 ms  (cached)
+=========================== short test summary info ============================
+FAILED tests/test_v385_wave1_red.py::test_v1_c09_joint_pilot_rejects_impossible_batch_before_world_creation
+FAILED tests/test_v385_wave1_red.py::test_v5_c06_neighbor82_power_ceiling_maps_its_full_action_range
+2 failed, 1 passed in 2.77s

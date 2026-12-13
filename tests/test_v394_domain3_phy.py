@@ -1,4 +1,5 @@
 """D3 PHY/802.11b physical semantics, RED/GREEN Warp CPU verification."""
+from zhang_xue.gpu.network_view_v411_source_overlap_energy_v384 import NV411_source_overlap_energy_v384_0,NV411_source_overlap_energy_v384_1,NV411_source_overlap_energy_v384_2
 import math
 import numpy as np
 import pytest
@@ -33,14 +34,14 @@ def _d3_exposure(s:NetworkBuffersV67,d:SimDimsV67,out:wp.array(dtype=wp.float32)
     s.dsdv_purge_due[0,1+2*d.n_radio]=other_ch
     s.gain[0,0,2]=.001
     s.gain[0,1,2]=.002
-    _source_overlap_energy_v384(s,d,0,50,.1,1.e-9)
+    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388,overflow=s.overflow),d,0,50,.1,1.e-9)
     if turn_off!=0:
         s.radio_alive[0,1]=wp.uint8(0)
         s.gain[0,1,2]=0.0
         s.state[0,1]=wp.int8(ST_IDLE)
         s.gain[0,0,2]=.001
-    _source_overlap_energy_v384(s,d,0,100,.1,1.e-9)
-    out[0]=_source_frame_sinr_v319(s,d,0,0,2,0,100,1.e-5)
+    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388,overflow=s.overflow),d,0,100,.1,1.e-9)
+    out[0]=_source_frame_sinr_v319(s.radio_alive,s.rx_interf_energy,s.rx_rf_exposure_v383,d,0,0,2,0,100,1.e-5)
     out[1]=s.rx_interf_energy[0,d.n_radio+2*d.n_radio*0+2]
     out[2]=s.rx_rf_exposure_v383[0,d.n_radio+2*d.n_radio*0+2]
 
@@ -64,14 +65,16 @@ def _d3_listen_single(s:NetworkBuffersV67,d:SimDimsV67):
     s.state[0,1]=wp.int8(ST_IDLE)
     s.dsdv_purge_due[0,0+2*d.n_radio]=6
     s.gain[0,0,1]=.01
-    _source_overlap_energy_v384(s,d,0,400,.1,1.e-9)
+    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388,overflow=s.overflow),d,0,400,.1,1.e-9)
 
 
-def test_d3_03_half_duplex_listen_only_tuned_channel():
+def test_d3_03_half_duplex_rx_energy_covers_each_nonoverlapping_channel():
     n=_net(2,True)
     n.dims.radio_listen_energy=1
     wp.launch(_d3_listen_single,1,[n.state,n.dims],device='cpu')
-    assert int(n.data['rx_decoded_airtime_us'].numpy()[0,1])==0
+    # V408: an idle receiver may decode/observe frames on 6/11 even
+    # when its idle TX CCA default is channel 1; do not underbill RX PA.
+    assert int(n.data['rx_decoded_airtime_us'].numpy()[0,1])==400
 
 
 @wp.kernel
@@ -145,7 +148,7 @@ def _d3_sidecar_probe(s:NetworkBuffersV67,d:SimDimsV67,out:wp.array(dtype=wp.flo
     s.direct_ack_power_v392[0,0]=.5
     s.dsdv_purge_due[0,0+3*d.n_radio]=6
     s.gain[0,0,2]=.01
-    _source_overlap_energy_v384(s,d,0,100,.1,1.e-9)
+    _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388,overflow=s.overflow),d,0,100,.1,1.e-9)
     out[0]=s.rx_rf_exposure_v383[0,d.n_radio+1*d.n_radio+2]
     out[1]=s.rx_interf_energy[0,d.n_radio+1*d.n_radio+2]
 
@@ -164,7 +167,7 @@ def _d3_dead_target_sinr(s:NetworkBuffersV67,d:SimDimsV67,out:wp.array(dtype=wp.
     s.rx_rf_exposure_v383[0,idx]=30.
     s.rx_interf_energy[0,idx]=0.
     s.radio_alive[0,tx]=wp.uint8(0)
-    out[0]=_source_frame_sinr_v319(s,d,0,tx,rx,0,100,1.e-5)
+    out[0]=_source_frame_sinr_v319(s.radio_alive,s.rx_interf_energy,s.rx_rf_exposure_v383,d,0,tx,rx,0,100,1.e-5)
 
 
 def test_d3_21_dead_tx_must_not_decode_old_signal():

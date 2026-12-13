@@ -1,0 +1,28 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________________ test_d1_13_wall_tolerance_fp32_matches_one_ulp ________________
+
+    def test_d1_13_wall_tolerance_fp32_matches_one_ulp():
+        b=wp.zeros((1,4),dtype=wp.float32,device='cpu')
+        out=wp.zeros(2,dtype=wp.int32,device='cpu')
+        wp.launch(_probe_d1_13_wall_tolerance,1,inputs=[out,b],device='cpu')
+>       assert out.numpy().tolist()==[0,1]
+E       assert [1, 1] == [0, 1]
+E         
+E         At index 0 diff: 1 != 0
+E         Use -v to get more diff
+
+tests/test_v394_domain1_fixes.py:313: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Warp 1.18.0 initialized:
+   CUDA Toolkit 13.4, CUDA driver not available (NVRTC compilation available)
+   Devices:
+     "cpu"      : "x86_64"
+   Kernel cache:
+     /home/aduy/.cache/warp/1.18.0
+Module tests.test_v394_domain1_fixes 74df90d load on device 'cpu' took 2204.56 ms  (compiled)
+----------------------------- Captured stderr call -----------------------------
+Warp CUDA warning: Could not find or load the NVIDIA CUDA driver. GPU execution will not be available.
+=========================== short test summary info ============================
+FAILED tests/test_v394_domain1_fixes.py::test_d1_13_wall_tolerance_fp32_matches_one_ulp
+1 failed, 23 deselected in 2.66s

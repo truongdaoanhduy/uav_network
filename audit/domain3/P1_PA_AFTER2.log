@@ -1,0 +1,198 @@
+......F
+=================================== FAILURES ===================================
+____ test_main_and_two_ack_overlaps_charge_idle_using_union_not_additive_tx ____
+
+    def test_main_and_two_ack_overlaps_charge_idle_using_union_not_additive_tx():
+>       w=make_one_hop_world_v365(envs=1,hello_frame_bytes=82,neighbor82_v377=True)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_v388_tx_union_energy.py:29: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+scripts/gpu/one_hop_world_v365.py:292: in make_one_hop_world_v365
+    return OneHopWorldV365(p,learned_ack_power_v392=learned_ack_power_v392)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/gpu/one_hop_world_v365.py:144: in __init__
+    super().__init__(params)
+scripts/gpu/radio_listen_world_v345.py:29: in __init__
+    super().__init__(params)
+scripts/gpu/data_power_world_v343.py:23: in __init__
+    super().__init__(params)
+scripts/gpu/recipient_world_v341.py:17: in __init__
+    super().__init__(params)
+scripts/gpu/peer_ds_evidence_v340.py:45: in __init__
+    WarpParallelMissionV80.__init__(self,params)
+research/zhang_xue/src/zhang_xue/gpu/mission_v80.py:152: in __init__
+    super().__init__(params)
+research/zhang_xue/src/zhang_xue/gpu/mission_v79.py:249: in __init__
+    self.reset()
+research/zhang_xue/src/zhang_xue/gpu/mission_v79.py:338: in reset
+    return self._reset_with_device_mask(reset_mask)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/gpu/one_hop_world_v365.py:179: in _reset_with_device_mask
+    return super()._reset_with_device_mask(done_wp)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/gpu/radio_listen_world_v345.py:65: in _reset_with_device_mask
+    return super()._reset_with_device_mask(done_wp)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+research/zhang_xue/src/zhang_xue/gpu/mission_v79.py:314: in _reset_with_device_mask
+    self._launch(step_v67_masked, self.envs, [
+research/zhang_xue/src/zhang_xue/gpu/mission_v79.py:252: in _launch
+    wp.launch(kernel, dim=dim, inputs=inputs, device=self.device)
+../../miniconda3/lib/python3.13/site-packages/warp/_src/context.py:11712: in launch
+    module_exec = kernel.module.load(device, block_dim)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../miniconda3/lib/python3.13/site-packages/warp/_src/context.py:5059: in load
+    raise e
+../../miniconda3/lib/python3.13/site-packages/warp/_src/context.py:5056: in load
+    compiled = self._compile(device, module_dir, output_name, output_arch, options=options)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../miniconda3/lib/python3.13/site-packages/warp/_src/context.py:4807: in _compile
+    source_str, source_code_ext, meta, ltoir_values, fatbin_values = self._run_codegen(options, is_cpu)
+                                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:1822: in locked_call
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+../../miniconda3/lib/python3.13/site-packages/warp/_src/context.py:4677: in _run_codegen
+    builder = ModuleBuilder(
+../../miniconda3/lib/python3.13/site-packages/warp/_src/context.py:3415: in __init__
+    self.build_kernel(kernel)
+../../miniconda3/lib/python3.13/site-packages/warp/_src/context.py:3534: in build_kernel
+    kernel.adj.build(self)
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:1822: in locked_call
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:2297: in build
+    raise type(original_exc)(*new_args).with_traceback(original_exc.__traceback__) from None
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:2278: in build
+    adj.eval(adj.tree.body[0])
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:6493: in eval
+    return emit_node(adj, node)
+           ^^^^^^^^^^^^^^^^^^^^
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:3489: in emit_FunctionDef
+    adj.eval(f)
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:6493: in eval
+    return emit_node(adj, node)
+           ^^^^^^^^^^^^^^^^^^^^
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:4212: in emit_Expr
+    return adj.emit_Call(node.value, return_value_used=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:4632: in emit_Call
+    out = adj.add_call(
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:2916: in add_call
+    adj.builder.build_function(func)
+../../miniconda3/lib/python3.13/site-packages/warp/_src/context.py:3546: in build_function
+    func.build(self)
+../../miniconda3/lib/python3.13/site-packages/warp/_src/context.py:809: in build
+    self.adj.build(builder, default_builder_options)
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:1822: in locked_call
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:2297: in build
+    raise type(original_exc)(*new_args).with_traceback(original_exc.__traceback__) from None
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:2278: in build
+    adj.eval(adj.tree.body[0])
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:6493: in eval
+    return emit_node(adj, node)
+           ^^^^^^^^^^^^^^^^^^^^
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:3489: in emit_FunctionDef
+    adj.eval(f)
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:6493: in eval
+    return emit_node(adj, node)
+           ^^^^^^^^^^^^^^^^^^^^
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:4193: in emit_For
+    adj.eval(s)
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:6493: in eval
+    return emit_node(adj, node)
+           ^^^^^^^^^^^^^^^^^^^^
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:3537: in emit_If
+    adj.eval(stmt)
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:6493: in eval
+    return emit_node(adj, node)
+           ^^^^^^^^^^^^^^^^^^^^
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:3560: in emit_If
+    adj.eval(stmt)
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:6493: in eval
+    return emit_node(adj, node)
+           ^^^^^^^^^^^^^^^^^^^^
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:3537: in emit_If
+    adj.eval(stmt)
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:6493: in eval
+    return emit_node(adj, node)
+           ^^^^^^^^^^^^^^^^^^^^
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:5445: in emit_Assign
+    rhs = adj.eval(node.value)
+          ^^^^^^^^^^^^^^^^^^^^
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:6493: in eval
+    return emit_node(adj, node)
+           ^^^^^^^^^^^^^^^^^^^^
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:4632: in emit_Call
+    out = adj.add_call(
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:2916: in add_call
+    adj.builder.build_function(func)
+../../miniconda3/lib/python3.13/site-packages/warp/_src/context.py:3546: in build_function
+    func.build(self)
+../../miniconda3/lib/python3.13/site-packages/warp/_src/context.py:809: in build
+    self.adj.build(builder, default_builder_options)
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:1822: in locked_call
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:2297: in build
+    raise type(original_exc)(*new_args).with_traceback(original_exc.__traceback__) from None
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:2278: in build
+    adj.eval(adj.tree.body[0])
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:6493: in eval
+    return emit_node(adj, node)
+           ^^^^^^^^^^^^^^^^^^^^
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:3489: in emit_FunctionDef
+    adj.eval(f)
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:6493: in eval
+    return emit_node(adj, node)
+           ^^^^^^^^^^^^^^^^^^^^
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:5445: in emit_Assign
+    rhs = adj.eval(node.value)
+          ^^^^^^^^^^^^^^^^^^^^
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:6493: in eval
+    return emit_node(adj, node)
+           ^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+adj = <warp._src.codegen.Adjoint object at 0x7aa8c933de50>
+node = <ast.Name object at 0x7aa8c964ec10>
+
+    def emit_Name(adj, node):
+        # a static expression that resolved to a Warp function is rewritten to an `__warp_func__`
+        # Name node carrying the function on `warp_func` (see StaticExpressionReplacer). Return it
+        # directly so it can be bound to a local, e.g. `func = wp.static(...)`.
+        if hasattr(node, "warp_func"):
+            return node.warp_func
+    
+        # lookup symbol, if it has already been assigned to a variable then return the existing mapping
+        if node.id in adj.symbols:
+            return adj.symbols[node.id]
+    
+        obj = adj.resolve_external_reference(node.id)
+    
+        if obj is None:
+>           raise WarpCodegenKeyError("Referencing undefined symbol: " + str(node.id))
+E           warp._src.codegen.WarpCodegenKeyError: 'Error while parsing function "step_v67_masked" at /home/aduy/Downloads/UAV_NETWORK_V394_D3_CPU_FIXES_20261211/research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_reset_obs.py:30:\n    _step_v67_lane(e, s, dims, dur_us, max_ev, tx_p, cca_th, noise_w, snr_th)\n;Error while parsing function "_step_v67_lane" at /home/aduy/Downloads/UAV_NETWORK_V394_D3_CPU_FIXES_20261211/research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py:186:\n                    s.rx_interf_inst[e, r] = _sum_interf_v67(s,dims,e,r,tx,tx_p)\n;Error while parsing function "_sum_interf_v67" at /home/aduy/Downloads/UAV_NETWORK_V394_D3_CPU_FIXES_20261211/research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py:50:\n    wanted_channel = wanted_channel\n;Referencing undefined symbol: wanted_channel'
+
+../../miniconda3/lib/python3.13/site-packages/warp/_src/codegen.py:3679: WarpCodegenKeyError
+----------------------------- Captured stdout call -----------------------------
+Module zhang_xue.gpu.kernels.blackout_aoi_v395 c7074b9 load on device 'cpu' took 0.25 ms  (cached)
+Module zhang_xue.gpu.kernels.random_scene_v230 9e85a69 load on device 'cpu' took 0.33 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_reset_obs 57ba888 load on device 'cpu' took 3194.01 ms  (compiled)
+Module zhang_xue.gpu.kernels.mission_v93_validation c4153a1 load on device 'cpu' took 0.23 ms  (cached)
+Module zhang_xue.gpu.kernels.gcs_rf_v323 ce45e95 load on device 'cpu' took 0.17 ms  (cached)
+Module zhang_xue.gpu.kernels.phy_v67 8aa8ceb load on device 'cpu' took 0.21 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v89_hello_peer 558f3ea load on device 'cpu' took 0.27 ms  (cached)
+Module scripts.gpu.one_hop_world_v365 a50458d load on device 'cpu' took 669.99 ms  (compiled)
+Module step_v67_masked_52a5545a 29d23d2 load on device 'cpu' took 64.95 ms  (error)
+----------------------------- Captured stderr call -----------------------------
+/home/aduy/.cache/warp/1.18.0/wp_zhang_xue.gpu.kernels.mission_v79_reset_obs_57ba888_p58091_t134869193516544/wp_zhang_xue.gpu.kernels.mission_v79_reset_obs_57ba888.cpp:6579:31: warning: implicit conversion from 'long' to 'const wp::int32' (aka 'const int') changes value from 2654435761 to -1640531535 [-Wconstant-conversion]
+ 6579 |     const wp::int32 var_414 = 2654435761;
+      |                     ~~~~~~~   ^~~~~~~~~~
+1 warning generated.
+=========================== short test summary info ============================
+FAILED tests/test_v388_tx_union_energy.py::test_main_and_two_ack_overlaps_charge_idle_using_union_not_additive_tx
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 6 passed in 8.47s

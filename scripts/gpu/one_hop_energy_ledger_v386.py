@@ -25,27 +25,53 @@ def decompose_step_energy_v386(world,battery_pre,ack_power_w:float,*,battery_com
     ack_us=torch.clamp(other_us,min=0.)
     base_pa=float(world.pa_dc_w)
     base_rf=float(world.params.tx_power_w)
-    h=torch.clamp(hu*1.e-6*base_pa+t(n['hello_extra_energy_j']),min=0.)
-    d=torch.clamp(du*1.e-6*base_pa+t(n['data_extra_energy_j']),min=0.)
+    # A custom network.step(tx_power_w=...) can differ from immutable YAML.
+    # Match validate_radio_energy_v383's live per-environment PA bias.
+    base_rf_live=(wp.to_torch(n['tx_power_current']).to(dtype=dtype)[:,None]
+        if int(world.network.dims.route_mode)==2 and 'tx_power_current' in n
+        else base_rf)
+    # Source route_mode=2 uses the union TX time for the PA static term;
+    # distribute that union credit across HELLO/DATA/ACK stream energy.
+    if int(world.network.dims.route_mode)==2 and 'tx_union_airtime_us_v388' in n:
+        union=t(n['tx_union_airtime_us_v388'])
+        overlap=torch.where((union>0.) & (us>union),us-union,torch.zeros_like(us))
+        pa_static=(torch.clamp(base_pa-float(world.pa_slope)*base_rf_live,min=0.)
+            if isinstance(base_rf_live,torch.Tensor)
+            else max(0.,base_pa-float(world.pa_slope)*base_rf_live))
+        effective_pa=base_pa-pa_static*overlap/torch.clamp(us,min=1.)
+    else:
+        effective_pa=base_pa
+    h=torch.clamp(hu*1.e-6*effective_pa+t(n['hello_extra_energy_j']),min=0.)
+    d=torch.clamp(du*1.e-6*effective_pa+t(n['data_extra_energy_j']),min=0.)
     dims_ack=float(world.network.dims.ack_tx_power_w)
-    ack_rf=dims_ack if dims_ack>0. else base_rf
+    ack_rf_cfg=dims_ack if dims_ack>0. else base_rf
     if ack_power_w is not None and world.network.dims.ack_power_control_v392==0:
         supplied=float(ack_power_w) if float(ack_power_w)>0. else base_rf
-        if abs(supplied-ack_rf)>1.e-6:
-            raise ValueError(f'Caller ack_power_w={supplied} disagrees with dims.ack_tx_power_w={ack_rf}')
+        if abs(supplied-ack_rf_cfg)>1.e-6:
+            raise ValueError(f'Caller ack_power_w={supplied} disagrees with dims.ack_tx_power_w={ack_rf_cfg}')
+    ack_rf=dims_ack if dims_ack>0. else base_rf_live
     if world.network.dims.ack_power_control_v392!=0:
-        a=torch.clamp(ack_us*1.e-6*base_pa+t(n['ack_extra_energy_j_v392']),min=0.)
+        a=torch.clamp(ack_us*1.e-6*effective_pa+t(n['ack_extra_energy_j_v392']),min=0.)
     else:
-        a=torch.clamp(ack_us*1.e-6*(base_pa+float(world.pa_slope)*(ack_rf-base_rf)),min=0.)
+        a=torch.clamp(ack_us*1.e-6*(effective_pa+float(world.pa_slope)*(ack_rf-base_rf_live)),min=0.)
     l=torch.clamp(t(n['radio_listen_energy_j']),min=0.)
     if not getattr(world,'_actual_radio_v383',False):
         radio=h+d+a+l
     tx_funded=torch.clamp(radio-l,min=0.)
     tx_nom=h+d+a
     classified=tx_nom>1.e-10
-    tx_scale=torch.where(classified,tx_funded/torch.clamp(tx_nom,min=1.e-10),torch.zeros_like(tx_nom))
+    # D2-01: radio and listen were added/rounded as two FP32 Warp fields.
+    # Subtracting them can overstate microsecond TX by half an ULP of idle
+    # listening energy. Test *energy residual* using an FP32 ULP floor, then
+    # cap scale at 1 so diagnostics never report more energy than nominal TX.
+    ulp_floor=torch.finfo(torch.float32).eps * torch.maximum(radio.abs(),l.abs())
+    tx_residual=tx_funded-tx_nom
+    unacceptable_tx=classified & (tx_residual>torch.maximum(tx_nom*1.e-3,ulp_floor))
+    tx_scale=torch.where(classified,torch.clamp(tx_funded/torch.clamp(tx_nom,min=1.e-10),max=1.),torch.zeros_like(tx_nom))
     hh,dd,aa=h*tx_scale,d*tx_scale,a*tx_scale
-    unattributed=torch.where(classified,torch.zeros_like(tx_funded),tx_funded)
+    # Preserve the positive radio TX quantization residual rather than
+    # dropping paid microjoules in a "classified" / nominally accounted case.
+    unattributed=torch.where(classified,torch.clamp(tx_funded-(hh+dd+aa),min=0.),tx_funded)
     post=t(w['battery'])
     retired=t(w['step_retired_writeoff_j'])
     before=torch.as_tensor(battery_pre,device=device,dtype=dtype)[:,:n_uav]
@@ -55,13 +81,13 @@ def decompose_step_energy_v386(world,battery_pre,ack_power_w:float,*,battery_com
     if battery_comp_pre is not None and getattr(world,'_actual_radio_v383',False):
         comp_post=t(w['battery_comp'])
         comp_before=torch.as_tensor(battery_comp_pre,device=device,dtype=dtype)[:,:n_uav]
-        # When exhausted, Kahan compensation was retired; do not resurrect it.
-        checked=prop+torch.where(post>0.,comp_post-comp_before,torch.zeros_like(post))
+        # Effective balance is battery-comp, including the retirement step.
+        checked=prop+comp_post-comp_before
     guards=torch.stack((
         (other_us < 0.).any(),
         ((~torch.isfinite(radio)) | (radio < -1.e-6)).any(),
         (l-radio>1.e-4).any(),
-        (tx_scale>1.+1.e-3).any(),
+        unacceptable_tx.any(),
         (unattributed>1.e-4).any(),
         ((~torch.isfinite(checked)) | (checked < -2.e-3)).any(),
     )).cpu().tolist()

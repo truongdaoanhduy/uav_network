@@ -1,0 +1,21 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__________ test_injection_and_extracted_payload_modules_fit_500_lines __________
+
+    def test_injection_and_extracted_payload_modules_fit_500_lines():
+        k=Path(__file__).resolve().parents[1]/'research/zhang_xue/src/zhang_xue/gpu/kernels'
+        paths=[k/'inject_v67.py',*k.glob('inject_*v388.py')]
+>       for p in paths:assert len(p.read_text().splitlines())<=500,p
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: PosixPath('/home/aduy/Downloads/UAV_NETWORK_V388_V387_SEQUENTIAL_CPU_FIXES_20261210/research/zhang_xue/src/zhang_xue/gpu/kernels/inject_v67.py')
+E       assert 550 <= 500
+E        +  where 550 = len(['"""v6.7/v7.1 Parameterized Warp Sense, Dirty-Dest, Compact-3 Resolver & Injection Kernels."""', 'from __future__ imp...', 'from zhang_xue.gpu.kernels.mac_v67 import _qpush_v67', 'from .pdr_v251 import pdr_register_admitted_v384', '', ...])
+E        +    where ['"""v6.7/v7.1 Parameterized Warp Sense, Dirty-Dest, Compact-3 Resolver & Injection Kernels."""', 'from __future__ imp...', 'from zhang_xue.gpu.kernels.mac_v67 import _qpush_v67', 'from .pdr_v251 import pdr_register_admitted_v384', '', ...] = <built-in method splitlines of str object at 0x37b011f0>()
+E        +      where <built-in method splitlines of str object at 0x37b011f0> = '"""v6.7/v7.1 Parameterized Warp Sense, Dirty-Dest, Compact-3 Resolver & Injection Kernels."""\nfrom __future__ import...):\n        e, u = wp.tid()\n        if failed[e] == wp.uint8(0):\n            _inject_v67_lane(e, u, s, dims, dest)\n'.splitlines
+E        +        where '"""v6.7/v7.1 Parameterized Warp Sense, Dirty-Dest, Compact-3 Resolver & Injection Kernels."""\nfrom __future__ import...):\n        e, u = wp.tid()\n        if failed[e] == wp.uint8(0):\n            _inject_v67_lane(e, u, s, dims, dest)\n' = read_text()
+E        +          where read_text = PosixPath('/home/aduy/Downloads/UAV_NETWORK_V388_V387_SEQUENTIAL_CPU_FIXES_20261210/research/zhang_xue/src/zhang_xue/gpu/kernels/inject_v67.py').read_text
+
+tests/test_v388_payload_module_size.py:6: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_v388_payload_module_size.py::test_injection_and_extracted_payload_modules_fit_500_lines
+1 failed in 0.09s

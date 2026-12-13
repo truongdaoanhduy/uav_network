@@ -23,17 +23,19 @@ def test_d5_16_reset_power_settings_respect_world_config():
     p=replace(base,routing_profile='neighbor82',neighbor82_v377=True,obs_schema_v2=True,
              enable_peer=True,enable_data_mule=True,decentralized_peer_select=True,
              zhang_max_fusion_v364=True, data_power_control_v343=True,
-             ack_power_w_v373=.25,gcs_hello_power_w_v373=.35)
+             ack_power_w_v373=.08,gcs_hello_power_w_v373=.075)
+    # V412 P2: physical Neighbor82 RF max=100mW; keep non-default
+    # within-cap settings to test that reset preserves real choices.
     w=OneHopWorldV365(p)
     n=w.network.data
     nu=int(w.network.dims.n_uav)
-    assert float(n['ack_power_setting_v392'].numpy()[0,0])==pytest.approx(.25)
-    assert float(n['direct_ack_power_v392'].numpy()[0,0])==pytest.approx(.25)
-    assert float(n['hello_power_setting'].numpy()[0,nu])==pytest.approx(.35)
+    assert float(n['ack_power_setting_v392'].numpy()[0,0])==pytest.approx(.08)
+    assert float(n['direct_ack_power_v392'].numpy()[0,0])==pytest.approx(.08)
+    assert float(n['hello_power_setting'].numpy()[0,nu])==pytest.approx(.075)
     assert float(n['hello_power_setting'].numpy()[0,0])==pytest.approx(.1)
     w.reset()
-    assert float(n['ack_power_setting_v392'].numpy()[0,0])==pytest.approx(.25)
-    assert float(n['hello_power_setting'].numpy()[0,nu])==pytest.approx(.35)
+    assert float(n['ack_power_setting_v392'].numpy()[0,0])==pytest.approx(.08)
+    assert float(n['hello_power_setting'].numpy()[0,nu])==pytest.approx(.075)
 
 
 def test_d5_25_neighbor82_requires_matched_route_profile():
@@ -151,7 +153,7 @@ def test_d5_05_all_fov_sensors_mask_dead_observer():
 def test_d5_22_reject_negative_ack_airtime_and_wrong_caller_power():
     from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365
     from scripts.gpu.one_hop_energy_ledger_v386 import decompose_step_energy_v386
-    w=make_one_hop_world_v365(envs=1,seed=44,hello_frame_bytes=82,neighbor82_v377=True)
+    w=make_one_hop_world_v365(envs=1,seed=44,hello_frame_bytes=82,neighbor82_v377=True,learned_ack_power_v392=False)
     b=w.buffers
     before=b['battery'].numpy().copy()
     with pytest.raises(ValueError,match='disagrees'):
@@ -254,7 +256,7 @@ def test_d5_19_retirement_writeoff_includes_kahan_compensation():
 def test_d5_27_custom_power_amplifier_slope_changes_fixed_ack_debit():
     from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365
     from zhang_xue.gpu.kernels.radio_energy_v383 import validate_radio_energy_v383,commit_actual_radio_v383
-    w=make_one_hop_world_v365(envs=1,seed=44,hello_frame_bytes=82,neighbor82_v377=True)
+    w=make_one_hop_world_v365(envs=1,seed=44,hello_frame_bytes=82,neighbor82_v377=True,learned_ack_power_v392=False)
     n=w.network
     n.dims.pa_slope=4.0
     n.dims.ack_tx_power_w=.2
@@ -269,6 +271,8 @@ def test_d5_27_custom_power_amplifier_slope_changes_fixed_ack_debit():
     src=n.data['tx_airtime'].numpy()
     src[0,0]=1000
     wp.copy(n.data['tx_airtime'],wp.array(src,dtype=wp.int32,device='cpu'))
+    # Source TX union must cover the programmed airtime (D2-06 invariant).
+    wp.copy(n.data['tx_union_airtime_us_v388'],wp.array(src,dtype=wp.int32,device='cpu'))
     w._launch(validate_radio_energy_v383,(1,6),[n.state,n.dims,w.buffers['battery'],w.buffers['step_blocked'],
         w.buffers['step_radio_req_j'],w.buffers['step_listen_req_j'],float(w.params.dt_s),float(w.pa_dc_w),0.,0.])
     assert int(n.data['overflow'].numpy()[0])==0

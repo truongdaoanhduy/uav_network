@@ -22,17 +22,12 @@ def test_chunked_masked_kernel_matches_original_for_every_network_array(duration
     for k in original.data:
         wp.copy(chunked.data[k], original.data[k])
     active = wp.array(np.array([1, 0, 1], dtype=np.uint8), dtype=wp.uint8, device="cpu")
-    event_budget_start = wp.array(chunked.data["event_count"].numpy(),
-                                 dtype=wp.int32, device="cpu")
     phys = (duration_us, 100, 0.1, 1e-11, 4e-13, 4.0)
     wp.launch(step_v67_masked, dim=3,
               inputs=[original.state, original.dims, active, *phys], device="cpu")
     for offset, count in ((0, 2), (2, 1)):
         wp.launch(step_v316_masked_chunk, dim=count,
-                  # The raw reference kernel does not clear billed accumulators.
-                  # Both launches share the pre-step event budget snapshot.
-                  inputs=[chunked.state, chunked.dims, active, *phys, offset,
-                          0, event_budget_start], device="cpu")
+                  inputs=[chunked.state, chunked.dims, active, *phys, offset], device="cpu")
     mismatched = [
         key for key in original.data
         if not np.array_equal(original.data[key].numpy(),

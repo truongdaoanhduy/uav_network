@@ -1,0 +1,25 @@
+Warp 1.18.0 initialized:
+   CUDA Toolkit 12.9, Driver 13.2
+   Devices:
+     "cpu"      : "x86_64"
+     "cuda:0"   : "NVIDIA GeForce RTX 3060" (12 GiB, sm_86, mempool enabled)
+   Kernel cache:
+     /root/.cache/warp/1.18.0
+Module zhang_xue.gpu.kernels.reset_v67 94d1e59 load on device 'cuda:0' took 1.67 ms  (cached)
+Module zhang_xue.gpu.kernels.random_scene_v230 8528a91 load on device 'cuda:0' took 1.01 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_reset_obs a2af65d load on device 'cuda:0' took 6.99 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v93_validation cd07af8 load on device 'cuda:0' took 1.21 ms  (cached)
+Module zhang_xue.gpu.kernels.phy_v67 78bcfd0 load on device 'cuda:0' took 1.34 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v89_hello_peer 0aa75f6 load on device 'cuda:0' took 1.20 ms  (cached)
+Module zhang_xue.gpu.kernels.inject_v67 50f37e1 load on device 'cuda:0' took 3.16 ms  (cached)
+ORACLE_PLAN {'envs': 16, 'targets': 640, 'return_home': True, 'planned_targets': 640, 'planning_failures': 0, 'route_length_mean_per_uav_m': 2052.4, 'route_length_max_uav_m': 3346.7, 'route_length_max_world_uav_m': 13141.8}
+Module zhang_xue.gpu.kernels.mission_energy_v252 8c1dd65 load on device 'cuda:0' took 0.96 ms  (cached)
+Module zhang_xue.gpu.kernels.events_v67 471da10 load on device 'cuda:0' took 8.60 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v80_shield 4ae9186 load on device 'cuda:0' took 7.12 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_kernels c984950 load on device 'cuda:0' took 2.30 ms  (cached)
+ROUTE_PROGRESS {'tick': 150, 'mean_target_cells_sensed': 19.625, 'mean_gcs_confirmed': 10.4375, 'all40_sensed_worlds': 0, 'all40_gcs_worlds': 0, 'failed': 0, 'geometry': 0, 'overflow': 0, 'route_done_agents': 1, 'mean_local_confirmable': 17.0, 'mean_gcs_confirmable': 10.0625, 'mean_gcs_evidence_seen': 11.9375, 'mean_uav_distance_from_gcs_m': 693.3626098632812, 'target_route_done_agents': 7}
+ROUTE_PROGRESS {'tick': 300, 'mean_target_cells_sensed': 37.3125, 'mean_gcs_confirmed': 24.8125, 'all40_sensed_worlds': 0, 'all40_gcs_worlds': 0, 'failed': 0, 'geometry': 0, 'overflow': 0, 'route_done_agents': 22, 'mean_local_confirmable': 35.125, 'mean_gcs_confirmable': 24.5, 'mean_gcs_evidence_seen': 26.75, 'mean_uav_distance_from_gcs_m': 597.1494750976562, 'target_route_done_agents': 62}
+ROUTE_PROGRESS {'tick': 450, 'mean_target_cells_sensed': 39.875, 'mean_gcs_confirmed': 35.875, 'all40_sensed_worlds': 14, 'all40_gcs_worlds': 1, 'failed': 0, 'geometry': 0, 'overflow': 0, 'route_done_agents': 62, 'mean_local_confirmable': 37.6875, 'mean_gcs_confirmable': 35.6875, 'mean_gcs_evidence_seen': 37.8125, 'mean_uav_distance_from_gcs_m': 199.2981414794922, 'target_route_done_agents': 92}
+ROUTE_PROGRESS {'tick': 600, 'mean_target_cells_sensed': 39.875, 'mean_gcs_confirmed': 37.875, 'all40_sensed_worlds': 14, 'all40_gcs_worlds': 2, 'failed': 0, 'geometry': 0, 'overflow': 0, 'route_done_agents': 80, 'mean_local_confirmable': 37.6875, 'mean_gcs_confirmable': 37.6875, 'mean_gcs_evidence_seen': 39.875, 'mean_uav_distance_from_gcs_m': 125.60256958007812, 'target_route_done_agents': 92}
+ORACLE_UNOBSERVED_TARGETS [[], [], [], [], [], [], [], [], [], [], [167], [], [111], [], [], []]
+ORACLE_UNFINISHED_TARGET_ROUTES [{'world': 10, 'uav': 0, 'target_index': 8, 'target_waypoints': 10, 'next_target_cell': 143, 'distance_to_next_waypoint_m': 28.11, 'current_xy': [216.58999633789062, 349.1300048828125], 'next_xy': [190.0, 340.0], 'remaining_battery_j': 115043.7}, {'world': 10, 'uav': 1, 'target_index': 0, 'target_waypoints': 5, 'next_target_cell': 167, 'distance_to_next_waypoint_m': 295.23, 'current_xy': [173.91000366210938, 323.010009765625], 'next_xy': [210.0, 30.0], 'remaining_battery_j': 111308.7}, {'world': 12, 'uav': 0, 'target_index': 0, 'target_waypoints': 8, 'next_target_cell': 62, 'distance_to_next_waypoint_m': 246.5, 'current_xy': [366.19000244140625, 127.52999877929688], 'next_xy': [120.0, 140.0], 'remaining_battery_j': 111696.9}, {'world': 12, 'uav': 1, 'target_index': 5, 'target_waypoints': 13, 'next_target_cell': 67, 'distance_to_next_waypoint_m': 23.34, 'current_xy': [412.1400146484375, 147.3800048828125], 'next_xy': [390.0, 140.0], 'remaining_battery_j': 113086.5}]

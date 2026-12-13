@@ -1,0 +1,54 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+________ test_t2_24_original_v344_does_not_reseed_external_pytorch_rng _________
+
+    def test_t2_24_original_v344_does_not_reseed_external_pytorch_rng():
+        torch.manual_seed(9001)
+        before=torch.random.get_rng_state().clone()
+        a=HybridMATD3V344(obs_dim=95,seed=44)
+>       assert torch.equal(torch.random.get_rng_state(),before), 'Constructor must not mutate caller RNG'
+E       AssertionError: Constructor must not mutate caller RNG
+E       assert False
+E        +  where False = <built-in method equal of type object at 0x70d82ad80fc0>(tensor([44,  0,  0,  ...,  0,  0,  0], dtype=torch.uint8), tensor([41, 35,  0,  ...,  0,  0,  0], dtype=torch.uint8))
+E        +    where <built-in method equal of type object at 0x70d82ad80fc0> = torch.equal
+E        +    and   tensor([44,  0,  0,  ...,  0,  0,  0], dtype=torch.uint8) = <function get_rng_state at 0x70d7dbb2d3a0>()
+E        +      where <function get_rng_state at 0x70d7dbb2d3a0> = <module 'torch.random' from '/home/aduy/miniconda3/lib/python3.13/site-packages/torch/random.py'>.get_rng_state
+E        +        where <module 'torch.random' from '/home/aduy/miniconda3/lib/python3.13/site-packages/torch/random.py'> = torch.random
+
+tests/test_v395_track2_legacy_hybrid_regressions.py:20: AssertionError
+____________ test_t2_13_original_v344_actor_must_mask_after_gumbel _____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x70d74ac8a2c0>
+
+    def test_t2_13_original_v344_actor_must_mask_after_gumbel(monkeypatch):
+        model=HybridMATD3V344(obs_dim=95,seed=44)
+        b=batch_for_hybrid(model)
+        def old_unsafe_gumbel(*args,**kwargs):
+            raise AssertionError('T2-13 forbids F.gumbel_softmax after masking invalid logits')
+        monkeypatch.setattr(F,'gumbel_softmax',old_unsafe_gumbel)
+        assert model.update(b)['actor_loss'] is None
+>       assert model.update(b)['actor_loss'] is not None
+               ^^^^^^^^^^^^^^^
+
+tests/test_v395_track2_legacy_hybrid_regressions.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+uav_network/algorithms/baselines/hybrid_matd3_v344.py:291: in update
+    one=F.gumbel_softmax(logits,tau=self.gumbel_tau,hard=True,dim=-1)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+args = (tensor([[ 2.3144e-02, -1.0000e+09, -1.0000e+09, -1.0000e+09, -1.0000e+09,
+         -1.0000e+09, -1.0000e+09,  3.1363e...09, -1.0000e+09, -1.0000e+09,
+         -1.0000e+09, -1.0000e+09,  3.1363e-03]],
+       grad_fn=<MaskedFillBackward0>),)
+kwargs = {'tau': 1.0, 'hard': True, 'dim': -1}
+
+    def old_unsafe_gumbel(*args,**kwargs):
+>       raise AssertionError('T2-13 forbids F.gumbel_softmax after masking invalid logits')
+E       AssertionError: T2-13 forbids F.gumbel_softmax after masking invalid logits
+
+tests/test_v395_track2_legacy_hybrid_regressions.py:30: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_v395_track2_legacy_hybrid_regressions.py::test_t2_24_original_v344_does_not_reseed_external_pytorch_rng
+FAILED tests/test_v395_track2_legacy_hybrid_regressions.py::test_t2_13_original_v344_actor_must_mask_after_gumbel
+2 failed in 1.89s

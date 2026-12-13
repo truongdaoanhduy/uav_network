@@ -27,7 +27,8 @@ class MaskedAdamV383(torch.optim.Optimizer):
             for p in group['params']:
                 if p.grad is None:continue
                 mask=self.masks.get(id(p),torch.ones_like(p,dtype=torch.bool))
-                if not bool(mask.any()):continue
+                # All-false masks remain exact no-ops on parameters,
+                # moments and local clocks; never synchronize CUDA on bool(any).
                 g=p.grad
                 if g.is_sparse:raise RuntimeError('Masked Adam does not support sparse gradients')
                 state=self.state[p]
@@ -41,9 +42,14 @@ class MaskedAdamV383(torch.optim.Optimizer):
                 m,v=state['exp_avg'],state['exp_avg_sq']
                 m.copy_(torch.where(mask,beta1*m+(1-beta1)*g,m))
                 v.copy_(torch.where(mask,beta2*v+(1-beta2)*g.square(),v))
-                step=state['step'].clamp_min(1).to(torch.float64)
-                c1=(1-torch.pow(beta1,step)).to(p.dtype)
-                c2=(1-torch.pow(beta2,step)).to(p.dtype)
+                # D5-15 strict FP32: per-coordinate bias correction never
+                # launches FP64 math on T4/RTX3060.
+                step=state['step'].clamp_min(1).to(dtype=torch.float32)
+                # expm1 is accurate for small 1-beta (notably beta2=0.999):
+                # avoid catastrophic cancellation of 1 - pow(...).
+                import math
+                c1=(-torch.expm1(step * math.log(beta1))).to(p.dtype)
+                c2=(-torch.expm1(step * math.log(beta2))).to(p.dtype)
                 delta=(group['lr']/c1)*m/(v.sqrt()/c2.sqrt()+group['eps'])
                 p.sub_(torch.where(mask,delta,torch.zeros_like(delta)))
         return loss

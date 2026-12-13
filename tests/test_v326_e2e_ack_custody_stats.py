@@ -15,7 +15,7 @@ from zhang_xue.gpu.state_v67 import NetworkBuffersV67,SimDimsV67
 
 @wp.kernel
 def _fake_or_valid_e2e_ack(s:NetworkBuffersV67,d:SimDimsV67,rx:int,src:int,seq:int):
-    _deliver_e2e_ack_v67(s,d,0,rx,src,seq)
+    _deliver_e2e_ack_v67(s.ack_origin_gen,s.delivered_ack_ptr,s.delivered_ack_seq,s.now,s.pending_dst,s.pending_entries,s.pending_expiry,s.pending_seq,s.pending_valid,s.pending_word0,s.stats_e2e,d,0,rx,src,seq)
 
 
 @pytest.mark.parametrize("device",["cpu","cuda:0"])

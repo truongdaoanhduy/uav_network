@@ -1,0 +1,14 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ test_t2_optional_fixed_hello_preserves_executed_abi_and_zero_analytic_entropy _
+
+    def test_t2_optional_fixed_hello_preserves_executed_abi_and_zero_analytic_entropy():
+        from baselines_clean.matd3_benchmarl_fp32 import Neighbor82ActionAdapter
+>       a=Neighbor82ActionAdapter(cont_dim=4,disc_dim=8,p_min_w=.025,p_max_w=.1,
+                                  power_cap_w=.1,fixed_rf_power_w=(.1,None))
+E       TypeError: Neighbor82ActionAdapter.__init__() got an unexpected keyword argument 'fixed_rf_power_w'
+
+tests/test_v395_track2_optimizer_and_ctde_oracles.py:143: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_v395_track2_optimizer_and_ctde_oracles.py::test_t2_optional_fixed_hello_preserves_executed_abi_and_zero_analytic_entropy
+1 failed in 1.03s

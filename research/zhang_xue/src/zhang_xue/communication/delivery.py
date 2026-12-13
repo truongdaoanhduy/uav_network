@@ -138,7 +138,6 @@ class _NetworkDeliveryMixin:
                             self.step_peer_info_gain += delta_i
                         if rx == self.gcs_id and new_info:
                             self.gcs_last_novel_rx_us[cid] = self.sim_time_us
-                            self.gcs_trigger_gen_s[cid] = gen_ts
                         if rx == self.gcs_id and (
                             gen_ts > self.gcs_latest_u_s[cid]
                             or (gen_ts == self.gcs_latest_u_s[cid] and new_info)

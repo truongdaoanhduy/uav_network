@@ -56,15 +56,15 @@ def source_three_frame_timeline(s:NetworkBuffersV67,d:SimDimsV67,out:wp.array2d(
     s.direct_ack_end[e,0]=180
     s.direct_ack_dst[e,0]=wp.int8(1)
     _source_overlap_energy_v319(s,d,e,180,float(UAVNETSIM_TX_POWER_W))
-    ack=_source_frame_sinr_v319(s,d,e,0,1,1,100,float(UAVNETSIM_NOISE_W))
+    ack=_source_frame_sinr_v319(s.radio_alive,s.rx_interf_energy,s.rx_rf_exposure_v383,d,e,0,1,1,100,float(UAVNETSIM_NOISE_W))
     out[e,2]=float(4.3429448190325175)*wp.log(ack)
     s.direct_ack_end[e,0]=NEVER_US
     _source_overlap_energy_v319(s,d,e,260,float(UAVNETSIM_TX_POWER_W))
-    strong=_source_frame_sinr_v319(s,d,e,2,1,0,200,float(UAVNETSIM_NOISE_W))
+    strong=_source_frame_sinr_v319(s.radio_alive,s.rx_interf_energy,s.rx_rf_exposure_v383,d,e,2,1,0,200,float(UAVNETSIM_NOISE_W))
     out[e,1]=float(4.3429448190325175)*wp.log(strong)
     s.state[e,2]=wp.int8(ST_IDLE)
     _source_overlap_energy_v319(s,d,e,300,float(UAVNETSIM_TX_POWER_W))
-    weak=_source_frame_sinr_v319(s,d,e,0,1,0,300,float(UAVNETSIM_NOISE_W))
+    weak=_source_frame_sinr_v319(s.radio_alive,s.rx_interf_energy,s.rx_rf_exposure_v383,d,e,0,1,0,300,float(UAVNETSIM_NOISE_W))
     out[e,0]=float(4.3429448190325175)*wp.log(weak)
 
 @pytest.mark.parametrize('device',['cpu','cuda:0'])

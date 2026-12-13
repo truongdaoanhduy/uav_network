@@ -1,0 +1,29 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_________ test_d1_20_negative_energy_cannot_charge_a_dead_or_live_uav __________
+
+    def test_d1_20_negative_energy_cannot_charge_a_dead_or_live_uav():
+        battery=wp.array(np.array([[100.]],np.float32),device='cpu')
+        comp=wp.array(np.array([[.05]],np.float32),device='cpu')
+        wp.launch(_probe_d1_20,dim=1,inputs=[battery,comp,-50.],device='cpu')
+>       assert float(battery.numpy()[0,0])==pytest.approx(100.)
+E       assert 149.9499969482422 == 100.0 ± 1.0e-04
+E         
+E         comparison failed
+E         Obtained: 149.9499969482422
+E         Expected: 100.0 ± 1.0e-04
+
+tests/test_v394_domain1_fixes.py:61: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Warp 1.18.0 initialized:
+   CUDA Toolkit 13.4, CUDA driver not available (NVRTC compilation available)
+   Devices:
+     "cpu"      : "x86_64"
+   Kernel cache:
+     /home/aduy/.cache/warp/1.18.0
+Module tests.test_v394_domain1_fixes 76cb3b8 load on device 'cpu' took 1723.52 ms  (compiled)
+----------------------------- Captured stderr call -----------------------------
+Warp CUDA warning: Could not find or load the NVIDIA CUDA driver. GPU execution will not be available.
+=========================== short test summary info ============================
+FAILED tests/test_v394_domain1_fixes.py::test_d1_20_negative_energy_cannot_charge_a_dead_or_live_uav
+1 failed, 3 deselected in 2.07s

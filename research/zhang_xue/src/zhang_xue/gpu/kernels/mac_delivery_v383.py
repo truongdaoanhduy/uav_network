@@ -35,6 +35,8 @@ from zhang_xue.gpu.state_v67 import (
 )
 
 if HAS_WARP:
+    from zhang_xue.gpu.network_view_v411_qpush_v67 import NV411_qpush_v67_0,NV411_qpush_v67_1,NV411_qpush_v67_2
+    from zhang_xue.gpu.network_view_v411_v312_handle_hello import NV411_v312_handle_hello_0,NV411_v312_handle_hello_1,NV411_v312_handle_hello_2
     from zhang_xue.gpu.kernels.mac_rng_v251 import mac_draw_v251, mac_next_state_v251
     from zhang_xue.gpu.kernels.routing_v312 import _v312_handle_hello
 
@@ -42,10 +44,10 @@ if HAS_WARP:
     from .mac_storage_v383 import (_rand_slot_v67, _channel_next_v323, _channel_overlaps_v323, _qpush_v67, _qpop_pos_v67, _promote_pos_v67, _dedup_seen_v67, _v329_exact_delivered, _source_attempt_bucket_v318)
 
     @wp.func
-    def _handle_hello_v67(s: NetworkBuffersV67, dims: SimDimsV67, e: int, rx: int, tx: int):
+    def _handle_hello_v67(s: wp.ref[NetworkBuffersV67], dims: SimDimsV67, e: int, rx: int, tx: int):
         if dims.neighbor82_v377 != 0:
             # Neighbor validity gates BOTH the route and its telemetry snapshot.
-            _v312_handle_hello(s,dims,e,rx,tx)
+            _v312_handle_hello(NV411_v312_handle_hello_0(dsdv_active_trigger_id=s.dsdv_active_trigger_id,dsdv_control_enqueued=s.dsdv_control_enqueued,dsdv_control_lost=s.dsdv_control_lost,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_count=s.dsdv_ctrl_count,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_last_nh=s.dsdv_last_nh,dsdv_seen_ids=s.dsdv_seen_ids,dsdv_trigger_rebroadcast=s.dsdv_trigger_rebroadcast,dsdv_trigger_rx=s.dsdv_trigger_rx,hello_active_at_us=s.hello_active_at_us,hello_active_pose=s.hello_active_pose,hello_active_xyz=s.hello_active_xyz,hello_dv_dist=s.hello_dv_dist),NV411_v312_handle_hello_1(hello_dv_seq=s.hello_dv_seq,hello_pending=s.hello_pending,hello_rng=s.hello_rng,hello_rx_at_us=s.hello_rx_at_us,hello_rx_pose=s.hello_rx_pose,hello_rx_xyz=s.hello_rx_xyz,now=s.now,overflow=s.overflow,radio_alive=s.radio_alive,route_dist=s.route_dist,route_expiry=s.route_expiry,route_hop=s.route_hop,route_mask=s.route_mask,route_seq=s.route_seq,route_xyz=s.route_xyz),NV411_v312_handle_hello_2(stats_control_generated_v312=s.stats_control_generated_v312,tx_arrival_next=s.tx_arrival_next),dims,e,rx,tx)
             return
         if dims.route_mode != 0:
             # Source DSDV route processing and the project-specific 20B pose
@@ -56,7 +58,7 @@ if HAS_WARP:
                 s.hello_rx_at_us[e,rx,tx]=s.now[e]
                 for k in range(4):
                     s.hello_rx_pose[e, rx, tx, k] = s.hello_active_pose[e, tx, k]
-            _v312_handle_hello(s, dims, e, rx, tx)
+            _v312_handle_hello(NV411_v312_handle_hello_0(dsdv_active_trigger_id=s.dsdv_active_trigger_id,dsdv_control_enqueued=s.dsdv_control_enqueued,dsdv_control_lost=s.dsdv_control_lost,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_count=s.dsdv_ctrl_count,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_last_nh=s.dsdv_last_nh,dsdv_seen_ids=s.dsdv_seen_ids,dsdv_trigger_rebroadcast=s.dsdv_trigger_rebroadcast,dsdv_trigger_rx=s.dsdv_trigger_rx,hello_active_at_us=s.hello_active_at_us,hello_active_pose=s.hello_active_pose,hello_active_xyz=s.hello_active_xyz,hello_dv_dist=s.hello_dv_dist),NV411_v312_handle_hello_1(hello_dv_seq=s.hello_dv_seq,hello_pending=s.hello_pending,hello_rng=s.hello_rng,hello_rx_at_us=s.hello_rx_at_us,hello_rx_pose=s.hello_rx_pose,hello_rx_xyz=s.hello_rx_xyz,now=s.now,overflow=s.overflow,radio_alive=s.radio_alive,route_dist=s.route_dist,route_expiry=s.route_expiry,route_hop=s.route_hop,route_mask=s.route_mask,route_seq=s.route_seq,route_xyz=s.route_xyz),NV411_v312_handle_hello_2(stats_control_generated_v312=s.stats_control_generated_v312,tx_arrival_next=s.tx_arrival_next), dims, e, rx, tx)
             return
         exp = s.now[e] + ROUTE_TTL_US
         # Receiver sees only telemetry decoded in this successful RF HELLO.
@@ -99,13 +101,13 @@ if HAS_WARP:
                 s.route_expiry[e, rx, dst] = exp
 
     @wp.func
-    def _deliver_data_v67(s: NetworkBuffersV67, dims: SimDimsV67, e: int, rx: int, tx_node: int, slot: int, src: int, seq: int):
+    def _deliver_data_v67(s: wp.ref[NetworkBuffersV67], dims: SimDimsV67, e: int, rx: int, tx_node: int, slot: int, src: int, seq: int):
         if dims.enable_pdr_audit != 0 and rx == dims.gcs_id and 0 <= src and src < dims.n_uav:
             if dims.route_mode == 2:
-                pdr_receive_source_v329(s, e, src, seq, s.q_expiry[e, tx_node, slot])
+                pdr_receive_source_v329(s.now,s.pdr_cohort_v308_enabled,s.pdr_expiry,s.pdr_expiry_v308,s.pdr_gcs_received,s.pdr_invalid,s.pdr_offer_idx,s.pdr_seq,s.pdr_seq_v308, e, src, seq, s.q_expiry[e, tx_node, slot] - s.q_expiry[e,tx_node,slot+3*dims.q_cap])
             else:
-                pdr_receive_v251(s, e, src, seq, s.q_expiry[e, tx_node, slot])
-        is_dup = (_v329_exact_delivered(s, e, rx, src, seq) if dims.route_mode == 2
+                pdr_receive_v251(s.now,s.pdr_cohort_v308_enabled,s.pdr_expiry,s.pdr_expiry_v308,s.pdr_gcs_received,s.pdr_invalid,s.pdr_offer_idx,s.pdr_seq,s.pdr_seq_v308, e, src, seq, s.q_expiry[e, tx_node, slot] - s.q_expiry[e,tx_node,slot+3*dims.q_cap])
+        is_dup = (_v329_exact_delivered(s.dsdv_delivered_bitmap,s.overflow, e, rx, src, seq) if dims.route_mode == 2
                   else _dedup_seen_v67(s.delivered_seq, s.delivered_ptr, e, rx, src, seq))
         if is_dup == 0:
             # Pinned Metrics.datapacket_arrived is destination-independent;
@@ -118,7 +120,7 @@ if HAS_WARP:
                     # Each unique GCS arrival: use the packet's original birth
                     # time from immutable TTL. The source UavNetSim metrics
                     # records received creation_time and packet_length (bits).
-                    expiry = s.q_expiry[e, tx_node, slot]
+                    expiry = s.q_expiry[e, tx_node, slot] - s.q_expiry[e,tx_node,slot+3*dims.q_cap]
                     age = wp.max(0, s.now[e] - (expiry - PKT_TTL_US))
                     bits = dims.data_header_us * 2 + 64 * int(s.q_entries[e, tx_node, slot])
                     wp.atomic_add(s.stats_gcs_delivery_delay_us_v312, e, wp.int64(age))
@@ -226,16 +228,16 @@ if HAS_WARP:
                         s.gcs_latest[e, cid] = wp.int16(gen)
                         s.gcs_last_rx_us[e, cid] = s.now[e]
         if (s.source_bench_enabled[e] == wp.uint8(0)
-                and _queued_app_ack_slot_v389(s, dims, e, rx, rx, src, seq) < 0):
+                and _queued_app_ack_slot_v389(s.now,s.q_count,s.q_dst,s.q_expiry,s.q_order,s.q_seq,s.q_src,s.q_type,s.q_used, dims, e, rx, rx, src, seq) < 0):
             # Pinned UavNetSim only sends a hop-level AckPacket, handled
             # separately by _v324_enqueue_source_phy_ack. It does NOT send
             # the project's additional DS end-to-end application ACK.
             pid = s.next_pid[e]
             s.next_pid[e] = pid + 1
-            _qpush_v67(s, dims, e, rx, PKT_E2E_ACK, pid, rx, src, seq, s.now[e] + PKT_TTL_US, wp.uint32(1) << wp.uint32(rx), 0, 0)
+            _qpush_v67(NV411_qpush_v67_0(active_slot=s.active_slot,frozen=s.frozen,hello_rng=s.hello_rng,now=s.now,pdr_cohort_v308_enabled=s.pdr_cohort_v308_enabled,pdr_expiry=s.pdr_expiry,pdr_expiry_v308=s.pdr_expiry_v308,pdr_offer_idx=s.pdr_offer_idx,pdr_seq=s.pdr_seq,pdr_seq_v308=s.pdr_seq_v308,pending_dst=s.pending_dst,pending_entries=s.pending_entries,pending_expiry=s.pending_expiry,pending_seq=s.pending_seq,pending_valid=s.pending_valid),NV411_qpush_v67_1(q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_entries=s.q_entries,q_expiry=s.q_expiry,q_hops=s.q_hops,q_order=s.q_order,q_pid=s.q_pid,q_seq=s.q_seq,q_src=s.q_src,q_type=s.q_type,q_upstream_ttl=s.q_upstream_ttl,q_used=s.q_used,q_visited=s.q_visited,state=s.state),NV411_qpush_v67_2(stats_drop=s.stats_drop,tx_arrival_next=s.tx_arrival_next), dims, e, rx, PKT_E2E_ACK, pid, rx, src, seq, wp.min(NEVER_US-1,s.now[e] + PKT_TTL_US), wp.uint32(1) << wp.uint32(rx), 0, 0)
 
     @wp.func
-    def _deliver_e2e_ack_v67(s: NetworkBuffersV67, dims: SimDimsV67, e: int, rx: int, src: int, seq: int):
+    def _deliver_e2e_ack_v67(nb_ack_origin_gen: wp.array4d(dtype=wp.int16),nb_delivered_ack_ptr: wp.array3d(dtype=wp.uint8),nb_delivered_ack_seq: wp.array4d(dtype=wp.int32),nb_now: wp.array(dtype=wp.int32),nb_pending_dst: wp.array3d(dtype=wp.int8),nb_pending_entries: wp.array3d(dtype=wp.uint8),nb_pending_expiry: wp.array3d(dtype=wp.int32),nb_pending_seq: wp.array3d(dtype=wp.int32),nb_pending_valid: wp.array3d(dtype=wp.uint8),nb_pending_word0: wp.array4d(dtype=wp.uint32),nb_stats_e2e: wp.array(dtype=wp.int32), dims: SimDimsV67, e: int, rx: int, src: int, seq: int):
         # Project-only application ACK (not the source UavNetSim hop AckPacket).
         # V326: Do not count or remember an unowned/wrong-destination/late ACK.
         # Previously stats_e2e was incremented BEFORE checking pending, so a
@@ -244,21 +246,21 @@ if HAS_WARP:
         if rx < 0 or rx >= dims.n_uav or src < 0 or src >= dims.n_radio:
             return
         for p in range(dims.p_cap):
-            if (s.pending_valid[e, rx, p] != wp.uint8(0)
-                    and s.pending_expiry[e, rx, p] > s.now[e]
-                    and s.pending_seq[e, rx, p] == seq
-                    and int(s.pending_dst[e, rx, p]) == src):
-                if _dedup_seen_v67(s.delivered_ack_seq, s.delivered_ack_ptr, e, rx, src, seq) != 0:
+            if (nb_pending_valid[e, rx, p] != wp.uint8(0)
+                    and nb_pending_expiry[e, rx, p] > nb_now[e]
+                    and nb_pending_seq[e, rx, p] == seq
+                    and int(nb_pending_dst[e, rx, p]) == src):
+                if _dedup_seen_v67(nb_delivered_ack_seq, nb_delivered_ack_ptr, e, rx, src, seq) != 0:
                     return
-                wp.atomic_add(s.stats_e2e, e, 1)
+                wp.atomic_add(nb_stats_e2e, e, 1)
                 # The E2E ACK source must be the DATA's intended destination;
                 # sequence numbers alone are insufficient across destinations.
-                dst = int(s.pending_dst[e, rx, p])
-                ent = int(s.pending_entries[e, rx, p])
+                dst = int(nb_pending_dst[e, rx, p])
+                ent = int(nb_pending_entries[e, rx, p])
                 for k in range(dims.k_entries):
                     if k >= ent:
                         break
-                    w0 = s.pending_word0[e, rx, p, k]
+                    w0 = nb_pending_word0[e, rx, p, k]
                     if dims.scalable_wire == 0:
                         org = int(w0 & wp.uint32(0x7))
                         cid = int((w0 >> wp.uint32(3)) & wp.uint32(0x1FF))
@@ -272,7 +274,7 @@ if HAS_WARP:
                     if gen > 32767:
                         gen = 32767
                     idx = org * dims.num_cells + cid
-                    if gen > int(s.ack_origin_gen[e, rx, dst, idx]):
-                        s.ack_origin_gen[e, rx, dst, idx] = wp.int16(gen)
-                s.pending_valid[e, rx, p] = wp.uint8(0)
+                    if gen > int(nb_ack_origin_gen[e, rx, dst, idx]):
+                        nb_ack_origin_gen[e, rx, dst, idx] = wp.int16(gen)
+                nb_pending_valid[e, rx, p] = wp.uint8(0)
                 break

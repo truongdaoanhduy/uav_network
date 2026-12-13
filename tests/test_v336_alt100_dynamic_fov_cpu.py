@@ -49,7 +49,7 @@ def test_peer_fov_scales_with_just_altitude(h,expected_target,expected_peer):
     assert math.isclose(float(visible[0,0,0]),expected_peer/1000,abs_tol=1e-5)
     xyz[0,1,0]+=1.
     invisible=peer_fov_from_world_v336(w,learner_device='cpu')
-    torch.testing.assert_close(invisible[0,0,:3],torch.ones(3))
+    torch.testing.assert_close(invisible[0,0,:3],torch.zeros(3))
 
 
 def test_building_fov_is_100m_at_height100_without_another_config_knob():
@@ -72,7 +72,7 @@ def test_sensing_kernel_observes_cell_inside_new_100m_not_old_50m():
     w._launch(_sense_visible_radius_v267,(1,6),[
         w.network.state,w.buffers['positions'],w.buffers['truth'],w.buffers['episode_step'],
         w.buffers['episode_id'],w.buffers['battery'],w.buffers['unsafe_mask'],
-        w.buffers['failed'],w.build_wp,0,int(w.b_stride),44,.9,.1,0.,1,0,100.,int(w.params.scene_v240)])
+        w.buffers['failed'],w.build_wp,0,int(w.b_stride),44,.9,.1,0.,1,0,100.])
     ledger=wp.to_torch(w.network.data['ledger_gen'])
     assert int(ledger[0,0,0,11*20+11])>=0
 
@@ -120,7 +120,6 @@ def test_encoder_checks_actual_altitude_derived_peer_radius_not_stale_200m():
 
 
 def test_historical_v334_peer200_remains_frozen_and_distinct_from_v336_100m():
-    """Only the legacy 200 m radius is frozen; padding follows current D5-05."""
     from scripts.gpu.train_fullflow_v334 import SCENARIO, canonical_network_overrides
     w=WarpParallelMissionV80(GPUWorldV80Params.from_yaml(SCENARIO,envs=1,device='cpu',seed=44,
         **canonical_network_overrides(),zhang_force_action=True,zhang_reward_no_shield=True,
@@ -132,4 +131,4 @@ def test_historical_v334_peer200_remains_frozen_and_distinct_from_v336_100m():
     legacy=peer_fov_from_world_v333(w,learner_device='cpu')
     torch.testing.assert_close(legacy[0,0,:3],torch.tensor([.15,-.15,0.]))
     height=peer_fov_from_world_v336(w,learner_device='cpu')
-    torch.testing.assert_close(height[0,0,:3],torch.ones(3))
+    torch.testing.assert_close(height[0,0,:3],torch.zeros(3))

@@ -1,0 +1,16 @@
+
+==================================== ERRORS ====================================
+___________ ERROR collecting tests/test_v387_x5_c15_power_metrics.py ___________
+ImportError while importing test module '/home/aduy/Downloads/UAV_NETWORK_V387_DEEP_CPU_FIXES_20261210/tests/test_v387_x5_c15_power_metrics.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+../../miniconda3/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_v387_x5_c15_power_metrics.py:4: in <module>
+    from scripts.gpu.one_hop_metrics_v387 import powered_sample_v387,mean_active_power_v387
+E   ModuleNotFoundError: No module named 'scripts.gpu.one_hop_metrics_v387'
+=========================== short test summary info ============================
+ERROR tests/test_v387_x5_c15_power_metrics.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 1.20s

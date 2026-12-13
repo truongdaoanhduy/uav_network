@@ -69,9 +69,9 @@ if HAS_WARP:
                                 failed:wp.array(dtype=wp.uint8),
                                 source_action_mask:wp.array3d(dtype=wp.uint8)):
         e,u=wp.tid()
+        dest_out[e,u]=-1
         if failed[e]!=wp.uint8(0):
             return
-        dest_out[e,u]=-1
         code=int(actions[e,u])
         if code==0 or s.radio_alive[e,u]==wp.uint8(0):
             return

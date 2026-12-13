@@ -9,7 +9,7 @@ def count_slots(s:NetworkBuffersV67, d:SimDimsV67, h:wp.array(dtype=wp.int32), r
     e=tid//d.n_uav
     r=tid%d.n_uav
     for k in range(loops):
-        slot=_rand_slot_v67(s,d,e,r,retry)
+        slot=_rand_slot_v67(s.rng,d,e,r,retry)
         wp.atomic_add(h,slot,1)
 
 rows=[]

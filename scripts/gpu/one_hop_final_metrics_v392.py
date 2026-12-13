@@ -91,7 +91,7 @@ def build_final_one_hop_metrics_v392(world, values:dict)->dict:
             'reward_gcs_weight_v394':reward_gcs_coefficient_v394,
             'accel_energy_optin_v393':accel_energy_optin_v393,
             'dsdv_anti_farm_v394':dsdv_anti_farm_v394,
-            'replay_continuous_dim':model.cont_dim,'power_min_w':P_MIN,'power_max_w':P_MAX,
+            'replay_continuous_dim':model.cont_dim,'power_min_w':P_MIN,'power_max_w':max_learned_power_w,
             'reference_power_w':POWER_REF,
             'ack_power_learned':ack_power_mode=='learned',
             'hello_power_learned':power_mode=='learned_both',
@@ -135,6 +135,10 @@ def build_final_one_hop_metrics_v392(world, values:dict)->dict:
             'replay_size':len(replay),'replay_storage':f'{replay.device.type}_fp32_tensor_ring',
             'replay_allocated_bytes':replay.allocated_bytes,
             **sum_fields}
+    # V372 report consumers used 'other TX' for ACK. Keep one read-only
+    # output alias; never accumulate it into the physical energy total.
+    result['energy_other_tx_j'] = result['energy_ack_tx_j']
+    result['deprecated_metric_aliases'] = {'energy_other_tx_j': 'energy_ack_tx_j'}
     if neighbor82_v377:result.update(last_neighbor_snapshot)
     # V378: record the instantiated World, including opt-in overrides of
     # frozen V336 YAML. Metadata only; no change to physics/reward/learning.

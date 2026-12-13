@@ -12,18 +12,18 @@ def _check_live_attempt_map(s: NetworkBuffersV67, data: wp.array2d(dtype=wp.int3
     r=0
     origin=0
     due=10_000_000
-    a=_source_attempt_bucket_v318(s,e,r,origin,1,100)
+    a=_source_attempt_bucket_v318(s.source_attempt_expiry,s.source_attempt_key,e,r,origin,1,100)
     s.source_attempt_key[e,r,origin,a]=1
     s.source_attempt_expiry[e,r,origin,a]=due
     s.source_attempt_count[e,r,origin,a]=wp.uint8(3)
     # 513 collides with 1 modulo 512. The original modulo scheme would
     # trigger a spurious overflow. Open addressing must retain both.
-    b=_source_attempt_bucket_v318(s,e,r,origin,513,100)
+    b=_source_attempt_bucket_v318(s.source_attempt_expiry,s.source_attempt_key,e,r,origin,513,100)
     s.source_attempt_key[e,r,origin,b]=513
     s.source_attempt_expiry[e,r,origin,b]=due
     s.source_attempt_count[e,r,origin,b]=wp.uint8(1)
-    a_again=_source_attempt_bucket_v318(s,e,r,origin,1,200)
-    b_again=_source_attempt_bucket_v318(s,e,r,origin,513,200)
+    a_again=_source_attempt_bucket_v318(s.source_attempt_expiry,s.source_attempt_key,e,r,origin,1,200)
+    b_again=_source_attempt_bucket_v318(s.source_attempt_expiry,s.source_attempt_key,e,r,origin,513,200)
     data[e,0]=a
     data[e,1]=b
     data[e,2]=a_again
@@ -32,9 +32,9 @@ def _check_live_attempt_map(s: NetworkBuffersV67, data: wp.array2d(dtype=wp.int3
     data[e,5]=int(s.source_attempt_count[e,r,origin,b_again])
     # Expired slot may be reused without displacing the still-live second key.
     s.source_attempt_expiry[e,r,origin,a]=150
-    c=_source_attempt_bucket_v318(s,e,r,origin,1025,200)
+    c=_source_attempt_bucket_v318(s.source_attempt_expiry,s.source_attempt_key,e,r,origin,1025,200)
     data[e,6]=c
-    data[e,7]=_source_attempt_bucket_v318(s,e,r,origin,513,200)
+    data[e,7]=_source_attempt_bucket_v318(s.source_attempt_expiry,s.source_attempt_key,e,r,origin,513,200)
 
 @pytest.mark.parametrize("device",["cpu","cuda:0"])
 def test_two_live_packet_ids_same_hash_and_expired_reuse(device):

@@ -1,0 +1,23 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+_________________ test_xy_dest_validation_only_in_shared_guard _________________
+tests/test_v413_p3_d1_11_3rf_no_double_validation.py:10: in test_xy_dest_validation_only_in_shared_guard
+    assert "validate_actor_action_v405(self,xy,dest,strict)" in w[:start]
+E   assert 'validate_actor_action_v405(self,xy,dest,strict)' in '"""V407 Neighbor82 source; full historical design notes in docs/V407_MIGRATED_CODE_HEADER_NOTES.md."""\nfrom __future...BEFORE the parent computes\n            # its full-step energy reserve and performs initial world reset.\n            '
+_____________ test_shared_actor_guard_has_no_unused_device_import ______________
+tests/test_v413_p3_d1_11_3rf_no_double_validation.py:20: in test_shared_actor_guard_has_no_unused_device_import
+    assert "from scripts.gpu.one_hop_action_units_v383 import enforce_same_device_v395" not in pre
+E   assert 'from script..._device_v395' not in '"""V399 Nei...rn bad\n\n\n'
+E     
+E     'from scripts.gpu.o...ce_same_device_v395' is contained here:
+E         """
+E           from scripts.gpu.one_hop_action_units_v383 import enforce_same_device_v395
+E           if (tuple(getattr(xy, 'shape', ())) != (world.envs, 6, 2) or
+E                   tuple(getattr(dest, 'shape', ())) != (world.envs, 6) or
+E                   getattr(xy, 'dtype', None) != wp.float32 or...
+E     
+E     ...Full output truncated, use '-vv' to show
+=========================== short test summary info ============================
+FAILED tests/test_v413_p3_d1_11_3rf_no_double_validation.py::test_xy_dest_validation_only_in_shared_guard
+FAILED tests/test_v413_p3_d1_11_3rf_no_double_validation.py::test_shared_actor_guard_has_no_unused_device_import
+2 failed in 0.21s

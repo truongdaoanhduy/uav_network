@@ -1,0 +1,16 @@
+....F.                                                                   [100%]
+=================================== FAILURES ===================================
+____________ test_d3_07_shared_per_building_radius_with_zero_stride ____________
+
+    def test_d3_07_shared_per_building_radius_with_zero_stride():
+        bo=wp.array(np.array([[1,1,1],[12,12,4]],np.int32),device='cpu')
+        out=wp.zeros(1,dtype=wp.int32,device='cpu')
+        wp.launch(_d3_blackout_probe,1,[bo,0,0,out],device='cpu')
+>       assert int(out.numpy()[0])==1
+E       assert 0 == 1
+E        +  where 0 = int(np.int32(0))
+
+tests/test_v394_domain3_phy.py:87: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_v394_domain3_phy.py::test_d3_07_shared_per_building_radius_with_zero_stride
+1 failed, 5 passed in 4.59s

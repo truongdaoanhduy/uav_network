@@ -58,15 +58,12 @@ def test_p3_peer100_route_heuristic_not_equivalent_to_native_compact3():
     mask[...,7]=True
     p3=recipient_heuristic(mask)
     observation=torch.zeros(1,6,553,dtype=torch.float32)
-    observation[...,9]=1.0  # This route-choice comparison requires living UAVs.
     observation[...,10]=0.0
     observation[...,-3:]=torch.tensor([1.,1.,1.])
     canonical=event_driven_comm_action_torch(observation)
     assert bool(p3.eq(7).all())
     assert bool(canonical.eq(2).all())
     assert not torch.equal(p3,canonical)
-    observation[...,9]=0.0
-    assert bool(event_driven_comm_action_torch(observation).eq(0).all())
 
 def test_peer100_controlled_network_arm_uses_native_legacy_send_logic():
     """Ensure P3 100mW PEER comparator changes only topology/mule/noise flags.

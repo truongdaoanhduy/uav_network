@@ -1,0 +1,272 @@
+FsFs..........                                                           [100%]
+=================================== FAILURES ===================================
+_ test_crossing_building_and_peer_is_missed_by_baseline_but_detected_in_optin[cpu] _
+
+device = 'cpu'
+
+    @pytest.mark.parametrize("device",["cpu","cuda:0"])
+    def test_crossing_building_and_peer_is_missed_by_baseline_but_detected_in_optin(device):
+        # A: (100,100)->(150,100); B: (100,165)->(100,115).
+        # Both endpoints are >50m apart, but min separation <50m.
+        if device != "cpu" and not wp.is_cuda_available():
+            pytest.skip("CUDA unavailable")
+        d=_buffers(device=device)
+        _baseline(d,device)
+        assert d['counts'].numpy().tolist()==[[0,0,0]]
+>       _supplement(d,device)
+
+tests/test_v306_swept_penalty_optin.py:49: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_v306_swept_penalty_optin.py:35: in _supplement
+    wp.launch(_extra_swept_penalty_v306,dim=1,inputs=[
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+kernel = <warp._src.context.Kernel object at 0x75af46274af0>, dim = (1,)
+inputs = [array(shape=(1, 6, 3), dtype=float32), array(shape=(1, 6, 3), dtype=float32), array(shape=(1, 6), dtype=float32), array(shape=(1, 4), dtype=float32), 1, 1, ...]
+outputs = [], adj_inputs = [], adj_outputs = [], device = 'cpu', stream = None
+adjoint = False, record_tape = True, record_cmd = False, max_blocks = 0
+block_dim = 1
+
+    def launch(
+        kernel,
+        dim: int | Sequence[int],
+        inputs: Sequence = [],
+        outputs: Sequence = [],
+        adj_inputs: Sequence = [],
+        adj_outputs: Sequence = [],
+        device: DeviceLike = None,
+        stream: Stream | None = None,
+        adjoint: bool = False,
+        record_tape: bool = True,
+        record_cmd: bool = False,
+        max_blocks: int = 0,
+        block_dim: int | None = None,
+    ):
+        """Launch a Warp kernel on the target device
+    
+        Kernel launches are asynchronous with respect to the calling Python thread.
+    
+        The default ``wp.config.LaunchArrayAccessMode.RELAXED`` mode does not check
+        whether array arguments are accessible from the launch device. Cross-device
+        access depends on the access direction, memory kind, and system
+        capabilities. An inaccessible array may cause a segmentation fault in a
+        CPU kernel or a CUDA illegal memory access. Set
+        :attr:`warp.config.launch_array_access_mode` to
+        ``wp.config.LaunchArrayAccessMode.CHECKED`` to detect known-invalid
+        accesses before launch. Use ``wp.config.LaunchArrayAccessMode.STRICT`` to
+        require every Warp array argument to be allocated on the launch device,
+        including cross-device allocations the hardware could access. See
+        :ref:`launch_array_access_checks` for details and limitations.
+    
+        Args:
+            kernel: The name of a Warp kernel function, decorated with the :func:`@wp.kernel <warp.kernel>` decorator
+            dim: The number of threads to launch the kernel, can be an integer or a
+              sequence of integers with a maximum of 4 dimensions.
+            inputs: The input parameters to the kernel (optional)
+            outputs: The output parameters (optional)
+            adj_inputs: The adjoint inputs (optional)
+            adj_outputs: The adjoint outputs (optional)
+            device: The device to launch on.
+            stream: The stream to launch on.
+            adjoint: Whether to run forward or backward pass (typically use ``False``).
+            record_tape: When ``True``, the launch will be recorded the global
+              :class:`warp.Tape` object when present.
+            record_cmd: When ``True``, the launch will return a :class:`Launch`
+              object. The launch will not occur until the user calls
+              :meth:`Launch.launch()`.
+            max_blocks: The maximum number of CUDA thread blocks to use.
+              Requires a grid-stride loop, which is the default. Launching a
+              kernel that opted into the lean launch path with
+              ``@wp.kernel(grid_stride=False)`` and ``max_blocks > 0`` raises
+              a ``RuntimeError``.
+            block_dim: The requested number of threads per block. An omitted or
+              non-positive value defaults to 1 on CPU and 256 on CUDA. Explicit CPU
+              values from 2 through 1024 are honored when
+              :attr:`warp.config.enable_cpu_blocks` is ``True`` and otherwise
+              resolve to 1.
+        """
+    
+        init()
+    
+        # if stream is specified, use the associated device
+        if stream is not None:
+            device = stream.device
+        else:
+            device = runtime.get_device(device)
+    
+        block_dim = _resolve_launch_block_dim(device, block_dim)
+    
+        # check function is a Kernel
+        if not isinstance(kernel, Kernel):
+            raise RuntimeError("Error launching kernel, can only launch functions decorated with @wp.kernel.")
+    
+        # debugging aid
+        if warp.config.print_launches:
+            get_logger().info(f"kernel: {kernel.key} dim: {dim} inputs: {inputs} outputs: {outputs} device: {device}")
+    
+        if not kernel.uses_warp_entry_point_abi:
+            raise RuntimeError(
+                f"Kernel '{kernel.key}' uses entry_point_abi='{kernel.options['entry_point_abi']}' "
+                "and cannot be launched with wp.launch()."
+            )
+    
+        dim, total_dim_size = _normalize_launch_dim(dim)
+    
+        if total_dim_size > 0:
+            fwd_args = []
+            fwd_args.extend(inputs)
+            fwd_args.extend(outputs)
+    
+            adj_args = []
+            adj_args.extend(adj_inputs)
+            adj_args.extend(adj_outputs)
+    
+            if (len(fwd_args)) != (len(kernel.adj.args)):
+>               raise RuntimeError(
+                    f"Error launching kernel '{kernel.key}', passed {len(fwd_args)} arguments but kernel requires {len(kernel.adj.args)}."
+                )
+E               RuntimeError: Error launching kernel '_extra_swept_penalty_v306', passed 14 arguments but kernel requires 13.
+
+../../miniconda3/lib/python3.13/site-packages/warp/_src/context.py:11702: RuntimeError
+----------------------------- Captured stdout call -----------------------------
+Warp 1.18.0 initialized:
+   CUDA Toolkit 13.4, CUDA driver not available (NVRTC compilation available)
+   Devices:
+     "cpu"      : "x86_64"
+   Kernel cache:
+     /home/aduy/.cache/warp/1.18.0
+Module zhang_xue.gpu.zhang_no_shield_v284 8dd6506 load on device 'cpu' took 1.34 ms  (cached)
+----------------------------- Captured stderr call -----------------------------
+Warp CUDA warning: Could not find or load the NVIDIA CUDA driver. GPU execution will not be available.
+_______ test_swept_optin_does_not_count_an_endpoint_violation_twice[cpu] _______
+
+device = 'cpu'
+
+    @pytest.mark.parametrize("device",["cpu","cuda:0"])
+    def test_swept_optin_does_not_count_an_endpoint_violation_twice(device):
+        # Ending inside a building and within the unsafe peer separation:
+        if device != "cpu" and not wp.is_cuda_available():
+            pytest.skip("CUDA unavailable")
+        d=_buffers(device=device, final_a=(125.,100.), final_b=(125.,115.), building=(125.,100.,8.,-10.))
+        _baseline(d,device)
+        original=d['counts'].numpy().copy()
+        assert original[0,0]==1 and original[0,1]==2
+>       _supplement(d,device)
+
+tests/test_v306_swept_penalty_optin.py:63: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_v306_swept_penalty_optin.py:35: in _supplement
+    wp.launch(_extra_swept_penalty_v306,dim=1,inputs=[
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+kernel = <warp._src.context.Kernel object at 0x75af46274af0>, dim = (1,)
+inputs = [array(shape=(1, 6, 3), dtype=float32), array(shape=(1, 6, 3), dtype=float32), array(shape=(1, 6), dtype=float32), array(shape=(1, 4), dtype=float32), 1, 1, ...]
+outputs = [], adj_inputs = [], adj_outputs = [], device = 'cpu', stream = None
+adjoint = False, record_tape = True, record_cmd = False, max_blocks = 0
+block_dim = 1
+
+    def launch(
+        kernel,
+        dim: int | Sequence[int],
+        inputs: Sequence = [],
+        outputs: Sequence = [],
+        adj_inputs: Sequence = [],
+        adj_outputs: Sequence = [],
+        device: DeviceLike = None,
+        stream: Stream | None = None,
+        adjoint: bool = False,
+        record_tape: bool = True,
+        record_cmd: bool = False,
+        max_blocks: int = 0,
+        block_dim: int | None = None,
+    ):
+        """Launch a Warp kernel on the target device
+    
+        Kernel launches are asynchronous with respect to the calling Python thread.
+    
+        The default ``wp.config.LaunchArrayAccessMode.RELAXED`` mode does not check
+        whether array arguments are accessible from the launch device. Cross-device
+        access depends on the access direction, memory kind, and system
+        capabilities. An inaccessible array may cause a segmentation fault in a
+        CPU kernel or a CUDA illegal memory access. Set
+        :attr:`warp.config.launch_array_access_mode` to
+        ``wp.config.LaunchArrayAccessMode.CHECKED`` to detect known-invalid
+        accesses before launch. Use ``wp.config.LaunchArrayAccessMode.STRICT`` to
+        require every Warp array argument to be allocated on the launch device,
+        including cross-device allocations the hardware could access. See
+        :ref:`launch_array_access_checks` for details and limitations.
+    
+        Args:
+            kernel: The name of a Warp kernel function, decorated with the :func:`@wp.kernel <warp.kernel>` decorator
+            dim: The number of threads to launch the kernel, can be an integer or a
+              sequence of integers with a maximum of 4 dimensions.
+            inputs: The input parameters to the kernel (optional)
+            outputs: The output parameters (optional)
+            adj_inputs: The adjoint inputs (optional)
+            adj_outputs: The adjoint outputs (optional)
+            device: The device to launch on.
+            stream: The stream to launch on.
+            adjoint: Whether to run forward or backward pass (typically use ``False``).
+            record_tape: When ``True``, the launch will be recorded the global
+              :class:`warp.Tape` object when present.
+            record_cmd: When ``True``, the launch will return a :class:`Launch`
+              object. The launch will not occur until the user calls
+              :meth:`Launch.launch()`.
+            max_blocks: The maximum number of CUDA thread blocks to use.
+              Requires a grid-stride loop, which is the default. Launching a
+              kernel that opted into the lean launch path with
+              ``@wp.kernel(grid_stride=False)`` and ``max_blocks > 0`` raises
+              a ``RuntimeError``.
+            block_dim: The requested number of threads per block. An omitted or
+              non-positive value defaults to 1 on CPU and 256 on CUDA. Explicit CPU
+              values from 2 through 1024 are honored when
+              :attr:`warp.config.enable_cpu_blocks` is ``True`` and otherwise
+              resolve to 1.
+        """
+    
+        init()
+    
+        # if stream is specified, use the associated device
+        if stream is not None:
+            device = stream.device
+        else:
+            device = runtime.get_device(device)
+    
+        block_dim = _resolve_launch_block_dim(device, block_dim)
+    
+        # check function is a Kernel
+        if not isinstance(kernel, Kernel):
+            raise RuntimeError("Error launching kernel, can only launch functions decorated with @wp.kernel.")
+    
+        # debugging aid
+        if warp.config.print_launches:
+            get_logger().info(f"kernel: {kernel.key} dim: {dim} inputs: {inputs} outputs: {outputs} device: {device}")
+    
+        if not kernel.uses_warp_entry_point_abi:
+            raise RuntimeError(
+                f"Kernel '{kernel.key}' uses entry_point_abi='{kernel.options['entry_point_abi']}' "
+                "and cannot be launched with wp.launch()."
+            )
+    
+        dim, total_dim_size = _normalize_launch_dim(dim)
+    
+        if total_dim_size > 0:
+            fwd_args = []
+            fwd_args.extend(inputs)
+            fwd_args.extend(outputs)
+    
+            adj_args = []
+            adj_args.extend(adj_inputs)
+            adj_args.extend(adj_outputs)
+    
+            if (len(fwd_args)) != (len(kernel.adj.args)):
+>               raise RuntimeError(
+                    f"Error launching kernel '{kernel.key}', passed {len(fwd_args)} arguments but kernel requires {len(kernel.adj.args)}."
+                )
+E               RuntimeError: Error launching kernel '_extra_swept_penalty_v306', passed 14 arguments but kernel requires 13.
+
+../../miniconda3/lib/python3.13/site-packages/warp/_src/context.py:11702: RuntimeError
+=========================== short test summary info ============================
+FAILED tests/test_v306_swept_penalty_optin.py::test_crossing_building_and_peer_is_missed_by_baseline_but_detected_in_optin[cpu]
+FAILED tests/test_v306_swept_penalty_optin.py::test_swept_optin_does_not_count_an_endpoint_violation_twice[cpu]
+2 failed, 10 passed, 2 skipped in 4.25s

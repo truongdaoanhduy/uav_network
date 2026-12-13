@@ -14,7 +14,7 @@ NEW=ROOT/'research/zhang_xue/configs/scenario_v292_zhang_amax10_vmax50_confirm95
 
 def make_world(scene=NEW,device='cpu',envs=2):
     p=GPUWorldV80Params.from_yaml(scene,envs=envs,device=device,seed=44,
-        zhang_force_action=True,zhang_reward_no_shield=True,r_tp=0.0,emit_pooled_observation=False,
+        zhang_force_action=True,zhang_reward_no_shield=True,emit_pooled_observation=False,
         scenario_overrides=['w_loc_team=0.0','exploration_reward_mode=ds_ignorance'])
     return WarpParallelMissionV288(p)
 

@@ -100,10 +100,5 @@ def test_rx_below_max_tx_does_not_change_conservative_reserve(enabled,idle,rx):
     from zhang_xue.mobility.rotary_energy import steady_full_step_reserve_j
     w=make_radio_energy_world_v345(envs=1,seed=44,enabled=enabled,
                                      idle_power_w=idle,rx_power_w=rx)
-    # D5-17: all supported low-RX profiles share the same bound, including
-    # eight concurrent ACK sidecars and the documented FP32 safety margin.
-    # This is a preflight bound, not the actual energy debit checked above.
-    assert w.network.dims.route_mode == 2
-    expected=(steady_full_step_reserve_j(w.params.v_max_mps,w.params.dt_s,.5)
-              + 8 * rf_pa_dc_power_w(.5) * w.params.dt_s) * 1.00001
-    assert w.full_step_reserve_j==pytest.approx(expected,rel=1e-12)
+    expected=steady_full_step_reserve_j(w.params.v_max_mps,w.params.dt_s,.5)
+    assert w.full_step_reserve_j==expected

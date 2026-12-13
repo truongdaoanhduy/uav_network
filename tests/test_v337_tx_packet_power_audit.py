@@ -112,7 +112,7 @@ def _mixed_data_hello_interference(
     _source_overlap_energy_v319(s,d,e,100,0.1)
     idx=d.n_radio+2*0*d.n_radio+2
     out[e,0]=s.rx_interf_energy[e,idx]
-    out[e,1]=_source_frame_sinr_v319(s,d,e,0,2,0,100,4.3895770929e-13)
+    out[e,1]=_source_frame_sinr_v319(s.radio_alive,s.rx_interf_energy,s.rx_rf_exposure_v383,d,e,0,2,0,100,4.3895770929e-13)
     out[e,2]=s.frame_tx_power[e,0]
     out[e,3]=s.frame_tx_power[e,1]
 
@@ -193,7 +193,7 @@ def _same_radio_hello_and_network_ack_probe(
     _source_overlap_energy_v319(s,d,e,100,0.1)
     idx=n+(2*1+1)*n+2
     out[e,0]=s.rx_interf_energy[e,idx]
-    out[e,1]=_source_frame_sinr_v319(s,d,e,1,2,1,100,4.3895770929e-13)
+    out[e,1]=_source_frame_sinr_v319(s.radio_alive,s.rx_interf_energy,s.rx_rf_exposure_v383,d,e,1,2,1,100,4.3895770929e-13)
     out[e,2]=s.frame_tx_power[e,1]
 
 

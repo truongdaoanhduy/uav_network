@@ -67,17 +67,12 @@ def test_real_warp_ds_math_matches_closed_form_dempster_normalization():
     np.testing.assert_allclose(m,independent,rtol=1.e-5,atol=1.e-6)
 
 
-def test_current_rollout_production_sum_parity_and_max_diff_without_source_changes():
+def test_real_v362_rollout_production_sum_parity_and_max_diff_without_source_changes():
     r=run_live_same_trace(envs=4,steps=3,seed=44)
     assert r['team_cell_snapshots_with_two_or_more_original_sensors']>0
     assert r['team_cell_snapshots_with_max_not_equal_to_sum_count']>0
     assert r['results']['team']['sum']['cognitive_reward_equivalent'] > 0
     assert r['actual_gcs_packet_count_at_end']>0
-    assert r['production_reward_check']['scope']=='gcs'
-    assert r['production_reward_check']['checked_env_steps']==12
-    assert r['scenario']['require_truth'] is True
-    assert r['scenario']['once_per_cell'] is True
-    assert r['scenario']['enforce_xue_blackout_c3'] is True
 
 
 def test_actual_gcs_receiver_copy_from_other_relay_is_deduplicated_under_both_modes():

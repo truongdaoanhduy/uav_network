@@ -47,11 +47,17 @@ def _obs95(world,last_hello,last_data,*,max_power_w:float=.5,learner_device:str|
     last_data=last_data.to(device=device,dtype=torch.float32)
     # Last selected local RF powers are known *to this UAV*, not peer oracle.
     # They are part of Markov observation as normalized actions in [-1,1].
-    h=_normalize_prior_power_v385(last_hello,max_power_w,strict_host_checks=strict_host_checks).unsqueeze(-1)
-    d=_normalize_prior_power_v385(last_data,max_power_w,strict_host_checks=strict_host_checks).unsqueeze(-1)
+    # D5-12: ALIVE prior -1 represents a chosen minimum RF power, whereas
+    # DEAD UAV RF action is undefined. Encode dead priors as neutral 0 and
+    # expose the unambiguous alive bit already present in the local Actor.
+    radio=wp.to_torch(world.network.data['radio_alive'])[:,:6].to(device=device)
+    alive=(radio!=0).unsqueeze(-1)
+    h=torch.where(alive,_normalize_prior_power_v385(last_hello,max_power_w,strict_host_checks=strict_host_checks).unsqueeze(-1),0.)
+    d=torch.where(alive,_normalize_prior_power_v385(last_data,max_power_w,strict_host_checks=strict_host_checks).unsqueeze(-1),0.)
     parts=[o,h,d]
     if prior_ack is not None:
-        parts.append(_normalize_prior_power_v385(prior_ack.to(device=device,dtype=torch.float32),max_power_w,strict_host_checks=strict_host_checks).unsqueeze(-1))
+        ap=_normalize_prior_power_v385(prior_ack.to(device=device,dtype=torch.float32),max_power_w,strict_host_checks=strict_host_checks).unsqueeze(-1)
+        parts.append(torch.where(alive,ap,0.))
     if include_mask:
         mask=recipient_mask_v341(world,learner_device=device)
         parts.append(mask.float())

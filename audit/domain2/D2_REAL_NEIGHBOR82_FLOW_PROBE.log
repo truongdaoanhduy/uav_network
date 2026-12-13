@@ -1,0 +1,48 @@
+Warp CUDA warning: Could not find or load the NVIDIA CUDA driver. GPU execution will not be available.
+Warp 1.18.0 initialized:
+   CUDA Toolkit 13.4, CUDA driver not available (NVRTC compilation available)
+   Devices:
+     "cpu"      : "x86_64"
+   Kernel cache:
+     /home/aduy/.cache/warp/1.18.0
+Module zhang_xue.gpu.kernels.reset_v67 6e813e0 load on device 'cpu' took 1.49 ms  (cached)
+Module zhang_xue.gpu.kernels.blackout_aoi_v395 b538dff load on device 'cpu' took 0.27 ms  (cached)
+Module zhang_xue.gpu.kernels.random_scene_v230 9e85a69 load on device 'cpu' took 0.26 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_reset_obs ab99565 load on device 'cpu' took 0.26 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v93_validation c4153a1 load on device 'cpu' took 0.32 ms  (cached)
+Module zhang_xue.gpu.kernels.gcs_rf_v323 ce45e95 load on device 'cpu' took 0.20 ms  (cached)
+Module zhang_xue.gpu.kernels.phy_v67 302e553 load on device 'cpu' took 0.23 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v89_hello_peer 558f3ea load on device 'cpu' took 0.27 ms  (cached)
+Module scripts.gpu.one_hop_world_v365 65db532 load on device 'cpu' took 0.20 ms  (cached)
+Module step_v67_masked_688438e3 94fd17a load on device 'cpu' took 0.53 ms  (cached)
+Module zhang_xue.gpu.kernels.inject_v67 a89e28c load on device 'cpu' took 0.31 ms  (cached)
+RAW True ETA 0.0 NEIGHBOR True C3 True
+Module zhang_xue.gpu.kernels.dest_v341 9c9f246 load on device 'cpu' took 0.33 ms  (cached)
+Module zhang_xue.gpu.kernels.energy_preflight_v383 5c664f0 load on device 'cpu' took 0.30 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_energy_v252 093744f load on device 'cpu' took 0.20 ms  (cached)
+Module zhang_xue.gpu.kernels.events_v67 8450432 load on device 'cpu' took 0.31 ms  (cached)
+Module zhang_xue.gpu.kernels.radio_energy_v383 602fd2e load on device 'cpu' took 0.21 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v80_shield 1ebbdae load on device 'cpu' took 0.30 ms  (cached)
+Module zhang_xue.gpu.zhang_no_shield_v284 d9b52c7 load on device 'cpu' took 0.30 ms  (cached)
+Module zhang_xue.gpu.kernels.sensing_v267 ba5a8e5 load on device 'cpu' took 0.24 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_kernels 1e4fc50 load on device 'cpu' took 0.31 ms  (cached)
+Module zhang_xue.gpu.mission_v288 8a316fa load on device 'cpu' took 0.31 ms  (cached)
+0 GCS 0 ACK 0 PDR 0 novel 0 overflow 0
+1 GCS 6 ACK 6 PDR 6 novel 51 overflow 0
+2 GCS 12 ACK 12 PDR 12 novel 102 overflow 0
+3 GCS 18 ACK 18 PDR 18 novel 153 overflow 0
+4 GCS 24 ACK 24 PDR 24 novel 204 overflow 0
+5 GCS 30 ACK 30 PDR 30 novel 255 overflow 0
+6 GCS 36 ACK 36 PDR 36 novel 306 overflow 0
+7 GCS 42 ACK 42 PDR 42 novel 357 overflow 0
+8 GCS 48 ACK 48 PDR 48 novel 408 overflow 0
+9 GCS 54 ACK 54 PDR 54 novel 459 overflow 0
+10 GCS 60 ACK 60 PDR 60 novel 510 overflow 0
+11 GCS 66 ACK 66 PDR 66 novel 561 overflow 0
+12 GCS 72 ACK 72 PDR 72 novel 612 overflow 0
+13 GCS 78 ACK 78 PDR 78 novel 663 overflow 0
+14 GCS 84 ACK 84 PDR 84 novel 714 overflow 0
+15 GCS 90 ACK 90 PDR 90 novel 765 overflow 0
+16 GCS 96 ACK 96 PDR 96 novel 816 overflow 0
+17 GCS 102 ACK 102 PDR 102 novel 867 overflow 0
+ALL 51 gcs_maxgain [196]

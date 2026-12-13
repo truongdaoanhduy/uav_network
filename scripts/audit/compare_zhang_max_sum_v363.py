@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Fixed-trajectory audit of Zhang Eq.(16) MAX versus origin-unique SUM.
+"""V363 read-only, fixed-trajectory audit of Zhang Eq.(16) MAX vs V362 SUM.
 
-Uses current production Warp DS arithmetic, real sensing and DSDV PHY/MAC worlds.
+Uses *the real V362 Warp DS arithmetic*, real sensing and DSDV PHY/MAC worlds.
 No production fused DS kernel, Actor/critic, reward, replay, or locked gate is
 modified. Counterfactual MAX/SUM only evaluate the *same* collected evidence.
 """
@@ -49,7 +49,7 @@ def _mass_from_source_counts_v363(
 
 
 def mass_via_real_warp_ds(positive: np.ndarray, negative: np.ndarray, logmf: float, logme: float) -> np.ndarray:
-    """Calls the current production Warp `_ds_v79`."""
+    """Calls V362 production Warp `_ds_v79` rather than a new approximation."""
     assert positive.shape == negative.shape
     size = positive.size
     p = wp.array(np.ascontiguousarray(positive.reshape(-1), dtype=np.float32), dtype=wp.float32, device='cpu')
@@ -116,17 +116,14 @@ def run_live_same_trace(*,envs:int,steps:int,seed:int):
     if envs<=0 or steps<=0 or steps>1000:raise ValueError('invalid rollout shape')
     torch.manual_seed(seed)
     np.random.seed(seed)
-    # Opt into SUM solely for this historical MAX/SUM comparison. Other
-    # current world defaults (GCS scope, truth and once-per-cell) stay active.
+    # V364 production defaults to MAX; historical V363 fixed-trace audit
+    # deliberately starts from the frozen SUM reference baseline, then
+    # post-hoc compares BOTH modes on identical sensed/networked data.
     world=make_radio_energy_world_v345(envs=envs,seed=seed,enabled=True,
                                        idle_power_w=.20,rx_power_w=.25,
                                        zhang_max_fusion_v364=False)
     params=world.params
     assert params.static_raw_count and params.ds_aoi_eta==0 and params.confirm_th==THRESHOLD
-    production_scope='gcs' if params.enforce_xue_blackout_c3_v395 else 'team'
-    production_above=np.zeros((envs,GRID_CELLS),dtype=bool)
-    production_check={'scope':production_scope,'mode':'sum','checked_env_steps':0,
-                      'cognitive_reward':0.,'discovery_reward':0.}
     model=HybridMATD3V344(obs_dim=95,device='cpu',seed=seed)
     last_hello=torch.full((envs,NUM_UAVS),.1)
     last_data=last_hello.clone()
@@ -171,27 +168,14 @@ def run_live_same_trace(*,envs:int,steps:int,seed:int):
                 before=previous[scope][mode]
                 delta=(before[:,:,2]-m[:,:,2]).sum(axis=1)*OMEGA1
                 crossing=(np.logical_and(m[:,:,0]>=THRESHOLD,before[:,:,0]<THRESHOLD)).sum(axis=1)*OMEGA2
-                if scope==production_scope and mode=='sum':
-                    # The paper-style counterfactual crossing below is not
-                    # the current task reward: apply its actual truth/once
-                    # contract independently when checking the live kernel.
-                    found=m[:,:,0]>=THRESHOLD
-                    if params.zhang_require_truth_v395:
-                        found=found & truth
-                    discovery=(found & ~production_above).sum(axis=1)*OMEGA2
-                    expected_cognitive=np.where(eligible,delta,0.)
-                    expected_discovery=np.where(eligible,discovery,0.)
-                    np.testing.assert_allclose(expected_cognitive,
-                        world.buffers['v288_cognitive_bonus'].numpy(),atol=1.e-3,rtol=2.e-4)
-                    np.testing.assert_allclose(expected_discovery,
-                        world.buffers['v288_discovery_bonus'].numpy(),atol=1.e-5,rtol=0.)
-                    if params.zhang_once_per_cell_v387:
-                        production_above[eligible] |= found[eligible]
-                    else:
-                        production_above[eligible] = found[eligible]
-                    production_check['checked_env_steps'] += envs
-                    production_check['cognitive_reward'] += float(expected_cognitive.sum())
-                    production_check['discovery_reward'] += float(expected_discovery.sum())
+                if scope=='team' and mode=='sum':
+                    # Ground the counterfactual audit in the PRODUCTION reward:
+                    # the SUM case must match the actual V288 Eq27/28 kernels,
+                    # including the blocked/failed world reward suppression.
+                    np.testing.assert_allclose(delta[eligible],
+                        world.buffers['v288_cognitive_bonus'].numpy()[eligible],atol=1.e-3,rtol=2.e-4)
+                    np.testing.assert_allclose(crossing[eligible],
+                        world.buffers['v288_discovery_bonus'].numpy()[eligible],atol=1.e-5,rtol=0.)
                 total[scope][mode]['cognitive_reward_equivalent']+=float(delta[eligible].sum())
                 total[scope][mode]['crossing_reward_equivalent']+=float(crossing[eligible].sum())
                 total[scope][mode]['changed_steps']+=int(np.count_nonzero(np.logical_and(eligible,np.any(np.abs(m-before)>1.e-6,axis=(1,2)))))
@@ -207,15 +191,11 @@ def run_live_same_trace(*,envs:int,steps:int,seed:int):
         latest_real=net['stats_gcs'].numpy()
     gcs_delivery_total=int(np.sum(latest_real))
     return {
-        'profile':'V397_CURRENT_WORLD_FIXED_TRAJECTORY_POSTHOC_DS_COMPARISON',
+        'profile':'V363_FIXED_REAL_V362_TRAJECTORY_POSTHOC_DS_COMPARISON',
         'envs':envs,'steps':steps,'seed':seed,
         'scenario':{'ds_mf':params.ds_mf,'ds_me':params.ds_me,'confirm_threshold':THRESHOLD,
                     'ds_aoi_eta':params.ds_aoi_eta,'static_raw_count':bool(params.static_raw_count),
-                    'routing':'DSDV + UavNetSim-based PHY/MAC','reward_cognitive_coefficient':OMEGA1,'reward_crossing_coefficient':OMEGA2,
-                    'enforce_xue_blackout_c3':bool(params.enforce_xue_blackout_c3_v395),
-                    'require_truth':bool(params.zhang_require_truth_v395),
-                    'once_per_cell':bool(params.zhang_once_per_cell_v387)},
-        'production_reward_check':production_check,
+                    'routing':'DSDV + UavNetSim-based PHY/MAC','reward_cognitive_coefficient':OMEGA1,'reward_crossing_coefficient':OMEGA2},
         'actual_gcs_packet_count_at_end':gcs_delivery_total,
         'gcs_known_cells_at_end':snapshot_gcs_known,
         'world_steps_with_eligible_reward':valid_steps,
@@ -224,7 +204,7 @@ def run_live_same_trace(*,envs:int,steps:int,seed:int):
         'team_cell_snapshots_with_two_or_more_original_sensors':cross_cells,
         'team_cell_snapshots_with_max_not_equal_to_sum_count':different,
         'results':total,
-        'interpretation':'Both variants use identical current-world origin-resolved sensors and network packet delivery. MAX vs SUM is evaluated post hoc using production Warp DS. The counterfactual crossing metric is ungated; production_reward_check separately checks the actual scope, truth, once-per-cell and blocked-world rules. This is not a frozen V362 reproduction. Actions come from an UNTRAINED random-exploration Hybrid MATD3 actor using SUM-based observation; no actor updates or counterfactual MAX policy interaction.',
+        'interpretation':'Both variants use identical, actual V362 origin-resolved sensors and network packet delivery. MAX vs SUM is evaluated post hoc using the production Warp DS function. Actions are generated by an UNTRAINED random-exploration Hybrid MATD3 actor using SUM-based observation; no actor updates or counterfactual MAX policy interaction.',
     }
 
 

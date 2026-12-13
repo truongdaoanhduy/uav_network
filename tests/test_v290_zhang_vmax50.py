@@ -16,7 +16,7 @@ NEW=ROOT/'research/zhang_xue/configs/scenario_v290_zhang_vmax50_h1000_h50_b20_t4
 
 def _world(device='cpu',envs=2):
     p=GPUWorldV80Params.from_yaml(NEW,envs=envs,device=device,seed=44,
-        zhang_force_action=True,zhang_reward_no_shield=True,r_tp=0.0,
+        zhang_force_action=True,zhang_reward_no_shield=True,
         emit_pooled_observation=False,
         scenario_overrides=['w_loc_team=0.0','exploration_reward_mode=ds_ignorance'])
     return WarpParallelMissionV288(p)
@@ -75,9 +75,7 @@ def test_force_dynamics_reaches_50_caps_at_50_and_obs_normalized(device):
     assert (pos[:,:6,0]-initial[...,0]).min().item()>=270.
     # Energy reservation is correctly derived from the higher maximum speed.
     from zhang_xue.mobility.rotary_energy import steady_full_step_reserve_j
-    # This legacy non-DSDV profile has no parallel ACK reserve; the current
-    # FP32 preflight still includes its documented 1e-5 safety margin.
-    assert w.full_step_reserve_j==pytest.approx(steady_full_step_reserve_j(50.,1.,0.1)*1.00001)
+    assert w.full_step_reserve_j==pytest.approx(steady_full_step_reserve_j(50.,1.,0.1))
     assert w.full_step_reserve_j>1000
 
 

@@ -97,10 +97,7 @@ class TestV122ScenarioFixesAndGates(unittest.TestCase):
         self.assertEqual(revisit_cooldown_horizon_s(0.0, 0.05), 0)
 
         # Burst of 2 consecutive correlated FPs from same UAV must NOT confirm under cooldown=9
-        # This experiment assumes independent origins and therefore requests SUM.
-        # The current Zhang MAX default is separately covered by the D2-17 tests.
-        mit = DSCorrelationMitigator(num_uavs=6, num_cells=400,
-            mode="revisit_cooldown", cooldown_s=9, fusion_mode="sum")
+        mit = DSCorrelationMitigator(num_uavs=6, num_cells=400, mode="revisit_cooldown", cooldown_s=9)
         mit.record(uav_id=0, cell_id=10, det=True, step_s=1)
         mit.record(uav_id=0, cell_id=10, det=True, step_s=2)  # suppressed by cooldown
         m_t, _, m_u = mit.fused_cell(10, mf=0.80, me=0.80)

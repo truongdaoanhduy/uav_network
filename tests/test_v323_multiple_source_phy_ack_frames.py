@@ -58,17 +58,17 @@ def kernel_two_phy_acks(s:NetworkBuffersV67,d:SimDimsV67,out:wp.array2d(dtype=wp
     s.direct_ack_dst[e,0+r_n]=wp.int8(1)
     s.dsdv_purge_due[e,0+5*r_n]=6
     _source_overlap_energy_v319(s,d,e,180,float(UAVNETSIM_TX_POWER_W))
-    ack0=_source_frame_sinr_v319(s,d,e,0,1,1,100,float(UAVNETSIM_NOISE_W))
+    ack0=_source_frame_sinr_v319(s.radio_alive,s.rx_interf_energy,s.rx_rf_exposure_v383,d,e,0,1,1,100,float(UAVNETSIM_NOISE_W))
     out[e,1]=4.3429448190325175*wp.log(ack0)
     s.direct_ack_end[e,0]=NEVER_US
     _source_overlap_energy_v319(s,d,e,190,float(UAVNETSIM_TX_POWER_W))
-    ack1=_source_frame_sinr_v319(s,d,e,0,1,2,100,float(UAVNETSIM_NOISE_W))
+    ack1=_source_frame_sinr_v319(s.radio_alive,s.rx_interf_energy,s.rx_rf_exposure_v383,d,e,0,1,2,100,float(UAVNETSIM_NOISE_W))
     out[e,2]=4.3429448190325175*wp.log(ack1)
     s.direct_ack_end[e,0+r_n]=NEVER_US
     _source_overlap_energy_v319(s,d,e,260,float(UAVNETSIM_TX_POWER_W))
     s.state[e,2]=wp.int8(ST_IDLE)
     _source_overlap_energy_v319(s,d,e,300,float(UAVNETSIM_TX_POWER_W))
-    main=_source_frame_sinr_v319(s,d,e,0,1,0,300,float(UAVNETSIM_NOISE_W))
+    main=_source_frame_sinr_v319(s.radio_alive,s.rx_interf_energy,s.rx_rf_exposure_v383,d,e,0,1,0,300,float(UAVNETSIM_NOISE_W))
     out[e,0]=4.3429448190325175*wp.log(main)
 @pytest.mark.parametrize('device',['cpu','cuda:0'])
 def test_two_source_direct_acks_simultaneously_with_main_data(device):

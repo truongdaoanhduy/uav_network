@@ -54,7 +54,7 @@ def compute_channel_gain_v67_np(
     def _in_bo(x: float, y: float) -> bool:
         # Mirror Warp _in_blackout_v67: the Manhattan mask is limited to
         # grid cells; coordinates outside the world are not grid cell (0,0).
-        if blackout_shape == 'manhattan' and (x<0.0 or y<0.0 or x>=grid_w*cell_size_m or y>=grid_w*cell_size_m):
+        if blackout_shape == 'manhattan' and (x<0.0 or y<0.0 or x>grid_w*cell_size_m or y>grid_w*cell_size_m):
             return False
         cx = max(0, min(grid_w - 1, int(math.floor(x / cell_size_m))))
         cy = max(0, min(grid_w - 1, int(math.floor(y / cell_size_m))))
@@ -140,7 +140,7 @@ if HAS_WARP:
         x: float, y: float, grid_w: int, cell_size_m: float,
         blackout_xy: wp.array2d(dtype=wp.int32), n_bo: int, blackout_r: int, bo_off: int, bo_stride: int, blackout_shape_id: int,
     ) -> int:
-        if blackout_shape_id == 0 and (x<0.0 or y<0.0 or x>=float(grid_w)*cell_size_m or y>=float(grid_w)*cell_size_m):
+        if blackout_shape_id == 0 and (x<0.0 or y<0.0 or x>float(grid_w)*cell_size_m or y>float(grid_w)*cell_size_m):
             return 0
         cx = wp.clamp(int(wp.floor(x / cell_size_m)), 0, grid_w - 1)
         cy = wp.clamp(int(wp.floor(y / cell_size_m)), 0, grid_w - 1)
@@ -293,3 +293,31 @@ if HAS_WARP:
         e, i = wp.tid()
         if failed[e] == wp.uint8(0):
             _compute_channel_gain_v67_lane(e, i, pos, alive, buildings, blackout_xy, gain, n_radio, n_bld, n_bo, blackout_r, grid_w, cell_size_m, obstacle_model_id, per_building_loss_db, b_stride, bo_stride, blackout_shape_id)
+
+
+if HAS_WARP:
+    @wp.kernel
+    def update_radio_blackout_v396(
+        pos: wp.array3d(dtype=wp.float32),
+        alive: wp.array2d(dtype=wp.uint8),
+        blackout_xy: wp.array2d(dtype=wp.int32),
+        radio_blackout: wp.array2d(dtype=wp.uint8),
+        n_radio: int, n_bo: int, blackout_r: int,
+        grid_w: int, cell_size_m: float, bo_stride: int, blackout_shape_id: int,
+        failed: wp.array(dtype=wp.uint8),
+    ):
+        """V395 Neighbor82 only: snapshot blackout at RF time, *not* battery death.
+
+        This distinct MAC gate prevents TX into gain=0. Legacy DSDV/SimPy
+        parity kernels do not use the new gate; the array stays zero there.
+        """
+        e,r=wp.tid()
+        if r>=n_radio or failed[e]!=wp.uint8(0):
+            return
+        if alive[e,r]==wp.uint8(0):
+            radio_blackout[e,r]=wp.uint8(0)
+            return
+        x=pos[e,r,0];y=pos[e,r,1]
+        radio_blackout[e,r]=wp.uint8(_in_blackout_v67(
+            x,y,grid_w,cell_size_m,blackout_xy,n_bo,blackout_r,
+            e*bo_stride,bo_stride,blackout_shape_id))

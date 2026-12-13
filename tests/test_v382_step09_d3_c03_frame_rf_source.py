@@ -10,7 +10,7 @@ def _frame_power_probe(s:NetworkBuffersV67,d:SimDimsV67,out:wp.array(dtype=wp.fl
     e=wp.tid()
     s.state[e,0]=wp.int8(ST_TX)
     s.frame_tx_power[e,0]=0.025
-    out[e]=_v337_main_tx_w(s,d,e,0,0.1)
+    out[e]=_v337_main_tx_w(s.frame_tx_power,s.state,d,e,0,0.1)
 
 @pytest.mark.parametrize('hello_control,data_control,route_mode',[
     (0,1,2),  # DATA-only learned power

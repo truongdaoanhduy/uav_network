@@ -17,11 +17,7 @@ V291=ROOT/'research/zhang_xue/configs/scenario_v291_zhang_confirm95_h1000_h50_b2
 
 def _world(device='cpu',envs=2):
     params=GPUWorldV80Params.from_yaml(V291,envs=envs,device=device,seed=44,
-        zhang_force_action=True,zhang_reward_no_shield=True,r_tp=0.0,emit_pooled_observation=False,
-        # Isolate the historical local Eq28 threshold, as the V288 formula
-        # tests do. Current C3/truth-gated defaults have separate regressions.
-        enforce_xue_blackout_c3_v395=False,zhang_require_truth_v395=False,
-        zhang_once_per_cell_v387=False,
+        zhang_force_action=True,zhang_reward_no_shield=True,emit_pooled_observation=False,
         scenario_overrides=['w_loc_team=0','exploration_reward_mode=ds_ignorance'])
     return WarpParallelMissionV288(params)
 

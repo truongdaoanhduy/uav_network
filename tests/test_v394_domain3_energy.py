@@ -25,6 +25,9 @@ def _debit(n,battery=100.,comp=0.,tx_us=100000,extra=0.,slope=5.,
     d['data_tx_airtime_us'].zero_();d['ack_extra_energy_j_v392'].zero_()
     d['hello_extra_energy_j'].zero_();d['data_extra_energy_j'].zero_()
     d['tx_airtime'].numpy()[0,0]=tx_us
+    # A positive mode-2 TX necessarily occupies the union airtime window.
+    d['tx_union_airtime_us_v388'].zero_()
+    d['tx_union_airtime_us_v388'].numpy()[0,0]=tx_us
     d['tx_power_current'].numpy()[0]=base_power
     if extra!=0.:
         n.dims.ack_power_control_v392=1
@@ -66,7 +69,7 @@ def test_d3_19_tiny_negative_pa_delta_not_fatal_but_large_is():
 def _probe_latched_legacy_ack(s:NetworkBuffersV67,d:SimDimsV67,out:wp.array(dtype=wp.float32)):
     s.state[0,0]=wp.int8(ST_TX_ACK)
     s.frame_tx_power[0,0]=.4
-    out[0]=_v337_main_tx_w(s,d,0,0,.1)
+    out[0]=_v337_main_tx_w(s.frame_tx_power,s.state,d,0,0,.1)
 
 
 def test_d3_05_legacy_ack_uses_frame_snapshot():
@@ -86,7 +89,7 @@ def _probe_ack_channel(s:NetworkBuffersV67,d:SimDimsV67,out:wp.array(dtype=wp.fl
     s.state[0,1]=wp.int8(ST_TX)
     s.frame_tx_power[0,1]=.2
     s.gain[0,1,2]=.005
-    out[0]=_sum_interf_v67(s,d,0,2,0,.1)
+    out[0]=_sum_interf_v67(s.direct_ack_end,s.direct_ack_power_v392,s.dsdv_purge_due,s.frame_tx_power,s.gain,s.now,s.radio_alive,s.rx_lock_direct_ack,s.state,d,0,2,0,.1)
 
 
 def test_d3_17_direct_ack_lock_uses_ack_not_main_channel():

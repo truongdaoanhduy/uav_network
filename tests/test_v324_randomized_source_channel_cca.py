@@ -4,6 +4,7 @@ Replays the same packet channel choices and frame activeness; tests LoS/NLoS,
 multiple source PHY ACKs, near/far nodes and summed channel-filtered energy.
 Warp SplitMix64 and Python Random sequences are intentionally NOT compared.
 """
+from zhang_xue.gpu.network_view_v411_busy_v67 import NV411_busy_v67_0,NV411_busy_v67_1
 from pathlib import Path
 import math
 import sys
@@ -51,8 +52,9 @@ def _channel_cca_probe_128(s:NetworkBuffersV67,d:SimDimsV67,
     s.now[e]=100
     s.q_count[e,1]=wp.uint8(1)
     s.q_used[e,1,0]=wp.uint8(1)
-    s.q_dst[e,1,0]=wp.int8(0)  # Live destination is required by V384 CCA owner selection.
     s.q_order[e,1,0]=wp.uint8(0)
+    # The source comparison requires a routable synthetic destination 0.
+    s.q_dst[e,1,0]=wp.int8(0)
     # Include a valid next-hop and expiry; otherwise _busy_v67 correctly
     # refuses to select the synthetic packet, defaulting to channel 1.
     s.q_expiry[e,1,0]=wp.int32(200)
@@ -71,7 +73,7 @@ def _channel_cca_probe_128(s:NetworkBuffersV67,d:SimDimsV67,
     if enabled[e,3]!=0:
         s.state[e,3]=wp.int8(ST_TX)
         s.dsdv_purge_due[e,3+2*n]=choices[e,4]
-    output[e]=_busy_v67(s,d,e,1,float(UAVNETSIM_TX_POWER_W),float(UAVNETSIM_CCA_W))
+    output[e]=_busy_v67(NV411_busy_v67_0(active_slot=s.active_slot,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_expiry=s.q_expiry),NV411_busy_v67_1(q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,state=s.state),d,e,1,float(UAVNETSIM_TX_POWER_W),float(UAVNETSIM_CCA_W))
 
 
 @pytest.mark.parametrize('device',['cpu','cuda:0'])

@@ -127,6 +127,7 @@ if HAS_WARP:
             s.dsdv_purge_due[e,r + 3*dims.n_radio] = wp.int32(1)
             s.dsdv_purge_due[e,r + 4*dims.n_radio] = wp.int32(1)
             s.radio_alive[e, r] = wp.uint8(1)
+            s.radio_in_blackout_v396[e, r] = wp.uint8(0)
             s.state[e, r] = wp.int8(ST_IDLE)
             s.deadline[e, r] = NEVER_US
             s.wait_ack_deadline[e, r] = NEVER_US
@@ -142,7 +143,7 @@ if HAS_WARP:
             s.hello_pending[e, r] = wp.uint8(0)
             s.dsdv_purge_due[e, r] = (DSDV_PURGE_US if dims.route_mode == 2 and dims.neighbor82_v377 == 0
                                      else NEVER_US)  # V379: no unused DSDV purge events in Neighbor82
-            s.dsdv_purge_due[e, r + dims.n_radio] = DSDV_WAITING_POLL_US if dims.route_mode == 2 else NEVER_US
+            s.dsdv_purge_due[e, r + dims.n_radio] = DSDV_WAITING_POLL_US if dims.route_mode == 2 and dims.neighbor82_v377 == 0 else NEVER_US
             s.dsdv_ctrl_head[e, r] = wp.uint8(0)
             s.dsdv_ctrl_count[e, r] = wp.uint8(0)
             s.tx_arrival_next[e, r] = 1
@@ -234,6 +235,7 @@ if HAS_WARP:
                 s.q_arrival[e, r, q] = 0
                 s.q_expiry[e,r,q + 2*dims.q_cap] = wp.int32(1)
                 s.q_expiry[e,r,q + dims.q_cap] = 0
+                s.q_expiry[e,r,q + 3*dims.q_cap] = 0  # immutable-birth extension counter
             for d in range(dims.n_radio):
                 s.gain[e, r, d] = 0.0
                 s.route_hop[e, r, d] = wp.int8(-1)

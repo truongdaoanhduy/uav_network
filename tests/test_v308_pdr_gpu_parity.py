@@ -14,12 +14,12 @@ def _v308_batch_two_gcs_each_source(s:NetworkBuffersV67,n_uav:int):
         # Both seq values map to the same seq%128, but dedicated offer_idx must not.
         a=src*3+1
         b=a+128
-        pdr_offer_v251(s,e,src,a,PKT_TTL_US)
-        pdr_offer_v251(s,e,src,b,PKT_TTL_US+500_000)
+        pdr_offer_v251(s.pdr_cohort_v308_enabled,s.pdr_expiry,s.pdr_expiry_v308,s.pdr_gcs_offered,s.pdr_invalid,s.pdr_offer_idx,s.pdr_seq,s.pdr_seq_v308,e,src,a,PKT_TTL_US)
+        pdr_offer_v251(s.pdr_cohort_v308_enabled,s.pdr_expiry,s.pdr_expiry_v308,s.pdr_gcs_offered,s.pdr_invalid,s.pdr_offer_idx,s.pdr_seq,s.pdr_seq_v308,e,src,b,PKT_TTL_US+500_000)
         s.now[e]=600_000
-        pdr_receive_v251(s,e,src,b,PKT_TTL_US+500_000)
-        pdr_receive_v251(s,e,src,a,PKT_TTL_US)
-        pdr_receive_v251(s,e,src,b,PKT_TTL_US+500_000)
+        pdr_receive_v251(s.now,s.pdr_cohort_v308_enabled,s.pdr_expiry,s.pdr_expiry_v308,s.pdr_gcs_received,s.pdr_invalid,s.pdr_offer_idx,s.pdr_seq,s.pdr_seq_v308,e,src,b,PKT_TTL_US+500_000)
+        pdr_receive_v251(s.now,s.pdr_cohort_v308_enabled,s.pdr_expiry,s.pdr_expiry_v308,s.pdr_gcs_received,s.pdr_invalid,s.pdr_offer_idx,s.pdr_seq,s.pdr_seq_v308,e,src,a,PKT_TTL_US)
+        pdr_receive_v251(s.now,s.pdr_cohort_v308_enabled,s.pdr_expiry,s.pdr_expiry_v308,s.pdr_gcs_received,s.pdr_invalid,s.pdr_offer_idx,s.pdr_seq,s.pdr_seq_v308,e,src,b,PKT_TTL_US+500_000)
 
 
 @wp.kernel
@@ -27,7 +27,7 @@ def _v308_batch_overflow(s:NetworkBuffersV67):
     e=wp.tid()
     for seq in range(PDR_RING_V308+1):
         # All 129 offers live at ~6.4s, 50ms spacing.
-        pdr_offer_v251(s,e,0,seq+1,PKT_TTL_US+seq*50_000)
+        pdr_offer_v251(s.pdr_cohort_v308_enabled,s.pdr_expiry,s.pdr_expiry_v308,s.pdr_gcs_offered,s.pdr_invalid,s.pdr_offer_idx,s.pdr_seq,s.pdr_seq_v308,e,0,seq+1,PKT_TTL_US+seq*50_000)
 
 
 @pytest.mark.parametrize("device",["cpu","cuda:0"])

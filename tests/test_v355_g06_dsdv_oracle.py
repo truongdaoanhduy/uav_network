@@ -3,6 +3,7 @@
 These tests deliberately cover cases beyond the old happy-path and do not
 alter source DSDV semantics to suit the project.
 """
+from zhang_xue.gpu.network_view_v411_v315_purge_dsdv import NV411_v315_purge_dsdv_0,NV411_v315_purge_dsdv_1
 from pathlib import Path
 from types import SimpleNamespace
 import sys
@@ -82,7 +83,7 @@ def test_original_dsdv_update_matches_warp_seq_metric_and_next_hop(
 def _trigger_purge_at(s:NetworkBuffersV67,d:SimDimsV67,time_us:int):
     e=wp.tid()
     s.now[e]=time_us
-    _v315_purge_dsdv(s,d,e,0,time_us)
+    _v315_purge_dsdv(NV411_v315_purge_dsdv_0(dsdv_control_enqueued=s.dsdv_control_enqueued,dsdv_control_lost=s.dsdv_control_lost,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_count=s.dsdv_ctrl_count,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_last_nh=s.dsdv_last_nh,dsdv_trigger_generated=s.dsdv_trigger_generated,hello_pending=s.hello_pending,hello_rng=s.hello_rng,next_pid=s.next_pid,overflow=s.overflow,route_dist=s.route_dist,route_expiry=s.route_expiry,route_hop=s.route_hop),NV411_v315_purge_dsdv_1(route_mask=s.route_mask,route_seq=s.route_seq,stats_control_generated_v312=s.stats_control_generated_v312,tx_arrival_next=s.tx_arrival_next),d,e,0,time_us)
 
 
 @pytest.mark.parametrize('time_offset,should_expire',[(0,False),(1,True)])

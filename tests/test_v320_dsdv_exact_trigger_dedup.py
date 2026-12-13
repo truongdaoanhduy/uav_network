@@ -10,22 +10,22 @@ def check_300_unique_and_repeated(s:NetworkBuffersV67, result:wp.array2d(dtype=w
     count_new=int(0)
     count_false_duplicate=int(0)
     for j in range(300):
-        if _v315_seen_trigger(s,e,0,j+1)==0:
+        if _v315_seen_trigger(s.dsdv_seen_ids,s.overflow,e,0,j+1)==0:
             count_new+=1
         else:
             count_false_duplicate+=1
     result[e,0]=count_new
     result[e,1]=count_false_duplicate
-    result[e,2]=_v315_seen_trigger(s,e,0,1)
-    result[e,3]=_v315_seen_trigger(s,e,0,1025)
-    result[e,4]=_v315_seen_trigger(s,e,0,1025)
+    result[e,2]=_v315_seen_trigger(s.dsdv_seen_ids,s.overflow,e,0,1)
+    result[e,3]=_v315_seen_trigger(s.dsdv_seen_ids,s.overflow,e,0,1025)
+    result[e,4]=_v315_seen_trigger(s.dsdv_seen_ids,s.overflow,e,0,1025)
     result[e,5]=int(s.overflow[e])
 @wp.kernel
 def check_real_capacity_fail_closed(s:NetworkBuffersV67, result:wp.array2d(dtype=wp.int32)):
     e=wp.tid()
     for i in range(DSDV_SEEN_CAP):
         s.dsdv_seen_ids[e,0,i]=i+1
-    result[e,0]=_v315_seen_trigger(s,e,0,DSDV_SEEN_CAP+1)
+    result[e,0]=_v315_seen_trigger(s.dsdv_seen_ids,s.overflow,e,0,DSDV_SEEN_CAP+1)
     result[e,1]=int(s.overflow[e])
 
 @pytest.mark.parametrize('device',['cpu','cuda:0'])

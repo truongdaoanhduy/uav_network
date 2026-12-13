@@ -113,14 +113,14 @@ def test_greedy_best_neighbor_original_uavnetsim(device):
     _hello(net,0,1)
 
     orig=GreedyNeighborTable(SimpleNamespace(now=2000),SimpleNamespace(identifier=0))
-    orig.table[1]=[[float(x) for x in xyz[0,1]],2000]
+    orig.table[1]=[[float(x) for x in xyz[0,1]],1000]
     chosen=orig.best_neighbor(
         SimpleNamespace(identifier=0,coords=[float(x) for x in xyz[0,0]]),
         SimpleNamespace(identifier=2,coords=[float(x) for x in xyz[0,2]]),
     )
     assert chosen==1
     assert int(net.data['route_hop'].numpy()[0,0,2])==chosen
-    assert int(net.data['hello_rx_at_us'].numpy()[0,0,1])==2000  # D4-11: RX-end
+    assert int(net.data['hello_rx_at_us'].numpy()[0,0,1])==1000
 
     # If destination moves to sender side, Greedy keeps local minimum => no route.
     xyz[0,2,0]=-100.0

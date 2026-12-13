@@ -1,0 +1,1487 @@
+{
+  "source_commit": "c2703f24eb58cdb557a5f67ded5c7b0368a964ed",
+  "device": "cuda:0",
+  "upstream_source_files_clean": true,
+  "ignored_upstream_generated_bytecode_paths": [
+    "routing/qmr/__pycache__/__init__.cpython-312.pyc",
+    "routing/qmr/__pycache__/history_packets_recorder.cpython-312.pyc",
+    "routing/qmr/__pycache__/qmr.cpython-312.pyc",
+    "routing/qmr/__pycache__/qmr_config.cpython-312.pyc",
+    "routing/qmr/__pycache__/qmr_packet.cpython-312.pyc",
+    "routing/qmr/__pycache__/qmr_table.cpython-312.pyc"
+  ],
+  "stop_us": 60000,
+  "requested_cases": 12,
+  "finished_cases": 12,
+  "passed_cases": 12,
+  "full_12_case_matrix_requested": true,
+  "full_original_simpy_equivalence_proven": false,
+  "cases": [
+    {
+      "hops": 1,
+      "payload_bytes": 20,
+      "device": "cuda:0",
+      "stop_us": 60000,
+      "checks": {
+        "data_timing_exact": true,
+        "ack_timing_exact": true,
+        "same_radio_overlap_exact": true,
+        "one_unique_delivery": true,
+        "no_warp_overflow": true,
+        "direct_ack_phy_loss_count_exact": true
+      },
+      "passed": true,
+      "source_data": [
+        {
+          "src": 0,
+          "start_us": 60,
+          "end_us": 372
+        }
+      ],
+      "warp_data": [
+        {
+          "src": 0,
+          "start_us": 60,
+          "end_us": 372
+        }
+      ],
+      "source_ack": [
+        {
+          "src": 1,
+          "start_us": 382,
+          "end_us": 502
+        }
+      ],
+      "warp_ack": [
+        {
+          "src": 1,
+          "start_us": 382,
+          "end_us": 502
+        }
+      ],
+      "failed_source_ack": [],
+      "log": "/tmp/V316_FINAL_FORWARDONLY_GPU12_20B_1hop.log"
+    },
+    {
+      "hops": 2,
+      "payload_bytes": 20,
+      "device": "cuda:0",
+      "stop_us": 60000,
+      "checks": {
+        "data_timing_exact": true,
+        "ack_timing_exact": true,
+        "same_radio_overlap_exact": true,
+        "one_unique_delivery": true,
+        "no_warp_overflow": true,
+        "direct_ack_phy_loss_count_exact": true
+      },
+      "passed": true,
+      "source_data": [
+        {
+          "src": 0,
+          "start_us": 60,
+          "end_us": 372
+        },
+        {
+          "src": 1,
+          "start_us": 430,
+          "end_us": 742
+        },
+        {
+          "src": 0,
+          "start_us": 1282,
+          "end_us": 1594
+        },
+        {
+          "src": 1,
+          "start_us": 1892,
+          "end_us": 2204
+        }
+      ],
+      "warp_data": [
+        {
+          "src": 0,
+          "start_us": 60,
+          "end_us": 372
+        },
+        {
+          "src": 1,
+          "start_us": 430,
+          "end_us": 742
+        },
+        {
+          "src": 0,
+          "start_us": 1282,
+          "end_us": 1594
+        },
+        {
+          "src": 1,
+          "start_us": 1892,
+          "end_us": 2204
+        }
+      ],
+      "source_ack": [
+        {
+          "src": 1,
+          "start_us": 382,
+          "end_us": 502
+        },
+        {
+          "src": 2,
+          "start_us": 752,
+          "end_us": 872
+        },
+        {
+          "src": 1,
+          "start_us": 1604,
+          "end_us": 1724
+        },
+        {
+          "src": 2,
+          "start_us": 2214,
+          "end_us": 2334
+        }
+      ],
+      "warp_ack": [
+        {
+          "src": 1,
+          "start_us": 382,
+          "end_us": 502
+        },
+        {
+          "src": 2,
+          "start_us": 752,
+          "end_us": 872
+        },
+        {
+          "src": 1,
+          "start_us": 1604,
+          "end_us": 1724
+        },
+        {
+          "src": 2,
+          "start_us": 2214,
+          "end_us": 2334
+        }
+      ],
+      "failed_source_ack": [
+        {
+          "time_us": 502,
+          "source": 1,
+          "destination": 0,
+          "sinr_db": 2.215273126512604,
+          "reason": "sinr_below_threshold"
+        }
+      ],
+      "log": "/tmp/V316_FINAL_FORWARDONLY_GPU12_20B_2hop.log"
+    },
+    {
+      "hops": 3,
+      "payload_bytes": 20,
+      "device": "cuda:0",
+      "stop_us": 60000,
+      "checks": {
+        "data_timing_exact": true,
+        "ack_timing_exact": true,
+        "same_radio_overlap_exact": true,
+        "one_unique_delivery": true,
+        "no_warp_overflow": true,
+        "direct_ack_phy_loss_count_exact": true
+      },
+      "passed": true,
+      "source_data": [
+        {
+          "src": 0,
+          "start_us": 60,
+          "end_us": 372
+        },
+        {
+          "src": 1,
+          "start_us": 430,
+          "end_us": 742
+        },
+        {
+          "src": 2,
+          "start_us": 800,
+          "end_us": 1112
+        },
+        {
+          "src": 1,
+          "start_us": 1752,
+          "end_us": 2064
+        },
+        {
+          "src": 2,
+          "start_us": 2262,
+          "end_us": 2574
+        },
+        {
+          "src": 0,
+          "start_us": 3454,
+          "end_us": 3766
+        },
+        {
+          "src": 1,
+          "start_us": 4482,
+          "end_us": 4794
+        },
+        {
+          "src": 2,
+          "start_us": 6234,
+          "end_us": 6546
+        }
+      ],
+      "warp_data": [
+        {
+          "src": 0,
+          "start_us": 60,
+          "end_us": 372
+        },
+        {
+          "src": 1,
+          "start_us": 430,
+          "end_us": 742
+        },
+        {
+          "src": 2,
+          "start_us": 800,
+          "end_us": 1112
+        },
+        {
+          "src": 1,
+          "start_us": 1752,
+          "end_us": 2064
+        },
+        {
+          "src": 2,
+          "start_us": 2262,
+          "end_us": 2574
+        },
+        {
+          "src": 0,
+          "start_us": 3454,
+          "end_us": 3766
+        },
+        {
+          "src": 1,
+          "start_us": 4482,
+          "end_us": 4794
+        },
+        {
+          "src": 2,
+          "start_us": 6234,
+          "end_us": 6546
+        }
+      ],
+      "source_ack": [
+        {
+          "src": 1,
+          "start_us": 382,
+          "end_us": 502
+        },
+        {
+          "src": 2,
+          "start_us": 752,
+          "end_us": 872
+        },
+        {
+          "src": 3,
+          "start_us": 1122,
+          "end_us": 1242
+        },
+        {
+          "src": 2,
+          "start_us": 2074,
+          "end_us": 2194
+        },
+        {
+          "src": 3,
+          "start_us": 2584,
+          "end_us": 2704
+        },
+        {
+          "src": 1,
+          "start_us": 3776,
+          "end_us": 3896
+        },
+        {
+          "src": 2,
+          "start_us": 4804,
+          "end_us": 4924
+        },
+        {
+          "src": 3,
+          "start_us": 6556,
+          "end_us": 6676
+        }
+      ],
+      "warp_ack": [
+        {
+          "src": 1,
+          "start_us": 382,
+          "end_us": 502
+        },
+        {
+          "src": 2,
+          "start_us": 752,
+          "end_us": 872
+        },
+        {
+          "src": 3,
+          "start_us": 1122,
+          "end_us": 1242
+        },
+        {
+          "src": 2,
+          "start_us": 2074,
+          "end_us": 2194
+        },
+        {
+          "src": 3,
+          "start_us": 2584,
+          "end_us": 2704
+        },
+        {
+          "src": 1,
+          "start_us": 3776,
+          "end_us": 3896
+        },
+        {
+          "src": 2,
+          "start_us": 4804,
+          "end_us": 4924
+        },
+        {
+          "src": 3,
+          "start_us": 6556,
+          "end_us": 6676
+        }
+      ],
+      "failed_source_ack": [
+        {
+          "time_us": 502,
+          "source": 1,
+          "destination": 0,
+          "sinr_db": 2.215273126512604,
+          "reason": "sinr_below_threshold"
+        },
+        {
+          "time_us": 872,
+          "source": 2,
+          "destination": 1,
+          "sinr_db": 2.215273126512604,
+          "reason": "sinr_below_threshold"
+        }
+      ],
+      "log": "/tmp/V316_FINAL_FORWARDONLY_GPU12_20B_3hop.log"
+    },
+    {
+      "hops": 4,
+      "payload_bytes": 20,
+      "device": "cuda:0",
+      "stop_us": 60000,
+      "checks": {
+        "data_timing_exact": true,
+        "ack_timing_exact": true,
+        "same_radio_overlap_exact": true,
+        "one_unique_delivery": true,
+        "no_warp_overflow": true,
+        "direct_ack_phy_loss_count_exact": true
+      },
+      "passed": true,
+      "source_data": [
+        {
+          "src": 0,
+          "start_us": 100,
+          "end_us": 412
+        },
+        {
+          "src": 1,
+          "start_us": 770,
+          "end_us": 1082
+        },
+        {
+          "src": 2,
+          "start_us": 1280,
+          "end_us": 1592
+        },
+        {
+          "src": 3,
+          "start_us": 1810,
+          "end_us": 2122
+        }
+      ],
+      "warp_data": [
+        {
+          "src": 0,
+          "start_us": 100,
+          "end_us": 412
+        },
+        {
+          "src": 1,
+          "start_us": 770,
+          "end_us": 1082
+        },
+        {
+          "src": 2,
+          "start_us": 1280,
+          "end_us": 1592
+        },
+        {
+          "src": 3,
+          "start_us": 1810,
+          "end_us": 2122
+        }
+      ],
+      "source_ack": [
+        {
+          "src": 1,
+          "start_us": 422,
+          "end_us": 542
+        },
+        {
+          "src": 2,
+          "start_us": 1092,
+          "end_us": 1212
+        },
+        {
+          "src": 3,
+          "start_us": 1602,
+          "end_us": 1722
+        },
+        {
+          "src": 4,
+          "start_us": 2132,
+          "end_us": 2252
+        }
+      ],
+      "warp_ack": [
+        {
+          "src": 1,
+          "start_us": 422,
+          "end_us": 542
+        },
+        {
+          "src": 2,
+          "start_us": 1092,
+          "end_us": 1212
+        },
+        {
+          "src": 3,
+          "start_us": 1602,
+          "end_us": 1722
+        },
+        {
+          "src": 4,
+          "start_us": 2132,
+          "end_us": 2252
+        }
+      ],
+      "failed_source_ack": [],
+      "log": "/tmp/V316_FINAL_FORWARDONLY_GPU12_20B_4hop.log"
+    },
+    {
+      "hops": 5,
+      "payload_bytes": 20,
+      "device": "cuda:0",
+      "stop_us": 60000,
+      "checks": {
+        "data_timing_exact": true,
+        "ack_timing_exact": true,
+        "same_radio_overlap_exact": true,
+        "one_unique_delivery": true,
+        "no_warp_overflow": true,
+        "direct_ack_phy_loss_count_exact": true
+      },
+      "passed": true,
+      "source_data": [
+        {
+          "src": 0,
+          "start_us": 100,
+          "end_us": 412
+        },
+        {
+          "src": 1,
+          "start_us": 770,
+          "end_us": 1082
+        },
+        {
+          "src": 2,
+          "start_us": 1280,
+          "end_us": 1592
+        },
+        {
+          "src": 3,
+          "start_us": 1810,
+          "end_us": 2122
+        },
+        {
+          "src": 4,
+          "start_us": 2560,
+          "end_us": 2872
+        }
+      ],
+      "warp_data": [
+        {
+          "src": 0,
+          "start_us": 100,
+          "end_us": 412
+        },
+        {
+          "src": 1,
+          "start_us": 770,
+          "end_us": 1082
+        },
+        {
+          "src": 2,
+          "start_us": 1280,
+          "end_us": 1592
+        },
+        {
+          "src": 3,
+          "start_us": 1810,
+          "end_us": 2122
+        },
+        {
+          "src": 4,
+          "start_us": 2560,
+          "end_us": 2872
+        }
+      ],
+      "source_ack": [
+        {
+          "src": 1,
+          "start_us": 422,
+          "end_us": 542
+        },
+        {
+          "src": 2,
+          "start_us": 1092,
+          "end_us": 1212
+        },
+        {
+          "src": 3,
+          "start_us": 1602,
+          "end_us": 1722
+        },
+        {
+          "src": 4,
+          "start_us": 2132,
+          "end_us": 2252
+        },
+        {
+          "src": 5,
+          "start_us": 2882,
+          "end_us": 3002
+        }
+      ],
+      "warp_ack": [
+        {
+          "src": 1,
+          "start_us": 422,
+          "end_us": 542
+        },
+        {
+          "src": 2,
+          "start_us": 1092,
+          "end_us": 1212
+        },
+        {
+          "src": 3,
+          "start_us": 1602,
+          "end_us": 1722
+        },
+        {
+          "src": 4,
+          "start_us": 2132,
+          "end_us": 2252
+        },
+        {
+          "src": 5,
+          "start_us": 2882,
+          "end_us": 3002
+        }
+      ],
+      "failed_source_ack": [],
+      "log": "/tmp/V316_FINAL_FORWARDONLY_GPU12_20B_5hop.log"
+    },
+    {
+      "hops": 6,
+      "payload_bytes": 20,
+      "device": "cuda:0",
+      "stop_us": 60000,
+      "checks": {
+        "data_timing_exact": true,
+        "ack_timing_exact": true,
+        "same_radio_overlap_exact": true,
+        "one_unique_delivery": true,
+        "no_warp_overflow": true,
+        "direct_ack_phy_loss_count_exact": true
+      },
+      "passed": true,
+      "source_data": [
+        {
+          "src": 0,
+          "start_us": 100,
+          "end_us": 412
+        },
+        {
+          "src": 1,
+          "start_us": 770,
+          "end_us": 1082
+        },
+        {
+          "src": 2,
+          "start_us": 1280,
+          "end_us": 1592
+        },
+        {
+          "src": 3,
+          "start_us": 1810,
+          "end_us": 2122
+        },
+        {
+          "src": 4,
+          "start_us": 2560,
+          "end_us": 2872
+        },
+        {
+          "src": 5,
+          "start_us": 3510,
+          "end_us": 3822
+        }
+      ],
+      "warp_data": [
+        {
+          "src": 0,
+          "start_us": 100,
+          "end_us": 412
+        },
+        {
+          "src": 1,
+          "start_us": 770,
+          "end_us": 1082
+        },
+        {
+          "src": 2,
+          "start_us": 1280,
+          "end_us": 1592
+        },
+        {
+          "src": 3,
+          "start_us": 1810,
+          "end_us": 2122
+        },
+        {
+          "src": 4,
+          "start_us": 2560,
+          "end_us": 2872
+        },
+        {
+          "src": 5,
+          "start_us": 3510,
+          "end_us": 3822
+        }
+      ],
+      "source_ack": [
+        {
+          "src": 1,
+          "start_us": 422,
+          "end_us": 542
+        },
+        {
+          "src": 2,
+          "start_us": 1092,
+          "end_us": 1212
+        },
+        {
+          "src": 3,
+          "start_us": 1602,
+          "end_us": 1722
+        },
+        {
+          "src": 4,
+          "start_us": 2132,
+          "end_us": 2252
+        },
+        {
+          "src": 5,
+          "start_us": 2882,
+          "end_us": 3002
+        },
+        {
+          "src": 6,
+          "start_us": 3832,
+          "end_us": 3952
+        }
+      ],
+      "warp_ack": [
+        {
+          "src": 1,
+          "start_us": 422,
+          "end_us": 542
+        },
+        {
+          "src": 2,
+          "start_us": 1092,
+          "end_us": 1212
+        },
+        {
+          "src": 3,
+          "start_us": 1602,
+          "end_us": 1722
+        },
+        {
+          "src": 4,
+          "start_us": 2132,
+          "end_us": 2252
+        },
+        {
+          "src": 5,
+          "start_us": 2882,
+          "end_us": 3002
+        },
+        {
+          "src": 6,
+          "start_us": 3832,
+          "end_us": 3952
+        }
+      ],
+      "failed_source_ack": [],
+      "log": "/tmp/V316_FINAL_FORWARDONLY_GPU12_20B_6hop.log"
+    },
+    {
+      "hops": 1,
+      "payload_bytes": 508,
+      "device": "cuda:0",
+      "stop_us": 60000,
+      "checks": {
+        "data_timing_exact": true,
+        "ack_timing_exact": true,
+        "same_radio_overlap_exact": true,
+        "one_unique_delivery": true,
+        "no_warp_overflow": true,
+        "direct_ack_phy_loss_count_exact": true
+      },
+      "passed": true,
+      "source_data": [
+        {
+          "src": 0,
+          "start_us": 60,
+          "end_us": 2324
+        }
+      ],
+      "warp_data": [
+        {
+          "src": 0,
+          "start_us": 60,
+          "end_us": 2324
+        }
+      ],
+      "source_ack": [
+        {
+          "src": 1,
+          "start_us": 2334,
+          "end_us": 2454
+        }
+      ],
+      "warp_ack": [
+        {
+          "src": 1,
+          "start_us": 2334,
+          "end_us": 2454
+        }
+      ],
+      "failed_source_ack": [],
+      "log": "/tmp/V316_FINAL_FORWARDONLY_GPU12_508B_1hop.log"
+    },
+    {
+      "hops": 2,
+      "payload_bytes": 508,
+      "device": "cuda:0",
+      "stop_us": 60000,
+      "checks": {
+        "data_timing_exact": true,
+        "ack_timing_exact": true,
+        "same_radio_overlap_exact": true,
+        "one_unique_delivery": true,
+        "no_warp_overflow": true,
+        "direct_ack_phy_loss_count_exact": true
+      },
+      "passed": true,
+      "source_data": [
+        {
+          "src": 0,
+          "start_us": 60,
+          "end_us": 2324
+        },
+        {
+          "src": 1,
+          "start_us": 2380,
+          "end_us": 4644
+        },
+        {
+          "src": 0,
+          "start_us": 5184,
+          "end_us": 7448
+        },
+        {
+          "src": 1,
+          "start_us": 7744,
+          "end_us": 10008
+        }
+      ],
+      "warp_data": [
+        {
+          "src": 0,
+          "start_us": 60,
+          "end_us": 2324
+        },
+        {
+          "src": 1,
+          "start_us": 2380,
+          "end_us": 4644
+        },
+        {
+          "src": 0,
+          "start_us": 5184,
+          "end_us": 7448
+        },
+        {
+          "src": 1,
+          "start_us": 7744,
+          "end_us": 10008
+        }
+      ],
+      "source_ack": [
+        {
+          "src": 1,
+          "start_us": 2334,
+          "end_us": 2454
+        },
+        {
+          "src": 2,
+          "start_us": 4654,
+          "end_us": 4774
+        },
+        {
+          "src": 1,
+          "start_us": 7458,
+          "end_us": 7578
+        },
+        {
+          "src": 2,
+          "start_us": 10018,
+          "end_us": 10138
+        }
+      ],
+      "warp_ack": [
+        {
+          "src": 1,
+          "start_us": 2334,
+          "end_us": 2454
+        },
+        {
+          "src": 2,
+          "start_us": 4654,
+          "end_us": 4774
+        },
+        {
+          "src": 1,
+          "start_us": 7458,
+          "end_us": 7578
+        },
+        {
+          "src": 2,
+          "start_us": 10018,
+          "end_us": 10138
+        }
+      ],
+      "failed_source_ack": [
+        {
+          "time_us": 2454,
+          "source": 1,
+          "destination": 0,
+          "sinr_db": 2.0963677370975624,
+          "reason": "sinr_below_threshold"
+        }
+      ],
+      "log": "/tmp/V316_FINAL_FORWARDONLY_GPU12_508B_2hop.log"
+    },
+    {
+      "hops": 3,
+      "payload_bytes": 508,
+      "device": "cuda:0",
+      "stop_us": 60000,
+      "checks": {
+        "data_timing_exact": true,
+        "ack_timing_exact": true,
+        "same_radio_overlap_exact": true,
+        "one_unique_delivery": true,
+        "no_warp_overflow": true,
+        "direct_ack_phy_loss_count_exact": true
+      },
+      "passed": true,
+      "source_data": [
+        {
+          "src": 0,
+          "start_us": 60,
+          "end_us": 2324
+        },
+        {
+          "src": 1,
+          "start_us": 2380,
+          "end_us": 4644
+        },
+        {
+          "src": 2,
+          "start_us": 4700,
+          "end_us": 6964
+        },
+        {
+          "src": 1,
+          "start_us": 7604,
+          "end_us": 9868
+        },
+        {
+          "src": 2,
+          "start_us": 10064,
+          "end_us": 12328
+        },
+        {
+          "src": 0,
+          "start_us": 13224,
+          "end_us": 15488
+        },
+        {
+          "src": 1,
+          "start_us": 16204,
+          "end_us": 18468
+        },
+        {
+          "src": 2,
+          "start_us": 19908,
+          "end_us": 22172
+        }
+      ],
+      "warp_data": [
+        {
+          "src": 0,
+          "start_us": 60,
+          "end_us": 2324
+        },
+        {
+          "src": 1,
+          "start_us": 2380,
+          "end_us": 4644
+        },
+        {
+          "src": 2,
+          "start_us": 4700,
+          "end_us": 6964
+        },
+        {
+          "src": 1,
+          "start_us": 7604,
+          "end_us": 9868
+        },
+        {
+          "src": 2,
+          "start_us": 10064,
+          "end_us": 12328
+        },
+        {
+          "src": 0,
+          "start_us": 13224,
+          "end_us": 15488
+        },
+        {
+          "src": 1,
+          "start_us": 16204,
+          "end_us": 18468
+        },
+        {
+          "src": 2,
+          "start_us": 19908,
+          "end_us": 22172
+        }
+      ],
+      "source_ack": [
+        {
+          "src": 1,
+          "start_us": 2334,
+          "end_us": 2454
+        },
+        {
+          "src": 2,
+          "start_us": 4654,
+          "end_us": 4774
+        },
+        {
+          "src": 3,
+          "start_us": 6974,
+          "end_us": 7094
+        },
+        {
+          "src": 2,
+          "start_us": 9878,
+          "end_us": 9998
+        },
+        {
+          "src": 3,
+          "start_us": 12338,
+          "end_us": 12458
+        },
+        {
+          "src": 1,
+          "start_us": 15498,
+          "end_us": 15618
+        },
+        {
+          "src": 2,
+          "start_us": 18478,
+          "end_us": 18598
+        },
+        {
+          "src": 3,
+          "start_us": 22182,
+          "end_us": 22302
+        }
+      ],
+      "warp_ack": [
+        {
+          "src": 1,
+          "start_us": 2334,
+          "end_us": 2454
+        },
+        {
+          "src": 2,
+          "start_us": 4654,
+          "end_us": 4774
+        },
+        {
+          "src": 3,
+          "start_us": 6974,
+          "end_us": 7094
+        },
+        {
+          "src": 2,
+          "start_us": 9878,
+          "end_us": 9998
+        },
+        {
+          "src": 3,
+          "start_us": 12338,
+          "end_us": 12458
+        },
+        {
+          "src": 1,
+          "start_us": 15498,
+          "end_us": 15618
+        },
+        {
+          "src": 2,
+          "start_us": 18478,
+          "end_us": 18598
+        },
+        {
+          "src": 3,
+          "start_us": 22182,
+          "end_us": 22302
+        }
+      ],
+      "failed_source_ack": [
+        {
+          "time_us": 2454,
+          "source": 1,
+          "destination": 0,
+          "sinr_db": 2.0963677370975624,
+          "reason": "sinr_below_threshold"
+        },
+        {
+          "time_us": 4774,
+          "source": 2,
+          "destination": 1,
+          "sinr_db": 2.0963677370975624,
+          "reason": "sinr_below_threshold"
+        }
+      ],
+      "log": "/tmp/V316_FINAL_FORWARDONLY_GPU12_508B_3hop.log"
+    },
+    {
+      "hops": 4,
+      "payload_bytes": 508,
+      "device": "cuda:0",
+      "stop_us": 60000,
+      "checks": {
+        "data_timing_exact": true,
+        "ack_timing_exact": true,
+        "same_radio_overlap_exact": true,
+        "one_unique_delivery": true,
+        "no_warp_overflow": true,
+        "direct_ack_phy_loss_count_exact": true
+      },
+      "passed": true,
+      "source_data": [
+        {
+          "src": 0,
+          "start_us": 100,
+          "end_us": 2364
+        },
+        {
+          "src": 1,
+          "start_us": 2720,
+          "end_us": 4984
+        },
+        {
+          "src": 2,
+          "start_us": 5180,
+          "end_us": 7444
+        },
+        {
+          "src": 3,
+          "start_us": 7660,
+          "end_us": 9924
+        }
+      ],
+      "warp_data": [
+        {
+          "src": 0,
+          "start_us": 100,
+          "end_us": 2364
+        },
+        {
+          "src": 1,
+          "start_us": 2720,
+          "end_us": 4984
+        },
+        {
+          "src": 2,
+          "start_us": 5180,
+          "end_us": 7444
+        },
+        {
+          "src": 3,
+          "start_us": 7660,
+          "end_us": 9924
+        }
+      ],
+      "source_ack": [
+        {
+          "src": 1,
+          "start_us": 2374,
+          "end_us": 2494
+        },
+        {
+          "src": 2,
+          "start_us": 4994,
+          "end_us": 5114
+        },
+        {
+          "src": 3,
+          "start_us": 7454,
+          "end_us": 7574
+        },
+        {
+          "src": 4,
+          "start_us": 9934,
+          "end_us": 10054
+        }
+      ],
+      "warp_ack": [
+        {
+          "src": 1,
+          "start_us": 2374,
+          "end_us": 2494
+        },
+        {
+          "src": 2,
+          "start_us": 4994,
+          "end_us": 5114
+        },
+        {
+          "src": 3,
+          "start_us": 7454,
+          "end_us": 7574
+        },
+        {
+          "src": 4,
+          "start_us": 9934,
+          "end_us": 10054
+        }
+      ],
+      "failed_source_ack": [],
+      "log": "/tmp/V316_FINAL_FORWARDONLY_GPU12_508B_4hop.log"
+    },
+    {
+      "hops": 5,
+      "payload_bytes": 508,
+      "device": "cuda:0",
+      "stop_us": 60000,
+      "checks": {
+        "data_timing_exact": true,
+        "ack_timing_exact": true,
+        "same_radio_overlap_exact": true,
+        "one_unique_delivery": true,
+        "no_warp_overflow": true,
+        "direct_ack_phy_loss_count_exact": true
+      },
+      "passed": true,
+      "source_data": [
+        {
+          "src": 0,
+          "start_us": 100,
+          "end_us": 2364
+        },
+        {
+          "src": 1,
+          "start_us": 2720,
+          "end_us": 4984
+        },
+        {
+          "src": 2,
+          "start_us": 5180,
+          "end_us": 7444
+        },
+        {
+          "src": 3,
+          "start_us": 7660,
+          "end_us": 9924
+        },
+        {
+          "src": 4,
+          "start_us": 10360,
+          "end_us": 12624
+        }
+      ],
+      "warp_data": [
+        {
+          "src": 0,
+          "start_us": 100,
+          "end_us": 2364
+        },
+        {
+          "src": 1,
+          "start_us": 2720,
+          "end_us": 4984
+        },
+        {
+          "src": 2,
+          "start_us": 5180,
+          "end_us": 7444
+        },
+        {
+          "src": 3,
+          "start_us": 7660,
+          "end_us": 9924
+        },
+        {
+          "src": 4,
+          "start_us": 10360,
+          "end_us": 12624
+        }
+      ],
+      "source_ack": [
+        {
+          "src": 1,
+          "start_us": 2374,
+          "end_us": 2494
+        },
+        {
+          "src": 2,
+          "start_us": 4994,
+          "end_us": 5114
+        },
+        {
+          "src": 3,
+          "start_us": 7454,
+          "end_us": 7574
+        },
+        {
+          "src": 4,
+          "start_us": 9934,
+          "end_us": 10054
+        },
+        {
+          "src": 5,
+          "start_us": 12634,
+          "end_us": 12754
+        }
+      ],
+      "warp_ack": [
+        {
+          "src": 1,
+          "start_us": 2374,
+          "end_us": 2494
+        },
+        {
+          "src": 2,
+          "start_us": 4994,
+          "end_us": 5114
+        },
+        {
+          "src": 3,
+          "start_us": 7454,
+          "end_us": 7574
+        },
+        {
+          "src": 4,
+          "start_us": 9934,
+          "end_us": 10054
+        },
+        {
+          "src": 5,
+          "start_us": 12634,
+          "end_us": 12754
+        }
+      ],
+      "failed_source_ack": [],
+      "log": "/tmp/V316_FINAL_FORWARDONLY_GPU12_508B_5hop.log"
+    },
+    {
+      "hops": 6,
+      "payload_bytes": 508,
+      "device": "cuda:0",
+      "stop_us": 60000,
+      "checks": {
+        "data_timing_exact": true,
+        "ack_timing_exact": true,
+        "same_radio_overlap_exact": true,
+        "one_unique_delivery": true,
+        "no_warp_overflow": true,
+        "direct_ack_phy_loss_count_exact": true
+      },
+      "passed": true,
+      "source_data": [
+        {
+          "src": 0,
+          "start_us": 100,
+          "end_us": 2364
+        },
+        {
+          "src": 1,
+          "start_us": 2720,
+          "end_us": 4984
+        },
+        {
+          "src": 2,
+          "start_us": 5180,
+          "end_us": 7444
+        },
+        {
+          "src": 3,
+          "start_us": 7660,
+          "end_us": 9924
+        },
+        {
+          "src": 4,
+          "start_us": 10360,
+          "end_us": 12624
+        },
+        {
+          "src": 5,
+          "start_us": 13260,
+          "end_us": 15524
+        }
+      ],
+      "warp_data": [
+        {
+          "src": 0,
+          "start_us": 100,
+          "end_us": 2364
+        },
+        {
+          "src": 1,
+          "start_us": 2720,
+          "end_us": 4984
+        },
+        {
+          "src": 2,
+          "start_us": 5180,
+          "end_us": 7444
+        },
+        {
+          "src": 3,
+          "start_us": 7660,
+          "end_us": 9924
+        },
+        {
+          "src": 4,
+          "start_us": 10360,
+          "end_us": 12624
+        },
+        {
+          "src": 5,
+          "start_us": 13260,
+          "end_us": 15524
+        }
+      ],
+      "source_ack": [
+        {
+          "src": 1,
+          "start_us": 2374,
+          "end_us": 2494
+        },
+        {
+          "src": 2,
+          "start_us": 4994,
+          "end_us": 5114
+        },
+        {
+          "src": 3,
+          "start_us": 7454,
+          "end_us": 7574
+        },
+        {
+          "src": 4,
+          "start_us": 9934,
+          "end_us": 10054
+        },
+        {
+          "src": 5,
+          "start_us": 12634,
+          "end_us": 12754
+        },
+        {
+          "src": 6,
+          "start_us": 15534,
+          "end_us": 15654
+        }
+      ],
+      "warp_ack": [
+        {
+          "src": 1,
+          "start_us": 2374,
+          "end_us": 2494
+        },
+        {
+          "src": 2,
+          "start_us": 4994,
+          "end_us": 5114
+        },
+        {
+          "src": 3,
+          "start_us": 7454,
+          "end_us": 7574
+        },
+        {
+          "src": 4,
+          "start_us": 9934,
+          "end_us": 10054
+        },
+        {
+          "src": 5,
+          "start_us": 12634,
+          "end_us": 12754
+        },
+        {
+          "src": 6,
+          "start_us": 15534,
+          "end_us": 15654
+        }
+      ],
+      "failed_source_ack": [],
+      "log": "/tmp/V316_FINAL_FORWARDONLY_GPU12_508B_6hop.log"
+    }
+  ]
+}

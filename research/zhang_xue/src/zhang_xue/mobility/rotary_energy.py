@@ -74,11 +74,18 @@ def steady_full_step_reserve_j(
     radio_listen_power_w: float = 0.0, ack_sidecar_slots: int = 0,
     ack_max_power_w: float = 0.0, radio_power_w: float | None = None,
 ) -> float:
-    """Conservative steady flight reserve and worst-case radio loads."""
+    """Maximum steady flight power on [0,vmax], plus worst-case radio loads.
+
+    For positive Zeng coefficients P'(v)/v is increasing: the profile and
+    parasite terms increase, while the magnitude of the induced term falls.
+    Thus P has no interior maximum; one of the endpoints bounds the curve.
+    Summing separate maxima includes mutually exclusive induced/drag loads.
+    """
     v = float(v_max_mps)
-    p_blade_max = cfg.p0_w * (1.0 + 3.0 * (v / cfg.u_tip_mps) ** 2)
-    p_parasite_max = 0.5 * cfg.d0 * cfg.rho * cfg.s * cfg.area_m2 * v ** 3
-    return dt_s * (p_blade_max + cfg.pi_w + p_parasite_max + cfg.avionics_w) + _worst_case_radio_step_j(
+    if not math.isfinite(v) or v < 0.0:
+        raise ValueError('steady reserve v_max_mps must be finite and nonnegative')
+    p_max = max(zeng_propulsion_power_w(0.0, cfg), zeng_propulsion_power_w(v, cfg))
+    return dt_s * (p_max + cfg.avionics_w) + _worst_case_radio_step_j(
         dt_s, tx_power_w, radio_listen_power_w=radio_listen_power_w,
         ack_sidecar_slots=ack_sidecar_slots, ack_max_power_w=ack_max_power_w,
         radio_power_w=radio_power_w)

@@ -1,0 +1,44 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+____ test_d2_03_07_blackout_c3_requires_gcs_truth_once_no_duplicate_reward _____
+
+    def test_d2_03_07_blackout_c3_requires_gcs_truth_once_no_duplicate_reward():
+        import torch
+        from zhang_xue.gpu.mission_v288 import apply_zhang_reward_v288
+        w=_world_v288_d2()
+>       assert w.params.enforce_xue_blackout_c3_v395
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'GPUWorldV80Params' object has no attribute 'enforce_xue_blackout_c3_v395'
+
+tests/test_v394_domain2_fixes.py:117: AttributeError
+----------------------------- Captured stdout call -----------------------------
+Warp 1.18.0 initialized:
+   CUDA Toolkit 13.4, CUDA driver not available (NVRTC compilation available)
+   Devices:
+     "cpu"      : "x86_64"
+   Kernel cache:
+     /home/aduy/.cache/warp/1.18.0
+Module zhang_xue.gpu.kernels.reset_v67 8db7118 load on device 'cpu' took 1.44 ms  (cached)
+Module zhang_xue.gpu.kernels.random_scene_v230 9e85a69 load on device 'cpu' took 0.34 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v79_reset_obs 326fac8 load on device 'cpu' took 0.21 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v93_validation c4153a1 load on device 'cpu' took 0.19 ms  (cached)
+Module zhang_xue.gpu.kernels.gcs_rf_v323 ce45e95 load on device 'cpu' took 0.17 ms  (cached)
+Module zhang_xue.gpu.kernels.phy_v67 302e553 load on device 'cpu' took 0.17 ms  (cached)
+Module zhang_xue.gpu.kernels.mission_v89_hello_peer b10b872 load on device 'cpu' took 0.27 ms  (cached)
+Module step_v67_masked_0c2b6012 080dc3c load on device 'cpu' took 0.30 ms  (cached)
+Module zhang_xue.gpu.kernels.inject_v67 80bc501 load on device 'cpu' took 0.32 ms  (cached)
+----------------------------- Captured stderr call -----------------------------
+Warp CUDA warning: Could not find or load the NVIDIA CUDA driver. GPU execution will not be available.
+__________________ test_d2_10_blackout_counter_reset_and_norm __________________
+
+    def test_d2_10_blackout_counter_reset_and_norm():
+        import torch
+        from tests.test_v287_zhang_eq26_footprint import _world
+>       from zhang_xue.gpu.kernels.blackout_aoi_v395 import update_blackout_aoi_v395
+E       ModuleNotFoundError: No module named 'zhang_xue.gpu.kernels.blackout_aoi_v395'
+
+tests/test_v394_domain2_fixes.py:142: ModuleNotFoundError
+=========================== short test summary info ============================
+FAILED tests/test_v394_domain2_fixes.py::test_d2_03_07_blackout_c3_requires_gcs_truth_once_no_duplicate_reward
+FAILED tests/test_v394_domain2_fixes.py::test_d2_10_blackout_counter_reset_and_norm
+2 failed, 7 deselected in 1.55s

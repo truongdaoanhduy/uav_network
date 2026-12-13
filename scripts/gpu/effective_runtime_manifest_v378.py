@@ -53,7 +53,13 @@ def make_effective_manifest_v378(world, *, run_settings: dict, actor_obs_dim: in
             })
 
     source_hash = sha256(Path(SCENARIO).read_bytes()).hexdigest()
+    if neighbor:
+        from scripts.gpu.v395_active_config_contract import validate_v395_neighbor82_contract
+        active_science = validate_v395_neighbor82_contract(world.params)
+    else:
+        active_science = None
     return {
+        'active_v395_neighbor82_contract': active_science,
         'schema': 'V378_VERIFIED_RUNTIME_CONFIG_V1',
         'source_yaml': str(SCENARIO),
         'source_yaml_sha256': source_hash,
