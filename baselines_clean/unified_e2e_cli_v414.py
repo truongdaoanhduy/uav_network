@@ -218,4 +218,3 @@ def main(argv: Optional[list[str]] = None) -> int:
     )
     print(json.dumps(summary.__dict__, indent=2), flush=True)
     return 0
-

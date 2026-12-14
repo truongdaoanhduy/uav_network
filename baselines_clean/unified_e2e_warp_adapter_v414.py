@@ -439,4 +439,3 @@ class WarpOneHopZeroSyncAdapter(WarpCheckpointMixinV414):
             "reward_mission": mission_reward,
         }
         return next_obs, reward, terminated, truncated, done, info
-

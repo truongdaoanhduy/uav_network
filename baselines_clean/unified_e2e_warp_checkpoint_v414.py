@@ -83,4 +83,3 @@ class WarpCheckpointMixinV414:
             self.prior_ack.copy_(state["prior_ack"].to(self.device))
         self._prev_retry.copy_(state["prev_retry"].to(self.device))
         self._fresh_from_init = False
-

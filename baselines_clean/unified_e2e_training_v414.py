@@ -419,4 +419,3 @@ def run_training_process(
         env_sps=float((ran_steps * int(args.num_envs)) / wall_s),
         last_eval=last_eval,
     )
-

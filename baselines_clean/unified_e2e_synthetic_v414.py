@@ -260,4 +260,3 @@ class SyntheticNeighbor82Env:
             done_b.to(torch.uint8),
             info,
         )
-

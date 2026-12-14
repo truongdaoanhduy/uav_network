@@ -111,4 +111,3 @@ def load_full_checkpoint(
         torch.cuda.set_rng_state(rng["torch_cuda"], device=device)
 
     return obs, step, total_updates, last_eval, best_eval_return
-

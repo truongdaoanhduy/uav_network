@@ -136,4 +136,3 @@ def load_actor_weights(agent: Any, sd_cpu: Dict[str, Any], device: torch.device)
         agent.actor.load_state_dict(sd_dev, strict=False)
     else:
         agent.load_state_dict(sd_dev, strict=False)
-

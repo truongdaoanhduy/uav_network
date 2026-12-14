@@ -314,4 +314,3 @@ def _async_eval_worker(
         )
         metrics["train_outer_step"] = float(step_idx)
         result_queue.put(metrics)
-
