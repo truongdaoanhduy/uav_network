@@ -111,8 +111,9 @@ def test_existing_kpi_contract_is_separate_per_step_and_after_motion():
 
 def test_e07_stream_transition_establishes_gpu_dependency_without_host_wait():
     from baselines_clean.unified_e2e_train_eval_2xt4 import WarpOneHopZeroSyncAdapter
-    source=inspect.getsource(WarpOneHopZeroSyncAdapter._warp_scope)
-    assert 'sync_enter=True' in source
+    from baselines_clean.warp_torch_stream_scope_v414 import adapter_stream_scope_v414
+    source=inspect.getsource(adapter_stream_scope_v414)
+    assert 'current.wait_stream(previous)' in source
     assert 'sync_exit=False' in source
 
 

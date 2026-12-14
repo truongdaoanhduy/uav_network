@@ -414,7 +414,10 @@ if HAS_WARP:
         dest: wp.array2d(dtype=wp.int32),
     ):
         e, u = wp.tid()
-        _inject_v67_lane(e, u, s, dims, dest)
+        if u!=0:return
+        for j in range(dims.n_uav):
+            if s.overflow[e]!=wp.uint8(0):break
+            _inject_v67_lane(e, j, s, dims, dest)
 
     @wp.kernel
     def inject_v67_unfailed(
@@ -424,5 +427,8 @@ if HAS_WARP:
         failed: wp.array(dtype=wp.uint8),
     ):
         e, u = wp.tid()
+        if u!=0:return
         if failed[e] == wp.uint8(0):
-            _inject_v67_lane(e, u, s, dims, dest)
+            for j in range(dims.n_uav):
+                if s.overflow[e]!=wp.uint8(0):break
+                _inject_v67_lane(e, j, s, dims, dest)

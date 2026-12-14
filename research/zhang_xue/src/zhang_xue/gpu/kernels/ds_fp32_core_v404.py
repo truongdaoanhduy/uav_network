@@ -8,6 +8,9 @@ if HAS_WARP:
     from .mission_v79_ds import (_neg_expm1_v79,_xue_discounted_count_v395,
         _discount_ds_mass_v395,_combine_ds_masses_v395)
 
+    from .ds_log_commonality_v414 import (_logq_counts_sym_v414, _discount_logq_v414,
+        _mass_from_logq_v414, _counts_from_logq_v414)
+
     @wp.func
     def _ds_sym_fp32_v404(p:float,n:float,logm:float)->wp.vec3:
         if not wp.isfinite(p) or not wp.isfinite(n) or not (p>=0.0) or not (n>=0.0) or not (logm<=0.0) or p+n<=0.0:
@@ -38,8 +41,8 @@ if HAS_WARP:
                         logm:float,eta:float,static_raw_count:int,
                         zhang_max:int)->wp.vec3:
         if static_raw_count!=0:
-            if zhang_max==0 and eta>0.0:
-                result=wp.vec3(0.0,0.0,1.0)
+            if zhang_max==0 and eta>0.0 and wp.isfinite(logm):
+                result=wp.vec3(0.0,0.0,0.0)
                 for org in range(6):
                     if int(net.ledger_gen[e,receiver,org,cid])<0:
                         continue
@@ -48,18 +51,23 @@ if HAS_WARP:
                     if p+n<=0.0:
                         continue
                     age=0.0 if receiver==org else wp.max(0.0,float(net.ledger_rx_age_s[e,receiver,org,cid]))
-                    mass=_ds_sym_fp32_v404(p,n,logm)
-                    result=_combine_ds_masses_v395(result,
-                        _discount_ds_mass_v395(mass,wp.exp(-eta*age)))
-                return result
+                    result+=_discount_logq_v414(_logq_counts_sym_v414(p,n,logm),eta*age)
+                return _mass_from_logq_v414(result)
             positive=float(0.0)
             negative=float(0.0)
             for org in range(6):
                 if int(net.ledger_gen[e,receiver,org,cid])<0:
                     continue
                 age=0.0 if receiver==org else wp.max(0.0,float(net.ledger_rx_age_s[e,receiver,org,cid]))
-                pos=_xue_discounted_count_v395(float(net.ledger_pos[e,receiver,org,cid]),age,eta,logm)
-                neg=_xue_discounted_count_v395(float(net.ledger_neg[e,receiver,org,cid]),age,eta,logm)
+                pos=float(net.ledger_pos[e,receiver,org,cid])
+                neg=float(net.ledger_neg[e,receiver,org,cid])
+                if eta>0.0 and age>0.0 and wp.isfinite(logm):
+                    q=_discount_logq_v414(_logq_counts_sym_v414(pos,neg,logm),eta*age)
+                    counts=_counts_from_logq_v414(q,logm,logm)
+                    pos=counts[0];neg=counts[1]
+                else:
+                    pos=_xue_discounted_count_v395(pos,age,eta,logm)
+                    neg=_xue_discounted_count_v395(neg,age,eta,logm)
                 if zhang_max!=0:
                     positive=wp.max(positive,pos)
                     negative=wp.max(negative,neg)

@@ -221,15 +221,15 @@ def combine_ds_masses(a: Sequence[float], b: Sequence[float]) -> Tuple[float, fl
             raise ValueError("Invalid BPA")
     at,af,au=(min(1.,max(0.,v)) for v in (at,af,au))
     bt,bf,bu=(min(1.,max(0.,v)) for v in (bt,bf,bu))
-    k = at * bf + af * bt
-    if k >= 1.0 - 1e-12:
+    # Sum surviving products directly. 1-K loses every significant digit
+    # when positive uncertainty is tiny, even though fusion is well-defined.
+    tt = at * bt + at * bu + au * bt
+    ff = af * bf + af * bu + au * bf
+    uu = au * bu
+    denom = math.fsum((tt, ff, uu))
+    if denom <= 0.0:
         raise ValueError("Dempster total conflict, K=1")
-    denom = 1.0 - k
-    tt = (at * bt + at * bu + au * bt) / denom
-    ff = (af * bf + af * bu + au * bf) / denom
-    uu = (au * bu) / denom
-    z = tt + ff + uu
-    return tt / z, ff / z, uu / z
+    return tt / denom, ff / denom, uu / denom
 
 
 def sensor_likelihood_to_bba(
@@ -258,7 +258,7 @@ def sensor_likelihood_to_bba(
 
 def _xue_discounted_count_py(raw_cnt: int, rx_age_s: float, eta: float, m_single: float) -> float:
     """Xue upload-time discount on mass, inverted to equivalent fractional count."""
-    if raw_cnt <= 0:
+    if raw_cnt <= 0 or m_single <= 0.0:
         return 0.0
     if eta <= 0.0 or rx_age_s <= 0.0 or m_single >= 1.0:
         return float(raw_cnt)
@@ -305,6 +305,15 @@ def fuse_provenance_counts(
         active.append((pos,neg,delay))
     if not active:
         return 0.0,0.0,1.0
+    if eta>0.0 and 0.0<=mf<1.0 and 0.0<=me<1.0:
+        from .ds_log_commonality_v414 import (log_commonality_counts_v414,
+            mass_from_log_commonality_v414, effective_counts_from_log_commonality_v414)
+        logs=[log_commonality_counts_v414(x,y,mf,me,eta*age) for x,y,age in active]
+        if mode=='zhang_max':
+            counts=[effective_counts_from_log_commonality_v414(q,mf,me) for q in logs]
+            return counts_to_canonical_ds_effective(max(x for x,_ in counts),
+                                                      max(y for _,y in counts),mf,me)
+        return mass_from_log_commonality_v414(tuple(math.fsum(q[k] for q in logs) for k in range(3)))
     if mode=='zhang_max':
         pos=max(_xue_discounted_count_py(x,age,eta,mf) for x,_,age in active)
         neg=max(_xue_discounted_count_py(y,age,eta,me) for _,y,age in active)

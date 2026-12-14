@@ -391,10 +391,11 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
         self._launch(post_step_mask_v246, self.envs, [w["step_blocked"], w["failed"], w["post_step_blocked"]])
         if not p.source_dynamic_phy_v330:
             self._update_phy(w["post_step_blocked"])
+        else:
+            from zhang_xue.gpu.mission_v80_dynamic_phy_v411 import refresh_committed_phy_v414
+            refresh_committed_phy_v414(self)
         self._update_blackout_aoi_v395(w['post_step_blocked'])
-        # In V330 the last link gain is an on-demand snapshot, not necessarily
-        # the current position's gain. Recomputing here would silently override
-        # the per-link 100ms/1m policy without changing its cached timestamp.
+        # Moving PHY publishes the endpoint using the same 100ms/1m cache policy.
         sense_kernel = _sense_visible_v249 if p.scene_v240 else _sense_visible_v79
         if p.fov_radius_m != 50.0:
             from zhang_xue.gpu.kernels.sensing_v267 import _sense_visible_radius_v267
@@ -409,12 +410,6 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
         if p.fov_radius_m != 50.0:
             sense_args.extend([float(p.fov_radius_m),int(p.scene_v240)])
         self._launch(sense_kernel, (self.envs, 6), sense_args)
-        self._launch(finalize_rejected_v248, self.envs, [
-            w["safety_reason"], w["reward"], w["reward_components"],
-            w["terminated"], w["truncated"], w["done"], w["termination_reason"],
-            w["v215_disk_penalty"], w["intervention"], w["unsafe_mask"],
-            float(p.safety_failure_penalty),
-        ])
         from zhang_xue.gpu.mission_v79_reward_dispatch_v405 import launch_reward_v405
         launch_reward_v405(self)
         self._apply_blackout_penalty_v395(w['post_step_blocked'])

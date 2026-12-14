@@ -114,7 +114,7 @@ if HAS_WARP:
             return
         if frozen[e,c]!=wp.uint8(0):
             if ever_confirmed[e,c]==wp.uint8(0):
-                minimum[e,c]=_fuse_uq88_fp32_v404(s,e,d.gcs_id,c,int(step[e]),logm,eta,raw_count,zhang_max)[2]
+                # Preserve the episode minimum when live confirmation expires.
                 frozen[e,c]=wp.uint8(0)
             return
         u=_fuse_uq88_fp32_v404(s,e,d.gcs_id,c,int(step[e]),logm,eta,raw_count,zhang_max)[2]

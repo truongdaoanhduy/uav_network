@@ -38,3 +38,33 @@ scientific:
   a_max_mps2: 8.0
   uav_safe_distance_m: 50.0
   e_max_j: 220000.0
+  pd: 0.9
+  pf: 0.1
+  ds_mf: 0.8
+  ds_me: 0.8
+  confirm_th: 0.95
+  ds_uncertainty_ceiling: 1.0
+  fov_radius_m: 100.0
+  num_targets: 15
+  num_buildings: 10
+  num_blackouts: 3
+  dt_s: 1.0
+  lambda_b: 0.0
+  w_loc_team: 0.0
+  w_blocked_motion: 0.2
+  continuous_aoi_penalty_w: 0.0
+  exploration_reward_mode: "ds_ignorance"
+  zhang_require_truth_v395: true
+  gcs_x_m: 0.0
+  gcs_y_m: 0.0
+  gcs_rf_antenna_height_m: 0.0
+  blackout_shape_id: 2
+  blackout_radius_min_m: 100
+  blackout_radius_max_m: 140
+  random_geometry: true
+  scene_v240: true
+  rectangular_buildings: true
+  launch_radius_m: 150.0
+  gcs_target_exclusion_m: 201.0
+  sensor_revisit_cooldown_steps: 0
+  zhang_padding_margin_m: 200.0

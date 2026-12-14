@@ -16,28 +16,20 @@ if HAS_WARP:
         x0: float, y0: float, z0: float, x1: float, y1: float, z1: float,
         bx: float, by: float, br: float, bh: float,
     ) -> int:
-        dx = x1 - x0
-        dy = y1 - y0
-        dz = z1 - z0
-        fx = x0 - bx
-        fy = y0 - by
-        a = dx * dx + dy * dy
-        if a < 1.0e-9:
-            if fx * fx + fy * fy <= br * br and wp.min(z0, z1) <= bh and wp.max(z0, z1) >= 0.0:
-                return 1
-            return 0
-        bb = 2.0 * (fx * dx + fy * dy)
-        cc = fx * fx + fy * fy - br * br
-        disc = bb * bb - 4.0 * a * cc
-        if disc < 0.0:
-            return 0
-        sd = wp.sqrt(disc)
-        t_lo = wp.max(0.0, wp.min((-bb - sd) / (2.0 * a), (-bb + sd) / (2.0 * a)))
-        t_hi = wp.min(1.0, wp.max((-bb - sd) / (2.0 * a), (-bb + sd) / (2.0 * a)))
-        if t_lo <= t_hi:
-            z_lo = z0 + t_lo * dz
-            z_hi = z0 + t_hi * dz
-            if wp.min(z_lo, z_hi) <= bh and wp.max(z_lo, z_hi) >= 0.0:
-                return 1
-        return 0
-
+        dx=x1-x0;dy=y1-y0;dz=z1-z0
+        lo=float(0.0);hi=float(1.0)
+        # Clip against the vertical slab first. Intersection then reduces to
+        # the closest XY point on that subsegment; no b*b-4*a*c subtraction.
+        if wp.abs(dz)<1.0e-12:
+            if z0<0.0 or z0>bh:return 0
+        else:
+            ta=-z0/dz;tb=(bh-z0)/dz
+            lo=wp.max(lo,wp.min(ta,tb));hi=wp.min(hi,wp.max(ta,tb))
+            if lo>hi:return 0
+        fx=x0-bx;fy=y0-by
+        den=dx*dx+dy*dy
+        t=lo
+        if den>1.0e-12:
+            t=wp.clamp(-(fx*dx+fy*dy)/den,lo,hi)
+        nx=fx+t*dx;ny=fy+t*dy
+        return 1 if nx*nx+ny*ny<=br*br else 0

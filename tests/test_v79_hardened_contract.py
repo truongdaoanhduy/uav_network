@@ -45,9 +45,9 @@ class TestHardening(unittest.TestCase):
                 p=GPUWorldV79Params.from_yaml(SCENARIO,scenario_overrides=(f"rf_per_building_loss_db={value}.0",))
                 self.assertEqual(p.per_building_loss_db,value)
     def test_unsafe_terminal_rollback_is_present(self):
-        path=ROOT/"research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_kernels.py"
+        path=ROOT/"research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_motion_v414.py"
         tree=ast.parse(path.read_text())
-        defn=next(n for n in ast.walk(tree) if isinstance(n,ast.FunctionDef) and n.name=="_move_v79")
+        defn=next(n for n in ast.walk(tree) if isinstance(n,ast.FunctionDef) and n.name=="_move_lane_v414")
         body=ast.get_source_segment(path.read_text(),defn)
         self.assertLess(body.find("if failed[e] != wp.uint8(0)"),body.find("# Phase 3: commit"))
         self.assertIn("return",body)

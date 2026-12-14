@@ -18,6 +18,8 @@ def reset_with_device_mask_v399(self,done_wp):
     n = self.network
     from zhang_xue.gpu.kernels.diagnostic_reset_v383 import clear_step_scratch_v395, clear_masked_blocked_v399
     clear_step_scratch_v395(self,done_wp)
+    from zhang_xue.gpu.kernels.diagnostic_reset_v383 import reset_observation_rows_v414
+    self._launch(reset_observation_rows_v414,(self.envs,6),[done_wp,w['obs'],w['mask']])
     self._launch(clear_masked_blocked_v399,self.envs,[done_wp,w['step_blocked']])
     from zhang_xue.gpu.kernels.blackout_aoi_v395 import reset_blackout_aoi_v395
     self._launch(reset_blackout_aoi_v395,(self.envs,6),[
@@ -91,6 +93,9 @@ def reset_with_device_mask_v399(self,done_wp):
         w["termination_reason"], w["reward"], w["reward_components"], w["v215_disk_penalty"],
         float(self.params.safety_failure_penalty),
     ])
+    from zhang_xue.gpu.kernels.diagnostic_reset_v383 import sync_reset_locks_v414
+    self._launch(sync_reset_locks_v414,self.envs,[
+        done_wp,w['failed'],w['step_blocked'],w['post_step_blocked']])
     self._observe(refresh_blocked)
     return w["obs"], w["mask"]
 

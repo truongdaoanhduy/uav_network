@@ -60,3 +60,32 @@ def run_network_moving_phy_v411(world):
             clear_accumulators=(slice_index == 0),
             event_budget_baseline=world._v330_events_start,
         )
+        from zhang_xue.gpu.kernels.mission_v93_validation import reject_mac_overflow_v248
+        world._launch(reject_mac_overflow_v248,world.envs,[
+            n.data['overflow'],w['step_blocked'],w['failed'],w['safety_reason']])
+
+
+def refresh_committed_phy_v414(world):
+    """Publish the final pose through the same per-link cache policy."""
+    from zhang_xue.gpu.kernels.gcs_rf_v323 import build_rf_positions_unfailed_v399
+    from zhang_xue.gpu.kernels.phy_v67 import (
+        compute_channel_gain_v67_unfailed, update_radio_blackout_v396)
+    from zhang_xue.gpu.kernels.phy_motion_v330 import apply_source_snapshot_policy_v330
+    w,n,p=world.buffers,world.network,world.params
+    blocked=w['post_step_blocked']
+    world._launch(build_rf_positions_unfailed_v399,(world.envs,n.radio_n),[
+        w['positions'],w['rf_positions'],float(p.gcs_rf_antenna_height_m),blocked])
+    world._launch(compute_channel_gain_v67_unfailed,(world.envs,n.radio_n),[
+        w['rf_positions'],n.data['radio_alive'],world.build_wp,world.blackout_wp,
+        world._v330_scratch_gain,n.radio_n,len(world.buildings),len(world.blackouts),
+        world.blackout_r,20,50.0,world.obstacle_model_id,float(p.per_building_loss_db),
+        int(world.b_stride),int(world.bo_stride),int(p.blackout_shape_id),blocked])
+    world._launch(apply_source_snapshot_policy_v330,(world.envs,n.radio_n,n.radio_n),[
+        n.state,w['rf_positions'],world._v330_scratch_gain,world._v330_last_sample_us,
+        world._v330_last_episode,world._v330_last_tx,world._v330_last_rx,blocked])
+    if p.neighbor82_v377:
+        world._launch(update_radio_blackout_v396,(world.envs,n.radio_n),[
+            w['rf_positions'],n.data['radio_alive'],world.blackout_wp,
+            n.data['radio_in_blackout_v396'],n.radio_n,len(world.blackouts),
+            int(world.blackout_r),20,50.0,int(world.bo_stride),int(p.blackout_shape_id),blocked])
+    world._capture_hello_offers(blocked)

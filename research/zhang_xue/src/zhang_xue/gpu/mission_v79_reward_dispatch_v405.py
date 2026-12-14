@@ -21,17 +21,17 @@ def launch_reward_v405(world):
             n.state,w['episode_step'],w['gcs_tp_active'],
             w['gcs_tp_active_pre_reward_v407'],w['gcs_ds_cache_v407'],
             float(world.logmf),float(p.ds_aoi_eta),int(p.static_raw_count),
-            int(p.zhang_max_fusion_v364)])
+            int(p.zhang_max_fusion_v364),w['step_blocked'],1])
         world._gcs_ds_cache_prepared_for_apply_v407=True
     elif getattr(p,"c3_gates_cognition_v401",False) and 'gcs_tp_active_pre_reward_v407' in w:
         from zhang_xue.gpu.gcs_ds_cache_v407 import snapshot_gcs_tp_v407
         world._launch(snapshot_gcs_tp_v407,(world.envs,400),[
-            w['gcs_tp_active'],w['gcs_tp_active_pre_reward_v407']])
+            w['gcs_tp_active'],w['gcs_tp_active_pre_reward_v407'],w['step_blocked']])
         world._gcs_ds_cache_prepared_for_apply_v407=True
     world._launch(kernel, world.envs, [
         n.state, w["truth"], w["team_u_prev"], w["gcs_tp"], w["gcs_tp_active"], w["gcs_tp_drops"],
         w["gcs_fp"], w["gcs_fp_ever"],
-        w["battery"], w["episode_step"], w["failed"], w["intervention"], w["reward"],
+        w["battery"], w["episode_step"], w["failed"], w["safety_reason"], w["intervention"], w["reward"],
         w["reward_components"], w["terminated"], w["truncated"], w["done"], w["termination_reason"],
         *([float(world.logmf)] if use_fp32 else [world.logmf,world.logme]),
         float(p.ds_aoi_eta), int(p.static_raw_count),
@@ -44,4 +44,11 @@ def launch_reward_v405(world):
         int(p.zhang_max_fusion_v364),
         *([w['gcs_ds_cache_v407'] if use_cache else w['obs'],int(use_cache)]
           if use_fp32 else []),
+    ])
+    from zhang_xue.gpu.kernels.mission_v93_validation import finalize_rejected_v248
+    world._launch(finalize_rejected_v248, world.envs, [
+        w["safety_reason"], w["reward"], w["reward_components"],
+        w["terminated"], w["truncated"], w["done"], w["termination_reason"],
+        w["v215_disk_penalty"], w["intervention"], w["unsafe_mask"],
+        float(p.safety_failure_penalty),
     ])

@@ -194,6 +194,15 @@ if HAS_WARP:
                                 nv_0.pending_expiry[e,r,pend]=0
                                 nv_0.pending_entries[e,r,pend]=wp.uint8(0)
                                 nv_0.pending_dst[e,r,pend]=wp.int8(-1)
+                    else:
+                        # Preserve bounded ACK grace for a past attempt,
+                        # matching the normal drop path's 500ms contract.
+                        cap=wp.min(nv_0.now[e]+500000,NEVER_US-1)
+                        for pend in range(dims.p_cap):
+                            if (nv_0.pending_valid[e,r,pend]!=wp.uint8(0)
+                                and int(nv_0.pending_seq[e,r,pend])==evicted_seq
+                                and int(nv_0.pending_dst[e,r,pend])==evicted_dst):
+                                nv_0.pending_expiry[e,r,pend]=wp.min(nv_0.pending_expiry[e,r,pend],cap)
                 nv_1.q_used[e, r, victim_phys] = wp.uint8(0)
                 for p in range(victim_pos, cnt-1):
                     nv_1.q_order[e, r, p] = nv_1.q_order[e, r, p+1]

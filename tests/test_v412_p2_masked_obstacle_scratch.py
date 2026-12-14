@@ -35,4 +35,5 @@ def test_new_masked_obstacle_scratch_is_initialized_even_when_allocator_is_poiso
     monkeypatch.setattr(wp, "empty", poison_alloc)
     result = mod.obstacle3_from_world_v332(world, learner_device=device, only_mask_u8=mask)
     assert torch.isfinite(result).all(), "Masked-out row read uninitialized scratch"
-    assert torch.equal(result[1], torch.zeros_like(result[1]))
+    # Neighbor82 missing-obstacle sentinel is (1,1,1), including untouched lanes.
+    assert torch.equal(result[1], torch.ones_like(result[1]))

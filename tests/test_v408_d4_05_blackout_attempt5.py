@@ -56,8 +56,8 @@ def test_d4_05_blackout_aborted_attempt5_is_not_spent(device):
     after=wp.zeros(1,dtype=wp.int32,device=device)
     wp.launch(_read_bucket,1,[n.state,n.dims,after],device=device)
     assert after.numpy()[0]==4
-    assert int(n.data['active_slot'].numpy()[0,0])==-1
-    assert int(n.data['retries'].numpy()[0,0])==0
+    assert int(n.data['active_slot'].numpy()[0,0])==0
+    assert int(n.data['retries'].numpy()[0,0])==4
     assert int(n.data['state'].numpy()[0,0])==ST_IDLE
     setval(n,'radio_in_blackout_v396',(0,0),0)
     selected=wp.zeros(1,dtype=wp.int32,device=device)

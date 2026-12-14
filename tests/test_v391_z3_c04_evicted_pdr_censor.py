@@ -69,17 +69,18 @@ def test_source_owned_never_transmitted_eviction_is_loss_not_censored():
     assert after['v313_censored_unreceived_at_reset']==1  # One live packet remains.
 
 
-def test_relay_eviction_preserves_potential_inflight_source_censor():
+def test_relay_eviction_counts_only_the_remaining_live_copy():
     prior,after=_run(relay=1)
     assert prior['stats_drop'][0]==1
     assert after['v313_gcs_offered_total']==2
-    assert after['v313_censored_unreceived_at_reset']==2
+    assert after['v313_censored_unreceived_at_reset']==1
 
 
-def test_previously_attempted_source_packet_is_not_assumed_unsent():
+def test_past_attempt_does_not_make_a_dropped_packet_live():
     prior,after=_run(attempted_tail=1)
     assert prior['stats_drop'][0]==1
-    assert after['v313_censored_unreceived_at_reset']==2
+    # Offered remains 2. A past attempt with no live TX/copy is now a loss.
+    assert after['v313_censored_unreceived_at_reset']==1
 
 
 def test_successful_gcs_receipt_not_recounted_as_loss_or_censor():

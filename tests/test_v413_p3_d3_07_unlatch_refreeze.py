@@ -1,4 +1,4 @@
-"""D3-07: unlatch requires rearming GCS gain baseline, not just clearing frozen."""
+"""Unlatch rearms delivery while preserving the episode information budget."""
 from dataclasses import replace
 import pytest
 import warp as wp
@@ -26,9 +26,9 @@ def test_gcs_unlatch_rebases_uncertainty_then_pays_only_new_data():
     g3=gain(0,0,1,3)
     assert g3==pytest.approx(0.0,abs=1e-7)
     assert int(b["gcs_info_frozen_v407"].numpy()[0,c])==0
-    assert float(b["gcs_min_u_v387"].numpy()[0,c])==pytest.approx(1.0,abs=1e-5)
+    assert float(b["gcs_min_u_v387"].numpy()[0,c])==pytest.approx(.04,abs=1e-5)
     g4=gain(1,0,1,4)
-    assert g4>0.79
+    assert g4==pytest.approx(0.0,abs=1e-7)
     g5=gain(2,1,1,5)
-    assert g5>0.15
+    assert g5==pytest.approx(0.0,abs=1e-7)
     assert int(b["gcs_info_frozen_v407"].numpy()[0,c])==1

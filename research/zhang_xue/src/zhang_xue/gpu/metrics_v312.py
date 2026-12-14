@@ -45,6 +45,12 @@ def _read_gcs_packet_metrics_common_v381(net) -> dict:
         now_d=t('now')
         cohort_unmatured=((t('pdr_seq_v308')>0) &
             (t('pdr_expiry_v308')>now_d[:,None,None])).sum(dim=(1,2))
+        if getattr(net.dims,'neighbor82_v377',0)!=0:
+            from .gcs_packet_liveness_v414 import live_gcs_counts_v414
+            # TTL maturity and reset censoring are distinct. An unexpired
+            # offer remains immature even if its packet has already dropped.
+            cohort_unmatured += wp.to_torch(live_gcs_counts_v414(
+                net,expired_only=True)).to(dtype=torch.int64)
         invalid_d=(t('pdr_invalid')!=0).any(dim=1).to(dtype=torch.int64)
         names=('enabled','offered','delivered','delays','bits','hops','ctrl',
                'invalid','now','episode_start','unmatured','actual_gcs')
@@ -83,10 +89,9 @@ def _read_gcs_packet_metrics_common_v381(net) -> dict:
         ddenom=np.maximum(1,delivered)
         elapsed=np.maximum(1,now-episode_start)
         actual_gcs=net.data['stats_gcs'].numpy().astype(np.int64)
-        actual_gcs=net.data['stats_gcs'].numpy().astype(np.int64)
     denom=np.maximum(1,offered)
     ddenom=np.maximum(1,delivered)
-    elapsed=np.maximum(1,now-episode_start)
+    elapsed=now-episode_start
     if np.any(delivered>offered) or np.any(delivered>actual_gcs):
         raise RuntimeError('Inconsistent GCS PDR packet-accounting registry')
     out=[]
@@ -99,7 +104,7 @@ def _read_gcs_packet_metrics_common_v381(net) -> dict:
             'mean_e2e_delay_ms':float(delays[i]/ddenom[i]/1000.) if delivered[i] and not invalid[i] else None,
             'gcs_delivered_wire_bits':int(bits[i]),
             # This is whole-window goodput, NOT the upstream mean per-packet rate.
-            'window_goodput_kbps':float(bits[i]/(elapsed[i]/1e6)/1000.) if not invalid[i] else None,
+            'window_goodput_kbps':float(bits[i]/(elapsed[i]/1e6)/1000.) if not invalid[i] and elapsed[i]>0 else None,
             'average_forward_hops':float(hops[i]/ddenom[i]) if delivered[i] and not invalid[i] else None,
             'hello_generated':int(ctrl[i]),
             'hello_only_routing_load':float(ctrl[i]/ddenom[i]) if delivered[i] and not invalid[i] else None,

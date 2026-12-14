@@ -35,7 +35,7 @@ def rect_point_distance(x:float,y:float,b) -> float:
 
 
 def segment_box_hit(p0,p1,b,margin:float=0.0) -> bool:
-    """3D slab intersection against upright AABB; supports 2D endpoints too."""
+    """Upright prism hit with rounded horizontal clearance; roof is unchanged."""
     cx,cy,hx,neg_hy=(float(z) for z in b[:4])
     if neg_hy >= 0:raise ValueError('not V234 rectangle')
     a,b0=list(p0),list(p1)
@@ -53,6 +53,11 @@ def segment_box_hit(p0,p1,b,margin:float=0.0) -> bool:
         if near>far: near,far=far,near
         t0=max(t0,near);t1=min(t1,far)
         if t0>t1:return False
+    if len(a)>2 and margin>0.0:
+        # Only the part inside the vertical slab can hit the footprint.
+        xy0=tuple(float(a[k])+t0*(float(b0[k])-float(a[k])) for k in range(2))
+        xy1=tuple(float(a[k])+t1*(float(b0[k])-float(a[k])) for k in range(2))
+        return segment_box_hit(xy0,xy1,b,margin)
     if len(a)==2 and margin>0.0:
         # Square expansion is a fast reject only; exact radius-margin safety
         # uses circular corners, not the spurious 45-degree AABB corners.

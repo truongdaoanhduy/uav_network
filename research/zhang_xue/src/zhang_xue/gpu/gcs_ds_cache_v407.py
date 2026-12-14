@@ -11,19 +11,23 @@ if HAS_WARP:
         active_before:wp.array2d(dtype=wp.uint8),
         cache:wp.array3d(dtype=wp.float32),
         logm:float,eta:float,raw_count:int,zhang_max:int,
+        blocked:wp.array(dtype=wp.uint8),step_offset:int,
     ):
         e,c=wp.tid()
+        if blocked[e]!=wp.uint8(0):return
         active_before[e,c]=live_tp[e,c]
-        # Match post-tick reward time: _reward_fp32_v404 uses int(ep_step[e]) + 1.
-        m=_fuse_uq88_fp32_v404(net,e,6,c,int(step[e])+1,logm,eta,raw_count,zhang_max)
+        # Caller specifies pre-increment (+1) or standalone/current (+0) time.
+        m=_fuse_uq88_fp32_v404(net,e,6,c,int(step[e])+step_offset,logm,eta,raw_count,zhang_max)
         cache[e,c,0]=m[0]
         cache[e,c,1]=m[1]
         cache[e,c,2]=m[2]
 
     @wp.kernel
     def snapshot_gcs_tp_v407(live_tp:wp.array2d(dtype=wp.uint8),
-                              active_before:wp.array2d(dtype=wp.uint8)):
+                              active_before:wp.array2d(dtype=wp.uint8),
+                              blocked:wp.array(dtype=wp.uint8)):
         e,c=wp.tid()
+        if blocked[e]!=wp.uint8(0):return
         active_before[e,c]=live_tp[e,c]
 
     @wp.kernel
@@ -36,7 +40,7 @@ if HAS_WARP:
         if reset_mask[e]!=wp.uint8(0):
             cache[e,c,0]=0.0
             cache[e,c,1]=0.0
-            cache[e,c,2]=0.0
+            cache[e,c,2]=1.0
             active_before[e,c]=wp.uint8(0)
 
 def reset_ds_cache_state_v412(world, done_wp):

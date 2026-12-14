@@ -120,7 +120,7 @@ def test_e04_explicit_seed_reset_matches_fresh_lifetime_counters_and_scratch():
 def test_e05_nested_warp_scopes_use_single_scoped_stream_and_switch_on_change(monkeypatch):
     env=new_env()
     env._wp_stream=object()  # CPU-only instrumentation of CUDA branch
-    mock_stream=SimpleNamespace(cuda_stream=12345)
+    mock_stream=SimpleNamespace(cuda_stream=12345,wait_stream=lambda previous: None)
     counters={"wrapped":0,"imported":0}
 
     class FakeScope:

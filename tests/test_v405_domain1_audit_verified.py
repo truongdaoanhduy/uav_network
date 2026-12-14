@@ -54,7 +54,8 @@ def test_d1_01_fp32_and_asymmetric_reward_real_step(device):
 
 def test_d1_02_nullable_aoi_format_both_paths():
     import baselines_clean.unified_e2e_train_eval_2xt4 as mod
-    s=Path(mod.__file__).read_text()
+    import inspect
+    s=inspect.getsource(mod.run_training_process)
     assert s.count("_fmt_eval_optional_v405(last_eval['eval_aoi_mean'])")==2
     assert _fmt_eval_optional_v405(None)=='N/A'
     assert _fmt_eval_optional_v405(float('nan'))=='N/A'

@@ -73,9 +73,8 @@ if HAS_WARP:
         # A minimum uncertainty <1 also occurs on unconfirmed tick 1.
         if frozen[e,c]!=wp.uint8(0):
             if ever_confirmed[e,c]==wp.uint8(0):
-                # D3-07: rebase to the CURRENT DS uncertainty on unlatch.
-                # Clearing frozen without rebasing minimum cannot re-credit evidence.
-                minimum[e,c]=_fuse_uq88_v364(s,e,d.gcs_id,c,int(step[e]),logmf,logme,eta,raw_count,zhang_max)[2]
+                # Unlatching permits new information, never a second credit
+                # for uncertainty reduction already paid in this episode.
                 frozen[e,c]=wp.uint8(0)
             return
         u=_fuse_uq88_v364(s,e,d.gcs_id,c,int(step[e]),logmf,logme,eta,raw_count,zhang_max)[2]

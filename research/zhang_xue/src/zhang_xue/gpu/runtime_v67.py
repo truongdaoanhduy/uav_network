@@ -180,9 +180,9 @@ class WarpCompressedRadioNetworkV67:
             raise ValueError("Invalid num_envs / num_uavs (1..30) / grid_w (1 <= grid_w^2 <= 4096)")
         warp_device = wp.get_device(device)
         if warp_device.is_cuda:
-            assert_network_allocation_fits(
-                int(num_envs), int(num_uavs), int(grid_w),
-                free_bytes=int(warp_device.free_memory), q_cap=int(q_cap),
+            from .cuda_memory_preflight_v414 import check_cuda_network_memory_v414
+            check_cuda_network_memory_v414(
+                warp_device,int(num_envs), int(num_uavs), int(grid_w), q_cap=int(q_cap),
                 k_entries=k_entries, pending_window=window_per_destination,
             )
         from .state_v67 import NetworkBuffersV67, SimDimsV67
@@ -441,7 +441,7 @@ class WarpCompressedRadioNetworkV67:
         if event_budget_baseline is not None and (not isinstance(event_budget_baseline, wp.array)
                 or event_budget_baseline.shape != (self.envs,)
                 or event_budget_baseline.dtype != wp.int32
-                or str(event_budget_baseline.device) != str(self.device)):
+                or event_budget_baseline.device != wp.get_device(self.device)):
             raise ValueError('event_budget_baseline must be CPU/device-local int32[envs]')
         # One billed accumulator window has one PA base power. Do not
         # mix slices with different base TX powers without settling the window.

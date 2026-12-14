@@ -67,7 +67,7 @@ if HAS_WARP:
         for rank in range(5):
             best = int(-1)
             best_d2 = float(1.0e30)
-            for peer in range(state.hello_rx_at_us.shape[2]):
+            for peer in range(velocities.shape[1]):
                 if (state.radio_alive[e,u]==wp.uint8(0) or
                         peer == u or (used & (wp.uint32(1) << wp.uint32(peer))) != 0):
                     continue
@@ -122,7 +122,7 @@ if HAS_WARP:
         for rank in range(5):
             best = int(-1)
             best_d2 = float(1.0e30)
-            for peer in range(state.hello_rx_at_us.shape[2]):
+            for peer in range(velocities.shape[1]):
                 if (state.radio_alive[e,u]==wp.uint8(0) or
                         peer == u or (used & (wp.uint32(1) << wp.uint32(peer))) != 0):
                     continue

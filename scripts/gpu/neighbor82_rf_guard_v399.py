@@ -8,6 +8,11 @@ import torch
 import warp as wp
 
 
+def active_worlds_v414(world):
+    b=world.buffers
+    return (wp.to_torch(b['done'])==0) & (wp.to_torch(b['failed'])==0)
+
+
 def validate_actor_action_v405(world, xy, dest, strict: bool):
     """Check all non-value ABI fields before any RF/overflow mutation.
 
@@ -49,12 +54,14 @@ def validate_two_rf(world,hello,data,strict:bool,invalid_actor=None):
                (data<.025-1e-7) | (data>.1+1e-7)).any(dim=1))
     if invalid_actor is not None:
         invalid = invalid | invalid_actor
+    active=active_worlds_v414(world)
+    invalid=invalid & active
     wp.to_torch(world.network.data['overflow']).bitwise_or_(invalid.to(torch.uint8))
     out=[]
     for key,power in (('hello_power_setting',hello),('data_power_setting',data)):
         old=wp.to_torch(world.network.data[key])[:,:6]
         clean=torch.nan_to_num(power,nan=.1,posinf=.1,neginf=.025).clamp(.025,.1)
-        out.append(torch.where(invalid[:,None],old,clean))
+        out.append(torch.where((invalid | ~active)[:,None],old,clean))
     return tuple(out)
 
 
@@ -70,11 +77,13 @@ def sanitize_three_rf(world,hello,data,ack,invalid_actor=None):
         clean.append(torch.nan_to_num(power,nan=.1,posinf=.1,neginf=.025).clamp(.025,.1))
     if invalid_actor is not None:
         invalid |= invalid_actor
+    active=active_worlds_v414(world)
+    invalid=invalid & active
     wp.to_torch(world.network.data['overflow']).bitwise_or_(invalid.to(torch.uint8))
     for k,key in enumerate(('hello_power_setting','data_power_setting','ack_power_setting_v392')):
         if clean[k] is not None:
             previous=wp.to_torch(world.network.data[key])[:,:6]
-            clean[k]=torch.where(invalid[:,None],previous,clean[k])
+            clean[k]=torch.where((invalid | ~active)[:,None],previous,clean[k])
     return tuple(clean)
 
 def sanitize_legacy_actor_rf_v412(world,hello,data,invalid_actor):
@@ -88,9 +97,14 @@ def sanitize_legacy_actor_rf_v412(world,hello,data,invalid_actor):
     from scripts.gpu.one_hop_action_units_v383 import enforce_same_device_v395
     enforce_same_device_v395(hello,world.device,'HELLO RF power')
     enforce_same_device_v395(data,world.device,'DATA RF power')
-    wp.to_torch(world.network.data['overflow']).bitwise_or_(
-        invalid_actor.to(torch.uint8))
+    active=active_worlds_v414(world)
+    invalid=invalid_actor.clone()
+    for power in (hello,data):
+        invalid |= ((~torch.isfinite(power)) | (power<.025-1e-7) | (power>.5+1e-7)).any(dim=1)
+    invalid=invalid & active
+    wp.to_torch(world.network.data['overflow']).bitwise_or_(invalid.to(torch.uint8))
     old_hello=wp.to_torch(world.network.data['hello_power_setting'])[:,:6]
     old_data=wp.to_torch(world.network.data['data_power_setting'])[:,:6]
-    return (torch.where(invalid_actor[:,None],old_hello,hello),
-            torch.where(invalid_actor[:,None],old_data,data))
+    preserve=(invalid | ~active)[:,None]
+    return (torch.where(preserve,old_hello,hello.clamp(.025,.5)),
+            torch.where(preserve,old_data,data.clamp(.025,.5)))

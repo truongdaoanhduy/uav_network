@@ -425,7 +425,7 @@ class WarpParallelMissionV79:
         from zhang_xue.gpu.kernels.inject_v67 import compute_dirty_dest_v67_unfailed, resolve_compact3_v67_unfailed, inject_v67_unfailed
         from zhang_xue.gpu.kernels.mission_v93_validation import reject_mac_overflow_v248, finalize_rejected_v248
         from zhang_xue.gpu.kernels.mission_v79_kernels import _move_v79, _reward_v79, _sense_visible_v79, _sense_visible_v249
-        from zhang_xue.gpu.mission_v78 import _candidate_v78
+        from zhang_xue.gpu.kernels.mission_v79_motion_v414 import candidate_v79_v414, _move_active_v414
         w = self.buffers
         n = self.network
         p = self.params
@@ -445,21 +445,17 @@ class WarpParallelMissionV79:
         self._capture_hello_offers(w['step_blocked'])
         n.step(duration_us=1_000_000, max_events=p.max_events, tx_power_w=p.tx_power_w,
                cca_threshold_w=self.cca_w, noise_w=p.noise_power_w, snr_threshold=self.snr_lin,
-               check_host_guards=False)
+               check_host_guards=False,failed=w['step_blocked'])
         self._launch(reject_mac_overflow_v248,self.envs,[n.data['overflow'],w['step_blocked'],w['failed'],w['safety_reason']])
-        self._launch(finalize_rejected_v248,self.envs,[
-            w['safety_reason'],w['reward'],w['reward_components'],w['terminated'],
-            w['truncated'],w['done'],w['termination_reason'],w['v215_disk_penalty'],
-            w['intervention'],w['unsafe_mask'],float(p.safety_failure_penalty),
-        ])
-        self._launch(_candidate_v78, (self.envs, 6), [continuous, w["velocities"], w["candidates"]])
-        self._launch(_move_v79, self.envs, [
+        self._launch(candidate_v79_v414, (self.envs, 6), [continuous, w["velocities"], w["candidates"],w["step_blocked"],float(p.v_max_mps),float(p.a_max_mps2)])
+        self._launch(_move_active_v414, self.envs, [
             w["positions"], w["velocities"], w["candidates"], w["v_safe"], w["pos_xy"],
             w["battery"], w["battery_comp"], self.build_wp, len(self.buildings), int(self.b_stride), n.state, w["failed"], w["safety_reason"],
             w["unsafe_mask"], w["intervention"], float(p.v_max_mps), float(p.a_max_mps2),
-            float(p.uav_safe_distance_m), float(self.pa_dc_w),
+            float(p.uav_safe_distance_m), float(self.pa_dc_w),w['step_blocked'],
         ])
-        self._update_phy()
+        self._launch(snapshot_v79_step_blocked_v401,self.envs,[w['done'],w['failed'],w['post_step_blocked']])
+        self._update_phy(w['post_step_blocked'])
         self._update_blackout_aoi_v395(w['step_blocked'])
         sense_kernel = _sense_visible_v249 if p.scene_v240 else _sense_visible_v79
         if p.fov_radius_m != 50.0:
@@ -467,7 +463,7 @@ class WarpParallelMissionV79:
             sense_kernel = _sense_visible_radius_v267
         sense_args = [
             n.state, w["positions"], w["truth"], w["episode_step"], w["episode_id"],
-            w["battery"], w["unsafe_mask"], w["failed"], self.build_wp, len(self.buildings), int(self.b_stride),
+            w["battery"], w["unsafe_mask"], w["post_step_blocked"], self.build_wp, len(self.buildings), int(self.b_stride),
             int(p.seed), float(p.pd), float(p.pf), float(p.ds_aoi_eta),
             int(p.static_raw_count), int(p.sensor_revisit_cooldown_steps),
         ]
@@ -477,7 +473,7 @@ class WarpParallelMissionV79:
         from zhang_xue.gpu.mission_v79_reward_dispatch_v405 import launch_reward_v405
         launch_reward_v405(self)
         self._apply_blackout_penalty_v395(w['step_blocked'])
-        self._observe()
+        self._observe(w["post_step_blocked"])
         return w["obs"], w["mask"], w["reward"], w["terminated"], w["truncated"], w["done"]
 
     def guard(self):

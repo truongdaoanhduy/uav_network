@@ -31,4 +31,6 @@ def test_blackout_releases_ack_wait_without_losing_data_or_retry_history(decoupl
     assert n.data['q_count'].numpy()[0, 0] == 1
     assert n.data['q_seq'].numpy()[0, 0, 0] == 77
     assert n.data['source_attempt_count'].numpy()[0, 0, 0, 0] == 3
-    assert n.data['stats_retry'].numpy()[0] == 0
+    # Completed DATA with an impossible ACK consumes one attempt on entry.
+    assert n.data['stats_retry'].numpy()[0] == 1
+    assert n.data['retries'].numpy()[0, 0] == 3

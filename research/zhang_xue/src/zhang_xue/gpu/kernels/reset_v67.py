@@ -17,6 +17,7 @@ from zhang_xue.gpu.state_v67 import (
 )
 
 if HAS_WARP:
+    from ..gcs_packet_liveness_v414 import count_live_gcs_v414
     from zhang_xue.gpu.kernels.mac_rng_v251 import mac_draw_v251, mac_reset_key_v251, mac_next_state_v251
 
     @wp.kernel
@@ -47,6 +48,10 @@ if HAS_WARP:
             s.v313_gcs_bits_total[e] += s.stats_gcs_delivery_bits_v312[e]
             s.v313_gcs_hops_total[e] += s.stats_gcs_hops_v312[e]
             s.v313_hello_generated_total[e] += wp.int64(s.stats_control_generated_v312[e])
+            if dims.neighbor82_v377!=0:
+                s.v313_censored_unreceived_at_reset[e]+=wp.int64(count_live_gcs_v414(
+                    s.q_used,s.q_type,s.q_src,s.q_dst,s.q_seq,s.q_expiry,s.radio_alive,
+                    s.pdr_seq_v308,s.now,s.state,s.active_slot,s.deadline,e,dims.n_uav,dims.gcs_id))
             invalid = int(0)
             for u in range(dims.n_uav):
                 if s.pdr_invalid[e, u] != wp.uint8(0):
@@ -55,7 +60,7 @@ if HAS_WARP:
                     # Positive seq means unique offered DATA not yet received.
                     # A reset censors unreceived in-flight packets permanently.
                     seq = s.pdr_seq_v308[e, u, k]
-                    if seq > 0 and s.pdr_expiry_v308[e, u, k] > s.now[e]:
+                    if dims.neighbor82_v377==0 and seq > 0 and s.pdr_expiry_v308[e, u, k] > s.now[e]:
                         s.v313_censored_unreceived_at_reset[e] += wp.int64(1)
             if invalid != 0:
                 s.v313_invalid_episodes[e] += 1

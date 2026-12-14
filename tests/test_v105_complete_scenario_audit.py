@@ -132,6 +132,7 @@ class TestV105CompleteScenarioAudit(unittest.TestCase):
         self.assertLess(bit31_frac, 0.52)
         # Verify Warp source contracts for S08/S09/S10
         k_src = (ROOT / "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_kernels.py").read_text(encoding="utf-8")
+        k_src += (ROOT / "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_motion_v414.py").read_text(encoding="utf-8")
         r_src = (ROOT / "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_reset_obs.py").read_text(encoding="utf-8")
         m79_src = (ROOT / "research/zhang_xue/src/zhang_xue/gpu/mission_v79.py").read_text(encoding="utf-8")
         self.assertIn("wp.uint32(x)", k_src)

@@ -45,7 +45,8 @@ def test_d3_04_blackout_does_not_reset_e2e_ack_retry_history():
     assert int(n.data['wait_ack_deadline'].numpy()[0,0])==NEVER_US
     assert int(n.data['q_count'].numpy()[0,0])==1
     assert int(n.data['active_slot'].numpy()[0,0])==0
-    assert int(n.data['retries'].numpy()[0,0])==3
+    # Waiting for ACK means this attempt completed before blackout entry.
+    assert int(n.data['retries'].numpy()[0,0])==4
 
 
 def test_d3_09_dead_uav_does_not_expose_private_ds_evidence():

@@ -99,7 +99,8 @@ if HAS_WARP:
         completed=(c3_gates_cognition!=0 and
                    ever_tp[e,c]!=wp.uint8(0) and above[e,c]!=wp.uint8(0))
         deltas[e,c]=0.0 if completed else prev_u[e,c]-ds_cognitive[2]
-        prev_u[e,c]=ds_cognitive[2]
+        if not completed:
+            prev_u[e,c]=ds_cognitive[2]
         eligible=(truth[e,c]!=wp.uint8(0)) if require_truth!=0 else True
         found=eligible and ds_verify[0]>=threshold
         if uncertainty_ceiling<1.0:
@@ -168,15 +169,16 @@ def apply_zhang_reward_v288(world):
                     world.network.state,b['episode_step'],b['gcs_tp_active'],
                     b['gcs_tp_active_pre_reward_v407'],b['gcs_ds_cache_v407'],
                     float(world.logmf),float(world.params.ds_aoi_eta),
-                    int(world.params.static_raw_count),int(world.params.zhang_max_fusion_v364)])
+                    int(world.params.static_raw_count),int(world.params.zhang_max_fusion_v364),
+                    b['post_step_blocked'],0])
             else:
                 from zhang_xue.gpu.gcs_ds_cache_v407 import snapshot_gcs_tp_v407
                 world._launch(snapshot_gcs_tp_v407,(world.envs,NUM_CELLS),[
-                    b['gcs_tp_active'],b['gcs_tp_active_pre_reward_v407']])
+                    b['gcs_tp_active'],b['gcs_tp_active_pre_reward_v407'],b['post_step_blocked']])
         world._gcs_ds_cache_prepared_for_apply_v407=False
     world._launch(kernel,(world.envs,NUM_CELLS),[
         world.network.state,b['truth'],
-        (b['gcs_tp_active_pre_reward_v407'] if (world.params.c3_gates_cognition_v401 and 'gcs_tp_active_pre_reward_v407' in b) else (b['gcs_tp_active'] if world.params.c3_gates_cognition_v401 else b['gcs_tp'])),
+        b['gcs_tp'],
         b['episode_step'],b['v288_prev_ignorance'],b['v288_was_above'],
         b['v288_u_delta'],b['v288_crossed'],b['post_step_blocked'],b['failed'],
         *([float(world.logmf)] if use_fp32 else [float(world.logmf),float(world.logme)]),

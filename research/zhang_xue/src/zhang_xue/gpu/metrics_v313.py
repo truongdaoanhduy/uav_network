@@ -84,6 +84,10 @@ def _read_production_gcs_metrics_common_v381(net, *, terminal_worlds=None) -> di
         current_seq > 0, current_expiry > current_time[:, None, None],
     ).sum(axis=(1, 2)).astype(np.int64)
 
+    if getattr(net.dims,'neighbor82_v377',0)!=0:
+        from .gcs_packet_liveness_v414 import live_gcs_counts_v414
+        current_outstanding=live_gcs_counts_v414(net).numpy().astype(np.int64)
+
     if terminal_worlds is None:
         terminal = np.zeros(len(episodes), dtype=bool)
     else:

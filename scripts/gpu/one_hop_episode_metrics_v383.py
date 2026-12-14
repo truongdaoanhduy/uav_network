@@ -33,7 +33,9 @@ def capture_completed_episodes(world,reward,state):
         ret=ret.to(done_t.device)
     ret=ret+reward.detach().to(device=done_t.device,dtype=ret.dtype)
     if not bool(done_t.any()):
-        if done_t.device.type=='cpu':state['returns']=ret.tolist()
+        if done_t.device.type=='cpu':
+            state['returns']=ret.tolist()
+            state.pop('_returns_t',None)
         else:state['_returns_t']=ret
         return
     # One read per buffer for the whole E-vector, regardless of N_done.
@@ -74,7 +76,9 @@ def capture_completed_episodes(world,reward,state):
         state['recent']=state['recent'][-32:]
     ret=ret.clone()
     ret[done_t]=0.0
-    if ret.device.type=='cpu':state['returns']=ret.tolist()
+    if ret.device.type=='cpu':
+        state['returns']=ret.tolist()
+        state.pop('_returns_t',None)
     else:state['_returns_t']=ret
 
 def episode_summary(state):

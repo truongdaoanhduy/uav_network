@@ -10,14 +10,13 @@ if HAS_WARP:
     from zhang_xue.gpu.state_v67 import wp, NetworkBuffersV67, SimDimsV67
     from zhang_xue.gpu.kernels.ack_rf_v383 import ack_tx_w_v383
 
-    @wp.kernel
-    def validate_radio_energy_v383(net: NetworkBuffersV67, dims: SimDimsV67,
+    @wp.func
+    def _lane_validate_radio_energy_v383(e:int,u:int,net: NetworkBuffersV67, dims: SimDimsV67,
         battery: wp.array2d(dtype=wp.float32),
         blocked: wp.array(dtype=wp.uint8),
         requested: wp.array2d(dtype=wp.float32),
         requested_listen: wp.array2d(dtype=wp.float32),
         dt_s: float, pa_dc_w: float, idle_w: float, rx_w: float):
-        e,u=wp.tid()
         requested[e,u]=0.0
         requested_listen[e,u]=0.0
         if blocked[e]!=wp.uint8(0) or net.radio_alive[e,u]==wp.uint8(0) or battery[e,u]<=0.0:
@@ -72,6 +71,19 @@ if HAS_WARP:
             return
         requested[e,u]=wp.max(0.0,joules)
         requested_listen[e,u]=listen
+
+
+    @wp.kernel
+    def validate_radio_energy_v383(net: NetworkBuffersV67, dims: SimDimsV67,
+        battery: wp.array2d(dtype=wp.float32),
+        blocked: wp.array(dtype=wp.uint8),
+        requested: wp.array2d(dtype=wp.float32),
+        requested_listen: wp.array2d(dtype=wp.float32),
+        dt_s: float, pa_dc_w: float, idle_w: float, rx_w: float):
+        e,u=wp.tid()
+        if u!=0:return
+        for j in range(requested.shape[1]):
+            _lane_validate_radio_energy_v383(e,j,net,dims,battery,blocked,requested,requested_listen,dt_s,pa_dc_w,idle_w,rx_w)
 
     @wp.kernel
     def commit_actual_radio_v383(net: NetworkBuffersV67, dims: SimDimsV67,

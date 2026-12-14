@@ -129,6 +129,9 @@ if HAS_WARP:
             if params.neighbor82_v377 and any(float(x)!=0.0 for x in
                     (params.r_tp,params.w_aoi,params.r_fp,params.fp_hold)):
                 raise ValueError('V395 Neighbor82 forbids legacy V79 reward terms')
+            if params.neighbor82_v377:
+                from scripts.gpu.v395_active_config_contract import validate_v395_neighbor82_contract
+                validate_v395_neighbor82_contract(params)
             self._v369_hello90_baseline=bool(params.hello90_only_v369)
             self._learned_ack_power_v392=bool(learned_ack_power_v392)
             super().__init__(params)
@@ -222,14 +225,20 @@ if HAS_WARP:
                 bad=((~torch.isfinite(ack_power_w)) |
                     (ack_power_w<.025-1e-7) |
                     (ack_power_w>.1+1e-7)).any(dim=1)
+                from scripts.gpu.neighbor82_rf_guard_v399 import active_worlds_v414
+                active=active_worlds_v414(self)
+                bad=bad & active
                 wp.to_torch(self.network.data['overflow']).bitwise_or_(bad.to(torch.uint8))
                 prior=wp.to_torch(self.network.data['ack_power_setting_v392'])[:,:6]
-                safe=torch.where(bad[:,None],prior,
+                safe=torch.where((bad | ~active)[:,None],prior,
                     torch.nan_to_num(ack_power_w,nan=.1,posinf=.1,neginf=.025).clamp(.025,.1))
             powers=torch.cat((safe,torch.full_like(safe[:,:1],.1)),dim=1).contiguous()
             wp.copy(self.network.data['ack_power_setting_v392'],wp.from_torch(powers))
 
         def _reset_with_device_mask(self,done_wp):
+            from zhang_xue.gpu.kernels.diagnostic_reset_v383 import reset_routing_scratch_v414
+            self._launch(reset_routing_scratch_v414,(self.envs,6),[
+                done_wp,self._v365_hop_mask,self.network._dest_buf])
             if 'gcs_min_u_v387' in self.buffers:
                 from scripts.gpu.gcs_information_gain_v387 import reset_gcs_info_v387
                 self._launch(reset_gcs_info_v387,(self.envs,int(self.network.dims.num_cells)),[
@@ -329,6 +338,9 @@ if HAS_WARP:
                 else:
                     src_t = src.to(device=self.device).contiguous()
                     wp.copy(dst, wp.from_torch(src_t))
+            from zhang_xue.gpu.gcs_ds_cache_v407 import reset_ds_cache_state_v412
+            all_rows=wp.full(self.envs,1,dtype=wp.uint8,device=self.device)
+            reset_ds_cache_state_v412(self,all_rows)
 
     def hop_mask_v365(world:OneHopWorldV365,*,learner_device:str|None=None,only_mask_u8=None):
         if not isinstance(world,OneHopWorldV365):

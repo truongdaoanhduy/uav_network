@@ -181,7 +181,11 @@ if HAS_WARP:
 
 
 def obstacle3_from_world_v332(world, *, learner_device: str, only_mask_u8=None):
-    """Emit (env, 6, 30) source-HELLO90 local abstract obstacle observations."""
+    """Emit (env, 6, 30) local obstacle features.
+
+    Masked internal refreshes borrow scratch until the next call; the compact
+    packer consumes them immediately. Unmasked calls return owned snapshots.
+    """
     import torch
     if not HAS_WARP:
         raise RuntimeError('V332 obstacle sensing requires NVIDIA Warp')
@@ -201,7 +205,8 @@ def obstacle3_from_world_v332(world, *, learner_device: str, only_mask_u8=None):
         # overwritten allocation for the unmasked path.
         shape=(world.envs,6,RECT_OBS_DIM_V332)
         if only_mask_u8 is not None:
-            cache=wp.zeros(shape,dtype=wp.float32,device=world.device)
+            sentinel=1.0 if bool(getattr(p,'neighbor82_v377',False)) else 0.0
+            cache=wp.full(shape,sentinel,dtype=wp.float32,device=world.device)
         else:
             cache=wp.empty(shape,dtype=wp.float32,device=world.device)
         setattr(world,key,cache)

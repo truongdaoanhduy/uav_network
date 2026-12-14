@@ -291,6 +291,7 @@ def test_cuda_memory_preflight_does_not_depend_on_optional_torch(monkeypatch):
     # Only device metadata is stubbed: this test launches no CUDA kernels.
     monkeypatch.setitem(sys.modules, "torch", None)
     monkeypatch.setattr(wp, "get_device", lambda _: SimpleNamespace(is_cuda=True, free_memory=0))
+    monkeypatch.setattr(wp, "is_mempool_enabled", lambda _: False)
     with pytest.raises(MemoryError, match="Network SoA"):
         WarpCompressedRadioNetworkV67(1, 2, 2, device="cuda:0")
 

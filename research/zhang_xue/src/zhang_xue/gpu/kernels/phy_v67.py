@@ -135,6 +135,7 @@ def compute_channel_gain_v67_np(
 
 
 if HAS_WARP:
+    from .segment_geometry_v388 import _segment_hits_cylinder_3d_v79
     @wp.func
     def _in_blackout_v67(
         x: float, y: float, grid_w: int, cell_size_m: float,
@@ -220,27 +221,10 @@ if HAS_WARP:
                         if obstacle_model_id != 1:
                             break
                     continue
-                fx, fy = ax - bx, ay - by
-                if a < 1.0e-9:
-                    if fx * fx + fy * fy <= br * br and wp.min(zi, zj) <= bh and wp.max(zi, zj) >= 0.0:
-                        n_blocks += 1
-                        if obstacle_model_id != 1:
-                            break
-                    continue
-                bb = 2.0 * (fx * dx + fy * dy)
-                cc = fx * fx + fy * fy - br * br
-                disc = bb * bb - 4.0 * a * cc
-                if disc < 0.0:
-                    continue
-                sd = wp.sqrt(disc)
-                t_lo = wp.max(0.0, wp.min((-bb - sd) / (2.0 * a), (-bb + sd) / (2.0 * a)))
-                t_hi = wp.min(1.0, wp.max((-bb - sd) / (2.0 * a), (-bb + sd) / (2.0 * a)))
-                if t_lo <= t_hi:
-                    z_lo, z_hi = az + t_lo * dz, az + t_hi * dz
-                    if wp.min(z_lo, z_hi) <= bh and wp.max(z_lo, z_hi) >= 0.0:
-                        n_blocks += 1
-                        if obstacle_model_id != 1:
-                            break
+                if _segment_hits_cylinder_3d_v79(ax,ay,az,bx1,by1,bz1,bx,by,br,bh)!=0:
+                    n_blocks += 1
+                    if obstacle_model_id != 1:
+                        break
             los_gain = float(G0_1M) / (dist * dist)
             g = los_gain
             if (obstacle_model_id == 0 or obstacle_model_id == 4) and n_blocks > 0:

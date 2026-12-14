@@ -19,6 +19,5 @@ def apply_phy_optin_v411(params, dynamic, slices):
     return replace(
         params,
         source_dynamic_phy_v330=True,
-        allow_unverified_cuda_v330=True,
         dynamic_phy_slices_v411=slices,
     )

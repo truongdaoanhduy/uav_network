@@ -54,7 +54,7 @@ def parse_v380_neighbor82_pilot_config(raw: dict, *, power_min: float,
         if type(raw[key]) is not int:
             raise ValueError(f'V380 {key} must be int, not bool or string')
     if not (1 <= raw['envs'] <= 1024 and 1 <= raw['steps']
-            and raw['seed'] >= 0 and raw['batch_size'] >= 1
+            and 0 <= raw['seed'] <= 2**31-1 and raw['batch_size'] >= 1
             and raw['learning_starts_transitions'] >= 0
             and 0 <= raw['updates_per_step'] <= 100
             and 4096 <= raw['max_events_per_step'] <= 32768):
@@ -96,6 +96,8 @@ def parse_v380_neighbor82_pilot_config(raw: dict, *, power_min: float,
             raise ValueError('V380 fixed_hello_w_override only applies to fixed HELLO')
     for key,lo,hi in (('epsilon',0,1),('idle_power_w',0,10),('rx_power_w',0,10)):
         _finite_number(raw[key],key,low=lo,high=hi)
+    if raw['rx_power_w'] < raw['idle_power_w']:
+        raise ValueError('RX power must be at least idle power')
     parsed={key:raw[key] for key in EXPORTED}
     if 'replay_capacity' in raw:
         if type(raw['replay_capacity']) is not int or raw['replay_capacity']<1:
@@ -110,6 +112,18 @@ def parse_v380_neighbor82_pilot_config(raw: dict, *, power_min: float,
     # Accept optional extensions only with an explicit runnable mapping.
     optional_run=('ack_power_mode','reward_information_mode_v393',
                   'reward_local_weight_v394','reward_gcs_weight_v394','accel_energy_optin_v393')
+    ack_mode=raw.get('ack_power_mode','fixed')
+    if ack_mode not in ('fixed','learned'):
+        raise ValueError('ack_power_mode must be fixed or learned')
+    if ack_mode=='learned' and raw['power_mode']!='learned_both':
+        raise ValueError('Learned ACK requires all RF powers learned')
+    if 'accel_energy_optin_v393' in raw and type(raw['accel_energy_optin_v393']) is not bool:
+        raise ValueError('accel_energy_optin_v393 must be bool')
+    if any(k in raw for k in optional_run[1:4]):
+        from scripts.gpu.one_hop_reward_v393 import coefficients_v393
+        mode=raw.get('reward_information_mode_v393','auto')
+        coefficients_v393('gcs_c3_strict_v401' if mode=='auto' else mode,
+            raw.get('reward_local_weight_v394'),raw.get('reward_gcs_weight_v394'))
     for key in optional_run:
         if key in raw:
             parsed[key]=raw[key]

@@ -24,6 +24,7 @@ _V395_PROFILE_FIELDS={
  'zhang_reward_no_shield','zhang_force_action','v_max_mps',
  'a_max_mps2','uav_safe_distance_m','e_max_j',
 }
+_V395_PROFILE_FIELDS.update({'gcs_rf_antenna_height_m', 'confirm_th', 'gcs_x_m', 'continuous_aoi_penalty_w', 'pd', 'pf', 'num_targets', 'rectangular_buildings', 'num_buildings', 'dt_s', 'ds_mf', 'blackout_radius_min_m', 'gcs_target_exclusion_m', 'zhang_padding_margin_m', 'sensor_revisit_cooldown_steps', 'random_geometry', 'launch_radius_m', 'lambda_b', 'blackout_shape_id', 'ds_uncertainty_ceiling', 'w_blocked_motion', 'num_blackouts', 'w_loc_team', 'zhang_require_truth_v395', 'scene_v240', 'blackout_radius_max_m', 'gcs_y_m', 'ds_me', 'fov_radius_m', 'exploration_reward_mode'})
 _EXTRA_FIELDS={'ds_fusion_mode','learned_rf_max_w','blackout_mac_suspend_neighbor82_only'}
 
 

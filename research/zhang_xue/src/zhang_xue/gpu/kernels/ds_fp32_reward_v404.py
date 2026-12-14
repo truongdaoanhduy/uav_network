@@ -63,7 +63,8 @@ if HAS_WARP:
         completed=(c3_gates_cognition!=0 and
                    ever_tp[e,c]!=wp.uint8(0) and above[e,c]!=wp.uint8(0))
         deltas[e,c]=0.0 if completed else prev_u[e,c]-ds_cognitive[2]
-        prev_u[e,c]=ds_cognitive[2]
+        if not completed:
+            prev_u[e,c]=ds_cognitive[2]
         eligible=(truth[e,c]!=wp.uint8(0)) if require_truth!=0 else True
         found=eligible and ds_verify[0]>=threshold
         if uncertainty_ceiling<1.0:
@@ -82,7 +83,8 @@ if HAS_WARP:
         tp_active: wp.array2d(dtype=wp.uint8), tp_drops: wp.array(dtype=wp.int32),
         fp: wp.array2d(dtype=wp.uint8), fp_ever: wp.array2d(dtype=wp.uint8),
         battery: wp.array2d(dtype=wp.float32), ep_step: wp.array(dtype=wp.int32),
-        failed: wp.array(dtype=wp.uint8), intervention: wp.array(dtype=wp.float32),
+        failed: wp.array(dtype=wp.uint8), safety_reason: wp.array(dtype=wp.uint8),
+        intervention: wp.array(dtype=wp.float32),
         reward: wp.array(dtype=wp.float32), components: wp.array2d(dtype=wp.float32),
         terminated: wp.array(dtype=wp.uint8),
         truncated: wp.array(dtype=wp.uint8), done: wp.array(dtype=wp.uint8),
@@ -100,6 +102,10 @@ if HAS_WARP:
             reward[e]=0.0
             for i in range(8):
                 components[e,i]=0.0
+            return
+        # Rejected ticks do not commit reward state or logical time. The
+        # shared dispatcher publishes their terminal penalty afterwards.
+        if (safety_reason[e] & wp.uint8(144)) != wp.uint8(0):
             return
         t = int(ep_step[e]) + 1
         loc = float(0.0)

@@ -86,6 +86,9 @@ if HAS_WARP:
         logmass=count*logm
         raw_mass=_neg_expm1_v79(logmass)
         disc=wp.clamp(psi*raw_mass,0.0,1.0)
+        if disc<1.0e-3:
+            # log(1-x) loses x entirely below one FP32 ulp at 1.
+            return -(disc+0.5*disc*disc+disc*disc*disc/3.0)/logm
         if disc<=0.5:
             return wp.log(wp.max(1.0e-37,1.0-disc))/logm
         complement=_neg_expm1_v79(-eta_age)+psi*wp.exp(logmass)
@@ -114,6 +117,6 @@ if HAS_WARP:
         ff=af*bf+af*bu+au*bf
         uu=au*bu
         norm=tt+ff+uu
-        if norm<=1.0e-20:
+        if norm<=0.0:
             return wp.vec3(0.0,0.0,1.0)
         return wp.vec3(tt/norm,ff/norm,uu/norm)

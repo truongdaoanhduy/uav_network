@@ -30,8 +30,8 @@ if HAS_WARP:
     def abort_main_tx_on_blackout_v408(nv_0: NV411_abort_main_tx_on_blackout_v408_0,nv_1: NV411_abort_main_tx_on_blackout_v408_1,dims:SimDimsV67,
                                        e:int,r:int):
         # Xue blackout suspends an interrupted RF attempt: a prefix is not a
-        # completed MAC transmission. The packet stays in FIFO with fresh
-        # retransmission ownership after blackout exit.
+        # completed MAC transmission. Retain its FIFO owner/CW so HELLO cannot
+        # overtake an interrupted retry when this radio leaves blackout.
         st=int(nv_1.state[e,r])
         if st==ST_TX:
             phys=int(nv_0.active_slot[e,r])
@@ -56,10 +56,14 @@ if HAS_WARP:
             nv_0.ack_pid[e,r]=-1
         nv_1.state[e,r]=wp.int8(ST_IDLE)
         nv_0.deadline[e,r]=NEVER_US
-        nv_0.active_slot[e,r]=wp.int16(-1)
-        nv_0.retries[e,r]=wp.uint8(0)
-        nv_0.frozen[e,r]=wp.uint8(0)
-        nv_0.backoff_rem[e,r]=0
-        nv_0.backoff_rem[e,r+dims.n_radio]=0
+        # ST_TX_ACK borrows the radio without owning the queued DATA. Its
+        # cancellation must preserve that DATA's contention state as well.
+        if st==ST_TX:
+            slot=int(nv_0.active_slot[e,r])
+            if slot<0 or slot>=dims.q_cap or nv_0.q_used[e,r,slot]==wp.uint8(0):
+                nv_0.active_slot[e,r]=wp.int16(-1)
+                nv_0.retries[e,r]=wp.uint8(0)
+                nv_0.frozen[e,r]=wp.uint8(0)
+                nv_0.backoff_rem[e,r]=0
         nv_0.next_hop[e,r]=wp.int8(-1)
         nv_1.tx_pkt_id[e,r]=-1

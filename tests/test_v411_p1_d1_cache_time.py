@@ -41,7 +41,7 @@ def test_p1_cache_age_uses_reward_post_tick(device):
     w._launch(prepare_gcs_ds_cache_v407,(1,400),[
         w.network.state,b["episode_step"],b["gcs_tp_active"],
         b["gcs_tp_active_pre_reward_v407"],b["gcs_ds_cache_v407"],
-        float(w.logmf),0.25,0,1])
+        float(w.logmf),0.25,0,1,b["step_blocked"],1])
     actual=wp.to_torch(b["gcs_ds_cache_v407"])[0,cell].cpu()
     expected=wp.to_torch(target)[0,cell].cpu()
     assert torch.allclose(actual,expected,atol=0,rtol=0),f"cache={actual.tolist()} reward-time oracle={expected.tolist()}"

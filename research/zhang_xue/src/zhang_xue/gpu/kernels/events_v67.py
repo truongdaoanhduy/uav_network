@@ -6,6 +6,8 @@ if HAS_WARP:
     from zhang_xue.gpu.network_view_v411_busy_v67 import NV411_busy_v67_0,NV411_busy_v67_1
     from zhang_xue.gpu.network_view_v411_select_routable_slot_v67 import NV411_select_routable_slot_v67_0,NV411_select_routable_slot_v67_1
     from zhang_xue.gpu.network_view_v411_source_overlap_energy_v384 import NV411_source_overlap_energy_v384_0,NV411_source_overlap_energy_v384_1,NV411_source_overlap_energy_v384_2
+    from zhang_xue.gpu.network_view_v411_handle_ack_timeout_v395 import NV411_handle_ack_timeout_v395_0,NV411_handle_ack_timeout_v395_1,NV411_handle_ack_timeout_v395_2
+    from .event_phases_v395 import _handle_ack_timeout_v395
     from .blackout_ack_wait_v399 import suspend_ack_wait_v399,abort_main_tx_on_blackout_v408
     from .mac_storage_v383 import _source_attempts_used_v395
     from zhang_xue.gpu.kernels.ack_rf_v383 import ack_tx_w_v383
@@ -173,14 +175,8 @@ if HAS_WARP:
                         s.wait_ack_deadline[e,r]!=NEVER_US):
                     slot=int(s.active_slot[e,r])
                     if slot>=0 and slot<dims.q_cap and s.q_used[e,r,slot]!=wp.uint8(0):
-                        attempted=int(s.retries[e,r])+1
-                        if dims.route_mode==2:
-                            attempted=wp.max(attempted,_source_attempts_used_v395(
-                                s.overflow,s.q_seq,s.q_src,s.q_type,s.q_upstream_ttl,
-                                s.source_attempt_count,s.source_attempt_expiry,
-                                s.source_attempt_key,dims,e,r,slot,int(s.now[e])))
-                        if attempted>=dims.max_retx:
-                            wp.atomic_add(s.stats_retry,e,1)
+                        _handle_ack_timeout_v395(NV411_handle_ack_timeout_v395_0(active_slot=s.active_slot,backoff_rem=s.backoff_rem,deadline=s.deadline,frozen=s.frozen,next_hop=s.next_hop,now=s.now,overflow=s.overflow,pending_dst=s.pending_dst,pending_entries=s.pending_entries,pending_expiry=s.pending_expiry,pending_seq=s.pending_seq,pending_valid=s.pending_valid,q_count=s.q_count,q_dst=s.q_dst,q_order=s.q_order),NV411_handle_ack_timeout_v395_1(q_seq=s.q_seq,q_src=s.q_src,q_type=s.q_type,q_upstream_ttl=s.q_upstream_ttl,q_used=s.q_used,retries=s.retries,route_dist=s.route_dist,route_expiry=s.route_expiry,route_hop=s.route_hop,route_mask=s.route_mask,source_attempt_count=s.source_attempt_count,source_attempt_expiry=s.source_attempt_expiry,source_attempt_key=s.source_attempt_key,state=s.state,stats_drop=s.stats_drop),NV411_handle_ack_timeout_v395_2(stats_retry=s.stats_retry,wait_ack_deadline=s.wait_ack_deadline,wait_ack_nh=s.wait_ack_nh,wait_ack_pid=s.wait_ack_pid),dims,e,r,int(s.now[e]),1)
+                        if s.overflow[e]!=wp.uint8(0):return
                 suspend_ack_wait_v399(s.active_slot,s.deadline,s.next_hop,s.q_used,s.retries,s.state,s.tx_pkt_id,s.wait_ack_deadline,s.wait_ack_nh,s.wait_ack_pid,dims,e,r)
                 s.source_listen_poll_due[e,r]=NEVER_US
                 s.source_listen_poll_due[e,r+dims.n_radio]=NEVER_US
@@ -218,6 +214,9 @@ if HAS_WARP:
                             s.rx_interf_inst[e,rx]=0.0
                     abort_main_tx_on_blackout_v408(NV411_abort_main_tx_on_blackout_v408_0(ack_dst=s.ack_dst,ack_pid=s.ack_pid,active_slot=s.active_slot,backoff_rem=s.backoff_rem,deadline=s.deadline,frozen=s.frozen,next_hop=s.next_hop,now=s.now,q_seq=s.q_seq,q_src=s.q_src,q_type=s.q_type,q_upstream_ttl=s.q_upstream_ttl,q_used=s.q_used,retries=s.retries,source_attempt_count=s.source_attempt_count),NV411_abort_main_tx_on_blackout_v408_1(source_attempt_expiry=s.source_attempt_expiry,source_attempt_key=s.source_attempt_key,state=s.state,tx_pkt_id=s.tx_pkt_id),dims,e,r)
                 elif st==ST_DIFS or st==ST_BACKOFF or st==ST_SIFS:
+                    if st==ST_SIFS:
+                        s.ack_dst[e,r]=wp.int8(-1)
+                        s.ack_pid[e,r]=-1
                     # Freeze the remaining backoff for the same owner; never
                     # draw a fresh random slot while the radio is blackout.
                     if st==ST_BACKOFF:
