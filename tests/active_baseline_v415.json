@@ -166,6 +166,7 @@
     "tests/test_v414_v79_done_freeze.py",
     "tests/test_v415_ack_defaults.py",
     "tests/test_v415_baseline_scale.py",
+    "tests/test_v415_busy_cca_poll_coalescing.py",
     "tests/test_v415_checkpoint_rng_topology.py",
     "tests/test_v415_source_cca_poll.py",
     "tests/test_v415_training_fault_boundary.py"

@@ -147,7 +147,7 @@
   "src/zhang_xue/gpu/kernels/ds_log_commonality_v414.py": "84f913756a994accaa8773620d95663f3c34264a44aa19b01ab1ec8effebde5a",
   "src/zhang_xue/gpu/kernels/energy_preflight_v383.py": "69afd43b3bb0c506c77e53cdaa9b693b45142c6e32ea2b962ef8cea77047ae5c",
   "src/zhang_xue/gpu/kernels/event_finish_v383.py": "5cbc949392a3e2c5c3b0b7de0c74a1f9dd096ba797f3ecce29e4120d8662791b",
-  "src/zhang_xue/gpu/kernels/event_phases_v395.py": "b522b009ce30bde21a5d00686de106ff631532d97f37bad1c8053bbca4d0aeca",
+  "src/zhang_xue/gpu/kernels/event_phases_v395.py": "232b085a9d29a787f5ab11e05e33044e9d58c3d147adbeff2ef2ebd17f4cf8bd",
   "src/zhang_xue/gpu/kernels/event_queue_v383.py": "1c5516758bc6faadcb2bb02763d3f996a00515a32df0fe4170c92aab8e64155f",
   "src/zhang_xue/gpu/kernels/events.py": "7214dc39bab9065657fe779523e89b0363b947a57f5feaa01cd23fd4d3b6e1a8",
   "src/zhang_xue/gpu/kernels/events_v316_chunk.py": "c940d6b1778fb4778867954e7b3b9c648519b2c79c749c2f1f6e34c76adde7be",

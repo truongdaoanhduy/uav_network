@@ -53,6 +53,36 @@ if HAS_WARP:
                         if s.overflow[e]!=wp.uint8(0):return
 
     @wp.func(inline=False)
+    def _next_busy_cca_poll_v415(
+        alive:wp.array2d(dtype=wp.uint8),state:wp.array2d(dtype=wp.int8),
+        deadline:wp.array2d(dtype=wp.int32),ack_end:wp.array2d(dtype=wp.int32),
+        dims:SimDimsV67,e:int,t:int)->int:
+        """Skip redundant busy CCA polls only until the first possible carrier change.
+
+        The channel geometry is fixed within the mission tick. The active
+        transmitter cannot vanish before its scheduled PHY completion. Keep
+        the original slot-poll lattice and never cross a possible TX end.
+        """
+        due=t+dims.slot_us
+        earliest_end=NEVER_US
+        for tx in range(dims.n_radio):
+            if alive[e,tx]==wp.uint8(0):continue
+            st=int(state[e,tx])
+            if st==ST_TX or st==ST_TX_ACK:
+                fin=deadline[e,tx]
+                if fin>t and fin<earliest_end:earliest_end=fin
+            if dims.route_mode==2:
+                for ack_k in range(SOURCE_PHY_ACK_CAP):
+                    idx=tx+ack_k*dims.n_radio
+                    fin=ack_end[e,idx]
+                    if fin>t and fin<earliest_end:earliest_end=fin
+        if earliest_end!=NEVER_US:
+            delta=earliest_end-t
+            slots=(delta+dims.slot_us-1)//dims.slot_us
+            if slots>1:due=t+slots*dims.slot_us
+        return due
+
+    @wp.func(inline=False)
     def _barrier2_listen_polls_v395(s:wp.ref[NetworkBuffersV67],dims:SimDimsV67,e:int,t_min:int,
                                     tx_p:float,cca_th:float):
         for r in range(dims.n_radio):
@@ -63,7 +93,7 @@ if HAS_WARP:
             # periodic HELLO (0.5s + routing jitter). Do NOT alias them.
             if dims.route_mode == 2 and s.source_listen_poll_due[e,r + dims.n_radio] == t_min:
                 if _busy_v67(NV411_busy_v67_0(active_slot=s.active_slot,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_expiry=s.q_expiry),NV411_busy_v67_1(q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,state=s.state),dims,e,r,tx_p,cca_th) != 0:
-                    s.source_listen_poll_due[e,r + dims.n_radio] = t_min + dims.slot_us
+                    s.source_listen_poll_due[e,r + dims.n_radio] = _next_busy_cca_poll_v415(s.radio_alive,s.state,s.deadline,s.direct_ack_end,dims,e,t_min)
                 else:
                     s.source_listen_poll_due[e,r + dims.n_radio] = NEVER_US
             if dims.route_mode == 2 and s.source_listen_poll_due[e,r] == t_min:

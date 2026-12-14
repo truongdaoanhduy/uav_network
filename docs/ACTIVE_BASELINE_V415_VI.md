@@ -54,3 +54,7 @@ Không đổi mô hình động cơ hay ACK sidecar trong lượt này. ACK tr�
 Các giới hạn được báo riêng: kiểm chứng phần cứng RTX3060 không chứng minh T4; memcheck không chứng minh không có mọi race; một bộ test PASS không chứng minh tuyệt đối không còn lỗi. Các timestamp trigger chẩn đoán và sai lệch trace nhiều chặng cũ còn được giữ trong danh sách tồn đọng, không đổi nghĩa thành đã đóng.
 
 Tài liệu V267 cũ được giữ tại `docs/archive/README_V267_HISTORICAL_20261214.md`. Không lấy các mặc định 40/20/7, altitude50, hidden-BN hoặc action2 của tài liệu đó để chạy baseline hiện tại.
+
+## Đóng lỗi CCA event-budget của V415
+
+Bản vá trong nhánh `fix/v415-masac-cca-event-budget-20261214` khắc phục các lượt thăm dò CCA không cần thiết khi kênh bận, **không tăng max_events=4096**, giữ lưới slot cũ và ABI 16 ref. Đã kiểm chứng CPU (620 PASS/0 FAIL/100 SKIP), Vast RTX 3060 (718 PASS/0 FAIL/2 SKIP), MATD3/MASAC seed 44 mỗi thuật toán 256 bước. Đây là kiểm tra luồng chạy, không phải kết quả hội tụ hoặc chứng minh an toàn. Chi tiết nguyên nhân, file sửa, bằng chứng và giới hạn ở [V415 CCA closure](V415_CCA_BASELINE_CLOSURE_20261214_VI.md).
