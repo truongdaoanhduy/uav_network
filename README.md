@@ -1,19 +1,33 @@
-# UAV Network — MATD3 / MASAC baseline V417
+# UAV Network — MATD3 / MASAC baseline V418
 
-Active profile confirmed by the user on 14 December 2026: **single seed 44, 91D observation, five continuous actions, three independently learned RF powers capped at 0.1 W, eta=0, frozen-position PHY within each 1 s tick**.
+V418 verifies the incoming V417 audit and implements the owner's choices: **pure Zhang/C3 mission reward, complete-policy cutoff evaluation, source-style overlapping DATA/direct ACK, and decode-time desired signal power**. The supplied Zhang paper is IEEE T-IV2024, DOI10.1109/TIV.2024.3352581; Eq.(16) uses MAX.
 
-The mission has 6 UAVs + GCS, 15 targets, 10 buildings and 3 blackouts on a 1,000×1,000 m map, with UAV altitude 100 m. The default production reward is GCS C3 strict and safety uses the no-shield soft-penalty model with energy preflight.
+Keep seed44, 91D observations, XY plus three independently learned HELLO/DATA/ACK powers in0.025–0.1W, route8, eta0, frozen-position PHY per1s tick and no-shield energy preflight. The mission has6 UAVs+GCS,15 targets,10 buildings of110m height,3 blackouts on a1km map, UAV altitude100m. The V417 lock is immutable parent provenance; V418 has its own active lock.
 
-Read the [frozen V417 scenario and test retirement](docs/V417_SCENARIO_FREEZE_VI.md), the [V416 fixes and validation](docs/V416_BASELINE_CLOSURE_VI.md), then the [current contract and run commands](docs/ACTIVE_BASELINE_V415_VI.md). The maintained entrypoint is [unified_e2e_train_eval_2xt4.py](baselines_clean/unified_e2e_train_eval_2xt4.py); despite its historical filename it defaults to one GPU and one seed. The effective scientific settings are checked against [the explicit YAML](research/zhang_xue/configs/production_v395_neighbor82_effective_contract.yaml).
-
-Install `requirements.txt` for Vast GPU or `requirements/cpu.txt` for CPU in separate environments. Optional plotting/tracking dependencies remain in `requirements/extras.txt`. See [Installation](docs/INSTALL.md). Then run from the repository root:
+Read the [V418 scenario contract](docs/V418_SCENARIO_FREEZE_VI.md), [audit resolution](docs/V418_AUDIT_RESOLUTION_VI.md) and [installation guide](docs/INSTALL.md). The maintained entrypoint is [unified_e2e_train_eval_2xt4.py](baselines_clean/unified_e2e_train_eval_2xt4.py); its historical filename does not require two GPUs or two seeds.
 
 ```bash
-python scripts/maintenance/verify_scenario_lock_v417.py --check
 export PYTHONPATH=.:research/zhang_xue/src:baselines/matd3_masac/src
-python scripts/maintenance/run_baseline_regression_v415.py --junitxml=/tmp/uav_v417_regression.xml
+python scripts/maintenance/verify_scenario_lock_v418.py --check
+python scripts/maintenance/verify_source_manifests.py --check
+python scripts/maintenance/run_baseline_regression_v418.py --output outputs/supported_baseline
 ```
 
-The [explicit regression inventory](tests/active_baseline_v415.json) covers the supported baseline and additional optional-mode regression checks. Obsolete assertions from the V416 failure inventory were retired in V417. Run `python scripts/maintenance/run_full_regression_v417.py --output outputs/v417/full_cpu` to freshly collect and execute every remaining repository test; runtime subtests and collected nodes are reported separately.
+For every remaining repository test, use `python scripts/maintenance/run_full_regression_v417.py --output outputs/full_cpu`; that runner's filename is retained for compatibility. It freshly collects all tests, preserves failure exit codes and isolates large VRAM allocations. The baseline runner includes all retained selectors and V418 guards.
 
-Historical modes remain in the repository for traceability and are unsupported. The previous V267/hidden-BN README is preserved [in the archive](docs/archive/README_V267_HISTORICAL_20261214.md). Its settings are not the current baseline. MATD3/MASAC short-run validation does not establish trained-policy convergence.
+A real-world scale validation command (switch `--algo masac` for MASAC):
+
+```bash
+python baselines_clean/unified_e2e_train_eval_2xt4.py --algo matd3 \
+  --mode single_gpu --device cuda:0 --seed 44 --num-envs 1024 \
+  --replay-capacity 1000000 --batch-size 2048 --utd 2 \
+  --outer-steps 24 --warmup-outer-steps 4 --horizon 1000 \
+  --obs-dim 91 --cont-dim 5 --disc-dim 8 \
+  --eval-envs 0 --eval-interval 0 --log-interval 4
+```
+
+For full-policy evaluation, set `--eval-envs 2 --eval-interval 1000 --eval-horizon 1000 --eval-tail-silent-steps 0` and run at least1000 outer steps. For full checkpoints add `--checkpoint-dir outputs/session --save-full-checkpoint`; large replay snapshots require additional host RAM/disk. `--resume-from` must preserve the experiment contract and source digests. A V417 checkpoint is not an exact V418 session.
+
+Evaluation reports cutoff PDR and unresolved DATA cohorts. Matured PDR is a separate nullable metric; it is never filled with0 simply because a terminal packet is younger than TTL. Training logs label cutoff PDR and pending TTL explicitly.
+
+Historical modes remain unsupported. Original audit suggestions are not all valid fixes: changing MAX/SUM, adding arbitrary A2G losses or temporal cooldown changes the model. FP32 threshold-rounding and historical code-style debt are reported separately. Runtime checks do not establish policy convergence.

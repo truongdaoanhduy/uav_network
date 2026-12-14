@@ -4,7 +4,7 @@
   "timezone": "Asia/Saigon",
   "base_commit": "dfffa17a57f3b3587d0c31ae5e9f80a3285892c4",
   "branch": "fix/v418-verified-audit-defects-20261214",
-  "state": "CPU_GPU_REGRESSION_VERIFIED_TRAINING_MATRIX_RUNNING",
+  "state": "VERIFIED_SCENARIO_FROZEN",
   "pushed": false,
   "merged_to_main": false,
   "source_lock": "research/zhang_xue/SCENARIO_LOCK_V418.json",
@@ -39,5 +39,53 @@
     ],
     "rf_power_max_w": 0.1
   },
-  "training_matrix_result": "pending; do not infer convergence or final completion from regression gates"
+  "training_matrix_result": "6/6 PASS: both algorithms complete 1000-step training/evaluation, full-session resume to 1008, and 1024-world scale smoke",
+  "full_repository_passed": 4459,
+  "training_matrix": [
+    {
+      "name": "matd3_e2e",
+      "exit_code": 0,
+      "outer_steps": 1000,
+      "env_steps": 8000,
+      "updates": 1986
+    },
+    {
+      "name": "matd3_resume",
+      "exit_code": 0,
+      "outer_steps": 1008,
+      "env_steps": 8064,
+      "updates": 2002
+    },
+    {
+      "name": "masac_e2e",
+      "exit_code": 0,
+      "outer_steps": 1000,
+      "env_steps": 8000,
+      "updates": 1986
+    },
+    {
+      "name": "masac_resume",
+      "exit_code": 0,
+      "outer_steps": 1008,
+      "env_steps": 8064,
+      "updates": 2002
+    },
+    {
+      "name": "matd3_1024",
+      "exit_code": 0,
+      "outer_steps": 24,
+      "env_steps": 24576,
+      "updates": 40
+    },
+    {
+      "name": "masac_1024",
+      "exit_code": 0,
+      "outer_steps": 24,
+      "env_steps": 24576,
+      "updates": 40
+    }
+  ],
+  "tag": "scenario/v418-verified-20261214",
+  "core_commit": "a9118e8a3588c031e8d70c9df92e25cb81abfbe5",
+  "baseline_cpu_cuda_union": "verified in delivery receipt after exact testcase-ID comparison"
 }

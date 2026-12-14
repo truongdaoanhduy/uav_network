@@ -26,7 +26,7 @@ Các kích thước chính: 6 UAV + GCS; 15 target / 10 tòa nhà cao 110m / 3 v
 
 Reset thực hiện dọn khóa trước khi xóa done bị alias. Observation lấy RF prior từ trạng thái mạng đã commit; dead action được mask. Categorical dùng -inf cho nhánh cấm và xử lý log-prob tránh 0×-inf. Liên thông stream có event đồng bộ hai chiều.
 
-Đã loại toàn bộ 16 tham chiếu wp.ref[NetworkBuffersV67] còn lại, thay bằng nhóm descriptor mảng có tối đa 18 trường. Việc chuyển ABI được đối chiếu trạng thái từng byte trước khi đổi công thức PHY.
+Đã loại toàn bộ 16 tham chiếu wp.ref[NetworkBuffersV67] còn lại, thay bằng nhóm descriptor mảng có tối đa 18 trường. Bằng chứng gồm tái hiện invalid local read, hai control ABI không lỗi, kiểm tra hồi quy CPU/CUDA và memcheck. Có trace trạng thái sau chuyển đổi; không suy ra parity từng byte trước/sau chỉ từ trace này.
 
 Sửa custody ACK grace bị kéo dài bởi blackout; sửa nhận gói 10us trước DIFS; RX billing bao phủ tín hiệu giải mã được dưới ngưỡng CCA; sửa xuyên góc khi bắt đầu ở biên hình chữ nhật và từ chối scalar NaN/Inf.
 
