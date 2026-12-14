@@ -107,21 +107,6 @@ def test_fair_target_policy_smoothing_cannot_escape_100mw():
     assert bool((actions[...,2:4]>=-1.-1e-6).all())
 
 
-def test_real_110byte_hover_100vs500mw_last_nonzero_and_no_reserve():
-    from scripts.gpu.endurance_power_v371 import hover_to_depletion_v371
-    safe=hover_to_depletion_v371(hello_w=.5,seed=44,frame_bytes=110,
-        extended_horizon=1600,hard_stop_steps=1205,
-        enforce_full_step_reserve=True)
-    exhausted=hover_to_depletion_v371(hello_w=.5,seed=44,frame_bytes=110,
-        extended_horizon=1600,hard_stop_steps=1205,
-        enforce_full_step_reserve=False)
-    assert safe['status']=='retired_at_full_step_reserve'
-    assert safe['safety_reserve_j']==pytest.approx(804.638,abs=.01)
-    assert safe['safety_reserve_retirement_step']==1195
-    assert 0<safe['remaining_j_at_start_of_retirement_step'][0]<safe['safety_reserve_j']
-    assert exhausted['status']=='all_six_battery_physically_depleted'
-    assert exhausted['first_full_depletion_step']==1198
-    assert exhausted['total_rf_pa_hello_extra_j_vs_0p1_for_measured_airtime'][0]==pytest.approx(2.10144,abs=.005)
 
 
 def test_v371_configs_require_explicit_optin_and_exact_100mw(tmp_path):

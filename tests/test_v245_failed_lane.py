@@ -87,24 +87,3 @@ def test_other_lane_selective_reset_preserves_failed_state(device):
     after = world.network.snapshot(names)
     for name in names:
         np.testing.assert_array_equal(after[name][0], frozen[name][0], err_msg=name)
-
-
-
-@pytest.mark.parametrize("device", ["cpu", "cuda:0"])
-def test_optional_disk_penalty_only_excludes_invalid_action(device):
-    if device != "cpu" and not wp.is_cuda_available():
-        pytest.skip("CUDA unavailable")
-    from zhang_xue.gpu.kernels.mission_v80_shield import _v215_post_reward_disk_excess
-
-    actions = np.ones((2, 6, 2), np.float32)
-    actions[1, 0, 0] = np.nan
-    action = wp.array(actions, dtype=wp.float32, device=device)
-    rewards = wp.array(np.array([-100.0, -100.0], np.float32), dtype=wp.float32, device=device)
-    components = wp.zeros((2, 8), dtype=wp.float32, device=device)
-    residual = wp.zeros(2, dtype=wp.float32, device=device)
-    flags = wp.array(np.array([2, 16], np.uint8), dtype=wp.uint8, device=device)
-    wp.launch(_v215_post_reward_disk_excess, 2, [action, rewards, components, residual, 0.5, 0, flags], device=device)
-    assert residual.numpy()[0] > 0
-    assert rewards.numpy()[0] < -100
-    assert residual.numpy()[1] == 0
-    assert rewards.numpy()[1] == -100

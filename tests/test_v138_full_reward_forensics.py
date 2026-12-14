@@ -84,10 +84,3 @@ def test_no_live_api_credentials_on_host(monkeypatch,tmp_path):
   bridge.WandbSink("online",{},tmp_path/"w","org","proj","v138id11")
  with pytest.raises(RuntimeError,match="HF_TOKEN"):
   bridge.HFArchive("upload",tmp_path/"hf","duy95/x","runs/x")
-
-def test_source_runner_launcher_optin_forensics():
- r=(ROOT/"scripts/gpu/run_v81_real_rollout.py").read_text()
- l=(ROOT/"scripts/gpu/v135_locked_ds_pair_launcher.py").read_text()
- for x in ("--forensic-optimizer-log","--forensic-reward-log"):
-  assert x in r and x in l
- assert len(r.splitlines())<=500

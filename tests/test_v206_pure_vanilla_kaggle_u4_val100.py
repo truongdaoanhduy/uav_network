@@ -13,35 +13,6 @@ from scripts.gpu.v196_profile_setup import replay_budget
 import torch
 ROOT=Path(__file__).resolve().parents[1]
 
-@pytest.mark.parametrize('hardware',(list(HARDWARE)))
-@pytest.mark.parametrize('episodes',(11000,20000))
-def test_plans_four_same_vanilla_configuration_and_val100(hardware,episodes,tmp_path):
- p=build(hardware=hardware,episodes=episodes,destination=tmp_path,validation_episodes=100)
- x=HARDWARE[hardware]
- assert len(p['runs'])==4
- assert (p['batch'],p['updates_per_vector_step'],p['validation_episodes'],p['test_episodes'])==(2048,4,100,1000)
- assert p['envs']==1024
- assert p['replay_ratio']==8
- assert p['replay_gib']==compact_bytes(p['replay_capacity'],p['envs'],obs_storage_dtype='fp32')/2**30
- assert p['replay_capacity']==(524288 if hardware=='kaggle_2xt4' else 1024000 if hardware=='vast_24gb' else 262144)
- assert p['approximate_gpu_budget_gib'] < p['gpu_class_min_gib']
- assert all(p[k] is False for k in ('algorithm_changes','batchnorm','layernorm','critic_huber','grad_clip'))
- for job in p['runs']:
-  cmd=job['worker_command_from_actual_parser']
-  val=job['deferred_validation_command']
-  assert '--execute' not in cmd
-  for flag,want in {'--envs':'1024','--batch-size':'2048','--updates-per-step':'4',
-       '--replay-capacity':str(p['replay_capacity']),'--replay-backend':'cuda_compact_fp32',
-       '--fp32-matmul-precision':'highest','--learning-starts':'131072',
-       '--lr-schedule':'constant','--baseline-mode':'canonical_continuous',
-       '--replay-action-mode':'raw','--episode-steps':'1000','--seed':'44'}.items():
-   assert cmd[cmd.index(flag)+1]==want
-  assert val[val.index('--validation-episodes')+1]=='100'
-  assert val[val.index('--test-episodes')+1]=='1000'
-  assert ('--share-actor-parameters' in cmd)==(job['actor_parameters']=='shared')
-  assert ('--independent-bmm' in cmd)==(job['actor_parameters']=='independent')
-  assert not any(t in cmd for t in ('--amp-bf16','--amp-fp16','--fused-adam','--v149-per-agent-alpha','--v147-inactive-agent-mask'))
- assert {j['name'] for j in p['runs']}=={'matd3_independent','matd3_shared','masac_independent','masac_shared'}
 
 
 def test_fp32_replay_1m_t4_exceeds_reserve_but_1m_vast24_possible():
@@ -59,12 +30,6 @@ def test_hardware_invalid_validation_rejected(tmp_path):
   build(hardware='kaggle_2xt4',episodes=10000,destination=tmp_path)
 
 
-def test_input_baseline_frozen_scenario_and_code_and_no_bn():
- assert check_source() is True
- source=(ROOT/'uav_network/algorithms/baselines/canonical_continuous.py').read_text()
- assert 'nn.BatchNorm1d' not in source
- assert 'nn.ReLU()' in source
- assert 'nn.Linear(' in source
 
 
 @pytest.mark.parametrize('algorithm',('matd3','masac'))

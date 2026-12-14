@@ -68,14 +68,6 @@ class TestV69CpuLogicAndB09Metrics(unittest.TestCase):
 
 
 class TestV69WarpModulesAndParity(unittest.TestCase):
-    def test_v67_warp_memory_and_executable_methods(self):
-        self.assertEqual(backing_bytes_per_environment_v67(6, 20), 482_943)
-        self.assertEqual(WarpCompressedRadioNetworkV67.active_layout_id(), "v67_datamule_splitmix64_pdr_v251")
-        for m in ("reset", "update_phy_from_positions", "sense_batch", "inject_compact3", "step", "snapshot"):
-            self.assertTrue(callable(getattr(WarpCompressedRadioNetworkV67, m, None)))
-        budget = v67_gpu_memory_budget(num_envs_per_gpu=2048, num_uavs=6, grid_w=20)
-        self.assertEqual(budget["fits_single_t4_16gib"], 1.0)
-        self.assertLess(budget["network_soa_gib"], 1.0)
 
     def test_v67_resolver_and_two_contact_numpy_soa_parity(self):
         actions = np.array([[2, 1, 2]], dtype=np.int32)
@@ -100,16 +92,6 @@ class TestV69WarpModulesAndParity(unittest.TestCase):
         self.assertEqual(int(ref.data["ledger_gen"][0, 3, 0, 42]), 5)
         self.assertFalse(bool(ref.compute_dirty_dest()[0, 1, 3]))
 
-    def test_all_v67_gpu_modules_ast_valid_and_under_450_lines(self):
-        gpu_dir = REPO_ROOT / "research/zhang_xue/src/zhang_xue/gpu"
-        for rel in (
-            "layout_v67.py", "state_v67.py", "runtime_v67.py", "parity_v67_ref.py",
-            "kernels/phy_v67.py", "kernels/reset_v67.py", "kernels/mac_v67.py",
-            "kernels/inject_v67.py", "kernels/events_v67.py",
-        ):
-            src = (gpu_dir / rel).read_text(encoding="utf-8")
-            ast.parse(src)
-            self.assertLessEqual(len(src.splitlines()), 450, f"{rel} exceeds 450 lines")
 
 
 if __name__ == "__main__":

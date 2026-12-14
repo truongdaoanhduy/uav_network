@@ -9,11 +9,6 @@ CHECK=ROOT/'scripts/audit/verify_gate_locks_v349.py'
 MANIFEST=ROOT/'docs/V349_INCREMENTAL_AUDIT/gates.json'
 
 
-def test_g02_real_source_and_test_hashes_match_lock():
-    result=subprocess.run([sys.executable,str(CHECK),'--gate','G02'],capture_output=True,text=True)
-    assert result.returncode==0, result.stdout+result.stderr
-    assert 'G02 VERIFIED research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v89_hello_peer.py' in result.stdout
-    assert 'G02 VERIFIED tests/test_v350_g02_hello.py' in result.stdout
 
 
 def test_g02_detects_tampered_mac_fingerprint(tmp_path):

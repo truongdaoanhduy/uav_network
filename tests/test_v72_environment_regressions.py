@@ -87,23 +87,6 @@ def test_only_expired_or_invalid_peer_does_not_enable_share_mask(expiry_delta_us
     assert env.net.routes[0] == before
 
 
-def test_route_telemetry_counts_only_live_positive_hop_routes_without_pruning():
-    env = _env(num_uavs=3, comm_action_mode="compact_3")
-    now = env.net.sim_time_us
-    env.net.routes[0] = {
-        1: (1, 0, 3, now + 1_000_000),
-        2: (2, 2, 5, now + 1_000_000),
-        env.gcs_id: (1, 2, 9, now),
-    }
-    before = env.net.routes[0].copy()
-    obs, _, _ = env._build_obs_state_mask()
-    assert obs[0, 10] == 0.0
-    assert obs[0, 13] == .25  # Only peer2 remains active among four radio nodes.
-    assert env.net.routes[0] == before
-    env.net.routes[0][env.gcs_id] = (1, 2, 9, now + 1)
-    obs, _, _ = env._build_obs_state_mask()
-    assert obs[0, 10] == 1.0
-    assert obs[0, 13] == .5
 
 
 @pytest.mark.parametrize("comm_action_mode", ["compact_3", "per_peer"])

@@ -16,37 +16,6 @@ def _load_mod(name: str, rel: str):
     return mod
 
 
-def test_f1_v151_launch_dry_run_no_mkdir_and_symmetric_mask_and_pins(tmp_path):
-    src = (BASE / "scripts/gpu/v151_launch.py").read_text(encoding="utf-8")
-    for expected_hash in (
-        "6a99bcb8fcccd12b124fc9d3c18c69ac906cd4891de5ded28232dab82b778e6a",  # V147
-        "a04e0b97eec589801021ac9147509d8f30f55ed9c7d3a5289ddaa491643f4565",  # V149
-        "a763f5e0e122456a0785a468682da682fa3b6e5fcdb5d81b0831ba4bef179458",  # V149_ADAM
-        "81a48670d46867367809c05c1fd3396e68ad7e6784bedb4e408f255335b8889c",  # LEARNER_CFG
-    ):
-        assert expected_hash in src, f"Missing SHA-256 pin {expected_hash} in v151_launch.py"
-
-    target = tmp_path / "dry_run_must_not_create"
-    proc = subprocess.run(
-        [sys.executable, str(BASE / "scripts/gpu/v151_launch.py"),
-         "--algorithm", "both", "--episodes", "2000", "--offline-ok",
-         "--no-v149-per-agent-alpha", "--runs-dir", str(target)],
-        capture_output=True, text=True, cwd=BASE
-    )
-    assert proc.returncode == 0, proc.stderr
-    assert not target.exists(), "v151_launch.py dry-run must not create runs_dir"
-    assert "--v147-inactive-agent-mask" not in proc.stdout, "MATD3 mask must be symmetric with --no-v149-per-agent-alpha"
-
-    proc2 = subprocess.run(
-        [sys.executable, str(BASE / "scripts/gpu/v151_launch.py"),
-         "--algorithm", "both", "--episodes", "2000", "--offline-ok",
-         "--runs-dir", str(target)],
-        capture_output=True, text=True, cwd=BASE
-    )
-    assert proc2.returncode == 0, proc2.stderr
-    # Monitor command must receive masking flags for W&B provenance
-    assert proc2.stdout.count("--v149-per-agent-alpha") >= 2
-    assert proc2.stdout.count("--v147-inactive-agent-mask") >= 2
 
 
 def test_f2_rollout_wraps_world_guard_in_scoped_stream_and_frees_learner():

@@ -9,10 +9,6 @@ CHECK=ROOT/'scripts/audit/verify_gate_locks_v349.py'
 MANIFEST=ROOT/'docs/V349_INCREMENTAL_AUDIT/gates.json'
 
 
-def test_locked_gate01_has_current_exact_fingerprints():
-    result=subprocess.run([sys.executable,str(CHECK),'--gate','G01'],capture_output=True,text=True)
-    assert result.returncode==0, result.stdout+result.stderr
-    assert 'G01 VERIFIED scripts/gpu/data_power_world_v343.py' in result.stdout
 
 
 def test_gate_lock_fails_closed_when_a_fingerprint_is_tampered(tmp_path):

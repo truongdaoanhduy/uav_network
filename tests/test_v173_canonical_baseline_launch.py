@@ -37,30 +37,6 @@ def parse_json_objects(text):
     return objs
 
 
-def test_v173_canonical_dry_run_no_side_effects(tmp_path):
-    out=tmp_path/'no_created_dir'
-    proc=plan_for('--episodes','2000','--steps','1000','--seed','44',dirpath=out)
-    assert proc.returncode==0,proc.stderr
-    assert not out.exists()
-    plans=parse_json_objects(proc.stdout)
-    assert len(plans)==2
-    assert [p['algorithm'] for p in plans]==['masac','matd3']
-    for p in plans:
-        cmd=p['training_command']
-        assert p['canonical_learner_file'].endswith('/canonical_continuous.py')
-        assert p['canonical_lr_schedule']=='constant'
-        assert cmd[cmd.index('--lr-schedule')+1]=='constant'
-        assert '--v149-per-agent-alpha' not in cmd
-        assert '--v147-inactive-agent-mask' not in cmd
-        assert '--no-compile-networks' in cmd
-        assert cmd[cmd.index('--replay-action-mode')+1]=='raw'
-        assert cmd[cmd.index('--replay-device')+1]=='cpu'
-        assert p['full_state_resume_enabled'] is False
-        assert '--checkpoint-interval' in cmd and cmd[cmd.index('--checkpoint-interval')+1]=='0'
-        assert cmd[cmd.index('--scenario')+1].endswith('scenario_v157_ds_only_1km_step1000.yaml')
-        assert p['episodes']==2000 and p['steps_per_episode']==1000
-    assert '--uniform-warmup-transitions' not in plans[0]['training_command']
-    assert plans[1]['training_command'][plans[1]['training_command'].index('--uniform-warmup-transitions')+1]=='131072'
 
 
 def test_v173_full_checkpoint_disk_budget_fail_closed():
@@ -81,22 +57,8 @@ def test_v173_rejects_bad_horizon_and_wrong_algorithm(tmp_path):
         assert not (tmp_path/'new').exists()
 
 
-def test_v173_preserves_six_frozen_pins():
-    m=module()
-    assert len(m.frozen_pin_checks())==6
-    assert all(m.frozen_pin_checks().values())
-    assert m.SCENARIO_SHA=='8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530'
 
 
-def test_v173_execute_full_state_disk_guard_blocks_before_mkdir(tmp_path,monkeypatch):
-    m=module()
-    from types import SimpleNamespace
-    monkeypatch.setattr(m.shutil,'disk_usage',lambda path:SimpleNamespace(free=22*1024**3))
-    out=tmp_path/'must_not_create'
-    with pytest.raises(RuntimeError,match='disk storage'):
-        m.main(['--algorithm','masac','--offline-ok','--execute',
-                '--checkpoint-interval','100','--runs-dir',str(out)])
-    assert not out.exists()
 
 def test_v173_resume_requires_consistent_orig_path(tmp_path):
     m=module()

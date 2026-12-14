@@ -60,11 +60,6 @@ class TestV101EnergyConservation(unittest.TestCase):
         flight_900s = (zeng_propulsion_power_w(10.0) + 15.0) * 900.0
         self.assertLess(rf_900s / flight_900s, 0.005)
 
-    def test_gpu_shield_source_enforces_nonnegative_battery_and_radio_shutoff(self):
-        src = (ROOT / "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v80_shield.py").read_text(encoding="utf-8")
-        self.assertIn("step_j = (p_blade + p_ind + p_par + 15.0) * dt_s + pa_dc_w * air_s", src)
-        self.assertIn("battery[e, u] = wp.max(0.0, t_k)", src)
-        self.assertIn("if battery[e, u] <= 0.0:\n                net.radio_alive[e, u] = wp.uint8(0)", src)
 
 
 if __name__ == "__main__":

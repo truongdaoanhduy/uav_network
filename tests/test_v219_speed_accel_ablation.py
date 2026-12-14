@@ -14,9 +14,6 @@ def alias_area(vmax,amax):
     r=amax/vmax
     return 1.-math.pi/4.*min(1.,r)**2
 
-def test_unmodified_canonical_source_sha():
-    assert hashlib.sha256(ALGO.read_bytes()).hexdigest()==EXPECTED_A
-    assert hashlib.sha256(B.read_bytes()).hexdigest()==EXPECTED_B
 
 @pytest.mark.parametrize(('v','a','filename'),CASES)
 def test_only_motion_limits_changed_in_versioned_scenario(v,a,filename):
@@ -48,8 +45,3 @@ def test_acceleration_radial_collapse_before_safety():
     assert candidate(.8,15,10)==10.
     assert candidate(.4,10,5)==4.
     assert candidate(.8,10,5)==5.
-
-def test_original_mode_remains_default_and_shield_stays_active():
-    code=(ROOT/'research/zhang_xue/src/zhang_xue/gpu/mission_v80.py').read_text()
-    assert 'os.environ.get("UAV_V218_ACCEL_MODE","0")' in code
-    assert 'self._launch(_move_v80' in code

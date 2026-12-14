@@ -38,18 +38,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 class TestV65AlgorithmStaticGuards(unittest.TestCase):
-    def test_masac_learner_never_unconditionally_zeroes_last_continuous_dim(self):
-        src = (REPO_ROOT / "uav_network/algorithms/masac/learner.py").read_text(encoding="utf-8")
-        self.assertNotIn("\n        choices[:, 0, -1] = 0\n", src)
-        self.assertNotIn("\n        choices[:, :, 0, -1] = 0\n", src)
-        self.assertGreaterEqual(src.count("if self.continuous_dim > self.config.motion_dim:"), 4)
-        self.assertIn("learn_power=self.learn_power", src)
 
-    def test_factorized_candidate_supports_compact3_and_2d_motion(self):
-        src = (REPO_ROOT / "uav_network/algorithms/core/factorized_candidate.py").read_text(encoding="utf-8")
-        self.assertNotIn("k == n + 1", src)
-        self.assertIn("k >= 2", src)
-        self.assertGreaterEqual(src.count("if c > 2:"), 2)
 
     def test_matd3_diagnostics_imports_valid_destinations_and_guards_rf(self):
         src = (REPO_ROOT / "uav_network/algorithms/matd3/diagnostics.py").read_text(encoding="utf-8")

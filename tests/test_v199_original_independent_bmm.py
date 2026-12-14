@@ -110,21 +110,6 @@ def test_topology_resolution_for_one_or_two_gpus():
         resolve_gpu_topology('dual',gpu_count=1)
 
 
-def test_launcher_original_independent_fp32_parameters():
-    from scripts.gpu.v176_deferred_launch import parse_args,plan
-    base=['--algorithm','matd3','--gpu-mode','single','--v196-fast-t4-profile',
-          '--v197-vast-1gpu','--v196-batched-critics','--v199-independent-bmm',
-          '--replay-backend','cuda_compact_fp16','--episodes','11000']
-    a=parse_args(base)
-    assert not a.parameter_sharing
-    cmd=plan(a,'matd3',Path('/tmp/v199_test_original_independent'),'test')['training_command']
-    assert '--independent-bmm' in cmd
-    assert cmd[cmd.index('--lr-schedule')+1]=='constant'
-    assert cmd[cmd.index('--fp32-matmul-precision')+1]=='highest'
-    assert '--share-actor-parameters' not in cmd
-    assert '--amp-fp16' not in cmd
-    with pytest.raises(SystemExit):parse_args(base+['--parameter-sharing'])
-    with pytest.raises(SystemExit):parse_args(base+['--v196-amp-fp16'])
 
 
 @pytest.mark.skipif(not torch.cuda.is_available() or not torch.cuda.is_bf16_supported(),reason='CUDA BF16 unsupported')

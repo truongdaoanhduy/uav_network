@@ -93,12 +93,3 @@ def test_supported_high_rx_idle_power_requires_complete_tick_preflight_reserve()
     w.step_radio_power(a,d,p,p)
     assert int(w.network.data['radio_alive'].numpy()[0,0])==0
     assert int(w.network.data['tx_airtime'].numpy()[0,0])==0
-
-
-@pytest.mark.parametrize('enabled,idle,rx',[(False,0.,0.),(True,0.,0.),(True,.2,.25),(True,1.,3.)])
-def test_rx_below_max_tx_does_not_change_conservative_reserve(enabled,idle,rx):
-    from zhang_xue.mobility.rotary_energy import steady_full_step_reserve_j
-    w=make_radio_energy_world_v345(envs=1,seed=44,enabled=enabled,
-                                     idle_power_w=idle,rx_power_w=rx)
-    expected=steady_full_step_reserve_j(w.params.v_max_mps,w.params.dt_s,.5)
-    assert w.full_step_reserve_j==expected

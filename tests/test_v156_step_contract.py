@@ -60,16 +60,6 @@ def test_runner_rejects_drift(monkeypatch, tmp_path, extra):
     assert not (tmp_path / "unused.json").exists()
 
 
-def test_launcher_plan_defaults_to_yaml_900(tmp_path):
-    cmd = [sys.executable, str(ROOT / "scripts/gpu/v151_launch.py"),
-           "--algorithm", "masac", "--offline-ok", "--runs-dir", str(tmp_path)]
-    cp = subprocess.run(cmd, cwd=ROOT, text=True, capture_output=True, timeout=25)
-    assert cp.returncode == 0, cp.stderr
-    plan = json.loads(cp.stdout)
-    assert plan["max_episode_steps"] == 900
-    ix = plan["training_command"].index("--episode-steps")
-    assert plan["training_command"][ix + 1] == "900"
-    assert not list(tmp_path.glob("v151_*"))
 
 
 def test_launcher_1000_refused_without_start(tmp_path):

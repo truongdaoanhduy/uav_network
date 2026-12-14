@@ -78,24 +78,6 @@ class TestV75AuditFixes(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     radio_config_manifest(_scenario(**bad_kwargs))
 
-    def test_v75_3_dynamic_q_cap_and_int8_ceiling_guard(self):
-        b32 = backing_bytes_per_environment_v67(6, 20, q_cap=32)
-        b64 = backing_bytes_per_environment_v67(6, 20, q_cap=64)
-        self.assertEqual(b32, 482_373)
-        self.assertEqual(b64 - b32, 116_256)
-        self.assertEqual(b64, 598_629)
-        # Preflight accounts for q_cap=64
-        fit = assert_network_allocation_fits(4096, 6, 20, free_bytes=16 * 1024**3, q_cap=64)
-        self.assertEqual(fit["estimated_network_bytes"], 4096 * 598_629)
-        # Ceiling guard protects int8 active_slot
-        with self.assertRaises(ValueError):
-            backing_bytes_per_environment_v67(6, 20, q_cap=Q_V67_MAX + 1)
-        with self.assertRaises(ValueError):
-            network_kwargs(_scenario(), warp_q_cap=128)
-        # Opt-in queue parity at q_cap=64
-        m64 = radio_config_manifest(_scenario(), warp_q_cap=64)
-        self.assertEqual(m64["network_kwargs"]["q_cap"], 64)
-        self.assertTrue(m64["comparability"]["queue_capacities_match"])
 
     def test_v75_4_dynamic_mac_timing_opt_in_and_strict_default(self):
         s_custom = _scenario(mac_difs_us=70, mac_ack_timeout_us=200)

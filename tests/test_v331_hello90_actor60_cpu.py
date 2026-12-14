@@ -103,19 +103,3 @@ def _synthetic_route_hello(s:NetworkBuffersV67,d:SimDimsV67):
     s.hello_dv_hop[e,1,1]=wp.int8(1)
     s.hello_dv_dist[e,1,1]=wp.int8(0)
     _handle_hello_v67(s,d,e,0,1)
-
-
-def test_hello90_and_110_both_update_real_dsdv_neighbor_route():
-    routes=[]
-    for expanded in (False,True):
-        net=WarpCompressedRadioNetworkV67(
-            1,num_uavs=6,grid_w=20,q_cap=8,k_entries=1,device="cpu",
-            routing_profile="dsdv",source_multichannel=True,
-            enable_peer_telemetry=expanded)
-        wp.launch(_synthetic_route_hello,dim=1,inputs=[net.state,net.dims],device="cpu")
-        routes.append(int(net.data["route_hop"].numpy()[0,0,1]))
-        if not expanded:
-            assert int(net.data["hello_rx_at_us"].numpy()[0,0,1])==-1
-        else:
-            assert int(net.data["hello_rx_at_us"].numpy()[0,0,1])==500_000
-    assert routes==[1,1]

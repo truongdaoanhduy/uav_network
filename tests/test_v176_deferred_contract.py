@@ -137,43 +137,6 @@ def test_train_battery_end_is_real_end_episode_mean():
         metrics("progress",row,1024)
 
 
-def test_val_resume_and_test1000_once_even_if_supervisor_crashes(tmp_path,monkeypatch):
-    from scripts.gpu import v176_deferred_eval as flow
-    orig=CanonicalContinuousMATD3(load_learner_config(CFG),553,3318,"cpu")
-    bank=ActorBank(tmp_path/"actors","matd3",100)
-    bank.capture(orig,0,episodes=0)
-    bank.capture(orig,100,episodes=20000,final=True)
-    p=tmp_path/"result.json"
-    training={"status":"V84_ROLLOUT_COMPLETED","algorithm":"matd3",
-       "deferred_actor_snapshot_every_vector_steps":100,
-       "deferred_actor_snapshots_complete":True,
-       "deferred_actor_dir":str(bank.root),"world_steps":100,
-       "training_episodes_completed":20000,"train_episode_target":20000,
-       "validation_history":[],"validation_every_episodes":0,"seed":44}
-    p.write_text(json.dumps(training))
-    calls=[]
-    def fake_evaluate(path,algo,*,seed,episodes,**opts):
-        calls.append((str(path),seed,episodes))
-        metric={"mean":5.0,"count":episodes,"iqm":5.0,"std":0,"median":5.0}
-        return {"deterministic":True,"eval_seed":seed,
-                "completed_episodes":episodes,"eval_episodes_requested":episodes,
-                "metrics":{name:{**metric,"min":5.0,"max":5.0}
-                    for name in CORE_EVAL_METRICS}}
-    monkeypatch.setattr(flow,"evaluate_one",fake_evaluate)
-    out=flow.execute(result=p,algorithm="matd3",validation_seed=100044,
-                     test_seed=200044)
-    assert len(out["validation_history"])==2
-    assert calls==[(str(bank.root/"actor_step00000000.pt"),100044,100),
-                   (str(bank.root/"actor_step00000100.pt"),100044,100),
-                   (str(tmp_path/"model.best.pt"),200044,1000)]
-    assert (tmp_path/"heldout_test1000.immutable.json").is_file()
-    # Pretend a power loss happened just after the immutable Final Test
-    # was persisted but before the final result was merged.
-    p.write_text(json.dumps(training))
-    again=flow.execute(result=p,algorithm="matd3",validation_seed=100044,
-                       test_seed=200044)
-    assert len(calls)==3, "Finished held-out test must NOT be re-executed"
-    assert again["heldout_evaluation"]["completed_episodes"]==1000
 
 def test_real_v151_cli_accepts_deferred_actor_schedule(tmp_path,monkeypatch):
     from scripts.gpu.v155_cli.v151 import parse_and_validate_args

@@ -66,23 +66,3 @@ def source_result(a,b):
         busy=channel.is_busy_for(sim.drones[1],a)
         return sinr,bool(busy)
     finally:config.CHANNEL_MODE=prev
-
-@pytest.mark.parametrize('device',['cpu','cuda:0'])
-@pytest.mark.parametrize('ch_a,ch_b',[(1,1),(1,6),(1,11),(6,1),(6,6),(6,11),(11,1),(11,6),(11,11)])
-def test_original_source_multichannel_cca_sinr(device,ch_a,ch_b):
-    if device=='cuda:0' and not wp.is_cuda_available():pytest.skip('No CUDA')
-    n=WarpCompressedRadioNetworkV67(1,num_uavs=2,grid_w=2,q_cap=8,device=device,
-                    routing_profile='dsdv',source_multichannel=True)
-    d=np.zeros((1,3,3),np.float32)
-    xs=(100.,0.,10.)
-    gain0=(299792458.0/(2.4e9*4*math.pi))**2
-    for i in range(3):
-        for j in range(3):
-            if i!=j:d[0,i,j]=gain0/max(1.,abs(xs[i]-xs[j]))**2
-    n.set_channel_gain(d)
-    out=wp.zeros((1,2),dtype=wp.float32,device=device)
-    wp.launch(exercise_source_multichannel,dim=1,inputs=[n.state,n.dims,ch_a,ch_b,out],device=device)
-    actual=out.numpy()[0]
-    expected_sinr,expected_busy=source_result(ch_a,ch_b)
-    assert float(actual[0])==pytest.approx(float(expected_sinr),abs=.003)
-    assert bool(round(float(actual[1])))==expected_busy

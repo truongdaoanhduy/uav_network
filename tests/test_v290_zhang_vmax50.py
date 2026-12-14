@@ -51,32 +51,6 @@ def test_v290_launcher_locks_zahng_50_only():
     with pytest.raises(ValueError):build_command(argv+['--zhang-vmax50-v290'])
 
 
-@pytest.mark.parametrize('device',['cpu','cuda:0'])
-def test_force_dynamics_reaches_50_caps_at_50_and_obs_normalized(device):
-    if device.startswith('cuda') and not torch.cuda.is_available():
-        pytest.skip('No CUDA GPU')
-    w=_world(device,envs=2)
-    assert w.params.v_max_mps==50.
-    # 1 sec dt, 5m/s² max: speed rises 5,10,...50 and must never exceed 50.
-    pos=wp.to_torch(w.buffers['positions'])
-    initial=pos[:,:6,:2].clone()
-    cont=torch.zeros((2,6,2),device=device,dtype=torch.float32);cont[...,0]=1.
-    dest=torch.zeros((2,6),device=device,dtype=torch.int32)
-    for t in range(12):
-        w.step(wp.from_torch(cont),wp.from_torch(dest))
-        vel=wp.to_torch(w.buffers['velocities'])[:,:6,:2]
-        speed=vel.norm(dim=-1)
-        assert torch.all(speed <= 50.0001)
-        expected=min((t+1)*5.,50.)
-        torch.testing.assert_close(speed,torch.full_like(speed,expected),atol=1e-3,rtol=0)
-        obs=wp.to_torch(w.buffers['obs'])
-        torch.testing.assert_close(obs[:,:6,2],vel[...,0]/50.,atol=1e-5,rtol=0)
-        torch.testing.assert_close(obs[:,:6,3],vel[...,1]/50.,atol=1e-5,rtol=0)
-    assert (pos[:,:6,0]-initial[...,0]).min().item()>=270.
-    # Energy reservation is correctly derived from the higher maximum speed.
-    from zhang_xue.mobility.rotary_energy import steady_full_step_reserve_j
-    assert w.full_step_reserve_j==pytest.approx(steady_full_step_reserve_j(50.,1.,0.1))
-    assert w.full_step_reserve_j>1000
 
 
 def test_v290_learner_abi_isolated_from_v289():

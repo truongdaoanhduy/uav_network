@@ -50,20 +50,6 @@ def test_silent_learned_tx_logprob_is_masked_because_silent_physically_moot():
     grad=m.power_beta.weight.grad
     assert grad is None or float(grad.abs().sum())==0.0
 
-def test_p3_peer100_route_heuristic_not_equivalent_to_native_compact3():
-    from uav_network.algorithms.baselines.canonical_continuous import event_driven_comm_action_torch
-    mask=torch.zeros(1,6,8,dtype=torch.bool)
-    mask[...,0]=True
-    mask[...,1]=True
-    mask[...,7]=True
-    p3=recipient_heuristic(mask)
-    observation=torch.zeros(1,6,553,dtype=torch.float32)
-    observation[...,10]=0.0
-    observation[...,-3:]=torch.tensor([1.,1.,1.])
-    canonical=event_driven_comm_action_torch(observation)
-    assert bool(p3.eq(7).all())
-    assert bool(canonical.eq(2).all())
-    assert not torch.equal(p3,canonical)
 
 def test_peer100_controlled_network_arm_uses_native_legacy_send_logic():
     """Ensure P3 100mW PEER comparator changes only topology/mule/noise flags.

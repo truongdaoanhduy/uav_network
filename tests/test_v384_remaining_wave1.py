@@ -85,8 +85,8 @@ def test_v4_c04_global_event_budget_cannot_be_evaded_by_slicing():
     baseline=wp.zeros((1,),dtype=wp.int32,device='cpu')
     blocked=wp.zeros((1,),dtype=wp.uint8,device='cpu')
     for i in range(100):
-        net.step(duration_us=10_000,max_events=30,failed=blocked,
+        net.step(duration_us=10_000,max_events=1,failed=blocked,
               clear_accumulators=(i==0),event_budget_baseline=baseline,
               check_host_guards=False)
     assert int(net.data['overflow'].numpy()[0])==1
-    assert int(net.data['event_count'].numpy()[0])<=30
+    assert int(net.data['event_count'].numpy()[0])<=1

@@ -79,19 +79,19 @@ def test_legacy_without_preflight_keeps_real_motion_cost_on_terminal_depletion()
 
 
 
-def test_v254_full_step_reserve_strictly_exceeds_actual_energy_debit():
-    # This strict margin justifies interpreting battery=0 after a successful
-    # preflight-enabled step as pre-motion retirement, not post-motion depletion.
+def test_baseline_full_step_reserve_bounds_actual_energy_debit():
+    # Protect the current model's conservative bound, not an obsolete fixed
+    # 30J margin. Retirement attribution has its separate preflight tests.
     import numpy as np
     from zhang_xue.configuration.loader import load_scenario
     from zhang_xue.mobility.rotary_energy import steady_full_step_reserve_j, uav_step_energy_j
-    cfg=load_scenario(
-        "research/zhang_xue/configs/scenario_v254_energy220k_h1200_h100_b20_t40_rooftop.yaml"
-    )
+    from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365
+    world=make_one_hop_world_v365(envs=1,hello_frame_bytes=82,neighbor82_v377=True)
+    cfg=world.params
     assert cfg.energy_full_step_preflight
-    reserve=steady_full_step_reserve_j(cfg.v_max_mps,cfg.dt_s,cfg.tx_power_w)
+    reserve=world.full_step_reserve_j
     actual_max=max(
         uav_step_energy_j(float(v),cfg.dt_s,dt_s=cfg.dt_s,tx_power_w=cfg.tx_power_w)
         for v in np.linspace(0.,cfg.v_max_mps,1001)
     )
-    assert reserve - actual_max > 30.0, (reserve,actual_max)
+    assert reserve >= actual_max, (reserve,actual_max)

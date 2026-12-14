@@ -5,9 +5,6 @@ ROOT=Path(__file__).resolve().parents[1]
 E=Path('/workspace/v222_evidence')
 D=ROOT/'docs/v222_reward_observation_causality'
 def j(p):return json.loads(Path(p).read_text())
-def test_original_algorithm_and_scenario_frozen():
- assert hashlib.sha256((ROOT/'uav_network/algorithms/baselines/canonical_continuous.py').read_bytes()).hexdigest()=='b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135'
- assert hashlib.sha256((ROOT/'research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml').read_bytes()).hexdigest()=='8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530'
 def test_reports_and_CSV_are_present():
  assert (D/'01_V222_BAO_CAO_CANH_BAO.md').is_file()
  assert (D/'V222_GPU_REWARD_OBS_VAL100_MATRIX.csv').is_file()

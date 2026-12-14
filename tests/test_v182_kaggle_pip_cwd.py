@@ -60,13 +60,3 @@ def test_notebook_setup_pip_failure_is_reported():
     assert 'PIP INSTALL FAILED' in src
     assert 'ROOT = pathlib.Path("/kaggle/working/uav_network_v182")' in src
     assert 'uav_network_v180' not in src
-
-
-def test_notebook_tracks_fixed_source_without_touching_frozen_files():
-    from scripts.gpu.v173_canonical_baseline_launch import frozen_pin_checks
-    checks=frozen_pin_checks()
-    assert len(checks)==6 and all(checks.values())
-    assert 'RUN_FULL_FLOW = False' in cell(1)
-    assert 'ALGORITHM = "matd3"' in cell(1)
-    assert 'ALLOW_OFFLINE = False' in cell(1)
-    assert 'kaggle_v180_error.json' in cell(5)

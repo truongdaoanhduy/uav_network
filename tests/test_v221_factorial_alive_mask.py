@@ -7,14 +7,6 @@ ROOT=Path(__file__).resolve().parents[1]
 N=ROOT/'scripts/gpu/v221_alive_mask_bmm_matd3.py'
 FACTORIAL=Path('/workspace/v221_evidence/V221_SYNTHETIC_Q_14_FACTORIAL_REAL_WARP_INIT_CPU_FP32_SEED44.json')
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
-def test_source_freeze():
- assert sha(ROOT/'uav_network/algorithms/baselines/canonical_continuous.py')=='b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135'
- assert sha(ROOT/'research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml')=='8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530'
-def test_isolated_alive_mask_layer_not_vanilla():
- assert 'alive=(obs.transpose(0,1)[...,9]>0.5)' in N.read_text()
- assert '(q_pi*alive).sum(dim=1)/alive.sum(dim=1).clamp_min(1.0)' in N.read_text()
- assert 'class AliveMaskedIndependentBMMMATD3' in N.read_text()
- assert 'loss_a = -q_pi.mean()' in (ROOT/'uav_network/algorithms/baselines/canonical_continuous.py').read_text()
 def test_mask_identity_when_all_alive():
  torch.manual_seed(0)
  q=torch.randn(6,2048,dtype=torch.float32)

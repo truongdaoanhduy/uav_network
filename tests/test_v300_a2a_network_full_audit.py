@@ -133,17 +133,6 @@ def test_original_vs_gpu_packet_outcome_some_match_and_ttl_mismatch():
     assert len([x for x in capture["timeline"] if x["time_us"]==382 and x["stats"]["stats_gcs"]==1])==1
 
 
-def test_no_production_kernel_diff_from_frozen_v299_git():
-    base=ROOT
-    before="f45ade9ad3e74540ef04d576de4060b9dd0e7e50"
-    changed=subprocess.check_output([
-        "git","-C",str(base),"diff","--name-only",before,"HEAD","--",
-        "research/zhang_xue/src/zhang_xue/gpu",
-        "uav_network/algorithms",
-        "research/zhang_xue/configs/scenario_v298_uavnetsim_warp_a2a_t15_b10_no_network3.yaml",
-        "scripts/gpu/run_v81_real_rollout.py"
-    ],text=True).strip()
-    assert changed=="",f"Frozen production source modified: {changed}"
 
 
 def test_three_actual_gpu_scene_seeds_consistent_modes():

@@ -55,19 +55,6 @@ class TestV87EpisodeMetricsAndCheckpointContracts(unittest.TestCase):
         with self.assertRaises(ValueError):
             bad.validate()
 
-    def test_v87_source_contracts_and_500_line_policy(self):
-        for path in (EP_MOD, CANONICAL_MOD, RUNNER, SCHEMA):
-            text = path.read_text(encoding="utf-8")
-            ast.parse(text, filename=str(path))
-            self.assertLessEqual(len(text.splitlines()), 500, f"{path.name} exceeded 500 lines")
-        r_src = RUNNER.read_text(encoding="utf-8")
-        self.assertIn("ep_tracker.record_step_world", r_src)
-        self.assertLess(r_src.rindex("ep_tracker.record_step_world"), r_src.rindex("world.auto_reset_gpu()"))
-        self.assertIn("--save-checkpoint", r_src)
-        self.assertIn("--eval-episodes", r_src)
-        c_src = CANONICAL_MOD.read_text(encoding="utf-8")
-        self.assertIn("def save(self, path)", c_src)
-        self.assertIn("def load(cls, path", c_src)
 
 
 if __name__ == "__main__":

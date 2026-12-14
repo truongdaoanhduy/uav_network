@@ -216,7 +216,7 @@ def test_d1_14_obstacle_adapter_accepts_15_rectangles_with_10_output_slots():
     buildings[:,:2]=300.;buildings[:,2]=10.;buildings[:,3]=-10.
     w=SimpleNamespace(envs=1,device='cpu',b_stride=15,
         params=SimpleNamespace(num_buildings=15,rectangular_buildings=True,fov_radius_m=100.,neighbor82_v377=True),
-        buffers={'positions':positions},build_wp=wp.array(buildings,device='cpu'),
+        buffers={'positions':positions,'battery':wp.ones((1,6),dtype=wp.float32,device='cpu')},build_wp=wp.array(buildings,device='cpu'),
         _launch=lambda kernel,dim,inputs:wp.launch(kernel,dim,inputs=inputs,device='cpu'))
     got=obstacle3_from_world_v332(w,learner_device='cpu')
     assert got.shape==(1,6,30)

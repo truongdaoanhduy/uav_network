@@ -71,7 +71,10 @@ def test_v256_ci_checks_active_presets_and_clean_release_branch():
     workflow = (ROOT / ".github/workflows/project-governance.yml").read_text()
     assert '"integration/**"' in workflow
     assert "verify_source_manifests.py --check" in workflow
-    for name in ("test_v253_20_buildings.py", "test_v254_40_targets.py",
-                 "test_v255_matd3_actor_hidden_bn.py", "test_v256_main_active_contract.py"):
-        assert name in workflow
+    # V417 CI collects every remaining test; it no longer names the retired
+    # 20-building/40-target/hidden-BN launcher as the active production suite.
+    assert "verify_scenario_lock_v417.py --check" in workflow
+    assert "run_full_regression_v417.py --output outputs/ci/full_cpu" in workflow
+    assert "requirements/cpu.txt" in workflow
+    assert "submodules: recursive" in workflow
     assert "--scope changed" in workflow

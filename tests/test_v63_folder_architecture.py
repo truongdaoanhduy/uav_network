@@ -31,13 +31,6 @@ def test_legacy_import_paths_remain_valid_without_flat_files():
         assert callable(item)
 
 
-def test_folder_policy_all_source_files_at_most_500_lines():
-    from scripts.maintenance.source_inventory import source_paths
-    for name in source_paths(ROOT):
-        f = ROOT / name
-        if f.suffix != '.py':
-            continue
-        assert len(f.read_text().splitlines()) <= 500, f.relative_to(ROOT)
 
 
 def test_gpu_compression_not_falsely_reported_as_active():

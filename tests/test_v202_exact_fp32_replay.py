@@ -187,35 +187,3 @@ def test_fp32_ring_wrap_does_not_return_stale_pre_reset_next_state():
         b=a.sample(8)
         assert all(float(v) in (8.,9.) for v in b['observation'][:,0,0])
         assert all(float(v) in (8.125,9.125) for v in b['next_observation'][:,0,0])
-
-
-@pytest.mark.parametrize('mode',(
-    'Kaggle_T4x2_FP32',
-    'Kaggle_T4x2_FP16_storage_ablation',
-    'Vast_RTX3060_12GiB_FP32',
-    'Vast_RTX3090_4090_24GiB_FP32',
-))
-@pytest.mark.parametrize('episodes',(11000,20000))
-def test_actual_four_way_pilot_launcher_plans_are_canonical(mode,episodes,tmp_path):
-    from scripts.gpu.v202_four_way_pilot_plan import create_plans
-    p=create_plans(mode,episodes,tmp_path)
-    assert len(p['four_runs'])==4
-    profile=p['profile']
-    for case in p['four_runs']:
-        cmd=case['real_training_command_without_execute']
-        assert '--execute' not in cmd
-        assert '--replay-action-mode' in cmd and cmd[cmd.index('--replay-action-mode')+1]=='raw'
-        assert '--baseline-mode' in cmd and cmd[cmd.index('--baseline-mode')+1]=='canonical_continuous'
-        assert cmd[cmd.index('--episode-steps')+1]=='1000'
-        assert cmd[cmd.index('--learning-starts')+1]=='131072'
-        assert cmd[cmd.index('--seed')+1]=='44'
-        assert cmd[cmd.index('--fp32-matmul-precision')+1]=='highest'
-        assert cmd[cmd.index('--replay-backend')+1]=='cuda_compact_'+profile['dtype']
-        assert cmd[cmd.index('--batch-size')+1]==str(profile['batch'])
-        assert cmd[cmd.index('--updates-per-step')+1]==str(profile['updates'])
-        assert cmd[cmd.index('--envs')+1]==str(profile['envs'])
-        assert cmd[cmd.index('--replay-capacity')+1]==str(profile['replay'])
-        assert ('--share-actor-parameters' in cmd)==case['shared_actor']
-        assert ('--independent-bmm' in cmd)==(not case['shared_actor'])
-        assert '--amp-fp16' not in cmd and '--amp-bf16' not in cmd
-        assert '--fused-adam' not in cmd

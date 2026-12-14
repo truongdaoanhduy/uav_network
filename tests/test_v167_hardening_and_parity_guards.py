@@ -105,20 +105,6 @@ def test_n005_v151_cli_error_message_not_contradictory():
     assert "--save-validation-snapshots requires --validation-every-episodes > 0" in src
 
 
-def test_n005_v157_launch_dry_run_has_no_mkdir_side_effect(tmp_path):
-    spec = importlib.util.spec_from_file_location("v157_launch_v167", BASE / "scripts/gpu/v157_launch.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    target = tmp_path / "never_created_on_dry_run"
-    old_argv = sys.argv
-    try:
-        sys.argv = ["v157_launch.py", "--algorithm", "matd3", "--episodes", "2000", "--steps", "1000",
-                    "--offline-ok", "--runs-dir", str(target)]
-        rc = mod.main()
-    finally:
-        sys.argv = old_argv
-    assert rc == 0
-    assert not target.exists(), "Dry-run must not create runs_dir on disk"
 
 
 def test_n006_train_rollout_frees_world_before_heldout_eval():

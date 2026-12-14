@@ -19,10 +19,6 @@ def test_default_vanilla_unchanged_and_optin_is_distinct():
     assert issubclass(AckermannPRegMATD3,IndependentBMMMATD3)
     assert PRE_TANH_L2==0.001
 
-def test_v212_source_scenario_stay_exact():
-    exp={'uav_network/algorithms/baselines/canonical_continuous.py':'b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135',
-         'research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml':'8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530'}
-    for p,h in exp.items():assert hashlib.sha256((ROOT/p).read_bytes()).hexdigest()==h
 
 def test_ackermann_auxiliary_loss_has_recovery_gradient():
     r=torch.tensor([1.0,3.0,-3.0],requires_grad=True)

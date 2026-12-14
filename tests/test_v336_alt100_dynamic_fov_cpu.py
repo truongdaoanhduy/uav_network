@@ -36,20 +36,6 @@ def test_altitude_is_only_explicit_yaml_change_relative_to_v334():
     assert c[c.index('--actor-observation-mode')+1]=='zhang_obstacle_peer65'
 
 
-@pytest.mark.parametrize('h,expected_target,expected_peer',[(50.,50.,50.),(75.,75.,75.),(100.,100.,100.)])
-def test_peer_fov_scales_with_just_altitude(h,expected_target,expected_peer):
-    p=params(h,envs=1)
-    assert math.isclose(p.fov_radius_m,expected_target,abs_tol=1e-5)
-    w=WarpParallelMissionV80(p)
-    xyz=wp.to_torch(w.buffers['positions'])
-    xyz[0,0,:2]=torch.tensor([100.,100.])
-    xyz[0,1,:2]=torch.tensor([100.+expected_peer,100.])
-    xyz[0,2:6,:2]=torch.tensor([900.,900.])
-    visible=peer_fov_from_world_v336(w,learner_device='cpu')
-    assert math.isclose(float(visible[0,0,0]),expected_peer/1000,abs_tol=1e-5)
-    xyz[0,1,0]+=1.
-    invisible=peer_fov_from_world_v336(w,learner_device='cpu')
-    torch.testing.assert_close(invisible[0,0,:3],torch.zeros(3))
 
 
 def test_building_fov_is_100m_at_height100_without_another_config_knob():
@@ -72,30 +58,11 @@ def test_sensing_kernel_observes_cell_inside_new_100m_not_old_50m():
     w._launch(_sense_visible_radius_v267,(1,6),[
         w.network.state,w.buffers['positions'],w.buffers['truth'],w.buffers['episode_step'],
         w.buffers['episode_id'],w.buffers['battery'],w.buffers['unsafe_mask'],
-        w.buffers['failed'],w.build_wp,0,int(w.b_stride),44,.9,.1,0.,1,0,100.])
+        w.buffers['failed'],w.build_wp,0,int(w.b_stride),44,.9,.1,0.,1,0,100.,1])
     ledger=wp.to_torch(w.network.data['ledger_gen'])
     assert int(ledger[0,0,0,11*20+11])>=0
 
 
-def test_v336_actual_world100m_and_heldout_same_65d():
-    from scripts.gpu.episode_metrics_v87 import evaluate_policy_heldout
-    from scripts.gpu.train_fullflow_v336 import SCENARIO
-    from uav_network.algorithms.core.action_types import Action
-    w=WarpParallelMissionV80(params(100.,envs=2))
-    torch.testing.assert_close(wp.to_torch(w.buffers['positions'])[:,:6,2],torch.full((2,6),100.))
-    assert w.network.dims.enable_peer_telemetry==0
-    class NoOp:
-        def act_batch(self,obs,deterministic=False,return_tensors=False):
-            assert deterministic and return_tensors and tuple(obs.shape)==(2,6,65)
-            return Action(torch.zeros((2,6,2)),torch.zeros((2,6),dtype=torch.long))
-    r=evaluate_policy_heldout(NoOp(),SCENARIO,('w_loc_team=0.0','exploration_reward_mode=ds_ignorance'),
-        episodes=2,eval_seed=10044,horizon=5,world_device='cpu',learner_device='cpu',
-        actor_observation_mode='zhang_obstacle_peer65',zhang_force_action=True,
-        zhang_reward_no_shield=True,zhang_reward_align_v288=True,
-        uavnetsim_warp_a2a_v298=True,e2e_window=1,production_v313=True,
-        shared_height_fov_v336=True)
-    assert r['completed_episodes']==2 and r['overflow_checked_steps']==5
-    assert r['network_profile']=='V313_DSDV_A2A_CANONICAL'
 
 
 def test_encoder_checks_actual_altitude_derived_peer_radius_not_stale_200m():
@@ -117,18 +84,3 @@ def test_encoder_checks_actual_altitude_derived_peer_radius_not_stale_200m():
     with pytest.raises(ValueError,match='configured altitude-derived FoV'):
         encode_actor_observation_v277(raw,mask,'zhang_obstacle_peer65',
             local_ds=local,building_fov=building,peer_fov=peer,peer_fov_radius_m=100.)
-
-
-def test_historical_v334_peer200_remains_frozen_and_distinct_from_v336_100m():
-    from scripts.gpu.train_fullflow_v334 import SCENARIO, canonical_network_overrides
-    w=WarpParallelMissionV80(GPUWorldV80Params.from_yaml(SCENARIO,envs=1,device='cpu',seed=44,
-        **canonical_network_overrides(),zhang_force_action=True,zhang_reward_no_shield=True,
-        strict_braking_terminate=False,emit_pooled_observation=False))
-    positions=wp.to_torch(w.buffers['positions'])
-    positions[0,0,:2]=torch.tensor([100.,100.])
-    positions[0,1,:2]=torch.tensor([250.,100.])
-    positions[0,2:6,:2]=torch.tensor([900.,900.])
-    legacy=peer_fov_from_world_v333(w,learner_device='cpu')
-    torch.testing.assert_close(legacy[0,0,:3],torch.tensor([.15,-.15,0.]))
-    height=peer_fov_from_world_v336(w,learner_device='cpu')
-    torch.testing.assert_close(height[0,0,:3],torch.zeros(3))

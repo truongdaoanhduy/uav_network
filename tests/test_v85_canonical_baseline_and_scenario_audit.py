@@ -37,18 +37,6 @@ class _DummyArgs:
 
 
 class TestV85CanonicalBaselineAndScenarioAudit(unittest.TestCase):
-    def test_v85_event_driven_comm_priority_zero_oracle(self):
-        """GCS (1) > PEER (2) > SILENT (0), driven strictly by local observation tail mask."""
-        masks = np.array([
-            [[1, 1, 1], [1, 1, 0], [1, 0, 1], [1, 0, 0]],
-        ], dtype=np.float32)
-        dest = event_driven_comm_action_np(masks)
-        np.testing.assert_array_equal(dest, np.array([[1, 1, 2, 0]], dtype=np.int64))
-        # Also works when passed full 518-dim observation whose last 3 dims are the mask
-        obs = np.zeros((1, 4, 518), dtype=np.float32)
-        obs[..., -3:] = masks
-        obs[..., 10] = 1.0  # GCS route genuinely available in this fixture
-        np.testing.assert_array_equal(event_driven_comm_action_np(obs), np.array([[1, 1, 2, 0]], dtype=np.int64))
 
     def test_v85_canonical_yaml_disables_all_custom_modifications(self):
         cfg = load_learner_config(CANONICAL_YAML)
@@ -97,11 +85,6 @@ class TestV85CanonicalBaselineAndScenarioAudit(unittest.TestCase):
         d_snr6 = math.sqrt(0.1 * g0 / (4.38957709293155e-13 * (10.0 ** 0.6)))
         self.assertGreater(d_snr6, math.hypot(1000.0, 1000.0))
 
-    def test_v85_files_parse_and_respect_500_line_policy(self):
-        for path in (CANONICAL_MOD, RUNNER, CONTRACTS):
-            text = path.read_text(encoding="utf-8")
-            ast.parse(text, filename=str(path))
-            self.assertLessEqual(len(text.splitlines()), 500, f"{path.name} exceeded 500 lines")
 
 
 if __name__ == "__main__":

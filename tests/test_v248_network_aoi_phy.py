@@ -30,7 +30,9 @@ def device(request):
 
 @pytest.mark.parametrize("second_gen", [90, 100, 101])
 def test_gcs_freshest_generation_and_rx_timestamp_stay_paired(device, second_gen):
-    params = GPUWorldV80Params.from_yaml(CFG, envs=1, device=device, seed=44)
+    # Keep receive/generation pairing; the current baseline disables delay reward.
+    params = GPUWorldV80Params.from_yaml(CFG, envs=1, device=device, seed=44,
+        r_tp=0.,w_aoi=0.)
     world = WarpParallelMissionV80(params)
     world.reset()
     w, n = world.buffers, world.network.data

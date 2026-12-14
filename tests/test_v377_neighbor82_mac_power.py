@@ -154,6 +154,13 @@ def test_v377_actual_6uav_fullflow_and_matd3_gradients(neighbor,bytes):
 
 @pytest.mark.parametrize('cap',[.05,.1,.5])
 def test_v377_learned_power_obeys_cap_with_real_phy_and_critic(cap):
+    if cap > .1:
+        with pytest.raises(ValueError,match='Neighbor82 RF ceiling is 0.1'):
+            run_one_hop_cpu_v365(envs=2,steps=8,batch_size=4,seed=44,
+                learning_starts=2,power_mode='learned_both',
+                hello_frame_bytes=82,neighbor82_v377=True,
+                actor_obs_mode='compact90',max_learned_power_w=cap)
+        return
     x=run_one_hop_cpu_v365(envs=2,steps=8,batch_size=4,seed=44,
         learning_starts=2,power_mode='learned_both',
         hello_frame_bytes=82,neighbor82_v377=True,

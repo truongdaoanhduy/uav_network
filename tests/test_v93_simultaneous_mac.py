@@ -28,7 +28,7 @@ def contention_fixture(device, *, hidden=False, difs=False, equal=True):
     if difs:
         # Frozen zero-slot counters expire immediately after the same DIFS.
         _put(net, "frozen", [[1, 1, 0]])
-        _put(net, "backoff_rem", [[0, 0, 0]])
+        _put(net, "backoff_rem", [[0, 0, 0, -1, -1, 0]])  # HELLO owner=-1, then zero remaining slots
     return net
 
 
@@ -66,4 +66,3 @@ def test_hidden_equal_slot_collision_is_not_a_successful_hello():
     net = contention_fixture("cpu", hidden=True)
     net.step(duration_us=501)
     assert net.data["route_hop"].numpy()[0, 2, :2].tolist() == [-1, -1]
-

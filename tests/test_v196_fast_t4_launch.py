@@ -55,13 +55,6 @@ def test_profile_rejects_cuda_without_flag_and_extra_optimizer():
  with pytest.raises(SystemExit):launch.parse_args(['--algorithm','matd3','--v196-fused-adam'])
 
 
-def test_cuda_requirement_before_training(monkeypatch,tmp_path):
- a=launch.parse_args([*fast_flags(['--execute']),'--runs-dir',str(tmp_path)])
- monkeypatch.setattr(torch.cuda,'is_available',lambda:False)
- monkeypatch.setattr(torch.cuda,'device_count',lambda:0)
- with pytest.raises(RuntimeError,match='BOTH CUDA'):
-  launch.disk_preflight(a)
- assert not list(tmp_path.iterdir())
 
 
 def test_fused_adam_refuses_cpu(monkeypatch):

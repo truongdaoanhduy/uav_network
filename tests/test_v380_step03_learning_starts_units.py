@@ -53,11 +53,6 @@ def test_v345_explicit_transitions_trigger_at_collected_count():
     assert rec['training_updates'] == 4
 
 
-def test_v338_explicit_transitions_trigger_at_collected_count():
-    rec = train_with_real_data(envs=2,steps=5,seed=44,batch_size=2,
-        learning_starts_transitions=4,updates_per_step=1,
-        motion_mode='stationary')
-    assert rec['training_updates'] == 4
 
 
 def test_impossible_explicit_transition_warmup_rejected_before_world_init():

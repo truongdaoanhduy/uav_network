@@ -21,12 +21,14 @@ def arena(rows):
 
 
 def test_energy_reserve_does_not_replace_actual_debit():
-    assert not load_scenario(OLD).energy_full_step_preflight
-    cfg = load_scenario(NEW)
-    bound = steady_full_step_reserve_j(cfg.v_max_mps, cfg.dt_s, cfg.tx_power_w)
-    assert bound == pytest.approx(219.427296875)
-    assert all(uav_step_energy_j(float(v), 1.0, tx_power_w=cfg.tx_power_w) < bound
-               for v in np.linspace(0, 15, 101))
+    from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365
+    world=make_one_hop_world_v365(envs=1,hello_frame_bytes=82,neighbor82_v377=True)
+    cfg=world.params
+    bound=world.full_step_reserve_j
+    actual=[uav_step_energy_j(float(v),cfg.dt_s,dt_s=cfg.dt_s,
+        tx_power_w=world.rf_max_w) for v in np.linspace(0,cfg.v_max_mps,101)]
+    assert np.isfinite(bound) and all(0 < value <= bound for value in actual)
+    assert min(actual) < bound  # reserve is a bound, not the debit each tick
 
 
 def test_numpy_insolvent_uav_stays_stationary_and_a_live_peer_respects_spacing():

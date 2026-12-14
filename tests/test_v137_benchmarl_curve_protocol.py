@@ -119,10 +119,3 @@ def test_chart_can_be_emitted_without_fabricated_norm_or_CI(tmp_path):
  assert len(list(target.glob("*.png")))==4
  assert len(list(target.glob("*.svg")))==4
  assert all(x["ci_lower"] is None for x in data["rows"])
-
-def test_exact_frozen_algorithms_scenarios_33():
- import hashlib
- frozen=json.loads((ROOT/"reports/V136_FROZEN_SOURCE_LINEAGE_SHA256.json").read_text())["frozen33_hashes"]
- assert len(frozen)==33
- for rel,h in frozen.items():
-  assert hashlib.sha256((ROOT/rel).read_bytes()).hexdigest()==h

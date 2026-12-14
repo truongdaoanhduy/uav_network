@@ -11,7 +11,7 @@ def test_uav_funded_before_mac_is_not_retired_when_radio_debit_crosses_reserve()
     before=b['positions'].numpy()[0,0,:2].copy()
     xy=np.zeros((1,6,2),np.float32);xy[0,0,0]=1.
     w.step_radio_power(wp.array(xy,dtype=wp.float32,device='cpu'),
-        wp.zeros((1,6),dtype=wp.int32,device='cpu'),torch.full((1,6),.5),torch.full((1,6),.5))
+        wp.zeros((1,6),dtype=wp.int32,device='cpu'),torch.full((1,6),.1),torch.full((1,6),.1))
     assert b['battery'].numpy()[0,0]>0
     assert b['positions'].numpy()[0,0,0]>before[0]
     assert w.network.data['radio_alive'].numpy()[0,0]==1

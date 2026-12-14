@@ -17,23 +17,6 @@ ROOT=Path(__file__).resolve().parents[1]
 V157=ROOT/"research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml"
 SHA="8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530"
 
-def test_v158_reproducible_historical_evidence_inside_git_source():
-    paths = {
-        "reports/V136_FROZEN_SOURCE_LINEAGE_SHA256.json":
-          "7db452c9fdc0c591e92d029d50978b5f4b13c515bc74734d52145ec969c8de46",
-        "legacy_evidence/v127/V127_ACTION_PILOT_CRN_RESULTS.json":
-          "fca37cfee008a6b7238c78935ca3ca44f39eff0d47346f395cca99c00c3df41e",
-        "legacy_evidence/v127/V127_CONSOLIDATED_CONFLICTS_C01_C102.json":
-          "28ee6cf4c7aab90576d6694c07fbefb57c7527ad124b84f6f2d63db924d9d8b4",
-    }
-    for rel,sha in paths.items():
-        p=ROOT/rel
-        assert p.is_file(),f"Missing evidence in cold clone: {rel}"
-        assert hashlib.sha256(p.read_bytes()).hexdigest()==sha
-    frozen=json.loads((ROOT/"reports/V136_FROZEN_SOURCE_LINEAGE_SHA256.json").read_text())["frozen33_hashes"]
-    assert len(frozen)==33
-    assert all(hashlib.sha256((ROOT/rel).read_bytes()).hexdigest()==sha
-               for rel,sha in frozen.items())
 
 def test_peer_mask_column_is_2_not_gcs_column_1():
     from zhang_xue.configuration.loader import load_scenario
@@ -48,19 +31,6 @@ def test_peer_mask_column_is_2_not_gcs_column_1():
         assert np.all(mask[:,2]==0)
         assert np.any(mask[:,1]==1), "GCS action should be available with dirty evidence"
 
-def test_v157_launcher_passes_versioned_tracking_identity(tmp_path):
-    cmd=[sys.executable,str(ROOT/"scripts/gpu/v157_launch.py"),
-         "--offline-ok","--algorithm","masac","--episodes","20",
-         "--steps","1000","--runs-dir",str(tmp_path)]
-    p=subprocess.run(cmd,capture_output=True,text=True,cwd=ROOT,timeout=30)
-    assert p.returncode==0,p.stderr
-    plan=json.loads(p.stdout)
-    tc=plan["tracking_command"]
-    assert tc[tc.index("--scenario-label")+1]=="V157"
-    assert tc[tc.index("--scenario-sha256")+1]==SHA
-    assert Path(tc[tc.index("--scenario-path")+1])==V157
-    assert "--execute" not in tc
-    assert not list(tmp_path.glob("v157_*"))
 
 def tracker_args(tmp_path,**kw):
     args=dict(result=tmp_path/"result.json",run_id="v157audit001",algorithm="masac",
@@ -111,10 +81,6 @@ def test_tracker_rejects_mismatched_or_missing_provenance(tmp_path,kwargs):
     with pytest.raises(ValueError):
         Mirror(tracker_args(tmp_path,**kwargs))
 
-def test_v157_unmodified_scenario_and_frozen_actor_hashes():
-    assert hashlib.sha256(V157.read_bytes()).hexdigest()==SHA
-    actor=ROOT/"uav_network/algorithms/baselines/canonical_continuous.py"
-    assert hashlib.sha256(actor.read_bytes()).hexdigest()=="b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135"
 
 
 def test_endurance_gate_label_does_not_falsely_claim_step900_or_e4096():

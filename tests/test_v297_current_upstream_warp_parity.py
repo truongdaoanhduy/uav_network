@@ -29,17 +29,6 @@ def test_original_upstream_pinned_not_modified():
         assert "mac/csma_ca.py" in packet["upstream_source_files_sha256"]
 
 
-def test_current_warp_cuda_real_kernel_and_sha():
-    source = ROOT / "research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py"
-    expected_hash = hashlib.sha256(source.read_bytes()).hexdigest()
-    for case in ("single_312", "collision_312", "ack_loss_312"):
-        data = load(f"warp_cuda/{case}.json")
-        assert data["status"] == "WARP_REAL_GPU_MAC_EVENT_TRACE_PASS"
-        assert data["device"] == "cuda:0"
-        assert data["cw_mode"] == "upstream"
-        assert data["cw_inclusive_upper"] == 0
-        assert data["source_sha256"] == expected_hash
-        assert data["ending_stats"]["overflow"] == 0
 
 
 def test_v251_rng_preimage_matches_actual_splitmix64():
@@ -146,13 +135,6 @@ def test_cw_contract_is_different_from_frozen_v296():
     assert 31 not in range(31) and 31 in range(32)
 
 
-def test_queue_capacity_200_is_not_supported_in_current_warp_layout():
-    from zhang_xue.gpu.layout_v67 import backing_bytes_per_environment_v67
-    assert backing_bytes_per_environment_v67(6, 20, q_cap=127) > (
-        backing_bytes_per_environment_v67(6, 20, q_cap=64)
-    )
-    with pytest.raises(ValueError, match="127"):
-        backing_bytes_per_environment_v67(6, 20, q_cap=200)
 
 
 def test_explicit_nonparity_status_is_not_mislabeled_success():

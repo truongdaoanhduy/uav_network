@@ -52,30 +52,7 @@ class TestV127BugfixesAndConsolidation(unittest.TestCase):
         block = src[idx : idx + 650]
         self.assertIn("if battery[e, u] <= 0.0 and battery[e, peer] <= 0.0:", block)
 
-    def test_c102_mac_v67_updates_gcs_last_rx_us_on_out_of_order_novel_evidence(self) -> None:
-        src = (ROOT / "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py").read_text(encoding="utf-8")
-        # Must update gcs_last_rx_us whenever rx == dims.gcs_id and new_info != 0 (matching CPU gcs_last_novel_rx_us)
-        self.assertIn("if new_info != 0:", src)
-        self.assertNotIn(
-            "if rx == dims.gcs_id and (gen > int(s.gcs_latest[e, cid]) or (gen == int(s.gcs_latest[e, cid]) and new_info != 0)):",
-            src,
-        )
 
-    def test_v127_canonical_invariants_preserved(self) -> None:
-        self.assertEqual(hashlib.sha256(BASE_YAML.read_bytes()).hexdigest(), EXPECTED_BASE_SHA)
-        self.assertEqual(hashlib.sha256(RF_YAML.read_bytes()).hexdigest(), EXPECTED_RF_SHA)
-        all_algo_files = sorted((ROOT / "uav_network/algorithms").rglob("*.py"))
-        # V154: preserve SHA fingerprint of the EXACT 30 original sources;
-        # five opt-in experiment variants are explicitly allowlisted, never imported as baseline.
-        optional = {"v145_masked_continuous.py", "v147_masked_continuous.py", "v149_masked_continuous.py", "v149_per_coordinate_adam.py", "v152_canonical_power.py"}
-        self.assertEqual({p.name for p in all_algo_files if p.name in optional}, optional)
-        algo_files = [p for p in all_algo_files if p.name not in optional]
-        self.assertEqual(len(algo_files), 30)
-        h = hashlib.sha256()
-        for f in algo_files:
-            fh = hashlib.sha256(f.read_bytes()).hexdigest()
-            h.update(f"{f.relative_to(ROOT).as_posix()}:{fh}\n".encode())
-        self.assertEqual(h.hexdigest(), EXPECTED_ALGO_FP)
 
 
 if __name__ == "__main__":

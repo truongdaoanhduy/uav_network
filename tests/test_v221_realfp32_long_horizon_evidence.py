@@ -8,9 +8,6 @@ ROOT=Path(__file__).resolve().parents[1]
 D=ROOT/'docs/v221_factorial_mask_init_regularization'
 E=Path('/workspace/v221_evidence')
 def j(p):return json.loads(Path(p).read_text())
-def test_source_sha():
- assert hashlib.sha256((ROOT/'uav_network/algorithms/baselines/canonical_continuous.py').read_bytes()).hexdigest()=='b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135'
- assert hashlib.sha256((ROOT/'research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml').read_bytes()).hexdigest()=='8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530'
 def test_report_has_methods_and_no_fix_claim():
  s=(D/'01_BAO_CAO_GOC_RE_V221_FULL.md').read_text()
  assert 'KHÔNG' in s and 'pre-tanh L2' in s and 'Q bias' in s

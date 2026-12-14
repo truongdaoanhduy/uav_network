@@ -26,7 +26,7 @@ def test_source_phy_ack_and_overlap_memory_are_accounted_exactly(num_uavs,q_cap,
     assert schema["direct_ack_pid"][0]==(SOURCE_PHY_ACK_CAP*n,)
     assert schema["rx_interf_energy"][0]==(n+(1+SOURCE_PHY_ACK_CAP)*n*n,)
     assert schema["dsdv_purge_due"][0]==((4+SOURCE_PHY_ACK_CAP)*n,)
-    assert schema["q_expiry"][0]==(n,3*q_cap)
+    assert schema["q_expiry"][0]==(n,4*q_cap)  # expiry, feed, channel and upstream TTL segments
     exact=sum(math.prod(shape)*np.dtype(dtype).itemsize for shape,dtype in schema.values())
     assert exact==backing_bytes_per_environment_v67(
         num_uavs=num_uavs,grid_w=20,q_cap=q_cap,k_entries=k_entries,

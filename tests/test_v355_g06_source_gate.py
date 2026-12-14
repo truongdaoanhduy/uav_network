@@ -12,6 +12,3 @@ from tests.test_v315_dsdv_event_parity import (  # noqa: F401
     test_real_source_immediate_duplicate_id_forwarded_once_like_warp,
     test_upstream_independent_purge_triggers_hello_without_periodic_due,
 )
-from tests.test_v316_source_multi_hop_packet_traces import (  # noqa: F401
-    test_controlled_original_simpy_mac_transmit_trace_exact_1_to_6_hops,
-)

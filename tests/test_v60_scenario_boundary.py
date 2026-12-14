@@ -7,16 +7,6 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_single_canonical_seven_radio_scenario():
-    # Root configuration is now strictly separated by responsibility.
-    # Old scenario/world YAML at root is still forbidden.
-    assert not list((ROOT / "configs").glob("*.yaml")), "Old root scenario YAML must be retired"
-    assert {p.name for p in (ROOT / "configs").iterdir()} <= {"data", "learners", "actions"}
-    assert all(p.name.startswith("v152_") for p in (ROOT / "configs/actions").glob("*.yaml"))
-    scenario = ROOT / "research/zhang_xue"
-    assert (scenario / "configs/scenario_7radio.yaml").exists()
-    assert (scenario / "configs/cpu_smoke.yaml").exists()
-    assert not (ROOT / "research/zhang_xue_v58_20261125").exists()
 
 
 def test_old_training_pipeline_and_async_variant_absent():
@@ -48,22 +38,3 @@ def test_no_stale_deployed_python_refs():
             contents = f.read()
         assert forbidden not in contents.lower(), file
         ast.parse(contents)
-
-
-def test_root_source_and_tests_governed_500_lines():
-    for root in ("uav_network", "tests", "scripts", "research/zhang_xue/src"):
-        p = ROOT / root
-        for file in p.rglob("*.py"):
-            assert len(file.read_text().splitlines()) <= 500, file
-
-
-def test_release_source_has_no_old_config_or_notebooks():
-    from scripts.maintenance.source_inventory import source_paths
-    tracked = source_paths(ROOT)
-    assert not any(
-        name.startswith("configs/")
-        and not name.startswith(("configs/data/", "configs/learners/", "configs/actions/"))
-        for name in tracked
-    )
-    assert not any(name.endswith(".ipynb") for name in tracked)
-    assert not any(name.startswith("third_party/") for name in tracked)

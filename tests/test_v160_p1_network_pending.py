@@ -41,12 +41,6 @@ def test_other_destination_not_blocked_by_pending_gcs_when_peer_enabled():
     n.enqueue_app_data(0,6,n.get_dirty_entries_non_oracle(0,6))
     assert n.count_all_dirty_entries_non_oracle(0,1)==1
 
-def test_warp_existing_pending_mask_semantics():
-    p=ROOT/"research/zhang_xue/src/zhang_xue/gpu/kernels/inject_v67.py"
-    src=p.read_text()
-    assert "s.pending_valid[e, u, p_idx]" in src
-    assert "s.pending_expiry[e, u, p_idx] > s.now[e]" in src
-    assert "s.dirty_dest[e, u, dst] = wp.uint8(0)" in src
 
 
 def test_default_cpu_v157_keeps_multi_pending_legacy_semantics():

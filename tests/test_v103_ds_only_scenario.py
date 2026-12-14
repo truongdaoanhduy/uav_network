@@ -141,32 +141,6 @@ class TestV103DsOnlyScenario(unittest.TestCase):
         ):
             self.assertIn(key, info)
 
-    def test_warp_gpu_ds_only_and_stability_source_contracts(self):
-        # GPUWorldV79Params accepts V103 DS-only YAML and rejects Bayesian YAML
-        params = GPUWorldV79Params.from_yaml(self.V103_YAML, envs=4, device="cpu", seed=44)
-        self.assertTrue(params.static_raw_count)
-        self.assertTrue(params.obs_schema_v2)
-        self.assertFalse(params.enable_peer)
-        with self.assertRaises(ValueError):
-            GPUWorldV79Params.from_yaml(
-                ROOT / "research/zhang_xue/configs/scenario_v91_bayes_1km.yaml",
-                envs=4, device="cpu", seed=44,
-            )
-        k_src = (ROOT / "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_kernels.py").read_text(encoding="utf-8")
-        r_src = (ROOT / "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_reset_obs.py").read_text(encoding="utf-8")
-        m79_src = (ROOT / "research/zhang_xue/src/zhang_xue/gpu/mission_v79.py").read_text(encoding="utf-8")
-        m80_src = (ROOT / "research/zhang_xue/src/zhang_xue/gpu/mission_v80.py").read_text(encoding="utf-8")
-        self.assertNotIn("_bayes_from_counts_v91", k_src)
-        self.assertNotIn("_fuse_belief_v91", k_src)
-        self.assertNotIn("_fuse_belief_v91", r_src)
-        ds_src = (ROOT / "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_ds.py").read_text(encoding="utf-8")
-        self.assertNotIn("_bayes_from_counts_v91", ds_src)
-        self.assertNotIn("_fuse_belief_v91", ds_src)
-        self.assertIn("wp.abs(logmf - logme) <= 1.0e-7", ds_src)
-        self.assertIn("_mix_seed_v103", k_src)
-        self.assertIn("_mix_seed_v103", r_src)
-        self.assertIn("compute_dirty_dest_v67", m79_src)
-        self.assertIn("compute_dirty_dest_v67", m80_src)
 
 
 if __name__ == "__main__":

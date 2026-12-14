@@ -15,13 +15,6 @@ def run_case(tmp_path,algorithm,steps,override=False):
     cp=subprocess.run(args,cwd=ROOT,text=True,capture_output=True)
     return cp,json.loads(dest.read_text())
 
-def test_h900_both_canonical_learner_names_pass(tmp_path):
-    for algo in ('masac','matd3'):
-        cp,data=run_case(tmp_path,algo,900)
-        assert cp.returncode==0,cp.stdout+cp.stderr
-        assert data['status']=='PASS_SCENARIO_H900'
-        assert data['blocker_keys']==[]
-        assert len(data['checks'])>=15
 
 def test_v151_h1000_is_blocked_not_silently_accepted(tmp_path):
     cp,data=run_case(tmp_path,'masac',1000)

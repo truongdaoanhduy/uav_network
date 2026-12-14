@@ -1,5 +1,5 @@
 {
-  "schema": "V415_SUPPORTED_BASELINE_REGRESSION_V1",
+  "schema": "V417_SUPPORTED_BASELINE_REGRESSION_V1",
   "supported_entrypoint": "baselines_clean/unified_e2e_train_eval_2xt4.py",
   "choices_confirmed_by_user": {
     "algorithms": [
@@ -20,7 +20,7 @@
     "source_dynamic_phy_v330": false,
     "legacy_modes_supported": false
   },
-  "coverage_note": "All test_v395+ files at V415 creation, including optional-mode regression checks, plus named earlier RF/energy/replay guards. This is broader than the supported profile. Historical full-repo failures remain separately reported. V416 adds read-only full-checkpoint preflight, 1000-tick lifecycle and CCA PHY-boundary regression.",
+  "coverage_note": "V417 keeps every V416 supported baseline file, adds scenario freeze guards, and explicitly includes migrated behavioral invariants from the historical failure audit. Obsolete assertions were removed, never marked PASS.",
   "test_paths": [
     "tests/test_v388_core_rf_canonical.py",
     "tests/test_v388_dead_destination_policy.py",
@@ -172,7 +172,30 @@
     "tests/test_v415_training_fault_boundary.py",
     "tests/test_v416_full_checkpoint_preflight.py",
     "tests/test_v416_full_horizon_lifecycle.py",
-    "tests/test_v416_cca_phy_boundary.py"
+    "tests/test_v416_cca_phy_boundary.py",
+    "tests/test_v417_scenario_freeze.py"
+  ],
+  "retained_nodeids_v417": [
+    "tests/test_v149_ds_reference.py::test_high_conflict_not_accidental_vacuous",
+    "tests/test_v248_network_aoi_phy.py::test_gcs_freshest_generation_and_rx_timestamp_stay_paired",
+    "tests/test_v252_motion_energy_reset.py::test_energy_reserve_does_not_replace_actual_debit",
+    "tests/test_v264_retired_uav_replay.py::test_baseline_full_step_reserve_bounds_actual_energy_debit",
+    "tests/test_v267_sensor_fov_formula.py::test_v267_gpu_kernel_respects_computed_fov_on_cpu",
+    "tests/test_v326_network_source_layout_accounting.py::test_source_phy_ack_and_overlap_memory_are_accounted_exactly",
+    "tests/test_v336_alt100_dynamic_fov_cpu.py::test_sensing_kernel_observes_cell_inside_new_100m_not_old_50m",
+    "tests/test_v358_g09_source_gate.py::test_energy_reserve_is_bound_not_actual_energy_subtraction",
+    "tests/test_v377_neighbor82_mac_power.py::test_v377_learned_power_obeys_cap_with_real_phy_and_critic",
+    "tests/test_v379_neighbor82_no_dsdv_active.py::test_v379_active_world_is_named_neighbor82_and_has_no_dsdv_purge_timer",
+    "tests/test_v383_preflight_snapshot.py::test_uav_funded_before_mac_is_not_retired_when_radio_debit_crosses_reserve",
+    "tests/test_v384_remaining_wave1.py::test_v4_c04_global_event_budget_cannot_be_evaded_by_slicing",
+    "tests/test_v386_w5_coverage_mean.py::test_mean_target_coverage_denominator_only_counts_defined_episodes",
+    "tests/test_v387_x5_c03_reward_component.py::test_c3_discovery_is_gcs_credit_and_never_radio_airtime",
+    "tests/test_v388_gcs_information_guards.py::test_information_component_uses_network_grid_shape_not_literal_400",
+    "tests/test_v394_domain1_fixes.py::test_d1_14_obstacle_adapter_accepts_15_rectangles_with_10_output_slots",
+    "tests/test_v70_warp_failure_contracts.py::test_packet_payload_uses_sender_saved_before_rx_lock_clear",
+    "tests/test_v70_warp_failure_contracts.py::test_pending_slot_is_held_until_ack_or_expiry",
+    "tests/test_v72_warp_execution.py::test_full_relay_queue_does_not_record_custody_before_admission",
+    "tests/test_v72_warp_execution.py::test_raw_count_mode_uses_supported_uint16_evidence_layout",
+    "tests/test_v93_simultaneous_mac.py::test_equal_slot_both_radios_start_before_carrier_sense_changes"
   ]
 }
-

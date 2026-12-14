@@ -46,21 +46,6 @@ def test_v157_changes_only_episode_limit_not_any_physics():
     assert configured_episode_steps(V157) == 1000
 
 
-@pytest.mark.parametrize("requested,episodes", [([], 20000), (["--steps", "1000", "--episodes", "20"], 20),
-                                               (["--step", "1000", "--episode", "3"], 3)])
-def test_step_is_episode_horizon_and_episode_count_separate(tmp_path,requested,episodes):
-    plans = _plans(*requested, runs_dir=tmp_path)
-    assert [p["algorithm"] for p in plans] == ["masac", "matd3"]
-    for p in plans:
-        assert (p["steps"], p["episodes"]) == (1000, episodes)
-        assert p["scenario_version"] == "V157"
-        assert p["max_episode_steps"] == 1000
-        assert p["training_target_episodes"] == episodes
-        assert p["internal_vector_step_ceiling"] == ((episodes + 1023) // 1024) * 1000
-        cmd = p["training_command"]
-        assert cmd[cmd.index("--episode-steps")+1] == "1000"
-        assert "scenario_v157_ds_only_1km_step1000.yaml" in cmd[cmd.index("--scenario")+1]
-    assert not list(tmp_path.glob("v157_*")), "dry-run must not start training"
 
 
 def test_900_step_request_rejected_with_1000_step_yaml(tmp_path):

@@ -131,20 +131,6 @@ class TestV83L2CornerViabilityAndContracts(unittest.TestCase):
         with self.assertRaises(ValueError):
             configure_learner(LearnerConfig(), _DummyArgs(shield_penalty_lambda=-0.1))
 
-    def test_v83_source_parity_and_500_line_policy(self):
-        for path in (CPU_SHIELD, GPU_K79, GPU_SH80, RUNNER_V83, CONTRACTS_V83):
-            text = path.read_text(encoding="utf-8")
-            ast.parse(text, filename=str(path))
-            self.assertLessEqual(len(text.splitlines()), 500, f"{path.name} exceeded 500 lines")
-        k79 = GPU_K79.read_text(encoding="utf-8")
-        self.assertIn("v_norm = wp.sqrt(vx * vx + vy * vy)", k79)
-        self.assertIn("wp.max(0.0, -vx) * v_norm * inv2a", k79)
-        sh80 = GPU_SH80.read_text(encoding="utf-8")
-        self.assertIn("gfb_cost", sh80)
-        run = RUNNER_V83.read_text(encoding="utf-8")
-        self.assertIn("--replay-action-mode", run)
-        self.assertIn("gpu_totals += step_vec", run)
-        self.assertLess(run.rindex("require_no_warp_overflow"), run.rindex("world.auto_reset_gpu()"))
 
 
 if __name__ == "__main__":

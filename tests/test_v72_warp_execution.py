@@ -245,7 +245,8 @@ def test_full_relay_queue_does_not_record_custody_before_admission():
         ("q_pid", np.arange(1_000, 1_032)),
     ):
         values = net.snapshot((name,))[name]
-        values[0, 1] = row
+        # q_expiry also owns feed/channel/TTL segments beyond the queue.
+        values[0, 1, :len(row)] = row
         _write(net, name, values)
     _write(net, "q_count", [[0, 32, 0]])
     net.inject_compact3([[1, 0]], np.zeros((1, 2, 2), dtype=np.float32))
@@ -264,9 +265,11 @@ def test_full_relay_queue_does_not_record_custody_before_admission():
     assert np.count_nonzero(snapshot["q_seq"][0, 1] == 1) == 1
 
 
-def test_raw_count_mode_is_explicitly_unsupported_by_generation_only_ack_layout():
-    with pytest.raises(NotImplementedError, match="generation-only.*EWMA"):
-        WarpCompressedRadioNetworkV67(1, 2, 2, aoi_ewma=False, device="cpu")
+def test_raw_count_mode_uses_supported_uint16_evidence_layout():
+    net=WarpCompressedRadioNetworkV67(1,2,2,aoi_ewma=False,device='cpu')
+    assert net.dims.aoi_ewma == 0
+    assert net.data['ledger_pos'].dtype == wp.uint16
+    assert net.data['ledger_neg'].dtype == wp.uint16
 
 
 @pytest.mark.parametrize("name", ["num_envs", "num_uavs", "grid_w"])

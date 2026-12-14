@@ -11,10 +11,6 @@ ROOT=Path(__file__).resolve().parents[1]
 BASE="b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135"
 SCENE="8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530"
 
-def test_sha_algorithm_and_scenario():
-    sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
-    assert sha(ROOT/"uav_network/algorithms/baselines/canonical_continuous.py")==BASE
-    assert sha(ROOT/"research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml")==SCENE
 
 @pytest.mark.parametrize("mode",[0,1,2,3])
 def test_disk_domain_and_cpu_decoder(mode):

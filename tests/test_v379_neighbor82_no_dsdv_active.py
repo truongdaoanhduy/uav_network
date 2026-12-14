@@ -27,8 +27,9 @@ def test_v379_active_world_is_named_neighbor82_and_has_no_dsdv_purge_timer():
     assert np.all(n['dsdv_trigger_generated'].numpy() == 0)
     assert np.all(n['dsdv_trigger_rebroadcast'].numpy() == 0)
     assert np.all(n['dsdv_trigger_rx'].numpy() == 0)
-    # The separate waiting-list timer belongs to shared MAC/ACK: retained.
-    assert np.all(due[:, 7:14] < NEVER_US)
+    # Neighbor82 does not run the DSDV waiting-list worker either.
+    # Packet admission/retry is driven by its MAC heap, not a DV poll.
+    assert np.all(due[:, 7:14] == NEVER_US)
 
 
 def test_v379_legacy_dsdv110_baseline_is_unmodified():

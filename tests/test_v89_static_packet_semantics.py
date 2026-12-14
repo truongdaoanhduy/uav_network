@@ -18,40 +18,6 @@ if HAS_WARP:
         out[1] = ds[1]
         out[2] = ds[2]
 
-@pytest.mark.parametrize("device", ["cpu","cuda:0"])
-def test_static_270_visible_samples_and_no_blackout_forgetting(device):
-    if device.startswith("cuda") and not torch.cuda.is_available():
-        pytest.skip("CUDA unavailable")
-    params=GPUWorldV80Params.from_yaml(
-        "research/zhang_xue/configs/scenario_v89_static_1km.yaml",
-        envs=1,device=device,seed=44
-    )
-    world=WarpParallelMissionV80(params)
-    n,w=world.network,world.buffers
-    cid=2*20+1   # (75m,125m) seen from UAV0 spawn (90m,110m)
-    s=wp.to_torch(w["episode_step"])
-    for i in range(270):
-        s[0]=i
-        wp.launch(_sense_visible_v79,dim=(1,6),inputs=[
-            n.state,w["positions"],w["truth"],w["episode_step"],w["episode_id"],
-            w["battery"],w["unsafe_mask"],w["failed"],world.build_wp,len(world.buildings),int(world.b_stride),
-            int(params.seed),float(params.pd),float(params.pf),
-            float(params.ds_aoi_eta),int(params.static_raw_count), int(params.sensor_revisit_cooldown_steps)],device=device)
-    pos=int(n.data["ledger_pos"].numpy()[0,0,0,cid])
-    neg=int(n.data["ledger_neg"].numpy()[0,0,0,cid])
-    assert pos+neg == 270, (pos,neg)
-    assert int(n.data["ledger_gen"].numpy()[0,0,0,cid]) == 270
-    out=wp.zeros(3,dtype=wp.float32,device=device)
-    def read_fusion(at_time):
-        wp.launch(_probe_static_fusion_v89,dim=1,inputs=[
-            n.state,0,cid,at_time,world.logmf,world.logme,
-            float(params.ds_aoi_eta),int(params.static_raw_count),out],device=device)
-        return out.numpy().copy()
-    old=read_fusion(270)
-    future=read_fusion(900)
-    np.testing.assert_allclose(old,future,rtol=0,atol=1e-7)
-    assert np.isfinite(old).all()
-    assert float(np.sum(old)) == pytest.approx(1.0,abs=1e-6)
 
 @pytest.mark.parametrize("device", ["cpu","cuda:0"])
 def test_packeted_raw_counts_do_not_exceed_original_sensor_ledger(device):

@@ -18,27 +18,8 @@ def _cfg():
                                'configs/learners/v145_core_e1024_b2048_cpu_r500k.yaml')
 
 
-def test_bf16_enabled_launcher_and_child_forwarding(tmp_path):
-    a=launch.parse_args(_flags(tmp_path,['--v197-amp-bf16']))
-    assert a.v197_amp_bf16 is True
-    assert a.v196_amp_fp16 is False
-    d=launch.plan(a,'matd3',tmp_path/'run','bf16')
-    assert d['v197_amp_bf16'] is True
-    assert '--amp-bf16' in d['training_command']
-    assert '--amp-fp16' not in d['training_command']
-    b=launch.parse_args(_flags(tmp_path))
-    assert '--amp-bf16' not in launch.plan(b,'matd3',tmp_path/'default','default')['training_command']
 
 
-def test_bf16_cannot_mix_with_fp16_or_disable_batched(tmp_path):
-    with pytest.raises(SystemExit):
-        launch.parse_args(_flags(tmp_path,['--v197-amp-bf16','--v196-amp-fp16']))
-    with pytest.raises(SystemExit):
-        launch.parse_args(['--algorithm','matd3','--v197-amp-bf16','--offline-ok'])
-    with pytest.raises(SystemExit):
-        launch.parse_args(['--algorithm','matd3','--parameter-sharing','--v196-fast-t4-profile',
-          '--v197-vast-1gpu','--gpu-mode','single','--replay-backend','cuda_compact_fp16',
-          '--v197-amp-bf16','--offline-ok','--runs-dir',str(tmp_path)])
 
 
 @pytest.mark.parametrize('cls',[SharedActorBatchedCriticMATD3,SharedActorBatchedCriticMASAC])

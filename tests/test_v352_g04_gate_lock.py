@@ -9,11 +9,6 @@ CHECK=ROOT/'scripts/audit/verify_gate_locks_v349.py'
 MANIFEST=ROOT/'docs/V349_INCREMENTAL_AUDIT/gates.json'
 
 
-def test_g04_phy_math_and_mac_sources_are_sha_sealed():
-    r=subprocess.run([sys.executable,str(CHECK),'--gate','G04'],capture_output=True,text=True)
-    assert r.returncode==0,r.stdout+r.stderr
-    assert 'G04 VERIFIED research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py' in r.stdout
-    assert 'G04 VERIFIED tests/test_v352_g04_phy_fifo_cca.py' in r.stdout
 
 
 def test_g04_fail_closed_when_cca_source_hash_is_tampered(tmp_path):

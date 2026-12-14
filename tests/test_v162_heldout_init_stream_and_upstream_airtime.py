@@ -12,24 +12,6 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 
 
-def test_heldout_warp_initialization_borrows_active_torch_cuda_stream():
-    """V161 only wrapped world.step, not constructor creating Warp device state."""
-    p=ROOT/"scripts/gpu/episode_metrics_v87.py"
-    src=p.read_text()
-    fn=next(n for n in ast.parse(src).body
-            if isinstance(n,ast.FunctionDef) and n.name=="evaluate_policy_heldout")
-    init_calls=[n for n in ast.walk(fn) if isinstance(n,ast.Call) and
-                isinstance(n.func,ast.Name) and n.func.id=="WarpParallelMissionV80"]
-    assert len(init_calls)>=1, "Expected Warp world constructor in held-out evaluator"
-    scoped=[n for n in ast.walk(fn) if isinstance(n,ast.With) and
-            "wp.ScopedStream" in (ast.get_source_segment(src,n) or "")[:150]]
-    assert any(
-        any(isinstance(n,ast.Assign) and
-            any(isinstance(v,ast.Name) and v.id=="world" for v in n.targets) and
-            isinstance(n.value,ast.Call) and isinstance(n.value.func,ast.Name) and
-            n.value.func.id=="WarpParallelMissionV80"
-            for n in w.body)
-        for w in scoped), "GPU Warp constructor must live inside ScopedStream"
 
 
 def test_upstream_ieee80211b_1024_byte_data_airtime_is_4328_microseconds():

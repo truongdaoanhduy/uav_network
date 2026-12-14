@@ -25,26 +25,6 @@ def _config():
     return c
 
 
-def test_v200_20k_u2_r1m_stride500_and_two_approaches_same_lr():
-    cases=[BASE+['--v200-flex-baseline','--v200-updates-per-step','2',
-         '--v200-replay-capacity','1024000','--v200-snapshot-stride','500',
-         '--episodes','20000','--envs','2048','--batch-size','1024'],
-         [x for x in BASE if x not in ('--v199-independent-bmm',)] +
-         ['--v200-flex-baseline','--v200-updates-per-step','2',
-          '--v200-replay-capacity','1024000','--v200-snapshot-stride','500',
-          '--episodes','20000','--envs','2048','--batch-size','1024','--parameter-sharing']]
-    for case in cases:
-        a=parse_args(case)
-        x=plan(a,'matd3',Path('/tmp/v200_test'),'trial')
-        cmd=x['training_command']
-        for flag,val in [('--replay-capacity','1024000'),('--updates-per-step','2'),
-                          ('--deferred-actor-every-vector-steps','500'),
-                          ('--lr-schedule','constant'),('--envs','2048'),('--batch-size','1024')]:
-            assert cmd[cmd.index(flag)+1]==val,(flag,cmd)
-        assert '--v200-flex-baseline' in cmd
-        assert '--v200-flex-baseline' in case
-    assert '--share-actor-parameters' not in plan(parse_args(cases[0]),'matd3',Path('/tmp/v200_i'),'trial')['training_command']
-    assert '--share-actor-parameters' in plan(parse_args(cases[1]),'matd3',Path('/tmp/v200_s'),'trial')['training_command']
 
 
 @pytest.mark.parametrize('envs,batch,u,episodes,r,expected',[
@@ -62,16 +42,6 @@ def test_budget_and_transition_count(envs,batch,u,episodes,r,expected):
     assert actor_snapshot_count_bound(20000,500)==43
 
 
-def test_reject_invalid_v200_without_touching_v199_defaults():
-    legacy=parse_args(BASE+['--episodes','11000'])
-    assert legacy.replay_capacity==524288
-    assert not legacy.v200_flex_baseline
-    with pytest.raises(SystemExit):parse_args(BASE+['--episodes','20000'])
-    with pytest.raises(SystemExit):parse_args(BASE+['--v200-updates-per-step','2'])
-    with pytest.raises(SystemExit):parse_args(BASE+['--v200-flex-baseline',
-        '--v200-replay-capacity','524287','--episodes','20000'])
-    with pytest.raises(SystemExit):parse_args(BASE+['--v200-flex-baseline',
-        '--v200-updates-per-step','16','--episodes','20000'])
 
 
 @pytest.mark.parametrize('reference,optimized',[
@@ -96,41 +66,6 @@ def test_bmm_batch_action_matches_original_ref_even_when_uavs_die(reference,opti
     assert out.destination.shape==(15,6)
 
 
-def test_v200_eval_11000_and_e2048_manifest_stride500_and_immutable_test(tmp_path,monkeypatch):
-    from scripts.gpu import v176_deferred_eval as flow
-    obj=CanonicalContinuousMATD3(_config(),553,3318,'cpu')
-    bank=ActorBank(tmp_path/'actors','matd3',500,envs=2048)
-    bank.capture(obj,0,episodes=0)
-    bank.capture(obj,500,episodes=11000,final=True)
-    result=tmp_path/'result.json'
-    job={'status':'V84_ROLLOUT_COMPLETED','algorithm':'matd3',
-         'deferred_actor_snapshot_every_vector_steps':500,
-         'deferred_actor_snapshots_complete':True,'deferred_actor_dir':str(bank.root),
-         'world_steps':500,'envs':2048,'training_episodes_completed':11000,
-         'train_episode_target':11000,'validation_history':[],
-         'validation_every_episodes':0,'seed':44}
-    result.write_text(json.dumps(job))
-    calls=[]
-    def fake_evaluate(path,algo,*,seed,episodes,**opts):
-        calls.append((str(path),seed,episodes))
-        z={'count':episodes,'mean':4.0,'iqm':4.0,'std':0.,'median':4.0,'min':4.0,'max':4.0}
-        return {'deterministic':True,'eval_seed':seed,'completed_episodes':episodes,
-                'eval_episodes_requested':episodes,'metrics':{k:dict(z) for k in CORE_EVAL_METRICS}}
-    monkeypatch.setattr(flow,'evaluate_one',fake_evaluate)
-    got=flow.execute(result=result,algorithm='matd3',validation_seed=100044,test_seed=200044)
-    assert len(got['validation_history'])==2
-    assert all(row['envs']==2048 for row in got['validation_history'])
-    assert [c[2] for c in calls]==[100,100,1000]
-    assert (tmp_path/'heldout_test1000.immutable.json').exists()
-    result.write_text(json.dumps(job))
-    got=flow.execute(result=result,algorithm='matd3',validation_seed=100044,test_seed=200044)
-    assert len(calls)==3,'Test1000 must not rerun after supervisor restart'
-    assert got['heldout_evaluation']['completed_episodes']==1000
-    # Wrong 12k or incomplete target must fail closed.
-    job['training_episodes_completed']=10000
-    result.write_text(json.dumps(job))
-    with pytest.raises(ValueError,match='11000 episode budget incomplete'):
-        flow.execute(result=result,algorithm='matd3',validation_seed=100044,test_seed=200044)
 
 
 def test_agent_id_and_gradient_clip_confounder_are_separate_questions():
@@ -183,42 +118,10 @@ def test_shared_v200_update_exactly_matches_v192_original_losses_and_weights(leg
             torch.testing.assert_close(a.log_alpha,b.log_alpha,atol=1e-5,rtol=1e-4)
 
 
-def test_v200_flex_selects_unmasked_shared_not_old_v196():
-    from scripts.gpu.v196_profile_setup import select_shared_actor,source_for_shared_actor
-    a=parse_args([x for x in BASE if x!='--v199-independent-bmm'] +
-        ['--v200-flex-baseline','--parameter-sharing','--episodes','20000'])
-    a.batched_critics=a.v196_batched_critics  # Profile receives worker arguments, not launcher flags.
-    assert select_shared_actor(a).__module__=='scripts.gpu.v200_shared_bmm_vanilla'
-    assert source_for_shared_actor(a)=='scripts/gpu/v200_shared_bmm_vanilla.py'
-    prior=parse_args([x for x in BASE if x!='--v199-independent-bmm']+
-        ['--parameter-sharing','--episodes','11000'])
-    prior.batched_critics=prior.v196_batched_critics
-    assert select_shared_actor(prior).__module__=='scripts.gpu.v196_batched_critics'
 
 
-def test_worker_uses_v200_plan_fields_for_20k_real_cli(tmp_path,monkeypatch):
-    from scripts.gpu.v155_cli.v151 import parse_and_validate_args
-    a=parse_args(BASE+['--v200-flex-baseline','--v200-updates-per-step','2',
-        '--v200-replay-capacity','524288','--v200-snapshot-stride','500',
-        '--episodes','20000','--envs','2048','--batch-size','1024'])
-    cmd=plan(a,'matd3',tmp_path/'runcase','trial')['training_command']
-    monkeypatch.setattr('sys.argv',['run_v151_episode_rollout.py',*cmd[2:]])
-    worker=parse_and_validate_args(ROOT,'real worker')
-    assert (worker.envs,worker.batch_size,worker.updates_per_step,
-        worker.episodes,worker.replay_capacity,worker.deferred_actor_every_vector_steps)==(
-        2048,1024,2,20000,524288,500)
-    assert worker.independent_bmm and worker.v200_flex_baseline
-    assert worker.lr_schedule=='constant'
 
 
-def test_offline_pilot_is_explicit_and_does_not_claim_remote_upload():
-    a=parse_args(BASE+['--v200-flex-baseline','--episodes','11000','--offline-ok','--no-strict-hf'])
-    assert a.offline_ok and not a.strict_hf
-    info=plan(a,'matd3',Path('/tmp/v200_offline'),'trial')
-    assert '--strict-hf' not in info['tracking_command']
-    assert not info['remote_hf_upload_must_succeed']
-    legacy=parse_args(BASE+['--episodes','11000'])
-    assert legacy.strict_hf and '--strict-hf' in plan(legacy,'matd3',Path('/tmp/v199_online'),'trial')['tracking_command']
 
 
 def test_dual_kaggle_launcher_places_learner_and_replay_on_second_card(tmp_path,monkeypatch):

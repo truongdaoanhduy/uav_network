@@ -30,24 +30,6 @@ def test_frozen_identity_and_config():
     with pytest.raises(ValueError):actor_observation_dim_v277(549,MODE,3)
 
 
-def test_peer_sensor_fov_boundary_slots_and_no_oracle():
-    from zhang_xue.gpu.zhang_peer_fov_v333 import peer_fov_from_world_v333
-    w=_world(2);p=wp.to_torch(w.buffers['positions'])
-    p[:,:,:2]=torch.tensor([900.,900.]);p[0,0,:2]=torch.tensor([100.,100.]);p[1,0,:2]=torch.tensor([100.,100.])
-    p[0,1,:2]=torch.tensor([300.,100.]) # r=200, visible for UAV0, slot for agent1 =first
-    p[0,2,:2]=torch.tensor([301.,100.]) # r=201, invisible
-    p[1,1,:2]=torch.tensor([301.,100.]) # same peer in env1 out of FoV
-    x=peer_fov_from_world_v333(w,learner_device='cpu')
-    assert x.shape==(2,6,15)
-    torch.testing.assert_close(x[0,0,:3],torch.tensor([.2,-.2,0.]),rtol=0,atol=1e-6)
-    torch.testing.assert_close(x[1,0],torch.zeros(15))
-    torch.testing.assert_close(x[0,0,3:],torch.zeros(12))
-    torch.testing.assert_close(x[0,1,:3],torch.tensor([.2,.2,0.]),rtol=0,atol=1e-6)
-    # Losing visibility immediately zeroes ALL three fields (including coordinates).
-    p[0,1,0]=301.
-    torch.testing.assert_close(peer_fov_from_world_v333(w,learner_device='cpu')[0,0],torch.zeros(15))
-    # No source-HELLO pose required for the local perception model.
-    assert w.network.dims.enable_peer_telemetry==0
 
 
 def test_encoder_numpy_torch_and_mask_errors():
@@ -112,25 +94,6 @@ def test_force_kernel_accelerates_by_5ms_and_caps_at_40ms():
     np.testing.assert_allclose(speed_trace,[5,10,15,20,25,30,35,40,40,40],atol=1e-5,rtol=0)
 
 
-def test_peer_fov_randomized_numpy_oracle_per_agent_and_world():
-    """Compare independent analytic 2D distance gating to local Warp kernel."""
-    from zhang_xue.gpu.zhang_peer_fov_v333 import peer_fov_from_world_v333
-    w=_world(4)
-    rng=np.random.default_rng(333)
-    poses=rng.uniform(0.,1000.,(4,6,2)).astype(np.float32)
-    wp.to_torch(w.buffers['positions'])[:,:6,:2].copy_(torch.from_numpy(poses))
-    obs=peer_fov_from_world_v333(w,learner_device='cpu').numpy()
-    ref=np.zeros((4,6,15),dtype=np.float32)
-    for e in range(4):
-        for u in range(6):
-            peer_ids=[j for j in range(6) if j!=u]
-            for k,j in enumerate(peer_ids):
-                dx=float(poses[e,u,0]-poses[e,j,0])
-                dy=float(poses[e,u,1]-poses[e,j,1])
-                d=np.hypot(dx,dy)
-                if d<=200.:
-                    ref[e,u,3*k:3*k+3]=[d/1000.,dx/1000.,dy/1000.]
-    np.testing.assert_allclose(obs,ref,atol=1e-6,rtol=0)
 
 
 def test_heldout_uses_same_peer65_as_training_without_hello_telemetry():

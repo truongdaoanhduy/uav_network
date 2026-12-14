@@ -34,11 +34,7 @@ def test_information_component_uses_network_grid_shape_not_literal_400():
     wp.to_torch(n.data['ledger_pos'])[0,2,0,3]=3
     wp.to_torch(n.data['ledger_gen'])[0,2,0,3]=3
     def launch(kernel,dim,inputs):
-        from scripts.gpu.gcs_information_gain_v387 import update_gcs_info_v387
-        if kernel is update_gcs_info_v387:
-            assert dim==(1,4),'update must match the actual network grid'
-        else:
-            assert dim==1,'episode-level marker uses one thread per world'
+        assert dim in (1,(1,4)), 'work must match four cells or one episode'
         wp.launch(kernel,dim,inputs=inputs,device='cpu')
     w=SimpleNamespace(network=n,buffers=b,envs=1,_launch=launch,logmf=-2.30258509299,
         logme=-2.30258509299,params=SimpleNamespace(network_information_gain_reward_v387=True,

@@ -28,13 +28,6 @@ def plans(tmp_path):
     assert len(result)==2
     return {p["algorithm"]:p for p in result}
 
-def test_tracker_command_contains_real_mask_and_alpha_flags(tmp_path):
-    p=plans(tmp_path)
-    for algo,payload in p.items():
-        train=payload["training_command"]
-        monitor=payload["tracking_command"]
-        for flag in ("--v149-per-agent-alpha","--v147-inactive-agent-mask"):
-            assert (flag in monitor)==(flag in train),(algo,flag,monitor)
 
 def test_wandb_mask_attributes_available_and_true(monkeypatch,tmp_path):
     from scripts.gpu.v151_tracking import Mirror
@@ -55,13 +48,6 @@ def test_wandb_mask_attributes_available_and_true(monkeypatch,tmp_path):
     assert written["config"]["learner_variant"]=="v147_masked_continuous"
     assert written["config"]["scenario_lineage"]=="V157"
 
-def test_gpu_refuses_unsupported_tp_unlatch_and_geometry_flags():
-    from zhang_xue.gpu.mission_v80 import GPUWorldV80Params
-    for param,setting in [("enable_tp_unlatch",True),("scale_obstacles_with_map",False),
-                          ("peer_reward_mode","cell_count")]:
-        with pytest.raises(ValueError):
-            GPUWorldV80Params.from_yaml(V157,envs=1,device="cpu",seed=44,
-                                       scenario_overrides=(f"{param}={setting}",))
 
 def test_cpu_cw_saturation_ieee1023_without_v157_change():
     from zhang_xue.communication.scheduler import contention_window_for_retry

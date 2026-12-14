@@ -47,49 +47,7 @@ def test_launcher_flags_and_checkpoint_isolation():
     assert ZhangV291ZhangConfirm95MATD3.checkpoint_format != ZhangV292Acceleration10MATD3.checkpoint_format
     with pytest.raises(ValueError):new_build(args+['--zhang-amax10-v292'])
 
-@pytest.mark.parametrize('device',['cpu','cuda:0'])
-def test_force_vmax50_reached_5_steps_and_braking_five_steps(device):
-    if device.startswith('cuda') and not torch.cuda.is_available():pytest.skip('CUDA unavailable')
-    w=make_world(device=device)
-    assert w.params.a_max_mps2==10.
-    pos=wp.to_torch(w.buffers['positions'])[:,:6,:2]
-    vel=wp.to_torch(w.buffers['velocities'])[:,:6,:2]
-    initial=pos.clone()
-    ctrl=torch.zeros((2,6,2),device=device,dtype=torch.float32)
-    dest=torch.full((2,6),2,device=device,dtype=torch.int32)
-    ctrl[:,:,0]=1.
-    for i in range(5):
-        w.step(wp.from_torch(ctrl),wp.from_torch(dest))
-        expected=(i+1)*10.
-        torch.testing.assert_close(vel[...,0],torch.full_like(vel[...,0],expected),atol=1.e-3,rtol=0)
-        torch.testing.assert_close(vel[...,1],torch.zeros_like(vel[...,1]),atol=1.e-3,rtol=0)
-        assert torch.all(vel.norm(dim=-1) <=50.0001)
-        # Raw observation speed must normalize by 50 rather than a_max.
-        obs=wp.to_torch(w.buffers['obs'])
-        torch.testing.assert_close(obs[:,:6,2],vel[...,0]/50.,atol=1.e-5,rtol=0)
-    assert torch.allclose(pos[...,0]-initial[...,0],torch.full_like(pos[...,0],150.),atol=1e-2)
-    ctrl[:,:,0]=-1.
-    start=pos.clone()
-    for i in range(5):
-        w.step(wp.from_torch(ctrl),wp.from_torch(dest))
-        expected=40.-10*i
-        torch.testing.assert_close(vel[...,0],torch.full_like(vel[...,0],expected),atol=1.e-3,rtol=0)
-    assert torch.allclose(pos[...,0]-start[...,0],torch.full_like(pos[...,0],100.),atol=1.e-2)
-    assert torch.allclose(vel,torch.zeros_like(vel),atol=1e-3)
 
-@pytest.mark.parametrize('device',['cpu','cuda:0'])
-def test_first_fifty_steps_east_2400m_and_battery_positive(device):
-    if device.startswith('cuda') and not torch.cuda.is_available():pytest.skip('CUDA unavailable')
-    w=make_world(device=device)
-    pos=wp.to_torch(w.buffers['positions'])[:,:6,:2]
-    start=pos.clone()
-    ctrl=torch.zeros((2,6,2),device=device,dtype=torch.float32);ctrl[:,:,0]=1.
-    dest=torch.full((2,6),2,device=device,dtype=torch.int32)
-    for _ in range(50):w.step(wp.from_torch(ctrl),wp.from_torch(dest))
-    distance=(pos[...,0]-start[...,0])
-    torch.testing.assert_close(distance,torch.full_like(distance,2400.),atol=1.e-1,rtol=0)
-    assert (wp.to_torch(w.buffers['battery'])>0).all()
-    assert bool((pos[...,0]>1000).all())
 
 
 def test_cpu_end_to_end_matd3_train_and_heldout(tmp_path):

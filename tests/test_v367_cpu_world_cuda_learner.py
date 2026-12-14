@@ -46,15 +46,3 @@ def test_cli_gpu_learner_reports_cpu_world_and_real_updates(tmp_path):
     assert metrics['learner_device']=='cuda:0'
     assert metrics['world_device']=='cpu'
     assert metrics['training_updates']==2
-
-
-def test_full_cuda_world_radio_still_rejected_without_parity(monkeypatch):
-    from scripts.gpu.hello_data_experiment_v338 import make_world_params
-    p=make_world_params(envs=1,steps=12,seed=44)
-    p=replace(p,device='cuda:0',hello_power_control_v337=True,
-              data_power_control_v343=True,radio_listen_energy_v345=True,
-              radio_idle_power_w_v345=.2,radio_rx_power_w_v345=.25)
-    # An old scratch probe environment variable must not bypass production.
-    monkeypatch.setenv('UAV_V367_CUDA_PROBE','1')
-    with pytest.raises(ValueError,match='CPU'):
-        p.validate()

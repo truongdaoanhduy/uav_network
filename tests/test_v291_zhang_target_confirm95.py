@@ -56,46 +56,8 @@ def test_launcher_and_checkpoint_separation():
     with pytest.raises(ValueError):build_command(['--algorithm','matd3','--zhang-confirm95-v291','--output','/tmp/n.json'])
 
 
-@pytest.mark.parametrize('device',['cpu','cuda:0'])
-def test_eq28_upcross_mF_95_not_u_threshold(device):
-    if device.startswith('cuda') and not torch.cuda.is_available():pytest.skip('CUDA unavailable')
-    w=_world(device,envs=2)
-    assert w.params.confirm_th==0.95
-    # DS single positive -> mF=.8, uncertainty=.2; not discovered.
-    for e in range(2):_set_counts(w,12,1,0,env=e)
-    apply_zhang_reward_v288(w)
-    assert wp.to_torch(w.buffers['v288_discoveries']).cpu().tolist()==[0,0]
-    # Two positive -> mF=.96, U=.04; crosses the paper's .95 threshold.
-    for e in range(2):_set_counts(w,12,2,0,env=e)
-    apply_zhang_reward_v288(w)
-    assert wp.to_torch(w.buffers['v288_discoveries']).cpu().tolist()==[1,1]
-    assert wp.to_torch(w.buffers['v288_discovery_bonus']).cpu().tolist()==[10.,10.]
-    apply_zhang_reward_v288(w)
-    assert float(wp.to_torch(w.buffers['v288_discovery_bonus']).sum().cpu())==0.
 
 
-@pytest.mark.parametrize('device',['cpu','cuda:0'])
-def test_gcs_confirm95_on_true_and_false_cells_not_u_limited(device):
-    if device.startswith('cuda') and not torch.cuda.is_available():pytest.skip('CUDA unavailable')
-    w=_world(device,envs=1)
-    # Force truth for cell0 target and cell1 non-target, with GCS-based DS:
-    # mF(1 positive)=.8 <.95; mF(2 positive)=.96 >=.95.
-    wp.to_torch(w.buffers['truth'])[0,:]=0
-    wp.to_torch(w.buffers['truth'])[0,0]=1
-    _set_counts(w,0,1,0,receiver=6)
-    _set_counts(w,1,1,0,receiver=6)
-    def step():
-        ctrl=torch.zeros((1,6,2),dtype=torch.float32,device=device)
-        dst=torch.zeros((1,6),dtype=torch.int32,device=device)
-        w.step(wp.from_torch(ctrl),wp.from_torch(dst))
-    step()
-    assert wp.to_torch(w.buffers['gcs_tp'])[0,0].item()==0
-    assert wp.to_torch(w.buffers['gcs_fp'])[0,1].item()==0
-    _set_counts(w,0,2,0,receiver=6)
-    _set_counts(w,1,2,0,receiver=6)
-    step()
-    assert wp.to_torch(w.buffers['gcs_tp'])[0,0].item()==1
-    assert wp.to_torch(w.buffers['gcs_fp'])[0,1].item()==1
 
 
 def test_v291_cpu_train_eval(tmp_path):

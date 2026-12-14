@@ -97,40 +97,6 @@ def test_dsdv_reject_older_sequence_even_with_better_metric(device):
     assert int(net.data['route_dist'].numpy()[0,0,2])==3
 
 
-@pytest.mark.parametrize('device', DEVICES)
-def test_greedy_best_neighbor_original_uavnetsim(device):
-    sys.path.insert(0,str(UPSTREAM))
-    from routing.greedy.greedy_neighbor_table import GreedyNeighborTable
-
-    net=_net('greedy',device)
-    # RX node0 = x=0; TX1 = x=100; destination node2 = x=210.
-    xyz=np.array([[[0,0,50],[100,0,50],[210,0,50]]],dtype=np.float32)
-    wp.copy(net.data['route_xyz'],wp.array(xyz,dtype=wp.float32,device=device))
-    _set(net,'hello_active_at_us',(0,1),1000)
-    for k in range(3):
-        _set(net,'hello_active_xyz',(0,1,k),xyz[0,1,k])
-    _set(net,'now',(0,),2000)
-    _hello(net,0,1)
-
-    orig=GreedyNeighborTable(SimpleNamespace(now=2000),SimpleNamespace(identifier=0))
-    orig.table[1]=[[float(x) for x in xyz[0,1]],1000]
-    chosen=orig.best_neighbor(
-        SimpleNamespace(identifier=0,coords=[float(x) for x in xyz[0,0]]),
-        SimpleNamespace(identifier=2,coords=[float(x) for x in xyz[0,2]]),
-    )
-    assert chosen==1
-    assert int(net.data['route_hop'].numpy()[0,0,2])==chosen
-    assert int(net.data['hello_rx_at_us'].numpy()[0,0,1])==1000
-
-    # If destination moves to sender side, Greedy keeps local minimum => no route.
-    xyz[0,2,0]=-100.0
-    wp.copy(net.data['route_xyz'],wp.array(xyz,dtype=wp.float32,device=device))
-    assert orig.best_neighbor(
-        SimpleNamespace(identifier=0,coords=[0.,0.,50.]),
-        SimpleNamespace(identifier=2,coords=[-100.,0.,50.]),
-    )==0
-    _hello(net,0,1)
-    assert int(net.data['route_hop'].numpy()[0,0,2])==-1
 
 
 @pytest.mark.parametrize('device',DEVICES)

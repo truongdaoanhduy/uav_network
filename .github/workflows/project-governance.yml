@@ -1,4 +1,4 @@
-name: Active seven-radio scenario regressions
+name: Frozen V417 baseline regressions
 
 on:
   push:
@@ -6,6 +6,7 @@ on:
       - "experiment/**"
       - "integration/**"
       - "audit/**"
+      - "fix/**"
       - main
   pull_request:
 
@@ -19,6 +20,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          submodules: recursive
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -43,6 +45,8 @@ jobs:
           python scripts/maintenance/check_repo_hygiene.py --enforce-new --base "$base"
       - name: Verify tracked source SHA256 manifests
         run: python scripts/maintenance/verify_source_manifests.py --check
+      - name: Check frozen scenario
+        run: python scripts/maintenance/verify_scenario_lock_v417.py --check
       - name: Shell syntax
         run: |
           bash -n setup.sh
@@ -62,6 +66,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -70,31 +77,18 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements/cpu.txt
           python -m pip check
-      - name: Run active scenario contracts (not the archived experiment suite)
+      - name: Check frozen scenario
+        run: python scripts/maintenance/verify_scenario_lock_v417.py --check
+      - name: Run every remaining repository test
         env:
-          PYTHONPATH: .:src:research/zhang_xue/src
+          PYTHONPATH: .:research/zhang_xue/src:baselines/matd3_masac/src
           CUDA_VISIBLE_DEVICES: ""
-        run: |
-          python -m pytest -q \
-            tests/test_v240_final_scene_full_flow.py \
-            tests/test_v241_invariants_and_physics.py \
-            tests/test_v242_targeted_contracts.py \
-            tests/test_v244_targeted_corrections.py \
-            tests/test_v245_cpu_nextstep_contract.py \
-            tests/test_v245_failed_lane.py \
-            tests/test_v245_phy_edge_contracts.py \
-            tests/test_v246_lifecycle.py \
-            tests/test_v248*.py tests/test_v249*.py tests/test_v250*.py tests/test_v251*.py \
-            tests/test_v252*.py tests/test_v253_20_buildings.py tests/test_v254_40_targets.py \
-            tests/test_v255_matd3_actor_hidden_bn.py tests/test_v256_main_active_contract.py tests/test_v266_alt50_fov50_active.py tests/test_v267_sensor_fov_formula.py tests/test_v268_building110_reachability_audit.py tests/test_v269_phy_ds_blackout_pretrain.py tests/test_v270_phy_ablation_summary.py tests/test_v271_sinr_shadow_multipath.py tests/test_v271_sinr_summary.py tests/test_v262_v255_longrun.py tests/test_v263_episode_budget.py tests/test_v264_*.py tests/test_v265_kaggle_compact_profile.py tests/test_v260_requirements_layout.py tests/test_v258_repo_hygiene.py
-      - name: Validate active scenario pretraining gate (dry-run; no learner)
-        env:
-          PYTHONPATH: .:src:research/zhang_xue/src
-          CUDA_VISIBLE_DEVICES: ""
-        run: python scripts/audits/v269_pretrain_gate.py
-      - name: Validate scenario CLI configuration
-        env:
-          PYTHONPATH: .:research/zhang_xue/src
-        run: |
-          cd research/zhang_xue
-          python scripts/run_scenario.py --config configs/cpu_smoke.yaml --dry-run
+          OMP_NUM_THREADS: "2"
+          MKL_NUM_THREADS: "2"
+        run: python scripts/maintenance/run_full_regression_v417.py --output outputs/ci/full_cpu
+      - name: Upload complete test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v417-full-cpu-regression
+          path: outputs/ci/full_cpu

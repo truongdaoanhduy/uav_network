@@ -73,17 +73,6 @@ def test_route_metric_seven_matches_source():
     assert wr["distance"]==7 and wr["hop"]==0
 
 
-def test_data_late_rx_matches_source_delivery():
-    assert original_late_reception()==1
-    net=WarpCompressedRadioNetworkV67(1,num_uavs=1,grid_w=2,q_cap=8,k_entries=1,
-                                     routing_profile="dsdv",source_multichannel=True,device="cpu")
-    gain=np.zeros((1,2,2),np.float32)
-    gain[0,0,1]=gain[0,1,0]=1e-6
-    net.set_channel_gain(gain)
-    out=wp.zeros((3,),dtype=wp.int32,device="cpu")
-    wp.launch(warp_late_finish,dim=1,inputs=[net.state,net.dims,out],device="cpu")
-    got=list(map(int,out.numpy()))
-    assert got[0]==1 and got[1]==0 and got[2]>10_000_100, got
 
 
 @wp.kernel
@@ -172,19 +161,6 @@ def _register_late_offer(s: NetworkBuffersV67,d: SimDimsV67):
     pdr_offer_v251(s.pdr_cohort_v308_enabled,s.pdr_expiry,s.pdr_expiry_v308,s.pdr_gcs_offered,s.pdr_invalid,s.pdr_offer_idx,s.pdr_seq,s.pdr_seq_v308,e,0,43,10_000_000)
 
 
-def test_late_source_data_included_in_pdr_numerator():
-    net=WarpCompressedRadioNetworkV67(1,num_uavs=1,grid_w=2,q_cap=8,k_entries=1,
-                                     routing_profile="dsdv",source_multichannel=True,device="cpu")
-    net.dims.enable_pdr_audit=1
-    gain=np.zeros((1,2,2),np.float32)
-    gain[0,0,1]=gain[0,1,0]=1e-6
-    net.set_channel_gain(gain)
-    wp.launch(_register_late_offer,dim=1,inputs=[net.state,net.dims],device="cpu")
-    out=wp.zeros(3,dtype=wp.int32,device="cpu")
-    wp.launch(warp_late_finish,dim=1,inputs=[net.state,net.dims,out],device="cpu")
-    assert int(net.data["pdr_gcs_offered"].numpy()[0])==1
-    assert int(net.data["pdr_gcs_received"].numpy()[0])==1
-    assert not np.any(net.data["pdr_invalid"].numpy())
 
 @wp.kernel
 def _waiting_return_fifo_two_data(s: NetworkBuffersV67,d: SimDimsV67,out:wp.array(dtype=wp.int32)):

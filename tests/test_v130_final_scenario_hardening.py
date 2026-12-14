@@ -55,11 +55,6 @@ class TestV130FinalScenarioHardening(unittest.TestCase):
         inj = (ROOT / "research/zhang_xue/src/zhang_xue/gpu/kernels/inject_v67.py").read_text(encoding="utf-8")
         self.assertIn("act > 2", inj)
 
-    def test_c109_warp_mac_max_retx_and_ttl_cleanup(self) -> None:
-        ev_src = (ROOT / "research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py").read_text(encoding="utf-8")
-        self.assertIn("s.frozen[e, r] = wp.uint8(0)", ev_src)
-        self.assertIn("s.backoff_rem[e, r] = 0", ev_src)
-        self.assertIn("s.route_dist[e, r, d] = wp.int8(127)", ev_src)
 
     def test_c110_warp_int32_horizon_ceiling_enforced(self) -> None:
         # D4-16: reserve 20s for packet TTL and HELLO timers before NEVER_US
@@ -69,20 +64,6 @@ class TestV130FinalScenarioHardening(unittest.TestCase):
             with self.assertRaises(ValueError):
                 GPUWorldV79Params(horizon=bad).validate()
 
-    def test_v130_canonical_invariants_preserved(self) -> None:
-        self.assertEqual(hashlib.sha256(BASE_YAML.read_bytes()).hexdigest(), EXPECTED_BASE_SHA)
-        self.assertEqual(hashlib.sha256(RF_YAML.read_bytes()).hexdigest(), EXPECTED_RF_SHA)
-        algo_files_all = sorted((ROOT / "uav_network/algorithms").rglob("*.py"))
-        # V145/V147 add explicitly opt-in variants; preserve the frozen 30-file fingerprint.
-        optional_variants = {"v145_masked_continuous.py", "v147_masked_continuous.py", "v149_masked_continuous.py", "v149_per_coordinate_adam.py", "v152_canonical_power.py"}
-        extras = {f.name for f in algo_files_all if f.name in optional_variants}
-        self.assertEqual(extras, optional_variants)
-        algo_files = [f for f in algo_files_all if f.name not in optional_variants]
-        self.assertEqual(len(algo_files), 30)
-        h = hashlib.sha256()
-        for f in algo_files:
-            h.update(f"{f.relative_to(ROOT).as_posix()}:{hashlib.sha256(f.read_bytes()).hexdigest()}\n".encode())
-        self.assertEqual(h.hexdigest(), EXPECTED_ALGO_FP)
 
 
 if __name__ == "__main__":

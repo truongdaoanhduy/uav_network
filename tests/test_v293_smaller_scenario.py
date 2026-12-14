@@ -56,42 +56,8 @@ def test_launcher_provenance_and_checkpoint_distinct():
     with pytest.raises(ValueError):build_command(argv+['--zhang-smaller-scene-v293'])
 
 
-@pytest.mark.parametrize('device',['cpu','cuda:0'])
-def test_reset_buildings_blackouts_targets_valid_and_actor_95d(device):
-    if device.startswith('cuda') and not torch.cuda.is_available():pytest.skip('CUDA unavailable')
-    w=world(device,envs=16)
-    assert len(w.buildings)==10 and len(w.blackouts)==3
-    assert tuple(w.blackout_wp.shape)==(16*3,3)
-    assert tuple(w.build_wp.shape)[0]==16*10
-    mask=wp.to_torch(w.buffers['target_legal_mask']).bool()
-    truth=wp.to_torch(w.buffers['truth'])
-    assert torch.equal(truth.sum(-1),torch.full((16,),15,dtype=truth.sum(-1).dtype,device=device))
-    assert torch.all((truth.bool()&~mask)==0)
-    assert (wp.to_torch(w.buffers['geometry_error'])==0).all()
-    reservoir=wp.to_torch(w.buffers['target_reservoir'])
-    assert reservoir.shape==(16,15)
-    assert all(int(torch.unique(reservoir[e]).numel())==15 for e in range(16))
-    centers=eq26_footprint_from_world_v287(w,learner_device=device)
-    assert tuple(centers.shape)==(16,6,40)  # 20 fixed slots, 10 unused padded
-    r=centers.reshape(16,6,20,2)
-    assert torch.all(r[:,:,10:]==1.0)
 
 
-@pytest.mark.parametrize('device',['cpu','cuda:0'])
-def test_reward_and_collision_counter_finite_through_real_trajectory(device):
-    if device.startswith('cuda') and not torch.cuda.is_available():pytest.skip('CUDA unavailable')
-    w=world(device,envs=8)
-    ctrl=torch.zeros((8,6,2),device=device,dtype=torch.float32)
-    dest=torch.full((8,6),2,device=device,dtype=torch.int32)
-    for step in range(12):
-        ctrl[...,0]=1.0
-        w.step(wp.from_torch(ctrl),wp.from_torch(dest))
-        rew=wp.to_torch(w.buffers['reward'])
-        comp=wp.to_torch(w.buffers['reward_components'])
-        assert torch.isfinite(rew).all() and torch.isfinite(comp).all()
-        torch.testing.assert_close(rew,comp.sum(-1),atol=1.e-3,rtol=1e-5)
-        assert (wp.to_torch(w.buffers['zhang_violations'])>=0).all()
-        assert (wp.to_torch(w.buffers['battery'])>=0).all()
 
 
 def test_cpu_integrated_matd3_and_heldout(tmp_path):

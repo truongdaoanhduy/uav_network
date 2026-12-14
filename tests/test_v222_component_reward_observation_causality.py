@@ -4,9 +4,6 @@ import hashlib,json,pytest
 ROOT=Path(__file__).resolve().parents[1]
 E=Path('/workspace/v222_evidence')
 def j(p):return json.loads(Path(p).read_text())
-def test_frozen_source_and_scenario_sha():
- assert hashlib.sha256((ROOT/'uav_network/algorithms/baselines/canonical_continuous.py').read_bytes()).hexdigest()=='b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135'
- assert hashlib.sha256((ROOT/'research/zhang_xue/configs/scenario_v157_ds_only_1km_step1000.yaml').read_bytes()).hexdigest()=='8ff48fc756b31a5c64ff5145858123d47cada0d2ed4b1edd18b3829ba5250530'
 def test_selected_components_removed_only_on_replay_for_diagnostics():
  src=(ROOT/'scripts/gpu/v222_runner.py').read_text()
  assert "mapping={'drop_firstvisit':0,'drop_delivery':1,'drop_shield_penalty':5}" in src

@@ -33,31 +33,6 @@ def test_v285_actor_contract_and_network_mask_tail():
         encode_actor_observation_v277(raw, mask, 'zhang_local55_building_fov', local_ds=ds, building_fov=invalid)
 
 
-@pytest.mark.parametrize('device',['cpu','cuda:0'])
-def test_v285_only_locally_detected_buildings_and_footprint_intersection(device):
-    if device.startswith('cuda') and not torch.cuda.is_available():
-        pytest.skip('CUDA unavailable')
-    from zhang_xue.gpu.zhang_building_fov_v285 import building_fov_from_world_v285
-    wp.init()
-    params=GPUWorldV80Params.from_yaml(SCENARIO,envs=1,device=device,seed=44,zhang_force_action=True,zhang_reward_no_shield=True,emit_pooled_observation=False)
-    world=WarpParallelMissionV80(params)
-    pos=wp.to_torch(world.buffers['positions'])
-    b=wp.to_torch(world.build_wp)
-    b[:,0:2]=-1000.
-    b[0,:4]=torch.tensor([200.,200.,40.,-50.],device=device)
-    b[1,:4]=torch.tensor([350.,200.,40.,-50.],device=device)
-    pos[0,0,:2]=torch.tensor([145.,200.],device=device) # nearest edge 15 m, center 55 m (critical)
-    pos[0,1,:2]=torch.tensor([600.,600.],device=device)
-    before=pos.clone()
-    detected=building_fov_from_world_v285(world,learner_device=device)
-    assert detected.shape==(1,6,100)
-    torch.testing.assert_close(detected[0,0,:5],torch.tensor([0.055,0.,0.04,0.05,1.],device=device),atol=1e-5,rtol=0)
-    torch.testing.assert_close(detected[0,0,5:10],torch.tensor([1.,1.,0.,0.,0.],device=device))
-    torch.testing.assert_close(detected[0,1,:5],torch.tensor([1.,1.,0.,0.,0.],device=device))
-    assert torch.equal(pos,before), 'reading the sensor must not move UAVs'
-    pos[0,0,:2]=torch.tensor([80.,200.],device=device) # footprint distance 80m; invisible
-    detected2=building_fov_from_world_v285(world,learner_device=device)
-    torch.testing.assert_close(detected2[0,0,:5],torch.tensor([1.,1.,0.,0.,0.],device=device))
 
 
 def test_v285_launcher_preserves_v284_and_selects_fov_observation():

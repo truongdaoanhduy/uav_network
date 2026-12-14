@@ -32,35 +32,8 @@ def test_true_initial_map_values_and_affine_hypothesis():
     assert not torch.equal(naive,ref)
 
 
-@pytest.mark.parametrize('algorithm',('matd3','masac'))
-@pytest.mark.parametrize('mode',MODES)
-def test_real_launch_plan_preserves_replay_and_scenario(algorithm,mode,tmp_path):
-    cmd,meta=plan_command(algorithm=algorithm,mode=mode,output_dir=tmp_path)
-    assert meta['algorithm']==algorithm
-    assert meta['observation_transform']==mode
-    assert meta['pure_vanilla_algorithm'] is True
-    assert meta['seed']==44
-    assert [cmd[cmd.index(s)+1] for s in ('--envs','--batch-size','--updates-per-step','--replay-capacity','--steps')]==['1024','2048','4','262144','240']
-    assert meta['warmup_transitions']==(131072 if algorithm=='matd3' else 0)
-    if algorithm=='matd3':assert cmd[cmd.index('--uniform-warmup-transitions')+1]=='131072'
-    assert '--v211-observation-transform' in cmd
-    assert '--v210-proposed-pre-tanh-reg' not in cmd
 
 
-def test_original_scenario_and_actor_code_stay_byte_identical():
-    p=ROOT/'uav_network/algorithms/baselines/canonical_continuous.py'
-    assert hashlib.sha256(p.read_bytes()).hexdigest()=='b2aa899fc393822193358f37e1bc946eae1403884b69fa2566ea3020fa600135'
-    code=(ROOT/'scripts/gpu/run_v151_episode_rollout.py').read_text()
-    assert 'return obs_pre.transform(encode_actor_input_torch(raw,masks),args.v211_observation_transform)' in code
-    assert 'state = old.reshape(args.envs, -1)' in code
-    assert 'nextstate = nextobs.reshape(args.envs, -1)' in code
-    assert 'obs_pre.bind_learner(learner,args,result)' in code
-    assert 'learner.v211_observation_transform=mode' in (ROOT/'scripts/gpu/v211_observation_preprocess.py').read_text()
-    assert 'reward_scale' not in code
-    adapter=(ROOT/'scripts/gpu/v176_deferred_eval.py').read_text()
-    assert "self.v211_observation_transform=metadata.get('v211_observation_transform','raw')" in adapter
-    assert 'model_input=transform(obs,self.v211_observation_transform)' in adapter
-    assert 'destination=self._event_driven(obs)' in adapter
 
 
 def test_invalid_mode_fails_closed():

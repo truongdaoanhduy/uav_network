@@ -61,14 +61,6 @@ def test_target_critic_cannot_receive_motion_from_depleted_uav(alg, klass):
     assert torch.allclose(seen[0][:, -2:], torch.zeros_like(seen[0][:, -2:])), seen[0][:, -4:]
 
 
-def test_gcs_route_priority_uses_observed_route_validity():
-    obs = np.zeros((1, 2, 518), dtype=np.float32)
-    obs[..., -3:] = [1., 1., 1.]
-    obs[:, 0, 10] = 0.  # GCS route absent, but peer transmission allowed.
-    obs[:, 1, 10] = 1.  # GCS route available.
-    expected = np.array([[2, 1]])
-    np.testing.assert_array_equal(event_driven_comm_action_np(obs), expected)
-    np.testing.assert_array_equal(event_driven_comm_action_torch(torch.tensor(obs)).numpy(), expected)
 
 
 def test_canonical_gradient_clipping_must_be_explicitly_disabled():

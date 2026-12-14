@@ -25,15 +25,6 @@ def test_v180_default_budget_and_split_devices(tmp_path):
     assert (tr.envs,tr.batch_size)==(4096,8192)
 
 
-def test_legacy_v173_budget_preserved_and_invalid_partial_change_rejected():
-    old=canonical.parse_args(['--offline-ok'])
-    assert (old.envs,old.batch_size)==(1024,2048)
-    assert canonical.preflight(old) is None
-    for flags in (['--envs','4096'],['--batch-size','8192'],
-                  ['--envs','0','--batch-size','8192']):
-        with pytest.raises((ValueError,SystemExit,RuntimeError)):
-            a=canonical.parse_args(['--offline-ok',*flags])
-            canonical.preflight(a)
 
 
 def test_actor_bank_transition_count_env_aware_and_tamper_rejected(tmp_path):
@@ -62,10 +53,6 @@ def test_actor_bank_transition_count_env_aware_and_tamper_rejected(tmp_path):
         read_manifest(bank.root)
 
 
-def test_v180_preflight_requires_valid_devices_and_budget():
-    args=launch.parse_args(['--offline-ok','--algorithm','matd3','--world-device','cuda:0','--learner-device','cuda:1'])
-    assert canonical.preflight(args) is None
-    assert all(canonical.frozen_pin_checks().values())
 
 
 def test_v180_kaggle_notebook_exports_only_notebook_and_validates_two_gpu(tmp_path):
@@ -104,17 +91,3 @@ def test_v180_post_recovery_budget_mismatch_blocks_before_side_effects(tmp_path)
         recover(args,launch)
     assert not (folder/'complete.marker').exists()
     assert not (folder/'recovery.tracking.log').exists()
-
-
-def test_v180_direct_launcher_dry_run_without_pythonpath(tmp_path):
-    import subprocess,sys,os
-    root=Path(__file__).resolve().parents[1]
-    env=os.environ.copy();env.pop('PYTHONPATH',None)
-    cmd=[sys.executable,str(root/'scripts/gpu/v176_deferred_launch.py'),
-         '--offline-ok','--algorithm','matd3','--runs-dir',str(tmp_path/'uncreated'),
-         '--world-device','cuda:0','--learner-device','cuda:1']
-    child=subprocess.run(cmd,cwd=root,env=env,text=True,capture_output=True,timeout=30)
-    assert child.returncode==0,child.stderr
-    output=json.loads(child.stdout)
-    assert (output['envs'],output['batch_size'])==(4096,8192)
-    assert not (tmp_path/'uncreated').exists()

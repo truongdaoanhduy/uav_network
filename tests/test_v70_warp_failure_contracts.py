@@ -19,8 +19,8 @@ def _source(path: str) -> str:
 
 
 def test_packet_payload_uses_sender_saved_before_rx_lock_clear():
-    mac = _source("kernels/mac_v67.py")
-    events = _source("kernels/events_v67.py")
+    mac = _source("kernels/mac_delivery_v383.py")
+    events = _source("kernels/event_finish_v383.py")
     assert "tx_node: int" in mac
     section = mac.split("def _deliver_data_v67(", 1)[1].split("\n    @wp.func", 1)[0]
     assert "int(s.rx_lock[e, rx])" not in section, "rx_lock is cleared before delivery"
@@ -61,7 +61,7 @@ def test_pending_slot_is_held_until_ack_or_expiry():
     assert pending_slot_available(1, 10, 20) is False
     assert pending_slot_available(1, 20, 20) is True
     code = _source("kernels/inject_v67.py")
-    assert "if s.pending_valid[e, u, p_idx] != wp.uint8(0):" in code
+    assert "s.pending_valid[e, u, idx] != wp.uint8(0) and s.pending_expiry[e, u, idx] > s.now[e]" in code
     assert "s.pending_expiry[e, u, p_idx]" in code
 
 

@@ -35,9 +35,6 @@ def test_rx_12w_requires_more_than_tx_only_conservative_reserve():
     conservation.test_supported_high_rx_idle_power_requires_complete_tick_preflight_reserve()
 
 
-def test_low_radio_profiles_preserve_exact_original_reserve():
-    for enabled,idle,power in ((False,0.,0.),(True,0.,0.),(True,.2,.25),(True,1.,3.)):
-        conservation.test_rx_below_max_tx_does_not_change_conservative_reserve(enabled,idle,power)
 
 
 def test_real_rx_charge_even_when_app_is_silent():

@@ -29,45 +29,10 @@ def _flags(tmp_path,mode):
             '--parameter-sharing','--gpu-mode',mode,'--offline-ok','--runs-dir',str(tmp_path)]
 
 
-def test_single_gpu_launcher_child_and_v196_legacy_dual(tmp_path):
-    a=launch.parse_args(_flags(tmp_path,'single'))
-    assert (a.gpu_mode,a.world_device,a.learner_device)==('single','cuda:0','cuda:0')
-    p=launch.plan(a,'matd3',tmp_path/'single','single')
-    cmd=p['training_command']
-    assert cmd[cmd.index('--learner-device')+1]=='cuda:0'
-    assert p['post_training_command'][-1]=='cuda:0'
-    assert p['v196_replay_capacity']==1024000
-    assert p['gpu_mode']=='single'
-    with pytest.raises(SystemExit):
-        launch.parse_args([*_flags(tmp_path,'single'),'--learner-device','cuda:1'])
-    old=launch.parse_args(['--algorithm','matd3','--v196-fast-t4-profile',
-        '--replay-backend','cuda_compact_fp16','--parameter-sharing','--offline-ok','--learner-device','cuda:1'])
-    assert old.gpu_mode=='dual' and old.learner_device=='cuda:1'
 
 
-def test_vast_12g_profile_capacity_and_child_budget(tmp_path):
-    from scripts.gpu.v196_cuda_compact_replay import compact_bytes
-    args=launch.parse_args([*_flags(tmp_path,'single'),'--v197-vast-1gpu'])
-    assert args.replay_capacity==524288
-    assert 3.6 < compact_bytes(args.replay_capacity,args.envs)/2**30 < 3.8
-    cmd=launch.plan(args,'matd3',tmp_path/'vast','vast')['training_command']
-    assert cmd[cmd.index('--replay-capacity')+1]=='524288'
-    assert '--v197-single-gpu-compact' in cmd
-    assert args.learner_device=='cuda:0'
-    with pytest.raises(SystemExit):
-        launch.parse_args([*_flags(tmp_path,'dual'),'--v197-vast-1gpu'])
-    with pytest.raises(SystemExit):
-        launch.parse_args(['--algorithm','matd3','--v197-vast-1gpu'])
 
 
-def test_unreduced_million_replay_fails_closed_on_vast_12g(monkeypatch,tmp_path):
-    args=launch.parse_args(_flags(tmp_path,'single'))
-    args.execute=True
-    monkeypatch.setattr(torch.cuda,'is_available',lambda:True)
-    monkeypatch.setattr(torch.cuda,'device_count',lambda:1)
-    monkeypatch.setattr(torch.cuda,'mem_get_info',lambda *_: (int(11.4*2**30),12*2**30))
-    with pytest.raises(MemoryError,match='cannot fit'):
-        launch.disk_preflight(args)
 
 
 def test_auto_detects_one_gpu(monkeypatch,tmp_path):

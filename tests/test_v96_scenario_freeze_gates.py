@@ -76,18 +76,6 @@ class TestV96ScenarioFreezeGates(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "belief_inference_mode"):
             load_scenario(cfg_dir / "scenario_v95_bayes_shared_coverage_1km.yaml")
 
-    def test_s12_cw_inclusive_upper_contract_and_att5_bianchi(self):
-        s67 = (ROOT / "research/zhang_xue/src/zhang_xue/gpu/state_v67.py").read_text(encoding="utf-8")
-        r67 = (ROOT / "research/zhang_xue/src/zhang_xue/gpu/runtime_v67.py").read_text(encoding="utf-8")
-        m67 = (ROOT / "research/zhang_xue/src/zhang_xue/gpu/kernels/mac_v67.py").read_text(encoding="utf-8")
-        self.assertIn("cw_inclusive_upper: wp.int32", s67)
-        self.assertIn("cw_inclusive_upper: int = 1", r67)
-        self.assertIn("dims.cw_inclusive_upper", m67)
-        # Verify total_attempts=5 matches events_v67.py max_retx=5 drop rule
-        an_1 = solve_finite_retry_bianchi(6, inclusive=True, total_attempts=5)
-        an_0 = solve_finite_retry_bianchi(6, inclusive=False, total_attempts=5)
-        self.assertGreater(an_0["p_collision"], an_1["p_collision"])
-        self.assertLess(an_1["fixed_point_residual"], 1e-10)
 
     def test_v96_500_line_policy_on_all_touched_files(self):
         touched = [

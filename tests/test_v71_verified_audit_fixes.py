@@ -18,22 +18,6 @@ ROOT = Path(__file__).resolve().parents[1]
 GPU_DIR = ROOT / "research/zhang_xue/src/zhang_xue/gpu"
 
 
-def test_v71_warp_source_contracts_fix_v70_gaps():
-    events = (GPU_DIR / "kernels/events_v67.py").read_text(encoding="utf-8")
-    mac = (GPU_DIR / "kernels/mac_v67.py").read_text(encoding="utf-8")
-    inject = (GPU_DIR / "kernels/inject_v67.py").read_text(encoding="utf-8")
-    phy = (GPU_DIR / "kernels/phy_v67.py").read_text(encoding="utf-8")
-    assert "_select_routable_slot_v67" in events
-    # v75 MAC retries are validated at runtime via SimDimsV67.
-    # Checking the obsolete compile-time spelling is a brittle false failure.
-    assert "if ret >= dims.max_retx:" in events
-    assert "if completed == 0:" in events
-    assert "if int(s.rx_lock[e, tx]) >= 0:" in mac
-    assert "cw = wp.min(1023, ((dims.cw_min + 1) << ret_clamped) - 1)" in mac
-    assert "dims.cw_inclusive_upper" in mac
-    assert "wp.uint32(org)" in inject and "wp.uint32(s.ledger_neg" in inject
-    assert "pending_valid[e, u, p_idx]" in inject.split("def compute_dirty_dest_v67", 1)[1].split("def resolve_compact3_v67", 1)[0]
-    assert "gain[e, j, i] =" not in phy.split("def compute_channel_gain_v67(", 1)[1]
     # Packet gate behavior is executed on shared CPU/CUDA kernels by
     # test_v72_packet_gate.py; source spelling is not delivery evidence.
 

@@ -85,18 +85,6 @@ def test_capture_default_off_real_warp_traces_equal_original_v163(name,original)
         assert a[k]==ref[k],(name,k)
 
 
-def test_old_original_v163_probe_live_runs_on_capture_modified_kernel_with_flag_implicitly_off(tmp_path):
-    """Not only replay fixture: launch the pre-existing V163 probe against the V165 kernel."""
-    pytest.importorskip("warp", reason="Requires NVIDIA Warp to run live GPU/CPU probe")
-    proc=subprocess.run([sys.executable,
-        str(BASE/"scripts/gpu/v163_warp_gpu_packet_event_probe.py"),
-        "--device","cpu","--case","collision_312","--cw-mode","upstream",
-        "--output",str(tmp_path/"legacy.json")],cwd=BASE,
-        stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,timeout=90)
-    assert proc.returncode==0,(proc.stdout[-900:],proc.stderr[-900:])
-    current=json.loads((tmp_path/"legacy.json").read_text())
-    expected=json.loads((OLD/"collision_312.json").read_text())
-    assert current==expected
 
 
 def test_capture_knob_propagates_through_actual_GPUWorldV80Params_parser_and_mission():

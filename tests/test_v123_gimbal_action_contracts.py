@@ -97,23 +97,3 @@ def test_warp_failclosed_on_cpu_only_research_action():
     cfg=EnvConfigV54(enable_gimbal_azimuth_action=True)
     with pytest.raises(ValueError,match='fail closed: gimbal'):
         GPUWorldV79Params.from_scenario(cfg,envs=1)
-
-
-def test_original_yaml_algorithm_byte_identity():
-    paths=(
-        'research/zhang_xue/configs/scenario_v103_ds_only_1km.yaml',
-        'research/zhang_xue/configs/scenario_v105_ds_rf_stress_1km.yaml',
-    )
-    expected=('3fcfe434b35c29310835c2aa99f982a96c4af58375dc5e916e1e4d017a832fc5',
-              '3ee084e793716baa9ea83d842af0b51345690fdb8156ab0e5c527739ad033b76')
-    for p,h in zip(paths,expected):
-        assert hashlib.sha256((ROOT/p).read_bytes()).hexdigest()==h
-    all_algos=sorted((ROOT/'uav_network/algorithms').rglob('*.py'))
-    optional={"v145_masked_continuous.py", "v147_masked_continuous.py", "v149_masked_continuous.py", "v149_per_coordinate_adam.py", "v152_canonical_power.py"}
-    assert {p.name for p in all_algos if p.name in optional}==optional
-    algos=[p for p in all_algos if p.name not in optional]
-    assert len(algos)==30
-    digest=hashlib.sha256()
-    for p in algos:
-        digest.update(f'{p.relative_to(ROOT).as_posix()}:{hashlib.sha256(p.read_bytes()).hexdigest()}\n'.encode())
-    assert digest.hexdigest()=='96d57cd9c4b60679fe8f74eb0f8cb2d67ced12b9dbacec99858f8c9551ad1074'

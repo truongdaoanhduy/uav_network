@@ -32,26 +32,7 @@ class TestV132PolishAndG05Probe(unittest.TestCase):
         src = (ROOT / "scripts/maintenance/v121_constructive_mission_witness.py").read_text(encoding="utf-8")
         self.assertIn('info.get("gcs_tp_active_confirmed", 0) == cfg.num_targets', src)
 
-    def test_defensive_gcs_last_rx_us_guard_and_g05_probe_present(self) -> None:
-        mk = (ROOT / "research/zhang_xue/src/zhang_xue/gpu/kernels/mission_v79_kernels.py").read_text(encoding="utf-8")
-        self.assertIn("if net.gcs_last_rx_us[e, cid] >= 0 else float(t)", mk)
-        probe = (ROOT / "scripts/gpu/v132_g05_zero_rng_parity_probe.py").read_text(encoding="utf-8")
-        self.assertIn("G05_ZERO_SENSOR_RNG_WHOLE_WORLD_PARITY", probe)
 
-    def test_v132_canonical_invariants_preserved(self) -> None:
-        self.assertEqual(hashlib.sha256(BASE_YAML.read_bytes()).hexdigest(), EXPECTED_BASE_SHA)
-        self.assertEqual(hashlib.sha256(RF_YAML.read_bytes()).hexdigest(), EXPECTED_RF_SHA)
-        all_algo_files = sorted((ROOT / "uav_network/algorithms").rglob("*.py"))
-        # V154: preserve SHA fingerprint of the EXACT 30 original sources;
-        # five opt-in experiment variants are explicitly allowlisted, never imported as baseline.
-        optional = {"v145_masked_continuous.py", "v147_masked_continuous.py", "v149_masked_continuous.py", "v149_per_coordinate_adam.py", "v152_canonical_power.py"}
-        self.assertEqual({p.name for p in all_algo_files if p.name in optional}, optional)
-        algo_files = [p for p in all_algo_files if p.name not in optional]
-        self.assertEqual(len(algo_files), 30)
-        h = hashlib.sha256()
-        for f in algo_files:
-            h.update(f"{f.relative_to(ROOT).as_posix()}:{hashlib.sha256(f.read_bytes()).hexdigest()}\n".encode())
-        self.assertEqual(h.hexdigest(), EXPECTED_ALGO_FP)
 
 
 if __name__ == "__main__":

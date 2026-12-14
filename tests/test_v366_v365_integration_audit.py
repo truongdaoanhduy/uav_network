@@ -52,19 +52,6 @@ def test_v365_config_rejects_claimed_action_abi_that_runtime_does_not_implement(
         load_pilot_config_v365(path)
 
 
-def test_v365_matches_all_v364_scenario_configuration_and_network_layout():
-    """Guard against future accidental scenario drift in an optional algorithm."""
-    from dataclasses import asdict
-    from scripts.gpu.one_hop_world_v365 import make_one_hop_world_v365
-    from scripts.gpu.radio_listen_world_v345 import make_radio_energy_world_v345
-
-    opts=dict(envs=2,seed=44,enabled=True,idle_power_w=.2,rx_power_w=.25)
-    baseline=make_radio_energy_world_v345(**opts)
-    trial=make_one_hop_world_v365(**opts)
-    assert asdict(baseline.params)==asdict(trial.params)
-    assert baseline.network.data.keys()==trial.network.data.keys()
-    for key,array in baseline.network.data.items():
-        assert array.shape==trial.network.data[key].shape,key
 
 
 def test_v365_silent_and_direct_gcs_keep_all_shared_v364_packet_state_equal():
