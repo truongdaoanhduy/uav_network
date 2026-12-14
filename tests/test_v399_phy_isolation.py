@@ -17,10 +17,14 @@ def test_update_phy_preserves_rf_position_scratch_for_blocked_sibling():
     assert not np.all(rf[1] == 77.0)
 
 
-def test_neighbor82_dynamic_phy_is_rejected_before_execution():
+def test_neighbor82_defaults_to_frozen_phy_and_versions_optional_dynamic():
     w = make_one_hop_world_v365(envs=1, hello_frame_bytes=82, neighbor82_v377=True)
-    with pytest.raises(ValueError, match='neighbor82'):
-        replace(w.params, source_dynamic_phy_v330=True).validate()
+    assert w.params.source_dynamic_phy_v330 is False
+    # V411 introduced the separate sampled-PHY experiment. The production
+    # default stays frozen; it is no longer an unsupported dataclass value.
+    optional = replace(w.params, source_dynamic_phy_v330=True)
+    optional.validate()
+    assert optional.dynamic_phy_slices_v411 in (10, 20, 50, 100)
 
 
 @pytest.mark.parametrize('shape,radius,xy', [

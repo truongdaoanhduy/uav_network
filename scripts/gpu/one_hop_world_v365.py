@@ -119,7 +119,11 @@ if HAS_WARP:
             )
 
     class OneHopWorldV365(RadioListenWorldV345):
-        def __init__(self,params,*,learned_ack_power_v392:bool=False):
+        def __init__(self,params,*,learned_ack_power_v392:bool|None=None):
+            if learned_ack_power_v392 is None:
+                learned_ack_power_v392 = bool(params.neighbor82_v377)
+            if type(learned_ack_power_v392) is not bool:
+                raise ValueError('learned_ack_power_v392 must be bool or None')
             if not params.zhang_max_fusion_v364 or not params.enable_peer:
                 raise ValueError('V365 requires Zhang MAX and peer networking')
             if learned_ack_power_v392 and (not params.neighbor82_v377 or params.ack_power_w_v373!=.1):

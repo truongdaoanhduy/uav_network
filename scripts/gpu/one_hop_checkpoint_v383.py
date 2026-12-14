@@ -77,6 +77,14 @@ def restore_one_hop_checkpoint(path,world,model,replay,contract):
     saved=torch.load(path,map_location='cpu',weights_only=True)
     if saved.get('version')!=VERSION or saved.get('contract')!=contract:
         raise ValueError('Checkpoint physical/policy/training/source contract mismatch')
+    # Validate before restoring model, replay, world or any RNG state. PyTorch
+    # otherwise ignores missing devices lazily or fails after a partial restore.
+    cuda_rng = saved['cuda_rng']
+    if cuda_rng:
+        current_count = torch.cuda.device_count() if torch.cuda.is_available() else 0
+        if len(cuda_rng) != current_count:
+            raise ValueError('Checkpoint CUDA RNG device topology mismatch: '
+                f'saved {len(cuda_rng)}, available {current_count}')
     arrays=world_arrays(world)
     saved_arrays={k:v for k,v in saved['world'].items() if not is_ephemeral_world_key(k)}
     if arrays.keys()!=saved_arrays.keys():raise ValueError('Checkpoint Warp array layout mismatch')
@@ -94,5 +102,5 @@ def restore_one_hop_checkpoint(path,world,model,replay,contract):
     model.updates=int(saved['model']['updates'])
     torch.random.set_rng_state(saved['torch_rng'])
     np.random.set_state(unpack(saved['numpy_rng']));random.setstate(saved['python_rng'])
-    if saved['cuda_rng']:torch.cuda.set_rng_state_all(saved['cuda_rng'])
+    if cuda_rng:torch.cuda.set_rng_state_all(cuda_rng)
     return unpack(saved['progress'])

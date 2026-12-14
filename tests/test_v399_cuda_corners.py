@@ -45,7 +45,7 @@ def place_world(monkeypatch, module):
 def test_cuda_queue_expiry(monkeypatch, offset, kind):
     original = expiry.network
     monkeypatch.setattr(expiry, 'network', lambda: original('cuda:0'))
-    expiry.test_blackout_extends_only_live_data_queue_entries(offset, kind)
+    expiry.test_blackout_extends_live_data_and_application_ack_queue_entries(offset, kind)
 
 
 @pytest.mark.parametrize('offset', [-1, 0, 100])

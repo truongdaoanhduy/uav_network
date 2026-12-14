@@ -125,7 +125,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--mode",
         choices=("dual_seed", "train_plus_async_eval", "single_gpu"),
-        default="dual_seed",
+        default="single_gpu",
     )
     p.add_argument("--device", type=str, default="cuda:0")
     p.add_argument("--eval-device", type=str, default="cuda:1")

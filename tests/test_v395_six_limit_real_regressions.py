@@ -17,21 +17,23 @@ from baselines_clean.unified_e2e_train_eval_2xt4 import (
 )
 
 
-def new_real(*, seed: int = 44, horizon: int = 27, strict: bool = False):
+def new_real(*, seed: int = 44, horizon: int = 27, strict: bool = False, device: str = 'cpu'):
     return WarpOneHopZeroSyncAdapter(
         num_envs=1, seed=seed, horizon=horizon,
-        compact_obs=True, strict_host_checks=strict, device=torch.device('cpu'),
+        compact_obs=True, strict_host_checks=strict, device=torch.device(device),
     )
 
 
 class _AlwaysGcsTxAgent:
     def act(self, obs, explore: bool = False):
         e,n,_=obs.shape
-        return torch.zeros((e,n,4),dtype=torch.float32),torch.full((e,n),7,dtype=torch.uint8)
+        return torch.zeros((e,n,5),dtype=torch.float32),torch.full((e,n),7,dtype=torch.uint8)
 
 
-def test_t3_limit03_real_neighbor82_observation_cpu_bool_sync_instrument(monkeypatch):
-    w = new_real(horizon=5)
+@pytest.mark.parametrize('device', ['cpu', 'cuda:0'])
+def test_t3_limit03_real_neighbor82_observation_cpu_bool_sync_instrument(monkeypatch,device):
+    if device.startswith('cuda') and not torch.cuda.is_available():pytest.skip('Vast GPU')
+    w = new_real(horizon=5,device=device)
     counts = {'bool':0,'item':0}
     old_bool = torch.Tensor.__bool__
     old_item = torch.Tensor.item
@@ -44,8 +46,9 @@ def test_t3_limit03_real_neighbor82_observation_cpu_bool_sync_instrument(monkeyp
     monkeypatch.setattr(torch.Tensor,'__bool__',bool_probe)
     monkeypatch.setattr(torch.Tensor,'item',item_probe)
     w.reset(seed=44)
-    w.step(torch.zeros((1,6,4)),torch.zeros((1,6),dtype=torch.uint8))
-    assert counts=={'bool':0,'item':0},counts
+    w.step(torch.zeros((1,6,5),device=device),torch.zeros((1,6),dtype=torch.uint8,device=device))
+    # CPU skips unnecessary reset work via done.any(); CUDA stays device-only.
+    assert counts=={'bool':int(device=='cpu'),'item':0},counts
     assert w._hop_obs_accepts_strict is True
 
 
@@ -58,9 +61,9 @@ def test_t3_limit04_real_neighbor82_matured_pdr_and_metric_names():
     assert result['eval_matured_valid_offered']==result['eval_matured_valid_received']>0
     assert result['eval_matured_pdr_pct']==100.0
     assert result['eval_gcs_offered']>=result['eval_matured_valid_offered']
-    assert result['eval_aoi_scope']=='blackout_uav_age_in_steps_not_gcs_data_aoi'
+    assert result['eval_aoi_scope']=='alive_uav_mean_blackout_age_steps_before_PDR_drain_not_GCS_AoI'
     assert result['eval_coverage_scope']=='GCS_true_target_coverage'
-    assert result['eval_energy_scope']=='flight_plus_radio_excluding_retirement_writeoff_j'
+    assert result['eval_energy_scope']=='flight_plus_radio_excluding_retirement_writeoff_j_before_PDR_drain'
     assert result['eval_battery_delta_j_mean'] == pytest.approx(
         result['eval_energy_mean'] + result['eval_retirement_writeoff_j_mean'], abs=0.1)
     assert result['eval_collision_scope']=='unsafe_geometry_risk_flag_not_physical_impact'
@@ -88,7 +91,7 @@ def test_t3_limit05_replay_boundary_overflow_is_not_lossless():
 
 def test_t3_limit06_real_neighbor82_resume_and_reject_incompatible():
     x=new_real(horizon=10);x.reset(seed=44)
-    a=torch.zeros((1,6,4));d=torch.full((1,6),7,dtype=torch.uint8)
+    a=torch.zeros((1,6,5));d=torch.full((1,6),7,dtype=torch.uint8)
     for _ in range(2):x.step(a,d)
     sd=x.state_dict()
     y=new_real(horizon=10);y.reset(seed=44);y.load_state_dict(sd)
@@ -97,9 +100,9 @@ def test_t3_limit06_real_neighbor82_resume_and_reject_incompatible():
         assert all(torch.equal(v1,v2) for v1,v2 in zip(r1[:5],r2[:5]))
         assert torch.equal(r1[5]['gcs_received'],r2[5]['gcs_received'])
     z=new_real(seed=45,horizon=10);z.reset(seed=45)
-    with pytest.raises(ValueError,match='seed mismatch'):z.load_state_dict(sd)
+    with pytest.raises(ValueError,match='contract mismatch.*seed'):z.load_state_dict(sd)
     z=new_real(seed=44,horizon=12);z.reset(seed=44)
-    with pytest.raises(ValueError,match='horizon mismatch'):z.load_state_dict(sd)
+    with pytest.raises(ValueError,match='contract mismatch.*horizon'):z.load_state_dict(sd)
     sd['world_state']['data']['source_digest']='tampered-source'
     z=new_real(seed=44,horizon=10);z.reset(seed=44)
     with pytest.raises(ValueError,match='source digest mismatch'):z.load_state_dict(sd)

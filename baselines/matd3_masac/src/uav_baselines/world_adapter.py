@@ -30,7 +30,7 @@ class CPUWorldAdapter:
         device: torch.device | str = "cpu",
         seed: int = 44,
         horizon: int = 1000,
-        learned_ack_power_v392: bool = False,
+        learned_ack_power_v392: bool = True,
         compact_obs: bool = True,
         strict_host_checks: bool = False,
         reward_mode: str = "zhang_oracle_v392",

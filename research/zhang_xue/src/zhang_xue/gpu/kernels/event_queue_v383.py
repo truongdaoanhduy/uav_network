@@ -247,34 +247,33 @@ if HAS_WARP:
                 # _select_routable_slot may just have released a stale retry;
                 # schedule the pending HELLO needed to rediscover a route.
                 has_work = 1
-        if has_work != 0 and _busy_v67(NV411_busy_v67_0(active_slot=s.active_slot,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_expiry=s.q_expiry),NV411_busy_v67_1(q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,state=s.state), dims, e, r, tx_p, cca_th) == 0:
-            s.state[e, r] = wp.int8(ST_DIFS)
+        if has_work != 0:
+            busy = _busy_v67(NV411_busy_v67_0(active_slot=s.active_slot,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_expiry=s.q_expiry),NV411_busy_v67_1(q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,state=s.state), dims, e, r, tx_p, cca_th)
             owner_pid=_candidate_owner_pid_v395(s,dims,e,r,t)
-            same_owner=(s.frozen[e,r]!=wp.uint8(0) and owner_pid!=0
-                        and s.backoff_rem[e,r+dims.n_radio]==owner_pid)
+            if s.overflow[e]!=wp.uint8(0):return
+            admitted=(owner_pid!=0 and s.backoff_rem[e,r+dims.n_radio]==owner_pid)
+            same_owner=(s.frozen[e,r]!=wp.uint8(0) and admitted)
             feed_delay=int(0)
-            if dims.route_mode==2 and int(s.retries[e,r])==0 and not same_owner:
-                # UavNetSim mac/csma_ca.py: mac_send() survives a busy-channel
-                # interrupt. A *frozen backoff* must resume immediately after
-                # its next DIFS; it does NOT re-enter Drone.feed_packet() and
-                # cannot incur another 10us source queue polling delay.
-                # Feed-poll alignment applies to the initial MAC admission only.
-                # ACK-timeout retransmits call packet_coming() directly and
-                # must NOT pass this feed queue poll a second time.
+            if dims.route_mode==2 and int(s.retries[e,r])==0 and not admitted:
                 phase = int(s.dsdv_feed_poll_phase[e,r])
-                # Warp integer remainder keeps the sign of a negative
-                # dividend (unlike Python modulo): normalize before modulo.
                 feed_delay = (phase - (t % DSDV_FEED_POLL_US) + DSDV_FEED_POLL_US) % DSDV_FEED_POLL_US
-                if feed_delay == 0:
-                    feed_delay = DSDV_FEED_POLL_US
-            # D4-12: no pre-DIFS RNG; defer until actual owner at expiry.
+                if feed_delay == 0:feed_delay = DSDV_FEED_POLL_US
+            if busy!=0:
+                if dims.route_mode==2:
+                    # Admit on feed_packet's grid, then wait_idle_channel's
+                    # SLOT_DURATION grid. Freeing the channel is not a poll.
+                    s.backoff_rem[e,r+dims.n_radio]=owner_pid
+                    delay=dims.slot_us if admitted else feed_delay
+                    s.source_listen_poll_due[e,r+dims.n_radio]=t+delay
+                return
+            s.state[e,r]=wp.int8(ST_DIFS)
             if not same_owner:
                 s.frozen[e,r]=wp.uint8(0)
                 s.backoff_rem[e,r]=0
-            # Preserve the selected packet identity through interrupted
-            # DIFS even before an actual random backoff has been drawn.
+            # The owner remains admitted through an interrupted DIFS;
+            # a frozen zero backoff is valid and must not consume new RNG.
             s.backoff_rem[e,r+dims.n_radio]=owner_pid
-            s.deadline[e, r] = t + feed_delay + dims.difs_us
+            s.deadline[e,r]=t+feed_delay+dims.difs_us
 
     @wp.func(inline=False)
     def _frame_airtime_v67(nb_active_slot: wp.array2d(dtype=wp.int16),nb_q_entries: wp.array3d(dtype=wp.uint8),nb_q_type: wp.array3d(dtype=wp.uint8),nb_state: wp.array2d(dtype=wp.int8), dims: SimDimsV67, e: int, tx: int) -> int:

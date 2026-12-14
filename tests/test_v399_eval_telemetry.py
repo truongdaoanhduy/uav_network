@@ -41,6 +41,9 @@ def test_eval_keeps_retirement_battery_delta_and_separate_oob_metrics():
     result = evaluate_vectorized(Silent(), env, horizon=2, seed=44)
     assert result['eval_retirement_writeoff_j_mean'] >= 63.99
     assert result['eval_oob_rate'] == 1.0
-    assert result['eval_oob_steps_mean'] == 2.0
+    # The first tick completes this failed episode. Frozen terminal state
+    # must not count again on the second evaluation tick.
+    assert result['eval_oob_steps_mean'] == 1.0
+    assert result['eval_collision_steps_mean'] == 0.0
     assert result['eval_battery_delta_j_mean'] >= result['eval_energy_mean']
-    assert result['eval_energy_scope'] == 'flight_plus_radio_excluding_retirement_writeoff_j'
+    assert result['eval_energy_scope'] == 'flight_plus_radio_excluding_retirement_writeoff_j_before_PDR_drain'

@@ -4,6 +4,7 @@ from baselines_clean.unified_e2e_common_v414 import *
 from baselines_clean.unified_e2e_agents_v414 import *
 from baselines_clean.unified_e2e_checkpoint_v414 import *
 from baselines_clean.unified_e2e_evaluation_v414 import evaluate_vectorized, _make_env, _async_eval_worker
+from baselines_clean.transition_validation_v415 import validate_training_transition
 
 @dataclass
 class RunSummary:
@@ -204,6 +205,7 @@ def run_training_process(
                 cont, disc = agent_act(agent, obs, deterministic=False)
 
             next_obs, reward, terminated, truncated, done, info = env.step(cont, disc, auto_reset=True)
+            validate_training_transition(obs, cont, next_obs, reward, info)
 
             # Update GPU obs & return-scaled reward normalizers (done = terminated | truncated)
             if has_norm_hook:

@@ -1,6 +1,6 @@
 # Active repository engineering rules
 
-- Active scenario selection: V254 40 targets / 20 buildings / 7 blackouts, with V255 MATD3 hidden-BN as an opt-in learner architecture. Keep older presets for reproducibility only.
+- Active baseline (user confirmed 14 Dec 2026): MATD3/MASAC, single seed 44, Neighbor82 91D, 5 continuous actions (XY + learned HELLO/DATA/ACK), each RF head capped at 0.1 W; eta=0; frozen-position PHY per 1s tick. The effective V395 contract has 15 targets / 10 buildings / 3 blackouts at 100m altitude. See docs/ACTIVE_BASELINE_V415_VI.md. Historical modes are preserved but unsupported.
 - Old world and radio simulation configs must not be imported or reintroduced.
 - Maintain MATD3 and MASAC loss, actor, critic and optimizer semantics.
 - Keep every owned source file within 500 lines; organize by module/folder.

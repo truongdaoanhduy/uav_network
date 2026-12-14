@@ -49,7 +49,13 @@ class WarpCheckpointMixinV414:
             raise ValueError("Warp adapter reward_mode mismatch or missing in legacy checkpoint")
         active_overrides=getattr(self.world, "effective_contract_report_v405", {}).get("v405_executed_overrides")
         if state.get("effective_runtime_overrides_v405") != active_overrides:
-            raise ValueError("Warp adapter active Neighbor82 scientific runtime contract mismatch")
+            saved_overrides=state.get("effective_runtime_overrides_v405")
+            differences=(sorted(k for k in set(saved_overrides)|set(active_overrides)
+                if saved_overrides.get(k)!=active_overrides.get(k))
+                if isinstance(saved_overrides,dict) and isinstance(active_overrides,dict)
+                else ['missing runtime contract'])
+            raise ValueError("Warp adapter active Neighbor82 scientific runtime contract mismatch at "
+                + ', '.join(differences))
 
         ws = state["world_state"]
         with self._warp_scope():

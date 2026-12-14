@@ -213,6 +213,11 @@ if HAS_WARP:
             st=int(s.state[e,r])
             if st == ST_BACKOFF and s.deadline[e, r] == t_min:
                 if (ready_mask & (wp.uint32(1) << wp.uint32(r))) == wp.uint32(0):
+                    if dims.route_mode==2 and s.backoff_rem[e,r+dims.n_radio]!=0:
+                        s.frozen[e,r]=wp.uint8(1)
+                        s.backoff_rem[e,r]=0
+                        if s.source_listen_poll_due[e,r+dims.n_radio]==NEVER_US:
+                            s.source_listen_poll_due[e,r+dims.n_radio]=t_min+dims.slot_us
                     s.state[e, r] = wp.int8(ST_IDLE)
                     s.deadline[e, r] = NEVER_US
                 else:

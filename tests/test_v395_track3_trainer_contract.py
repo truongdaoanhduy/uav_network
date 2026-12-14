@@ -27,7 +27,9 @@ def test_t3_07_horizon_direct_factory_single_initialization(monkeypatch):
 
 
 def test_t3_08_compact90_actual_neighbor82_and_power_cap():
-    adapter=WarpOneHopZeroSyncAdapter(num_envs=1,device='cpu',seed=44,horizon=17,compact_obs=True)
+    # The historical 90D contract explicitly selects fixed ACK.
+    adapter=WarpOneHopZeroSyncAdapter(num_envs=1,device='cpu',seed=44,horizon=17,
+        compact_obs=True,learned_ack_power_v392=False)
     o=adapter.reset()
     assert o.shape==(1,6,90),('No silently disabled compact90',o.shape)
     c=torch.ones((1,6,4),dtype=torch.float32);c[...,:2]=0.
@@ -75,7 +77,8 @@ def test_t3_12_synthetic_replay_bitexact_cpu_runner(tmp_path):
 
 def test_t3_13_reward_uses_v394_funded_radio_and_delivered_gcs_not_raw_mission():
     import warp as wp
-    adapter=WarpOneHopZeroSyncAdapter(num_envs=1,device='cpu',seed=44,horizon=20)
+    adapter=WarpOneHopZeroSyncAdapter(num_envs=1,device='cpu',seed=44,horizon=20,
+        learned_ack_power_v392=False,reward_mode='zhang_oracle_v392')
     adapter.reset()
     c=torch.zeros((1,6,4),dtype=torch.float32)
     c[...,2:]=1.0
