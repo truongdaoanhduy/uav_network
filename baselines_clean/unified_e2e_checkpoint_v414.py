@@ -82,6 +82,9 @@ def load_full_checkpoint(
     if ckpt.get("baseline_source_sha256") != _baseline_source_digest():
         raise ValueError("Resume baseline source SHA256 mismatch; cannot claim bit-exact code parity")
 
+    from baselines_clean.checkpoint_preflight_v416 import preflight_full_checkpoint_v416
+    preflight_full_checkpoint_v416(ckpt,agent,replay,env,device)
+
     ag_st = ckpt["agent_state"]
     sd = {k: v.to(device=device) for k, v in ag_st["model_state_dict"].items()}
     if hasattr(agent, "rew_norm") and "rew_norm.G_r" in sd and sd["rew_norm.G_r"].shape != agent.rew_norm.G_r.shape:

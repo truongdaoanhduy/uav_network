@@ -151,7 +151,7 @@
   "src/zhang_xue/gpu/kernels/event_queue_v383.py": "1c5516758bc6faadcb2bb02763d3f996a00515a32df0fe4170c92aab8e64155f",
   "src/zhang_xue/gpu/kernels/events.py": "7214dc39bab9065657fe779523e89b0363b947a57f5feaa01cd23fd4d3b6e1a8",
   "src/zhang_xue/gpu/kernels/events_v316_chunk.py": "c940d6b1778fb4778867954e7b3b9c648519b2c79c749c2f1f6e34c76adde7be",
-  "src/zhang_xue/gpu/kernels/events_v67.py": "a413f17df30a89eec8e64680b28b78d4b01a0413dd7806b8677e651128123b01",
+  "src/zhang_xue/gpu/kernels/events_v67.py": "0b29c3bea67d2462d1e045ea07269b006765b6a64842ae9fdc714f5b16b1a393",
   "src/zhang_xue/gpu/kernels/frame_rf_v383.py": "47f4b6f4d0011cc5b496a02f9406213fd2a1715d9547bfb884a21ce92f5dbe17",
   "src/zhang_xue/gpu/kernels/gcs_hello_power_v373.py": "8c8ebda921fa82e92616b36f8c304f8c41e0664fa92388c705085515ed458fd5",
   "src/zhang_xue/gpu/kernels/gcs_rf_v323.py": "3e564b391762faa1a3de09de05114650add50a2cb92f02fe0e69778f18d6f66e",

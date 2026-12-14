@@ -88,8 +88,13 @@ class SyntheticNeighbor82Env:
             "gen_state": self._gen.get_state().cpu().clone(),
         }
 
+    def validate_state_dict(self,state):
+        from baselines_clean.checkpoint_preflight_v416 import validate_synthetic_state_v416
+        validate_synthetic_state_v416(self,state)
+
     @torch.no_grad()
     def load_state_dict(self, state: Dict[str, Any]) -> None:
+        self.validate_state_dict(state)
         expected_dims = (
             self.num_envs,
             self.num_agents,

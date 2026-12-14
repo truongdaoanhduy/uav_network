@@ -34,9 +34,14 @@ class WarpCheckpointMixinV414:
         }
 
 
+    def validate_state_dict(self,state):
+        from baselines_clean.warp_checkpoint_validation_v416 import validate_warp_adapter_state_v416
+        validate_warp_adapter_state_v416(self,state)
+
     @torch.no_grad()
     def load_state_dict(self, state: Dict[str, Any]) -> None:
         """Restore complete Warp world + adapter prior state (fail-closed)."""
+        self.validate_state_dict(state)
         if state.get("schema") != "V395_WARP_ADAPTER_STATE":
             raise ValueError("WarpOneHopZeroSyncAdapter checkpoint schema mismatch.")
         if int(state.get("num_envs", -1)) != self.num_envs:

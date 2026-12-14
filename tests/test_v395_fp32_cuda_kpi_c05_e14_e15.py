@@ -74,7 +74,11 @@ def test_e15_world_checkpoint_load_never_copies_existing_gpu_array_to_host_for_d
     from scripts.gpu.one_hop_world_v365 import OneHopWorldV365
     src=inspect.getsource(OneHopWorldV365.load_state_dict)
     assert 'dst.numpy().dtype' not in src
-    assert 'wp.dtype_to_numpy(dst.dtype)' in src
+    from scripts.gpu.one_hop_state_validation_v416 import validate_one_hop_state_v416
+    validation=inspect.getsource(validate_one_hop_state_v416)
+    assert 'validate_one_hop_state_v416' in src
+    assert 'dst.numpy().dtype' not in validation
+    assert 'wp.dtype_to_numpy(dst.dtype)' in validation
     assert 'torch.uint64' in src  # unsupported Warp<->Torch view uses checkpoint HOST upload only
 
 

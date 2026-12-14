@@ -292,46 +292,14 @@ if HAS_WARP:
                 'arrays': arrays,
             }
 
+        def validate_state_dict(self,state):
+            from scripts.gpu.one_hop_state_validation_v416 import validate_one_hop_state_v416
+            validate_one_hop_state_v416(self,state)
+
         def load_state_dict(self, state: dict) -> None:
             """Restore all owned Warp arrays from export_state_dict(); fail closed on mismatch."""
-            from scripts.gpu.one_hop_checkpoint_v383 import world_arrays, source_digest, is_ephemeral_world_key
-            if not isinstance(state, dict) or state.get('schema') != 'V395_ONEHOP_WORLD_STATE':
-                raise ValueError('OneHopWorldV365 state schema mismatch')
-            if int(state.get('envs', -1)) != int(self.envs):
-                raise ValueError(f"OneHopWorldV365 envs mismatch: {state.get('envs')} != {self.envs}")
-            if bool(state.get('learned_ack_power_v392', False)) != bool(self._learned_ack_power_v392):
-                raise ValueError('OneHopWorldV365 learned_ack_power_v392 mismatch')
-            if int(state.get('horizon', -1)) != int(self.params.horizon):
-                raise ValueError('OneHopWorldV365 checkpoint horizon mismatch')
-            if int(state.get('seed', -1)) != int(self.params.seed):
-                raise ValueError('OneHopWorldV365 checkpoint seed mismatch')
-            if state.get('world_params') != asdict(self.params):
-                raise ValueError('OneHopWorldV365 full physical/scenario parameter mismatch')
-            if state.get('network_routing_profile') != str(self.network.routing_profile):
-                raise ValueError('OneHopWorldV365 network routing profile mismatch')
-            if state.get('source_digest') != source_digest():
-                raise ValueError('OneHopWorldV365 runtime source digest mismatch')
-            saved_arrays = state.get('arrays')
-            if isinstance(saved_arrays, dict):
-                saved_arrays = {k:v for k,v in saved_arrays.items() if not is_ephemeral_world_key(k)}
-            if not isinstance(saved_arrays, dict):
-                raise ValueError('OneHopWorldV365 state missing arrays dict')
-            local_arrays = world_arrays(self)
-            if set(saved_arrays.keys()) != set(local_arrays.keys()):
-                raise ValueError('OneHopWorldV365 Warp array layout mismatch')
-            for k, dst in local_arrays.items():
-                src = saved_arrays[k]
-                if not isinstance(src, torch.Tensor):
-                    raise ValueError(f'OneHopWorldV365 array {k} is not a torch.Tensor')
-                # Warp array dtype is metadata: NEVER D2H copy the old GPU
-                # buffer just to ask about its dtype. Validate ALL first.
-                target_np_dtype = wp.dtype_to_numpy(dst.dtype)
-                src_np = src.detach().cpu().numpy()
-                if tuple(src_np.shape) != tuple(dst.shape) or src_np.dtype != target_np_dtype:
-                    raise ValueError(
-                        f'OneHopWorldV365 array {k} shape/dtype mismatch: '
-                        f'{src_np.shape}/{src_np.dtype} vs {dst.shape}/{target_np_dtype}'
-                    )
+            from scripts.gpu.one_hop_state_validation_v416 import validate_one_hop_state_v416
+            saved_arrays,local_arrays=validate_one_hop_state_v416(self,state)
             for k, dst in local_arrays.items():
                 src = saved_arrays[k].detach()
                 # Warp 1.18 from_torch cannot wrap torch.uint16/uint32/uint64.

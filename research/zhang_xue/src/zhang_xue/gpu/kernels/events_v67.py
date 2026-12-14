@@ -160,6 +160,19 @@ if HAS_WARP:
             s.overflow[e] = wp.uint8(1)
             return
         end_t = s.now[e] + dur_us
+        if dims.neighbor82_v377!=0:
+            # A new constant-channel window may have new gains/blackout/power.
+            # The prior window's no-carrier-change proof no longer holds.
+            # Resume at the first ORIGINAL polling slot strictly after now;
+            # if still busy, barrier2 can coalesce again using current frames.
+            for r in range(dims.n_radio):
+                idx=r+dims.n_radio
+                due=s.source_listen_poll_due[e,idx]
+                if (s.radio_alive[e,r]!=wp.uint8(0) and due!=NEVER_US and
+                        due>s.now[e]+dims.slot_us):
+                    phase=(due-s.now[e])%dims.slot_us
+                    wait=phase if phase>0 else dims.slot_us
+                    s.source_listen_poll_due[e,idx]=s.now[e]+wait
         # B-05: Xue on-board store-and-forward. For Neighbor82 ONLY, a
         # blackout does not consume the radio DATA packet TTL or pending ACK
         # watermark lifetime. Shift both deadlines by the elapsed simulated

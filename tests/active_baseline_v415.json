@@ -20,7 +20,7 @@
     "source_dynamic_phy_v330": false,
     "legacy_modes_supported": false
   },
-  "coverage_note": "All test_v395+ files at V415 creation, including optional-mode regression checks, plus named earlier RF/energy/replay guards. This is broader than the supported profile. Historical full-repo failures remain separately reported.",
+  "coverage_note": "All test_v395+ files at V415 creation, including optional-mode regression checks, plus named earlier RF/energy/replay guards. This is broader than the supported profile. Historical full-repo failures remain separately reported. V416 adds read-only full-checkpoint preflight, 1000-tick lifecycle and CCA PHY-boundary regression.",
   "test_paths": [
     "tests/test_v388_core_rf_canonical.py",
     "tests/test_v388_dead_destination_policy.py",
@@ -169,6 +169,10 @@
     "tests/test_v415_busy_cca_poll_coalescing.py",
     "tests/test_v415_checkpoint_rng_topology.py",
     "tests/test_v415_source_cca_poll.py",
-    "tests/test_v415_training_fault_boundary.py"
+    "tests/test_v415_training_fault_boundary.py",
+    "tests/test_v416_full_checkpoint_preflight.py",
+    "tests/test_v416_full_horizon_lifecycle.py",
+    "tests/test_v416_cca_phy_boundary.py"
   ]
 }
+
