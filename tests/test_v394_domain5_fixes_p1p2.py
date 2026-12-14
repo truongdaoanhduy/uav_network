@@ -26,7 +26,8 @@ def test_d5_16_reset_power_settings_respect_world_config():
              ack_power_w_v373=.08,gcs_hello_power_w_v373=.075)
     # V412 P2: physical Neighbor82 RF max=100mW; keep non-default
     # within-cap settings to test that reset preserves real choices.
-    w=OneHopWorldV365(p)
+    # This fixture tests a non-default FIXED ACK level, not an ACK actor.
+    w=OneHopWorldV365(p,learned_ack_power_v392=False)
     n=w.network.data
     nu=int(w.network.dims.n_uav)
     assert float(n['ack_power_setting_v392'].numpy()[0,0])==pytest.approx(.08)

@@ -6,7 +6,7 @@ The mission has 6 UAVs + GCS, 15 targets, 10 buildings and 3 blackouts on a 1,00
 
 Read the [current contract and run commands](docs/ACTIVE_BASELINE_V415_VI.md). The maintained entrypoint is [unified_e2e_train_eval_2xt4.py](baselines_clean/unified_e2e_train_eval_2xt4.py); despite its historical filename it defaults to one GPU and one seed. The effective scientific settings are checked against [the explicit YAML](research/zhang_xue/configs/production_v395_neighbor82_effective_contract.yaml).
 
-Install `requirements.txt` for Vast GPU or `requirements/cpu.txt` for CPU in separate environments. Then run from the repository root:
+Install `requirements.txt` for Vast GPU or `requirements/cpu.txt` for CPU in separate environments. Optional plotting/tracking dependencies remain in `requirements/extras.txt`. See [Installation](docs/INSTALL.md). Then run from the repository root:
 
 ```bash
 export PYTHONPATH=.:research/zhang_xue/src:baselines/matd3_masac/src

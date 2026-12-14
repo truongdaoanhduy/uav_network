@@ -1,4 +1,4 @@
-"""Release entrypoint contract: current main points to V254 world and V255 Actor-BN.
+"""Historical release assets: frozen V254 world and V255 Actor-BN.
 
 This is a CPU, source-only test. It does NOT assert scientific convergence.
 """
@@ -34,7 +34,8 @@ def test_v256_selected_main_scenario_is_exact_40_target_20_building_preset():
 
 
 def test_v256_readme_and_doc_index_point_to_real_current_assets():
-    readme = (ROOT / "README.md").read_text()
+    # V415 explicitly retired this profile; preserve its archived assertions.
+    readme = (ROOT / "docs/archive/README_V267_HISTORICAL_20261214.md").read_text()
     index = (ROOT / "docs/INDEX.md").read_text()
     for name in (SCENE, LEGACY, ACTOR, RUN, "docs/v255_matd3_actor_hidden_bn/GPU_TEST_REPORT_VI.md"):
         assert (ROOT / name).is_file(), name
