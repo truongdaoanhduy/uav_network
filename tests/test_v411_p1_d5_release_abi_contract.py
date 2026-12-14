@@ -1,4 +1,4 @@
-"""V411 P1 D5: verify migrated sub-struct ABI, documenting 16 unresolved ref sites."""
+"""V411 P1 D5: verify migrated sub-struct ABI, verifying that the remaining ref sites have been removed."""
 import ctypes
 import importlib
 from pathlib import Path
@@ -6,11 +6,11 @@ from pathlib import Path
 from zhang_xue.gpu.state_v67 import NetworkBuffersV67
 
 
-def test_legacy_struct_size_and_remaining_ref_site_count():
+def test_monolithic_struct_size_and_zero_remaining_ref_sites():
     assert ctypes.sizeof(NetworkBuffersV67.ctype)==10416
     kernels=Path(__file__).resolve().parents[1]/"research/zhang_xue/src/zhang_xue/gpu/kernels"
     sites=sum(p.read_text().count("wp.ref[NetworkBuffersV67]") for p in kernels.glob("*.py"))
-    assert sites==16, f"D5 remains partially open; expected 16 verified sites, got {sites}"
+    assert sites==0, f"Unsafe monolithic ref sites remain: {sites}"
 
 
 def test_all_narrow_view_structs_have_at_most_840_bytes():

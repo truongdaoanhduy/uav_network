@@ -42,10 +42,25 @@ def test_d4_07_v406_Kahan_preflight_is_live_v80():
 
 def test_d4_13_overflow_is_checked_after_every_arm_idle():
     p=Path(__file__).resolve().parents[1]/'research/zhang_xue/src/zhang_xue/gpu/kernels/events_v67.py'
-    s=p.read_text()
-    assert 'if s.overflow[e]!=wp.uint8(0):return' in s
-    assert 'if s.overflow[e]!=wp.uint8(0):break' in s
-    assert s.count('_arm_idle_v67(')==2
+    import ast
+    tree=ast.parse(p.read_text())
+    calls=[n for n in ast.walk(tree) if isinstance(n,ast.Call)
+           and isinstance(n.func,ast.Name) and n.func.id=='_arm_idle_v67']
+    assert len(calls)==2
+    guarded=set()
+    for node in ast.walk(tree):
+        for field in ('body','orelse','finalbody'):
+            body=getattr(node,field,None)
+            if not isinstance(body,list):continue
+            for current,after in zip(body,body[1:]):
+                if not isinstance(current,ast.Expr) or current.value not in calls:continue
+                assert isinstance(after,ast.If), 'arm_idle must immediately check overflow'
+                assert any(isinstance(n,ast.Attribute) and n.attr=='overflow'
+                           for n in ast.walk(after.test))
+                assert any(isinstance(n,(ast.Return,ast.Break)) for n in ast.walk(after))
+                guarded.add(current.value.lineno)
+    assert guarded=={call.lineno for call in calls}
+
 
 def test_d4_19_dsdv_relay_propagates_blackout_extension_is_false_positive():
     src=Path(__file__).resolve().parents[1]/'research/zhang_xue/src/zhang_xue/gpu/kernels/event_finish_v383.py'

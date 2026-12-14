@@ -4,6 +4,7 @@ These tests complement the HELLO decode tests. Original V337 pilot sent SILENT
 application traffic, so observing DATA/ACK was previously NOT exercised.
 """
 from __future__ import annotations
+from zhang_xue.gpu.network_view_v418_source_overlap_energy_v319 import NV418_source_overlap_energy_v319_0,NV418_source_overlap_energy_v319_1
 
 import numpy as np
 import pytest
@@ -109,10 +110,10 @@ def _mixed_data_hello_interference(
     s.gain[e,1,2]=5.e-11
     s.dsdv_purge_due[e,0+2*d.n_radio]=1
     s.dsdv_purge_due[e,1+2*d.n_radio]=1
-    _source_overlap_energy_v319(s,d,e,100,0.1)
+    _source_overlap_energy_v319(NV418_source_overlap_energy_v319_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,overflow=s.overflow,q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_expiry=s.q_expiry),NV418_source_overlap_energy_v319_1(q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state,tx_union_airtime_us_v388=s.tx_union_airtime_us_v388),d,e,100,0.1)
     idx=d.n_radio+2*0*d.n_radio+2
     out[e,0]=s.rx_interf_energy[e,idx]
-    out[e,1]=_source_frame_sinr_v319(s.radio_alive,s.rx_interf_energy,s.rx_rf_exposure_v383,d,e,0,2,0,100,4.3895770929e-13)
+    out[e,1]=_source_frame_sinr_v319(s.radio_alive,s.rx_interf_energy,s.rx_rf_exposure_v383,d,e,0,2,0,100,4.3895770929e-13,s.gain,s.frame_tx_power,s.direct_ack_power_v392,s.state,s.tx_power_current[e])
     out[e,2]=s.frame_tx_power[e,0]
     out[e,3]=s.frame_tx_power[e,1]
 
@@ -190,10 +191,10 @@ def _same_radio_hello_and_network_ack_probe(
     s.direct_ack_end[e,1]=100
     s.direct_ack_dst[e,1]=wp.int8(2)
     s.dsdv_purge_due[e,1+3*n]=1  # ACK sidecar source channel
-    _source_overlap_energy_v319(s,d,e,100,0.1)
+    _source_overlap_energy_v319(NV418_source_overlap_energy_v319_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,overflow=s.overflow,q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_expiry=s.q_expiry),NV418_source_overlap_energy_v319_1(q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state,tx_union_airtime_us_v388=s.tx_union_airtime_us_v388),d,e,100,0.1)
     idx=n+(2*1+1)*n+2
     out[e,0]=s.rx_interf_energy[e,idx]
-    out[e,1]=_source_frame_sinr_v319(s.radio_alive,s.rx_interf_energy,s.rx_rf_exposure_v383,d,e,1,2,1,100,4.3895770929e-13)
+    out[e,1]=_source_frame_sinr_v319(s.radio_alive,s.rx_interf_energy,s.rx_rf_exposure_v383,d,e,1,2,1,100,4.3895770929e-13,s.gain,s.frame_tx_power,s.direct_ack_power_v392,s.state,s.tx_power_current[e])
     out[e,2]=s.frame_tx_power[e,1]
 
 

@@ -30,6 +30,7 @@ scientific:
   obstacle_model: uavnetsim_a2a
   learned_rf_max_w: 0.1
   blackout_mac_suspend_neighbor82_only: true
+  coalesce_queued_app_ack_v388: true
   swept_penalty_optin: true
   energy_full_step_preflight: true
   zhang_reward_no_shield: true
@@ -64,6 +65,7 @@ scientific:
   random_geometry: true
   scene_v240: true
   rectangular_buildings: true
+  rect_building_height_m: 110.0
   launch_radius_m: 150.0
   gcs_target_exclusion_m: 201.0
   sensor_revisit_cooldown_steps: 0

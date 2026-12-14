@@ -4,7 +4,7 @@ import warp as wp
 from zhang_xue.gpu.state_v67 import ST_TX, PKT_DATA
 from tests.test_v408_domain4_p1_critical import network, setval, finish
 
-@pytest.mark.parametrize("attempts,expected", [(1,0),(2,1)])
+@pytest.mark.parametrize("attempts,expected", [(1,0),(2,2)])
 def test_midflight_expiry_pending_counts_only_prior_possible_inflight_acks(attempts,expected):
     n=network(device="cpu")
     for k,idx,v in [

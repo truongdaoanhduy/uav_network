@@ -31,7 +31,7 @@ def adapter_stream_scope_v414(adapter):
     adapter._warp_scope_depth = 1
     try:
         with adapter.wp.ScopedStream(adapter._wp_stream,
-                                     sync_enter=switched, sync_exit=False):
+                                     sync_enter=True, sync_exit=True):
             yield
     finally:
         adapter._previous_torch_stream_v414 = current

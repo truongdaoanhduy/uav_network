@@ -2,6 +2,10 @@
 from __future__ import annotations
 from zhang_xue.gpu.state_v67 import HAS_WARP
 if HAS_WARP:
+    from zhang_xue.gpu.network_view_v418_v316_start_source_direct_ack import NV418_v316_start_source_direct_ack_0,NV418_v316_start_source_direct_ack_1,NV418_v316_start_source_direct_ack_2
+    from zhang_xue.gpu.network_view_v418_arm_idle_v67 import NV418_arm_idle_v67_0,NV418_arm_idle_v67_1,NV418_arm_idle_v67_2
+    from zhang_xue.gpu.network_view_v418_candidate_exponent_v395 import NV418_candidate_exponent_v395_0,NV418_candidate_exponent_v395_1
+    from zhang_xue.gpu.network_view_v418_candidate_owner_pid_v395 import NV418_candidate_owner_pid_v395_0,NV418_candidate_owner_pid_v395_1
     from zhang_xue.gpu.network_view_v411_busy_v67 import NV411_busy_v67_0,NV411_busy_v67_1
     from zhang_xue.gpu.network_view_v411_select_routable_slot_v67 import NV411_select_routable_slot_v67_0,NV411_select_routable_slot_v67_1
     from zhang_xue.gpu.network_view_v411_v316_finish_source_direct_ack import NV411_v316_finish_source_direct_ack_0,NV411_v316_finish_source_direct_ack_1,NV411_v316_finish_source_direct_ack_2
@@ -204,76 +208,82 @@ if HAS_WARP:
             p += 1
 
     @wp.func(inline=False)
-    def _candidate_owner_pid_v395(s:wp.ref[NetworkBuffersV67],dims:SimDimsV67,e:int,r:int,t:int)->int:
-        phys=_select_routable_slot_v67(NV411_select_routable_slot_v67_0(active_slot=s.active_slot,backoff_rem=s.backoff_rem,dsdv_purge_due=s.dsdv_purge_due,frozen=s.frozen,now=s.now,overflow=s.overflow,pending_dst=s.pending_dst,pending_entries=s.pending_entries,pending_expiry=s.pending_expiry,pending_seq=s.pending_seq,pending_valid=s.pending_valid,q_count=s.q_count,q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order),NV411_select_routable_slot_v67_1(q_pid=s.q_pid,q_seq=s.q_seq,q_src=s.q_src,q_type=s.q_type,q_upstream_ttl=s.q_upstream_ttl,q_used=s.q_used,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,source_attempt_count=s.source_attempt_count,source_attempt_expiry=s.source_attempt_expiry,source_attempt_key=s.source_attempt_key,stats_drop=s.stats_drop,stats_ttl=s.stats_ttl),dims,e,r,t) if int(s.q_count[e,r])>0 else -1
-        if _hello_first_v383(s.active_slot,s.dsdv_ctrl_arrival,s.dsdv_ctrl_head,s.hello_pending,s.q_arrival,s.retries,dims,e,r,phys)!=0:
+    def _candidate_owner_pid_v395(nv_0: NV418_candidate_owner_pid_v395_0,nv_1: NV418_candidate_owner_pid_v395_1,dims:SimDimsV67,e:int,r:int,t:int)->int:
+        phys=_select_routable_slot_v67(NV411_select_routable_slot_v67_0(active_slot=nv_0.active_slot,backoff_rem=nv_0.backoff_rem,dsdv_purge_due=nv_0.dsdv_purge_due,frozen=nv_0.frozen,now=nv_0.now,overflow=nv_0.overflow,pending_dst=nv_0.pending_dst,pending_entries=nv_0.pending_entries,pending_expiry=nv_0.pending_expiry,pending_seq=nv_0.pending_seq,pending_valid=nv_0.pending_valid,q_count=nv_0.q_count,q_dst=nv_0.q_dst,q_expiry=nv_0.q_expiry,q_order=nv_1.q_order),NV411_select_routable_slot_v67_1(q_pid=nv_1.q_pid,q_seq=nv_1.q_seq,q_src=nv_1.q_src,q_type=nv_1.q_type,q_upstream_ttl=nv_1.q_upstream_ttl,q_used=nv_1.q_used,retries=nv_1.retries,route_expiry=nv_1.route_expiry,route_hop=nv_1.route_hop,source_attempt_count=nv_1.source_attempt_count,source_attempt_expiry=nv_1.source_attempt_expiry,source_attempt_key=nv_1.source_attempt_key,stats_drop=nv_1.stats_drop,stats_ttl=nv_1.stats_ttl),dims,e,r,t) if int(nv_0.q_count[e,r])>0 else -1
+        if _hello_first_v383(nv_0.active_slot,nv_0.dsdv_ctrl_arrival,nv_0.dsdv_ctrl_head,nv_0.hello_pending,nv_0.q_arrival,nv_1.retries,dims,e,r,phys)!=0:
             return -1
         if phys>=0:
-            pid=int(s.q_pid[e,r,phys])
+            pid=int(nv_1.q_pid[e,r,phys])
             return pid if pid!=0 else -2
         return 0
 
     @wp.func(inline=False)
-    def _candidate_exponent_v395(s:wp.ref[NetworkBuffersV67],dims:SimDimsV67,e:int,r:int,t:int)->int:
-        phys=_select_routable_slot_v67(NV411_select_routable_slot_v67_0(active_slot=s.active_slot,backoff_rem=s.backoff_rem,dsdv_purge_due=s.dsdv_purge_due,frozen=s.frozen,now=s.now,overflow=s.overflow,pending_dst=s.pending_dst,pending_entries=s.pending_entries,pending_expiry=s.pending_expiry,pending_seq=s.pending_seq,pending_valid=s.pending_valid,q_count=s.q_count,q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order),NV411_select_routable_slot_v67_1(q_pid=s.q_pid,q_seq=s.q_seq,q_src=s.q_src,q_type=s.q_type,q_upstream_ttl=s.q_upstream_ttl,q_used=s.q_used,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,source_attempt_count=s.source_attempt_count,source_attempt_expiry=s.source_attempt_expiry,source_attempt_key=s.source_attempt_key,stats_drop=s.stats_drop,stats_ttl=s.stats_ttl),dims,e,r,t) if int(s.q_count[e,r])>0 else -1
-        if _hello_first_v383(s.active_slot,s.dsdv_ctrl_arrival,s.dsdv_ctrl_head,s.hello_pending,s.q_arrival,s.retries,dims,e,r,phys)!=0 or phys<0:return 0
-        exponent=int(s.retries[e,r]) if phys==int(s.active_slot[e,r]) else 0
+    def _candidate_exponent_v395(nv_0: NV418_candidate_exponent_v395_0,nv_1: NV418_candidate_exponent_v395_1,dims:SimDimsV67,e:int,r:int,t:int)->int:
+        phys=_select_routable_slot_v67(NV411_select_routable_slot_v67_0(active_slot=nv_0.active_slot,backoff_rem=nv_0.backoff_rem,dsdv_purge_due=nv_0.dsdv_purge_due,frozen=nv_0.frozen,now=nv_0.now,overflow=nv_0.overflow,pending_dst=nv_0.pending_dst,pending_entries=nv_0.pending_entries,pending_expiry=nv_0.pending_expiry,pending_seq=nv_0.pending_seq,pending_valid=nv_0.pending_valid,q_count=nv_0.q_count,q_dst=nv_0.q_dst,q_expiry=nv_0.q_expiry,q_order=nv_1.q_order),NV411_select_routable_slot_v67_1(q_pid=nv_1.q_pid,q_seq=nv_1.q_seq,q_src=nv_1.q_src,q_type=nv_1.q_type,q_upstream_ttl=nv_1.q_upstream_ttl,q_used=nv_1.q_used,retries=nv_1.retries,route_expiry=nv_1.route_expiry,route_hop=nv_1.route_hop,source_attempt_count=nv_1.source_attempt_count,source_attempt_expiry=nv_1.source_attempt_expiry,source_attempt_key=nv_1.source_attempt_key,stats_drop=nv_1.stats_drop,stats_ttl=nv_1.stats_ttl),dims,e,r,t) if int(nv_0.q_count[e,r])>0 else -1
+        if _hello_first_v383(nv_0.active_slot,nv_0.dsdv_ctrl_arrival,nv_0.dsdv_ctrl_head,nv_0.hello_pending,nv_0.q_arrival,nv_1.retries,dims,e,r,phys)!=0 or phys<0:return 0
+        exponent=int(nv_1.retries[e,r]) if phys==int(nv_0.active_slot[e,r]) else 0
         if dims.route_mode==2 and (
-                int(s.q_type[e,r,phys])==PKT_DATA or
-                (dims.neighbor82_v377!=0 and int(s.q_type[e,r,phys])==PKT_E2E_ACK)):
-            return wp.max(exponent,_source_attempts_used_v395(s.overflow,s.q_seq,s.q_src,s.q_type,s.q_upstream_ttl,s.source_attempt_count,s.source_attempt_expiry,s.source_attempt_key,dims,e,r,phys,t))
+                int(nv_1.q_type[e,r,phys])==PKT_DATA or
+                (dims.neighbor82_v377!=0 and int(nv_1.q_type[e,r,phys])==PKT_E2E_ACK)):
+            return wp.max(exponent,_source_attempts_used_v395(nv_0.overflow,nv_1.q_seq,nv_1.q_src,nv_1.q_type,nv_1.q_upstream_ttl,nv_1.source_attempt_count,nv_1.source_attempt_expiry,nv_1.source_attempt_key,dims,e,r,phys,t))
         return exponent
 
     @wp.func(inline=False)
     def _arm_idle_v67(
-        s: wp.ref[NetworkBuffersV67], dims: SimDimsV67, e: int, r: int,
+        nv_0: NV418_arm_idle_v67_0,nv_1: NV418_arm_idle_v67_1,nv_2: NV418_arm_idle_v67_2, dims: SimDimsV67, e: int, r: int,
         t: int, tx_p: float, cca_th: float,
     ):
-        if s.radio_alive[e, r] == wp.uint8(0) or int(s.state[e, r]) != ST_IDLE:
+        if nv_1.radio_alive[e, r] == wp.uint8(0) or int(nv_2.state[e, r]) != ST_IDLE:
             return
-        if dims.neighbor82_v377!=0 and s.radio_in_blackout_v396[e,r]!=wp.uint8(0):
+        if dims.neighbor82_v377!=0 and nv_1.radio_in_blackout_v396[e,r]!=wp.uint8(0):
             return  # suspended; do not pop DATA or turn queued HELLO into CSMA TX
         # V307: preserve stop-and-wait while allowing the radio to RX and send short ACKs.
-        if dims.decouple_wait_ack != 0 and s.wait_ack_deadline[e, r] != NEVER_US:
+        if dims.decouple_wait_ack != 0 and nv_2.wait_ack_deadline[e, r] != NEVER_US:
             return
-        if dims.route_mode == 2 and s.source_listen_poll_due[e,r + dims.n_radio] != NEVER_US:
+        if dims.route_mode == 2 and nv_2.source_listen_poll_due[e,r + dims.n_radio] != NEVER_US:
             return
-        retry_owns_slot = int(s.retries[e, r]) > 0 and int(s.active_slot[e, r]) >= 0
-        has_work = 0 if retry_owns_slot else (1 if s.hello_pending[e, r] != wp.uint8(0) else 0)
-        if has_work == 0 and int(s.q_count[e, r]) > 0:
-            if _select_routable_slot_v67(NV411_select_routable_slot_v67_0(active_slot=s.active_slot,backoff_rem=s.backoff_rem,dsdv_purge_due=s.dsdv_purge_due,frozen=s.frozen,now=s.now,overflow=s.overflow,pending_dst=s.pending_dst,pending_entries=s.pending_entries,pending_expiry=s.pending_expiry,pending_seq=s.pending_seq,pending_valid=s.pending_valid,q_count=s.q_count,q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order),NV411_select_routable_slot_v67_1(q_pid=s.q_pid,q_seq=s.q_seq,q_src=s.q_src,q_type=s.q_type,q_upstream_ttl=s.q_upstream_ttl,q_used=s.q_used,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,source_attempt_count=s.source_attempt_count,source_attempt_expiry=s.source_attempt_expiry,source_attempt_key=s.source_attempt_key,stats_drop=s.stats_drop,stats_ttl=s.stats_ttl), dims, e, r, t) >= 0:
+        retry_owns_slot = int(nv_1.retries[e, r]) > 0 and int(nv_0.active_slot[e, r]) >= 0
+        has_work = 0 if retry_owns_slot else (1 if nv_0.hello_pending[e, r] != wp.uint8(0) else 0)
+        if has_work == 0 and int(nv_1.q_count[e, r]) > 0:
+            if _select_routable_slot_v67(NV411_select_routable_slot_v67_0(active_slot=nv_0.active_slot,backoff_rem=nv_0.backoff_rem,dsdv_purge_due=nv_0.dsdv_purge_due,frozen=nv_0.frozen,now=nv_0.now,overflow=nv_0.overflow,pending_dst=nv_0.pending_dst,pending_entries=nv_0.pending_entries,pending_expiry=nv_1.pending_expiry,pending_seq=nv_1.pending_seq,pending_valid=nv_1.pending_valid,q_count=nv_1.q_count,q_dst=nv_1.q_dst,q_expiry=nv_1.q_expiry,q_order=nv_1.q_order),NV411_select_routable_slot_v67_1(q_pid=nv_1.q_pid,q_seq=nv_1.q_seq,q_src=nv_1.q_src,q_type=nv_1.q_type,q_upstream_ttl=nv_1.q_upstream_ttl,q_used=nv_1.q_used,retries=nv_1.retries,route_expiry=nv_1.route_expiry,route_hop=nv_2.route_hop,source_attempt_count=nv_2.source_attempt_count,source_attempt_expiry=nv_2.source_attempt_expiry,source_attempt_key=nv_2.source_attempt_key,stats_drop=nv_2.stats_drop,stats_ttl=nv_2.stats_ttl), dims, e, r, t) >= 0:
                 has_work = 1
-            elif s.hello_pending[e, r] != wp.uint8(0) and int(s.retries[e, r]) == 0:
+            elif nv_0.hello_pending[e, r] != wp.uint8(0) and int(nv_1.retries[e, r]) == 0:
                 # _select_routable_slot may just have released a stale retry;
                 # schedule the pending HELLO needed to rediscover a route.
                 has_work = 1
         if has_work != 0:
-            busy = _busy_v67(NV411_busy_v67_0(active_slot=s.active_slot,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_expiry=s.q_expiry),NV411_busy_v67_1(q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,state=s.state), dims, e, r, tx_p, cca_th)
-            owner_pid=_candidate_owner_pid_v395(s,dims,e,r,t)
-            if s.overflow[e]!=wp.uint8(0):return
-            admitted=(owner_pid!=0 and s.backoff_rem[e,r+dims.n_radio]==owner_pid)
-            same_owner=(s.frozen[e,r]!=wp.uint8(0) and admitted)
+            busy = _busy_v67(NV411_busy_v67_0(active_slot=nv_0.active_slot,direct_ack_end=nv_0.direct_ack_end,direct_ack_power_v392=nv_0.direct_ack_power_v392,dsdv_ctrl_arrival=nv_0.dsdv_ctrl_arrival,dsdv_ctrl_head=nv_0.dsdv_ctrl_head,dsdv_ctrl_ids=nv_0.dsdv_ctrl_ids,dsdv_purge_due=nv_0.dsdv_purge_due,frame_tx_power=nv_0.frame_tx_power,gain=nv_0.gain,hello_pending=nv_0.hello_pending,now=nv_0.now,q_arrival=nv_1.q_arrival,q_count=nv_1.q_count,q_dst=nv_1.q_dst,q_expiry=nv_1.q_expiry),NV411_busy_v67_1(q_order=nv_1.q_order,q_type=nv_1.q_type,q_used=nv_1.q_used,radio_alive=nv_1.radio_alive,retries=nv_1.retries,route_expiry=nv_1.route_expiry,route_hop=nv_2.route_hop,state=nv_2.state), dims, e, r, tx_p, cca_th)
+            owner_pid=_candidate_owner_pid_v395(NV418_candidate_owner_pid_v395_0(active_slot=nv_0.active_slot,backoff_rem=nv_0.backoff_rem,dsdv_ctrl_arrival=nv_0.dsdv_ctrl_arrival,dsdv_ctrl_head=nv_0.dsdv_ctrl_head,dsdv_purge_due=nv_0.dsdv_purge_due,frozen=nv_0.frozen,hello_pending=nv_0.hello_pending,now=nv_0.now,overflow=nv_0.overflow,pending_dst=nv_0.pending_dst,pending_entries=nv_0.pending_entries,pending_expiry=nv_1.pending_expiry,pending_seq=nv_1.pending_seq,pending_valid=nv_1.pending_valid,q_arrival=nv_1.q_arrival,q_count=nv_1.q_count,q_dst=nv_1.q_dst,q_expiry=nv_1.q_expiry),NV418_candidate_owner_pid_v395_1(q_order=nv_1.q_order,q_pid=nv_1.q_pid,q_seq=nv_1.q_seq,q_src=nv_1.q_src,q_type=nv_1.q_type,q_upstream_ttl=nv_1.q_upstream_ttl,q_used=nv_1.q_used,retries=nv_1.retries,route_expiry=nv_1.route_expiry,route_hop=nv_2.route_hop,source_attempt_count=nv_2.source_attempt_count,source_attempt_expiry=nv_2.source_attempt_expiry,source_attempt_key=nv_2.source_attempt_key,stats_drop=nv_2.stats_drop,stats_ttl=nv_2.stats_ttl),dims,e,r,t)
+            if nv_0.overflow[e]!=wp.uint8(0):return
+            admitted=(owner_pid!=0 and nv_0.backoff_rem[e,r+dims.n_radio]==owner_pid)
+            same_owner=(nv_0.frozen[e,r]!=wp.uint8(0) and admitted)
             feed_delay=int(0)
-            if dims.route_mode==2 and int(s.retries[e,r])==0 and not admitted:
-                phase = int(s.dsdv_feed_poll_phase[e,r])
+            if dims.route_mode==2 and int(nv_1.retries[e,r])==0 and not admitted:
+                phase = int(nv_0.dsdv_feed_poll_phase[e,r])
                 feed_delay = (phase - (t % DSDV_FEED_POLL_US) + DSDV_FEED_POLL_US) % DSDV_FEED_POLL_US
                 if feed_delay == 0:feed_delay = DSDV_FEED_POLL_US
+            if feed_delay > 0:
+                # feed_packet admits the frame before mac_send begins CCA.
+                # Do not listen or enter DIFS during this admission delay.
+                nv_0.backoff_rem[e,r+dims.n_radio]=owner_pid
+                nv_2.source_listen_poll_due[e,r+dims.n_radio]=t+feed_delay
+                return
             if busy!=0:
                 if dims.route_mode==2:
                     # Admit on feed_packet's grid, then wait_idle_channel's
                     # SLOT_DURATION grid. Freeing the channel is not a poll.
-                    s.backoff_rem[e,r+dims.n_radio]=owner_pid
+                    nv_0.backoff_rem[e,r+dims.n_radio]=owner_pid
                     delay=dims.slot_us if admitted else feed_delay
-                    s.source_listen_poll_due[e,r+dims.n_radio]=t+delay
+                    nv_2.source_listen_poll_due[e,r+dims.n_radio]=t+delay
                 return
-            s.state[e,r]=wp.int8(ST_DIFS)
+            nv_2.state[e,r]=wp.int8(ST_DIFS)
             if not same_owner:
-                s.frozen[e,r]=wp.uint8(0)
-                s.backoff_rem[e,r]=0
+                nv_0.frozen[e,r]=wp.uint8(0)
+                nv_0.backoff_rem[e,r]=0
             # The owner remains admitted through an interrupted DIFS;
             # a frozen zero backoff is valid and must not consume new RNG.
-            s.backoff_rem[e,r+dims.n_radio]=owner_pid
-            s.deadline[e,r]=t+feed_delay+dims.difs_us
+            nv_0.backoff_rem[e,r+dims.n_radio]=owner_pid
+            nv_0.deadline[e,r]=t+feed_delay+dims.difs_us
 
     @wp.func(inline=False)
     def _frame_airtime_v67(nb_active_slot: wp.array2d(dtype=wp.int16),nb_q_entries: wp.array3d(dtype=wp.uint8),nb_q_type: wp.array3d(dtype=wp.uint8),nb_state: wp.array2d(dtype=wp.int8), dims: SimDimsV67, e: int, tx: int) -> int:
@@ -311,7 +321,7 @@ if HAS_WARP:
 
     @wp.func(inline=False)
     def _v316_start_source_direct_ack(
-        s: wp.ref[NetworkBuffersV67], dims: SimDimsV67, e: int, tx: int, ack_slot: int,
+        nv_0: NV418_v316_start_source_direct_ack_0,nv_1: NV418_v316_start_source_direct_ack_1,nv_2: NV418_v316_start_source_direct_ack_2, dims: SimDimsV67, e: int, tx: int, ack_slot: int,
         tx_p: float, cca_th: float, noise_w: float, snr_th: float,
         ready_mask:wp.uint32,
     ):
@@ -323,61 +333,61 @@ if HAS_WARP:
         """
         if dims.overlap_weighted_sinr_optin != 0:
             for rx in range(dims.n_radio):
-                if int(s.rx_lock[e, rx]) >= 0:
-                    _flush_rx_interf_v307(s.rx_interf_energy,s.rx_interf_inst,s.rx_interf_last_us,s.rx_sig,s.rx_sig_energy,e,rx,s.now[e])
+                if int(nv_1.rx_lock[e, rx]) >= 0:
+                    _flush_rx_interf_v307(nv_1.rx_interf_energy,nv_1.rx_interf_inst,nv_1.rx_interf_last_us,nv_2.rx_sig,nv_2.rx_sig_energy,e,rx,nv_0.now[e])
         ack_index=tx+ack_slot*dims.n_radio
-        s.direct_ack_due[e,ack_index] = NEVER_US
-        s.direct_ack_end[e,ack_index] = s.now[e]+TX_MAC_ACK_US
-        s.direct_ack_power_v392[e,ack_index] = ack_tx_w_v392(s.ack_power_setting_v392,dims,e,tx,tx_p)
+        nv_0.direct_ack_due[e,ack_index] = NEVER_US
+        nv_0.direct_ack_end[e,ack_index] = nv_0.now[e]+TX_MAC_ACK_US
+        nv_0.direct_ack_power_v392[e,ack_index] = ack_tx_w_v392(nv_0.ack_power_setting_v392,dims,e,tx,tx_p)
         if dims.route_mode == 2:
             for other_rx in range(dims.n_radio):
                 if ack_slot == 0:
                     idx=dims.n_radio+(2*tx+1)*dims.n_radio+other_rx
                 else:
                     idx=dims.n_radio+2*dims.n_radio*dims.n_radio+((ack_slot-1)*dims.n_radio+tx)*dims.n_radio+other_rx
-                s.rx_interf_energy[e,idx]=0.0
-                s.rx_rf_exposure_v383[e,idx]=0.0
-        rx = int(s.direct_ack_dst[e,ack_index])
-        if dims.route_mode != 2 and rx >= 0 and rx != tx and s.radio_alive[e, rx] != wp.uint8(0):
-            p_rx = s.direct_ack_power_v392[e,ack_index] * s.gain[e, tx, rx]
+                nv_1.rx_interf_energy[e,idx]=0.0
+                nv_2.rx_rf_exposure_v383[e,idx]=0.0
+        rx = int(nv_0.direct_ack_dst[e,ack_index])
+        if dims.route_mode != 2 and rx >= 0 and rx != tx and nv_1.radio_alive[e, rx] != wp.uint8(0):
+            p_rx = nv_0.direct_ack_power_v392[e,ack_index] * nv_0.gain[e, tx, rx]
             rx_lock_th = cca_th if dims.rx_lock_on_cca != 0 else noise_w * snr_th
-            if (int(s.rx_lock[e, rx]) < 0 and
-                int(s.state[e, rx]) != ST_TX and int(s.state[e, rx]) != ST_TX_ACK and
+            if (int(nv_1.rx_lock[e, rx]) < 0 and
+                int(nv_2.state[e, rx]) != ST_TX and int(nv_2.state[e, rx]) != ST_TX_ACK and
                 p_rx >= rx_lock_th):
-                s.rx_lock[e, rx] = wp.int8(tx)
-                s.rx_lock_direct_ack[e, rx] = wp.uint8(1)
-                s.rx_corrupt[e, rx] = wp.uint8(0)
-                s.rx_sig[e, rx] = p_rx
-                s.rx_interf[e, rx] = _sum_interf_v67(s.direct_ack_end,s.direct_ack_power_v392,s.dsdv_purge_due,s.frame_tx_power,s.gain,s.now,s.radio_alive,s.rx_lock_direct_ack,s.state,dims,e,rx,tx,tx_p)
+                nv_1.rx_lock[e, rx] = wp.int8(tx)
+                nv_1.rx_lock_direct_ack[e, rx] = wp.uint8(1)
+                nv_1.rx_corrupt[e, rx] = wp.uint8(0)
+                nv_2.rx_sig[e, rx] = p_rx
+                nv_1.rx_interf[e, rx] = _sum_interf_v67(nv_0.direct_ack_end,nv_0.direct_ack_power_v392,nv_0.dsdv_purge_due,nv_0.frame_tx_power,nv_0.gain,nv_0.now,nv_1.radio_alive,nv_1.rx_lock_direct_ack,nv_2.state,dims,e,rx,tx,tx_p)
                 if dims.overlap_weighted_sinr_optin != 0:
-                    s.rx_lock_dur_us[e, rx] = TX_MAC_ACK_US
-                    s.rx_interf_last_us[e, rx] = s.now[e]
-                    s.rx_interf_energy[e, rx] = 0.0
-                    s.rx_sig_energy[e, rx] = 0.0
+                    nv_1.rx_lock_dur_us[e, rx] = TX_MAC_ACK_US
+                    nv_1.rx_interf_last_us[e, rx] = nv_0.now[e]
+                    nv_1.rx_interf_energy[e, rx] = 0.0
+                    nv_2.rx_sig_energy[e, rx] = 0.0
         # Source direct PHY ACK has no channel_states request: existing
         # CsmaCa.listen() probes may observe it at THIS timestamp.
         for listener in range(dims.n_radio):
-            if listener == tx or s.radio_alive[e,listener] == wp.uint8(0):
+            if listener == tx or nv_1.radio_alive[e,listener] == wp.uint8(0):
                 continue
             if (ready_mask & (wp.uint32(1)<<wp.uint32(listener)))!=wp.uint32(0):
                 continue
-            rst = int(s.state[e,listener])
+            rst = int(nv_2.state[e,listener])
             if (rst == ST_DIFS or rst == ST_BACKOFF) and _busy_v67(
-                NV411_busy_v67_0(active_slot=s.active_slot,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_expiry=s.q_expiry),NV411_busy_v67_1(q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,state=s.state),dims,e,listener,tx_p,cca_th
+                NV411_busy_v67_0(active_slot=nv_0.active_slot,direct_ack_end=nv_0.direct_ack_end,direct_ack_power_v392=nv_0.direct_ack_power_v392,dsdv_ctrl_arrival=nv_0.dsdv_ctrl_arrival,dsdv_ctrl_head=nv_0.dsdv_ctrl_head,dsdv_ctrl_ids=nv_0.dsdv_ctrl_ids,dsdv_purge_due=nv_0.dsdv_purge_due,frame_tx_power=nv_0.frame_tx_power,gain=nv_0.gain,hello_pending=nv_0.hello_pending,now=nv_0.now,q_arrival=nv_0.q_arrival,q_count=nv_1.q_count,q_dst=nv_1.q_dst,q_expiry=nv_1.q_expiry),NV411_busy_v67_1(q_order=nv_1.q_order,q_type=nv_1.q_type,q_used=nv_1.q_used,radio_alive=nv_1.radio_alive,retries=nv_1.retries,route_expiry=nv_1.route_expiry,route_hop=nv_1.route_hop,state=nv_2.state),dims,e,listener,tx_p,cca_th
             ) != 0:
                 if dims.route_mode==2:
-                    due=s.now[e]+1
-                    if due<s.source_listen_poll_due[e,listener]:
-                        s.source_listen_poll_due[e,listener]=due
+                    due=nv_0.now[e]+1
+                    if due<nv_2.source_listen_poll_due[e,listener]:
+                        nv_2.source_listen_poll_due[e,listener]=due
                 else:
                     if rst == ST_BACKOFF:
-                        rem = s.deadline[e,listener] - s.now[e]
-                        s.backoff_rem[e,listener] = rem if rem > 0 else 0
-                        s.frozen[e,listener] = wp.uint8(1)
-                    s.state[e,listener] = wp.int8(ST_IDLE)
-                    s.deadline[e,listener] = NEVER_US
+                        rem = nv_0.deadline[e,listener] - nv_0.now[e]
+                        nv_0.backoff_rem[e,listener] = rem if rem > 0 else 0
+                        nv_0.frozen[e,listener] = wp.uint8(1)
+                    nv_2.state[e,listener] = wp.int8(ST_IDLE)
+                    nv_0.deadline[e,listener] = NEVER_US
         if dims.overlap_weighted_sinr_optin != 0:
-            _refresh_interf_v307(s.direct_ack_end,s.direct_ack_power_v392,s.dsdv_purge_due,s.frame_tx_power,s.gain,s.now,s.radio_alive,s.rx_interf_inst,s.rx_lock,s.rx_lock_direct_ack,s.state,dims,e,tx_p)
+            _refresh_interf_v307(nv_0.direct_ack_end,nv_0.direct_ack_power_v392,nv_0.dsdv_purge_due,nv_0.frame_tx_power,nv_0.gain,nv_0.now,nv_1.radio_alive,nv_1.rx_interf_inst,nv_1.rx_lock,nv_1.rx_lock_direct_ack,nv_2.state,dims,e,tx_p)
 
     @wp.func(inline=False)
     def _v316_finish_source_direct_ack(
@@ -401,7 +411,7 @@ if HAS_WARP:
         if rx >= 0 and (dims.route_mode == 2 or (int(nv_1.rx_lock[e, rx]) == tx and nv_1.rx_lock_direct_ack[e, rx] != wp.uint8(0))):
             sinr = nv_1.rx_sig[e, rx] / (noise_w + nv_1.rx_interf[e, rx])
             if dims.route_mode == 2:
-                sinr = _source_frame_sinr_v319(nv_1.radio_alive,nv_1.rx_interf_energy,nv_1.rx_rf_exposure_v383,dims,e,tx,rx,1+ack_slot,TX_MAC_ACK_US,noise_w)
+                sinr = _source_frame_sinr_v319(nv_1.radio_alive,nv_1.rx_interf_energy,nv_1.rx_rf_exposure_v383,dims,e,tx,rx,1+ack_slot,TX_MAC_ACK_US,noise_w,nv_0.gain,nv_0.frame_tx_power,nv_0.direct_ack_power_v392,nv_2.state,nv_2.tx_power_current[e])
             elif dims.overlap_weighted_sinr_optin != 0:
                 duration = wp.max(1.0, float(nv_1.rx_lock_dur_us[e, rx]))
                 sinr = nv_1.rx_sig_energy[e, rx] / (noise_w * duration + nv_1.rx_interf_energy[e, rx])

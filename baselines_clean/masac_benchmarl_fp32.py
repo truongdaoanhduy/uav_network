@@ -1,5 +1,6 @@
 """Canonical strict FP32 MASAC; unchanged update extracted in V414."""
 from baselines_clean.masac_components_v414 import *
+from baselines_clean.categorical_mask_v418 import masked_logits_v418
 
 class CanonicalMASACFP32(MASACUpdateMixinV414,nn.Module):
     """Canonical strict-FP32, zero-sync MASAC learner (BenchMARL + FlashSAC)."""
@@ -218,8 +219,10 @@ class CanonicalMASACFP32(MASACUpdateMixinV414,nn.Module):
 
         assert disc_logits is not None
         valid_disc = self.adapter.get_valid_disc_mask(obs, alive, valid_disc_mask)
-        masked_logits = disc_logits.masked_fill(~valid_disc, -1e9)
-        log_probs = F.log_softmax(masked_logits, dim=-1)
+        masked_logits = masked_logits_v418(disc_logits, valid_disc)
+        # Zero invalid log probabilities before multiplication: 0 * -inf
+        # creates NaN derivatives even behind a later torch.where.
+        log_probs = F.log_softmax(masked_logits, dim=-1).masked_fill(~valid_disc, 0.0)
         probs = log_probs.exp().masked_fill(~valid_disc, 0.0)
 
         # Safe exact discrete log-prob (= -H_d) with zero gradient leak on masked slots

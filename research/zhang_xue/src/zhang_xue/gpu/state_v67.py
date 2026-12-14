@@ -35,6 +35,7 @@ PKT_DATA: int = 0
 PKT_E2E_ACK: int = 1
 PKT_HELLO: int = 2
 FAULT_GENERATION: int = 3
+PENDING_ACK_GRACE_V418: int = 2  # retained ACK custody after source DATA drop
 
 ST_IDLE: int = 0
 ST_DIFS: int = 1

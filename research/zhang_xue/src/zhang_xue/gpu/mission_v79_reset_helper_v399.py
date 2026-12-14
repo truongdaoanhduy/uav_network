@@ -88,14 +88,15 @@ def reset_with_device_mask_v399(self,done_wp):
         done_wp, w["failed"], w["warmup_mask"], refresh_blocked,
     ])
     self._launch(_finalize_reset_v79, self.envs, [n.state, w["warmup_mask"]])
+    # Consume the reset selection before finish overwrites an aliased done.
+    from zhang_xue.gpu.kernels.diagnostic_reset_v383 import sync_reset_locks_v414
+    self._launch(sync_reset_locks_v414,self.envs,[
+        done_wp,w['failed'],w['step_blocked'],w['post_step_blocked']])
     self._launch(finish_reset_outcomes_v246, self.envs, [
         done_wp, w["failed"], w["done"], w["terminated"], w["safety_reason"],
         w["termination_reason"], w["reward"], w["reward_components"], w["v215_disk_penalty"],
         float(self.params.safety_failure_penalty),
     ])
-    from zhang_xue.gpu.kernels.diagnostic_reset_v383 import sync_reset_locks_v414
-    self._launch(sync_reset_locks_v414,self.envs,[
-        done_wp,w['failed'],w['step_blocked'],w['post_step_blocked']])
     self._observe(refresh_blocked)
     return w["obs"], w["mask"]
 

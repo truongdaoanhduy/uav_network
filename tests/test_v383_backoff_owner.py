@@ -1,3 +1,4 @@
+from zhang_xue.gpu.network_view_v418_prepare_starts_v93 import NV418_prepare_starts_v93_0,NV418_prepare_starts_v93_1,NV418_prepare_starts_v93_2
 from zhang_xue.gpu.network_view_v411_qpush_v67 import NV411_qpush_v67_0,NV411_qpush_v67_1,NV411_qpush_v67_2
 import pytest
 import warp as wp
@@ -19,7 +20,7 @@ def draw(s:NetworkBuffersV67,d:SimDimsV67,scenario_kind:int,out:wp.array(dtype=w
             s.source_attempt_count[0,0,0,b]=wp.uint8(4)
     if scenario_kind==2:s.retries[0,0]=wp.uint8(4)
     s.state[0,0]=wp.int8(ST_DIFS);s.deadline[0,0]=0
-    _prepare_starts_v93(s,d,0,0,.1,1e-8)
+    _prepare_starts_v93(NV418_prepare_starts_v93_0(active_slot=s.active_slot,backoff_rem=s.backoff_rem,deadline=s.deadline,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,frozen=s.frozen,gain=s.gain,hello_pending=s.hello_pending,now=s.now,overflow=s.overflow,pending_dst=s.pending_dst,pending_entries=s.pending_entries,pending_expiry=s.pending_expiry),NV418_prepare_starts_v93_1(pending_seq=s.pending_seq,pending_valid=s.pending_valid,q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_pid=s.q_pid,q_seq=s.q_seq,q_src=s.q_src,q_type=s.q_type,q_upstream_ttl=s.q_upstream_ttl,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,rng=s.rng,route_expiry=s.route_expiry),NV418_prepare_starts_v93_2(route_hop=s.route_hop,source_attempt_count=s.source_attempt_count,source_attempt_expiry=s.source_attempt_expiry,source_attempt_key=s.source_attempt_key,state=s.state,stats_drop=s.stats_drop,stats_ttl=s.stats_ttl),d,0,0,.1,1e-8)
     out[0]=s.deadline[0,0]
 
 def wait(scenario_kind):

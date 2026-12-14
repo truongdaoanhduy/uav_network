@@ -1,10 +1,7 @@
-"""Instantaneous RF gain integration, source 802.11b CCA, PHY ACK & RX energy.
-
-The 10ms dynamic PHY resolution is an explicit approximation; unlike the
-historical decode-time-only formula, stored exposure is always gain weighted.
-"""
+"""Source PHY: decode-time desired power, integrated interference, sticky blackout."""
 from zhang_xue.gpu.state_v67 import HAS_WARP
 if HAS_WARP:
+    from zhang_xue.gpu.network_view_v418_source_overlap_energy_v319 import NV418_source_overlap_energy_v319_0,NV418_source_overlap_energy_v319_1
     from zhang_xue.gpu.network_view_v411_source_overlap_energy_v384 import NV411_source_overlap_energy_v384_0,NV411_source_overlap_energy_v384_1,NV411_source_overlap_energy_v384_2
     from zhang_xue.gpu.state_v67 import (HAS_WARP,wp,NetworkBuffersV67,SimDimsV67,
         SOURCE_PHY_ACK_CAP,NEVER_US,ST_TX,ST_TX_ACK,UAVNETSIM_CCA_W)
@@ -46,7 +43,7 @@ if HAS_WARP:
 
     @wp.func
     def _source_overlap_energy_v384(nv_0: NV411_source_overlap_energy_v384_0,nv_1: NV411_source_overlap_energy_v384_1,nv_2: NV411_source_overlap_energy_v384_2,dims:SimDimsV67,e:int,
-                                    until_us:int,tx_p:float,cca_th:float):
+                                    until_us:int,tx_p:float,cca_th:float,decode_th:float=0.0):
         dt=until_us-nv_1.rx_interf_last_us[e,0]
         if dt<=0:return
         frame_dt=float(dt)
@@ -121,19 +118,25 @@ if HAS_WARP:
                             elif ch==6:b6+=received
                             elif ch==11:b11+=received
                             else:nv_2.overflow[e]=wp.uint8(6)
-                if (busy>=cca_th or (dims.source_multichannel!=0 and
-                        (b1>=cca_th or b6>=cca_th or b11>=cca_th))):
+                # RX can decode a signal weaker than the CCA threshold.
+                # This changes billing only; MAC carrier sensing keeps cca_th.
+                rx_threshold=wp.min(cca_th,decode_th) if decode_th>0.0 else cca_th
+                if (busy>=rx_threshold or (dims.source_multichannel!=0 and
+                        (b1>=rx_threshold or b6>=rx_threshold or b11>=rx_threshold))):
                     nv_1.rx_decoded_airtime_us[e,rx]+=dt
         nv_1.rx_interf_last_us[e,0]=until_us
 
     @wp.func
-    def _source_overlap_energy_v319(s:wp.ref[NetworkBuffersV67],dims:SimDimsV67,e:int,
+    def _source_overlap_energy_v319(nv_0: NV418_source_overlap_energy_v319_0,nv_1: NV418_source_overlap_energy_v319_1,dims:SimDimsV67,e:int,
                                     until_us:int,tx_p:float):
-        _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=s.active_slot,direct_ack_dst=s.direct_ack_dst,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,next_hop=s.next_hop,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count),NV411_source_overlap_energy_v384_1(q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,rx_decoded_airtime_us=s.rx_decoded_airtime_us,rx_interf_energy=s.rx_interf_energy,rx_interf_last_us=s.rx_interf_last_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,state=s.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=s.tx_union_airtime_us_v388,overflow=s.overflow),dims,e,until_us,tx_p,float(UAVNETSIM_CCA_W))
+        _source_overlap_energy_v384(NV411_source_overlap_energy_v384_0(active_slot=nv_0.active_slot,direct_ack_dst=nv_0.direct_ack_dst,direct_ack_end=nv_0.direct_ack_end,direct_ack_power_v392=nv_0.direct_ack_power_v392,dsdv_ctrl_arrival=nv_0.dsdv_ctrl_arrival,dsdv_ctrl_head=nv_0.dsdv_ctrl_head,dsdv_ctrl_ids=nv_0.dsdv_ctrl_ids,dsdv_purge_due=nv_0.dsdv_purge_due,frame_tx_power=nv_0.frame_tx_power,gain=nv_0.gain,hello_pending=nv_0.hello_pending,next_hop=nv_0.next_hop,now=nv_0.now,q_arrival=nv_0.q_arrival,q_count=nv_0.q_count),NV411_source_overlap_energy_v384_1(q_dst=nv_0.q_dst,q_expiry=nv_0.q_expiry,q_order=nv_1.q_order,q_type=nv_1.q_type,q_used=nv_1.q_used,radio_alive=nv_1.radio_alive,radio_in_blackout_v396=nv_1.radio_in_blackout_v396,retries=nv_1.retries,route_expiry=nv_1.route_expiry,route_hop=nv_1.route_hop,rx_decoded_airtime_us=nv_1.rx_decoded_airtime_us,rx_interf_energy=nv_1.rx_interf_energy,rx_interf_last_us=nv_1.rx_interf_last_us,rx_rf_exposure_v383=nv_1.rx_rf_exposure_v383,state=nv_1.state),NV411_source_overlap_energy_v384_2(tx_union_airtime_us_v388=nv_1.tx_union_airtime_us_v388,overflow=nv_0.overflow),dims,e,until_us,tx_p,float(UAVNETSIM_CCA_W))
 
     @wp.func
     def _source_frame_sinr_v319(nb_radio_alive: wp.array2d(dtype=wp.uint8),nb_rx_interf_energy: wp.array2d(dtype=wp.float32),nb_rx_rf_exposure_v383: wp.array2d(dtype=wp.float32),dims:SimDimsV67,e:int,
-                 tx:int,rx:int,kind:int,duration:int,noise_w:float)->float:
+                 tx:int,rx:int,kind:int,duration:int,noise_w:float,
+                 gain:wp.array3d(dtype=wp.float32),frame_power:wp.array2d(dtype=wp.float32),
+                 ack_power:wp.array2d(dtype=wp.float32),radio_state:wp.array2d(dtype=wp.int8),
+                 base_w:float)->float:
         if nb_radio_alive[e,tx]==wp.uint8(0) or nb_radio_alive[e,rx]==wp.uint8(0):
             return 0.0
         n=dims.n_radio
@@ -142,4 +145,11 @@ if HAS_WARP:
         sig=nb_rx_rf_exposure_v383[e,idx]
         if sig<=0.0:return 0.0
         dt=float(wp.max(1,duration))
-        return (sig/dt)/(noise_w+nb_rx_interf_energy[e,idx]/dt)
+        # Exposure remains a sticky validity marker for any in-frame blackout.
+        # Desired power uses the captured TX setting and the gain at decode.
+        g=gain[e,tx,rx]
+        if g<=0.0:return 0.0
+        power=_v337_main_tx_w(frame_power,radio_state,dims,e,tx,base_w)
+        if kind>0:
+            power=ack_sidecar_w_v392(ack_power,dims,e,tx,kind-1,base_w)
+        return (power*g)/(noise_w+nb_rx_interf_energy[e,idx]/dt)

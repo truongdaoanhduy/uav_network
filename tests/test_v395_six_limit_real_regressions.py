@@ -52,22 +52,26 @@ def test_t3_limit03_real_neighbor82_observation_cpu_bool_sync_instrument(monkeyp
     assert w._hop_obs_accepts_strict is True
 
 
-def test_t3_limit04_real_neighbor82_matured_pdr_and_metric_names():
+def test_t3_limit04_real_neighbor82_cutoff_pdr_and_metric_names():
     w=new_real(horizon=27)
-    result=evaluate_vectorized(_AlwaysGcsTxAgent(),w,horizon=27,seed=44,eval_tail_silent_steps=12)
-    assert result['eval_matured_valid_episodes']==1.0
+    result=evaluate_vectorized(_AlwaysGcsTxAgent(),w,horizon=27,seed=44,eval_tail_silent_steps=0)
     assert result['eval_invalid_cohort_episodes']==0.0
-    assert result['eval_unmatured_cohort_episodes']==0.0
-    assert result['eval_matured_valid_offered']==result['eval_matured_valid_received']>0
-    assert result['eval_matured_pdr_pct']==100.0
-    assert result['eval_gcs_offered']>=result['eval_matured_valid_offered']
-    assert result['eval_aoi_scope']=='alive_uav_mean_blackout_age_steps_before_PDR_drain_not_GCS_AoI'
+    assert result['eval_policy_steps']==27. and result['eval_drain_steps']==0.
+    offered=result['eval_gcs_offered'];received=result['eval_gcs_received']
+    assert offered>0 and 0<=received<=offered
+    assert result['eval_gcs_cutoff_pdr_pct']==pytest.approx(100.*received/offered)
+    if result['eval_unmatured_packets_at_cutoff']>0:
+        assert result['eval_unmatured_cohort_episodes']==1.
+        assert result['eval_matured_pdr_pct'] is None
+    else:
+        assert result['eval_matured_pdr_pct']==result['eval_gcs_cutoff_pdr_pct']
+    assert result['eval_aoi_scope']=='alive_uav_mean_blackout_age_steps_full_policy_episode_not_GCS_AoI'
     assert result['eval_coverage_scope']=='GCS_true_target_coverage'
-    assert result['eval_energy_scope']=='flight_plus_radio_excluding_retirement_writeoff_j_before_PDR_drain'
+    assert result['eval_energy_scope']=='flight_plus_radio_excluding_retirement_writeoff_j_full_policy_episode'
     assert result['eval_battery_delta_j_mean'] == pytest.approx(
         result['eval_energy_mean'] + result['eval_retirement_writeoff_j_mean'], abs=0.1)
     assert result['eval_collision_scope']=='unsafe_geometry_risk_flag_not_physical_impact'
-    assert result['eval_energy_mean']>1000.0  # prior V395 radio-only ~32.56J at this seed
+    assert result['eval_energy_mean']>1000.0
 
 
 def test_t3_limit05_replay_boundary_overflow_is_not_lossless():

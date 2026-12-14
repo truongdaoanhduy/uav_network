@@ -1,4 +1,4 @@
-name: Frozen V417 baseline regressions
+name: Frozen V418 baseline regressions
 
 on:
   push:
@@ -46,7 +46,7 @@ jobs:
       - name: Verify tracked source SHA256 manifests
         run: python scripts/maintenance/verify_source_manifests.py --check
       - name: Check frozen scenario
-        run: python scripts/maintenance/verify_scenario_lock_v417.py --check
+        run: python scripts/maintenance/verify_scenario_lock_v418.py --check
       - name: Shell syntax
         run: |
           bash -n setup.sh
@@ -78,7 +78,7 @@ jobs:
           python -m pip install -r requirements/cpu.txt
           python -m pip check
       - name: Check frozen scenario
-        run: python scripts/maintenance/verify_scenario_lock_v417.py --check
+        run: python scripts/maintenance/verify_scenario_lock_v418.py --check
       - name: Run every remaining repository test
         env:
           PYTHONPATH: .:research/zhang_xue/src:baselines/matd3_masac/src
@@ -90,5 +90,5 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: v417-full-cpu-regression
+          name: v418-full-cpu-regression
           path: outputs/ci/full_cpu

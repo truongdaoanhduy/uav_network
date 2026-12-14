@@ -100,6 +100,8 @@ class WarpOneHopZeroSyncAdapter(WarpCheckpointMixinV414):
                 learned_ack_power_v392=self.learned_ack_power_v392,
                 horizon=self.horizon,
             )
+        if not self.world.params.coalesce_queued_app_ack_v388:
+            raise ValueError('Canonical V418 adapter requires application ACK coalescing')
 
         # Versioned compact path reads direct decoded HELLO sender slots.
         # It never consumes legacy raw obs[514:549] sqrt-based peer sorting.
@@ -255,6 +257,11 @@ class WarpOneHopZeroSyncAdapter(WarpCheckpointMixinV414):
         exec_cont = cont_action.detach().to(device=self.device, dtype=torch.float32).contiguous()
         chosen_i32 = disc_action.detach().to(device=self.device, dtype=torch.int32).contiguous()
 
+        # A dead UAV cannot execute commands. Ignore its unused policy slots
+        # before whole-world validation, consistently with the RF heads below.
+        exec_cont = torch.where(alive.unsqueeze(-1), exec_cont, torch.zeros_like(exec_cont))
+        chosen_i32 = torch.where(alive, chosen_i32, torch.zeros_like(chosen_i32))
+
         h_w = torch.where(
             alive, self._norm_to_watts(exec_cont[..., 2], P_MAX_W), torch.full_like(self.prior_hello, P_MIN_W)
         )
@@ -369,10 +376,12 @@ class WarpOneHopZeroSyncAdapter(WarpCheckpointMixinV414):
         )
 
         with torch.inference_mode(False), torch.no_grad():
-            self.prior_hello.copy_(h_w)
-            self.prior_data.copy_(d_w)
+            # Controls may be rejected or the world already terminal. Observe
+            # committed radio settings, never an unvalidated action request.
+            self.prior_hello.copy_(wp.to_torch(net_data["hello_power_setting"])[:, :self.num_agents])
+            self.prior_data.copy_(wp.to_torch(net_data["data_power_setting"])[:, :self.num_agents])
             if a_w is not None and self.prior_ack is not None:
-                self.prior_ack.copy_(a_w)
+                self.prior_ack.copy_(wp.to_torch(net_data["ack_power_setting_v392"])[:, :self.num_agents])
         next_obs = self._read_obs()
 
         if auto_reset:

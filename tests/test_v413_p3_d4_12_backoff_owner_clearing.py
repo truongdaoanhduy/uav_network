@@ -12,7 +12,10 @@ SITES={
 @pytest.mark.parametrize("file", list(SITES))
 def test_ack_or_exhaustion_releases_backoff_owner(file):
     s=(ROOT/file).read_text()
-    anchor,remaining,owner=SITES[file]
+    # Array-view names are an ABI detail; preserve the same owner-clear guard.
+    import re
+    s=re.sub(r"\bnv_\d+\.", "s.", s)
+    anchor,remaining,owner=(re.sub(r"\bnv_\d+\.", "s.", v) for v in SITES[file])
     start=s.index(anchor)
     assert remaining in s[start:start+180],file
     assert owner in s[start:start+240],file

@@ -11,6 +11,7 @@ from zhang_xue.gpu.state_v67 import (
     E2E_ACK_FRAME_US,
     NEVER_US,
     PKT_DATA,
+    PENDING_ACK_GRACE_V418,
     PKT_E2E_ACK,
     PKT_TTL_US,
     PDR_RING_V308, PDR_RING_MASK_V308,
@@ -203,6 +204,7 @@ if HAS_WARP:
                                 and int(nv_0.pending_seq[e,r,pend])==evicted_seq
                                 and int(nv_0.pending_dst[e,r,pend])==evicted_dst):
                                 nv_0.pending_expiry[e,r,pend]=wp.min(nv_0.pending_expiry[e,r,pend],cap)
+                                nv_0.pending_valid[e,r,pend]=wp.uint8(PENDING_ACK_GRACE_V418)
                 nv_1.q_used[e, r, victim_phys] = wp.uint8(0)
                 for p in range(victim_pos, cnt-1):
                     nv_1.q_order[e, r, p] = nv_1.q_order[e, r, p+1]
@@ -315,9 +317,9 @@ if HAS_WARP:
                 for p in range(dims.p_cap):
                     if (nb_pending_valid[e,r,p]!=wp.uint8(0)
                             and int(nb_pending_seq[e,r,p])==seq
-                            and int(nb_pending_dst[e,r,p])==dst
-                            and nb_pending_expiry[e,r,p]>cap):
-                        nb_pending_expiry[e,r,p]=cap
+                            and int(nb_pending_dst[e,r,p])==dst):
+                        nb_pending_expiry[e,r,p]=wp.min(nb_pending_expiry[e,r,p],cap)
+                        nb_pending_valid[e,r,p]=wp.uint8(PENDING_ACK_GRACE_V418)
             return
         seq=int(nb_q_seq[e,r,phys]);dst=int(nb_q_dst[e,r,phys])
         for p in range(dims.p_cap):

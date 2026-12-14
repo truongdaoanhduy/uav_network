@@ -1,4 +1,5 @@
 """V402 Domain4: actual Warp DCF / TTL / snapshot / network regression checks."""
+from zhang_xue.gpu.network_view_v418_arm_idle_v67 import NV418_arm_idle_v67_0,NV418_arm_idle_v67_1,NV418_arm_idle_v67_2
 from zhang_xue.gpu.network_view_v411_busy_v67 import NV411_busy_v67_0,NV411_busy_v67_1
 from zhang_xue.gpu.network_view_v411_handle_ack_timeout_v395 import NV411_handle_ack_timeout_v395_0,NV411_handle_ack_timeout_v395_1,NV411_handle_ack_timeout_v395_2
 from zhang_xue.gpu.network_view_v411_select_routable_slot_v67 import NV411_select_routable_slot_v67_0,NV411_select_routable_slot_v67_1
@@ -23,7 +24,7 @@ def busy(s:NetworkBuffersV67,d:SimDimsV67,out:wp.array(dtype=wp.int32)):
     e=wp.tid();out[e]=_busy_v67(NV411_busy_v67_0(active_slot=s.active_slot,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,gain=s.gain,hello_pending=s.hello_pending,now=s.now,q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_expiry=s.q_expiry),NV411_busy_v67_1(q_order=s.q_order,q_type=s.q_type,q_used=s.q_used,radio_alive=s.radio_alive,retries=s.retries,route_expiry=s.route_expiry,route_hop=s.route_hop,state=s.state),d,e,0,0.1,1e-12)
 @wp.kernel
 def arm(s:NetworkBuffersV67,d:SimDimsV67):
-    e=wp.tid();_arm_idle_v67(s,d,e,0,int(s.now[e]),0.1,1e-12)
+    e=wp.tid();_arm_idle_v67(NV418_arm_idle_v67_0(active_slot=s.active_slot,backoff_rem=s.backoff_rem,deadline=s.deadline,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_feed_poll_phase=s.dsdv_feed_poll_phase,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,frozen=s.frozen,gain=s.gain,hello_pending=s.hello_pending,now=s.now,overflow=s.overflow,pending_dst=s.pending_dst,pending_entries=s.pending_entries),NV418_arm_idle_v67_1(pending_expiry=s.pending_expiry,pending_seq=s.pending_seq,pending_valid=s.pending_valid,q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_pid=s.q_pid,q_seq=s.q_seq,q_src=s.q_src,q_type=s.q_type,q_upstream_ttl=s.q_upstream_ttl,q_used=s.q_used,radio_alive=s.radio_alive,radio_in_blackout_v396=s.radio_in_blackout_v396,retries=s.retries,route_expiry=s.route_expiry),NV418_arm_idle_v67_2(route_hop=s.route_hop,source_attempt_count=s.source_attempt_count,source_attempt_expiry=s.source_attempt_expiry,source_attempt_key=s.source_attempt_key,source_listen_poll_due=s.source_listen_poll_due,state=s.state,stats_drop=s.stats_drop,stats_ttl=s.stats_ttl,wait_ack_deadline=s.wait_ack_deadline),d,e,0,int(s.now[e]),0.1,1e-12)
 @wp.kernel
 def expired(s:NetworkBuffersV67,d:SimDimsV67,out:wp.array(dtype=wp.int32)):
     e=wp.tid();out[e]=_neighbor82_frame_expired_v402(s.now,s.q_expiry,d,e,0,0)
@@ -68,13 +69,13 @@ def test_d4_05_xue_blackout_preserves_queued_application_ack_ttl(device):
     assert int(n.data['q_expiry'].numpy()[0,0,0])==1010100
 
 @pytest.mark.parametrize('device',['cpu','cuda:0'])
-def test_d4_09_own_ack_sidecar_prevents_full_duplex_main_tx(device):
+def test_d4_09_own_ack_sidecar_is_excluded_from_source_cca(device):
     if device.startswith('cuda') and not wp.is_cuda_available():pytest.skip('CUDA missing')
     n=network(device);n.data['radio_in_blackout_v396'].zero_()
     setval(n,'direct_ack_end',(0,0),1002000)
     out=wp.zeros(1,dtype=wp.int32,device=device)
     wp.launch(busy,1,[n.state,n.dims,out],device=device)
-    assert int(out.numpy()[0])==1
+    assert int(out.numpy()[0])==0  # owner selected upstream self-ACK exclusion
 
 @pytest.mark.parametrize('device',['cpu','cuda:0'])
 def test_d4_11_e2e_ack_has_bounded_actual_attempts_across_route_flaps(device):
@@ -100,6 +101,11 @@ def test_d4_12_difs_does_not_draw_rng_before_packet_owner_is_selected():
     setval(n,'hello_pending',(0,0),1)
     before=int(n.data['rng'].numpy()[0,0])
     wp.launch(arm,1,[n.state,n.dims],device='cpu')
+    assert int(n.data['state'].numpy()[0,0])==ST_IDLE
+    from tests.test_v415_source_cca_poll import poll_and_arm
+    feed=int(n.data['now'].numpy()[0])+10
+    n.data['now'].fill_(feed)
+    wp.launch(poll_and_arm,1,[n.state,n.dims,feed],device='cpu')
     assert int(n.data['state'].numpy()[0,0])==ST_DIFS
     assert int(n.data['rng'].numpy()[0,0])==before
     assert int(n.data['frozen'].numpy()[0,0])==0

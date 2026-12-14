@@ -350,7 +350,7 @@ if HAS_WARP:
         network_information_gain_reward_v387:bool|None=None,
         swept_penalty_optin:bool|None=None,
         horizon:int|None=None,
-        dsdv_app_ack_priority_v388:bool=False,coalesce_queued_app_ack_v388:bool=False,
+        dsdv_app_ack_priority_v388:bool=False,coalesce_queued_app_ack_v388:bool|None=None,
         source_dynamic_phy_v411:bool=False,dynamic_phy_slices_v411:int=10):
         validate_factory_rf_opts_v411(source_dynamic_phy_v411,dynamic_phy_slices_v411,
                                      source_multichannel,dsdv_anti_farm_v394)
@@ -400,6 +400,10 @@ if HAS_WARP:
             raise ValueError('hello_frame_bytes must be 82,90,110')
         if type(neighbor82_v377) is not bool or (hello_frame_bytes==82)!=neighbor82_v377:
             raise ValueError('V377 neighbor82 must be selected explicitly with 82B HELLO')
+        if coalesce_queued_app_ack_v388 is None:
+            coalesce_queued_app_ack_v388=neighbor82_v377
+        if type(coalesce_queued_app_ack_v388) is not bool:
+            raise ValueError('coalesce_queued_app_ack_v388 must be bool or None')
         if learned_ack_power_v392 is None:
             learned_ack_power_v392=bool(neighbor82_v377)
         if type(learned_ack_power_v392) is not bool:

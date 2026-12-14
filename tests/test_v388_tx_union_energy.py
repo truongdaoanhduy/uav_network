@@ -1,4 +1,5 @@
 """Additive PA airtime differs from the physical union blocking receive."""
+from zhang_xue.gpu.network_view_v418_start_v67 import NV418_start_v67_0,NV418_start_v67_1,NV418_start_v67_2,NV418_start_v67_3
 from zhang_xue.gpu.network_view_v411_source_overlap_energy_v384 import NV411_source_overlap_energy_v384_0,NV411_source_overlap_energy_v384_1,NV411_source_overlap_energy_v384_2
 import pytest
 import warp as wp
@@ -53,7 +54,7 @@ import numpy as np
 
 @wp.kernel
 def start_real_hello(s:NetworkBuffersV67,d:SimDimsV67):
-    _start_v67(s,d,0,0,328,-1,0,1,.1,1.e-9,1.e-12,4.,wp.uint32(1))
+    _start_v67(NV418_start_v67_0(ack_power_setting_v392=s.ack_power_setting_v392,active_slot=s.active_slot,backoff_rem=s.backoff_rem,data_power_setting=s.data_power_setting,deadline=s.deadline,direct_ack_end=s.direct_ack_end,direct_ack_power_v392=s.direct_ack_power_v392,dsdv_ctrl_arrival=s.dsdv_ctrl_arrival,dsdv_ctrl_head=s.dsdv_ctrl_head,dsdv_ctrl_ids=s.dsdv_ctrl_ids,dsdv_purge_due=s.dsdv_purge_due,frame_tx_power=s.frame_tx_power,frozen=s.frozen,gain=s.gain,hello_active_at_us=s.hello_active_at_us,hello_active_pose=s.hello_active_pose,hello_active_xyz=s.hello_active_xyz,hello_offer_pose=s.hello_offer_pose),NV418_start_v67_1(hello_pending=s.hello_pending,hello_power_setting=s.hello_power_setting,next_hop=s.next_hop,now=s.now,overflow=s.overflow,q_arrival=s.q_arrival,q_count=s.q_count,q_dst=s.q_dst,q_expiry=s.q_expiry,q_order=s.q_order,q_seq=s.q_seq,q_src=s.q_src,q_type=s.q_type,q_upstream_ttl=s.q_upstream_ttl,q_used=s.q_used,radio_alive=s.radio_alive,retries=s.retries,route_expiry=s.route_expiry),NV418_start_v67_2(route_hop=s.route_hop,route_xyz=s.route_xyz,rx_corrupt=s.rx_corrupt,rx_interf=s.rx_interf,rx_interf_energy=s.rx_interf_energy,rx_interf_inst=s.rx_interf_inst,rx_interf_last_us=s.rx_interf_last_us,rx_lock=s.rx_lock,rx_lock_direct_ack=s.rx_lock_direct_ack,rx_lock_dur_us=s.rx_lock_dur_us,rx_rf_exposure_v383=s.rx_rf_exposure_v383,rx_sig=s.rx_sig,rx_sig_energy=s.rx_sig_energy,source_attempt_count=s.source_attempt_count,source_attempt_expiry=s.source_attempt_expiry,source_attempt_key=s.source_attempt_key,source_listen_poll_due=s.source_listen_poll_due,state=s.state),NV418_start_v67_3(stats_retransmit_started_v393=s.stats_retransmit_started_v393,tx_pkt_id=s.tx_pkt_id,tx_power_current=s.tx_power_current),d,0,0,328,-1,0,1,.1,1.e-9,1.e-12,4.,wp.uint32(1))
 
 @pytest.mark.parametrize('cumulative',[False,True])
 def test_cross_window_tx_union_has_exact_reset_and_slice_accumulation(cumulative):

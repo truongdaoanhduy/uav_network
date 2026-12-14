@@ -7,7 +7,7 @@ Architecture locked by Adjudicators 2C & 3C:
   ZERO Python loops over ``N`` agents).
 - Supports pure continuous (``disc_dim=0``) and Neighbor82 hybrid (``cont_dim=4 or 5``,
   ``disc_dim=8``) action spaces:
-  * Safe masked ST-Gumbel-Softmax (add Gumbel noise / tau FIRST, THEN mask with -1e9).
+  * Safe masked ST-Gumbel-Softmax (add Gumbel noise / tau FIRST, THEN mask with -inf).
   * Deterministic masked argmax for target discrete actions (no noisy Gumbel in target).
   * Optional differentiable XY unit-disk projection (``project_xy=True`` by default).
   * Full alive-masking: dead agents output zero flight, ``P_min = -1.0`` RF power, and
@@ -31,6 +31,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from baselines_clean.zero_drift_adam_fp32 import ZeroDriftMaskedAdamFP32
+from baselines_clean.categorical_mask_v418 import masked_logits_v418
 
 
 def masked_st_gumbel_softmax(
@@ -41,7 +42,7 @@ def masked_st_gumbel_softmax(
 ) -> Tuple[torch.Tensor, torch.Tensor]:
     """Safe FP32 straight-through masked Gumbel-Softmax.
 
-    Adds Gumbel noise and divides by ``tau`` BEFORE masking invalid entries with ``-1e9``
+    Adds Gumbel noise and divides by ``tau`` BEFORE masking invalid entries with ``-inf``
     so noise never leaks into invalid slots.
 
     Returns:
@@ -56,7 +57,7 @@ def masked_st_gumbel_softmax(
     else:
         scores = logits_f32 / float(tau)
 
-    masked_scores = scores.masked_fill(~valid_mask, -1e9)
+    masked_scores = masked_logits_v418(scores, valid_mask)
     y_soft = F.softmax(masked_scores, dim=-1)
     idx = masked_scores.argmax(dim=-1)
     y_hard = F.one_hot(idx, logits_f32.shape[-1]).to(dtype=torch.float32)

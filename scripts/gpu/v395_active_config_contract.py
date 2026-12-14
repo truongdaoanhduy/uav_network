@@ -23,9 +23,10 @@ _V395_PROFILE_FIELDS={
  'swept_penalty_optin','energy_full_step_preflight',
  'zhang_reward_no_shield','zhang_force_action','v_max_mps',
  'a_max_mps2','uav_safe_distance_m','e_max_j',
+ 'rect_building_height_m',
 }
 _V395_PROFILE_FIELDS.update({'gcs_rf_antenna_height_m', 'confirm_th', 'gcs_x_m', 'continuous_aoi_penalty_w', 'pd', 'pf', 'num_targets', 'rectangular_buildings', 'num_buildings', 'dt_s', 'ds_mf', 'blackout_radius_min_m', 'gcs_target_exclusion_m', 'zhang_padding_margin_m', 'sensor_revisit_cooldown_steps', 'random_geometry', 'launch_radius_m', 'lambda_b', 'blackout_shape_id', 'ds_uncertainty_ceiling', 'w_blocked_motion', 'num_blackouts', 'w_loc_team', 'zhang_require_truth_v395', 'scene_v240', 'blackout_radius_max_m', 'gcs_y_m', 'ds_me', 'fov_radius_m', 'exploration_reward_mode'})
-_EXTRA_FIELDS={'ds_fusion_mode','learned_rf_max_w','blackout_mac_suspend_neighbor82_only'}
+_EXTRA_FIELDS={'ds_fusion_mode','learned_rf_max_w','blackout_mac_suspend_neighbor82_only','coalesce_queued_app_ack_v388'}
 
 
 def load_v395_neighbor82_contract()->dict:
@@ -46,6 +47,8 @@ def load_v395_neighbor82_contract()->dict:
         raise ValueError('V395 production RF max for all 3 learned heads must be 0.1W')
     if sc['blackout_mac_suspend_neighbor82_only'] is not True:
         raise ValueError('V395 Neighbor82 MAC suspend flag must be true')
+    if sc['coalesce_queued_app_ack_v388'] is not True:
+        raise ValueError('V418 canonical queued application ACKs must coalesce')
     from scripts.gpu.train_fullflow_v336 import SCENARIO, SCENARIO_SHA256
     if cfg['source_v336_locked'] != SCENARIO.name:
         raise ValueError('V395 frozen source filename mismatch')
@@ -112,6 +115,7 @@ def validate_v395_neighbor82_runtime(world)->dict:
             'gcs_x_m','gcs_y_m','gcs_z_m','uav_alt_m',
             'ds_mf','ds_me','seed','horizon',
             'source_dynamic_phy_v330','dynamic_phy_slices_v411',
+            'coalesce_queued_app_ack_v388',
         ) if hasattr(p,k)
     }
     report['runtime_verified']=True

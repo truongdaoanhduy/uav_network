@@ -202,6 +202,7 @@ if HAS_WARP:
 
 
 from zhang_xue.gpu.kernels.rect_geometry_v234 import _segment_hits_rect_xy_v234
+from zhang_xue.gpu.kernels.open_rect_v418 import segment_hits_open_rect_v418
 
 if HAS_WARP:
     @wp.kernel
@@ -255,6 +256,11 @@ if HAS_WARP:
                     # the previous step; exiting it is not a new crossing.
                     if wp.abs(x0-cx) > hx or wp.abs(y0-cy) > hy:
                         if _segment_hits_rect_xy_v234(x0,y0,x1,y1,cx,cy,hx,hy) != 0:
+                            crossed_any = 1
+                    elif wp.abs(x0-cx) >= hx or wp.abs(y0-cy) >= hy:
+                        # Boundary contact is not an occupied interior: charge
+                        # a cut through the building, exempt outward/tangent exits.
+                        if segment_hits_open_rect_v418(x0,y0,x1,y1,cx,cy,hx,hy) != 0:
                             crossed_any = 1
                 else:
                     dx1 = x1-cx

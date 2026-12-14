@@ -71,9 +71,9 @@ def test_v256_ci_checks_active_presets_and_clean_release_branch():
     workflow = (ROOT / ".github/workflows/project-governance.yml").read_text()
     assert '"integration/**"' in workflow
     assert "verify_source_manifests.py --check" in workflow
-    # V417 CI collects every remaining test; it no longer names the retired
+    # V418 CI collects every remaining test; it no longer names the retired
     # 20-building/40-target/hidden-BN launcher as the active production suite.
-    assert "verify_scenario_lock_v417.py --check" in workflow
+    assert "verify_scenario_lock_v418.py --check" in workflow
     assert "run_full_regression_v417.py --output outputs/ci/full_cpu" in workflow
     assert "requirements/cpu.txt" in workflow
     assert "submodules: recursive" in workflow

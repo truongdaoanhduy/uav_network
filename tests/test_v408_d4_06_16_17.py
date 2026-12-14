@@ -19,7 +19,7 @@ def test_d4_06_sent_source_pending_grace_is_bounded():
         ('pending_dst',(0,0,0),1),('pending_expiry',(0,0,0),10_000_000),
     ]:setval(n,key,idx,val)
     wp.launch(drop_pending,1,[n.state,n.dims],device='cpu')
-    assert int(n.data['pending_valid'].numpy()[0,0,0])==1
+    assert int(n.data['pending_valid'].numpy()[0,0,0])==2  # bounded ACK grace
     assert int(n.data['pending_expiry'].numpy()[0,0,0])==1_500_000
 
 def test_d4_17_standalone_tx_diagnostic_matches_live_union_energy():

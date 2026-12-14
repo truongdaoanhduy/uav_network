@@ -13,7 +13,7 @@ def test_full_queue_ack_eviction_caps_attempted_data_pending_grace(device):
         enable_peer_telemetry=True,pdr_cohort_v308_optin=True)
     net.dims.enable_pdr_audit=1
     wp.launch(_evict_with_ack,1,[net.state,net.dims,0,1,0],device=device)
-    assert int(net.data["pending_valid"].numpy()[0,0,0])==1
+    assert int(net.data["pending_valid"].numpy()[0,0,0])==2  # bounded ACK grace
     now=int(net.data["now"].numpy()[0])
     assert int(net.data["pending_expiry"].numpy()[0,0,0])==now+500_000
     assert int(net.data["pdr_gcs_offered"].numpy()[0])==2

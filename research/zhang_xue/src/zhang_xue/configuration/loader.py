@@ -7,6 +7,7 @@ The research_3000 profile is intentionally unsupported by the 20x20 kernel.
 from __future__ import annotations
 
 import argparse
+import math
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,8 @@ from zhang_xue.environment.configuration import EnvConfigV54, make_v57_config
 
 
 def _scalar(value: Any, expected: Any, key: str) -> Any:
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ValueError(f"{key} must be finite")
     if isinstance(value, (list, tuple, set, dict)):
         raise ValueError(f"{key} must be a scalar, not {type(value).__name__}")
     if expected is None:

@@ -23,6 +23,11 @@ def test_eval_passes_actual_completion_mask_to_matured_pdr(monkeypatch, eval_hor
         seen.append(np.asarray(mask).copy())
         return original(network, mask)
     monkeypatch.setattr(metrics, 'accumulate_neighbor82_completed_v387', record)
+    if not completed:
+        with pytest.raises(ValueError,match='horizon'):
+            evaluate_vectorized(Silent(), env, horizon=eval_horizon, seed=44)
+        assert seen==[]
+        return
     evaluate_vectorized(Silent(), env, horizon=eval_horizon, seed=44)
     assert seen[0].tolist() == [completed]
 
@@ -36,14 +41,16 @@ class RetiringAdapter(WarpOneHopZeroSyncAdapter):
         return result
 
 
-def test_eval_keeps_retirement_battery_delta_and_separate_oob_metrics():
-    env = RetiringAdapter(1, device='cpu', horizon=8, learned_ack_power_v392=True)
-    result = evaluate_vectorized(Silent(), env, horizon=2, seed=44)
+@pytest.mark.parametrize('env_horizon,expected_oob',[(1,1.),(8,8.)])
+def test_eval_keeps_retirement_battery_delta_and_separate_oob_metrics(env_horizon,expected_oob):
+    env = RetiringAdapter(1, device='cpu', horizon=env_horizon, learned_ack_power_v392=True)
+    result = evaluate_vectorized(Silent(), env, horizon=8, seed=44)
     assert result['eval_retirement_writeoff_j_mean'] >= 63.99
     assert result['eval_oob_rate'] == 1.0
-    # The first tick completes this failed episode. Frozen terminal state
-    # must not count again on the second evaluation tick.
-    assert result['eval_oob_steps_mean'] == 1.0
+    # OOB is a soft risk flag. Count every active policy step, but never
+    # recount a terminal snapshot after the configured horizon.
+    assert result['eval_oob_steps_mean'] == expected_oob
+    assert result['eval_ep_len_mean'] == expected_oob
     assert result['eval_collision_steps_mean'] == 0.0
     assert result['eval_battery_delta_j_mean'] >= result['eval_energy_mean']
-    assert result['eval_energy_scope'] == 'flight_plus_radio_excluding_retirement_writeoff_j_before_PDR_drain'
+    assert result['eval_energy_scope'] == 'flight_plus_radio_excluding_retirement_writeoff_j_full_policy_episode'

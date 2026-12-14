@@ -119,7 +119,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--eval-envs", type=int, default=256)
     p.add_argument("--eval-interval", type=int, default=50)
     p.add_argument("--eval-horizon", type=int, default=200)
-    p.add_argument("--eval-tail-silent-steps", type=int, default=12)
+    p.add_argument("--eval-tail-silent-steps", type=int, default=0,
+        help="V418 Warp evaluation runs the full policy episode; must be 0.")
     p.add_argument("--log-interval", type=int, default=25)
 
     p.add_argument(
@@ -202,6 +203,8 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     if not args.use_warp_world and not args.self_test:
         parser.error("Synthetic environment requires --self-test.")
+    if args.use_warp_world and args.eval_tail_silent_steps != 0:
+        parser.error("V418 Warp evaluation requires --eval-tail-silent-steps 0")
 
     if args.mode == "dual_seed":
         return launch_dual_seed_mode(args)

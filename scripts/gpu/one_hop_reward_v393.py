@@ -61,6 +61,10 @@ def compose_information_reward_v393(*,mission:torch.Tensor,
             oracle_cognitive,oracle_discovery,gcs_information_gain,
             peer_information_gain,radio_energy_j,mac_retry_timeouts)):
         raise ValueError('All reward component tensors must match per-world shape')
+    if mode == 'gcs_c3_strict_v401':
+        # V418 owner decision: exact C3-gated mission reward. Radio remains
+        # funded by the battery ledger and reported independently in KPIs.
+        return mission
     # C3 verified discovery is GCS-delivered credit. A mode that suppresses
     # local cognition must NOT also suppress confirmed GCS discovery.
     # For no-C3 ablations, both Zhang components remain local credit.

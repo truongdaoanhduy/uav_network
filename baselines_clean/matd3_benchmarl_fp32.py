@@ -249,7 +249,7 @@ class CanonicalMATD3FP32(nn.Module):
                     next_obs, next_alive, batch.get("next_valid_disc_mask", None)
                 )
                 # Deterministic masked argmax (zero Gumbel noise in Bellman target)
-                masked_next_logits = next_disc_logits.masked_fill(~next_valid_disc, -1e9)
+                masked_next_logits = masked_logits_v418(next_disc_logits, next_valid_disc)
                 next_idx = masked_next_logits.argmax(dim=-1)
                 next_oh = F.one_hot(next_idx, self.disc_dim).to(dtype=torch.float32)
                 next_oh, _ = self.adapter.apply_discrete_dead_mask(next_oh, next_idx, next_alive)

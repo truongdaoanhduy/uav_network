@@ -24,7 +24,13 @@ def test_packet_payload_uses_sender_saved_before_rx_lock_clear():
     assert "tx_node: int" in mac
     section = mac.split("def _deliver_data_v67(", 1)[1].split("\n    @wp.func", 1)[0]
     assert "int(s.rx_lock[e, rx])" not in section, "rx_lock is cleared before delivery"
-    assert "_deliver_data_v67(s, dims, e, rx, tx, slot, src, seq)" in events
+    import ast
+    calls=[n for n in ast.walk(ast.parse(events)) if isinstance(n,ast.Call)
+           and isinstance(n.func,ast.Name) and n.func.id=='_deliver_data_v67']
+    assert calls
+    # Narrow array-view arguments precede the unchanged payload identity.
+    assert all([ast.unparse(a) for a in call.args[-7:]]==
+               ['dims','e','rx','tx','slot','src','seq'] for call in calls)
 
 
 def test_gpu_receive_threshold_default_matches_cpu_snr_decode():

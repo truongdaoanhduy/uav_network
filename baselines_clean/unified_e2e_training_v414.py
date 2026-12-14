@@ -293,7 +293,8 @@ def run_training_process(
                     )
                     print(
                         f"  [EVAL inline step={step}] ret={last_eval['eval_return_mean']:.3f} "
-                        f"pdr={(str(round(last_eval['eval_matured_pdr_pct'], 1)) if last_eval['eval_matured_pdr_pct'] is not None else 'N/A')}% "
+                        f"pdr_cutoff={_fmt_eval_optional_v405(last_eval.get('eval_gcs_cutoff_pdr_pct',last_eval.get('eval_matured_pdr_pct')))}% "
+                        f"pending_ttl={_fmt_eval_optional_v405(last_eval.get('eval_unmatured_packets_at_cutoff'))} "
                         f"aoi={_fmt_eval_optional_v405(last_eval['eval_aoi_mean'])} "
                         f"cov={last_eval['eval_coverage_mean']:.3f} "
                         f"E={last_eval['eval_energy_mean']:.3f} "
@@ -315,7 +316,8 @@ def run_training_process(
                         print(
                             f"  [EVAL async@{int(last_eval['train_outer_step'])}] "
                             f"ret={last_eval['eval_return_mean']:.3f} "
-                            f"pdr={(str(round(last_eval['eval_matured_pdr_pct'], 1)) if last_eval['eval_matured_pdr_pct'] is not None else 'N/A')}% "
+                            f"pdr_cutoff={_fmt_eval_optional_v405(last_eval.get('eval_gcs_cutoff_pdr_pct',last_eval.get('eval_matured_pdr_pct')))}% "
+                        f"pending_ttl={_fmt_eval_optional_v405(last_eval.get('eval_unmatured_packets_at_cutoff'))} "
                             f"aoi={_fmt_eval_optional_v405(last_eval['eval_aoi_mean'])} "
                             f"cov={last_eval['eval_coverage_mean']:.3f}",
                             flush=True,

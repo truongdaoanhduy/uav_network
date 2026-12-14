@@ -41,6 +41,9 @@ def accumulate_neighbor82_completed_v387(network,done_mask,old=None):
         mean_e2e_delay_ms=None,completed_pdr_percent=None,
         matured_valid_completed_episodes_v393=0,matured_valid_offered_v393=0,
         matured_valid_received_v393=0,matured_valid_pdr_percent_v393=None)
+    # Packet-level censoring, distinct from the number of affected episodes.
+    # Historical aggregate checkpoints cannot reconstruct earlier snapshots.
+    r.setdefault('unmatured_packets_at_cutoff_v418',None if old else 0)
     if 'valid_completed_episodes' not in r:
         # V387 checkpoints retain whole-run values, but an invalid history
         # cannot be decomposed retroactively. Do not invent missing counts.
@@ -58,6 +61,11 @@ def accumulate_neighbor82_completed_v387(network,done_mask,old=None):
                  matured_valid_pdr_percent_v393=None,
                  matured_v393_history_unrecoverable=bool(old and r['completed_episodes']))
     for x in completed_neighbor82_before_reset_v387(network,done_mask):
+        packet_count=x.get('active_unmatured_cohorts_in_ring')
+        if packet_count is None:
+            r['unmatured_packets_at_cutoff_v418']=None
+        elif r['unmatured_packets_at_cutoff_v418'] is not None:
+            r['unmatured_packets_at_cutoff_v418'] += int(packet_count)
         if (not x['cohort_invalid'] and x['pdr_matured_at_cutoff']
                 and int(x['generated_to_gcs'])>0):
             r['matured_valid_completed_episodes_v393']+=1

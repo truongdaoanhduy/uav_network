@@ -118,7 +118,7 @@ def test_e07_stream_transition_establishes_gpu_dependency_without_host_wait():
     from baselines_clean.warp_torch_stream_scope_v414 import adapter_stream_scope_v414
     source=inspect.getsource(adapter_stream_scope_v414)
     assert 'current.wait_stream(previous)' in source
-    assert 'sync_exit=False' in source
+    assert 'sync_exit=True' in source
 
 
 def test_e15_direct_world_radio_default_strict_auto_by_device():

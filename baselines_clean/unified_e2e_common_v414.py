@@ -11,10 +11,9 @@ Resolves all runner gaps identified by Scout A & B:
      ``world.export_state_dict()`` or ``world_arrays``) or synthetic env, adapter priors,
      ``step``, ``total_updates``, ``obs``, and all RNG states (``random``, ``numpy``,
      ``torch``, ``cuda``) with atomic ``.tmp -> .replace()`` writes.
-  2. True Terminal Matured-PDR + AoI + Coverage + Energy + Collision Vectorized Eval
-     (``T3-LIMIT-04``): runs with ``auto_reset=False`` and a configurable traffic-free
-     TTL drain tail (``--eval-tail-silent-steps 12``) so terminal episode metrics are
-     captured BEFORE any reset wipes them, with ZERO ``.item()`` inside the horizon loop.
+  2. Full-policy terminal evaluation with ``auto_reset=False``: all episode
+     KPIs and cutoff PDR are captured before reset. V418 reports unresolved
+     packets explicitly; matured PDR is defined only for TTL-mature cohorts.
   3. Uniform Random Warmup before ``learning_starts`` (``[-1, 1]`` continuous + uniform
      valid discrete routes) instead of untrained actor + small noise.
   4. Zero-Sync Warp Adapter (``strict_host_checks=False``, removes redundant ``obs_pre``

@@ -46,6 +46,8 @@ def test_missing_route_packet_waits_for_independent_original_600ms_poll(device):
     n.step(duration_us=1,max_events=4096)
     assert int(n.data['now'].numpy()[0])==600_000
     assert int(n.data['q_expiry'].numpy()[0,0,n.dims.q_cap])==0
+    assert int(n.data['state'].numpy()[0,0])==ST_IDLE
+    n.step(duration_us=10,max_events=4096)  # source feed admission precedes DIFS
     assert int(n.data['state'].numpy()[0,0])==ST_DIFS
     assert int(n.data['deadline'].numpy()[0,0])==600_060
     assert int(n.data['overflow'].numpy()[0])==0

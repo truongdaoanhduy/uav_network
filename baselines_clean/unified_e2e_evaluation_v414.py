@@ -11,15 +11,20 @@ def evaluate_vectorized(
     eval_env: Any,
     horizon: int,
     seed: int = 10_000,
-    eval_tail_silent_steps: int = 12,
+    eval_tail_silent_steps: int = 0,
 ) -> Dict[str, float]:
     """Vectorized terminal evaluation with ZERO ``.item()`` inside the horizon loop.
 
-    Runs with ``auto_reset=False`` so early-terminating environments freeze their
-    terminal state (PDR cohorts, AoI, coverage, energy, collisions) instead of being
-    wiped by ``auto_reset_gpu()``. During the final ``eval_tail_silent_steps`` steps,
-    discrete routing is forced to ``SILENT (0)`` so offered GCS packets mature past TTL.
+    V418 runs the full policy episode and reports PDR at its actual cutoff.
+    Unresolved cohorts remain censored; TTL maturity is never inferred by
+    advancing a terminated episode. The old tail is synthetic-test-only.
     """
+    horizon_i = int(horizon)
+    env_horizon = getattr(eval_env, 'horizon', None)
+    if env_horizon is not None and horizon_i < int(env_horizon):
+        raise ValueError('evaluation horizon must be >= eval_env.horizon')
+    if isinstance(eval_env, WarpOneHopZeroSyncAdapter) and int(eval_tail_silent_steps) != 0:
+        raise ValueError('V418 full-policy Warp evaluation requires a zero silent tail')
     t0 = time.perf_counter()
     obs = eval_env.reset(seed=seed)
     device = obs.device
@@ -190,6 +195,12 @@ def evaluate_vectorized(
         result["eval_matured_valid_received"] = float(score["matured_valid_received_v393"])
         result["eval_invalid_cohort_episodes"] = float(score["invalid_episodes"])
         result["eval_unmatured_cohort_episodes"] = float(score["unmatured_episodes"])
+        pending_count=score.get("unmatured_packets_at_cutoff_v418")
+        result["eval_unmatured_packets_at_cutoff"] = float(pending_count) if pending_count is not None else None
+        result["eval_aoi_scope"] = "alive_uav_mean_blackout_age_steps_full_policy_episode_not_GCS_AoI"
+        result["eval_energy_scope"] = "flight_plus_radio_excluding_retirement_writeoff_j_full_policy_episode"
+        result["eval_alive_scope"] = "post_step_alive_over_full_policy_episode"
+        result["eval_gcs_tx_scope"] = "pre_step_alive_actor_GCS_actions_over_full_policy_episode"
         result["eval_pdr_scope"] = "completed_valid_TTL_matured_cohorts_only"
         result["eval_gcs_cutoff_pdr_pct"] = (
             float(score["completed_pdr_percent"])
@@ -310,7 +321,7 @@ def _async_eval_worker(
             eval_env,
             horizon=int(args_dict["eval_horizon"]),
             seed=int(args_dict["seed"]) + 10_000,
-            eval_tail_silent_steps=int(args_dict.get("eval_tail_silent_steps", 12)),
+            eval_tail_silent_steps=int(args_dict.get("eval_tail_silent_steps", 0)),
         )
         metrics["train_outer_step"] = float(step_idx)
         result_queue.put(metrics)
