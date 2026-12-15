@@ -9,7 +9,8 @@ ROOT=Path(__file__).resolve().parents[1]
 LOCK=ROOT/"research/zhang_xue/SCENARIO_LOCK_V418.json"
 
 def test_current_v418_snapshot_and_parent():
-    assert check_lock(ROOT,LOCK)==[]
+    from scripts.maintenance.verify_scenario_lock_v419 import check_lock as active_check
+    assert active_check(ROOT,ROOT/"research/zhang_xue/SCENARIO_LOCK_V419.json")==[]
     p=ROOT/"research/zhang_xue/SCENARIO_LOCK_V417.json"
     assert hashlib.sha256(p.read_bytes()).hexdigest()==PARENT_SHA256
 

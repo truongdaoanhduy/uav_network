@@ -59,8 +59,8 @@ class ScenarioLockTests(unittest.TestCase):
 
     def test_actual_repository_lock_passes(self):
         root = Path(__file__).resolve().parents[1]
-        from scripts.maintenance.verify_scenario_lock_v418 import check_lock as active_check
-        self.assertEqual(active_check(root,root/'research/zhang_xue/SCENARIO_LOCK_V418.json'),[])
+        from scripts.maintenance.verify_scenario_lock_v419 import check_lock as active_check
+        self.assertEqual(active_check(root,root/'research/zhang_xue/SCENARIO_LOCK_V419.json'),[])
 
 
 if __name__ == '__main__':

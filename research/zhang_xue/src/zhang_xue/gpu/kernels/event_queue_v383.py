@@ -273,8 +273,7 @@ if HAS_WARP:
                     # Admit on feed_packet's grid, then wait_idle_channel's
                     # SLOT_DURATION grid. Freeing the channel is not a poll.
                     nv_0.backoff_rem[e,r+dims.n_radio]=owner_pid
-                    delay=dims.slot_us if admitted else feed_delay
-                    nv_2.source_listen_poll_due[e,r+dims.n_radio]=t+delay
+                    nv_2.source_listen_poll_due[e,r+dims.n_radio]=t+dims.slot_us
                 return
             nv_2.state[e,r]=wp.int8(ST_DIFS)
             if not same_owner:

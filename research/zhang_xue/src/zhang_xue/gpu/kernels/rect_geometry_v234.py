@@ -18,22 +18,24 @@ if HAS_WARP:
         tx1 = 1.0
         dx = x1 - x0
         dy = y1 - y0
+        rx0 = x0 - cx
+        ry0 = y0 - cy
         if wp.abs(dx) < 1.0e-9:
-            if x0 < cx-hw or x0 > cx+hw:
+            if wp.abs(rx0) > hw:
                 return 0
         else:
-            lo = (cx-hw-x0)/dx
-            hi = (cx+hw-x0)/dx
+            lo = (-hw - rx0) / dx
+            hi = (hw - rx0) / dx
             tx0 = wp.max(tx0,wp.min(lo,hi))
             tx1 = wp.min(tx1,wp.max(lo,hi))
             if tx0 > tx1:
                 return 0
         if wp.abs(dy) < 1.0e-9:
-            if y0 < cy-hh or y0 > cy+hh:
+            if wp.abs(ry0) > hh:
                 return 0
         else:
-            lo = (cy-hh-y0)/dy
-            hi = (cy+hh-y0)/dy
+            lo = (-hh - ry0) / dy
+            hi = (hh - ry0) / dy
             tx0 = wp.max(tx0,wp.min(lo,hi))
             tx1 = wp.min(tx1,wp.max(lo,hi))
             if tx0 > tx1:
@@ -89,14 +91,16 @@ if HAS_WARP:
         dx = x1-x0
         dy = y1-y0
         dz = z1-z0
+        rx0 = x0-cx
+        ry0 = y0-cy
         if wp.abs(dx) >= 1.0e-9:
-            a=(cx-hw-x0)/dx
-            b=(cx+hw-x0)/dx
+            a=(-hw-rx0)/dx
+            b=(hw-rx0)/dx
             t0=wp.max(t0,wp.min(a,b))
             t1=wp.min(t1,wp.max(a,b))
         if wp.abs(dy) >= 1.0e-9:
-            a=(cy-hh-y0)/dy
-            b=(cy+hh-y0)/dy
+            a=(-hh-ry0)/dy
+            b=(hh-ry0)/dy
             t0=wp.max(t0,wp.min(a,b))
             t1=wp.min(t1,wp.max(a,b))
         if wp.abs(dz) >= 1.0e-9:

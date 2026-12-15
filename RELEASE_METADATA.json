@@ -1,91 +1,19 @@
 {
-  "schema": "V418_VERIFIED_AUDIT_SCENARIO",
-  "date_local": "2026-12-14",
+  "schema": "V419_RTB_CORRECTIONS",
+  "date_local": "2026-12-15",
   "timezone": "Asia/Saigon",
-  "base_commit": "dfffa17a57f3b3587d0c31ae5e9f80a3285892c4",
-  "branch": "fix/v418-verified-audit-defects-20261214",
-  "state": "VERIFIED_SCENARIO_FROZEN",
+  "base_commit": "37575d0efd6fcb049ba8a0c5027bd9631cfe9936",
+  "branch": "fix/v419-boundary-retry-poll-20261215",
   "pushed": false,
   "merged_to_main": false,
-  "source_lock": "research/zhang_xue/SCENARIO_LOCK_V418.json",
-  "immutable_parent_lock": "research/zhang_xue/SCENARIO_LOCK_V417.json",
-  "runbook": "docs/V418_SCENARIO_FREEZE_VI.md",
-  "audit_resolution": "docs/V418_AUDIT_RESOLUTION_VI.md",
+  "source_lock": "research/zhang_xue/SCENARIO_LOCK_V419.json",
+  "immutable_parent_lock": "research/zhang_xue/SCENARIO_LOCK_V418.json",
+  "runbook": "docs/V419_RTB_FIXES_VI.md",
   "convergence_in_scope": false,
-  "full_repository_collected_nodes": 4520,
-  "full_repository_junit_records": 4827,
-  "full_repository_failures": 0,
-  "full_repository_errors": 0,
-  "full_repository_skipped": 368,
-  "baseline_cpu_passed": 750,
-  "baseline_cpu_skipped": 174,
-  "baseline_cuda_passed": 922,
-  "baseline_cuda_skipped": 2,
-  "memcheck_cuda_cases_passed": 15,
-  "memcheck_cuda_errors": 0,
-  "choices": {
-    "reward": "pure_mission_zhang_c3",
-    "evaluation": "complete_policy_episode_then_cutoff_with_unresolved",
-    "direct_ack": "source_overlap_own_ack_excluded_from_cca",
-    "desired_signal": "captured_frame_power_times_decode_time_gain",
-    "ds": "zhang_ieee_eq16_max",
-    "eta": 0,
-    "observation_dim": 91,
-    "phy": "frozen_1s",
-    "rf_heads_learned": [
-      "HELLO",
-      "DATA",
-      "ACK"
-    ],
-    "rf_power_max_w": 0.1
-  },
-  "training_matrix_result": "6/6 PASS: both algorithms complete 1000-step training/evaluation, full-session resume to 1008, and 1024-world scale smoke",
-  "full_repository_passed": 4459,
-  "training_matrix": [
-    {
-      "name": "matd3_e2e",
-      "exit_code": 0,
-      "outer_steps": 1000,
-      "env_steps": 8000,
-      "updates": 1986
-    },
-    {
-      "name": "matd3_resume",
-      "exit_code": 0,
-      "outer_steps": 1008,
-      "env_steps": 8064,
-      "updates": 2002
-    },
-    {
-      "name": "masac_e2e",
-      "exit_code": 0,
-      "outer_steps": 1000,
-      "env_steps": 8000,
-      "updates": 1986
-    },
-    {
-      "name": "masac_resume",
-      "exit_code": 0,
-      "outer_steps": 1008,
-      "env_steps": 8064,
-      "updates": 2002
-    },
-    {
-      "name": "matd3_1024",
-      "exit_code": 0,
-      "outer_steps": 24,
-      "env_steps": 24576,
-      "updates": 40
-    },
-    {
-      "name": "masac_1024",
-      "exit_code": 0,
-      "outer_steps": 24,
-      "env_steps": 24576,
-      "updates": 40
-    }
+  "corrections": [
+    "RTB-01 FP32 centered slab geometry",
+    "RTB-02 retry busy poll waits slot_us"
   ],
-  "tag": "scenario/v418-verified-20261214",
-  "core_commit": "a9118e8a3588c031e8d70c9df92e25cb81abfbe5",
-  "baseline_cpu_cuda_union": "verified in delivery receipt after exact testcase-ID comparison"
+  "parent_release_metadata_sha256": "f3d556ea2088b14c1db050787d635cdfb700364a19e01d160c991c490c38ecb2",
+  "verification_evidence": "V419 delivery report and original RED/GREEN/JUnit logs; V418 statistics are not reused as V419 test results"
 }
