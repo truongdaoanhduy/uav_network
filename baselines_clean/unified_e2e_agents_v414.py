@@ -38,8 +38,11 @@ def build_agent(
     *,
     num_envs: int = 1024,
     xy_geometry: str = "radial_disk",
+    tau: float = 0.005,
 ) -> Any:
     """Instantiate canonical MATD3/MASAC with isolated deterministic seeding."""
+    if not math.isfinite(float(tau)) or not (0.0 < float(tau) <= 1.0):
+        raise ValueError(f"Target-network Polyak tau must be finite and in (0, 1], got {tau!r}")
     algo_l = algo.lower()
     fork_devices = [device.index] if device.type == "cuda" and device.index is not None else []
     with torch.random.fork_rng(devices=fork_devices):
@@ -54,6 +57,7 @@ def build_agent(
             disc_dim=disc_dim,
             share_param=share_param,
             device=device,
+            tau=float(tau),
             p_min_w=P_MIN_W,
             p_max_w=P_MAX_W,
             power_cap_w=P_MAX_W,

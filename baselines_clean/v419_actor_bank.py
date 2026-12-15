@@ -1,0 +1,169 @@
+"""V419 immutable actor-only snapshot bank for deferred paired Val100/Test1000.
+
+Source-canonical MATD3/MASAC actor weights only. NOT a full-session checkpoint.
+Before resuming a full-session checkpoint, snapshots newer than that saved
+training step are quarantined (if and only if the bank was not finalized).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+import torch
+
+SCHEMA = 'V419_DEFERRED_ACTOR_BANK_1'
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with Path(path).open('rb') as f:
+        for piece in iter(lambda:f.read(1<<20),b''):
+            h.update(piece)
+    return h.hexdigest()
+
+
+def expected_steps(end: int, stride: int) -> list[int]:
+    if type(end) is not int or end<0 or type(stride) is not int or stride<1:
+        raise ValueError('Invalid actor snapshot step/stride')
+    steps=list(range(0,end+1,stride))
+    if steps[-1]!=end:
+        steps.append(end)
+    return steps
+
+
+def _atomic_json(path:Path,data:dict)->None:
+    path.parent.mkdir(parents=True,exist_ok=True)
+    tmp=path.with_name(path.name+'.'+uuid4().hex+'.tmp')
+    try:
+        tmp.write_text(json.dumps(data,indent=2,ensure_ascii=False,allow_nan=False)+'\n',encoding='utf8')
+        os.replace(tmp,path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def read_bank(root:Path,*,verify_files:bool=True,require_complete:bool=True)->dict:
+    root=Path(root)
+    bank=json.loads((root/'manifest.json').read_text(encoding='utf8'))
+    if bank.get('schema')!=SCHEMA:
+        raise ValueError('Unsupported V419 actor bank schema')
+    if require_complete and not bank.get('complete'):
+        raise ValueError('Actor bank incomplete: finish training before deferred evaluation')
+    steps=[int(x['vector_step']) for x in bank['snapshots']]
+    if steps and steps != sorted(set(steps)):
+        raise ValueError('Nonmonotone actor bank history')
+    if require_complete and steps!=expected_steps(int(bank['final_step']),int(bank['stride'])):
+        raise ValueError('Missing expected periodic/final actor snapshots')
+    for s in bank['snapshots']:
+        path=root/s['file']
+        if path.parent!=root or not path.name.startswith('actor_step'):
+            raise ValueError('Unexpected actor bank path')
+        if verify_files and (not path.is_file() or sha256_file(path)!=s['sha256']
+                             or path.stat().st_size!=s['bytes']):
+            raise ValueError(f'Actor snapshot SHA256/size mismatch at step {s["vector_step"]}')
+    return bank
+
+
+class V419ActorBank:
+    def __init__(self,root:Path,*,algo:str,seed:int,train_envs:int,stride:int,
+                 horizon:int,obs_dim:int,cont_dim:int,disc_dim:int,
+                 tau:float,xy_geometry:str,share_param:bool,
+                 source_digest:str,resume_step:int|None=None):
+        if algo not in ('matd3','masac') or seed!=44 or train_envs<=0 or stride<=0:
+            raise ValueError('V419 actor bank requires MATD3/MASAC, seed44, valid envs/stride')
+        self.root=Path(root)
+        self.root.mkdir(parents=True,exist_ok=True)
+        self.meta=dict(schema=SCHEMA,algo=algo,seed=int(seed),train_envs=int(train_envs),
+            stride=int(stride),horizon=int(horizon),obs_dim=int(obs_dim),
+            cont_dim=int(cont_dim),disc_dim=int(disc_dim),tau=float(tau),
+            xy_geometry=str(xy_geometry),share_param=bool(share_param),
+            source_digest=str(source_digest))
+        mf=self.root/'manifest.json'
+        if resume_step is None:
+            if mf.exists() or any(self.root.iterdir()):
+                raise FileExistsError('Refusing to overwrite existing actor bank; resume or choose new run folder')
+            self.manifest={**self.meta,'snapshots':[],'complete':False,'final_step':None}
+            _atomic_json(mf,self.manifest)
+        else:
+            self.manifest=read_bank(self.root,require_complete=False)
+            for key,v in self.meta.items():
+                if self.manifest.get(key)!=v:
+                    raise ValueError(f'Actor bank training contract mismatch: {key}')
+            step=int(resume_step)
+            if self.manifest['complete']:
+                raise ValueError('Cannot overwrite a FINALIZED actor bank during training resume')
+            previous=[x for x in self.manifest['snapshots'] if x['vector_step']<=step]
+            if [x['vector_step'] for x in previous]!=list(range(0,step+1,stride)):
+                raise ValueError('Actor bank missing snapshots before resume checkpoint')
+            future=[x for x in self.manifest['snapshots'] if x['vector_step']>step]
+            if future:
+                # Keep stale outputs for provenance rather than deleting them.
+                q=self.root/f'orphaned_after_resume_at_{step:08d}_{uuid4().hex[:8]}'
+                q.mkdir()
+                for x in future:
+                    (self.root/x['file']).replace(q/x['file'])
+                _atomic_json(q/'quarantine.json',{'checkpoint_step':step,'superseded_snapshots':future})
+                self.manifest['snapshots']=previous
+                _atomic_json(mf,self.manifest)
+
+    def capture(self,agent:Any,*,step:int,updates:int,completed_episodes:int,
+                final:bool=False)->bool:
+        if self.manifest['complete']:
+            raise ValueError('Cannot append to finalized actor bank')
+        if step<0 or updates<0 or completed_episodes<0:
+            raise ValueError('Invalid actor snapshot counters')
+        if step%self.meta['stride']!=0 and not final:
+            return False
+        recs=self.manifest['snapshots']
+        if recs and step==recs[-1]['vector_step']:
+            if not final:
+                raise ValueError('Duplicate actor capture')
+            self.manifest['complete']=True
+            self.manifest['final_step']=step
+            _atomic_json(self.root/'manifest.json',self.manifest)
+            return False
+        expected=list(range(0,step+1,self.meta['stride']))
+        expected=[x for x in expected if x<step]
+        if [x['vector_step'] for x in recs]!=expected:
+            raise ValueError('Actor snapshot cadence gap or nonmonotonic step')
+        if (int(agent.obs_dim)!=self.meta['obs_dim'] or
+            int(agent.cont_dim)!=self.meta['cont_dim'] or
+            int(agent.disc_dim)!=self.meta['disc_dim'] or
+            asdict(agent.cfg).get('tau')!=self.meta['tau']):
+            raise ValueError('Actor snapshot architecture/tau mismatch')
+        sd={k:v.detach().to(device='cpu',copy=True).contiguous()
+            for k,v in agent.actor.state_dict().items()}
+        if not sd or any(not bool(torch.isfinite(t).all()) for t in sd.values()):
+            raise ValueError('Empty/nonfinite actor weights')
+        name=f'actor_step{step:08d}.pt'
+        target=self.root/name
+        if target.exists():
+            raise FileExistsError('Actor snapshot file already exists: corruption/interrupted commit')
+        payload=dict(**self.meta,vector_step=int(step),
+                     optimizer_updates=int(updates),completed_episodes=int(completed_episodes),
+                     actor_state=sd)
+        payload['schema']='V419_ACTOR_ONLY_1'
+        tmp=self.root/(name+'.'+uuid4().hex+'.tmp')
+        try:
+            # Passing an opened file gives a stable PyTorch ZIP root name
+            # instead of serializing a random .tmp basename into the archive.
+            with tmp.open('wb') as stream:
+                torch.save(payload,stream)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(tmp,target)
+        finally:
+            tmp.unlink(missing_ok=True)
+        recs.append(dict(file=name,vector_step=int(step),
+                         transitions=int(step)*self.meta['train_envs'],
+                         optimizer_updates=int(updates),completed_episodes=int(completed_episodes),
+                         sha256=sha256_file(target),bytes=target.stat().st_size))
+        if final:
+            self.manifest['complete']=True
+            self.manifest['final_step']=int(step)
+        _atomic_json(self.root/'manifest.json',self.manifest)
+        return True

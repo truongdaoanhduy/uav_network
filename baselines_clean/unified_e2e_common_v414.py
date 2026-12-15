@@ -69,10 +69,12 @@ FULL_CKPT_SCHEMA: str = "V395_UNIFIED_E2E_FULL_SESSION"
 # output paths, but do not silently resume a different numerical experiment.
 _CHECKPOINT_CONFIG_KEYS = (
     "algo", "seed", "share_param", "num_envs", "replay_steps_per_env",
-    "boundary_capacity", "batch_size", "utd", "warmup_outer_steps",
+    "boundary_capacity", "batch_size", "utd", "tau", "warmup_outer_steps",
     "horizon", "obs_dim", "cont_dim", "disc_dim", "use_warp_world",
     "reward_mode", "xy_geometry", "strict_host_checks", "compile",
     "eval_envs", "eval_interval", "eval_horizon", "eval_tail_silent_steps",
+    "training_fig10_metrics", "actor_snapshot_every",
+    "training_top20", "top20_min_episodes",
 )
 
 

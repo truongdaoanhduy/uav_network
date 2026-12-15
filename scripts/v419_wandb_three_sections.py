@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""V419: synchronize THREE W&B chart sections from verified local records.
+
+Training=completed-episode windows; Evaluation=Actor150 paired Val100 ONLY;
+Test=one Best Actor Test1000 summary and six distributions. Top20 data is
+never uploaded. All W&B history values are numeric scalars/histogram bins.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import sys
+
+ROOT=Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0,str(ROOT))
+
+from baselines_clean.v419_wandb_three_sections import (
+    ThreeSectionWandb,training_point,evaluation_points,build_test_payload,
+)
+from baselines_clean.v419_actor_bank import read_bank
+from scripts.v419_deferred_val100_test1000 import _read_completed_validation
+
+
+def local_phase_data(run_dir:Path, *,phase:str='all')->dict:
+    root=Path(run_dir)
+    if phase not in ('all','training','evaluation','test'):
+        raise ValueError('Unexpected W&B phase')
+    requested=lambda p:phase in ('all',p)
+    result=dict(training=[],evaluation=[],test=None,best=None)
+    tp=root/'fig10_training_windows.jsonl'
+    if requested('training') and tp.is_file():
+        previous=0
+        for line in tp.read_text(encoding='utf8').splitlines():
+            window=json.loads(line)
+            step=int(window['train_outer_step_end'])
+            if step<=previous:raise ValueError('Training plot windows not strictly ascending')
+            previous=step
+            result['training'].append(training_point(window,step=step))
+    ed=root/'deferred_val100_test1000'
+    bp=root/'actor_bank'
+    if requested('evaluation') and (ed/'validation_snapshots.jsonl').exists():
+        bank=read_bank(bp,verify_files=True,require_complete=True)
+        if bank.get('stride')!=150:
+            raise ValueError('Only Actor150 is allowed in Evaluation charts')
+        rows=_read_completed_validation(ed/'validation_snapshots.jsonl',bank,episodes=100)
+        if len(rows)!=len(bank['snapshots']):
+            raise ValueError('All Actor150 Val100 snapshots must exist before plotting')
+        result['evaluation']=evaluation_points(rows)
+    if requested('test') and (ed/'complete.json').is_file():
+        summary=json.loads((ed/'complete.json').read_text(encoding='utf8'))
+        if (summary.get('status')!='COMPLETE' or summary.get('heldout_episodes')!=1000
+                or not summary.get('test_selection_leakage') is False):
+            raise ValueError('W&B Test requires complete, best-only heldout Test1000')
+        best=json.loads((ed/'best_validation.json').read_text(encoding='utf8'))
+        test=json.loads((ed/'heldout_test.json').read_text(encoding='utf8'))
+        if (summary['selected_actor_step']!=best['best_actor_step'] or
+                summary['selected_actor_sha256']!=best['best_actor_sha256'] or
+                summary['selected_actor_sha256']!=test['actor_sha256']):
+            raise ValueError('Validation winner / final test checkpoint SHA mismatch')
+        result['test'],result['best']=test,best
+    if phase=='training' and not result['training']:
+        raise ValueError('Training plot windows unavailable')
+    if phase=='evaluation' and not result['evaluation']:
+        raise ValueError('Val100 Actor150 plots unavailable')
+    if phase=='test' and result['test'] is None:
+        raise ValueError('Best-only heldout Test1000 not available')
+    return result
+
+
+def sync(*,run_dir:Path,project:str,entity:str|None=None,name:str|None=None,
+         phase:str='all',mode:str='online',dry_run:bool=False,
+         algo:str|None=None,wandb_module=None)->dict:
+    root=Path(run_dir).expanduser().resolve()
+    local=local_phase_data(root,phase=phase)
+    counts={'training_points':len(local['training']),
+            'evaluation_actor150_points':len(local['evaluation']),
+            'test_best_only_available':local['test'] is not None,
+            'top20_convergence_points':0,
+            'sections':['Training','Evaluation','Test']}
+    if dry_run:
+        return {'status':'DRY_RUN',**counts}
+    if algo is None:
+        bank_file=root/'actor_bank/manifest.json'
+        if not bank_file.is_file():raise ValueError('Cannot infer algorithm without Actor bank')
+        algo=json.loads(bank_file.read_text(encoding='utf8'))['algo']
+    reporter=ThreeSectionWandb(root,project=project,entity=entity,
+                                algo=algo,seed=44,name=name,mode=mode,
+                                wandb_module=wandb_module)
+    try:
+        training_uploaded=sum(reporter.emit_training(pt) for pt in local['training'])
+        evaluation_uploaded=reporter.emit_evaluation(local['evaluation'])
+        test_uploaded=False
+        if local['test'] is not None:
+            payload=build_test_payload(local['test'],local['best'],wandb_module=reporter.wandb)
+            test_uploaded=reporter.emit_test(payload)
+    finally:
+        reporter.close()
+    return {'status':'SYNC_DONE',**counts,'uploaded_training_points':training_uploaded,
+            'uploaded_evaluation_points':evaluation_uploaded,
+            'uploaded_test_best':bool(test_uploaded),
+            'run_id':reporter.data['run_id']}
+
+
+def main(argv=None)->int:
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--run-dir',type=Path,required=True)
+    p.add_argument('--project',default='uav-v419')
+    p.add_argument('--entity',default=None)
+    p.add_argument('--run-name',default=None)
+    p.add_argument('--phase',choices=['all','training','evaluation','test'],default='all')
+    p.add_argument('--offline',action='store_true')
+    p.add_argument('--dry-run',action='store_true')
+    args=p.parse_args(argv)
+    result=sync(run_dir=args.run_dir,project=args.project,entity=args.entity,
+                name=args.run_name,phase=args.phase,mode='offline' if args.offline else 'online',
+                dry_run=args.dry_run)
+    print(json.dumps(result,ensure_ascii=False,indent=2),flush=True)
+    return 0
+
+
+if __name__=='__main__':
+    raise SystemExit(main())

@@ -17,6 +17,8 @@ def save_full_checkpoint(
     device: torch.device,
     last_eval: Optional[Dict[str, float]],
     best_eval_return: float,
+    training_fig10_state: Optional[Dict[str, Any]] = None,
+    training_top20_state: Optional[Dict[str, Any]] = None,
 ) -> None:
     """Atomically save complete resumable training session (agent, replay, env, obs, RNGs)."""
     rng_states: Dict[str, Any] = {
@@ -48,6 +50,8 @@ def save_full_checkpoint(
         "total_updates": int(total_updates),
         "last_eval": last_eval,
         "best_eval_return": float(best_eval_return),
+        "training_fig10_state": training_fig10_state,
+        "training_top20_state": training_top20_state,
         "obs": obs.detach().cpu().clone(),
         "agent_state": agent_state,
         "replay_state": replay.state_dict(),
@@ -81,6 +85,10 @@ def load_full_checkpoint(
         raise ValueError(f"Resume experiment contract mismatch: {wrong}; refuse incompatible state")
     if ckpt.get("baseline_source_sha256") != _baseline_source_digest():
         raise ValueError("Resume baseline source SHA256 mismatch; cannot claim bit-exact code parity")
+    if bool(args.training_fig10_metrics) != (ckpt.get('training_fig10_state') is not None):
+        raise ValueError('Resume Fig10 metrics state mismatch: cannot silently lose episode history')
+    if bool(getattr(args,'training_top20',False)) != (ckpt.get('training_top20_state') is not None):
+        raise ValueError('Resume Top20 winner bank state mismatch: cannot silently lose Actor candidates')
 
     from baselines_clean.checkpoint_preflight_v416 import preflight_full_checkpoint_v416
     preflight_full_checkpoint_v416(ckpt,agent,replay,env,device)
@@ -113,4 +121,6 @@ def load_full_checkpoint(
     if device.type == "cuda" and rng.get("torch_cuda") is not None:
         torch.cuda.set_rng_state(rng["torch_cuda"], device=device)
 
+    env._training_fig10_restored_state = ckpt.get('training_fig10_state')
+    env._training_top20_restored_state = ckpt.get('training_top20_state')
     return obs, step, total_updates, last_eval, best_eval_return

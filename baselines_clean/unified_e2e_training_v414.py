@@ -79,6 +79,9 @@ def run_training_process(
         strict_host_checks=bool(args.strict_host_checks),
     )
     obs_dim = int(env.obs_dim)
+    fig10_enabled = bool(getattr(args, 'training_fig10_metrics', False))
+    if fig10_enabled and not bool(args.use_warp_world):
+        raise ValueError('Fig10 training-only metrics require a real Warp world')
 
     replay = build_replay_buffer(
         num_envs=int(args.num_envs),
@@ -101,6 +104,7 @@ def run_training_process(
         seed=int(seed),
         num_envs=int(args.num_envs),
         xy_geometry=str(args.xy_geometry),
+        tau=float(args.tau),
     )
 
     # Restore exact full training state when --resume-from is supplied
@@ -125,6 +129,24 @@ def run_training_process(
         )
     else:
         obs = env.reset(seed=int(seed))
+
+    fig10 = None
+    fig10_capture = None
+    if fig10_enabled:
+        from baselines_clean.v419_fig10_capture import Fig10PreResetCapture
+        from baselines_clean.v419_fig10_metrics import TrainingFig10Metrics
+        fig10 = TrainingFig10Metrics(
+            envs=int(args.num_envs), device=device,
+            log_interval=int(args.log_interval), output_dir=Path(args.checkpoint_dir),
+            seed=int(seed), start_step=int(start_step),
+            restored_state=getattr(env, '_training_fig10_restored_state', None),
+        )
+        fig10_capture = Fig10PreResetCapture(env)
+    from baselines_clean.v419_deferred_policy_tracking import V419TrainingPolicyBanks
+    policy_banks = V419TrainingPolicyBanks(
+        args=args, agent=agent, obs_dim=obs_dim, seed=seed, start_step=start_step,
+        restored_top20=getattr(env,'_training_top20_restored_state',None),
+    )
 
     def _raw_update_step() -> Dict[str, torch.Tensor]:
         batch = replay.sample(int(args.batch_size))
@@ -173,6 +195,8 @@ def run_training_process(
             strict_host_checks=False,
         )
 
+    from baselines_clean.v419_wandb_training_hook import V419WandbTrainingHook
+    wandb_hook=V419WandbTrainingHook(args,seed=seed,start_step=start_step,device=device)
     outer_steps = int(args.outer_steps)
     warmup_outer = int(args.warmup_outer_steps)
     utd = int(args.utd)
@@ -185,7 +209,6 @@ def run_training_process(
     acc_invalid = torch.zeros((), dtype=torch.bool, device=device)
     acc_steps_in_window = 0
     acc_updates = 0
-
     has_norm_hook = hasattr(agent, "update_normalizers")
     has_noise_reset = hasattr(agent, "reset_exploration_noise")
 
@@ -206,6 +229,11 @@ def run_training_process(
 
             next_obs, reward, terminated, truncated, done, info = env.step(cont, disc, auto_reset=True)
             validate_training_transition(obs, cont, next_obs, reward, info)
+            if fig10 is not None:
+                assert fig10_capture is not None
+                gcs_targets, gcs_uncertainty = fig10_capture.snapshot_tensors()
+                fig10.observe(step, reward, done, info, gcs_targets, gcs_uncertainty,
+                              fig10_capture.network_snapshot_tensor())
 
             # Update GPU obs & return-scaled reward normalizers (done = terminated | truncated)
             if has_norm_hook:
@@ -241,6 +269,7 @@ def run_training_process(
                             acc_critic_loss.add_(c_l.detach())
                         if isinstance(a_l, torch.Tensor):
                             acc_actor_loss.add_(a_l.detach())
+                        wandb_hook.update(metrics)
 
             # Periodic single-point telemetry sync
             if step % log_interval == 0 or step == outer_steps:
@@ -248,14 +277,13 @@ def run_training_process(
                 dt = max(now - t_log, 1e-9)
                 steps_win = max(1, acc_steps_in_window)
                 denom_u = float(max(1, acc_updates))
-                vals = torch.stack(
-                    [
-                        acc_reward / float(steps_win),
-                        acc_critic_loss / denom_u,
-                        acc_actor_loss / denom_u,
-                        acc_invalid.to(torch.float32),
-                    ]
-                ).cpu().tolist()
+                vals = torch.stack([
+                    acc_reward / float(steps_win),
+                    acc_critic_loss / denom_u,
+                    acc_actor_loss / denom_u,
+                    acc_invalid.to(torch.float32),
+                ]+wandb_hook.extra_tensors()).cpu().tolist()
+                diag_values=wandb_hook.finish_window(vals[4:])
                 if vals[3] != 0.0:
                     raise RuntimeError(
                         "Invalid GPU episode detected: MAC overflow or non-finite reward."
@@ -274,8 +302,30 @@ def run_training_process(
                     f"rew={vals[0]:.4f} q_loss={vals[1]:.4f} pi_loss={vals[2]:.4f}",
                     flush=True,
                 )
+                if fig10 is not None:
+                    fig = fig10.flush(step)
+                    if policy_banks.consider_window(agent,step=step,
+                                                    updates=total_updates,window=fig):
+                        print(f"  [TRAIN TOP20] accepted step={step} "
+                              f"bank_size={len(policy_banks.top20_bank.manifest['candidates'])}/20",
+                              flush=True)
+                    def _fmt_fig10(v):
+                        return 'N/A' if v is None else f'{v:.3f}'
+                    print(f"  [TRAIN FIG10 | completed={fig['cumulative_completed_episodes']}] "
+                          f"window_n={fig['completed_episodes']} "
+                          f"return={_fmt_fig10(fig['mean_episode_return'])} "
+                          f"gcs_targets={_fmt_fig10(fig['mean_gcs_true_targets'])}/15 "
+                          f"gcs_U_sum={_fmt_fig10(fig['mean_gcs_uncertainty_sum'])}/400 "
+                          f"unsafe_events={_fmt_fig10(fig['mean_safety_uav_step_events'])} "
+                          f"matured_PDR={_fmt_fig10(fig['mean_gcs_matured_pdr_pct'])}% "
+                          f"GCS_E2E={_fmt_fig10(fig['mean_gcs_e2e_delay_ms'])}ms "
+                          f"pending={fig['pending_packets_at_cutoff']} "
+                          f"matured_cohorts={fig['matured_valid_episodes']}",
+                          flush=True)
+                wandb_hook.publish_training(fig if fig10 is not None else {},
+                    step=step,critic=vals[1],actor=vals[2],reward=vals[0],sps=sps,
+                    updates=total_updates,diagnostics=diag_values)
                 t_log = now
-
             # Evaluation hook
             if int(args.eval_interval) > 0 and step % int(args.eval_interval) == 0:
                 if weight_q is not None:
@@ -325,6 +375,13 @@ def run_training_process(
                     except queue.Empty:
                         break
 
+            if policy_banks.actor_bank is not None and step % int(args.actor_snapshot_every) == 0:
+                completed_for_snapshot = (fig10.total_episodes +
+                    int(fig10.stage[:fig10.stage_filled,:,0].sum().item())
+                    if fig10 is not None else 0)
+                policy_banks.capture_periodic(agent,step=step,updates=total_updates,
+                                             completed_episodes=completed_for_snapshot)
+
             # Periodic rolling full-session checkpoint (atomic overwrite)
             if (
                 args.checkpoint_dir is not None
@@ -347,8 +404,15 @@ def run_training_process(
                     device=device,
                     last_eval=last_eval,
                     best_eval_return=best_eval_return,
+                    training_fig10_state=fig10.state_dict() if fig10 is not None else None,
+                    training_top20_state=policy_banks.full_checkpoint_state(),
                 )
+        policy_banks.finalize(agent,step=completed_step,updates=total_updates,
+                              completed_episodes=fig10.total_episodes if fig10 is not None else 0)
     finally:
+        wandb_hook.close()
+        if fig10_capture is not None:
+            fig10_capture.uninstall()
         if weight_q is not None and eval_proc is not None:
             weight_q.put(None)
             eval_proc.join(timeout=60)
@@ -388,6 +452,8 @@ def run_training_process(
                 device=device,
                 last_eval=last_eval,
                 best_eval_return=best_eval_return,
+                training_fig10_state=fig10.state_dict() if fig10 is not None else None,
+                training_top20_state=policy_banks.full_checkpoint_state(),
             )
             full_saved = True
 
@@ -406,6 +472,15 @@ def run_training_process(
             "completed_updates": int(total_updates),
             "source_mode": "real_neighbor82" if args.use_warp_world else "synthetic_self_test",
             "last_eval": last_eval,
+            "training_fig10_metrics": fig10 is not None,
+            "training_fig10_completed_episodes": fig10.total_episodes if fig10 is not None else None,
+            "training_fig10_episode_jsonl": str(fig10.episodes_path) if fig10 is not None else None,
+            "training_fig10_windows_jsonl": str(fig10.windows_path) if fig10 is not None else None,
+            "actor_bank_dir": str(policy_banks.actor_bank.root) if policy_banks.actor_bank is not None else None,
+            "actor_snapshot_count": len(policy_banks.actor_bank.manifest['snapshots']) if policy_banks.actor_bank is not None else 0,
+            "top20_bank_dir": str(policy_banks.top20_bank.root) if policy_banks.top20_bank is not None else None,
+            "top20_training_candidate_count": len(policy_banks.top20_bank.manifest['candidates']) if policy_banks.top20_bank is not None else 0,
+            "actor_snapshot_stride_vector_steps": int(getattr(args,'actor_snapshot_every',0)),
         }
         (out / f"{tag}_manifest.json").write_text(json.dumps(meta, indent=2) + "\n")
 

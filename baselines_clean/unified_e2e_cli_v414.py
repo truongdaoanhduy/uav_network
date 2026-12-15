@@ -31,6 +31,8 @@ def launch_dual_seed_mode(args: argparse.Namespace) -> int:
         str(args.batch_size),
         "--utd",
         str(args.utd),
+        "--tau",
+        str(args.tau),
         "--outer-steps",
         str(args.outer_steps),
         "--warmup-outer-steps",
@@ -109,6 +111,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--boundary-capacity", type=int, default=32768)
     p.add_argument("--batch-size", type=int, default=2048)
     p.add_argument("--utd", type=int, default=2)
+    p.add_argument("--tau", type=float, default=0.005,
+        help="Polyak target-network coefficient, (0,1]; independent of UTD and Gumbel tau.")
     p.add_argument("--outer-steps", type=int, default=200)
     p.add_argument("--warmup-outer-steps", type=int, default=4)
     p.add_argument("--horizon", type=int, default=1000)
@@ -122,6 +126,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--eval-tail-silent-steps", type=int, default=0,
         help="V418 Warp evaluation runs the full policy episode; must be 0.")
     p.add_argument("--log-interval", type=int, default=25)
+    p.add_argument("--training-fig10-metrics", action="store_true", default=False,
+                   help="Track four completed-episode Zhang Fig10/GCS metrics in JSONL; real Warp C3 only.")
 
     p.add_argument(
         "--mode",
@@ -137,6 +143,18 @@ def build_parser() -> argparse.ArgumentParser:
 
     p.add_argument("--checkpoint-dir", type=Path, default=None)
     p.add_argument("--checkpoint-interval", type=int, default=0)
+    p.add_argument("--actor-snapshot-every", type=int, default=0,
+                   help="Immutable actor-only snapshots every N vector steps, plus 0 and final; deferred Val100/Test1000.")
+    p.add_argument("--training-top20", action="store_true", default=False,
+                   help="Keep best 20 training-window Actor candidates using six GCS/mission/network metrics; selection-only.")
+    p.add_argument("--top20-min-episodes", type=int, default=8,
+                   help="Minimum completed episodes in a training log window before Top20 consideration.")
+    p.add_argument("--wandb-online", action="store_true", default=False,
+                   help="Opt-in W&B three panel sections, only numeric scalars (never console/raw logs/files).")
+    p.add_argument("--wandb-project", type=str, default="uav-v419")
+    p.add_argument("--wandb-entity", type=str, default=None)
+    p.add_argument("--wandb-mode", choices=("online","offline"),default="online",
+                   help="W&B online default when opted in; offline permits local-only SDK rehearsal.")
     p.add_argument("--save-full-checkpoint", action="store_true", default=False)
     p.add_argument("--resume-from", type=Path, default=None)
 
@@ -168,6 +186,8 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     if int(args.num_envs) <= 0:
         parser.error("--num-envs must be positive")
+    if not math.isfinite(float(args.tau)) or not (0.0 < float(args.tau) <= 1.0):
+        parser.error("--tau must be finite and in (0, 1]")
     if args.use_warp_world and (
         args.disc_dim != DISC_DIM_DEFAULT
         or args.cont_dim not in (4, 5)
@@ -201,6 +221,24 @@ def main(argv: Optional[list[str]] = None) -> int:
         args.horizon = min(args.horizon, 40)
         args.log_interval = min(args.log_interval, 4)
 
+    if args.wandb_online and (not args.training_fig10_metrics or args.checkpoint_dir is None
+                              or args.mode!='single_gpu' or not args.use_warp_world):
+        parser.error("W&B V419 3-section plots require real Warp single_gpu + six training metrics + checkpoint dir")
+    if args.top20_min_episodes < 1:
+        parser.error("--top20-min-episodes must be >= 1")
+    if args.training_top20 and (not args.actor_snapshot_every or not args.training_fig10_metrics):
+        parser.error("--training-top20 requires Actor snapshot bank and six training metrics")
+    if args.actor_snapshot_every < 0:
+        parser.error("--actor-snapshot-every must be nonnegative")
+    if args.actor_snapshot_every and (args.seed != 44 or args.mode != 'single_gpu'
+                                      or not args.use_warp_world or args.checkpoint_dir is None):
+        parser.error("Actor snapshot requires seed44, single_gpu, real Warp world, --checkpoint-dir")
+    if args.training_fig10_metrics and args.mode != 'single_gpu':
+        parser.error("--training-fig10-metrics currently supports --mode single_gpu only")
+    if args.training_fig10_metrics and not args.use_warp_world:
+        parser.error("--training-fig10-metrics requires real Warp world")
+    if args.training_fig10_metrics and args.checkpoint_dir is None:
+        parser.error("--training-fig10-metrics requires --checkpoint-dir for lossless episode logging")
     if not args.use_warp_world and not args.self_test:
         parser.error("Synthetic environment requires --self-test.")
     if args.use_warp_world and args.eval_tail_silent_steps != 0:
