@@ -106,6 +106,7 @@ def run_training_process(
         num_envs=int(args.num_envs),
         xy_geometry=str(args.xy_geometry),
         tau=float(args.tau),
+        pre_tanh_reg=float(getattr(args,"pre_tanh_reg",0.)),
     )
 
     # Restore exact full training state when --resume-from is supplied

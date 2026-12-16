@@ -40,7 +40,7 @@ class V419WandbTrainingHook:
                 mode=str(args.wandb_mode),training_resume_step=int(start_step),
                 config={k:getattr(args,k) for k in (
                     "num_envs","batch_size","utd","tau","horizon","warmup_outer_steps",
-                    "replay_capacity","xy_geometry","share_param","actor_snapshot_every")
+                    "replay_capacity","xy_geometry","share_param","actor_snapshot_every","pre_tanh_reg")
                     if hasattr(args,k)})
             if (self.path is not None and self.path.exists()) or (
                     self.root/'fig10_training_windows.jsonl').exists():

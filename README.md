@@ -88,3 +88,5 @@ compression). `--hf-upload-interval-s` defaults to 900 and `--log-archive-bytes`
 to 8 MiB. Credentials come from the SDK/environment, outside source and Git.
 Only approved compressed logs/indexes are uploaded; model/source files are excluded.
 Review the persisted delivery status when the network is unavailable.
+
+Thực nghiệm MATD3 chống bão hòa trước tanh `1e-3` được tách riêng: [hợp đồng và lệnh chạy](docs/MATD3_PRETANH_EXPERIMENT_V420_VI.md). Profile baseline vẫn mặc định hệ số0.

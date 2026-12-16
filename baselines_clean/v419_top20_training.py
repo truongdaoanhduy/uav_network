@@ -140,6 +140,8 @@ class V419TrainingTop20:
                 or int(agent.disc_dim) != self.meta['actor_meta']['disc_dim']
                 or asdict(agent.cfg).get('tau') != self.meta['actor_meta']['tau']):
             raise ValueError('Top20 Actor architecture/tau mismatch')
+        if float(getattr(agent.cfg,'pre_tanh_reg',0.))!=float(self.meta['actor_meta'].get('pre_tanh_reg',0.)):
+            raise ValueError('Top20 Actor pre_tanh_reg mismatch')
         weights = {k:v.detach().to('cpu', copy=True).contiguous()
                    for k, v in agent.actor.state_dict().items()}
         if not weights or any(not bool(torch.isfinite(t).all()) for t in weights.values()):

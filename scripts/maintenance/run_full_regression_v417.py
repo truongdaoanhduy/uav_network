@@ -33,7 +33,8 @@ def run(output: Path, files_per_group: int) -> int:
         raise RuntimeError('Collection inventory is incomplete or duplicated')
     files = sorted({node.split('::')[0] for node in nodes})
     isolated = {'tests/test_v414_cuda_allocator_reclaim.py',
-        'tests/test_v414_cuda_scale.py', 'tests/test_v415_baseline_scale.py'}
+        'tests/test_v414_cuda_scale.py', 'tests/test_v415_baseline_scale.py',
+        'tests/test_v420_cuda_resume_allocator.py'}
     regular = [name for name in files if name not in isolated]
     groups = [regular[i:i+files_per_group] for i in range(0,len(regular),files_per_group)]
     groups += [[name] for name in sorted(isolated.intersection(files))]

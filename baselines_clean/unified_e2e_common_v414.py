@@ -74,12 +74,12 @@ _CHECKPOINT_CONFIG_KEYS = (
     "reward_mode", "xy_geometry", "strict_host_checks", "compile",
     "eval_envs", "eval_interval", "eval_horizon", "eval_tail_silent_steps",
     "training_fig10_metrics", "actor_snapshot_every",
-    "training_top20", "top20_min_episodes",
+    "training_top20", "top20_min_episodes", "pre_tanh_reg",
 )
 
 
 def _checkpoint_config(args: argparse.Namespace, seed: int) -> Dict[str, Any]:
-    return {key: (int(seed) if key == "seed" else getattr(args, key))
+    return {key: (int(seed) if key == "seed" else getattr(args,key,0.) if key=="pre_tanh_reg" else getattr(args, key))
             for key in _CHECKPOINT_CONFIG_KEYS}
 
 

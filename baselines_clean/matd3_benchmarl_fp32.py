@@ -1,6 +1,8 @@
 """Canonical strict FP32 MATD3; shared components extracted in V414."""
 from baselines_clean.matd3_components_v414 import *
 from baselines_clean.learner_diagnostics_v420 import critic_diagnostics,policy_diagnostics
+from baselines_clean.pre_tanh_regularization_v420 import (
+    validate_pre_tanh_reg,masked_pre_tanh_penalty,pre_tanh_xy_statistics)
 
 @dataclass
 class MATD3Config:
@@ -26,6 +28,7 @@ class MATD3Config:
     noise_clip: float = 0.5
     gumbel_tau: float = 1.0
     grad_clip_norm: float = 10.0
+    pre_tanh_reg: float = 0.0
     motion_dim: int = 2
     alive_obs_idx: Optional[int] = 9
     project_xy: bool = True
@@ -55,6 +58,7 @@ class CanonicalMATD3FP32(nn.Module):
             merged.update(kwargs)
             config = MATD3Config(**merged)
 
+        validate_pre_tanh_reg(config.pre_tanh_reg)
         self.cfg = config
         if config.xy_geometry not in ("box", "radial_disk"):
             raise ValueError(f"Unsupported XY geometry: {config.xy_geometry!r}")
@@ -89,6 +93,8 @@ class CanonicalMATD3FP32(nn.Module):
             fixed_rf_power_w=config.fixed_rf_power_w,
         )
 
+        self.register_buffer("_learned_cont_mask",torch.tensor(self.adapter.learned_cont_mask,
+            dtype=torch.float32,device=self.device),persistent=False)
         self.act_dim_per_agent = self.cont_dim + self.disc_dim
         self.state_dim = self.num_agents * self.obs_dim + self.privileged_dim
         self.q_in_dim = self.state_dim + self.num_agents * self.act_dim_per_agent
@@ -312,7 +318,7 @@ class CanonicalMATD3FP32(nn.Module):
         if self.update_steps % int(self.cfg.policy_delay) == 0:
             self.critic.requires_grad_(False)
             try:
-                pi_cont_raw, pi_disc_logits = self.actor(obs)
+                pi_cont_raw, pi_disc_logits, pre_tanh = self.actor(obs,return_preactivation=True)
                 pi_cont = self.adapter.apply_continuous(pi_cont_raw, alive)
 
                 if self.disc_dim > 0:
@@ -372,6 +378,19 @@ class CanonicalMATD3FP32(nn.Module):
                     per_agent_loss = -(q1_cf * m).sum(dim=0) / m.sum(dim=0).clamp_min(1.0)
                     actor_loss = per_agent_loss.mean() if self.share_actor else per_agent_loss.sum()
 
+                actor_valid=alive
+                if valid_sample is not None:
+                    actor_valid=actor_valid & valid_sample.to(dtype=torch.bool).unsqueeze(-1)
+                actor_rl_loss=actor_loss
+                penalty=masked_pre_tanh_penalty(
+                    pre_tanh if self.cfg.pre_tanh_reg>0 else pre_tanh.detach(),
+                    actor_valid,self._learned_cont_mask,share_actor=self.share_actor)
+                regularization=float(self.cfg.pre_tanh_reg)*penalty
+                if self.cfg.pre_tanh_reg>0:actor_loss=actor_loss+regularization
+                diagnostics.update(actor_rl_loss=actor_rl_loss.detach(),
+                    actor_pre_tanh_penalty=penalty.detach(),
+                    actor_pre_tanh_regularization=regularization.detach(),
+                    **pre_tanh_xy_statistics(pre_tanh,pi_cont_raw,actor_valid))
                 self.actor_opt.zero_grad(set_to_none=True)
                 actor_loss.backward()
                 actor_norm = _clip_grad_norm_batched_or_global(
@@ -380,9 +399,6 @@ class CanonicalMATD3FP32(nn.Module):
                     per_agent_dim0=not self.share_actor,
                     num_agents=self.num_agents,
                 )
-                actor_valid=alive
-                if valid_sample is not None:
-                    actor_valid=actor_valid & valid_sample.to(dtype=torch.bool).unsqueeze(-1)
                 actor_mask=(actor_valid.any(dim=0) if not self.share_actor
                             else actor_valid.any())
                 self.actor_opt.step(actor_mask)
@@ -422,6 +438,13 @@ class CanonicalMATD3FP32(nn.Module):
     ) -> Dict[str, object]:
         """Load checkpoint onto ``self.device``."""
         ckpt = torch.load(str(path), map_location=self.device, weights_only=False)
+        if load_optimizers:
+            saved_config=ckpt.get('config')
+            if not isinstance(saved_config,dict):
+                raise ValueError('Checkpoint pre_tanh_reg config missing')
+            coefficient=validate_pre_tanh_reg(saved_config.get('pre_tanh_reg',0.))
+            if coefficient!=float(self.cfg.pre_tanh_reg):
+                raise ValueError('Checkpoint pre_tanh_reg mismatch; use explicit weights-only transfer')
         self.load_state_dict(ckpt["model_state_dict"])
         if load_optimizers and "actor_opt" in ckpt and "critic_opt" in ckpt:
             self.actor_opt.load_state_dict(ckpt["actor_opt"])

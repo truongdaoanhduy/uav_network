@@ -22,7 +22,8 @@ def main():
     paths+=sorted(str(p.relative_to(ROOT)) for p in list((ROOT/'tests').glob('test_v418*.py'))+list((ROOT/'tests').glob('test_v419*.py'))+list((ROOT/'tests').glob('test_v420*.py')))
     paths=list(dict.fromkeys(paths))
     isolated=['tests/test_v414_cuda_allocator_reclaim.py',
-              'tests/test_v414_cuda_scale.py','tests/test_v415_baseline_scale.py']
+              'tests/test_v414_cuda_scale.py','tests/test_v415_baseline_scale.py',
+              'tests/test_v420_cuda_resume_allocator.py']
     assert all(n in paths for n in isolated)
     groups=[[n for n in paths if n not in isolated]]+[[n] for n in isolated]
     combined=ET.Element('testsuites');records=[]
@@ -37,7 +38,7 @@ def main():
         if not report.is_file():raise RuntimeError(f'No report: group {i}; exit {r.returncode}')
         for s in ET.parse(report).getroot().iter('testsuite'):combined.append(s)
         records.append({'group':i,'selectors':g,'exit_code':r.returncode})
-        print(f'Group {i+1}/4: exit={r.returncode}',flush=True)
+        print(f'Group {i+1}/{len(groups)}: exit={r.returncode}',flush=True)
     totals={k:sum(int(s.get(k,0)) for s in combined) for k in ['tests','failures','errors','skipped']}
     code=next((r['exit_code'] for r in records if r['exit_code']),0)
     summary={**totals,'exit_code':code,'groups':records,'selectors':len(paths)}

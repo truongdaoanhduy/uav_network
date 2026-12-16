@@ -39,6 +39,8 @@ EVAL_KEYS={
 }
 TRAIN_DIAGNOSTICS=(
     'q1_mean','q2_mean','target_q_mean',
+    'actor_rl_loss','actor_pre_tanh_penalty','actor_pre_tanh_regularization',
+    'pre_tanh_xy_abs_mean','pre_tanh_xy_abs_max','pre_tanh_xy_zero_grad_frac',
     'alpha_c','alpha_d','entropy_c','entropy_d',
     'critic_grad_norm','critic_grad_norm_max','actor_grad_norm','actor_grad_norm_max',
     'td_error_abs_mean','q_gap_abs_mean','pre_tanh_sat_frac','xy_action_abs_mean',

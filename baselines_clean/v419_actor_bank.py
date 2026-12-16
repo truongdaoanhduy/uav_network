@@ -72,9 +72,11 @@ class V419ActorBank:
     def __init__(self,root:Path,*,algo:str,seed:int,train_envs:int,stride:int,
                  horizon:int,obs_dim:int,cont_dim:int,disc_dim:int,
                  tau:float,xy_geometry:str,share_param:bool,
-                 source_digest:str,resume_step:int|None=None):
+                 source_digest:str,resume_step:int|None=None,pre_tanh_reg:float=0.):
         if algo not in ('matd3','masac') or seed!=44 or train_envs<=0 or stride<=0:
             raise ValueError('V419 actor bank requires MATD3/MASAC, seed44, valid envs/stride')
+        from baselines_clean.pre_tanh_regularization_v420 import validate_pre_tanh_reg
+        coefficient=validate_pre_tanh_reg(pre_tanh_reg)
         self.root=Path(root)
         self.root.mkdir(parents=True,exist_ok=True)
         self.meta=dict(schema=SCHEMA,algo=algo,seed=int(seed),train_envs=int(train_envs),
@@ -82,6 +84,7 @@ class V419ActorBank:
             cont_dim=int(cont_dim),disc_dim=int(disc_dim),tau=float(tau),
             xy_geometry=str(xy_geometry),share_param=bool(share_param),
             source_digest=str(source_digest))
+        if coefficient>0:self.meta['pre_tanh_reg']=coefficient
         mf=self.root/'manifest.json'
         if resume_step is None:
             if mf.exists() or any(self.root.iterdir()):
@@ -90,6 +93,8 @@ class V419ActorBank:
             _atomic_json(mf,self.manifest)
         else:
             self.manifest=read_bank(self.root,require_complete=False)
+            if float(self.manifest.get('pre_tanh_reg',0.))!=coefficient:
+                raise ValueError('Actor bank training contract mismatch: pre_tanh_reg')
             for key,v in self.meta.items():
                 if self.manifest.get(key)!=v:
                     raise ValueError(f'Actor bank training contract mismatch: {key}')
@@ -137,6 +142,8 @@ class V419ActorBank:
             int(agent.disc_dim)!=self.meta['disc_dim'] or
             asdict(agent.cfg).get('tau')!=self.meta['tau']):
             raise ValueError('Actor snapshot architecture/tau mismatch')
+        if float(getattr(agent.cfg,'pre_tanh_reg',0.))!=float(self.meta.get('pre_tanh_reg',0.)):
+            raise ValueError('Actor snapshot pre_tanh_reg mismatch')
         sd={k:v.detach().to(device='cpu',copy=True).contiguous()
             for k,v in agent.actor.state_dict().items()}
         if not sd or any(not bool(torch.isfinite(t).all()) for t in sd.values()):

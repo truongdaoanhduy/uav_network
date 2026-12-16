@@ -8,7 +8,7 @@ def launch_dual_seed_mode(args: argparse.Namespace) -> int:
     if args.resume_from is not None:
         raise ValueError('Use single_gpu per seed for --resume-from')
     if any(bool(getattr(args,k,False)) for k in
-           ('training_fig10_metrics','actor_snapshot_every','training_top20','wandb_online')):
+           ('training_fig10_metrics','actor_snapshot_every','training_top20','wandb_online','pre_tanh_reg')):
         raise ValueError('V419 tracking options require the supported single_gpu protocol')
     if not torch.cuda.is_available() or torch.cuda.device_count() < 2:
         raise RuntimeError(
@@ -120,6 +120,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--utd", type=int, default=2)
     p.add_argument("--tau", type=float, default=0.005,
         help="Polyak target-network coefficient, (0,1]; independent of UTD and Gumbel tau.")
+    p.add_argument("--pre-tanh-reg",type=float,default=0.,help="Opt-in MATD3 pre-tanh L2 loss coefficient")
     p.add_argument("--outer-steps", type=int, default=200)
     p.add_argument("--warmup-outer-steps", type=int, default=4)
     p.add_argument("--horizon", type=int, default=1000)
@@ -195,6 +196,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
+    if not math.isfinite(args.pre_tanh_reg) or args.pre_tanh_reg<0:
+        parser.error("--pre-tanh-reg must be finite and nonnegative")
+    if args.pre_tanh_reg>0 and (args.algo!="matd3" or args.mode!="single_gpu"):
+        parser.error("--pre-tanh-reg experiment supports MATD3 single_gpu")
     if int(args.num_envs) <= 0:
         parser.error("--num-envs must be positive")
     if not math.isfinite(float(args.tau)) or not (0.0 < float(args.tau) <= 1.0):

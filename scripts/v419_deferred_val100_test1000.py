@@ -89,6 +89,8 @@ def _eval_snapshot(*, bank:dict, snapshot:dict, bank_dir:Path,
                        ('cont_dim',bank['cont_dim']),('disc_dim',bank['disc_dim'])]:
         if state.get(k)!=expected:
             raise ValueError(f'Actor-only checkpoint metadata mismatch: {k}')
+    if float(state.get('pre_tanh_reg',0.))!=float(bank.get('pre_tanh_reg',0.)):
+        raise ValueError('Actor-only checkpoint pre_tanh_reg mismatch')
     seen=0
     chunks=[]
     while seen<eval_episodes:
@@ -104,7 +106,7 @@ def _eval_snapshot(*, bank:dict, snapshot:dict, bank_dir:Path,
         agent=build_agent(algo=bank['algo'],share_param=bank['share_param'],
                           num_agents=6,obs_dim=bank['obs_dim'],cont_dim=bank['cont_dim'],
                           disc_dim=bank['disc_dim'],device=d,seed=44,num_envs=n,
-                          xy_geometry=bank['xy_geometry'],tau=bank['tau'])
+                          xy_geometry=bank['xy_geometry'],tau=bank['tau'],pre_tanh_reg=float(bank.get('pre_tanh_reg',0.)))
         agent.actor.load_state_dict(state['actor_state'],strict=True)
         agent.eval()
         probe=V419EvalProbe(env)

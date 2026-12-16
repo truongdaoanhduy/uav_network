@@ -15,6 +15,7 @@ def checkpoint_top20_metadata(ckpt):
                  disc_dim=config['disc_dim'], tau=config['tau'],
                  xy_geometry=config['xy_geometry'], share_param=config['share_param'],
                  source_digest=ckpt['baseline_source_sha256'])
+    if float(config.get('pre_tanh_reg',0.))>0:actor['pre_tanh_reg']=float(config['pre_tanh_reg'])
     return dict(schema=SCHEMA, capacity=20, min_episodes=config['top20_min_episodes'],
                 actor_meta=actor, rank_policy='V419_SIX_METRICS_MISSION_FIRST_1',
                 visibility='selection_only_no_wandb_plots')

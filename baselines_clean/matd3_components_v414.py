@@ -287,7 +287,7 @@ class _MATD3Actor(nn.Module):
         else:
             self.mlp = _BatchedEnsembleMLP(num_agents, obs_dim, hidden_dims, out_dim)
 
-    def forward(self, obs: torch.Tensor) -> Tuple[torch.Tensor, Optional[torch.Tensor]]:
+    def forward(self, obs: torch.Tensor, *, return_preactivation: bool = False):
         """Forward pass.
 
         Args:
@@ -308,6 +308,7 @@ class _MATD3Actor(nn.Module):
 
         cont_tanh = torch.tanh(raw[..., : self.cont_dim])
         disc_logits = raw[..., self.cont_dim :] if self.disc_dim > 0 else None
+        if return_preactivation:return cont_tanh, disc_logits, raw[..., :self.cont_dim]
         return cont_tanh, disc_logits
 
 

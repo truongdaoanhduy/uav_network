@@ -39,11 +39,15 @@ def build_agent(
     num_envs: int = 1024,
     xy_geometry: str = "radial_disk",
     tau: float = 0.005,
+    pre_tanh_reg: float = 0.0,
 ) -> Any:
     """Instantiate canonical MATD3/MASAC with isolated deterministic seeding."""
     if not math.isfinite(float(tau)) or not (0.0 < float(tau) <= 1.0):
         raise ValueError(f"Target-network Polyak tau must be finite and in (0, 1], got {tau!r}")
+    from baselines_clean.pre_tanh_regularization_v420 import validate_pre_tanh_reg
+    coefficient=validate_pre_tanh_reg(pre_tanh_reg)
     algo_l = algo.lower()
+    if algo_l!="matd3" and coefficient>0:raise ValueError("pre_tanh_reg experiment requires MATD3")
     fork_devices = [device.index] if device.type == "cuda" and device.index is not None else []
     with torch.random.fork_rng(devices=fork_devices):
         torch.manual_seed(int(seed))
@@ -66,7 +70,7 @@ def build_agent(
         if algo_l == "matd3":
             from baselines_clean.matd3_benchmarl_fp32 import CanonicalMATD3FP32
 
-            return CanonicalMATD3FP32(xy_geometry=xy_geometry, **common)
+            return CanonicalMATD3FP32(xy_geometry=xy_geometry, pre_tanh_reg=coefficient, **common)
         if algo_l == "masac":
             from baselines_clean.masac_benchmarl_fp32 import CanonicalMASACFP32
 

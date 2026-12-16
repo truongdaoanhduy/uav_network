@@ -21,6 +21,7 @@ RUNNER = ROOT / "baselines_clean" / "unified_e2e_train_eval_2xt4.py"
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="V419 frozen-scene training ONLY: E1024/B2048/R1M/UTD4 (eval/test off)")
     p.add_argument("--algo", choices=("matd3", "masac"), default="matd3")
+    p.add_argument("--pre-tanh-reg",type=float,default=0.)
     p.add_argument("--outer-steps", type=int, required=True,
                    help="Number of vector environment steps; NOT completed episodes.")
     p.add_argument("--seed", type=int, default=44)
@@ -52,6 +53,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def make_command(args: argparse.Namespace) -> list[str]:
+    import math
+    if not math.isfinite(args.pre_tanh_reg) or args.pre_tanh_reg<0:
+        raise ValueError("--pre-tanh-reg must be finite and nonnegative")
+    if args.pre_tanh_reg>0 and args.algo!="matd3":raise ValueError("--pre-tanh-reg experiment requires MATD3")
     if args.hf_upload_interval_s < 1 or args.log_archive_bytes < 1:
         raise ValueError('Log archive size and upload interval must be positive')
     if args.outer_steps < 1:
@@ -87,6 +92,7 @@ def make_command(args: argparse.Namespace) -> list[str]:
         "--checkpoint-interval", str(args.checkpoint_interval),
         "--actor-snapshot-every", str(args.actor_snapshot_every),
     ]
+    if args.pre_tanh_reg>0:cmd.extend(['--pre-tanh-reg',str(args.pre_tanh_reg)])
     if args.compress_logs:cmd.append('--compress-logs')
     if args.hf_log_repo:cmd.extend(['--hf-log-repo',args.hf_log_repo])
     if args.compress_logs or args.hf_log_repo:
@@ -103,16 +109,17 @@ def make_command(args: argparse.Namespace) -> list[str]:
     return cmd
 
 
-def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+def run_profile(args: argparse.Namespace) -> int:
     try:
         cmd = make_command(args)
     except ValueError as exc:
         build_parser().error(str(exc))
     if args.dry_run:
         print(json.dumps({
-            "profile": "V419_train_only_E1024_B2048_R1M_UTD4_TAU0p01",
+            "profile": ("V420_MATD3_PRETANH_EXPERIMENT" if args.pre_tanh_reg>0 else
+                        "V419_train_only_E1024_B2048_R1M_UTD4_TAU0p01"),
             "polyak_tau": 0.01,
+            "actor_pre_tanh_regularization":float(args.pre_tanh_reg),
             "requested_replay_capacity": 1_000_000,
             "allocated_replay_capacity": 977 * 1024,
             "reward_normalization": "unchanged; no RewardNormalizer applied in active V419 agent path",
@@ -139,6 +146,10 @@ def main(argv: list[str] | None = None) -> int:
             str(ROOT / "baselines" / "matd3_masac" / "src")]
     env["PYTHONPATH"] = os.pathsep.join(deps + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else []))
     return subprocess.run(cmd, cwd=ROOT, env=env, check=False).returncode
+
+
+def main(argv: list[str] | None = None) -> int:
+    return run_profile(build_parser().parse_args(argv))
 
 
 if __name__ == "__main__":

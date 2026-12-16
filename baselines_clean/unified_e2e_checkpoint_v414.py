@@ -126,4 +126,10 @@ def load_full_checkpoint(
 
     env._training_fig10_restored_state = ckpt.get('training_fig10_state')
     env._training_top20_restored_state = ckpt.get('training_top20_state')
+    if device.type == 'cuda':
+        # Restore makes large temporary CUDA copies. Return their unused cache
+        # to the driver before Warp requests kernel launch/local-memory space.
+        del sd, ag_st, ckpt
+        with torch.cuda.device(device):
+            torch.cuda.empty_cache()
     return obs, step, total_updates, last_eval, best_eval_return
