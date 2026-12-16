@@ -34,3 +34,33 @@ def test_failed_batch_preserves_offsets_and_retry_uploads_all_shards_once(tmp_pa
     resumed=LogArchiverV420(tmp_path,repo_id='owner/private-logs',api=api,minimum_bytes=1)
     resumed.close()
     assert resumed.prefix!=archiver.prefix
+
+def test_close_during_regular_pass_still_forces_a_final_compaction(tmp_path,monkeypatch):
+    import threading
+    from baselines_clean.compressed_journal_v420 import archive_dir
+    path=tmp_path/'fig10_training_windows.jsonl'
+    append_records(path,[{'step':2,'value':1.25}])
+    entered=threading.Event();release=threading.Event()
+    original=LogArchiverV420.process
+    def gated(self,*,force=False):
+        if not force and not self.stop.is_set():
+            entered.set()
+            assert release.wait(5),'regular pass was never released'
+        return original(self,force=force)
+    monkeypatch.setattr(LogArchiverV420,'process',gated)
+    archiver=LogArchiverV420(tmp_path,minimum_bytes=8192)
+    result={}
+    archiver.notify()
+    try:
+        assert entered.wait(5),'regular pass did not start'
+        closer=threading.Thread(target=lambda:result.update(archiver.close(timeout=10)))
+        closer.start()
+        assert archiver.stop.wait(5)
+        release.set();closer.join(12)
+        assert not closer.is_alive() and not archiver.thread.is_alive()
+        assert (archive_dir(path)/'index.json').is_file()
+        assert path.read_bytes()==b''
+        assert [json.loads(s) for s in read_jsonl_lines(path)]==[{'step':2,'value':1.25}]
+    finally:
+        release.set()
+        archiver.close(timeout=10)

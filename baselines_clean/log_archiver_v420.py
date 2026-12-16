@@ -111,11 +111,13 @@ class LogArchiverV420:
     def _worker(self):
         while True:
             self.event.wait(timeout=5);self.event.clear()
-            try:self.process(force=self.stop.is_set())
+            # A stop arriving during a regular pass still needs a forced pass.
+            closing=self.stop.is_set()
+            try:self.process(force=closing)
             except Exception as error:
                 self.state.update(status='LOCAL_ARCHIVE_ERROR',error_type=type(error).__name__)
                 _atomic_json(self.state_path,self.state)
-            if self.stop.is_set():break
+            if closing:break
 
     def close(self,timeout=30):
         self.stop.set();self.event.set();self.thread.join(timeout=timeout)

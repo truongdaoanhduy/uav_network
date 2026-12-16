@@ -64,10 +64,16 @@ Các assertion lịch sử được cập nhật có lý do, không xfail/skip �
 
 ## Chốt kiểm chứng 16-12-2026
 
-- CPU toàn kho: **4651 PASS, 389 SKIP**, không failure/error (5040 mục JUnit, có subtest runtime; 4732 node được collect).
-- CUDA active baseline: **1134 PASS, 2 SKIP**, không failure/error, gồm hai kiểm tra 1024 world.
+- CPU toàn kho: **4652 PASS, 389 SKIP**, không failure/error (5041 mục JUnit, có subtest runtime; 4733 node được collect).
+- CUDA active baseline: **1135 PASS, 2 SKIP**, không failure/error, gồm hai kiểm tra 1024 world.
 - MATD3/MASAC E1024 CUDA: state learner và optimizer sau chạy liên tục tới bước 6 khớp từng tensor với bước 4 rồi resume tới 6; output cũ giữ nguyên. Đây là smoke horizon3, không phải bằng chứng hội tụ hay production Actor150/Val100/Test1000 horizon1000.
 - 1940 file mã/cấu hình/dependency khớp SHA256 giữa CPU và GPU. Bộ dữ liệu báo cáo lịch sử không cần sao chép lên GPU.
 - Bảng kết luận 73 mục được bàn giao bên ngoài Git: có cả sửa thật, mã/tài liệu dư, telemetry, legacy và đề xuất không áp dụng. Không đếm thành 73 lỗi khoa học độc lập.
-- HF/W&B của phiên trước được xác minh lại bằng readback. Upload telemetry mới chờ người dùng xác nhận rõ đích/payload sau khi bộ duyệt tự động chặn lệnh kết hợp training + upload; không đưa khóa vào gói bàn giao.
+- Người dùng đã duyệt upload telemetry mới: W&B có đủ bước 2/4/6 cho cả hai thuật toán và mọi scalar khớp log cục bộ; 18 tệp HF riêng tư được tải lại khớp SHA256. Không gửi mã, trọng số, checkpoint hoặc khóa. Biên nhận ở gói bằng chứng ngoài Git.
 - Nhánh sửa được lưu cục bộ; không push/merge GitHub trong lượt này.
+
+## Khép lỗi worker lúc bàn giao
+
+Phát hiện thêm: close đến trong một lượt nén thường có thể khiến worker thoát trước force flush. Test điều khiển thời điểm đã RED trước vá. Vòng worker hiện chụp trạng thái closing một lần, dùng chung cho force và điều kiện thoát, bảo đảm có lượt nén cuối. Nhóm logging đạt 14 PASS trên Vast và 12 PASS trên CPU pin; sau đó đã chạy lại toàn bộ CPU/CUDA với các số liệu cuối ở trên. Training/resume E1024 được chạy lại trên mã có sửa này, có assertion cả ba journal đã nén xong.
+
+ZIP người dùng gửi bổ sung trùng SHA256 với bản trên Sandbox (d61618cc7fcaf6bd1ecf56265e8774279847b2cbd92792be52618d0ff04afda4). Hai PDF Zhang 2024 và Xue 2026 đã được đọc đối chiếu; không đổi baseline theo thuật toán/tham số thí nghiệm riêng của bài báo.

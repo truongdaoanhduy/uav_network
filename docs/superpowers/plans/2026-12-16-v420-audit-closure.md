@@ -27,10 +27,13 @@ Spec: Uploaded V419_FULL_AUDIT_AND_ROOT_CAUSE_FIXES.zip; user baseline decisions
 - [x] Cross-check inherited review findings, resolve material issues, commit verified source and package source+evidence with hashes.
 
 ## Closure evidence (16 Dec 2026)
-- Fresh complete CPU run: 5040 JUnit tests, 4651 passed, 389 skipped, zero failure/error; 4732 collected node IDs, including runtime subtests in the JUnit total.
-- Fresh active CUDA run: 1136 tests, 1134 passed, 2 skipped, zero failure/error, including both 1024-world scale gates.
+- Fresh complete CPU run: 5041 JUnit tests, 4652 passed, 389 skipped, zero failure/error; 4733 collected node IDs, including runtime subtests in the JUnit total.
+- Fresh active CUDA run: 1137 tests, 1135 passed, 2 skipped, zero failure/error, including both 1024-world scale gates.
 - 1940 Python/shell/YAML/TOML/requirements files match by path and SHA256 across Sandbox and Vast.
 - MATD3 and MASAC genuine CUDA training at E1024: uninterrupted step6 exactly matches learner/optimizer tensors after step4 -> resume step6; horizon3 smoke, not a long scientific experiment.
-- Prior online W&B runs and 24 private HF archive files were read back and hashes verified. New upload of final-run telemetry is pending explicit destination/payload approval; all new evidence remains local.
+- Prior online W&B runs and 24 private HF archive files were read back and hashes verified. User approved a new telemetry-only export: 18 private HF files and both W&B runs at steps2/4/6 are verified by download hashes and scalar readback.
 - The GPU-host policy test now uses synthetic historical log bytes and inventory, preserving exact-hash/full-scope behavior without requiring export of private historical logs.
 - Per-issue 73-row verdict matrix, final JUnit, reproduction commands and hashes are in the external delivery package. No claim of a new 25-agent audit or full production Val100/Test1000 run is made.
+
+## Final close-race follow-up
+A deterministic RED test caught worker exit during a regular compaction pass before the forced close pass. A single closing snapshot now governs force and exit. Targeted14PASS on Vast and12PASS on pinned CPU; the complete CPU/CUDA suites above were rerun after the fix. Both E1024 train/resume comparisons were repeated, including forced compaction assertions. Supplied audit ZIP bytes match the earlier source; attached Zhang/Xue papers were cross-checked without changing user baseline decisions.
