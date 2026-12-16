@@ -63,6 +63,9 @@ def local_ds_from_world_v280(world, *, learner_device: str, only_mask_u8=None):
     buf = getattr(world, "_zhang_local_ds_scratch_v280", None)
     if buf is None:
         buf = wp.zeros((world.envs, 6, 2), dtype=wp.float32, device=world.device)
+        if only_mask_u8 is not None:
+            from zhang_xue.gpu.masked_scratch_v420 import initialize_masked_scratch_v420
+            world._launch(initialize_masked_scratch_v420,tuple(buf.shape),[buf,2,1])
         world._zhang_local_ds_scratch_v280 = buf
     use_fp32=bool(world.logmf==world.logme)
     if use_fp32:

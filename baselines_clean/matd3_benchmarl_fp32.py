@@ -1,5 +1,6 @@
 """Canonical strict FP32 MATD3; shared components extracted in V414."""
 from baselines_clean.matd3_components_v414 import *
+from baselines_clean.learner_diagnostics_v420 import critic_diagnostics,policy_diagnostics
 
 @dataclass
 class MATD3Config:
@@ -33,6 +34,7 @@ class MATD3Config:
     p_max_w: float = 0.1
     silent_idx: int = 0
     fixed_rf_power_w: Optional[Tuple[Optional[float], ...]] = None
+    xy_geometry: str = "box"
 
 
 class CanonicalMATD3FP32(nn.Module):
@@ -54,6 +56,9 @@ class CanonicalMATD3FP32(nn.Module):
             config = MATD3Config(**merged)
 
         self.cfg = config
+        if config.xy_geometry not in ("box", "radial_disk"):
+            raise ValueError(f"Unsupported XY geometry: {config.xy_geometry!r}")
+        self.xy_geometry = str(config.xy_geometry)
         self.device = torch.device(device)
         self.num_agents = int(config.num_agents)
         self.obs_dim = int(config.obs_dim)
@@ -279,14 +284,19 @@ class CanonicalMATD3FP32(nn.Module):
         q1, q2 = self.critic(q_in)
 
         w = (valid_world if self.share_critic else valid_agent).to(torch.float32)
-        denom = w.sum().clamp_min(1.0)
-        loss_q1 = (w * (q1 - y).square()).sum() / denom
-        loss_q2 = (w * (q2 - y).square()).sum() / denom
+        if self.share_critic:
+            denom = w.sum().clamp_min(1.0)
+            loss_q1 = (w * (q1 - y).square()).sum() / denom
+            loss_q2 = (w * (q2 - y).square()).sum() / denom
+        else:
+            denom = w.sum(dim=0).clamp_min(1.0)
+            loss_q1 = ((w * (q1 - y).square()).sum(dim=0) / denom).sum()
+            loss_q2 = ((w * (q2 - y).square()).sum(dim=0) / denom).sum()
         critic_loss = loss_q1 + loss_q2
 
         self.critic_opt.zero_grad(set_to_none=True)
         critic_loss.backward()
-        _clip_grad_norm_batched_or_global(
+        critic_norm = _clip_grad_norm_batched_or_global(
             self._critic_params,
             self.cfg.grad_clip_norm,
             per_agent_dim0=not self.share_critic,
@@ -296,6 +306,7 @@ class CanonicalMATD3FP32(nn.Module):
 
         self.update_steps += 1
         actor_loss = torch.zeros((), dtype=torch.float32, device=self.device)
+        diagnostics=critic_diagnostics(q1,q2,y,w,critic_norm)
 
         # ---- 2. Delayed Actor & Polyak Target Update ----
         if self.update_steps % int(self.cfg.policy_delay) == 0:
@@ -359,11 +370,11 @@ class CanonicalMATD3FP32(nn.Module):
                     if valid_sample is not None:
                         m = m * valid_sample.to(dtype=torch.float32).unsqueeze(-1)
                     per_agent_loss = -(q1_cf * m).sum(dim=0) / m.sum(dim=0).clamp_min(1.0)
-                    actor_loss = per_agent_loss.mean()
+                    actor_loss = per_agent_loss.mean() if self.share_actor else per_agent_loss.sum()
 
                 self.actor_opt.zero_grad(set_to_none=True)
                 actor_loss.backward()
-                _clip_grad_norm_batched_or_global(
+                actor_norm = _clip_grad_norm_batched_or_global(
                     self._actor_params,
                     self.cfg.grad_clip_norm,
                     per_agent_dim0=not self.share_actor,
@@ -375,6 +386,9 @@ class CanonicalMATD3FP32(nn.Module):
                 actor_mask=(actor_valid.any(dim=0) if not self.share_actor
                             else actor_valid.any())
                 self.actor_opt.step(actor_mask)
+                diagnostics.update(policy_diagnostics(pi_cont_raw.detach(),pi_cont.detach(),
+                    actor_valid,actor_norm,pi_idx if self.disc_dim>0 else None,
+                    p_min_w=self.cfg.p_min_w,p_max_w=self.cfg.p_max_w))
             finally:
                 self.critic.requires_grad_(True)
 
@@ -384,8 +398,9 @@ class CanonicalMATD3FP32(nn.Module):
                                     self.cfg.tau,active=critic_mask)
 
         return {
+            **diagnostics,
             "critic_loss": critic_loss.detach(),
-            "actor_loss": actor_loss.detach(),
+            **({"actor_loss":actor_loss.detach()} if self.update_steps % int(self.cfg.policy_delay)==0 else {}),
             "q1_mean": q1.detach().mean(),
             "q2_mean": q2.detach().mean(),
             "target_q_mean": y.detach().mean(),

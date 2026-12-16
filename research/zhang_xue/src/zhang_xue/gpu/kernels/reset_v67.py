@@ -185,7 +185,7 @@ if HAS_WARP:
             s.dsdv_feed_poll_phase[e, r] = wp.uint8(0)
             s.source_listen_poll_due[e, r] = NEVER_US
             s.source_listen_poll_due[e, r + dims.n_radio] = NEVER_US
-            for origin in range(dims.n_uav):
+            for origin in range(dims.n_radio):
                 for bucket in range(SOURCE_ATTEMPT_CAP):
                     s.source_attempt_key[e,r,origin,bucket] = 0
                     s.source_attempt_expiry[e,r,origin,bucket] = 0

@@ -62,6 +62,8 @@ def test_v260_optional_packages_are_not_default_runtime():
         "nbformat": "==5.10.4",
         "huggingface-hub": "==1.33.0",
         "matplotlib": "==3.10.9",
+        "pyarrow": "==21.0.0",
+        "zstandard": "==0.25.0",
     }
     assert "wandb" not in pins(GPU)
     assert "matplotlib" not in pins(CPU)

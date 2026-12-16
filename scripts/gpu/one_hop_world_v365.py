@@ -152,7 +152,6 @@ if HAS_WARP:
             if self.params.c3_gates_cognition_v401:
                 cells=int(self.network.dims.num_cells)
                 self.buffers['gcs_ds_cache_v407']=wp.zeros((self.envs,cells,3),dtype=wp.float32,device=self.device)
-                self.buffers['gcs_tp_active_pre_reward_v407']=wp.zeros((self.envs,cells),dtype=wp.uint8,device=self.device)
             params=self.params
             if params.network_information_gain_reward_v387:
                 self.buffers['gcs_min_u_v387']=wp.full((self.envs,int(self.network.dims.num_cells)),1.0,dtype=wp.float32,device=self.device)

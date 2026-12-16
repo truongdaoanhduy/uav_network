@@ -5,3 +5,5 @@ wandb-workspaces==0.4.13
 nbformat==5.10.4
 huggingface-hub==1.33.0
 matplotlib==3.10.9
+zstandard==0.25.0
+pyarrow==21.0.0

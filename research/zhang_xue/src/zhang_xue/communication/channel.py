@@ -18,8 +18,12 @@ class _NetworkChannelMixin:
                 total_w+=power*self.chan_gain[j,node_id]
         return total_w
 
+    def _selected_cca_channel(self, node_id: int) -> int:
+        radio=self.radios[node_id]
+        return int(getattr(radio.active_pkt,'channel_id',radio.tx_channel_id))
+
     def _is_channel_busy_at(self, node_id: int) -> bool:
-        return bool(self._aggregate_rx_power_at(node_id) >= self.cca_th_w)
+        return bool(self._aggregate_rx_power_at(node_id,self._selected_cca_channel(node_id)) >= self.cca_th_w)
 
 
     def _compute_interference_at(self,rx:int,exclude_tx:int,channel_id:int=1)->float:
@@ -80,13 +84,13 @@ class _NetworkChannelMixin:
             if rx == tx:
                 continue
             rr = self.radios[rx]
-            p_rx = r.tx_frame_power_w * self.chan_gain[tx, rx] if self._channel_overlaps(r.tx_channel_id, self.radios[rx].tx_channel_id) else 0.0
+            p_rx = r.tx_frame_power_w * self.chan_gain[tx, rx]
 
             # Freeze ongoing DIFS or BACKOFF if aggregate CCA energy exceeds threshold
             # Same-slot contenders were selected before any of them started TX.
             # They cannot carrier-sense one another's simultaneous preambles.
             same_slot = bool(ready_mask & (1 << rx))
-            if not same_slot and self._aggregate_rx_power_at(rx) >= self.cca_th_w:
+            if not same_slot and self._aggregate_rx_power_at(rx,self._selected_cca_channel(rx)) >= self.cca_th_w:
                 if rr.mac_state == ST_DIFS:
                     rr.mac_state = ST_IDLE
                     rr.state_end_us = INF_TIME_US

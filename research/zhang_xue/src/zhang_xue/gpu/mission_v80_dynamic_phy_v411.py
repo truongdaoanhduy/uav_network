@@ -12,6 +12,7 @@ def run_network_moving_phy_v411(world):
     )
     from zhang_xue.gpu.kernels.phy_v67 import compute_channel_gain_v67_unfailed
     w, n, p = world.buffers, world.network, world.params
+    cell_size=float(getattr(world,"cell_size_m",50.0))
     # Preserve cumulative event_count (used by stats); the snapshot is
     # only the budget origin for THIS one-second moving-PHY mission step.
     wp.copy(world._v330_events_start, n.data['event_count'])
@@ -24,13 +25,13 @@ def run_network_moving_phy_v411(world):
             w["positions"], w["candidates"], w["battery"], w["step_blocked"],
             w["rf_positions"], n.state,
             float(slice_index / float(n_slices)), float(p.dt_s), float(p.gcs_rf_antenna_height_m),
-            float(n.grid_w*50.0), *predictor_tail,
+            float(n.grid_w*cell_size), *predictor_tail,
         ])
         world._launch(compute_channel_gain_v67_unfailed, (world.envs, n.radio_n), [
             w["rf_positions"], n.data["radio_alive"],
             world.build_wp, world.blackout_wp, world._v330_scratch_gain, n.radio_n,
             len(world.buildings), len(world.blackouts), world.blackout_r,
-            20, 50.0, world.obstacle_model_id, float(p.per_building_loss_db),
+            int(n.grid_w), cell_size, world.obstacle_model_id, float(p.per_building_loss_db),
             int(world.b_stride), int(world.bo_stride), int(p.blackout_shape_id),
             w["step_blocked"],
         ])
@@ -45,7 +46,7 @@ def run_network_moving_phy_v411(world):
             world._launch(update_radio_blackout_v396,(world.envs,n.radio_n),[
                 w["rf_positions"],n.data["radio_alive"],world.blackout_wp,
                 n.data["radio_in_blackout_v396"],n.radio_n,len(world.blackouts),
-                int(world.blackout_r),20,50.0,int(world.bo_stride),
+                int(world.blackout_r),int(n.grid_w),cell_size,int(world.bo_stride),
                 int(p.blackout_shape_id),w["step_blocked"],
             ])
         if p.obs_schema_v2:
@@ -72,13 +73,14 @@ def refresh_committed_phy_v414(world):
         compute_channel_gain_v67_unfailed, update_radio_blackout_v396)
     from zhang_xue.gpu.kernels.phy_motion_v330 import apply_source_snapshot_policy_v330
     w,n,p=world.buffers,world.network,world.params
+    cell_size=float(getattr(world,"cell_size_m",50.0))
     blocked=w['post_step_blocked']
     world._launch(build_rf_positions_unfailed_v399,(world.envs,n.radio_n),[
         w['positions'],w['rf_positions'],float(p.gcs_rf_antenna_height_m),blocked])
     world._launch(compute_channel_gain_v67_unfailed,(world.envs,n.radio_n),[
         w['rf_positions'],n.data['radio_alive'],world.build_wp,world.blackout_wp,
         world._v330_scratch_gain,n.radio_n,len(world.buildings),len(world.blackouts),
-        world.blackout_r,20,50.0,world.obstacle_model_id,float(p.per_building_loss_db),
+        world.blackout_r,int(n.grid_w),cell_size,world.obstacle_model_id,float(p.per_building_loss_db),
         int(world.b_stride),int(world.bo_stride),int(p.blackout_shape_id),blocked])
     world._launch(apply_source_snapshot_policy_v330,(world.envs,n.radio_n,n.radio_n),[
         n.state,w['rf_positions'],world._v330_scratch_gain,world._v330_last_sample_us,
@@ -87,5 +89,5 @@ def refresh_committed_phy_v414(world):
         world._launch(update_radio_blackout_v396,(world.envs,n.radio_n),[
             w['rf_positions'],n.data['radio_alive'],world.blackout_wp,
             n.data['radio_in_blackout_v396'],n.radio_n,len(world.blackouts),
-            int(world.blackout_r),20,50.0,int(world.bo_stride),int(p.blackout_shape_id),blocked])
+            int(world.blackout_r),int(n.grid_w),cell_size,int(world.bo_stride),int(p.blackout_shape_id),blocked])
     world._capture_hello_offers(blocked)

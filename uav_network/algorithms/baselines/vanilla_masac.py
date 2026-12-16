@@ -1,6 +1,7 @@
 """Unchanged vanilla stochastic actor and MASAC, moved into a dedicated module."""
 from __future__ import annotations
 import copy
+from uav_network.algorithms.core.vanilla_alive_v420 import alive as alive_v420,continuous as continuous_v420,destinations as destinations_v420
 import math
 from typing import Dict, Tuple
 import torch
@@ -46,6 +47,7 @@ class VanillaStochasticHybridActor(nn.Module):
     def forward(
         self, obs: torch.Tensor, action_mask: torch.Tensor, gumbel_tau: float = 1.0, deterministic: bool = False
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        action_mask=destinations_v420(action_mask,obs)
         h = F.relu(self.backbone(append_one_hot_agent_id(obs)))
         mean = self.mean_head(h).float()
         log_std = self.log_std_head(h).float().clamp(self.log_std_min, self.log_std_max)
@@ -54,7 +56,7 @@ class VanillaStochasticHybridActor(nn.Module):
 
         if deterministic:
             u = mean
-            act_cont = torch.tanh(u)
+            act_cont = continuous_v420(torch.tanh(u),obs)
             log_pi_cont = torch.zeros(obs.shape[:2], device=obs.device)
             masked_logits = logits_disc.masked_fill(~action_mask.bool(), MASK_FILL_VALUE)
             act_disc = F.one_hot(masked_logits.argmax(dim=-1), num_classes=logits_disc.shape[-1]).float()
@@ -64,7 +66,7 @@ class VanillaStochasticHybridActor(nn.Module):
         # Reparameterized TanhNormal with numerically stable Jacobian correction
         eps = torch.randn_like(mean)
         u = mean + std * eps
-        act_cont = torch.tanh(u)
+        act_cont = continuous_v420(torch.tanh(u),obs)
         log_prob_gauss = -0.5 * (eps.pow(2) + 2.0 * log_std + math.log(2.0 * math.pi))
         squash_corr = 2.0 * (math.log(2.0) - u - F.softplus(-2.0 * u))
         log_pi_cont = (log_prob_gauss - squash_corr).sum(dim=-1)
@@ -72,8 +74,9 @@ class VanillaStochasticHybridActor(nn.Module):
         # ST-Gumbel-Softmax for Q gradient + Exact Shannon Entropy for low-variance alpha_d
         act_disc = masked_st_gumbel_softmax(logits_disc, action_mask, tau=gumbel_tau, add_gumbel_noise=True)
         masked_logits = logits_disc.float().masked_fill(~action_mask.bool(), MASK_FILL_VALUE)
-        probs = F.softmax(masked_logits, dim=-1)
-        entropy_disc = -(probs * torch.log(probs.clamp_min(1e-8))).sum(dim=-1)
+        log_probs = F.log_softmax(masked_logits,dim=-1).masked_fill(~action_mask.bool(),0.)
+        probs = log_probs.exp().masked_fill(~action_mask.bool(),0.)
+        entropy_disc = -(probs * log_probs).sum(dim=-1)
         return act_cont, act_disc, log_pi_cont, entropy_disc
 
 
@@ -135,12 +138,15 @@ class VanillaMASAC:
         return act_cont, act_disc
 
     def update(self, batch: Dict[str, torch.Tensor], return_metrics: bool = True) -> Dict[str, float]:
-        self.total_updates += 1
         obs, next_obs = batch["obs"], batch["next_obs"]
+        active=alive_v420(obs)
+        if not bool(active.any()):return {}
+        self.total_updates += 1
+        team=active.any(-1,keepdim=True).float()
         state, next_state = batch["state"], batch["next_state"]
         act_cont, act_disc = batch["act_cont"], batch["act_disc"]
         rewards, dones = batch["rewards"], batch["dones"]
-        mask, next_mask = batch["mask"], batch["next_mask"]
+        mask, next_mask = destinations_v420(batch["mask"],obs), destinations_v420(batch["next_mask"],next_obs)
 
         alpha_c = self.log_alpha_c.exp().detach()
         alpha_d = self.log_alpha_d.exp().detach()
@@ -148,11 +154,11 @@ class VanillaMASAC:
         with torch.no_grad():
             n_cont, n_disc, n_log_pi_c, n_ent_d = self.actor(next_obs, next_mask, gumbel_tau=self.gumbel_tau)
             tq1, tq2 = self.target_critic(next_state, n_cont, n_disc)
-            entropy_term = _joint_entropy_term_v382(n_log_pi_c, n_ent_d, alpha_c, alpha_d)
+            entropy_term = _joint_entropy_term_v382(n_log_pi_c*alive_v420(next_obs), n_ent_d*alive_v420(next_obs), alpha_c, alpha_d)
             target_q = rewards + self.gamma * (1.0 - dones) * (torch.minimum(tq1, tq2) - entropy_term)
 
         q1, q2 = self.critic(state, act_cont, act_disc)
-        critic_loss = F.mse_loss(q1, target_q) + F.mse_loss(q2, target_q)
+        critic_loss = (((q1-target_q).square()+(q2-target_q).square())*team).sum()/team.sum().clamp_min(1)
         self.critic_opt.zero_grad(set_to_none=True)
         critic_loss.backward()
         if self.grad_clip_norm > 0:
@@ -164,8 +170,8 @@ class VanillaMASAC:
         p_cont, p_disc, log_pi_c, ent_d = self.actor(obs, mask, gumbel_tau=self.gumbel_tau)
         q1_pi, q2_pi = self.critic(state, p_cont, p_disc)
         q_pi = torch.minimum(q1_pi, q2_pi)
-        actor_entropy = _joint_entropy_term_v382(log_pi_c, ent_d, alpha_c, alpha_d)
-        actor_loss = (actor_entropy - q_pi).mean()
+        actor_entropy = _joint_entropy_term_v382(log_pi_c*active, ent_d*active, alpha_c, alpha_d)
+        actor_loss = ((actor_entropy-q_pi)*team).sum()/team.sum().clamp_min(1)
 
         self.actor_opt.zero_grad(set_to_none=True)
         actor_loss.backward()
@@ -178,13 +184,14 @@ class VanillaMASAC:
         # Dual alpha update: mask discrete alpha loss strictly over multi-option states (valid_counts > 1)
         valid_counts = mask.float().sum(dim=-1).clamp_min(1.0)
         target_h_d = self.target_entropy_disc_ratio * torch.log(valid_counts)
-        alpha_c_loss = -(self.log_alpha_c * (log_pi_c.detach() + self.target_entropy_cont)).mean()
-        multi_opt = (valid_counts > 1.0).float()
+        alpha_c_loss = -(self.log_alpha_c * (log_pi_c.detach() + self.target_entropy_cont)*active).sum()/active.sum().clamp_min(1)
+        multi_opt = ((valid_counts > 1.0) & active).float()
         alpha_d_loss = -(self.log_alpha_d * (target_h_d - ent_d.detach()) * multi_opt).sum() / multi_opt.sum().clamp_min(1.0)
         alpha_loss = alpha_c_loss + alpha_d_loss
 
         self.alpha_opt.zero_grad(set_to_none=True)
         alpha_loss.backward()
+        if not bool(multi_opt.any()):self.log_alpha_d.grad=None
         self.alpha_opt.step()
         with torch.no_grad():
             self.log_alpha_c.clamp_(LOG_ALPHA_MIN, LOG_ALPHA_MAX)

@@ -45,7 +45,7 @@ if HAS_WARP:
                     if typ==PKT_DATA and dims.route_mode==2:
                         org=int(nv_0.q_src[e,r,phys])
                         seq=int(nv_0.q_seq[e,r,phys])
-                        if org>=0 and org<dims.n_uav and seq>0:
+                        if org>=0 and org<dims.n_radio and seq>0:
                             b=_source_attempt_bucket_v318(nv_1.source_attempt_expiry,nv_1.source_attempt_key,e,r,org,seq,nv_0.now[e])
                             if b>=0 and nv_1.source_attempt_key[e,r,org,b]==seq:
                                 count=int(nv_0.source_attempt_count[e,r,org,b])

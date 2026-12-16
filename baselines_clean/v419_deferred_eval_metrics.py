@@ -20,9 +20,14 @@ class V419EvalProbe:
     def __init__(self, env:Any):
         self.env=env
         self.original_step=env.step
+        from baselines_clean.rollout_diagnostics_v420 import RolloutDiagnosticsV420
+        self.diagnostics=RolloutDiagnosticsV420(env)
+        self.diag_sums={};self.diag_last={}
         self.n=int(env.num_envs)
         self.device=env.device
         self.seen=torch.zeros(self.n,dtype=torch.bool,device=self.device)
+        self.capture_done=torch.zeros(self.n,dtype=torch.uint8,device=self.device)
+        self.warp_capture_done=wp.from_torch(self.capture_done)
         self.returns=torch.zeros(self.n,dtype=torch.float32,device=self.device)
         self.lengths=torch.zeros(self.n,dtype=torch.int32,device=self.device)
         self.safety=torch.zeros(self.n,dtype=torch.float32,device=self.device)
@@ -47,18 +52,24 @@ class V419EvalProbe:
         self.safety.add_((info['collision_uav_events']+info['oob_uav_events'])
                          *active.to(torch.float32))
         new_done=done.to(torch.bool)&active
+        self.capture_done.copy_(new_done)
         # No host sync per step; read-only Warp captures gated by done[e].
         w=self.env.world
         with self.env._warp_scope():
             b=w.buffers
+            self.diagnostics.capture(self.warp_capture_done)
+            for key,value in self.diagnostics.step_values(info).items():
+                if key not in self.diag_sums:self.diag_sums[key]=torch.zeros_like(value)
+                self.diag_sums[key].add_(value*active.to(value.dtype))
+                self.diag_last[key]=torch.where(active,value,self.diag_last.get(key,torch.zeros_like(value)))
             confirmed=b['gcs_tp_active'] if w.params.enable_tp_unlatch else b['gcs_tp']
             w._launch(_capture_fig10_pre_reset_v419,self.n,[
-                w.network.state,b['done'],b['episode_step'],b['truth'],confirmed,
+                w.network.state,self.warp_capture_done,b['episode_step'],b['truth'],confirmed,
                 self.warp_tp,self.warp_u,float(w.logmf),float(w.params.ds_aoi_eta),
                 int(w.params.static_raw_count),int(w.params.zhang_max_fusion_v364),
             ])
             w._launch(_capture_gcs_network_pre_reset_v419,self.n,[
-                w.network.state,b['done'],self.warp_network,
+                w.network.state,self.warp_capture_done,self.warp_network,
             ])
             tp=wp.to_torch(self.warp_tp)
             unc=wp.to_torch(self.warp_u)
@@ -81,6 +92,8 @@ class V419EvalProbe:
         state=torch.stack([self.returns,self.lengths,self.safety,self.fp,self.tp,self.uncertainty],dim=-1)
         data=state.detach().cpu().tolist()
         net=self.network.detach().cpu().tolist()
+        sums={key:value.detach().cpu().tolist() for key,value in self.diag_sums.items()}
+        lasts={key:value.detach().cpu().tolist() for key,value in self.diag_last.items()}
         episodes=[]
         for i,(a,n) in enumerate(zip(data,net)):
             ret,length,safety,fp,tp,unc=a
@@ -100,6 +113,14 @@ class V419EvalProbe:
                      gcs_cohort_matured=mature,
                      gcs_matured_pdr_pct=100*received/offered if mature else None,
                      gcs_e2e_delay_ms=delay_us/(1000*arrived) if valid and arrived else None)
+            row['diagnostics']={
+                ('final_' if key in ('gcs_false_positive_cells','battery_empty_uavs',
+                 'local_any_uav_true_targets','local_uav_uncertainty_sum_mean','local_gcs_target_gap')
+                 else 'mean_step_' if key in ('env_aoi','env_alive_count') else 'sum_')+key:
+                float(lasts[key][i] if key in ('gcs_false_positive_cells','battery_empty_uavs',
+                 'local_any_uav_true_targets','local_uav_uncertainty_sum_mean','local_gcs_target_gap')
+                 else values[i]/max(length,1) if key in ('env_aoi','env_alive_count') else values[i])
+                for key,values in sums.items()}
             if any(v is not None and isinstance(v,float) and not math.isfinite(v) for v in row.values()):
                 raise RuntimeError('Nonfinite validation/test metric')
             episodes.append(row)
@@ -129,4 +150,6 @@ def summarize_episode_rows(rows:list[dict])->dict:
         valid_delivered_delay_sum_us=delay,
         invalid_cohort_episodes=sum(not r['gcs_cohort_valid'] for r in rows),
         pending_packets_at_cutoff=sum(r['gcs_pending_cohorts'] for r in rows),
+        diagnostics={key:sum(r['diagnostics'][key] for r in rows)/count
+            for key in rows[0].get('diagnostics',{})},
         episode_records=rows)

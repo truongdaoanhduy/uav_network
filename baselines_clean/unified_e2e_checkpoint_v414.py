@@ -2,6 +2,7 @@
 from __future__ import annotations
 from baselines_clean.unified_e2e_common_v414 import *
 from baselines_clean.unified_e2e_agents_v414 import *
+from baselines_clean.resume_outputs_v420 import prepare_resume_outputs_v420
 
 def save_full_checkpoint(
     path: Path,
@@ -89,6 +90,8 @@ def load_full_checkpoint(
         raise ValueError('Resume Fig10 metrics state mismatch: cannot silently lose episode history')
     if bool(getattr(args,'training_top20',False)) != (ckpt.get('training_top20_state') is not None):
         raise ValueError('Resume Top20 winner bank state mismatch: cannot silently lose Actor candidates')
+    if int(ckpt.get('step',-1))>=int(args.outer_steps):
+        raise ValueError('Resume requires --outer-steps greater than the checkpoint step')
 
     from baselines_clean.checkpoint_preflight_v416 import preflight_full_checkpoint_v416
     preflight_full_checkpoint_v416(ckpt,agent,replay,env,device)

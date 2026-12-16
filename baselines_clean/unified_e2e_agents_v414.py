@@ -66,7 +66,7 @@ def build_agent(
         if algo_l == "matd3":
             from baselines_clean.matd3_benchmarl_fp32 import CanonicalMATD3FP32
 
-            return CanonicalMATD3FP32(**common)
+            return CanonicalMATD3FP32(xy_geometry=xy_geometry, **common)
         if algo_l == "masac":
             from baselines_clean.masac_benchmarl_fp32 import CanonicalMASACFP32
 

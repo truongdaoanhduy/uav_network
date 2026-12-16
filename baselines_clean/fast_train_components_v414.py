@@ -121,17 +121,12 @@ def build_agent(
     disc_dim: int,
     device: torch.device,
     seed: int,
+    *, xy_geometry: str = "radial_disk", tau: float = 0.005,
 ) -> Any:
-    """Instantiate Agent A's `CanonicalMATD3FP32` or `CanonicalMASACFP32`."""
-    if algo.lower()=='matd3':
-        from baselines_clean.matd3_benchmarl_fp32 import CanonicalMATD3FP32 as cls
-    elif algo.lower()=='masac':
-        from baselines_clean.masac_benchmarl_fp32 import CanonicalMASACFP32 as cls
-    else:
-        raise ValueError(f'Unsupported --algo {algo!r}; expected matd3/masac')
-    return cls(num_agents=num_agents,obs_dim=obs_dim,cont_dim=cont_dim,
-               disc_dim=disc_dim,share_param=share_param,device=device,
-               p_min_w=P_MIN_W,p_max_w=P_MAX_W,power_cap_w=P_MAX_W)
+    """Use the same isolated seeding and policy configuration as production."""
+    from baselines_clean.unified_e2e_agents_v414 import build_agent as build
+    return build(algo,share_param,num_agents,obs_dim,cont_dim,disc_dim,device,seed,
+                 xy_geometry=xy_geometry,tau=tau)
 
 
 
@@ -229,7 +224,7 @@ def evaluate_vectorized(
 
     for _ in range(int(horizon)):
         cont, disc = agent_act(agent, obs, deterministic=True)
-        _, reward, terminated, _truncated, done, info = eval_env.step(cont, disc)
+        next_obs, reward, terminated, _truncated, done, info = eval_env.step(cont, disc, auto_reset=False)
         active_f = active_ep.to(torch.float32)
 
         ep_return.add_(reward * active_f)
@@ -240,7 +235,7 @@ def evaluate_vectorized(
         overflow_any = torch.maximum(overflow_any, (info["overflow"] != 0).any().to(torch.float32))
 
         active_ep = active_ep & (~done.bool())
-        obs = info["reset_obs"]
+        obs = next_obs
 
     # SINGLE host sync at the end of evaluation.
     summary_gpu = torch.stack(

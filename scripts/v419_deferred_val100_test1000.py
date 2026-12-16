@@ -22,6 +22,8 @@ sys.path[:0]=[str(ROOT),str(ROOT/'research/zhang_xue/src'),str(ROOT/'baselines/m
 
 from baselines_clean.v419_actor_bank import read_bank,sha256_file,_atomic_json
 from baselines_clean.v419_top20_training import read_top20
+from baselines_clean.evaluation_seed_bank_v420 import seed_bank_id,validate_seed_bank
+from baselines_clean.journal_v420 import read_jsonl_lines,append_records
 
 VAL_SEED=1_000_000_044
 TEST_SEED=2_000_000_044
@@ -138,14 +140,15 @@ def _eval_snapshot(*, bank:dict, snapshot:dict, bank_dir:Path,
     return dict(vector_step=int(snapshot['vector_step']),
                 actor_sha256=snapshot['sha256'],eval_seed_base=base_seed,
                 requested_episodes=eval_episodes,paired_seed_bank=True,
+                eval_batch_envs=batch_envs,seed_bank_id=seed_bank_id(base_seed,eval_episodes,batch_envs),
                 deterministic=True,metrics=combined,
-                chunks=[dict(seed=c['seed'],worlds=c['worlds']) for c in chunks])
+                chunks=[dict(seed=c['seed'],worlds=c['worlds'],production_oracle=c['production_oracle']) for c in chunks])
 
 
-def _read_completed_validation(path:Path,manifest:dict,episodes:int=100)->list[dict]:
+def _read_completed_validation(path:Path,manifest:dict,episodes:int=100,*,batch_envs:int|None=None)->list[dict]:
     if not path.exists():return []
     result=[]
-    lines=path.read_text(encoding='utf8').splitlines()
+    lines=read_jsonl_lines(path,repair_tail=batch_envs is not None)
     if len(lines)>len(manifest['snapshots']):
         raise ValueError('Validation journal longer than Actor bank')
     for i,line in enumerate(lines):
@@ -159,6 +162,7 @@ def _read_completed_validation(path:Path,manifest:dict,episodes:int=100)->list[d
             not row.get('deterministic') or not row.get('paired_seed_bank')):
             raise ValueError(f'Validation journal mismatch at snapshot #{i}')
         _verify_aggregates(row,expected_count=episodes)
+        validate_seed_bank(row,VAL_SEED,episodes,batch_envs=batch_envs)
         result.append(row)
     return result
 
@@ -174,6 +178,13 @@ def _verify_aggregates(row:dict,*,expected_count:int)->None:
     check=summarize_episode_rows(rows)
     for k,expected in check.items():
         if k=='episode_records':continue
+        if k=='diagnostics':
+            recorded=m.get(k,{})
+            if set(recorded)!=set(expected) or any(
+                not isinstance(recorded[key],(float,int)) or not math.isclose(recorded[key],value,
+                rel_tol=1e-8,abs_tol=1e-8) for key,value in expected.items()):
+                raise ValueError('Deferred diagnostic mismatch with raw world records')
+            continue
         recorded=m.get(k)
         if expected is None:
             if recorded is not None:raise ValueError('N/A metric was replaced with a number: '+k)
@@ -182,15 +193,10 @@ def _verify_aggregates(row:dict,*,expected_count:int)->None:
 
 
 def _append_jsonl(path:Path,row:dict)->None:
-    path.parent.mkdir(parents=True,exist_ok=True)
-    line=json.dumps(row,separators=(',',':'),allow_nan=False)+'\n'
-    with path.open('a',encoding='utf8') as f:
-        f.write(line)
-        f.flush()
-        os.fsync(f.fileno())
+    append_records(path,[row])
 
 
-def execute(args:argparse.Namespace)->dict:
+def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
     bank_dir=Path(args.bank_dir).expanduser().resolve()
     bank=read_bank(bank_dir,verify_files=True,require_complete=True)
     if not args.allow_small_cpu_protocol:
@@ -234,8 +240,11 @@ def execute(args:argparse.Namespace)->dict:
                     output_dir=str(out),
                     explanation='Train stopped; validate every immutable snapshot; choose best; test once')
     out.mkdir(parents=True,exist_ok=True)
+    if getattr(args,'compress_logs',False) or getattr(args,'hf_log_repo',None):
+        from baselines_clean.log_archiver_v420 import LogArchiverV420
+        archivers.append(LogArchiverV420(out,repo_id=getattr(args,'hf_log_repo',None)))
     journal=out/'validation_snapshots.jsonl'
-    completed=_read_completed_validation(journal,bank,args.validation_episodes)
+    completed=_read_completed_validation(journal,bank,args.validation_episodes,batch_envs=args.eval_batch_envs)
     live_eval_reporter=None
     if getattr(args,'wandb_online',False):
         from baselines_clean.v419_wandb_three_sections import (
@@ -244,6 +253,7 @@ def execute(args:argparse.Namespace)->dict:
         live_eval_reporter=ThreeSectionWandb(
             bank_dir.parent,project=args.wandb_project,entity=args.wandb_entity,
             algo=bank['algo'],seed=44,mode=args.wandb_mode)
+        reporters.append(live_eval_reporter)
     try:
         # Resume-safe: publish only previous confirmed Actor150 Val100 records.
         if live_eval_reporter is not None:
@@ -254,6 +264,7 @@ def execute(args:argparse.Namespace)->dict:
                                  batch_envs=args.eval_batch_envs,base_seed=VAL_SEED)
             _verify_aggregates(result,expected_count=args.validation_episodes)
             _append_jsonl(journal,result)
+            for archive in archivers:archive.notify()
             completed.append(result)
             if live_eval_reporter is not None:
                 live_eval_reporter.emit_evaluation(evaluation_points([result]))
@@ -261,21 +272,21 @@ def execute(args:argparse.Namespace)->dict:
                   f'TP={result["metrics"]["mean_gcs_true_targets"]:.4f}/15 '
                   f'PDR={result["metrics"]["gcs_matured_pdr_pct"]}',flush=True)
     finally:
-        if live_eval_reporter is not None:
-            live_eval_reporter.close()
+        pass  # Outer execute owns this reporter through best-only Test1000 sync.
     if len(completed)!=len(bank['snapshots']):
         raise RuntimeError('Deferred Actor150 validation incomplete')
     # Top20 is evaluated for MODEL SELECTION ONLY: this never gets appended to
     # validation_snapshots.jsonl (the sole convergence plot feed).
     top_journal=out/'validation_top20_candidates.jsonl'
     top_done=_read_completed_validation(top_journal,{'snapshots':top_candidates},
-                                        args.validation_episodes)
+                                        args.validation_episodes,batch_envs=args.eval_batch_envs)
     for snap in top_candidates[len(top_done):]:
         result=_eval_snapshot(bank=bank,snapshot=snap,bank_dir=top_dir,
                               device=args.device,eval_episodes=args.validation_episodes,
                               batch_envs=args.eval_batch_envs,base_seed=VAL_SEED)
         _verify_aggregates(result,expected_count=args.validation_episodes)
         _append_jsonl(top_journal,result)
+        for archive in archivers:archive.notify()
         top_done.append(result)
         print(f'[VAL{args.validation_episodes} TOP20 selection-only] '
               f'candidate_step={snap["vector_step"]} '
@@ -294,6 +305,8 @@ def execute(args:argparse.Namespace)->dict:
                    best_actor_origin=origin,
                    validated_top20_extra_candidates=len(top_done),
                    validation_episodes=args.validation_episodes,
+                   eval_batch_envs=args.eval_batch_envs,
+                   validation_seed_bank_id=seed_bank_id(VAL_SEED,args.validation_episodes,args.eval_batch_envs),
                    val_seed=VAL_SEED,source_bank=str(bank_dir))
     if best_path.exists():
         if json.loads(best_path.read_text(encoding='utf8'))!=best_meta:
@@ -312,6 +325,7 @@ def execute(args:argparse.Namespace)->dict:
     test_path=out/'heldout_test.json'
     if test_path.exists():
         result=json.loads(test_path.read_text(encoding='utf8'))
+        validate_seed_bank(result,TEST_SEED,args.test_episodes,batch_envs=args.eval_batch_envs)
         if (result.get('actor_sha256')!=chosen['sha256']
             or result.get('eval_seed_base')!=TEST_SEED
             or result.get('requested_episodes')!=args.test_episodes):
@@ -337,15 +351,26 @@ def execute(args:argparse.Namespace)->dict:
                  heldout_test_performed_on_best_only=True,
                  test_selection_leakage=False,
                  train_seed=44,val_seed=VAL_SEED,test_seed=TEST_SEED,
+                 eval_batch_envs=args.eval_batch_envs,
+                 validation_seed_bank_id=seed_bank_id(VAL_SEED,args.validation_episodes,args.eval_batch_envs),
+                 test_seed_bank_id=seed_bank_id(TEST_SEED,args.test_episodes,args.eval_batch_envs),
                  output_dir=str(out),test_metrics={k:v for k,v in result['metrics'].items()
                                                  if k!='episode_records'})
     _atomic_json(out/'complete.json',summary)
     if getattr(args,'wandb_online',False):
         from scripts.v419_wandb_three_sections import sync
         _sync=sync(run_dir=bank_dir.parent,project=args.wandb_project,
-                   entity=args.wandb_entity,mode=args.wandb_mode,phase='all')
+                   entity=args.wandb_entity,mode=args.wandb_mode,phase='all',eval_dir=out,reporter=live_eval_reporter)
         summary['wandb_three_sections']=_sync
     return summary
+
+
+def execute(args):
+    reporters=[];archivers=[]
+    try:return _execute_impl(args,reporters,archivers)
+    finally:
+        for reporter in reporters:reporter.close()
+        for archive in archivers:archive.close()
 
 
 def main(argv=None):
@@ -356,6 +381,8 @@ def main(argv=None):
     p.add_argument('--eval-batch-envs',type=int,default=100)
     p.add_argument('--validation-episodes',type=int,default=100)
     p.add_argument('--test-episodes',type=int,default=1000)
+    p.add_argument('--compress-logs',action='store_true')
+    p.add_argument('--hf-log-repo',default=None)
     p.add_argument('--wandb-online',action='store_true',help='Opt-in 3-section plot-only upload after Val100/Test1000.')
     p.add_argument('--wandb-project',default='uav-v419')
     p.add_argument('--wandb-entity',default=None)

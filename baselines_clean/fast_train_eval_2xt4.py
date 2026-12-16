@@ -1,5 +1,7 @@
 """Compatibility FP32 training runner; components extracted in V414."""
 from baselines_clean.fast_train_components_v414 import *
+from baselines_clean.transition_validation_v415 import validate_training_transition
+from baselines_clean.unified_e2e_agents_v414 import sample_uniform_warmup_actions
 
 def run_training_process(
     args: argparse.Namespace,
@@ -125,8 +127,13 @@ def run_training_process(
 
     try:
         for step in range(1, outer_steps + 1):
-            cont, disc = agent_act(agent, obs, deterministic=False)
+            if step <= warmup_outer:
+                cont, disc = sample_uniform_warmup_actions(obs,agent.adapter,int(args.disc_dim),
+                    xy_geometry=agent.xy_geometry)
+            else:
+                cont, disc = agent_act(agent, obs, deterministic=False)
             next_obs, reward, terminated, truncated, done, info = env.step(cont, disc)
+            validate_training_transition(obs, cont, next_obs, reward, info)
             replay_add_batch(replay, obs, next_obs, cont, disc, reward, terminated, truncated, done)
             # Device-only health flag; GPU host inspection once at log boundary.
             acc_invalid |= ((info['overflow']!=0).any() | (~torch.isfinite(reward)).any())
@@ -166,7 +173,8 @@ def run_training_process(
                 acc_critic_loss.zero_()
                 acc_actor_loss.zero_()
                 acc_updates = 0
-                sps = (log_interval * int(args.num_envs)) / dt
+                window_steps = log_interval if step % log_interval == 0 else step % log_interval
+                sps = (window_steps * int(args.num_envs)) / dt
                 print(
                     f"[{args.algo.upper()} | {device} | seed={seed}] "
                     f"step={step}/{outer_steps} env_steps={step * args.num_envs:,} "
@@ -341,8 +349,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--outer-steps", type=int, default=200)
     p.add_argument("--warmup-outer-steps", type=int, default=4)
     p.add_argument("--horizon", type=int, default=1000)
-    p.add_argument("--obs-dim", type=int, default=90)
-    p.add_argument("--cont-dim", type=int, default=4)
+    p.add_argument("--obs-dim", type=int, default=91)
+    p.add_argument("--cont-dim", type=int, default=5)
     p.add_argument("--disc-dim", type=int, default=8)
 
     p.add_argument("--eval-envs", type=int, default=256)

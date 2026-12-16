@@ -11,6 +11,14 @@ class MaskedAdamV383(torch.optim.Optimizer):
         super().__init__(params,dict(lr=lr,betas=betas,eps=eps))
         self.masks={}
 
+    def load_state_dict(self,state_dict):
+        super().load_state_dict(state_dict)
+        for group in self.param_groups:
+            for p in group['params']:
+                state=self.state.get(p,{})
+                if 'step' in state:
+                    state['step']=state['step'].to(device=p.device,dtype=torch.int64)
+
     def set_masks(self,masks):
         params=[p for g in self.param_groups for p in g['params']]
         if len(masks)!=len(params):raise ValueError('One Adam availability mask per parameter required')

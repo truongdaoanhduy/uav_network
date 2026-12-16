@@ -1,5 +1,6 @@
 """Hybrid MASAC with independent actors and centralized twin soft critics."""
 from copy import deepcopy
+from uav_network.algorithms.core.alive_critic_v420 import masked_critic_update,masked_twin_loss,polyak_modules
 import math
 import os
 
@@ -100,7 +101,7 @@ class MASAC(nn.Module):
         has_rf_head = self.continuous_dim > self.config.motion_dim
         # SILENT prevents new requests, not RF control of pending frames.
         # Fixed RF is not a sampled control and contributes no density.
-        controlled = parts if self.learn_power or not has_rf_head else parts[:, :-1]
+        controlled = parts if self.learn_power or not has_rf_head else parts[:, :self.config.motion_dim]
         return continuous, controlled.sum(-1) * active, probs, logs
 
     def _sample_agents(self, observations, deterministic=False):
@@ -243,6 +244,7 @@ class MASAC(nn.Module):
     def _critic_values(self, *args):
         return getattr(self, "_compiled_critic_values", critic_values)(*args)
 
+    @masked_critic_update
     @autocast_update
     def update_critic(self, batch, collect_metrics=True):
         data = tensor_batch(batch, self.device)
@@ -292,16 +294,8 @@ class MASAC(nn.Module):
                       lambda s, j: self._critic_values(self.critics, s, j, vectorized))
         q1, q2 = chunked_critic_values(regression, data["state"], replay_joint,
                                        self.config.runtime.critic_chunk_size)
-        if a.critic_huber_delta > 0:
-            critic_loss = 0.5 * (F.huber_loss(q1, target, delta=a.critic_huber_delta)
-                                 + F.huber_loss(q2, target, delta=a.critic_huber_delta))
-        else:
-            critic_loss = 0.5 * (F.mse_loss(q1, target) + F.mse_loss(q2, target))
-        if not self.share_critic_parameters:
-            # Hybrid-MASAC defines one batch-mean critic objective J_Q(theta_i)
-            # per agent. A single optimizer over independent modules must sum
-            # those objectives rather than average once more over agents.
-            critic_loss = critic_loss * len(self.critics)
+        critic_loss = masked_twin_loss(q1,q2,target,data['observation'][...,9]>.5,
+            self.share_critic_parameters,a.critic_huber_delta,scale=.5)
         critic_step = (lambda *args: self.precision.step("critic", *args, grad_clip_mode=a.grad_clip_mode)) if self.precision.enabled else (lambda *args: step_optimizer(*args, grad_clip_mode=a.grad_clip_mode))
         critic_grad = critic_step(critic_loss, self.critic_optimizer, self.critics.parameters(), a.grad_clip_norm, collect_metrics)
         if self.precision.enabled and not self.precision.last_applied["critic"]:
@@ -379,12 +373,15 @@ class MASAC(nn.Module):
                 loss=(policy_term*active).sum()/count
                 actor_losses.append(loss)
                 entropies_c.append(-(logp.detach()*active).sum()/count)
-                entropies_d.append(-((probs.detach()*log_probs.detach()).sum(-1)*active).sum()/count)
+                choices = valid_destinations(obs, self.destinations).sum(-1).float()
+                discrete_active = active * (choices>1) if a.mask_aware_discrete_entropy_target else active
+                discrete_count = discrete_active.sum().clamp_min(1.)
+                entropies_d.append(-((probs.detach()*log_probs.detach()).sum(-1)*discrete_active).sum()/discrete_count)
                 target_c = a.target_continuous_entropy * active
                 targets_c.append(target_c.sum()/count)
                 if a.mask_aware_discrete_entropy_target:
                     choices = valid_destinations(obs, self.destinations).sum(-1).float()
-                    target_d = (target_discrete_ratio * choices.log()*active).sum()/count
+                    target_d = (target_discrete_ratio * choices.log()*discrete_active).sum()/discrete_count
                 else:
                     # BenchMARL/TorchRL DiscreteSACLoss receives the fixed
                     # action-space cardinality even when the actor is masked.
@@ -458,16 +455,16 @@ class MASAC(nn.Module):
                                "alpha_discrete": self.log_alpha_discrete.exp().mean()})
 
     @torch.no_grad()
-    def update_targets(self):
-        for target_parameter, parameter in zip(self.target_critics.parameters(), self.critics.parameters()):
-            target_parameter.lerp_(parameter, self.config.masac.tau)
+    def update_targets(self,active_agents=None):
+        polyak_modules(self.target_critics,self.critics,self.config.masac.tau,
+                       active=active_agents,shared=self.share_critic_parameters)
 
     def update(self, batch, collect_metrics=True):
         before = self.updates
         critic = self.update_critic(batch, collect_metrics)
         if self.updates == before: return critic
         actor = self.update_actor(batch, collect_metrics)
-        self.update_targets()
+        self.update_targets(active_agents=(torch.as_tensor(batch['observation'],device=self.device)[...,9]>.5).any(0))
         return {**critic, **actor}
 
     def save(self, path, progress=None):

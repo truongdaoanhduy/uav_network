@@ -20,10 +20,11 @@ import math
 from typing import Dict, Tuple
 
 import torch
+from uav_network.algorithms.core.vanilla_alive_v420 import alive as alive_v420,continuous as continuous_v420,destinations as destinations_v420
 import torch.nn as nn
 import torch.nn.functional as F
 
-MASK_FILL_VALUE = -1e9
+MASK_FILL_VALUE = torch.finfo(torch.float32).min
 LOG_ALPHA_MIN = -10.0
 LOG_ALPHA_MAX = 2.0
 
@@ -245,7 +246,7 @@ class VanillaDeterministicHybridActor(nn.Module):
 
     def forward(self, obs: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
         h = F.relu(self.backbone(append_one_hot_agent_id(obs)))
-        return torch.tanh(self.cont_head(h)), self.disc_head(h)
+        return continuous_v420(torch.tanh(self.cont_head(h)),obs), self.disc_head(h)
 
 
 class VanillaMATD3:
@@ -308,26 +309,29 @@ class VanillaMATD3:
         return mu_cont, disc_oh
 
     def update(self, batch: Dict[str, torch.Tensor], return_metrics: bool = True) -> Dict[str, float]:
-        self.total_updates += 1
         obs, next_obs = batch["obs"], batch["next_obs"]
+        active=alive_v420(obs)
+        if not bool(active.any()):return {}
+        self.total_updates += 1
+        team=active.any(-1,keepdim=True).float()
         state, next_state = batch["state"], batch["next_state"]
         act_cont, act_disc = batch["act_cont"], batch["act_disc"]
         rewards, dones = batch["rewards"], batch["dones"]
-        mask, next_mask = batch["mask"], batch["next_mask"]
+        mask, next_mask = destinations_v420(batch["mask"],obs), destinations_v420(batch["next_mask"],next_obs)
 
         with torch.no_grad():
             next_cont, next_logits = self.target_actor(next_obs)
             noise = (torch.randn_like(next_cont) * self.target_noise_std).clamp(
                 -self.target_noise_clip, self.target_noise_clip
             )
-            next_cont = (next_cont + noise).clamp(-1.0, 1.0)
+            next_cont = continuous_v420((next_cont + noise).clamp(-1.0, 1.0),next_obs)
             masked_next_logits = next_logits.masked_fill(~next_mask, MASK_FILL_VALUE)
             next_disc = F.one_hot(masked_next_logits.argmax(dim=-1), num_classes=next_logits.shape[-1]).float()
             tq1, tq2 = self.target_critic(next_state, next_cont, next_disc)
             target_q = rewards + self.gamma * (1.0 - dones) * torch.minimum(tq1, tq2)
 
         q1, q2 = self.critic(state, act_cont, act_disc)
-        critic_loss = F.mse_loss(q1, target_q) + F.mse_loss(q2, target_q)
+        critic_loss = (((q1-target_q).square()+(q2-target_q).square())*team).sum()/team.sum().clamp_min(1)
         self.critic_opt.zero_grad(set_to_none=True)
         critic_loss.backward()
         if self.grad_clip_norm > 0:
@@ -340,7 +344,7 @@ class VanillaMATD3:
                 p.requires_grad_(False)
             pred_cont, pred_logits = self.actor(obs)
             pred_disc = masked_st_gumbel_softmax(pred_logits, mask, tau=self.gumbel_tau, add_gumbel_noise=True)
-            actor_loss_t = -self.critic.q1_only(state, pred_cont, pred_disc).mean()
+            actor_loss_t = -(self.critic.q1_only(state, pred_cont, pred_disc)*team).sum()/team.sum().clamp_min(1)
             self.actor_opt.zero_grad(set_to_none=True)
             actor_loss_t.backward()
             if self.grad_clip_norm > 0:

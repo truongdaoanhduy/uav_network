@@ -72,19 +72,9 @@ def read_top20(root: Path, *, require_complete: bool = True,
     import json
     root = Path(root)
     bank = json.loads((root / 'manifest.json').read_text(encoding='utf8'))
-    if bank.get('schema') != SCHEMA or bank.get('capacity') != CAPACITY:
-        raise ValueError('Invalid top20 bank schema/capacity')
-    if require_complete and not bank.get('complete'):
-        raise ValueError('Top20 training bank incomplete')
-    entries = bank.get('candidates')
-    if not isinstance(entries, list) or len(entries) > CAPACITY:
-        raise ValueError('Top20 candidate count exceeds capacity')
-    steps = [int(e['vector_step']) for e in entries]
-    if len(set(steps)) != len(steps):
-        raise ValueError('Repeated top20 candidate step')
-    scores = [rank_training(e['window_metrics'], e['vector_step']) for e in entries]
-    if scores != sorted(scores, reverse=True):
-        raise ValueError('Top20 manifest rank order not verified')
+    from baselines_clean.top20_preflight_v420 import validate_manifest
+    validate_manifest(bank, require_complete=require_complete)
+    entries = bank['candidates']
     for e in entries:
         filename = f"top20_step{int(e['vector_step']):08d}.pt"
         if e['file'] != filename:
@@ -204,20 +194,9 @@ class V419TrainingTop20:
                            for e in self.manifest['candidates']})
 
     def _restore(self, state: dict, *, start_step: int):
-        if state.get('schema') != SCHEMA or state.get('meta') != self.meta:
-            raise ValueError('Top20 checkpoint metadata/schema mismatch')
-        incoming = state.get('manifest')
-        if (not isinstance(incoming, dict) or incoming.get('complete')
-                or incoming.get('last_considered_step',-1) > start_step):
-            raise ValueError('Cannot resume a finalized/future Top20 checkpoint')
-        files = state.get('files', {})
-        if set(files) != {x['file'] for x in incoming.get('candidates', [])}:
-            raise ValueError('Top20 full checkpoint missing winning Actor bytes')
-        for e in incoming['candidates']:
-            b = files[e['file']]
-            if (not isinstance(b, bytes) or len(b) != e['bytes']
-                    or hashlib.sha256(b).hexdigest() != e['sha256']):
-                raise ValueError('Corrupted Top20 checkpoint Actor bytes')
+        from baselines_clean.top20_preflight_v420 import validate_top20_state
+        validate_top20_state(state, start_step=start_step, expected_meta=self.meta)
+        incoming, files = state['manifest'], state['files']
         if self.mf.exists():
             existing = read_top20(self.root, require_complete=False,
                                   verify_files=False)

@@ -72,3 +72,29 @@ def live_gcs_counts_v414(net, *, expired_only=False):
     args += [net._live_gcs_scratch_v414,int(net.dims.n_uav),int(net.dims.gcs_id)]
     wp.launch(read_live_gcs_v414,net.envs,args,device=net.device)
     return net._live_gcs_scratch_v414
+
+
+def live_gcs_counts_numpy_v420(net, *, expired_only=False):
+    """Host-only mirror for adapters exposing .numpy() without a Warp device."""
+    import numpy as np
+    keys=('q_used','q_type','q_src','q_dst','q_seq','q_expiry','radio_alive',
+          'pdr_seq_v308','pdr_expiry_v308','now','state','active_slot','deadline')
+    a={key:net.data[key].numpy() for key in keys}
+    uavs=int(net.dims.n_uav)
+    result=np.zeros(len(a['now']),dtype=np.int32)
+    for e,now in enumerate(a['now']):
+        for origin in range(uavs):
+            for bucket,seq in enumerate(a['pdr_seq_v308'][e,origin]):
+                if seq<=0 or (expired_only and a['pdr_expiry_v308'][e,origin,bucket]>now):continue
+                for radio in range(uavs):
+                    if not a['radio_alive'][e,radio]:continue
+                    slots=np.arange(a['q_used'].shape[2])
+                    inflight=((a['state'][e,radio]==ST_TX) &
+                        (a['active_slot'][e,radio]==slots) & (a['deadline'][e,radio]>now))
+                    matching=(a['q_used'][e,radio]!=0) & (a['q_type'][e,radio]==PKT_DATA)
+                    matching &= (a['q_src'][e,radio]==origin) & (a['q_dst'][e,radio]==net.dims.gcs_id)
+                    matching &= (a['q_seq'][e,radio]==seq) & ((a['q_expiry'][e,radio,:len(slots)]>now) | inflight)
+                    if np.any(matching):
+                        result[e]+=1
+                        break
+    return result

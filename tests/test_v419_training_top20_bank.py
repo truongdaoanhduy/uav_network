@@ -162,6 +162,8 @@ def test_top20_can_win_final_selection_without_appearing_on_wandb_plots(tmp_path
         return dict(vector_step=snapshot['vector_step'],
             actor_sha256=snapshot['sha256'],eval_seed_base=base_seed,
             requested_episodes=eval_episodes,paired_seed_bank=True,
+            eval_batch_envs=batch_envs,chunks=__import__('baselines_clean.evaluation_seed_bank_v420',
+                fromlist=['expected_chunks']).expected_chunks(base_seed,eval_episodes,batch_envs),
             deterministic=True,metrics=summarize_episode_rows(records))
 
     monkeypatch.setattr(workflow,'_eval_snapshot',eval_stub)
@@ -182,7 +184,7 @@ def test_top20_can_win_final_selection_without_appearing_on_wandb_plots(tmp_path
     assert [json.loads(r)['vector_step'] for r in top_file.read_text().splitlines()]==[2]
     # Plot export MUST ignore top20 file even when it won best checkpoint.
     plot_points=plot_rows(actorbank.root,tmp_path/'eval',episodes=2)
-    assert [p['train/vector_step'] for p in plot_points]==[0,3]
+    assert [p['Evaluation/vector_step'] for p in plot_points]==[0,3]
     assert all('top20' not in k for p in plot_points for k in p)
     # Rerun is idempotent: it reuses the held-out result instead of testing twice.
     old_calls=len(invoked)
@@ -190,41 +192,18 @@ def test_top20_can_win_final_selection_without_appearing_on_wandb_plots(tmp_path
     assert len(invoked)==old_calls
 
 
-def test_plot_only_uploader_sends_numerical_actor150_scalars_no_artifacts(monkeypatch,tmp_path):
+def test_plot_only_uploader_uses_same_run_and_evaluation_namespace(monkeypatch,tmp_path):
     import sys
-    import types
+    from tests.test_v419_wandb_three_sections import _Wandb
     from scripts import v419_wandb_actor150_plots_only as uploader
-
-    records=[]
-    init_args=[]
-    class FakeRun:
-        def log(self,data,*,step):
-            records.append((data,step))
-        def finish(self):
-            records.append(('finished',None))
-    class FakeSettings:
-        def __init__(self,**kwargs):
-            self.kwargs=kwargs
-    def fake_init(**kwargs):
-        init_args.append(kwargs)
-        return FakeRun()
-    fake=types.SimpleNamespace(init=fake_init,Settings=FakeSettings)
+    fake=_Wandb()
     monkeypatch.setitem(sys.modules,'wandb',fake)
     monkeypatch.setattr(uploader,'plot_rows',lambda bank_dir,eval_dir:[
-        {'train/vector_step':0,'val150/gcs_true_targets':1.0},
-        {'train/vector_step':150,'val150/gcs_true_targets':3.0,
-         'val150/gcs_matured_pdr_pct':95.5},
-    ])
-    uploader.main(['--bank-dir',str(tmp_path/'actor_bank'),
-                   '--eval-dir',str(tmp_path/'deferred_val100_test1000'),
-                   '--project','testproject'])
-    assert len(records)==3 and records[-1]==('finished',None)
-    assert [r[1] for r in records[:2]]==[0,150]
-    assert all(set(payload).issubset(set(uploader.METRICS.values())|{'train/vector_step'})
-               for payload,_ in records[:2])
-    assert all(not isinstance(x,str) for payload,_ in records[:2] for x in payload.values())
-    assert len(init_args)==1 and init_args[0]['save_code'] is False
-    opts=init_args[0]['settings'].kwargs
-    assert opts['console']=='off'
-    assert opts['disable_code'] is True and opts['disable_git'] is True
-    assert opts['disable_job_creation'] is True and opts['x_disable_stats'] is True
+        {'Evaluation/vector_step':0,'Evaluation/gcs_confirmed_targets':1.0},
+        {'Evaluation/vector_step':150,'Evaluation/gcs_confirmed_targets':3.0}])
+    monkeypatch.setattr(uploader,'read_bank',lambda *a,**kw:{'algo':'matd3'})
+    uploader.main(['--bank-dir',str(tmp_path/'actor_bank'),'--project','testproject'])
+    assert len(fake.runs)==1 and fake.runs[0].closed
+    assert [r['Evaluation/vector_step'] for r in fake.runs[0].rows]==[0,150]
+    assert all(all(k.startswith('Evaluation/') for k in p) for p in fake.runs[0].rows)
+    assert (tmp_path/'wandb_three_sections_run.json').exists()

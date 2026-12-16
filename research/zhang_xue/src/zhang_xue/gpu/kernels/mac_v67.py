@@ -126,7 +126,7 @@ if HAS_WARP:
             slot0=int(nv_0.active_slot[e,tx])
             if slot0>=0 and int(nv_1.q_type[e,tx,slot0])==PKT_DATA:
                 attempt_org=int(nv_1.q_src[e,tx,slot0]);attempt_seq=int(nv_1.q_seq[e,tx,slot0])
-                if attempt_org>=0 and attempt_org<dims.n_uav and attempt_seq>0:
+                if attempt_org>=0 and attempt_org<dims.n_radio and attempt_seq>0:
                     attempt_bucket=_source_attempt_bucket_v318(nv_2.source_attempt_expiry,nv_2.source_attempt_key,e,tx,attempt_org,attempt_seq,nv_1.now[e])
                     if attempt_bucket<0:
                         nv_1.overflow[e]=wp.uint8(1)

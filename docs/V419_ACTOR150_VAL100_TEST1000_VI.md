@@ -17,30 +17,31 @@ Val100 để chọn best nhưng **KHÔNG đưa Top20 vào W&B convergence plots*
 Định nghĩa/biểu đồ và quản lý disk tại
 [`V419_TOP20_TRAIN_SELECTION_ONLY_VI.md`](V419_TOP20_TRAIN_SELECTION_ONLY_VI.md).
 
-Không có W&B/HF auto-upload trong flow này. Đây là phần logging/backup riêng.
+Có W&B theo tùy chọn `--wandb-online`, với ba phần Training/Evaluation/Test.
+Hugging Face được cấu hình riêng khi bật lưu log nén; xem hướng dẫn V420 hiện hành.
 
 ## Cách chạy
 
 ```bash
-cd /home/aduy/Documents/NCKH/UAV_V419_RTB_VALIDATION_20261215
+cd /path/to/uav_network
 # Xem effective command, không chạy thật:
-/home/aduy/miniconda3/bin/python scripts/v419_train_only_utd4.py \
+python scripts/v419_train_only_utd4.py \
   --algo matd3 --outer-steps 20000 --dry-run
 
 # TRAINING (lưu actor sau 150 bước, full resume rolling mỗi 1000 bước)
-/home/aduy/miniconda3/bin/python scripts/v419_train_only_utd4.py \
+python scripts/v419_train_only_utd4.py \
   --algo matd3 --outer-steps 20000 --seed 44 \
   --device cuda:0 --actor-snapshot-every 150 \
   --top20-min-episodes 8 \
   --checkpoint-interval 1000 --save-full-checkpoint
 
 # Chỉ sau khi actor_bank/manifest.json complete=true:
-/home/aduy/miniconda3/bin/python scripts/v419_deferred_val100_test1000.py \
+python scripts/v419_deferred_val100_test1000.py \
   --bank-dir outputs/v419_train_only/matd3_seed44/actor_bank \
   --device cuda:0 --eval-batch-envs 100 --dry-run
 
 # THỰC THI: Val100 của mọi Actor, chọn best, một Test1000 mới:
-/home/aduy/miniconda3/bin/python scripts/v419_deferred_val100_test1000.py \
+python scripts/v419_deferred_val100_test1000.py \
   --bank-dir outputs/v419_train_only/matd3_seed44/actor_bank \
   --device cuda:0 --eval-batch-envs 100
 ```
@@ -54,7 +55,7 @@ cơ chế dừng theo counter episode riêng (chưa được tích hợp trong p
 ## Snapshot: có gì và không có gì?
 
 - `actor_bank/actor_step00000000.pt` (Actor trước khi học).
-- `actor_bank/actor_step00000150.pt`, `...00000200.pt`, ...
+- `actor_bank/actor_step00000150.pt`, `...00000300.pt`, ...
 - Snapshot **bước cuối** ngay cả khi không chia hết cho 150.
 - `actor_bank/manifest.json`: schema, seed, algo, obs/action dims, tau,
   source SHA256, stride, step, transitions, optimizer updates, completed episodes,
@@ -66,8 +67,8 @@ cơ chế dừng theo counter episode riêng (chưa được tích hợp trong p
   `--checkpoint-interval` không phải chu kỳ Actor snapshot.
 - Khi resume từ checkpoint cũ hơn và bank chưa complete, Actor snapshots
   sau checkpoint được đưa vào `orphaned_after_resume_at_*` và tạo lại từ
-  đúng trạng thái đã phục hồi. Nếu bank đã complete thì từ chối resume
-  nhằm tránh xóa/sửa lịch sử kết quả validation.
+  đúng trạng thái đã phục hồi. V420 tiếp tục checkpoint của bank đã complete
+  trong một thư mục nhánh mới và giữ nguyên lịch sử phiên đã chốt.
 - Chỉnh mã nguồn, hyperparameters (kể cả tau) hay scenario giữa các run
   có thể làm checkpoint full-session **không tương thích SHA contract**.
 
@@ -83,7 +84,7 @@ cơ chế dừng theo counter episode riêng (chưa được tích hợp trong p
    không trung bình tỉ lệ per-world. Pending/invalid cohorts có thể tạo `null`.
 4. Rank **đăng ký trước khi test**, thứ tự ưu tiên giảm dần: GCS TP,
    -GCS FP ever, -unsafe UAV-step violations, -GCS uncertainty, matured PDR
-   (N/A dưới 0%), episode return; cùng điểm ưu tiên snapshot sớm.
+   (N/A dưới 0%), -E2E delay (N/A dưới giá trị đo được), episode return; cùng điểm ưu tiên snapshot sớm.
 5. Chỉ Actor best được chạy held-out **1000 episodes**, trên bộ seed khác.
    Không dùng kết quả Test1000 để thay best. Ghi per-world raw JSON và
    tổng hợp; file test có thể đọc lại, không đánh giá lại nếu đã tồn tại và SHA
@@ -150,4 +151,6 @@ training đã thực hiện, và không bao gồm hiệu ứng reset động/bud
 - Chưa đo chi phí GPU/VRAM của 100 evaluation worlds với horizon1000,
   hoặc 10 batch held-out trên máy Vast; cần preflight và chạy thử trước.
 - Snapshot 150 tăng D2H + disk I/O mỗi 150 vector steps; điều đó có thể
-  làm throughput giảm trên GPU thuê. W&B plot-only/HF ZIP archive chưa tích hợp.
+  làm throughput giảm trên GPU thuê. W&B hỗ trợ `--wandb-online`; phần lưu log nén HF theo hướng dẫn V420.
+
+V420 ghi `eval_batch_envs`, các chunk và `seed_bank_id`. Chỉ so sánh ghép cặp các kết quả có cùng định danh bộ seed; resume với batch khác bị từ chối.

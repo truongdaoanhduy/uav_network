@@ -1,0 +1,351 @@
+{
+  "entries": {
+    "SOURCE_GIT_TRACKED_PATHS.txt": {
+      "lines": 3997,
+      "reason": "Immutable historical evidence already tracked at 2ab423f; exact bytes only, new/changed files remain subject to 500 lines.",
+      "sha256": "532b0a9f32367acec552e80ddf40686258c4a0b706df11af71828b73abda2608"
+    },
+    "SOURCE_SHA256_MANIFEST.txt": {
+      "lines": 4768,
+      "reason": "Immutable historical evidence already tracked at 2ab423f; exact bytes only, new/changed files remain subject to 500 lines.",
+      "sha256": "960b206283350fc68229afb66298409c3a740e8d6fbe895a511aac8b511b731e"
+    },
+    "audit/domain1/D1_OPTIMAL_FIX_PLAN_ORIGINAL.md": {
+      "lines": 1219,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "6a322bc5f9c496cee824488105bc64184fc6c12cb86e1605ffc25a351d7f83f7"
+    },
+    "audit/domain2/D2_ORIGINAL_FIX_PLAN.md": {
+      "lines": 1190,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "f3ec57610241f93e68443aa123ef071e5e642b4c429c6f5b8071a8ba10fda1b2"
+    },
+    "audit/domain3/D3_ORIGINAL_FIX_PLAN.md": {
+      "lines": 1206,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "21fe972cbc8fdc1055fde9cd2bbd2dbe353fe39cffd765a8a7914d4ed83c0722"
+    },
+    "audit/domain4/D4_ORIGINAL_FIX_PLAN.md": {
+      "lines": 778,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "c582c39ad7f9c023477c483917255e359040cc8e0d64509ddb6a2d8e4ed8febf"
+    },
+    "audit/domain5/D5_ORIGINAL_FIX_PLAN.md": {
+      "lines": 1253,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "56110b0f6af7764ab9336bb0a948303e1c1681ef4b2a95b78bc3fe70d6a8865c"
+    },
+    "audit/end_to_end/BAO_CAO_DAY_DU_TU_DAU_DEN_CUOI_111_21_31_TRACK3_10_VI.md": {
+      "lines": 2939,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "ca83cf4bdd5522f9dd185b1b9c3877f45cc7aef40bc7a00bd85806cbc3fc636e"
+    },
+    "audit/end_to_end/original_user_input/patches/kaggle_2xt4_parity_gate.py": {
+      "lines": 643,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "65659b68db2add969d12c0c03bd970b8d3ccd6ee19d75ed051f521c52e58c632"
+    },
+    "audit/master_domains_1_to_5/MASTER_REPORT_111_FROM_DOMAIN1_TO_DOMAIN5_VI.md": {
+      "lines": 1204,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "676a23d047fa26541b75de7e823737d4142221eb862a21876228b84a13f9de07"
+    },
+    "audit/track3/reference_input/fast_train_eval_2xt4.py": {
+      "lines": 1297,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "9b6decaabb9d17fe48b9a2e615a78095a8af6959e1553035dda840061042b372"
+    },
+    "audit/track3/reference_input/test_baselines_and_replay.py": {
+      "lines": 899,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "a5a0dd6d8ff6814027ac7415b826d774c8be7327d1d8ce7b68554f3371c298a8"
+    },
+    "audit/v396_matd3_followup/baseline_archive_metadata/SOURCE_SHA256_MANIFEST.txt": {
+      "lines": 4140,
+      "reason": "Immutable historical evidence already tracked at 2ab423f; exact bytes only, new/changed files remain subject to 500 lines.",
+      "sha256": "b67e61892c001230e1f986c13694556d9ef3cd33670993ce5709471c7e82b70e"
+    },
+    "audit/v396_matd3_followup/input_documents/Pasted_text_original.txt": {
+      "lines": 1137,
+      "reason": "Immutable historical evidence already tracked at 2ab423f; exact bytes only, new/changed files remain subject to 500 lines.",
+      "sha256": "2612c25e7cf67899ef6a5c092ec22ccd3fd0fc7901aa08596f54fb3666a56684"
+    },
+    "audit/v397_followup/before/clore/matd3_benchmarl_fp32.py": {
+      "lines": 878,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "be4b0f7ee587db9735b2f264468887d01144fb093663ff2552d3a5675a4e8458"
+    },
+    "audit/v397_followup/before/matd3_benchmarl_fp32.py": {
+      "lines": 878,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "be4b0f7ee587db9735b2f264468887d01144fb093663ff2552d3a5675a4e8458"
+    },
+    "audit/v397_followup/before/unified_e2e_train_eval_2xt4.py": {
+      "lines": 1982,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "4fad873f124bc82ec07dd4930d7d894ed0a194aa8b9f4a8b86ccf2ab0abbd0ce"
+    },
+    "baselines/matd3_masac/reference/benchmarl/benchmarl/algorithms/masac.py": {
+      "lines": 623,
+      "reason": "Unmodified third-party reference; not owned production source",
+      "sha256": "e20ce2bc5af7fc0813a43c5fbc2b110faaddc8a351c1de63002e04c5884d5a1c"
+    },
+    "baselines/matd3_masac/reference/benchmarl/benchmarl/experiment/experiment.py": {
+      "lines": 1069,
+      "reason": "Unmodified third-party reference; not owned production source",
+      "sha256": "4325a6c05c00c36b198249b35c4b59db690aa13fd77b92119390fda5b9925e46"
+    },
+    "baselines/matd3_masac/reference/torchrl/torchrl/modules/distributions/continuous.py": {
+      "lines": 767,
+      "reason": "Unmodified third-party reference; not owned production source",
+      "sha256": "bbd9d93c9496668a8b7fe350bbeac0e045028aaf456cd08bed0e7dbc7b593f5a"
+    },
+    "baselines/matd3_masac/reference/torchrl/torchrl/objectives/sac.py": {
+      "lines": 1629,
+      "reason": "Unmodified third-party reference; not owned production source",
+      "sha256": "db5011dc60bdb5cbd7025584e26d9a6e9d546600cac8b7a0103883f3e12325b4"
+    },
+    "baselines/matd3_masac/reference/torchrl/torchrl/objectives/td3.py": {
+      "lines": 553,
+      "reason": "Unmodified third-party reference; not owned production source",
+      "sha256": "4679641b30414d8d0aadf44acadb056cdca8554cb61cb7f048be3ff584117a9f"
+    },
+    "baselines/matd3_masac/reference/torchrl/torchrl/objectives/value/functional.py": {
+      "lines": 1430,
+      "reason": "Unmodified third-party reference; not owned production source",
+      "sha256": "e8179f2560fe173be3feee9bc88f0266582b66d0ce2112b448c9754a8ec626e0"
+    },
+    "docs/v385_cpu_reverification/OPEN_ISSUES_V385_ROOT_CAUSE_AND_FIX_PROPOSALS.md": {
+      "lines": 576,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "a477c28a01cbe12085404d4c897e466d480fe188a707ef1c3af9441166158b77"
+    },
+    "docs/v386_cpu_audit/99_ISSUE_ROOT_CAUSES_ACTIONS_AND_OPEN_GAPS_V386.md": {
+      "lines": 997,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "b1e3d5e4126659634bab172228619cf1e05b0834907afc56445bea9d2516f9a9"
+    },
+    "docs/v386_cpu_audit/ORIGINAL_AUDIT/03_arbiter_verified_reports/domainW2_arbiter.md": {
+      "lines": 703,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "2e355a3f524d3d4572be4374efbe87dabbaaee30375e422f6812eae554df1369"
+    },
+    "docs/v386_cpu_audit/ORIGINAL_AUDIT/03_arbiter_verified_reports/domainW3_arbiter.md": {
+      "lines": 510,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "6a53fc4e72f9f57e277d831a75f9ac6ab2796a6b7c430fa5f4f0fecbd40e0d30"
+    },
+    "docs/v386_cpu_audit/ORIGINAL_AUDIT/03_arbiter_verified_reports/domainW4_arbiter.md": {
+      "lines": 538,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "ad70e75ffbe700f1e3a3e9adb03808f0877c5224a130cd3738fc83ba74e9dd6f"
+    },
+    "docs/v386_cpu_audit/ORIGINAL_AUDIT/03_arbiter_verified_reports/domainW5_arbiter.md": {
+      "lines": 557,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "4624e16c53beb6652e1aacdd73da26afa601aa0a24b8e8de820f02b812aa6179"
+    },
+    "docs/v386_cpu_audit/ORIGINAL_AUDIT/04_synthesized_root_cause_fixes/domainW1_synthesized_fix_plan.md": {
+      "lines": 1004,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "ee03cc22527566d9e266e6526dc7de46b0f4881ce3bd9d155050a67335bd6b2a"
+    },
+    "docs/v386_cpu_audit/ORIGINAL_AUDIT/04_synthesized_root_cause_fixes/domainW2_synthesized_fix_plan.md": {
+      "lines": 1248,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "db8fb2f0c2bf2e4fc4b3daa34b65edc510ac7375e554fd58860affe02f7e74f4"
+    },
+    "docs/v386_cpu_audit/ORIGINAL_AUDIT/04_synthesized_root_cause_fixes/domainW3_synthesized_fix_plan.md": {
+      "lines": 981,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "a26ca3b2bb551d2005e80f280cd263a028d443714b8e78e3c590f178ead69deb"
+    },
+    "docs/v386_cpu_audit/ORIGINAL_AUDIT/04_synthesized_root_cause_fixes/domainW4_synthesized_fix_plan.md": {
+      "lines": 871,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "3ecc01ae7a81fd4345caf224d1cfe19f2d5fbd83537994da692c190ef380c25c"
+    },
+    "docs/v386_cpu_audit/ORIGINAL_AUDIT/04_synthesized_root_cause_fixes/domainW5_synthesized_fix_plan.md": {
+      "lines": 768,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "199cc2c15df91b08e6f94371949a0053b8aa875b5c99f489974f3179bd0ccd2d"
+    },
+    "docs/v386_cpu_audit/ORIGINAL_AUDIT/06_raw_dual_agent_fixes/domainW1_fixA.md": {
+      "lines": 1472,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "30084acd64b6880b084a8cfd4fe829885c8f1c97aebfb229acc399b4907aaff3"
+    },
+    "docs/v386_cpu_audit/ORIGINAL_AUDIT/06_raw_dual_agent_fixes/domainW1_fixB.md": {
+      "lines": 1089,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "ef6ed345eb6c8f382384e96f790c4fbbf8402f5d885a16d0a65762706aaa3ae3"
+    },
+    "docs/v386_cpu_audit/ORIGINAL_AUDIT/06_raw_dual_agent_fixes/domainW2_fixA.md": {
+      "lines": 1790,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "ccb79ac60d294140fa1104485c346d727adffd61c2ca8238bcffd7999ab2f760"
+    },
+    "docs/v386_cpu_audit/ORIGINAL_AUDIT/06_raw_dual_agent_fixes/domainW2_fixB.md": {
+      "lines": 1139,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "3d1f65eb29da6a6091dfe85f66ad0850a9f91f1af5c56eab1ed22a2db394b70c"
+    },
+    "docs/v386_cpu_audit/ORIGINAL_AUDIT/06_raw_dual_agent_fixes/domainW3_fixA.md": {
+      "lines": 1604,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "a03c418dc6651c1a5bab3fa968decef956aac0fefa7132c7f1cbbd2352dd328c"
+    },
+    "docs/v386_cpu_audit/ORIGINAL_AUDIT/06_raw_dual_agent_fixes/domainW3_fixB.md": {
+      "lines": 1146,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "ec2c83289d08e3bb8c4a0b4590da0ddf0a90924a7a1834aedbe6ad10908e2329"
+    },
+    "docs/v386_cpu_audit/ORIGINAL_AUDIT/06_raw_dual_agent_fixes/domainW4_fixA.md": {
+      "lines": 996,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "ba5690c81bb8576f621a79aba6fd83f6351c235acc2e508597035f513e0c6c4a"
+    },
+    "docs/v386_cpu_audit/ORIGINAL_AUDIT/06_raw_dual_agent_fixes/domainW4_fixB.md": {
+      "lines": 1463,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "7c573c8cef0d1298da7fbaaf1b9c97e542851f0b688dd7d691940e87cd4b0f9d"
+    },
+    "docs/v386_cpu_audit/ORIGINAL_AUDIT/06_raw_dual_agent_fixes/domainW5_fixA.md": {
+      "lines": 1308,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "4016ddc605d638cd95854ca5af348c4bc413ebb584c0ab857450fb11f7e06196"
+    },
+    "docs/v386_cpu_audit/ORIGINAL_AUDIT/06_raw_dual_agent_fixes/domainW5_fixB.md": {
+      "lines": 911,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "25bfac1f318f881a0efc37043313222ee2ac35f5589e2f2a9585867b10433ba1"
+    },
+    "docs/v386_cpu_audit/ORIGINAL_AUDIT/07_v382_to_v385_exact_diff.txt": {
+      "lines": 665,
+      "reason": "Immutable historical evidence already tracked at 2ab423f; exact bytes only, new/changed files remain subject to 500 lines.",
+      "sha256": "fccd997527aebc01d7a0effff61bb701d2373d6ad320d0c13358157a8e39c2fc"
+    },
+    "docs/v387_cpu_audit/97_ISSUE_V387_CAUSES_TESTS_FIXES_AND_GAPS.md": {
+      "lines": 977,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "aec98ff9859007498387867ecd3d81efd1f04999aaad6ce08b4590b7fc2d5928"
+    },
+    "docs/v387_cpu_audit/ORIGINAL_AUDIT/04_synthesized_root_cause_fixes/domainX2_synthesized_fix_plan.md": {
+      "lines": 565,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "741b82dd315fb874425cc54c9a103e43407955002658ebbca204aac66a5f5ad5"
+    },
+    "docs/v387_cpu_audit/ORIGINAL_AUDIT/05_raw_dual_agent_discovery/domainX2_agentA.md": {
+      "lines": 549,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "d365147662f20df1299aedf55d2a0895835b044cf2e6b58e1518bf0ad002bda6"
+    },
+    "docs/v387_cpu_audit/ORIGINAL_AUDIT/05_raw_dual_agent_discovery/domainX4_agentA.md": {
+      "lines": 564,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "d650319d7d66a37f4ba8de6741ece47c70b74f6a800f407703a7a6d83931d931"
+    },
+    "docs/v387_cpu_audit/ORIGINAL_AUDIT/06_raw_dual_agent_fixes/domainX1_fixA.md": {
+      "lines": 770,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "a2463b1aa615861afef2dd4fce9d07e2918ec00a06639424d07d779b47bfba3c"
+    },
+    "docs/v387_cpu_audit/ORIGINAL_AUDIT/06_raw_dual_agent_fixes/domainX1_fixB.md": {
+      "lines": 642,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "578c62388b367e61434ac82b39738cdecddc611e120491e15747331173cc38b4"
+    },
+    "docs/v387_cpu_audit/ORIGINAL_AUDIT/06_raw_dual_agent_fixes/domainX2_fixA.md": {
+      "lines": 1200,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "5ed0991b1fc0f6665167dfbb2111bd26a44111c30894d7265236d06454e763d4"
+    },
+    "docs/v387_cpu_audit/ORIGINAL_AUDIT/06_raw_dual_agent_fixes/domainX2_fixB.md": {
+      "lines": 739,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "193ebd73f67bd99f7ed497537a984e4c7aa27d650f8aa13a3849f04c4641634e"
+    },
+    "docs/v387_cpu_audit/ORIGINAL_AUDIT/06_raw_dual_agent_fixes/domainX3_fixA.md": {
+      "lines": 1072,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "f810584531083d263ab3deef2a453f7d6f7efeab5697082c050658e87541468e"
+    },
+    "docs/v387_cpu_audit/ORIGINAL_AUDIT/06_raw_dual_agent_fixes/domainX3_fixB.md": {
+      "lines": 801,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "cbb78722cef9d73590c78dfd298b1669fcd53957842eb4bf485d855fd5ee4d0f"
+    },
+    "docs/v387_cpu_audit/ORIGINAL_AUDIT/06_raw_dual_agent_fixes/domainX4_fixA.md": {
+      "lines": 590,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "4784d5b762c9a987c4090d63f06aea891bfb11d60ea0483cd6ee427586004318"
+    },
+    "docs/v387_cpu_audit/ORIGINAL_AUDIT/06_raw_dual_agent_fixes/domainX5_fixA.md": {
+      "lines": 903,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "db2f6c4a96428eac0a11828f30e17391b07ab0b52af2ff1dac27407c73cef781"
+    },
+    "docs/v387_cpu_audit/ORIGINAL_AUDIT/06_raw_dual_agent_fixes/domainX5_fixB.md": {
+      "lines": 568,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "3835d8a78d28cfa9bd0158552f09c55c0021eda630ae84711d571fac21f7b2fd"
+    },
+    "docs/v388_cpu_audit/ORIGINAL_AUDIT/05_raw_dual_agent_discovery/domainY5_agentB.md": {
+      "lines": 632,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "26184072893cff3f6e669b442311669539ff0be2cce360d15492e9130c02ee8f"
+    },
+    "docs/v388_cpu_audit/ORIGINAL_AUDIT/06_raw_dual_agent_fixes/domainY1_fixA.md": {
+      "lines": 580,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "772b82fda8562bef352edb78b2390f2eacf7ec5a9afd77555dae78971fa61e4b"
+    },
+    "docs/v388_cpu_audit/ORIGINAL_AUDIT/06_raw_dual_agent_fixes/domainY1_fixB.md": {
+      "lines": 784,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "8293e48e76ad2a526fee198678e537a65f5e950f03cf018205f73efd536d3762"
+    },
+    "docs/v388_cpu_audit/ORIGINAL_AUDIT/06_raw_dual_agent_fixes/domainY2_fixB.md": {
+      "lines": 584,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "dca491ff525d9e987c4d146bc419e966811dcf234f0c0c754ef91853a5689727"
+    },
+    "docs/v388_cpu_audit/ORIGINAL_AUDIT/06_raw_dual_agent_fixes/domainY3_fixA.md": {
+      "lines": 755,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "311e991a8ef7ca823a6c1f51de48ca318f3440a74f608de08454094bfb18229a"
+    },
+    "docs/v388_cpu_audit/ORIGINAL_AUDIT/06_raw_dual_agent_fixes/domainY3_fixB.md": {
+      "lines": 504,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "67cb34d512aa20768479b13844aec4c1fd0997f7bd3c8659e7a0090007f35cba"
+    },
+    "docs/v388_cpu_audit/ORIGINAL_AUDIT/06_raw_dual_agent_fixes/domainY4_fixB.md": {
+      "lines": 569,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "04115d17ee739da72474b75b966437011a835924cec113fb7f072cc1adecb138"
+    },
+    "docs/v388_cpu_audit/ORIGINAL_AUDIT/06_raw_dual_agent_fixes/domainY5_fixA.md": {
+      "lines": 597,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "96a273835109b5f54cdcd8edf50439fba59fa19ac5a95b411b48fb459ad0f424"
+    },
+    "docs/v388_cpu_audit/ORIGINAL_AUDIT/06_raw_dual_agent_fixes/domainY5_fixB.md": {
+      "lines": 633,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "0323edb3322a4fb681973a93aa000c1e7813c1d0a1eb2b00fe89f8a74aaf4f0e"
+    },
+    "docs/v391_cpu_audit/87_ITEM_ROOTCAUSE_AND_FIX_REVIEW_20261211.md": {
+      "lines": 984,
+      "reason": "Historical audit evidence; preserve the original report or submitted reference unchanged",
+      "sha256": "14401f8484e854e1079117531389f7b37bb3190e2e548590dee0363fcba60fb8"
+    },
+    "scripts/gpu/run_v81_real_rollout.py": {
+      "lines": 1133,
+      "reason": "Unsupported historical V81 CLI retained for provenance; active training uses baselines_clean",
+      "sha256": "2f41e39e3cd46837db3b3df8ec0be3569a8ddfd6a1a8cace50bee577d44eb605"
+    }
+  },
+  "schema": "V420_IMMUTABLE_LEGACY_LINE_DEBT_1",
+  "scope": "Unchanged historical evidence/reference only. No exemption in changed mode."
+}

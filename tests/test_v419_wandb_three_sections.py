@@ -39,7 +39,7 @@ class _Wandb:
             self.counts,self.edges=np_histogram
     class _Run:
         def __init__(self):
-            self.rows=[];self.metrics=[];self.closed=False
+            self.rows=[];self.metrics=[];self.closed=False;self.summary={}
         def define_metric(self,*args,**kwargs):self.metrics.append((args,kwargs))
         def log(self,x):self.rows.append(x)
         def finish(self):self.closed=True
@@ -115,7 +115,8 @@ def test_3_sections_one_run_and_only_plot_values(tmp_path):
     assert len(f.runs)==1
     run=f.runs[0]
     assert run.closed
-    assert [name[0][0] for name in run.metrics]==['Training/*','Evaluation/*','Test/*']
+    assert [name[0][0] for name in run.metrics if name[0][0].endswith('/*')]==['Training/*','Evaluation/*','Test/*']
+    assert all(kwargs['hidden'] for args,kwargs in run.metrics if not args[0].endswith('/*'))
     assert len(run.rows)==5
     sections=[{k.split('/')[0] for k in x} for x in run.rows]
     assert sections==[{'Training'},{'Training'},{'Evaluation'},{'Evaluation'},{'Test'}]
@@ -130,7 +131,7 @@ def test_3_sections_one_run_and_only_plot_values(tmp_path):
     assert sum(h.counts)==1000
     assert len(h.counts)<=30
     assert f.init_calls[0]['settings'].options['console']=='off'
-    assert f.init_calls[0]['settings'].options['x_disable_stats'] is True
+    assert f.init_calls[0]['settings'].options['x_disable_stats'] is False
     assert f.init_calls[0]['settings'].options['disable_git'] is True
     assert f.init_calls[0]['save_code'] is False
     # Identical W&B run ID is resumed: no duplicate history entries.
@@ -214,6 +215,8 @@ def test_eval_streams_actor150_before_best_only_test_same_run_id(tmp_path,monkey
         return dict(vector_step=snapshot['vector_step'],
                     actor_sha256=snapshot['sha256'],
                     eval_seed_base=base_seed,requested_episodes=eval_episodes,
+                    eval_batch_envs=batch_envs,chunks=__import__('baselines_clean.evaluation_seed_bank_v420',
+                        fromlist=['expected_chunks']).expected_chunks(base_seed,eval_episodes,batch_envs),
                     deterministic=True,paired_seed_bank=True,
                     metrics=summarize_episode_rows(rows))
     monkeypatch.setattr(workflow,'_eval_snapshot',eval_stub)
@@ -228,12 +231,9 @@ def test_eval_streams_actor150_before_best_only_test_same_run_id(tmp_path,monkey
     assert summary['selected_actor_step']==150
     assert events==[(0,100,1000000044),(150,100,1000000044),
                     (150,1000,2000000044)]
-    assert len(fake.runs)==2
+    assert len(fake.runs)==1
     assert [{k.split('/')[0] for k in p} for p in fake.runs[0].rows]==[
-        {'Evaluation'},{'Evaluation'}]
-    assert [{k.split('/')[0] for k in p} for p in fake.runs[1].rows]==[
-        {'Training'},{'Training'},{'Test'}]
-    assert fake.init_calls[0]['id']==fake.init_calls[1]['id']
+        {'Evaluation'},{'Evaluation'},{'Training'},{'Training'},{'Test'}]
     assert not any('top20' in k.lower() for run in fake.runs
                    for p in run.rows for k in p)
     assert all(run.closed for run in fake.runs)

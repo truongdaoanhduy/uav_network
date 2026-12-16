@@ -67,6 +67,9 @@ class CanonicalMASACFP32(MASACUpdateMixinV414,nn.Module):
             if config.target_entropy_c is None
             else float(config.target_entropy_c)
         )
+        self._rf_log_scale = (sum(self.adapter.learned_cont_mask[config.motion_dim:])
+                              * math.log(float(self.adapter.power_scale))
+                              if self.adapter.power_scale > 0 else 0.0)
 
         self.register_buffer('_learned_cont_mask',torch.tensor(
             self.adapter.learned_cont_mask,dtype=torch.float32,device=self.device),persistent=False)
@@ -210,9 +213,10 @@ class CanonicalMASACFP32(MASACUpdateMixinV414,nn.Module):
             # Exact numerically stable TanhNormal log-density (no disk-projection distortion)
             log_det = 2.0 * (_LOG_2 - u - F.softplus(-2.0 * u))
             log_pi_c = ((log_prob_u - log_det) * self._learned_cont_mask).sum(dim=-1)
-        log_pi_c = torch.where(alive, log_pi_c, torch.zeros_like(log_pi_c))
+        log_pi_c = torch.where(alive, log_pi_c - self._rf_log_scale, torch.zeros_like(log_pi_c))
 
         act_cont = self.adapter.apply_continuous(raw_cont, alive)
+        self._last_raw_cont_diagnostic=raw_cont.detach()
 
         if self.disc_dim == 0:
             return act_cont, log_pi_c, None, None, None, None
@@ -284,7 +288,11 @@ class CanonicalMASACFP32(MASACUpdateMixinV414,nn.Module):
     ) -> Dict[str, object]:
         """Load checkpoint onto ``self.device``."""
         ckpt = torch.load(str(path), map_location=self.device, weights_only=False)
-        self.load_state_dict(ckpt["model_state_dict"])
+        model_state = dict(ckpt["model_state_dict"])
+        if not load_optimizers:
+            model_state.update({k:v for k,v in self.state_dict().items()
+                                if k.startswith(("alpha_c_opt.", "alpha_d_opt."))})
+        self.load_state_dict(model_state)
         if load_optimizers and "actor_opt" in ckpt and "critic_opt" in ckpt:
             self.actor_opt.load_state_dict(ckpt["actor_opt"])
             self.critic_opt.load_state_dict(ckpt["critic_opt"])

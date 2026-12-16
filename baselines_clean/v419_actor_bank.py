@@ -100,13 +100,15 @@ class V419ActorBank:
             if [x['vector_step'] for x in previous]!=list(range(0,step+1,stride)):
                 raise ValueError('Actor bank missing snapshots before resume checkpoint')
             future=[x for x in self.manifest['snapshots'] if x['vector_step']>step]
-            if future:
+            keep={x['file'] for x in previous}
+            orphaned=sorted(p for p in self.root.glob('actor_step*.pt') if p.name not in keep)
+            if future or orphaned:
                 # Keep stale outputs for provenance rather than deleting them.
                 q=self.root/f'orphaned_after_resume_at_{step:08d}_{uuid4().hex[:8]}'
                 q.mkdir()
-                for x in future:
-                    (self.root/x['file']).replace(q/x['file'])
-                _atomic_json(q/'quarantine.json',{'checkpoint_step':step,'superseded_snapshots':future})
+                for path in orphaned:path.replace(q/path.name)
+                _atomic_json(q/'quarantine.json',{'checkpoint_step':step,'superseded_snapshots':future,
+                    'unmanifested_files':[p.name for p in orphaned if p.name not in {x['file'] for x in future}]})
                 self.manifest['snapshots']=previous
                 _atomic_json(mf,self.manifest)
 

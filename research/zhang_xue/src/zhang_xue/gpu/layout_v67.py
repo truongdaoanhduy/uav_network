@@ -140,9 +140,9 @@ def make_shapes_v67(
         # Original DataPacket.number_retransmission_attempt[radio] is shared
         # across shallow-copied relayed duplicates. 32 active source packet
         # sequences per 10s TTL; collision on live key fails closed.
-        "source_attempt_key": ((r_n, u_n, 512), np.int32),
-        "source_attempt_expiry": ((r_n, u_n, 512), np.int32),
-        "source_attempt_count": ((r_n, u_n, 512), np.uint8),
+        "source_attempt_key": ((r_n, r_n, 512), np.int32),
+        "source_attempt_expiry": ((r_n, r_n, 512), np.int32),
+        "source_attempt_count": ((r_n, r_n, 512), np.uint8),
         "rx_lock_direct_ack": ((r_n,), np.uint8),
         "source_direct_ack_last_sinr_db": ((r_n,), np.float32),
         "source_direct_ack_phy_ok": ((1,), np.int32),

@@ -17,6 +17,7 @@ def test_root_setuptools_finds_nested_algorithm_packages():
     include=cfg['tool']['setuptools']['packages']['find']['include']
     assert 'uav_network*' in include
     found=setuptools.find_packages(where=str(ROOT),include=include)
+    assert 'baselines_clean' in found
     for package in ('uav_network.algorithms.matd3','uav_network.algorithms.masac',
                     'uav_network.algorithms.baselines','uav_network.algorithms.core',
                     'uav_network.algorithms.configuration'):

@@ -222,7 +222,7 @@ def is_in_blackout(
                 return True
         return False
     x,y=float(pos[0]),float(pos[1])
-    if not (0.0<=x<grid_w*cell_size_m and 0.0<=y<grid_w*cell_size_m):
+    if not (0.0<=x<=grid_w*cell_size_m and 0.0<=y<=grid_w*cell_size_m):
         return False
     cx = max(0, min(grid_w - 1, int(math.floor(x / cell_size_m))))
     cy = max(0, min(grid_w - 1, int(math.floor(y / cell_size_m))))

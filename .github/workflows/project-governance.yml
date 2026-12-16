@@ -46,7 +46,7 @@ jobs:
       - name: Verify tracked source SHA256 manifests
         run: python scripts/maintenance/verify_source_manifests.py --check
       - name: Check frozen scenario
-        run: python scripts/maintenance/verify_scenario_lock_v419.py --check
+        run: python scripts/maintenance/verify_scenario_lock_v420.py --check
       - name: Shell syntax
         run: |
           bash -n setup.sh
@@ -75,10 +75,10 @@ jobs:
       - name: Install pinned CPU simulation dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements/cpu.txt
+          python -m pip install -r requirements/cpu.txt -r requirements/extras.txt
           python -m pip check
       - name: Check frozen scenario
-        run: python scripts/maintenance/verify_scenario_lock_v419.py --check
+        run: python scripts/maintenance/verify_scenario_lock_v420.py --check
       - name: Run every remaining repository test
         env:
           PYTHONPATH: .:research/zhang_xue/src:baselines/matd3_masac/src

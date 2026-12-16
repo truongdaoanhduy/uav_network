@@ -16,11 +16,14 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import torch
+from baselines_clean.journal_v420 import read_jsonl_lines,replace_jsonl,append_records
+from baselines_clean.compressed_journal_v420 import has_archives
 
 
 _EP_FIELDS = ('episode_return', 'episode_length', 'gcs_true_targets',
@@ -58,7 +61,8 @@ class TrainingFig10Metrics:
         if restored_state is not None:
             self.load_state_dict(restored_state, start_step=start_step)
             self._truncate_future_records(start_step)
-        elif self.episodes_path.exists() or self.windows_path.exists():
+        elif (self.episodes_path.exists() or self.windows_path.exists()
+                or has_archives(self.episodes_path) or has_archives(self.windows_path)):
             raise ValueError('Fig10 JSONL already exists: choose new output dir or exact --resume-from')
 
     def observe(self, step: int, reward: torch.Tensor, done: torch.Tensor,
@@ -104,10 +108,17 @@ class TrainingFig10Metrics:
 
     def flush(self, end_step: int) -> dict[str, Any]:
         if self.stage_filled == 0:
-            return {'completed_episodes':0,'mean_episode_return':None,
+            return {'train_outer_step_start':self.stage_start,'train_outer_step_end':int(end_step),
+                    'completed_episodes':0,'cumulative_completed_episodes':self.total_episodes,
+                    'mean_episode_return':None,
                     'mean_gcs_true_targets':None,'mean_gcs_uncertainty_sum':None,
                     'mean_safety_uav_step_events':None,
-                    'mean_gcs_matured_pdr_pct':None,'mean_gcs_e2e_delay_ms':None}
+                    'mean_collision_uav_step_events':None,'mean_oob_uav_step_events':None,
+                    'mean_gcs_matured_pdr_pct':None,'mean_gcs_e2e_delay_ms':None,
+                    **{k:0 for k in ('matured_valid_episodes','matured_valid_offered',
+                        'matured_valid_received','valid_delivered_data','valid_delivered_delay_sum_us',
+                        'unmatured_episodes','invalid_cohort_episodes','pending_packets_at_cutoff',
+                        'unavailable_network_snapshots')}}
         if end_step != self.stage_start + self.stage_filled - 1:
             raise ValueError('Fig10 flush step mismatch')
         rows = self.stage[:self.stage_filled].detach().cpu().numpy()
@@ -148,10 +159,7 @@ class TrainingFig10Metrics:
             events.append({'train_outer_step':self.stage_start+int(k),
                            'world_id':int(w),'seed':int(self.seed),**measures,
                            **net_metrics})
-        if events:
-            with self.episodes_path.open('a',encoding='utf8') as f:
-                for event in events:
-                    f.write(json.dumps(event,allow_nan=False,separators=(',',':'))+'\n')
+        append_records(self.episodes_path,events)
         window_sums = {field:sum(row[field] for row in events) for field in _EP_FIELDS}
         n = len(events)
         self.total_episodes += n
@@ -194,8 +202,7 @@ class TrainingFig10Metrics:
             'unavailable_network_snapshots':sum(1 for r in events
                 if r['gcs_cohort_valid'] is None),
         }
-        with self.windows_path.open('a',encoding='utf8') as f:
-            f.write(json.dumps(output,allow_nan=False,separators=(',',':'))+'\n')
+        append_records(self.windows_path,[output])
         self.stage_filled = 0
         self.stage_start = end_step + 1
         return output
@@ -232,26 +239,27 @@ class TrainingFig10Metrics:
     def _truncate_future_records(self, checkpoint_step: int) -> None:
         # Discard outputs written AFTER the checkpoint; replaying steps then
         # regenerates them exactly. Preserve earlier snapshots, no duplicates.
+        history={}
         for p,stepkey in [(self.episodes_path,'train_outer_step'),
                           (self.windows_path,'train_outer_step_end')]:
-            if not p.exists():continue
-            old=p.read_text(encoding='utf8').splitlines()
+            old=read_jsonl_lines(p,repair_tail=True)
             kept=[]
             for line in old:
                 row=json.loads(line)
                 if int(row[stepkey])<=checkpoint_step:kept.append(line)
             if len(kept)!=len(old):
-                p.write_text(('\n'.join(kept)+'\n') if kept else '',encoding='utf8')
+                replace_jsonl(p,kept)
+            history[p]=kept
         # Fail closed if a user changes checkpoint-dir and silently drops the
         # pre-checkpoint raw history. New rows alone would not be lossless.
         if self.total_episodes:
-            if not self.episodes_path.exists():
+            if not history[self.episodes_path]:
                 raise ValueError('Fig10 raw episode history missing for resumed checkpoint')
-            if len(self.episodes_path.read_text(encoding='utf8').splitlines()) != self.total_episodes:
+            if len(history[self.episodes_path]) != self.total_episodes:
                 raise ValueError('Fig10 raw episode count differs from checkpoint')
         if self.stage_start>1:
-            if not self.windows_path.exists():
+            windows=history[self.windows_path]
+            if not windows:
                 raise ValueError('Fig10 aggregate window history missing for resumed checkpoint')
-            windows=self.windows_path.read_text(encoding='utf8').splitlines()
-            if not windows or int(json.loads(windows[-1])['train_outer_step_end'])!=self.stage_start-1:
+            if int(json.loads(windows[-1])['train_outer_step_end'])!=self.stage_start-1:
                 raise ValueError('Fig10 aggregate window history not aligned with checkpoint')

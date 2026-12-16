@@ -141,8 +141,6 @@ class EnvConfigV54:
             raise ValueError("custom rectangle roofs require a V240 scene and flight altitude below the roof")
         if type(self.energy_full_step_preflight) is not bool:
             raise ValueError("energy_full_step_preflight must be bool")
-        if self.energy_full_step_preflight and (self.enable_accel_energy or self.enable_tx_power_control):
-            raise ValueError("full-step preflight requires steady flight energy and fixed TX power")
         if self.blackout_shape not in ("manhattan", "circle", "circle_m"):
             raise ValueError("blackout_shape must be 'manhattan', 'circle', or 'circle_m'")
         if self.blackout_shape in ("circle", "circle_m") and not self.randomize_sizes:

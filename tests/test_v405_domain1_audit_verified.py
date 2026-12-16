@@ -52,11 +52,10 @@ def test_d1_01_fp32_and_asymmetric_reward_real_step(device):
     w.step_radio_power(xy,dest,p,p,ack_power_w=p,strict=device=='cpu')
     assert seen[-1] is _reward_v79
 
-def test_d1_02_nullable_aoi_format_both_paths():
-    import baselines_clean.unified_e2e_train_eval_2xt4 as mod
-    import inspect
-    s=inspect.getsource(mod.run_training_process)
-    assert s.count("_fmt_eval_optional_v405(last_eval['eval_aoi_mean'])")==2
+def test_d1_02_nullable_aoi_format_both_paths(capsys):
+    from baselines_clean.async_best_policy_v420 import print_async_eval
+    print_async_eval(dict(train_outer_step=1,eval_return_mean=0.,eval_aoi_mean=None))
+    assert 'aoi=N/A' in capsys.readouterr().out
     assert _fmt_eval_optional_v405(None)=='N/A'
     assert _fmt_eval_optional_v405(float('nan'))=='N/A'
     assert _fmt_eval_optional_v405(2.348)=='2.35'

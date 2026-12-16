@@ -103,7 +103,7 @@ if HAS_WARP:
                 nv_1.route_expiry[e, rx, dst] = exp
 
     @wp.func
-    def _deliver_data_v67(nv_0: NV418_deliver_data_v67_0,nv_1: NV418_deliver_data_v67_1,nv_2: NV418_deliver_data_v67_2,nv_3: NV418_deliver_data_v67_3, dims: SimDimsV67, e: int, rx: int, tx_node: int, slot: int, src: int, seq: int):
+    def _deliver_data_v67(nv_0: NV418_deliver_data_v67_0,nv_1: NV418_deliver_data_v67_1,nv_2: NV418_deliver_data_v67_2,nv_3: NV418_deliver_data_v67_3, dims: SimDimsV67, e: int, rx: int, tx_node: int, slot: int, src: int, seq: int,queue_owner_pid:int=0):
         if dims.enable_pdr_audit != 0 and rx == dims.gcs_id and 0 <= src and src < dims.n_uav:
             if dims.route_mode == 2:
                 pdr_receive_source_v329(nv_1.now,nv_1.pdr_cohort_v308_enabled,nv_1.pdr_expiry,nv_1.pdr_expiry_v308,nv_1.pdr_gcs_received,nv_1.pdr_invalid,nv_1.pdr_offer_idx,nv_1.pdr_seq,nv_1.pdr_seq_v308, e, src, seq, nv_2.q_expiry[e, tx_node, slot] - nv_2.q_expiry[e,tx_node,slot+3*dims.q_cap])
@@ -230,13 +230,13 @@ if HAS_WARP:
                         nv_0.gcs_latest[e, cid] = wp.int16(gen)
                         nv_0.gcs_last_rx_us[e, cid] = nv_1.now[e]
         if (nv_3.source_bench_enabled[e] == wp.uint8(0)
-                and _queued_app_ack_slot_v389(nv_1.now,nv_2.q_count,nv_2.q_dst,nv_2.q_expiry,nv_2.q_order,nv_2.q_seq,nv_2.q_src,nv_2.q_type,nv_2.q_used, dims, e, rx, rx, src, seq) < 0):
+                and _queued_app_ack_slot_v389(nv_0.active_slot,nv_1.now,nv_2.q_count,nv_2.q_dst,nv_2.q_expiry,nv_2.q_order,nv_2.q_seq,nv_2.q_src,nv_2.q_type,nv_2.q_used, dims, e, rx, rx, src, seq) < 0):
             # Pinned UavNetSim only sends a hop-level AckPacket, handled
             # separately by _v324_enqueue_source_phy_ack. It does NOT send
             # the project's additional DS end-to-end application ACK.
             pid = nv_1.next_pid[e]
             nv_1.next_pid[e] = pid + 1
-            _qpush_v67(NV411_qpush_v67_0(active_slot=nv_0.active_slot,frozen=nv_0.frozen,hello_rng=nv_0.hello_rng,now=nv_1.now,pdr_cohort_v308_enabled=nv_1.pdr_cohort_v308_enabled,pdr_expiry=nv_1.pdr_expiry,pdr_expiry_v308=nv_1.pdr_expiry_v308,pdr_offer_idx=nv_1.pdr_offer_idx,pdr_seq=nv_1.pdr_seq,pdr_seq_v308=nv_1.pdr_seq_v308,pending_dst=nv_1.pending_dst,pending_entries=nv_1.pending_entries,pending_expiry=nv_1.pending_expiry,pending_seq=nv_1.pending_seq,pending_valid=nv_2.pending_valid),NV411_qpush_v67_1(q_arrival=nv_2.q_arrival,q_count=nv_2.q_count,q_dst=nv_2.q_dst,q_entries=nv_2.q_entries,q_expiry=nv_2.q_expiry,q_hops=nv_2.q_hops,q_order=nv_2.q_order,q_pid=nv_2.q_pid,q_seq=nv_2.q_seq,q_src=nv_2.q_src,q_type=nv_2.q_type,q_upstream_ttl=nv_2.q_upstream_ttl,q_used=nv_2.q_used,q_visited=nv_2.q_visited,state=nv_3.state),NV411_qpush_v67_2(stats_drop=nv_3.stats_drop,tx_arrival_next=nv_3.tx_arrival_next), dims, e, rx, PKT_E2E_ACK, pid, rx, src, seq, wp.min(NEVER_US-1,nv_1.now[e] + PKT_TTL_US), wp.uint32(1) << wp.uint32(rx), 0, 0)
+            _qpush_v67(NV411_qpush_v67_0(active_slot=nv_0.active_slot,frozen=nv_0.frozen,hello_rng=nv_0.hello_rng,now=nv_1.now,pdr_cohort_v308_enabled=nv_1.pdr_cohort_v308_enabled,pdr_expiry=nv_1.pdr_expiry,pdr_expiry_v308=nv_1.pdr_expiry_v308,pdr_offer_idx=nv_1.pdr_offer_idx,pdr_seq=nv_1.pdr_seq,pdr_seq_v308=nv_1.pdr_seq_v308,pending_dst=nv_1.pending_dst,pending_entries=nv_1.pending_entries,pending_expiry=nv_1.pending_expiry,pending_seq=nv_1.pending_seq,pending_valid=nv_2.pending_valid),NV411_qpush_v67_1(q_arrival=nv_2.q_arrival,q_count=nv_2.q_count,q_dst=nv_2.q_dst,q_entries=nv_2.q_entries,q_expiry=nv_2.q_expiry,q_hops=nv_2.q_hops,q_order=nv_2.q_order,q_pid=nv_2.q_pid,q_seq=nv_2.q_seq,q_src=nv_2.q_src,q_type=nv_2.q_type,q_upstream_ttl=nv_2.q_upstream_ttl,q_used=nv_2.q_used,q_visited=nv_2.q_visited,state=nv_3.state),NV411_qpush_v67_2(stats_drop=nv_3.stats_drop,tx_arrival_next=nv_3.tx_arrival_next), dims, e, rx, PKT_E2E_ACK, pid, rx, src, seq, wp.min(NEVER_US-1,nv_1.now[e] + PKT_TTL_US), wp.uint32(1) << wp.uint32(rx), 0, 0,queue_owner_pid)
 
     @wp.func
     def _deliver_e2e_ack_v67(nb_ack_origin_gen: wp.array4d(dtype=wp.int16),nb_delivered_ack_ptr: wp.array3d(dtype=wp.uint8),nb_delivered_ack_seq: wp.array4d(dtype=wp.int32),nb_now: wp.array(dtype=wp.int32),nb_pending_dst: wp.array3d(dtype=wp.int8),nb_pending_entries: wp.array3d(dtype=wp.uint8),nb_pending_expiry: wp.array3d(dtype=wp.int32),nb_pending_seq: wp.array3d(dtype=wp.int32),nb_pending_valid: wp.array3d(dtype=wp.uint8),nb_pending_word0: wp.array4d(dtype=wp.uint32),nb_stats_e2e: wp.array(dtype=wp.int32), dims: SimDimsV67, e: int, rx: int, src: int, seq: int):

@@ -1,11 +1,14 @@
-"""Small, opt-in train-loop W&B adapter. Does not alter learner numerical flow."""
+"""Durable training diagnostics; optional W&B delivery uses the same local points."""
 from __future__ import annotations
 
+import json
+import os
+from numbers import Real
 from pathlib import Path
 from typing import Any
 
 import torch
-
+from baselines_clean.journal_v420 import read_jsonl_lines,replace_jsonl,append_records
 from baselines_clean.v419_wandb_three_sections import (
     ThreeSectionWandb,TRAIN_DIAGNOSTICS,training_point,
 )
@@ -14,51 +17,99 @@ from baselines_clean.v419_wandb_three_sections import (
 class V419WandbTrainingHook:
     def __init__(self,args:Any,*,seed:int,start_step:int,device:torch.device):
         self.reporter=None
-        self.sums={}
-        self.counts={}
-        if not bool(getattr(args,'wandb_online',False)):
-            return
-        from scripts.v419_wandb_three_sections import local_phase_data
-        root=Path(args.checkpoint_dir)
-        self.reporter=ThreeSectionWandb(root,project=str(args.wandb_project),
-            entity=args.wandb_entity,algo=str(args.algo),seed=int(seed),
-            mode=str(args.wandb_mode),training_resume_step=int(start_step))
-        old=root/'fig10_training_windows.jsonl'
-        if old.exists():
-            for p in local_phase_data(root,phase='training')['training']:
-                self.reporter.emit_training(p)
+        self.root=Path(args.checkpoint_dir) if args.checkpoint_dir is not None else None
+        self.path=self.root/'training_diagnostics.jsonl' if self.root is not None else None
+        self.start_step=int(start_step)
+        self.rollout=None
+        self.archiver=None
+        self.args=args
+        self.replay=None
+        self.agent=None
         self.sums={k:torch.zeros((),device=device,dtype=torch.float32)
-                   for k in TRAIN_DIAGNOSTICS}
-        self.counts={k:0 for k in self.sums}
+                   for k in ('critic_loss','actor_loss',*TRAIN_DIAGNOSTICS)}
+        self.weights={k:torch.zeros_like(v) for k,v in self.sums.items()}
+        if self.path is not None:
+            self.root.mkdir(parents=True,exist_ok=True)
+            rows=read_jsonl_lines(self.path,repair_tail=True)
+            kept=[line for line in rows if json.loads(line)['step']<=start_step]
+            if kept!=rows:replace_jsonl(self.path,kept)
+        if bool(getattr(args,'wandb_online',False)):
+            from scripts.v419_wandb_three_sections import local_phase_data
+            self.reporter=ThreeSectionWandb(self.root,project=str(args.wandb_project),
+                entity=args.wandb_entity,algo=str(args.algo),seed=int(seed),
+                mode=str(args.wandb_mode),training_resume_step=int(start_step),
+                config={k:getattr(args,k) for k in (
+                    "num_envs","batch_size","utd","tau","horizon","warmup_outer_steps",
+                    "replay_capacity","xy_geometry","share_param","actor_snapshot_every")
+                    if hasattr(args,k)})
+            if (self.path is not None and self.path.exists()) or (
+                    self.root/'fig10_training_windows.jsonl').exists():
+                for point in local_phase_data(self.root,phase='training')['training']:
+                    self.reporter.emit_training(point)
+
+    def attach(self,env,replay,agent):
+        self.replay,self.agent=replay,agent
+        if getattr(self.args,'compress_logs',False) or getattr(self.args,'hf_log_repo',None):
+            from baselines_clean.log_archiver_v420 import LogArchiverV420
+            self.archiver=LogArchiverV420(self.root,repo_id=getattr(self.args,'hf_log_repo',None),
+                minimum_bytes=getattr(self.args,'log_archive_bytes',8*1024*1024),
+                upload_interval_s=getattr(self.args,'hf_upload_interval_s',900))
+        if hasattr(env,'world'):
+            from baselines_clean.rollout_diagnostics_v420 import RolloutDiagnosticsV420
+            self.rollout=RolloutDiagnosticsV420(env,wrap_reset=True)
+
+    def observe(self,info):
+        if self.rollout is not None:
+            terminal={'gcs_false_positive_cells','battery_empty_uavs','local_any_uav_true_targets',
+                      'local_uav_uncertainty_sum_mean','local_gcs_target_gap'}
+            for key,value in self.rollout.step_values(info).items():
+                if key in terminal:
+                    weight=self.rollout.terminal_mask.float()
+                    self.sums[key].add_((value.float()*weight).sum())
+                    self.weights[key].add_(weight.sum())
+                else:self.update({key:value.float().mean()})
 
     def update(self,learner_metrics:dict)->None:
         for key,total in self.sums.items():
-            v=learner_metrics.get(key)
-            if isinstance(v,torch.Tensor):
-                total.add_(v.detach().to(torch.float32))
-                self.counts[key]+=1
+            if key=='actor_loss' and not learner_metrics.get('actor_updated',True):continue
+            value=learner_metrics.get(key)
+            if isinstance(value,torch.Tensor):
+                if value.numel()!=1:raise ValueError('Diagnostic must be scalar: '+key)
+                total.add_(value.detach().to(device=total.device,dtype=torch.float32).reshape(()))
+            elif isinstance(value,Real) and not isinstance(value,bool):total.add_(float(value))
+            else:continue
+            self.weights[key].add_(1)
 
     def extra_tensors(self)->list[torch.Tensor]:
-        return [total/float(max(1,self.counts[key]))
-                for key,total in self.sums.items()]
+        return [total/self.weights[key].clamp_min(1) for key,total in self.sums.items()]+list(self.weights.values())
 
     def finish_window(self,measured:list[float])->dict[str,float]:
-        keys=list(self.sums)
-        if len(measured)!=len(keys):
-            raise ValueError('W&B diagnostic readout dimension mismatch')
-        values={key:measured[i] for i,key in enumerate(keys) if self.counts[key]>0}
-        for key,total in self.sums.items():
-            total.zero_()
-            self.counts[key]=0
+        size=len(self.sums)
+        if len(measured)!=2*size:raise ValueError('Diagnostic readout dimension mismatch')
+        values={key:measured[i] for i,key in enumerate(self.sums) if measured[size+i]>0}
+        for key,total in self.sums.items():total.zero_();self.weights[key].zero_()
         return values
 
-    def publish_training(self,window:dict,*,step:int,critic:float,actor:float,
+    def publish_training(self,window:dict,*,step:int,critic:float|None,actor:float|None,
                          reward:float,sps:float,updates:int,diagnostics:dict):
-        if self.reporter is None:return
-        self.reporter.emit_training(training_point(window,step=step,
+        extras={key:value for key,value in diagnostics.items() if key not in ('critic_loss','actor_loss')}
+        if self.replay is not None and hasattr(self.replay,'boundary_telemetry'):
+            extras.update({'replay_'+k:v for k,v in self.replay.boundary_telemetry().items()})
+        if self.agent is not None:
+            extras.update(obs_normalization_enabled=float(hasattr(self.agent,'obs_norm')),
+                          reward_normalization_enabled=float(hasattr(self.agent,'rew_norm')))
+        point=training_point({'train_outer_step_end':step,**window},step=step,
             critic_loss=critic,actor_loss=actor,step_reward=reward,
-            sps=sps,updates=updates,extra=diagnostics))
+            sps=sps,updates=updates,extra=extras)
+        if self.path is not None:
+            record=dict(schema='V420_TRAINING_DIAGNOSTICS_1',step=int(step),
+                        window_start_step=self.start_step+1,point=point)
+            append_records(self.path,[record])
+        self.start_step=int(step)
+        if self.reporter is not None:self.reporter.emit_training(point)
+        if self.archiver is not None:self.archiver.notify()
 
     def close(self):
-        if self.reporter is not None:
-            self.reporter.close()
+        if self.rollout is not None:self.rollout.close()
+        if self.reporter is not None:self.reporter.close()
+        if self.archiver is not None:self.archiver.close()

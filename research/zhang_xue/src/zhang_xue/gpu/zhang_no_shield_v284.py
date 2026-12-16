@@ -280,6 +280,11 @@ if HAS_WARP:
                         py = dy0+t*dy
                         if px*px+py*py <= hx*hx:
                             crossed_any = 1
+                    elif dx0*dx0+dy0*dy0 == hx*hx:
+                        # An exact boundary start enters the open disk only
+                        # with an inward normal velocity; tangent/outward is free.
+                        if dx0*(x1-x0)+dy0*(y1-y0)<0.0:
+                            crossed_any = 1
             if end_inside_any == 0 and crossed_any != 0:
                 extra_building += 1
         # Pair sweep checks must require TWO active airborne participants.

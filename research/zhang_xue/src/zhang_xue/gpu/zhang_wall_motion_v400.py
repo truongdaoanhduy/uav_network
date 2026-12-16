@@ -9,21 +9,6 @@ if HAS_WARP:
     from zhang_xue.gpu.kernels.propulsion_energy_v393 import _zeng_accel_power_w_v393
 
     @wp.func
-    def _bounded_wall_brake_v400(old_vx:float,old_vy:float,vx:float,vy:float,
-        stop_x:int,stop_y:int,a_max:float,dt_s:float)->wp.vec2:
-        tx=0.0 if stop_x!=0 else vx
-        ty=0.0 if stop_y!=0 else vy
-        dx=tx-old_vx
-        dy=ty-old_vy
-        distance=wp.sqrt(dx*dx+dy*dy)
-        allowed=wp.max(0.0,a_max*dt_s)
-        if distance>allowed and distance>1.e-12:
-            ratio=allowed/distance
-            tx=old_vx+dx*ratio
-            ty=old_vy+dy*ratio
-        return wp.vec2(tx,ty)
-
-    @wp.func
     def _wall_contact_kinematics_v406(
         x0:float,y0:float,vx_cmd:float,vy_cmd:float,
         nx:float,ny:float,stop_x:int,stop_y:int,dt_s:float,

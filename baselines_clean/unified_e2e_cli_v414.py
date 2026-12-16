@@ -5,6 +5,11 @@ from baselines_clean.unified_e2e_training_v414 import run_training_process
 
 def launch_dual_seed_mode(args: argparse.Namespace) -> int:
     """Spawn 2 isolated OS processes (CUDA_VISIBLE_DEVICES=0 and 1, 0 PCIe sync)."""
+    if args.resume_from is not None:
+        raise ValueError('Use single_gpu per seed for --resume-from')
+    if any(bool(getattr(args,k,False)) for k in
+           ('training_fig10_metrics','actor_snapshot_every','training_top20','wandb_online')):
+        raise ValueError('V419 tracking options require the supported single_gpu protocol')
     if not torch.cuda.is_available() or torch.cuda.device_count() < 2:
         raise RuntimeError(
             f"--mode dual_seed requires >=2 CUDA GPUs, found "
@@ -66,8 +71,8 @@ def launch_dual_seed_mode(args: argparse.Namespace) -> int:
         base_cmd.append("--compile")
     if args.strict_host_checks:
         base_cmd.append("--strict-host-checks")
-    if args.checkpoint_dir is not None:
-        base_cmd.extend(["--checkpoint-dir", str(args.checkpoint_dir)])
+    if args.replay_capacity is not None:
+        base_cmd.extend(["--replay-capacity", str(args.replay_capacity)])
     if args.save_full_checkpoint:
         base_cmd.append("--save-full-checkpoint")
     if args.self_test:
@@ -83,6 +88,8 @@ def launch_dual_seed_mode(args: argparse.Namespace) -> int:
         env_vars = os.environ.copy()
         env_vars["CUDA_VISIBLE_DEVICES"] = str(gpu_idx)
         cmd = base_cmd + ["--seed", str(seed)]
+        if args.checkpoint_dir is not None:
+            cmd.extend(["--checkpoint-dir", str(Path(args.checkpoint_dir)/f'seed{seed}')])
         print(f"[Mode A dual_seed] Launching GPU {gpu_idx} ({args.algo}, seed={seed})", flush=True)
         procs.append(subprocess.Popen(cmd, env=env_vars))
 
@@ -149,6 +156,10 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Keep best 20 training-window Actor candidates using six GCS/mission/network metrics; selection-only.")
     p.add_argument("--top20-min-episodes", type=int, default=8,
                    help="Minimum completed episodes in a training log window before Top20 consideration.")
+    p.add_argument('--compress-logs',action='store_true')
+    p.add_argument('--hf-log-repo',default=None,help='Private HF dataset for compressed logs')
+    p.add_argument('--hf-upload-interval-s',type=float,default=900.)
+    p.add_argument('--log-archive-bytes',type=int,default=8*1024*1024)
     p.add_argument("--wandb-online", action="store_true", default=False,
                    help="Opt-in W&B three panel sections, only numeric scalars (never console/raw logs/files).")
     p.add_argument("--wandb-project", type=str, default="uav-v419")
@@ -245,6 +256,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         parser.error("V418 Warp evaluation requires --eval-tail-silent-steps 0")
 
     if args.mode == "dual_seed":
+        if args.resume_from is not None:
+            parser.error("Use single_gpu per seed for --resume-from; one session cannot resume two seeds")
         return launch_dual_seed_mode(args)
 
     async_dev = args.eval_device if args.mode == "train_plus_async_eval" else None

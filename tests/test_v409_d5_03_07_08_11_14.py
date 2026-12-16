@@ -34,14 +34,13 @@ def test_d5_07_discarded_legacy_35d_peer_kernel_skipped_without_obs_drift(device
         assert torch.equal(a,b),step
     assert spy['legacy']>0 and spy['compact']==0
 
-def test_d5_03_nullable_metric_formatter_crash_is_already_inherited():
+def test_d5_03_nullable_metric_formatter_crash_is_already_inherited(capsys):
     assert _fmt_eval_optional_v405(None)=='N/A'
     assert _fmt_eval_optional_v405(float('nan'))=='N/A'
     assert _fmt_eval_optional_v405(3.456)=='3.46'
-    import baselines_clean.unified_e2e_train_eval_2xt4 as t
-    src=inspect.getsource(t.run_training_process)
-    assert "aoi={_fmt_eval_optional_v405(last_eval['eval_aoi_mean'])}" in src
-    assert src.count("aoi={_fmt_eval_optional_v405")>=2
+    from baselines_clean.async_best_policy_v420 import print_async_eval
+    print_async_eval(dict(train_outer_step=1,eval_return_mean=0.,eval_aoi_mean=float('nan')))
+    assert 'aoi=N/A' in capsys.readouterr().out
 
 def test_d5_11_generic_adapter_limits_default_to_100mw_and_explicit_half_w_remains():
     x=Neighbor82ActionAdapter(cont_dim=5,disc_dim=8)

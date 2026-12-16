@@ -16,4 +16,4 @@ plots = ["matplotlib>=3.8,<4"]
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["uav_network*"]
+include = ["uav_network*", "baselines_clean*"]

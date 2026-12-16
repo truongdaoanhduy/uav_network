@@ -391,7 +391,7 @@ def _clip_grad_norm_batched_or_global(
     *,
     per_agent_dim0: bool,
     num_agents: int,
-) -> None:
+) -> Optional[torch.Tensor]:
     """Zero-sync FP32 gradient clipping (per-agent along dim 0 for bmm ensembles)."""
     if max_norm <= 0.0:
         return
@@ -406,7 +406,7 @@ def _clip_grad_norm_batched_or_global(
             total_sq = total_sq + g.square().sum()
         scale = (float(max_norm) / torch.sqrt(total_sq).clamp_min(1e-6)).clamp_max(1.0)
         torch._foreach_mul_(grads, scale)
-        return
+        return torch.sqrt(total_sq)
 
     # Independent per-agent norm clip along axis 0 (prevents 1/sqrt(N) dilution)
     per_agent_sq = torch.zeros((num_agents,), dtype=torch.float32, device=grads[0].device)
@@ -416,6 +416,7 @@ def _clip_grad_norm_batched_or_global(
     for g in grads:
         view_shape = [num_agents] + [1] * (g.ndim - 1)
         g.mul_(scales.view(*view_shape))
+    return torch.sqrt(per_agent_sq)
 
 
 

@@ -97,6 +97,13 @@ class StateDerivedReplayBuffer:
                 return
             if b > self.capacity:
                 raise ValueError("one insertion cannot exceed replay capacity")
+            for value in (obs,next_obs,state,next_state):
+                if (not bool(torch.isfinite(value).all())
+                        or bool((value.abs()>torch.finfo(torch.float16).max).any())):
+                    raise ValueError("Historical FP16 replay requires finite representable observations")
+            for value in (act_cont,act_disc_onehot,rewards,dones):
+                if not bool(torch.isfinite(value).all()):
+                    raise ValueError("Replay transition must be finite")
             if not self._validated:
                 if (
                     tuple(state.shape) != (b, self.num_agents * self.obs_dim)

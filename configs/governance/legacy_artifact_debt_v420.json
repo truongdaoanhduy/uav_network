@@ -1,0 +1,10 @@
+{
+  "entries": {
+    "audit/domain4/FULL_COLLECT_ONLY.log": {
+      "bytes": 404344,
+      "reason": "Historical collection evidence tracked at 2ab423f, retained unchanged. No new generated artifacts allowed.",
+      "sha256": "3b7f4f8c09971d312fdcd234645fc932cc2722d3c16b5bd06e0415e79919fed1"
+    }
+  },
+  "schema": "V420_IMMUTABLE_LEGACY_ARTIFACT_DEBT_1"
+}

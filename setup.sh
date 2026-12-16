@@ -43,9 +43,9 @@ if "$dry_run"; then
 fi
 python_bin="${PYTHON:-python3}"
 if "$install"; then
-  # Check before creating/overwriting a venv. Vast CUDA pins were verified on Python 3.10.
-  if ! "$python_bin" -c 'import sys; v=sys.version_info[:2]; gpu=sys.argv[1]=="gpu"; ok=(v==(3,10)) if gpu else ((3,10)<=v<=(3,12)); sys.exit(0 if ok else 1)' "$(if "$gpu"; then echo gpu; else echo cpu; fi)"; then
-    echo "Python version unsupported for $requirements_profile: use Python 3.10 for Vast, or 3.10–3.12 for CPU." >&2
+  # Both pinned Torch profiles provide wheels on Python 3.10–3.12.
+  if ! "$python_bin" -c 'import sys; v=sys.version_info[:2]; sys.exit(0 if (3,10)<=v<=(3,12) else 1)'; then
+    echo "Python version unsupported for $requirements_profile: use Python 3.10–3.12." >&2
     exit 2
   fi
   "$python_bin" -m venv "$root/.venv"
@@ -54,7 +54,7 @@ if "$install"; then
 elif [[ -x "$root/.venv/bin/python" ]] && [[ -z "${PYTHON:-}" ]]; then
   python_bin="$root/.venv/bin/python"
 fi
-export PYTHONPATH="$root:$root/research/zhang_xue/src"
+export PYTHONPATH="$root:$root/research/zhang_xue/src:$root/baselines/matd3_masac/src"
 if "$check_only"; then
   "$python_bin" - <<'PY'
 from pathlib import Path

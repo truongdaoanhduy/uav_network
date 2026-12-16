@@ -402,7 +402,7 @@ class WarpParallelMissionV80(WarpParallelMissionV79):
             sense_kernel = _sense_visible_radius_v267
         sense_args = [
             n.state, w["positions"], w["truth"], w["episode_step"], w["episode_id"],
-            w["battery_pre_motion_v384"] if p.zhang_reward_no_shield else w["battery"],
+            w["battery"],
             w["unsafe_mask"], w["post_step_blocked"], self.build_wp, len(self.buildings), int(self.b_stride),
             int(p.seed), float(p.pd), float(p.pf), float(p.ds_aoi_eta),
             int(p.static_raw_count), int(p.sensor_revisit_cooldown_steps),

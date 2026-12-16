@@ -10,7 +10,7 @@ from baselines_clean.unified_e2e_checkpoint_v414 import save_full_checkpoint,loa
 
 @pytest.mark.parametrize('device_name',['cpu','cuda:0'])
 @pytest.mark.parametrize('fault',['schema','world_dtype','prior_shape','replay_cursor',
-    'replay_tensor','optimizer_group','model_shape','rng_cpu','best_eval'])
+    'replay_tensor','optimizer_group','model_shape','rng_cpu','best_eval','top20_manifest','top20_contract'])
 @pytest.mark.parametrize('algo',['matd3','masac'])
 def test_rejected_checkpoint_leaves_all_live_state_unchanged(tmp_path,algo,fault,device_name):
     if device_name.startswith('cuda') and not torch.cuda.is_available():
@@ -18,6 +18,7 @@ def test_rejected_checkpoint_leaves_all_live_state_unchanged(tmp_path,algo,fault
     args=build_parser().parse_args(['--algo',algo,'--num-envs','2','--device',device_name,
         '--replay-steps-per-env','8','--boundary-capacity','4','--batch-size','4',
         '--horizon','8','--eval-envs','0','--eval-interval','0'])
+    if fault.startswith('top20_'):args.training_top20=True
     device=torch.device(device_name)
     env=WarpOneHopZeroSyncAdapter(2,device=device_name,seed=44,horizon=8)
     obs=env.reset(seed=44)
@@ -33,7 +34,17 @@ def test_rejected_checkpoint_leaves_all_live_state_unchanged(tmp_path,algo,fault
     payload['agent_state']['update_steps']=999
     payload['env_state']['world_state']['data']['arrays']['buffers/battery'].fill_(999.)
     payload['replay_state']['tensors']['obs'].fill_(777.)
-    if fault=='schema':payload['env_state']['obs_schema_v404']='incompatible-world-schema'
+    if fault=='top20_manifest':payload['training_top20_state']={'schema':'broken'}
+    elif fault=='top20_contract':
+        from baselines_clean.top20_preflight_v420 import checkpoint_top20_metadata
+        from copy import deepcopy
+        meta=checkpoint_top20_metadata(payload)
+        meta['min_episodes']+=1
+        manifest={**deepcopy(meta), 'complete':False, 'final_step':None,
+                  'candidates':[], 'last_considered_step':0}
+        payload['training_top20_state']=dict(schema=meta['schema'],meta=meta,
+                                            manifest=manifest,files={})
+    elif fault=='schema':payload['env_state']['obs_schema_v404']='incompatible-world-schema'
     elif fault=='world_dtype':
         a=payload['env_state']['world_state']['data']['arrays']
         a['buffers/battery']=a['buffers/battery'].double()

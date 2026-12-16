@@ -170,7 +170,7 @@ if HAS_WARP:
             nv_4.overflow[e] = wp.uint8(1)
             return
         end_t = nv_3.now[e] + dur_us
-        if dims.neighbor82_v377!=0:
+        if dims.route_mode==2:
             # A new constant-channel window may have new gains/blackout/power.
             # The prior window's no-carrier-change proof no longer holds.
             # Resume at the first ORIGINAL polling slot strictly after now;
@@ -261,7 +261,7 @@ if HAS_WARP:
                             # record, without resetting count/CW after blackout.
                             if (dims.route_mode==2 and int(nv_5.q_type[e,r,q])==PKT_DATA):
                                 org=int(nv_5.q_src[e,r,q]);seq=int(nv_5.q_seq[e,r,q])
-                                if org>=0 and org<dims.n_uav and seq>0:
+                                if org>=0 and org<dims.n_radio and seq>0:
                                     b=_source_attempt_bucket_v318(nv_7.source_attempt_expiry,nv_7.source_attempt_key,e,r,org,seq,nv_3.now[e])
                                     if b>=0 and nv_7.source_attempt_key[e,r,org,b]==seq:
                                         nv_7.source_attempt_expiry[e,r,org,b]=old+dur_us

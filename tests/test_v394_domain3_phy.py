@@ -112,7 +112,7 @@ def test_d3_02_immediate_blackout_flip_without_100ms_wait():
 def test_d3_20_outside_manhattan_blackout_is_not_boundary_cell():
     from zhang_xue.communication.common import is_in_blackout
     cells=[(0,0,2),(19,19,2)]
-    for x,y in [(-10.,25.),(1000.,975.),(25.,-1.),(975.,1000.)]:
+    for x,y in [(-10.,25.),(1000.01,975.),(25.,-1.),(975.,1000.01)]:
         assert not is_in_blackout((x,y),cells,shape='manhattan')
     assert is_in_blackout((25.,25.),cells,shape='manhattan')
     assert is_in_blackout((975.,975.),cells,shape='manhattan')

@@ -82,6 +82,9 @@ def network_actor80_compact_v404(world,*,learner_device='cpu',strict_host_checks
     buf=getattr(world,'_v404_sender_compact6_scratch',None)
     if buf is None:
         buf=wp.zeros((world.envs,6,30),dtype=wp.float32,device=world.device)
+        if only_mask_u8 is not None:
+            from zhang_xue.gpu.masked_scratch_v420 import initialize_masked_scratch_v420
+            world._launch(initialize_masked_scratch_v420,tuple(buf.shape),[buf,6,5])
         world._v404_sender_compact6_scratch=buf
     world._launch((_peer_slots6_sender_masked_v409 if only_mask_u8 is not None
                    else _peer_slots6_sender_v404),(world.envs,6),[

@@ -86,7 +86,7 @@ class TestV120ConflictResolutionGates(unittest.TestCase):
 
     def test_c39_gcs_tp_latch_vs_active_belief_drop_contract(self) -> None:
         """2 positive hits confirm (m_T=0.96>=0.90), then 2 negative hits drop active belief while latch stays 1."""
-        cfg = _load_cfg(BASE_YAML, enable_tp_unlatch=False)
+        cfg = _load_cfg(BASE_YAML, enable_tp_unlatch=True)
         env = ZhangXue7NodePacketEnv(cfg)
         env.reset(seed=44)
         tgt_cid = int(np.flatnonzero(env.true_targets)[0])

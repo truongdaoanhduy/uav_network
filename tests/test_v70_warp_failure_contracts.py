@@ -28,8 +28,9 @@ def test_packet_payload_uses_sender_saved_before_rx_lock_clear():
     calls=[n for n in ast.walk(ast.parse(events)) if isinstance(n,ast.Call)
            and isinstance(n.func,ast.Name) and n.func.id=='_deliver_data_v67']
     assert calls
-    # Narrow array-view arguments precede the unchanged payload identity.
-    assert all([ast.unparse(a) for a in call.args[-7:]]==
+    # Narrow array views precede payload identity; the optional trailing
+    # owner PID protects in-flight custody without changing historical structs.
+    assert all([ast.unparse(a) for a in call.args[-8:-1]]==
                ['dims','e','rx','tx','slot','src','seq'] for call in calls)
 
 

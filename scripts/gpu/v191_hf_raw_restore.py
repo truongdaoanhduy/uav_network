@@ -7,6 +7,7 @@ Never modifies an existing source, artifact or W&B run.
 """
 from __future__ import annotations
 
+import io
 import hashlib
 import json
 from pathlib import Path
@@ -42,7 +43,7 @@ def restore_stream(stream:str,shards:list[str],fetch:Callable[[str],Path],target
                 blob=Path(fetch(path)).read_bytes()
                 if hashlib.sha256(blob).hexdigest()[:12]!=hashprefix:
                     raise ValueError('Bad '+stream+' ZIP checksum')
-                with zipfile.ZipFile(Path(fetch(path))) as z:
+                with zipfile.ZipFile(io.BytesIO(blob)) as z:
                     raw=z.read(stream+'.jsonl')
                     meta=json.loads(z.read('SHA256_MANIFEST.json'))
                 if (meta['stream']!=stream or meta['start_byte']!=start

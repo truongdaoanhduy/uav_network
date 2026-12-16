@@ -25,6 +25,15 @@ def validate_optimizer_v416(optimizer,saved,label):
         for key,param in zip(ids,actual['params']):
             values=saved['state'].get(key,{})
             if not isinstance(values,dict):raise ValueError(f'Checkpoint {label} optimizer parameter state invalid')
+            if hasattr(optimizer,'num_agents'):
+                expected=(optimizer.num_agents,) if optimizer.num_agents else ()
+                step=values.get('step')
+                if (not isinstance(step,torch.Tensor) or tuple(step.shape)!=expected
+                        or step.dtype!=torch.float32 or not bool(torch.isfinite(step).all())
+                        or bool((step<0).any()) or bool((step!=step.floor()).any())):
+                    raise ValueError(f'Checkpoint {label} optimizer step invalid')
+                if not {'exp_avg','exp_avg_sq'}.issubset(values):
+                    raise ValueError(f'Checkpoint {label} optimizer moments missing')
             for name in ('exp_avg','exp_avg_sq','max_exp_avg_sq'):
                 if name in values:
                     value=values[name]
@@ -48,6 +57,10 @@ def validate_synthetic_state_v416(env,state):
 
 
 def preflight_full_checkpoint_v416(ckpt,agent,replay,env,device):
+    if ckpt.get('training_top20_state') is not None:
+        from baselines_clean.top20_preflight_v420 import validate_top20_state,checkpoint_top20_metadata
+        validate_top20_state(ckpt['training_top20_state'], start_step=ckpt.get('step', -1),
+                            expected_meta=checkpoint_top20_metadata(ckpt))
     ag=ckpt.get('agent_state')
     if not isinstance(ag,dict) or ag.get('config')!=asdict(agent.cfg):
         raise ValueError('Checkpoint learner config mismatch')

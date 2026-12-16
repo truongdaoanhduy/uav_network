@@ -9,6 +9,6 @@ def test_v345_c3_cached_reward_cpu_finite():
     w=make_radio_energy_world_v345(envs=1,seed=44)
     w.params=replace(w.params,c3_gates_cognition_v401=True)
     apply_zhang_reward_v288(w)
-    assert "gcs_tp_active_pre_reward_v407" in w.buffers
+    assert "gcs_tp_active_pre_reward_v407" not in w.buffers
     assert "gcs_ds_cache_v407" in w.buffers
     assert bool(torch.isfinite(wp.to_torch(w.buffers["reward"])).all())

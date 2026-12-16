@@ -158,23 +158,15 @@ def apply_zhang_reward_v288(world):
     if use_fp32:
         from zhang_xue.gpu.kernels.ds_fp32_reward_v404 import _compute_zhang_reward_fp32_v404
     kernel=(_compute_zhang_reward_fp32_v404 if use_fp32 else _compute_zhang_reward_v288)
-    if (getattr(world.params,'c3_gates_cognition_v401',False) and
-            'gcs_tp_active_pre_reward_v407' in b):
+    if (use_fp32 and getattr(world.params,'c3_gates_cognition_v401',False) and
+            'gcs_ds_cache_v407' in b):
         if not getattr(world,'_gcs_ds_cache_prepared_for_apply_v407',False):
-            # Standalone callers may invoke apply_zhang_reward_v288 directly
-            # without V80.step(). Prime the same cache/snapshot in that case.
-            if use_fp32:
-                from zhang_xue.gpu.gcs_ds_cache_v407 import prepare_gcs_ds_cache_v407
-                world._launch(prepare_gcs_ds_cache_v407,(world.envs,NUM_CELLS),[
-                    world.network.state,b['episode_step'],b['gcs_tp_active'],
-                    b['gcs_tp_active_pre_reward_v407'],b['gcs_ds_cache_v407'],
-                    float(world.logmf),float(world.params.ds_aoi_eta),
-                    int(world.params.static_raw_count),int(world.params.zhang_max_fusion_v364),
-                    b['post_step_blocked'],0])
-            else:
-                from zhang_xue.gpu.gcs_ds_cache_v407 import snapshot_gcs_tp_v407
-                world._launch(snapshot_gcs_tp_v407,(world.envs,NUM_CELLS),[
-                    b['gcs_tp_active'],b['gcs_tp_active_pre_reward_v407'],b['post_step_blocked']])
+            from zhang_xue.gpu.gcs_ds_cache_v407 import prepare_gcs_ds_cache_v407
+            world._launch(prepare_gcs_ds_cache_v407,(world.envs,NUM_CELLS),[
+                world.network.state,b['episode_step'],b['gcs_ds_cache_v407'],
+                float(world.logmf),float(world.params.ds_aoi_eta),
+                int(world.params.static_raw_count),int(world.params.zhang_max_fusion_v364),
+                b['post_step_blocked'],0])
         world._gcs_ds_cache_prepared_for_apply_v407=False
     world._launch(kernel,(world.envs,NUM_CELLS),[
         world.network.state,b['truth'],
@@ -211,7 +203,6 @@ class WarpParallelMissionV288(WarpParallelMissionV80):
         dims=(self.envs,NUM_CELLS)
         self.buffers['v288_prev_ignorance']=wp.full(dims,1.0,dtype=wp.float32,device=self.device)
         self.buffers['gcs_ds_cache_v407']=wp.zeros((self.envs,NUM_CELLS,3),dtype=wp.float32,device=self.device)
-        self.buffers['gcs_tp_active_pre_reward_v407']=wp.zeros(dims,dtype=wp.uint8,device=self.device)
         self.buffers['v288_was_above']=wp.zeros(dims,dtype=wp.uint8,device=self.device)
         self.buffers['v288_u_delta']=wp.zeros(dims,dtype=wp.float32,device=self.device)
         self.buffers['v288_crossed']=wp.zeros(dims,dtype=wp.uint8,device=self.device)

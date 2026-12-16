@@ -27,8 +27,8 @@ def test_active_precision_and_one_time_reward(unlatch):
     env.net.ledger_neg[g, 0, cid] = 3
     second = env.step(a, d)[-1]
     assert second['gcs_tp_confirmed'] == 1
-    assert second['gcs_tp_active_confirmed'] == 0
-    assert second['recall'] == 0
+    assert second['gcs_tp_active_confirmed'] == (0 if unlatch else 1)
+    assert second['recall'] == pytest.approx(0 if unlatch else 1/15, abs=0.0001)
     env.net.ledger_pos[g, 0, cid] = 6
     third = env.step(a, d)[-1]
     assert third['gcs_tp_active_confirmed'] == 1

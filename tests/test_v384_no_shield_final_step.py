@@ -33,7 +33,7 @@ def test_v4_c09_no_shield_outside_aoi_must_not_sense_interior_border_cell():
     np.testing.assert_array_equal(before,after)
 
 
-def test_v4_c09_last_executed_move_keeps_sensor_observation_before_retirement():
+def test_v4_c09_unfunded_legacy_move_cannot_sense_after_battery_retirement():
     w,pos,_=setup_world('cpu')
     w.params=replace(w.params,energy_full_step_preflight=False)
     battery=wp.to_torch(w.buffers['battery'])
@@ -43,4 +43,6 @@ def test_v4_c09_last_executed_move_keeps_sensor_observation_before_retirement():
            wp.zeros((3,6),dtype=wp.int32,device='cpu'))
     assert float(battery[0,0])==0.0
     after=w.network.data['ledger_gen'].numpy()[0,0,0]
-    assert bool(np.any(after>before)), 'Sensor should record the final actually-executed movement'
+    # V420 matches CPU ordering: motion may retire an unfunded legacy UAV;
+    # post-motion sensing cannot consume evidence after its battery reaches zero.
+    np.testing.assert_array_equal(after,before)

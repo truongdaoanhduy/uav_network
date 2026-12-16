@@ -34,6 +34,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from baselines_clean.zero_drift_adam_fp32 import ZeroDriftMaskedAdamFP32
+from baselines_clean.learner_diagnostics_v420 import critic_diagnostics,policy_diagnostics
 
 try:
     from .matd3_benchmarl_fp32 import (
@@ -316,11 +317,13 @@ class MASACUpdateMixinV414:
         q1, q2 = self.critic(q_in)
 
         w = (valid_world if self.share_critic else valid_agent).to(torch.float32)
-        critic_loss = ((w * (q1 - y).square()).sum() + (w * (q2 - y).square()).sum()) / w.sum().clamp_min(1.0)
+        errors = w * ((q1 - y).square() + (q2 - y).square())
+        critic_loss = (errors.sum() / w.sum().clamp_min(1.0) if self.share_critic
+                       else (errors.sum(dim=0) / w.sum(dim=0).clamp_min(1.0)).sum())
 
         self.critic_opt.zero_grad(set_to_none=True)
         critic_loss.backward()
-        _clip_grad_norm_batched_or_global(
+        critic_norm = _clip_grad_norm_batched_or_global(
             self._critic_params,
             self.cfg.grad_clip_norm,
             per_agent_dim0=not self.share_critic,
@@ -381,11 +384,11 @@ class MASACUpdateMixinV414:
                 per_agent_loss = (
                     (per_agent_ent - q_cf) * m
                 ).sum(dim=0) / m.sum(dim=0).clamp_min(1.0)
-                actor_loss = per_agent_loss.mean()
+                actor_loss = per_agent_loss.mean() if self.share_actor else per_agent_loss.sum()
 
             self.actor_opt.zero_grad(set_to_none=True)
             actor_loss.backward()
-            _clip_grad_norm_batched_or_global(
+            actor_norm = _clip_grad_norm_batched_or_global(
                 self._actor_params,
                 self.cfg.grad_clip_norm,
                 per_agent_dim0=not self.share_actor,
@@ -458,6 +461,10 @@ class MASACUpdateMixinV414:
         self.update_steps += 1
 
         return {
+            **critic_diagnostics(q1,q2,y,w,critic_norm),
+            **policy_diagnostics(self._last_raw_cont_diagnostic,pi_cont.detach(),actor_valid,
+                actor_norm,pi_oh.detach().argmax(-1) if pi_oh is not None else None,
+                p_min_w=self.cfg.p_min_w,p_max_w=self.cfg.p_max_w),
             "critic_loss": critic_loss.detach(),
             "actor_loss": actor_loss.detach(),
             "q1_mean": q1.detach().mean(),

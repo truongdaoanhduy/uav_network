@@ -9,20 +9,20 @@ if HAS_WARP:
         leave=1.0
         dx=x1-x0
         dy=y1-y0
-        sx=x0-cx
-        sy=y0-cy
-        if wp.abs(dx)<=1.e-8:
-            if wp.abs(sx)>=hx:return 0
+        left=cx-hx;right=cx+hx
+        bottom=cy-hy;top=cy+hy
+        if dx==0.0:
+            if x0<=left or x0>=right:return 0
         else:
-            a=(-hx-sx)/dx
-            b=(hx-sx)/dx
+            a=(left-x0)/dx
+            b=(right-x0)/dx
             enter=wp.max(enter,wp.min(a,b))
             leave=wp.min(leave,wp.max(a,b))
-        if wp.abs(dy)<=1.e-8:
-            if wp.abs(sy)>=hy:return 0
+        if dy==0.0:
+            if y0<=bottom or y0>=top:return 0
         else:
-            a=(-hy-sy)/dy
-            b=(hy-sy)/dy
+            a=(bottom-y0)/dy
+            b=(top-y0)/dy
             enter=wp.max(enter,wp.min(a,b))
             leave=wp.min(leave,wp.max(a,b))
         return 1 if enter<leave else 0

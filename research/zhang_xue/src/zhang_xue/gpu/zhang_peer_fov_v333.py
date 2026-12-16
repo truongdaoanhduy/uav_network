@@ -3,7 +3,7 @@
 One circular 200m peer-sensing radius, independent of target/building FoV.
 Physical XY positions are only used to emulate an idealized local sensor;
 no HELLO telemetry, GCS oracle, all-peer access outside FoV, or temporal memory.
-Fixed peer ID order excludes self; invisible peer slots receive three zeros.
+Fixed peer ID order excludes self; invisible peer slots receive (1.0, 1.0, 1.0).
 For same-altitude UAV, distance is planar Euclidean distance.
 """
 from __future__ import annotations

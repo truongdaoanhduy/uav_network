@@ -1,5 +1,6 @@
 """MATD3 with a soft Gumbel-Softmax categorical next-hop branch."""
 from copy import deepcopy
+from uav_network.algorithms.core.alive_critic_v420 import masked_critic_update,masked_twin_loss,polyak_modules
 
 import numpy as np
 import os
@@ -247,6 +248,7 @@ class MATD3(MATD3DiagnosticsMixin, nn.Module):
                 s, j, q1_only=True).transpose(0, 1).contiguous(),
             state, joints, self.config.runtime.critic_chunk_size)
 
+    @masked_critic_update
     @autocast_update
     def update_critic(self, batch, collect_metrics=True):
         data, a = tensor_batch(batch, self.device), self.config.matd3
@@ -264,19 +266,9 @@ class MATD3(MATD3DiagnosticsMixin, nn.Module):
             replay_actions = joint_action(data["continuous"], data["destination"], self.destinations,
                                           learn_power=self.learn_power)
             q1, q2 = self._critic_values(self.critics, data["state"], replay_actions, vectorized)
-            if a.critic_huber_delta > 0:
-                l1 = F.huber_loss(q1, target, delta=a.critic_huber_delta)
-                l2 = F.huber_loss(q2, target, delta=a.critic_huber_delta)
-            else:
-                l1, l2 = F.mse_loss(q1, target), F.mse_loss(q2, target)
-            if a.sync_critic_loss_scale:
-                loss = 0.5 * (l1 + l2) * (1 if self.share_critic_parameters else len(self.critics))
-            else:
-                loss = l1 + l2
-                if not self.share_critic_parameters:
-                    # Each independent critic owns its own mean-squared objective.
-                    # Clipping policy must not change that objective's scale.
-                    loss = loss * len(self.critics)
+            loss = masked_twin_loss(q1,q2,target,data['observation'][...,9]>.5,
+                self.share_critic_parameters,a.critic_huber_delta,
+                scale=.5 if a.sync_critic_loss_scale else 1.)
             critic_step = (lambda *args: self.precision.step("critic", *args, grad_clip_mode=a.grad_clip_mode)) if self.precision.enabled else (lambda *args: step_optimizer(*args, grad_clip_mode=a.grad_clip_mode))
             critic_grad = critic_step(loss, self.critic_optimizer,
                                       self.critics.parameters(), a.grad_clip_norm, collect_metrics)
@@ -429,37 +421,15 @@ class MATD3(MATD3DiagnosticsMixin, nn.Module):
                                "policy_updated": torch.tensor(1., device=self.device)})
 
     @torch.no_grad()
-    def update_targets(self, *, actor=True, critic=True):
-        collections = []
+    def update_targets(self, *, actor=True, critic=True, active_agents=None):
         if actor:
-            collections.append((self.target_actors, self.actors))
+            polyak_modules(self.target_actors,self.actors,self.config.matd3.tau,
+                active=active_agents,shared=self.share_actor_parameters,
+                buffers=self.config.matd3.actor_batch_norm)
         if critic:
-            collections.append((self.target_critics, self.critics))
-        for target_collection, collection in collections:
-            for target_p, p in zip(target_collection.parameters(), collection.parameters()):
-                target_p.lerp_(p, self.config.matd3.tau)
-        if actor and self.config.matd3.actor_batch_norm:
-            # Unlike LN, BN stores non-parameter running statistics. The old
-            # MATD3 Polyak routine only synchronized parameters; without these
-            # buffers, target networks use permanently stale BN states.
-            for target_actor, source_actor in zip(self.target_actors, self.actors):
-                source_buffers = dict(source_actor.named_buffers())
-                for name, target_buffer in target_actor.named_buffers():
-                    source_buffer = source_buffers[name]
-                    if target_buffer.dtype.is_floating_point:
-                        target_buffer.lerp_(source_buffer, self.config.matd3.tau)
-                    else:
-                        # num_batches_tracked is an integer and cannot be Polyak averaged.
-                        target_buffer.copy_(source_buffer)
-        if critic and self.config.matd3.critic_batch_norm:
-            for target_critic, source_critic in zip(self.target_critics, self.critics):
-                source_buffers = dict(source_critic.named_buffers())
-                for name, target_buffer in target_critic.named_buffers():
-                    source_buffer = source_buffers[name]
-                    if target_buffer.dtype.is_floating_point:
-                        target_buffer.lerp_(source_buffer, self.config.matd3.tau)
-                    else:
-                        target_buffer.copy_(source_buffer)
+            polyak_modules(self.target_critics,self.critics,self.config.matd3.tau,
+                active=active_agents,shared=self.share_critic_parameters,
+                buffers=self.config.matd3.critic_batch_norm)
 
     def update(self, batch, collect_metrics=True):
         before = self.updates
@@ -468,7 +438,7 @@ class MATD3(MATD3DiagnosticsMixin, nn.Module):
             actor_before = self.actor_updates
             result.update(self.update_actor(batch, collect_metrics))
             if self.actor_updates != actor_before:
-                self.update_targets()
+                self.update_targets(active_agents=(torch.as_tensor(batch["observation"],device=self.device)[...,9]>.5).any(0))
         return result
 
     def save(self, path, progress=None):

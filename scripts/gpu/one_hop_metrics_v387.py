@@ -41,6 +41,9 @@ def accumulate_neighbor82_completed_v387(network,done_mask,old=None):
         mean_e2e_delay_ms=None,completed_pdr_percent=None,
         matured_valid_completed_episodes_v393=0,matured_valid_offered_v393=0,
         matured_valid_received_v393=0,matured_valid_pdr_percent_v393=None)
+    if 'actual_gcs_arrivals_v420' not in r:
+        r.update(actual_gcs_arrivals_v420=0,valid_actual_gcs_arrivals_v420=0,
+            legacy_arrival_denominator_unrecoverable_v420=bool(old and r['completed_episodes']))
     # Packet-level censoring, distinct from the number of affected episodes.
     # Historical aggregate checkpoints cannot reconstruct earlier snapshots.
     r.setdefault('unmatured_packets_at_cutoff_v418',None if old else 0)
@@ -61,6 +64,8 @@ def accumulate_neighbor82_completed_v387(network,done_mask,old=None):
                  matured_valid_pdr_percent_v393=None,
                  matured_v393_history_unrecoverable=bool(old and r['completed_episodes']))
     for x in completed_neighbor82_before_reset_v387(network,done_mask):
+        arrivals=int(x.get('actual_gcs_arrivals',x['delivered_to_gcs']))
+        r['actual_gcs_arrivals_v420']+=arrivals
         packet_count=x.get('active_unmatured_cohorts_in_ring')
         if packet_count is None:
             r['unmatured_packets_at_cutoff_v418']=None
@@ -76,22 +81,25 @@ def accumulate_neighbor82_completed_v387(network,done_mask,old=None):
             r['valid_completed_episodes']+=1
             r['valid_generated_to_gcs']+=int(x['generated_to_gcs'])
             r['valid_delivered_to_gcs']+=int(x['delivered_to_gcs'])
-            r['valid_delivered_delay_ms_total']+=float(x['mean_e2e_delay_ms'] or 0.)*int(x['delivered_to_gcs'])
+            r['valid_actual_gcs_arrivals_v420']+=arrivals
+            r['valid_delivered_delay_ms_total']+=float(x['mean_e2e_delay_ms'] or 0.)*arrivals
         for source,dest in (('generated_to_gcs','generated_to_gcs'),
             ('delivered_to_gcs','delivered_to_gcs'),('gcs_delivered_wire_bits','wire_bits'),
             ('hello_generated','hello_generated')):
             r[dest]+=int(x[source])
         r['invalid_episodes']+=int(x['cohort_invalid'])
         r['unmatured_episodes']+=int(not x['pdr_matured_at_cutoff'] and x['generated_to_gcs']>0)
-        r['delivered_delay_ms_total']+=float(x['mean_e2e_delay_ms'] or 0.)*int(x['delivered_to_gcs'])
+        r['delivered_delay_ms_total']+=float(x['mean_e2e_delay_ms'] or 0.)*arrivals
     good=r['delivered_to_gcs']
     sent=r['generated_to_gcs']
-    r['mean_e2e_delay_ms']=r['delivered_delay_ms_total']/good if good and not r['invalid_episodes'] else None
+    arrivals=r['actual_gcs_arrivals_v420'];valid_arrivals=r['valid_actual_gcs_arrivals_v420']
+    recoverable=not r['legacy_arrival_denominator_unrecoverable_v420']
+    r['mean_e2e_delay_ms']=r['delivered_delay_ms_total']/arrivals if arrivals and not r['invalid_episodes'] and recoverable else None
     # Report cutoff PDR only; do not imply that missing packets had matured.
     r['completed_pdr_percent']=100.*good/sent if sent and not r['invalid_episodes'] else None
     sent_valid=r['valid_generated_to_gcs'];good_valid=r['valid_delivered_to_gcs']
     r['valid_completed_pdr_percent']=100.*good_valid/sent_valid if sent_valid else None
-    r['valid_mean_e2e_delay_ms']=r['valid_delivered_delay_ms_total']/good_valid if good_valid else None
+    r['valid_mean_e2e_delay_ms']=r['valid_delivered_delay_ms_total']/valid_arrivals if valid_arrivals and recoverable else None
     mature_offered=r['matured_valid_offered_v393']
     r['matured_valid_pdr_percent_v393']=(
         100.*r['matured_valid_received_v393']/mature_offered if mature_offered else None)

@@ -1,6 +1,7 @@
-"""Execute retained baseline selectors plus V418 checks; keep allocation tests isolated."""
+"""Execute retained baseline selectors plus V418/V419 checks; isolate allocations."""
 import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -12,6 +13,9 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--output',type=Path,required=True)
     a=p.parse_args();out=a.output.resolve();out.mkdir(parents=True,exist_ok=True)
+    env=os.environ.copy()
+    env['PYTHONPATH']=os.pathsep.join((str(ROOT),str(ROOT/'research/zhang_xue/src'),
+        str(ROOT/'baselines/matd3_masac/src'),env.get('PYTHONPATH','')))
     j=json.loads((ROOT/'tests/active_baseline_v415.json').read_text())
     paths=j['test_paths']+j.get('retained_nodeids_v417',[])
     paths+=sorted(str(p.relative_to(ROOT)) for p in list((ROOT/'tests').glob('test_v418*.py'))+list((ROOT/'tests').glob('test_v419*.py')))
@@ -28,7 +32,7 @@ def main():
         report=out/f'part_{i}.xml'
         with (out/f'part_{i}.log').open('w') as f:
             r=subprocess.run([sys.executable,'-m','pytest','-q',*g,f'--junitxml={report}'],
-                             cwd=ROOT,stdout=f,stderr=subprocess.STDOUT)
+                             cwd=ROOT,env=env,stdout=f,stderr=subprocess.STDOUT)
         if not report.is_file():raise RuntimeError(f'No report: group {i}; exit {r.returncode}')
         for s in ET.parse(report).getroot().iter('testsuite'):combined.append(s)
         records.append({'group':i,'selectors':g,'exit_code':r.returncode})

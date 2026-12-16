@@ -107,13 +107,15 @@ if HAS_WARP:
 
     @wp.func
     def _queued_app_ack_slot_v389(
+        nb_active_slot: wp.array2d(dtype=wp.int16),
         nb_now: wp.array(dtype=wp.int32),nb_q_count: wp.array2d(dtype=wp.uint8),nb_q_dst: wp.array3d(dtype=wp.int8),nb_q_expiry: wp.array3d(dtype=wp.int32),nb_q_order: wp.array3d(dtype=wp.uint8),nb_q_seq: wp.array3d(dtype=wp.int32),nb_q_src: wp.array3d(dtype=wp.int8),nb_q_type: wp.array3d(dtype=wp.uint8),nb_q_used: wp.array3d(dtype=wp.uint8), dims: SimDimsV67, e: int, r: int,
         src: int, dst: int, seq: int,
     ) -> int:
         if dims.coalesce_queued_app_ack_v388 != 0:
             for pos in range(int(nb_q_count[e, r])):
                 slot = int(nb_q_order[e, r, pos])
-                if (nb_q_used[e, r, slot] != wp.uint8(0)
+                if (slot != int(nb_active_slot[e,r])
+                    and nb_q_used[e, r, slot] != wp.uint8(0)
                     and int(nb_q_type[e, r, slot]) == PKT_E2E_ACK
                     and int(nb_q_src[e, r, slot]) == src
                     and int(nb_q_dst[e, r, slot]) == dst
@@ -126,11 +128,11 @@ if HAS_WARP:
     def _qpush_v67(
         nv_0: NV411_qpush_v67_0,nv_1: NV411_qpush_v67_1,nv_2: NV411_qpush_v67_2, dims: SimDimsV67, e: int, r: int,
         ptype: int, pid: int, src: int, dst: int, seq: int, exp: int,
-        vis: wp.uint32, hops: int, ent: int,
+        vis: wp.uint32, hops: int, ent: int,owner_pid:int=0,
     ) -> int:
         cnt = int(nv_1.q_count[e, r])
         if ptype == PKT_E2E_ACK:
-            existing = _queued_app_ack_slot_v389(nv_0.now,nv_1.q_count,nv_1.q_dst,nv_1.q_expiry,nv_1.q_order,nv_1.q_seq,nv_1.q_src,nv_1.q_type,nv_1.q_used, dims, e, r, src, dst, seq)
+            existing = _queued_app_ack_slot_v389(nv_0.active_slot,nv_0.now,nv_1.q_count,nv_1.q_dst,nv_1.q_expiry,nv_1.q_order,nv_1.q_seq,nv_1.q_src,nv_1.q_type,nv_1.q_used, dims, e, r, src, dst, seq)
             if existing >= 0:
                 return existing
         if (cnt >= dims.q_cap and ptype == PKT_E2E_ACK
@@ -145,8 +147,8 @@ if HAS_WARP:
             for p in range(cnt-1, -1, -1):
                 ph = int(nv_1.q_order[e, r, p])
                 # A DIFS/BACKOFF/SIFS contention has selected the *head*
-                # even if active_slot is -1. Keep that head and its backoff
-                # state intact, but other queued DATA are safe to evict.
+                # even if active_slot is -1. Preserve its recorded packet ID
+                # at any queue position as well as the historical head guard.
                 protects_head=(int(nv_1.state[e,r])==ST_DIFS or
                                int(nv_1.state[e,r])==ST_BACKOFF or
                                int(nv_1.state[e,r])==ST_SIFS or
@@ -154,7 +156,8 @@ if HAS_WARP:
                 if (nv_1.q_used[e, r, ph] != wp.uint8(0)
                         and int(nv_1.q_type[e, r, ph]) == PKT_DATA
                         and ph != int(nv_0.active_slot[e, r])
-                        and not (protects_head and p==0)):
+                        and not (protects_head and (p==0 or
+                            nv_1.q_pid[e,r,ph]==owner_pid))):
                     victim_pos = p
                     victim_phys = ph
                     break
@@ -365,7 +368,7 @@ if HAS_WARP:
             return int(nb_q_upstream_ttl[e,r,phys])
         if int(nb_q_type[e,r,phys])!=PKT_DATA:return 0
         org=int(nb_q_src[e,r,phys]);seq=int(nb_q_seq[e,r,phys])
-        if org<0 or org>=dims.n_uav or seq<=0:return 0
+        if org<0 or org>=dims.n_radio or seq<=0:return 0
         b=_source_attempt_bucket_v318(nb_source_attempt_expiry,nb_source_attempt_key,e,r,org,seq,now_us)
         if b<0:
             nb_overflow[e]=wp.uint8(1)

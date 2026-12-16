@@ -5,6 +5,7 @@ Reaggregates any requested episode window sizes without GPU or retraining.
 """
 from __future__ import annotations
 import argparse
+import io
 import hashlib
 import json
 import re
@@ -40,7 +41,7 @@ def restore(shards:list[str],fetch:Callable[[str],Path],destination:Path)->int:
                 blob=Path(fetch(path)).read_bytes()
                 if hashlib.sha256(blob).hexdigest()[:12]!=sha_prefix:
                     raise ValueError('ZIP SHA mismatch: '+path)
-                with zipfile.ZipFile(Path(fetch(path))) as z:
+                with zipfile.ZipFile(io.BytesIO(blob)) as z:
                     raw=z.read('episodes.jsonl')
                     meta=json.loads(z.read('SHA256_MANIFEST.json'))
                 if (meta['stream']!='episodes' or meta['start_byte']!=start

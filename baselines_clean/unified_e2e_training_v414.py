@@ -5,6 +5,7 @@ from baselines_clean.unified_e2e_agents_v414 import *
 from baselines_clean.unified_e2e_checkpoint_v414 import *
 from baselines_clean.unified_e2e_evaluation_v414 import evaluate_vectorized, _make_env, _async_eval_worker
 from baselines_clean.transition_validation_v415 import validate_training_transition
+from baselines_clean.async_best_policy_v420 import async_eval_worker_v420
 
 @dataclass
 class RunSummary:
@@ -122,6 +123,7 @@ def run_training_process(
             env=env,
             device=device,
         )
+        prepare_resume_outputs_v420(args,Path(args.resume_from),start_step)
         print(
             f"[RESUME] Restored {args.algo} session from {args.resume_from} "
             f"(step={start_step}, updates={total_updates})",
@@ -175,8 +177,9 @@ def run_training_process(
         args_dict = vars(args).copy()
         args_dict["obs_dim"] = obs_dim
         args_dict["seed"] = int(seed)
+        args_dict["_resume_best_eval_return"] = best_eval_return
         eval_proc = ctx.Process(
-            target=_async_eval_worker,
+            target=async_eval_worker_v420,
             args=(args_dict, async_eval_device_str, weight_q, result_q),
             daemon=True,
         )
@@ -197,6 +200,7 @@ def run_training_process(
 
     from baselines_clean.v419_wandb_training_hook import V419WandbTrainingHook
     wandb_hook=V419WandbTrainingHook(args,seed=seed,start_step=start_step,device=device)
+    wandb_hook.attach(env,replay,agent)
     outer_steps = int(args.outer_steps)
     warmup_outer = int(args.warmup_outer_steps)
     utd = int(args.utd)
@@ -204,8 +208,6 @@ def run_training_process(
     ckpt_interval = int(args.checkpoint_interval)
 
     acc_reward = torch.zeros((), dtype=torch.float32, device=device)
-    acc_critic_loss = torch.zeros((), dtype=torch.float32, device=device)
-    acc_actor_loss = torch.zeros((), dtype=torch.float32, device=device)
     acc_invalid = torch.zeros((), dtype=torch.bool, device=device)
     acc_steps_in_window = 0
     acc_updates = 0
@@ -229,6 +231,7 @@ def run_training_process(
 
             next_obs, reward, terminated, truncated, done, info = env.step(cont, disc, auto_reset=True)
             validate_training_transition(obs, cont, next_obs, reward, info)
+            wandb_hook.observe(info)
             if fig10 is not None:
                 assert fig10_capture is not None
                 gcs_targets, gcs_uncertainty = fig10_capture.snapshot_tensors()
@@ -263,12 +266,6 @@ def run_training_process(
                     total_updates += 1
                     acc_updates += 1
                     if isinstance(metrics, dict):
-                        c_l = metrics.get("critic_loss")
-                        a_l = metrics.get("actor_loss")
-                        if isinstance(c_l, torch.Tensor):
-                            acc_critic_loss.add_(c_l.detach())
-                        if isinstance(a_l, torch.Tensor):
-                            acc_actor_loss.add_(a_l.detach())
                         wandb_hook.update(metrics)
 
             # Periodic single-point telemetry sync
@@ -276,22 +273,18 @@ def run_training_process(
                 now = time.perf_counter()
                 dt = max(now - t_log, 1e-9)
                 steps_win = max(1, acc_steps_in_window)
-                denom_u = float(max(1, acc_updates))
                 vals = torch.stack([
                     acc_reward / float(steps_win),
-                    acc_critic_loss / denom_u,
-                    acc_actor_loss / denom_u,
                     acc_invalid.to(torch.float32),
                 ]+wandb_hook.extra_tensors()).cpu().tolist()
-                diag_values=wandb_hook.finish_window(vals[4:])
-                if vals[3] != 0.0:
+                diag_values=wandb_hook.finish_window(vals[2:])
+                critic=diag_values.get("critic_loss");actor=diag_values.get("actor_loss")
+                if vals[1] != 0.0:
                     raise RuntimeError(
                         "Invalid GPU episode detected: MAC overflow or non-finite reward."
                     )
                 acc_invalid.zero_()
                 acc_reward.zero_()
-                acc_critic_loss.zero_()
-                acc_actor_loss.zero_()
                 acc_steps_in_window = 0
                 acc_updates = 0
                 sps = (steps_win * int(args.num_envs)) / dt
@@ -299,7 +292,8 @@ def run_training_process(
                     f"[{args.algo.upper()} | {device} | seed={seed}] "
                     f"step={step}/{outer_steps} env_steps={step * args.num_envs:,} "
                     f"updates={total_updates:,} sps={sps:,.0f} "
-                    f"rew={vals[0]:.4f} q_loss={vals[1]:.4f} pi_loss={vals[2]:.4f}",
+                    f"rew={vals[0]:.4f} q_loss={_fmt_eval_optional_v405(critic,4)} "
+                    f"pi_loss={_fmt_eval_optional_v405(actor,4)}",
                     flush=True,
                 )
                 if fig10 is not None:
@@ -323,7 +317,7 @@ def run_training_process(
                           f"matured_cohorts={fig['matured_valid_episodes']}",
                           flush=True)
                 wandb_hook.publish_training(fig if fig10 is not None else {},
-                    step=step,critic=vals[1],actor=vals[2],reward=vals[0],sps=sps,
+                    step=step,critic=critic,actor=actor,reward=vals[0],sps=sps,
                     updates=total_updates,diagnostics=diag_values)
                 t_log = now
             # Evaluation hook
@@ -363,15 +357,9 @@ def run_training_process(
                 while True:
                     try:
                         last_eval = result_q.get_nowait()
-                        print(
-                            f"  [EVAL async@{int(last_eval['train_outer_step'])}] "
-                            f"ret={last_eval['eval_return_mean']:.3f} "
-                            f"pdr_cutoff={_fmt_eval_optional_v405(last_eval.get('eval_gcs_cutoff_pdr_pct',last_eval.get('eval_matured_pdr_pct')))}% "
-                        f"pending_ttl={_fmt_eval_optional_v405(last_eval.get('eval_unmatured_packets_at_cutoff'))} "
-                            f"aoi={_fmt_eval_optional_v405(last_eval['eval_aoi_mean'])} "
-                            f"cov={last_eval['eval_coverage_mean']:.3f}",
-                            flush=True,
-                        )
+                        best_eval_return = max(best_eval_return,float(last_eval['eval_return_mean']))
+                        from baselines_clean.async_best_policy_v420 import print_async_eval
+                        print_async_eval(last_eval)
                     except queue.Empty:
                         break
 
@@ -407,6 +395,7 @@ def run_training_process(
                     training_fig10_state=fig10.state_dict() if fig10 is not None else None,
                     training_top20_state=policy_banks.full_checkpoint_state(),
                 )
+        final_top20_state=policy_banks.full_checkpoint_state() if args.save_full_checkpoint else None
         policy_banks.finalize(agent,step=completed_step,updates=total_updates,
                               completed_episodes=fig10.total_episodes if fig10 is not None else 0)
     finally:
@@ -420,6 +409,7 @@ def run_training_process(
                 while True:
                     try:
                         last_eval = result_q.get_nowait()
+                        best_eval_return = max(best_eval_return,float(last_eval['eval_return_mean']))
                     except queue.Empty:
                         break
 
@@ -453,7 +443,7 @@ def run_training_process(
                 last_eval=last_eval,
                 best_eval_return=best_eval_return,
                 training_fig10_state=fig10.state_dict() if fig10 is not None else None,
-                training_top20_state=policy_banks.full_checkpoint_state(),
+                training_top20_state=final_top20_state,
             )
             full_saved = True
 

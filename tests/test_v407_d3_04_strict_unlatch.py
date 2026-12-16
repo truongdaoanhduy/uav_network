@@ -22,8 +22,7 @@ def test_d3_04_reconfirmation_cannot_replenish_completed_target_credit():
         # its shared cache exactly as the real V407 step does.
         from zhang_xue.gpu.gcs_ds_cache_v407 import prepare_gcs_ds_cache_v407
         w._launch(prepare_gcs_ds_cache_v407,(1,400),[
-            w.network.state,b['episode_step'],b['gcs_tp_active'],
-            b['gcs_tp_active_pre_reward_v407'],b['gcs_ds_cache_v407'],
+            w.network.state,b['episode_step'],b['gcs_ds_cache_v407'],
             float(w.logmf),float(w.params.ds_aoi_eta),
             int(w.params.static_raw_count),int(w.params.zhang_max_fusion_v364),
             b['post_step_blocked'],0])

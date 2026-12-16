@@ -58,7 +58,7 @@ def test_v258_setup_respects_gpu_cpu_pins_and_old_readonly_flags(tmp_path):
     assert 'pip install -e' not in script
     assert 'pip install -r "$root/$requirements_profile"' in script
     assert 'install_warp_compat.py' not in script
-    assert 'v==(3,10)' in script and '(3,10)<=v<=(3,12)' in script
+    assert '(3,10)<=v<=(3,12)' in script
     assert 'from zhang_xue.configuration.loader import load_scenario' in script
     assert 'from uav_network.algorithms.baselines.matd3_actor_hidden_bn import MATD3ActorHiddenBN' in script
     assert 'from zhang_xue.environment.core import ZhangXue7NodePacketEnv' not in script

@@ -12,7 +12,6 @@ from zhang_xue.gpu.state_v67 import HAS_WARP, NetworkBuffersV67, wp
 
 if HAS_WARP:
     from zhang_xue.gpu.kernels.ds_fp32_core_v404 import _fuse_uq88_fp32_v404
-    from zhang_xue.gpu.gcs_packet_liveness_v414 import count_live_gcs_v414
 
     @wp.kernel
     def _capture_fig10_pre_reset_v419(

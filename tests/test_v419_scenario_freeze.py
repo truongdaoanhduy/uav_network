@@ -9,7 +9,8 @@ PARENT="research/zhang_xue/SCENARIO_LOCK_V418.json"
 ANCESTOR="research/zhang_xue/SCENARIO_LOCK_V417.json"
 
 def test_v419_current_lock_preserves_418_ancestry_and_exact_change_scope():
-    assert check_lock(ROOT,ROOT/LOCK)==[]
+    from scripts.maintenance.verify_scenario_lock_v420 import check_lock as current_check
+    assert current_check(ROOT,ROOT/'research/zhang_xue/SCENARIO_LOCK_V420.json')==[]
     p=json.loads((ROOT/PARENT).read_text());n=json.loads((ROOT/LOCK).read_text())
     assert hashlib.sha256((ROOT/PARENT).read_bytes()).hexdigest()==PARENT_SHA256
     assert p["profile"]==n["profile"]

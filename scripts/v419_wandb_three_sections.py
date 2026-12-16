@@ -20,25 +20,29 @@ from baselines_clean.v419_wandb_three_sections import (
     ThreeSectionWandb,training_point,evaluation_points,build_test_payload,
 )
 from baselines_clean.v419_actor_bank import read_bank
+from baselines_clean.journal_v420 import read_jsonl_lines
 from scripts.v419_deferred_val100_test1000 import _read_completed_validation
 
 
-def local_phase_data(run_dir:Path, *,phase:str='all')->dict:
+def local_phase_data(run_dir:Path, *,phase:str='all',eval_dir:Path|None=None)->dict:
     root=Path(run_dir)
     if phase not in ('all','training','evaluation','test'):
         raise ValueError('Unexpected W&B phase')
     requested=lambda p:phase in ('all',p)
     result=dict(training=[],evaluation=[],test=None,best=None)
     tp=root/'fig10_training_windows.jsonl'
-    if requested('training') and tp.is_file():
+    diagnostics=root/'training_diagnostics.jsonl'
+    if requested('training'):
         previous=0
-        for line in tp.read_text(encoding='utf8').splitlines():
-            window=json.loads(line)
-            step=int(window['train_outer_step_end'])
+        for line in read_jsonl_lines(diagnostics if diagnostics.exists() else tp):
+            record=json.loads(line)
+            point=record['point'] if diagnostics.exists() else training_point(
+                record,step=int(record['train_outer_step_end']))
+            step=int(point['Training/vector_step'])
             if step<=previous:raise ValueError('Training plot windows not strictly ascending')
             previous=step
-            result['training'].append(training_point(window,step=step))
-    ed=root/'deferred_val100_test1000'
+            result['training'].append(point)
+    ed=Path(eval_dir).expanduser().resolve() if eval_dir is not None else root/'deferred_val100_test1000'
     bp=root/'actor_bank'
     if requested('evaluation') and (ed/'validation_snapshots.jsonl').exists():
         bank=read_bank(bp,verify_files=True,require_complete=True)
@@ -71,9 +75,9 @@ def local_phase_data(run_dir:Path, *,phase:str='all')->dict:
 
 def sync(*,run_dir:Path,project:str,entity:str|None=None,name:str|None=None,
          phase:str='all',mode:str='online',dry_run:bool=False,
-         algo:str|None=None,wandb_module=None)->dict:
+         algo:str|None=None,wandb_module=None,eval_dir:Path|None=None,reporter=None)->dict:
     root=Path(run_dir).expanduser().resolve()
-    local=local_phase_data(root,phase=phase)
+    local=local_phase_data(root,phase=phase,eval_dir=eval_dir)
     counts={'training_points':len(local['training']),
             'evaluation_actor150_points':len(local['evaluation']),
             'test_best_only_available':local['test'] is not None,
@@ -85,7 +89,8 @@ def sync(*,run_dir:Path,project:str,entity:str|None=None,name:str|None=None,
         bank_file=root/'actor_bank/manifest.json'
         if not bank_file.is_file():raise ValueError('Cannot infer algorithm without Actor bank')
         algo=json.loads(bank_file.read_text(encoding='utf8'))['algo']
-    reporter=ThreeSectionWandb(root,project=project,entity=entity,
+    own_reporter=reporter is None
+    if own_reporter:reporter=ThreeSectionWandb(root,project=project,entity=entity,
                                 algo=algo,seed=44,name=name,mode=mode,
                                 wandb_module=wandb_module)
     try:
@@ -96,9 +101,13 @@ def sync(*,run_dir:Path,project:str,entity:str|None=None,name:str|None=None,
             payload=build_test_payload(local['test'],local['best'],wandb_module=reporter.wandb)
             test_uploaded=reporter.emit_test(payload)
     finally:
-        reporter.close()
-    return {'status':'SYNC_DONE',**counts,'uploaded_training_points':training_uploaded,
-            'uploaded_evaluation_points':evaluation_uploaded,
+        if own_reporter:reporter.close()
+    delivered=(reporter.data['last_training_step']>=max((p['Training/vector_step'] for p in local['training']),default=-1)
+               and reporter.data['last_evaluation_step']>=max((p['Evaluation/vector_step'] for p in local['evaluation']),default=-1)
+               and (local['test'] is None or reporter.data['test_published']))
+    return {'status':'SYNC_DONE' if delivered else 'DELIVERY_PENDING',**counts,
+            'uploaded_training_points':training_uploaded+reporter.replayed_training_points,
+            'uploaded_evaluation_points':evaluation_uploaded+reporter.replayed_evaluation_points,
             'uploaded_test_best':bool(test_uploaded),
             'run_id':reporter.data['run_id']}
 
@@ -106,6 +115,7 @@ def sync(*,run_dir:Path,project:str,entity:str|None=None,name:str|None=None,
 def main(argv=None)->int:
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--run-dir',type=Path,required=True)
+    p.add_argument('--eval-dir',type=Path,default=None)
     p.add_argument('--project',default='uav-v419')
     p.add_argument('--entity',default=None)
     p.add_argument('--run-name',default=None)
@@ -115,7 +125,7 @@ def main(argv=None)->int:
     args=p.parse_args(argv)
     result=sync(run_dir=args.run_dir,project=args.project,entity=args.entity,
                 name=args.run_name,phase=args.phase,mode='offline' if args.offline else 'online',
-                dry_run=args.dry_run)
+                dry_run=args.dry_run,eval_dir=args.eval_dir)
     print(json.dumps(result,ensure_ascii=False,indent=2),flush=True)
     return 0
 

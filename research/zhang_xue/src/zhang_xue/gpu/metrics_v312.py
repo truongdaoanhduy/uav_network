@@ -85,12 +85,15 @@ def _read_gcs_packet_metrics_common_v381(net) -> dict:
         # In the V308 cohort registry, positive seq means offered but not yet
         # delivered, whereas negative seq marks successfully delivered packets.
         unmatured=np.logical_and(cohort_seq>0,cohort_exp>now[:,None,None]).sum(axis=(1,2))
+        if getattr(net.dims,'neighbor82_v377',0)!=0:
+            from .gcs_packet_liveness_v414 import live_gcs_counts_numpy_v420
+            unmatured += live_gcs_counts_numpy_v420(net,expired_only=True)
         denom=np.maximum(1,offered)
         ddenom=np.maximum(1,delivered)
         elapsed=np.maximum(1,now-episode_start)
         actual_gcs=net.data['stats_gcs'].numpy().astype(np.int64)
     denom=np.maximum(1,offered)
-    ddenom=np.maximum(1,delivered)
+    ddenom=np.maximum(1,actual_gcs)
     elapsed=now-episode_start
     if np.any(delivered>offered) or np.any(delivered>actual_gcs):
         raise RuntimeError('Inconsistent GCS PDR packet-accounting registry')
@@ -100,14 +103,15 @@ def _read_gcs_packet_metrics_common_v381(net) -> dict:
             'world':i,'time_us':int(now[i]),
             'generated_to_gcs':int(offered[i]),
             'delivered_to_gcs':int(delivered[i]),
+            'actual_gcs_arrivals':int(actual_gcs[i]),
             'pdr_percent_at_cutoff':float(100.*delivered[i]/offered[i]) if offered[i]>0 and not invalid[i] else None,
-            'mean_e2e_delay_ms':float(delays[i]/ddenom[i]/1000.) if delivered[i] and not invalid[i] else None,
+            'mean_e2e_delay_ms':float(delays[i]/ddenom[i]/1000.) if actual_gcs[i] and not invalid[i] else None,
             'gcs_delivered_wire_bits':int(bits[i]),
             # This is whole-window goodput, NOT the upstream mean per-packet rate.
             'window_goodput_kbps':float(bits[i]/(elapsed[i]/1e6)/1000.) if not invalid[i] and elapsed[i]>0 else None,
-            'average_forward_hops':float(hops[i]/ddenom[i]) if delivered[i] and not invalid[i] else None,
+            'average_forward_hops':float(hops[i]/ddenom[i]) if actual_gcs[i] and not invalid[i] else None,
             'hello_generated':int(ctrl[i]),
-            'hello_only_routing_load':float(ctrl[i]/ddenom[i]) if delivered[i] and not invalid[i] else None,
+            'hello_only_routing_load':float(ctrl[i]/ddenom[i]) if actual_gcs[i] and not invalid[i] else None,
             'cohort_invalid':bool(invalid[i]),
             'active_unmatured_cohorts_in_ring':int(unmatured[i]),
             'pdr_matured_at_cutoff':bool(offered[i]>0 and not invalid[i] and unmatured[i]==0),

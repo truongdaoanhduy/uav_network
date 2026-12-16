@@ -189,7 +189,7 @@ class _TransitionMixin(_TransitionCommMixin):
                         self.gcs_fp_ever_latched[cid] = 1
                         r_gcs_fp -= c.r_fp
             else:
-                if bool(self.true_targets[cid]) and self.gcs_tp_active[cid] == 1:
+                if c.enable_tp_unlatch and bool(self.true_targets[cid]) and self.gcs_tp_active[cid] == 1:
                     self.gcs_tp_active[cid] = 0
                     self.gcs_tp_belief_drops += 1
                 elif c.enable_fp_unlatch and (not bool(self.true_targets[cid])) and self.gcs_fp_latch[cid] == 1:

@@ -18,15 +18,9 @@ def launch_reward_v405(world):
     if use_cache:
         from zhang_xue.gpu.gcs_ds_cache_v407 import prepare_gcs_ds_cache_v407
         world._launch(prepare_gcs_ds_cache_v407,(world.envs,400),[
-            n.state,w['episode_step'],w['gcs_tp_active'],
-            w['gcs_tp_active_pre_reward_v407'],w['gcs_ds_cache_v407'],
+            n.state,w['episode_step'],w['gcs_ds_cache_v407'],
             float(world.logmf),float(p.ds_aoi_eta),int(p.static_raw_count),
             int(p.zhang_max_fusion_v364),w['step_blocked'],1])
-        world._gcs_ds_cache_prepared_for_apply_v407=True
-    elif getattr(p,"c3_gates_cognition_v401",False) and 'gcs_tp_active_pre_reward_v407' in w:
-        from zhang_xue.gpu.gcs_ds_cache_v407 import snapshot_gcs_tp_v407
-        world._launch(snapshot_gcs_tp_v407,(world.envs,400),[
-            w['gcs_tp_active'],w['gcs_tp_active_pre_reward_v407'],w['step_blocked']])
         world._gcs_ds_cache_prepared_for_apply_v407=True
     world._launch(kernel, world.envs, [
         n.state, w["truth"], w["team_u_prev"], w["gcs_tp"], w["gcs_tp_active"], w["gcs_tp_drops"],

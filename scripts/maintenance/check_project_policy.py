@@ -14,8 +14,10 @@ import sys
 from pathlib import Path
 try:
     from scripts.maintenance.source_inventory import source_paths
+    from scripts.maintenance.legacy_line_debt_v420 import recorded_legacy_line_debt,recorded_legacy_artifact_debt
 except ModuleNotFoundError:  # Standalone script: scripts/ is the first sys.path entry.
     from source_inventory import source_paths
+    from legacy_line_debt_v420 import recorded_legacy_line_debt,recorded_legacy_artifact_debt
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = {".py", ".sh", ".yaml", ".yml", ".toml", ".md", ".txt", ".rst"}
@@ -75,7 +77,7 @@ def violations(path: str, *, full: bool) -> list[str]:
         except UnicodeDecodeError:
             problems.append("non-UTF8 source file")
             return problems
-        if len(lines) > MAX_SOURCE_LINES:
+        if len(lines) > MAX_SOURCE_LINES and not (full and recorded_legacy_line_debt(ROOT,path,payload)):
             problems.append(f"source exceeds {MAX_SOURCE_LINES} lines ({len(lines)})")
         if file.suffix == ".py":
             try:
@@ -84,7 +86,7 @@ def violations(path: str, *, full: bool) -> list[str]:
                 problems.append(f"invalid Python syntax: {error.msg}")
     elif file.suffix.lower() in (".ipynb", ".zip", ".pt", ".pth", ".ckpt", ".npz",
                                   ".parquet", ".h5", ".hdf5", ".csv", ".log"):
-        if len(payload) > MAX_NEW_ARTIFACT_BYTES:
+        if len(payload) > MAX_NEW_ARTIFACT_BYTES and not (full and recorded_legacy_artifact_debt(ROOT,path,payload)):
             problems.append(f"generated/heavy artifact {len(payload)} bytes; use outputs/ or external store")
         if file.suffix.lower() in (".pt", ".pth", ".ckpt"):
             problems.append("model weights are not source code; exclude from git")

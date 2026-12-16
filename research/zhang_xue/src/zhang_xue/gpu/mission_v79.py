@@ -325,11 +325,9 @@ class WarpParallelMissionV79:
     def _update_blackout_aoi_v395(self, blocked):
         from zhang_xue.gpu.kernels.blackout_aoi_v395 import update_blackout_aoi_timed_v413
         w=self.buffers;p=self.params
-        step_battery=(w['battery_pre_motion_v384'] if getattr(p,'zhang_reward_no_shield',False)
-                      and 'battery_pre_motion_v384' in w else w['battery'])
         self._launch(update_blackout_aoi_timed_v413,(self.envs,6),[
             w['positions'],w['blackout_aoi_steps'],w['blackout_staleness_norm'],
-            step_battery,self.blackout_wp,len(self.blackouts),int(self.blackout_r),
+            w['battery'],self.blackout_wp,len(self.blackouts),int(self.blackout_r),
             int(self.bo_stride),int(p.blackout_shape_id),blocked,w['failed'],
             float(p.blackout_theta_f_s),float(getattr(p,'dt_s',1.0))])
 
@@ -456,7 +454,7 @@ class WarpParallelMissionV79:
         ])
         self._launch(snapshot_v79_step_blocked_v401,self.envs,[w['done'],w['failed'],w['post_step_blocked']])
         self._update_phy(w['post_step_blocked'])
-        self._update_blackout_aoi_v395(w['step_blocked'])
+        self._update_blackout_aoi_v395(w['post_step_blocked'])
         sense_kernel = _sense_visible_v249 if p.scene_v240 else _sense_visible_v79
         if p.fov_radius_m != 50.0:
             from zhang_xue.gpu.kernels.sensing_v267 import _sense_visible_radius_v267
@@ -472,7 +470,7 @@ class WarpParallelMissionV79:
         self._launch(sense_kernel, (self.envs, 6), sense_args)
         from zhang_xue.gpu.mission_v79_reward_dispatch_v405 import launch_reward_v405
         launch_reward_v405(self)
-        self._apply_blackout_penalty_v395(w['step_blocked'])
+        self._apply_blackout_penalty_v395(w['post_step_blocked'])
         self._observe(w["post_step_blocked"])
         return w["obs"], w["mask"], w["reward"], w["terminated"], w["truncated"], w["done"]
 

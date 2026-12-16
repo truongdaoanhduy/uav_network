@@ -87,3 +87,6 @@ class ZeroDriftMaskedAdamFP32(torch.optim.Optimizer):
                 for name in ('exp_avg','exp_avg_sq'):
                     if name not in st or tuple(st[name].shape)!=tuple(p.shape):
                         raise ValueError(f'Track2 optimizer checkpoint {name} shape incompatible')
+                # torch's generic Adam loader keeps non-capturable clocks on
+                # CPU. This optimizer uses its clock in device-side masks.
+                st['step']=st['step'].to(device=p.device,dtype=torch.float32)

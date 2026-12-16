@@ -19,15 +19,9 @@ if str(ROOT) not in sys.path:
 
 from baselines_clean.v419_actor_bank import read_bank
 from scripts.v419_deferred_val100_test1000 import _read_completed_validation
+from baselines_clean.v419_wandb_three_sections import ThreeSectionWandb,evaluation_points,EVAL_KEYS
 
-METRICS = {
-    'mean_episode_return':'val150/episode_return',
-    'mean_gcs_true_targets':'val150/gcs_true_targets',
-    'mean_gcs_uncertainty_sum':'val150/gcs_uncertainty_sum',
-    'mean_safety_uav_step_events':'val150/safety_uav_step_events',
-    'gcs_matured_pdr_pct':'val150/gcs_matured_pdr_pct',
-    'gcs_e2e_delay_ms':'val150/gcs_e2e_delay_ms',
-}
+METRICS={source:'Evaluation/'+name for source,name in EVAL_KEYS.items()}
 
 
 def plot_rows(bank_dir:Path,eval_dir:Path,*,episodes:int=100)->list[dict]:
@@ -38,17 +32,8 @@ def plot_rows(bank_dir:Path,eval_dir:Path,*,episodes:int=100)->list[dict]:
                                     bank,episodes=episodes)
     if len(rows)!=len(bank['snapshots']):
         raise ValueError('Missing Actor150 Val100 snapshots: refusing partial convergence plot')
-    output=[]
-    for item in rows:
-        point={'train/vector_step':int(item['vector_step'])}
-        for src,key in METRICS.items():
-            v=item['metrics'][src]
-            if v is not None:
-                if isinstance(v,bool) or not isinstance(v,(float,int)) or not math.isfinite(v):
-                    raise ValueError('Invalid plot-only validation scalar: '+src)
-                point[key]=float(v)
-        output.append(point)
-    return output
+    return evaluation_points(rows)
+
 
 
 def main(argv=None):
@@ -65,25 +50,17 @@ def main(argv=None):
     points=plot_rows(bd,ed)
     if args.dry_run:
         print(json.dumps({'actor150_plot_points':len(points),
-                          'first_step':points[0]['train/vector_step'],
-                          'last_step':points[-1]['train/vector_step'],
-                          'six_metric_series':list(METRICS.values()),
+                          'first_step':points[0]['Evaluation/vector_step'],
+                          'last_step':points[-1]['Evaluation/vector_step'],
+                          'metric_series':list(METRICS.values()),
                           'top20_excluded':True,
                           'raw_jsonl_artifacts_uploaded':False},indent=2))
         return 0
-    import wandb  # Optional dependency: import only when explicitly uploading.
-    run=wandb.init(project=args.project,entity=args.entity,
-                   name=args.run_name or f'v419-actor150-val100-seed44',
-                   job_type='validation_plots_only',
-                   save_code=False,
-                   settings=wandb.Settings(console='off',disable_code=True,
-                       disable_git=True,disable_job_creation=True,
-                       x_disable_stats=True))
-    try:
-        for point in points:
-            run.log(point,step=int(point['train/vector_step']))
-    finally:
-        run.finish()
+    bank=read_bank(bd,verify_files=True,require_complete=True)
+    reporter=ThreeSectionWandb(bd.parent,project=args.project,entity=args.entity,
+        algo=bank['algo'],seed=44,name=args.run_name)
+    try:reporter.emit_evaluation(points)
+    finally:reporter.close()
     return 0
 
 
