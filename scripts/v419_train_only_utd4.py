@@ -31,6 +31,10 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Actor-only immutable checkpoint spacing in VECTOR steps (150 default).")
     p.add_argument("--top20-min-episodes", type=int, default=8,
                    help="Minimum completed episodes per training metrics window for Top20 consideration.")
+    p.add_argument('--compress-logs',action='store_true',help='Rotate durable Zstd/Parquet log shards')
+    p.add_argument('--hf-log-repo',default=None,help='Private HF dataset receiving compressed logs')
+    p.add_argument('--hf-upload-interval-s',type=float,default=900.)
+    p.add_argument('--log-archive-bytes',type=int,default=8*1024*1024)
     p.add_argument("--wandb-online", action="store_true", default=False,
                    help="Opt-in one W&B run with Training/Evaluation/Test plot sections; no raw logs.")
     p.add_argument("--wandb-project", type=str, default="uav-v419")
@@ -48,6 +52,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def make_command(args: argparse.Namespace) -> list[str]:
+    if args.hf_upload_interval_s < 1 or args.log_archive_bytes < 1:
+        raise ValueError('Log archive size and upload interval must be positive')
     if args.outer_steps < 1:
         raise ValueError("--outer-steps must be positive")
     if args.log_interval < 1:
@@ -81,6 +87,11 @@ def make_command(args: argparse.Namespace) -> list[str]:
         "--checkpoint-interval", str(args.checkpoint_interval),
         "--actor-snapshot-every", str(args.actor_snapshot_every),
     ]
+    if args.compress_logs:cmd.append('--compress-logs')
+    if args.hf_log_repo:cmd.extend(['--hf-log-repo',args.hf_log_repo])
+    if args.compress_logs or args.hf_log_repo:
+        cmd.extend(['--hf-upload-interval-s',str(args.hf_upload_interval_s),
+                    '--log-archive-bytes',str(args.log_archive_bytes)])
     if args.wandb_online:
         cmd.extend(["--wandb-online", "--wandb-project", args.wandb_project,
                     "--wandb-mode", args.wandb_mode])
@@ -112,6 +123,8 @@ def main(argv: list[str] | None = None) -> int:
             "training_top20_checkpoints": 20,
             "top20_min_completed_episodes_per_window": int(args.top20_min_episodes),
             "top20_visibility": "selection_only_not_convergence_plots",
+            "compressed_logging_enabled": bool(args.compress_logs or args.hf_log_repo),
+            "hf_log_repo": args.hf_log_repo,
             "wandb_three_sections_enabled": bool(args.wandb_online),
             "wandb_plot_only": True,
             "wandb_sections": ["Training", "Evaluation", "Test"],

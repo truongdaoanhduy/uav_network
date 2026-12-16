@@ -1,0 +1,15 @@
+# Full repository tests, including the pinned UavNetSim reference scene/API.
+# Install AFTER requirements/cpu.txt (or requirements.txt) and extras.txt.
+# These packages are not required by the supported GPU training loop.
+trimesh==4.12.2
+shapely==2.1.2
+scipy==1.15.3
+fastapi==0.141.1
+uvicorn==0.49.0
+networkx==3.5
+rtree==1.4.1
+mapbox-earcut==2.1.0
+scikit-opt==0.6.6
+pandas==2.3.0
+lxml==6.1.2
+psutil==7.0.0

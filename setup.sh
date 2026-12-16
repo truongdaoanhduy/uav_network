@@ -56,27 +56,14 @@ elif [[ -x "$root/.venv/bin/python" ]] && [[ -z "${PYTHON:-}" ]]; then
 fi
 export PYTHONPATH="$root:$root/research/zhang_xue/src:$root/baselines/matd3_masac/src"
 if "$check_only"; then
-  "$python_bin" - <<'PY'
-from pathlib import Path
-from uav_network.algorithms.baselines.matd3_actor_hidden_bn import MATD3ActorHiddenBN
-from uav_network.algorithms.baselines.canonical_continuous import CanonicalContinuousMATD3
-from uav_network.algorithms.configuration import load_learner_config
-from zhang_xue.configuration.loader import load_scenario
-from zhang_xue.gpu.mission_v80 import GPUWorldV80Params
-scenario = load_scenario(Path("research/zhang_xue/configs/scenario_v267_energy220k_h1200_h50_a45_b20_t40_rooftop.yaml"))
-assert (scenario.num_targets, scenario.num_buildings, scenario.num_blackouts) == (40, 20, 7)
-import math
-assert scenario.sensor_fov_half_angle_deg is not None
-assert abs(scenario.fov_radius_m - scenario.uav_alt_m * math.tan(math.radians(scenario.sensor_fov_half_angle_deg))) <= 1e-6
-print(f"V267 fixed-altitude h={scenario.uav_alt_m:g}m, derived FoV R={scenario.fov_radius_m:g}m + V255 MATD3 Actor-BN imports: PASS (not a GPU test)")
-PY
+  "$python_bin" scripts/maintenance/check_active_baseline_v420.py
   "$python_bin" scripts/maintenance/check_project_policy.py --scope full
 fi
 if "$prepare_data"; then
   "$python_bin" scripts/data/prepare_data.py --seed "$seed" --episodes "$episodes"
 fi
 if "$test_all"; then
-  "$python_bin" -m pytest -q tests/ research/zhang_xue/tests/
+  "$python_bin" scripts/maintenance/run_full_regression_v417.py --output outputs/setup/full_cpu
 fi
 if "$cpu_gate"; then
   for algo in matd3 masac; do

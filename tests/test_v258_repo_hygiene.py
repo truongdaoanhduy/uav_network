@@ -59,8 +59,10 @@ def test_v258_setup_respects_gpu_cpu_pins_and_old_readonly_flags(tmp_path):
     assert 'pip install -r "$root/$requirements_profile"' in script
     assert 'install_warp_compat.py' not in script
     assert '(3,10)<=v<=(3,12)' in script
-    assert 'from zhang_xue.configuration.loader import load_scenario' in script
-    assert 'from uav_network.algorithms.baselines.matd3_actor_hidden_bn import MATD3ActorHiddenBN' in script
+    assert 'scripts/maintenance/check_active_baseline_v420.py' in script
+    assert 'scenario_v267_energy220k' not in script
+    preflight=(ROOT/'scripts/maintenance/check_active_baseline_v420.py').read_text()
+    assert 'CanonicalMATD3FP32' in preflight and 'CanonicalMASACFP32' in preflight
     assert 'from zhang_xue.environment.core import ZhangXue7NodePacketEnv' not in script
     p=subprocess.run(['bash','setup.sh','--gpu','--dry-run'],cwd=ROOT,
                      text=True,capture_output=True,timeout=10,check=True)

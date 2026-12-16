@@ -1,4 +1,4 @@
-"""Clean-branch dependencies: one root requirements and two optional profiles."""
+"""Clean-branch dependencies: one root runtime, CPU/extras profiles and an opt-in full-test profile."""
 from pathlib import Path
 
 from packaging.requirements import Requirement
@@ -30,8 +30,9 @@ def pins(path: str) -> dict[str, str]:
 def test_v260_one_requirements_at_root_two_profiles_in_subfolder():
     assert [p.name for p in ROOT.glob("requirements*.txt")] == ["requirements.txt"]
     assert sorted(p.name for p in (ROOT / "requirements").glob("*.txt")) == [
-        "cpu.txt", "extras.txt"
+        "cpu.txt", "extras.txt", "test_full.txt"
     ]
+    # Historical node name retained; full-test dependencies stay opt-in.
     assert all(not s.startswith("-r ") for path in (GPU, CPU, EXTRAS)
                for s in lines(path))
     for obsolete in ("requirements-vast.txt", "requirements-sandbox.txt",

@@ -15,7 +15,8 @@ def main():
     a=p.parse_args();out=a.output.resolve();out.mkdir(parents=True,exist_ok=True)
     env=os.environ.copy()
     env['PYTHONPATH']=os.pathsep.join((str(ROOT),str(ROOT/'research/zhang_xue/src'),
-        str(ROOT/'baselines/matd3_masac/src'),env.get('PYTHONPATH','')))
+        str(ROOT/'baselines/matd3_masac/src'),str(ROOT/'third_party/UavNetSim'),
+        env.get('PYTHONPATH','')))
     j=json.loads((ROOT/'tests/active_baseline_v415.json').read_text())
     paths=j['test_paths']+j.get('retained_nodeids_v417',[])
     paths+=sorted(str(p.relative_to(ROOT)) for p in list((ROOT/'tests').glob('test_v418*.py'))+list((ROOT/'tests').glob('test_v419*.py'))+list((ROOT/'tests').glob('test_v420*.py')))

@@ -18,7 +18,8 @@ def run(output: Path, files_per_group: int) -> int:
     output.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
     env['PYTHONPATH'] = os.pathsep.join((str(ROOT), str(ROOT/'research/zhang_xue/src'),
-        str(ROOT/'baselines/matd3_masac/src'), env.get('PYTHONPATH', '')))
+        str(ROOT/'baselines/matd3_masac/src'), str(ROOT/'third_party/UavNetSim'),
+        env.get('PYTHONPATH', '')))
     collect = subprocess.run([sys.executable, '-m', 'pytest', '--collect-only', '-q'],
         cwd=ROOT, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     (output/'COLLECT.log').write_text(collect.stdout)
