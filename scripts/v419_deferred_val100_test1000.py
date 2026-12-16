@@ -24,6 +24,8 @@ from baselines_clean.v419_actor_bank import read_bank,sha256_file,_atomic_json
 from baselines_clean.v419_top20_training import read_top20
 from baselines_clean.evaluation_seed_bank_v420 import seed_bank_id,validate_seed_bank
 from baselines_clean.journal_v420 import read_jsonl_lines,append_records
+from scripts.eval_pool8100.coordinator import (pool_enabled,test_batch_envs,
+    evaluate_validation_pool,evaluation_source_digest)
 
 VAL_SEED=1_000_000_044
 TEST_SEED=2_000_000_044
@@ -164,6 +166,9 @@ def _read_completed_validation(path:Path,manifest:dict,episodes:int=100,*,batch_
             not row.get('deterministic') or not row.get('paired_seed_bank')):
             raise ValueError(f'Validation journal mismatch at snapshot #{i}')
         _verify_aggregates(row,expected_count=episodes)
+        if ('evaluation_source_digest' in row and
+                row['evaluation_source_digest']!=evaluation_source_digest()):
+            raise ValueError('Validation journal evaluator implementation changed')
         validate_seed_bank(row,VAL_SEED,episodes,batch_envs=batch_envs)
         result.append(row)
     return result
@@ -201,6 +206,10 @@ def _append_jsonl(path:Path,row:dict)->None:
 def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
     bank_dir=Path(args.bank_dir).expanduser().resolve()
     bank=read_bank(bank_dir,verify_files=True,require_complete=True)
+    use_pool=pool_enabled(args)
+    test_envs=test_batch_envs(args)
+    if use_pool and args.eval_batch_envs!=100:
+        raise ValueError('pool8100 requires eval_batch_envs=100')
     if not args.allow_small_cpu_protocol:
         _source_check(bank)
         if args.validation_episodes!=100 or args.test_episodes!=1000:
@@ -240,6 +249,10 @@ def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
                     best_only_test_episodes=args.test_episodes,
                     seed_train=44,seed_val=VAL_SEED,seed_test=TEST_SEED,
                     output_dir=str(out),
+                    evaluation_backend='pool8100' if use_pool else 'sequential',
+                    allocated_eval_envs_per_gpu=8100 if use_pool else args.eval_batch_envs,
+                    gpu_devices=getattr(args,'gpu_devices','auto') if use_pool else [args.device],
+                    test_batch_envs=test_envs,
                     explanation='Train stopped; validate every immutable snapshot; choose best; test once')
     out.mkdir(parents=True,exist_ok=True)
     if getattr(args,'compress_logs',False) or getattr(args,'hf_log_repo',None):
@@ -247,6 +260,9 @@ def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
         archivers.append(LogArchiverV420(out,repo_id=getattr(args,'hf_log_repo',None)))
     journal=out/'validation_snapshots.jsonl'
     completed=_read_completed_validation(journal,bank,args.validation_episodes,batch_envs=args.eval_batch_envs)
+    top_journal=out/'validation_top20_candidates.jsonl'
+    top_done=_read_completed_validation(top_journal,{'snapshots':top_candidates},
+                                        args.validation_episodes,batch_envs=args.eval_batch_envs)
     live_eval_reporter=None
     if getattr(args,'wandb_online',False):
         from baselines_clean.v419_wandb_three_sections import (
@@ -260,8 +276,16 @@ def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
         # Resume-safe: publish only previous confirmed Actor150 Val100 records.
         if live_eval_reporter is not None:
             live_eval_reporter.emit_evaluation(evaluation_points(completed))
+        pooled={}
+        if use_pool:
+            pending=[dict(snapshot=s,bank_dir=str(bank_dir),origin='actor150_plot')
+                     for s in bank['snapshots'][len(completed):]]
+            pending += [dict(snapshot=s,bank_dir=str(top_dir),origin='top20_selection_only')
+                        for s in top_candidates[len(top_done):]]
+            pooled=evaluate_validation_pool(bank=bank,jobs=pending,output_dir=out,
+                                            gpu_spec=getattr(args,'gpu_devices','auto'))
         for snap in bank['snapshots'][len(completed):]:
-            result=_eval_snapshot(bank=bank,snapshot=snap,bank_dir=bank_dir,
+            result=pooled[snap['sha256']] if use_pool else _eval_snapshot(bank=bank,snapshot=snap,bank_dir=bank_dir,
                                  device=args.device,eval_episodes=args.validation_episodes,
                                  batch_envs=args.eval_batch_envs,base_seed=VAL_SEED)
             _verify_aggregates(result,expected_count=args.validation_episodes)
@@ -279,11 +303,8 @@ def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
         raise RuntimeError('Deferred Actor150 validation incomplete')
     # Top20 is evaluated for MODEL SELECTION ONLY: this never gets appended to
     # validation_snapshots.jsonl (the sole convergence plot feed).
-    top_journal=out/'validation_top20_candidates.jsonl'
-    top_done=_read_completed_validation(top_journal,{'snapshots':top_candidates},
-                                        args.validation_episodes,batch_envs=args.eval_batch_envs)
     for snap in top_candidates[len(top_done):]:
-        result=_eval_snapshot(bank=bank,snapshot=snap,bank_dir=top_dir,
+        result=pooled[snap['sha256']] if use_pool else _eval_snapshot(bank=bank,snapshot=snap,bank_dir=top_dir,
                               device=args.device,eval_episodes=args.validation_episodes,
                               batch_envs=args.eval_batch_envs,base_seed=VAL_SEED)
         _verify_aggregates(result,expected_count=args.validation_episodes)
@@ -310,6 +331,8 @@ def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
                    eval_batch_envs=args.eval_batch_envs,
                    validation_seed_bank_id=seed_bank_id(VAL_SEED,args.validation_episodes,args.eval_batch_envs),
                    val_seed=VAL_SEED,source_bank=str(bank_dir))
+    if use_pool:
+        best_meta.update(test_batch_envs=test_envs,evaluation_source_digest=evaluation_source_digest())
     if best_path.exists():
         if json.loads(best_path.read_text(encoding='utf8'))!=best_meta:
             raise ValueError('Best actor selection drift; refusing held-out test reuse')
@@ -327,7 +350,7 @@ def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
     test_path=out/'heldout_test.json'
     if test_path.exists():
         result=json.loads(test_path.read_text(encoding='utf8'))
-        validate_seed_bank(result,TEST_SEED,args.test_episodes,batch_envs=args.eval_batch_envs)
+        validate_seed_bank(result,TEST_SEED,args.test_episodes,batch_envs=test_envs)
         if (result.get('actor_sha256')!=chosen['sha256']
             or result.get('eval_seed_base')!=TEST_SEED
             or result.get('requested_episodes')!=args.test_episodes):
@@ -335,7 +358,7 @@ def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
     else:
         result=_eval_snapshot(bank=bank,snapshot=chosen,bank_dir=chosen_dir,
                               device=args.device,eval_episodes=args.test_episodes,
-                              batch_envs=args.eval_batch_envs,base_seed=TEST_SEED)
+                              batch_envs=test_envs,base_seed=TEST_SEED)
         _atomic_json(test_path,result)
     _verify_aggregates(result,expected_count=args.test_episodes)
     if result['metrics']['completed_episodes']!=args.test_episodes:
@@ -354,8 +377,10 @@ def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
                  test_selection_leakage=False,
                  train_seed=44,val_seed=VAL_SEED,test_seed=TEST_SEED,
                  eval_batch_envs=args.eval_batch_envs,
+                 test_batch_envs=test_envs,
+                 evaluation_backend='pool8100' if use_pool else 'sequential',
                  validation_seed_bank_id=seed_bank_id(VAL_SEED,args.validation_episodes,args.eval_batch_envs),
-                 test_seed_bank_id=seed_bank_id(TEST_SEED,args.test_episodes,args.eval_batch_envs),
+                 test_seed_bank_id=seed_bank_id(TEST_SEED,args.test_episodes,test_envs),
                  output_dir=str(out),test_metrics={k:v for k,v in result['metrics'].items()
                                                  if k!='episode_records'})
     _atomic_json(out/'complete.json',summary)
@@ -381,6 +406,9 @@ def main(argv=None):
     p.add_argument('--output-dir',type=Path,default=None)
     p.add_argument('--device',default='cuda:0')
     p.add_argument('--eval-batch-envs',type=int,default=100)
+    p.add_argument('--eval-backend',choices=('auto','sequential','pool8100'),default='auto',
+                   help='CUDA auto: 8100 envs/GPU with Val100 cohorts; CPU: sequential.')
+    p.add_argument('--gpu-devices',default='auto',help='Visible CUDA indices, e.g. 0,1; auto uses all.')
     p.add_argument('--validation-episodes',type=int,default=100)
     p.add_argument('--test-episodes',type=int,default=1000)
     p.add_argument('--compress-logs',action='store_true')
