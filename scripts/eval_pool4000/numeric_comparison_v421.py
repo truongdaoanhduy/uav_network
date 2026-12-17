@@ -1,5 +1,6 @@
 """Strict comparison v2: separate numeric budget, task identity and execution."""
 import copy
+import re
 from baselines_clean.eval_numeric_comparison_v421 import compare_evaluations as strict_compare
 from baselines_clean.eval_numeric_comparison_v421 import ENERGY_FIELDS,required_diagnostics
 from scripts.eval_pool4000.schedule import POOL_ENVS
@@ -20,7 +21,7 @@ def _normalized(item):
         slot=pool['slot']
         if (pool.get('env_first')!=slot*100+1 or pool.get('env_last')!=(slot+1)*100
                 or pool.get('cohort_local_sensor_indices') is not True
-                or not isinstance(pool.get('device'),str) or not pool['device'].startswith('cuda:')):
+                or not isinstance(pool.get('device'),str) or re.fullmatch(r'cuda:[0-9]+',pool['device']) is None):
             raise ValueError('Invalid pool cohort bounds/device')
         if [row.get('pool_world_id') for row in rows]!=list(range(slot*100,(slot+1)*100)):
             raise ValueError('Mixed/missing pool cohort world IDs')

@@ -67,3 +67,17 @@ def test_true_mission_difference_remains_an_exact_failure():
 @pytest.mark.parametrize('broken',[{},None,{'metrics':{}}])
 def test_invalid_payload_still_produces_a_failed_report(broken):
     assert not compare_evaluations(broken,sample())['passed']
+
+
+@pytest.mark.parametrize('device',['cuda:invalid','cuda:','cuda:-1','cuda:0x','cuda:0'+chr(10),'cpu:0'])
+def test_invalid_cuda_device_metadata_fails(device):
+    a=pooled();a['pool']['device']=device
+    report=compare_evaluations(a,cases100())
+    assert not report['passed']
+    assert any(row['path']=='/execution_validation' for row in report['mission_differences'])
+
+
+@pytest.mark.parametrize('device',['cuda:0','cuda:12'])
+def test_cuda_device_ordinals_are_execution_metadata(device):
+    a=pooled();a['pool']['device']=device
+    assert compare_evaluations(a,cases100())['passed']
