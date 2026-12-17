@@ -53,6 +53,10 @@ def test_rehearsal_end_to_end_realwarp_cpu(tmp_path,algo):
     assert {r['eval_seed_base'] for r in rows}=={1000000044}
     assert all(len(r['metrics']['episode_records'])==2 for r in rows)
     assert all(r['paired_seed_bank'] and r['deterministic'] for r in rows)
+    from scripts.eval_pool8100.seed_metadata_v421 import PROTOCOL
+    assert all(r['seed_protocol']==PROTOCOL for r in rows)
+    assert all(r['case_seeds']==[1000000044,1000000045] for r in rows)
+    assert all(r['case_map_sha256']==rows[0]['case_map_sha256'] for r in rows)
     best=json.loads((tmp_path/'deferred_val100_test1000/best_validation.json').read_text())
     test=json.loads((tmp_path/'deferred_val100_test1000/heldout_test.json').read_text())
     assert test['requested_episodes']==3
@@ -60,6 +64,9 @@ def test_rehearsal_end_to_end_realwarp_cpu(tmp_path,algo):
     assert best['best_actor_sha256']==test['actor_sha256']
     assert best['best_actor_step'] in [0,3,4,5]
     assert best['best_actor_origin'] in ('actor150_plot','top20_selection_only')
+    assert test['case_seeds']==[2000000044,2000000045,2000000046]
+    assert len(set(test['case_map_sha256']))==3
+    assert not set(test['case_seeds'])&set(rows[0]['case_seeds'])
     # Deterministic paired policy evaluation must reproduce identical
     # physical worlds and per-world metrics for the SAME actor and seed bank.
     from baselines_clean.v419_actor_bank import read_bank
@@ -69,6 +76,15 @@ def test_rehearsal_end_to_end_realwarp_cpu(tmp_path,algo):
     kwargs=dict(bank=bank_dict,snapshot=snap,bank_dir=tmp_path/'actor_bank',
                 device='cpu',eval_episodes=2,batch_envs=2,base_seed=1000000044)
     assert _eval_snapshot(**kwargs)['metrics']==_eval_snapshot(**kwargs)['metrics']
+    # Independent episode identity remains fixed when the execution batch changes.
+    kwargs['seed_protocol']=PROTOCOL
+    together=_eval_snapshot(**kwargs)
+    kwargs['batch_envs']=1
+    separately=_eval_snapshot(**kwargs)
+    assert together['seed_bank_id']==separately['seed_bank_id']
+    for a,b in zip(together['metrics']['episode_records'],separately['metrics']['episode_records']):
+        assert {k:v for k,v in a.items() if k not in ('world_id','eval_chunk_seed')}=={
+            k:v for k,v in b.items() if k not in ('world_id','eval_chunk_seed')}
     # Restarting the evaluator must NOT evaluate the held-out test a second time.
     before=(tmp_path/'deferred_val100_test1000/heldout_test.json').read_bytes()
     same=call([EVAL,'--bank-dir',tmp_path/'actor_bank','--device','cpu',

@@ -1,9 +1,9 @@
 """Contiguous, deterministic Val100 assignments independent of worker timing."""
 from dataclasses import dataclass
 
-POOL_ENVS=8100
+POOL_ENVS=4000
 VAL_EPISODES=100
-CHECKPOINTS_PER_GPU=81
+CHECKPOINTS_PER_GPU=POOL_ENVS//VAL_EPISODES
 
 
 @dataclass(frozen=True)
@@ -21,17 +21,25 @@ class Assignment:
         return slot*100+1,(slot+1)*100
 
 
-def plan_assignments(count:int,devices:list[int])->list[Assignment]:
+def plan_assignments(count:int,devices:list[int],*,pool_envs=None)->list[Assignment]:
     if type(count) is not int or count<0:
         raise ValueError('Invalid checkpoint count')
     if (not devices or any(type(d) is not int or d<0 for d in devices)
             or len(set(devices))!=len(devices)):
         raise ValueError('GPU devices must be distinct nonnegative indices')
-    plan=[]
-    for first in range(0,count,CHECKPOINTS_PER_GPU):
-        worker=first//CHECKPOINTS_PER_GPU
-        plan.append(Assignment(worker//len(devices),devices[worker%len(devices)],
-            first,min(CHECKPOINTS_PER_GPU,count-first)))
+    capacities={d:POOL_ENVS for d in devices} if pool_envs is None else dict(pool_envs)
+    if set(capacities)!=set(devices) or any(type(n) is not int or not 100<=n<=POOL_ENVS
+            or n%VAL_EPISODES for n in capacities.values()):
+        raise ValueError('Pool capacities must be complete Val100 cohorts, at most 4000 envs')
+    plan=[];first=0;wave=0
+    while first<count:
+        for gpu in devices:
+            if first==count:break
+            size=capacities[gpu]
+            take=min(size//VAL_EPISODES,count-first)
+            plan.append(Assignment(wave,gpu,first,take,size))
+            first+=take
+        wave+=1
     return plan
 
 

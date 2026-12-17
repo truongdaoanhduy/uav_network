@@ -58,7 +58,9 @@ def test_v258_setup_respects_gpu_cpu_pins_and_old_readonly_flags(tmp_path):
     assert 'pip install -e' not in script
     assert 'pip install -r "$root/$requirements_profile"' in script
     assert 'install_warp_compat.py' not in script
-    assert '(3,10)<=v<=(3,12)' in script
+    # The pinned Warp 1.20.1 runtime requires Python >=3.11; the
+    # standalone algorithm packages can still support Python 3.10.
+    assert '(3,11)<=v<=(3,12)' in script
     assert 'scripts/maintenance/check_active_baseline_v420.py' in script
     assert 'scenario_v267_energy220k' not in script
     preflight=(ROOT/'scripts/maintenance/check_active_baseline_v420.py').read_text()

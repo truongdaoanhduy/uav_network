@@ -34,7 +34,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Minimum completed episodes per training metrics window for Top20 consideration.")
     p.add_argument('--compress-logs',action='store_true',help='Rotate durable Zstd/Parquet log shards')
     p.add_argument('--hf-log-repo',default=None,help='Private HF dataset receiving compressed logs')
-    p.add_argument('--hf-upload-interval-s',type=float,default=900.)
+    p.add_argument('--hf-upload-interval-s',type=float,default=180.)
     p.add_argument('--log-archive-bytes',type=int,default=8*1024*1024)
     p.add_argument("--wandb-online", action="store_true", default=False,
                    help="Opt-in one W&B run with Training/Evaluation/Test plot sections; no raw logs.")

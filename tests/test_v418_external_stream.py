@@ -4,12 +4,14 @@ import pytest
 import torch
 import warp as wp
 from baselines_clean.warp_torch_stream_scope_v414 import adapter_stream_scope_v414
+from baselines_clean.runtime_guards_v421 import adapter_stream_scope_v421
 
 @wp.kernel
 def read_shared(src:wp.array(dtype=wp.float32),dst:wp.array(dtype=wp.float32)):
     dst[0]=src[0]
 
-def test_scope_publishes_to_external_warp_consumer():
+@pytest.mark.parametrize('scope',[adapter_stream_scope_v414,adapter_stream_scope_v421])
+def test_scope_publishes_to_external_warp_consumer(scope):
     if not torch.cuda.is_available():
         pytest.skip('requires Vast CUDA')
     wp.init();device=torch.device('cuda:0')
@@ -24,7 +26,7 @@ def test_scope_publishes_to_external_warp_consumer():
     for _ in range(3):
         x.zero_();torch.cuda.synchronize(device)
         with torch.cuda.stream(producer):
-            with adapter_stream_scope_v414(adapter):
+            with scope(adapter):
                 torch.cuda._sleep(100000000)
                 x.fill_(7.)
         wp.launch(read_shared,1,inputs=[xw,out],device=str(device),stream=restored)

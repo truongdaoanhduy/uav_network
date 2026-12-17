@@ -24,6 +24,10 @@ class SafeWandbDeliveryV420:
 
     def safe_log(self,point):
         if self.run is None:return False
+        point=dict(point)
+        vector_step=point.get('Training/vector_step',point.get('Evaluation/vector_step',
+                                                        point.get('Test/best_actor_step')))
+        if vector_step is not None:point['env_step']=int(vector_step)*self.data['train_envs']
         try:self.run.log(point)
         except Exception as error:
             self.delivery_error('log',error)

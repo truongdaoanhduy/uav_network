@@ -107,8 +107,9 @@ class TrainingFig10Metrics:
         self.stage_filled += 1
 
     def flush(self, end_step: int) -> dict[str, Any]:
+        from baselines_clean.episode_summary_v421 import episode_summary
         if self.stage_filled == 0:
-            return {'train_outer_step_start':self.stage_start,'train_outer_step_end':int(end_step),
+            return {**episode_summary([]),'train_outer_step_start':self.stage_start,'train_outer_step_end':int(end_step),
                     'completed_episodes':0,'cumulative_completed_episodes':self.total_episodes,
                     'mean_episode_return':None,
                     'mean_gcs_true_targets':None,'mean_gcs_uncertainty_sum':None,
@@ -171,7 +172,7 @@ class TrainingFig10Metrics:
                       and r['gcs_data_unique_arrivals'] > 0]
         valid_received = sum(r['gcs_data_unique_arrivals'] for r in delay_rows)
         delay_sum_us = sum(r['gcs_data_delay_sum_us'] for r in delay_rows)
-        output = {
+        output = {**episode_summary(events),
             'train_outer_step_start':self.stage_start,
             'train_outer_step_end':end_step,
             'completed_episodes':n,
@@ -237,8 +238,11 @@ class TrainingFig10Metrics:
         self.totals={k:float(state['totals'][k]) for k in _EP_FIELDS}
 
     def _truncate_future_records(self, checkpoint_step: int) -> None:
-        # Discard outputs written AFTER the checkpoint; replaying steps then
-        # regenerates them exactly. Preserve earlier snapshots, no duplicates.
+        # The checkpoint already owns every staged row since stage_start.
+        # A later flush can publish terminal rows whose event step is BEFORE
+        # the checkpoint. Keep only completed windows, then regenerate staged
+        # rows from checkpoint state once, without duplicate terminal events.
+        committed_end = self.stage_start - 1
         history={}
         for p,stepkey in [(self.episodes_path,'train_outer_step'),
                           (self.windows_path,'train_outer_step_end')]:
@@ -246,7 +250,7 @@ class TrainingFig10Metrics:
             kept=[]
             for line in old:
                 row=json.loads(line)
-                if int(row[stepkey])<=checkpoint_step:kept.append(line)
+                if int(row[stepkey])<=committed_end:kept.append(line)
             if len(kept)!=len(old):
                 replace_jsonl(p,kept)
             history[p]=kept

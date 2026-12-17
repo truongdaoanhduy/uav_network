@@ -147,7 +147,7 @@ def test_top20_can_win_final_selection_without_appearing_on_wandb_plots(tmp_path
     topbank.finalize(3)
 
     invoked=[]
-    def eval_stub(*,bank,snapshot,bank_dir,device,eval_episodes,batch_envs,base_seed):
+    def eval_stub(*,bank,snapshot,bank_dir,device,eval_episodes,batch_envs,base_seed,seed_protocol=None):
         top=Path(bank_dir).name=='top20_bank'
         invoked.append((base_seed,snapshot['vector_step'],top))
         records=[]
@@ -164,7 +164,8 @@ def test_top20_can_win_final_selection_without_appearing_on_wandb_plots(tmp_path
             requested_episodes=eval_episodes,paired_seed_bank=True,
             eval_batch_envs=batch_envs,chunks=__import__('baselines_clean.evaluation_seed_bank_v420',
                 fromlist=['expected_chunks']).expected_chunks(base_seed,eval_episodes,batch_envs),
-            deterministic=True,metrics=summarize_episode_rows(records))
+            deterministic=True,evaluation_source_digest=workflow.evaluation_source_digest(),
+            metrics=summarize_episode_rows(records))
 
     monkeypatch.setattr(workflow,'_eval_snapshot',eval_stub)
     args=Namespace(bank_dir=actorbank.root,output_dir=tmp_path/'eval',
@@ -205,5 +206,6 @@ def test_plot_only_uploader_uses_same_run_and_evaluation_namespace(monkeypatch,t
     uploader.main(['--bank-dir',str(tmp_path/'actor_bank'),'--project','testproject'])
     assert len(fake.runs)==1 and fake.runs[0].closed
     assert [r['Evaluation/vector_step'] for r in fake.runs[0].rows]==[0,150]
-    assert all(all(k.startswith('Evaluation/') for k in p) for p in fake.runs[0].rows)
+    assert all(all(k.startswith('Evaluation/') or k=='env_step' for k in p) for p in fake.runs[0].rows)
+    assert [p['env_step'] for p in fake.runs[0].rows]==[0,150*1024]
     assert (tmp_path/'wandb_three_sections_run.json').exists()

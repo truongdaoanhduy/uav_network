@@ -1,0 +1,4 @@
+# Build tools verified with the local Warp v1.20.1 CPU wheel.
+# Install only into the isolated build venv, after project requirements.
+setuptools==79.0.1
+wheel==0.42.0

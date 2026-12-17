@@ -57,6 +57,13 @@ def validate_synthetic_state_v416(env,state):
 
 
 def preflight_full_checkpoint_v416(ckpt,agent,replay,env,device):
+    from baselines_clean.diagnostic_state_v421 import validate_diagnostic_state,validate_window_state
+    if ckpt.get('training_diagnostics_state_v421') is not None:
+        from baselines_clean.v419_wandb_three_sections import TRAIN_DIAGNOSTICS
+        validate_diagnostic_state(ckpt['training_diagnostics_state_v421'],num_envs=env.num_envs,
+            keys=('critic_loss','actor_loss',*TRAIN_DIAGNOSTICS),warp=hasattr(env,'world'))
+    if ckpt.get('training_window_state_v421') is not None:
+        validate_window_state(ckpt['training_window_state_v421'])
     if ckpt.get('training_top20_state') is not None:
         from baselines_clean.top20_preflight_v420 import validate_top20_state,checkpoint_top20_metadata
         validate_top20_state(ckpt['training_top20_state'], start_step=ckpt.get('step', -1),

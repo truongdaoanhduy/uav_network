@@ -72,10 +72,11 @@ def _source_check(bank:dict):
 
 def _eval_snapshot(*, bank:dict, snapshot:dict, bank_dir:Path,
                    device:str, eval_episodes:int, batch_envs:int,
-                   base_seed:int)->dict:
+                   base_seed:int,seed_protocol=None)->dict:
     import torch
     from baselines_clean.unified_e2e_common_v414 import configure_strict_fp32,resolve_device
-    from baselines_clean.unified_e2e_evaluation_v414 import _make_env,evaluate_vectorized
+    from baselines_clean.unified_e2e_evaluation_v414 import evaluate_vectorized
+    from baselines_clean.runtime_guards_v421 import make_env_v421 as _make_env
     from baselines_clean.unified_e2e_agents_v414 import build_agent
     from baselines_clean.v419_deferred_eval_metrics import V419EvalProbe
     if eval_episodes<=0 or batch_envs<=0 or base_seed<=0:
@@ -95,16 +96,27 @@ def _eval_snapshot(*, bank:dict, snapshot:dict, bank_dir:Path,
         raise ValueError('Actor-only checkpoint pre_tanh_reg mismatch')
     seen=0
     chunks=[]
+    maps=[]
+    from scripts.eval_pool8100.seeded_worlds_v421 import PROTOCOL,case_seeds,prepare_independent_seed_bank
+    if seed_protocol not in (None,PROTOCOL):raise ValueError('Unknown evaluation seed protocol')
     while seen<eval_episodes:
         n=min(batch_envs,eval_episodes-seen)
         chunk_id=seen//batch_envs
-        chunk_seed=base_seed+10_000*chunk_id
+        chunk_seed=base_seed+seen if seed_protocol==PROTOCOL else base_seed+10_000*chunk_id
         if chunk_seed>2**31-1:
             raise ValueError('Seed bank exceeds Warp int32 supported range')
         env=_make_env(use_warp=True,num_envs=n,obs_dim=bank['obs_dim'],
                       cont_dim=bank['cont_dim'],disc_dim=bank['disc_dim'],
                       horizon=bank['horizon'],device=d,seed=chunk_seed,
                       reward_mode='auto',strict_host_checks=False)
+        identity=None
+        if seed_protocol==PROTOCOL:
+            reference=_make_env(use_warp=True,num_envs=1,obs_dim=bank['obs_dim'],
+                cont_dim=bank['cont_dim'],disc_dim=bank['disc_dim'],horizon=bank['horizon'],
+                device=d,seed=chunk_seed,reward_mode='auto',strict_host_checks=False)
+            identity=prepare_independent_seed_bank(env,reference,case_seeds(chunk_seed,n))
+            maps.extend(identity['case_map_sha256'])
+            del reference
         agent=build_agent(algo=bank['algo'],share_param=bank['share_param'],
                           num_agents=6,obs_dim=bank['obs_dim'],cont_dim=bank['cont_dim'],
                           disc_dim=bank['disc_dim'],device=d,seed=44,num_envs=n,
@@ -120,6 +132,9 @@ def _eval_snapshot(*, bank:dict, snapshot:dict, bank_dir:Path,
             data=probe.result()
         finally:
             probe.close()
+        if identity is not None:
+            for i,row in enumerate(data['episode_records']):
+                row.update(eval_seed=identity['case_seeds'][i],map_sha256=identity['case_map_sha256'][i])
         if data['completed_episodes']!=n:
             raise RuntimeError('Missing terminal evaluation episodes')
         if not math.isclose(data['mean_episode_return'],original['eval_return_mean'],
@@ -141,16 +156,19 @@ def _eval_snapshot(*, bank:dict, snapshot:dict, bank_dir:Path,
     combined=combine_chunks(chunks)
     if combined['completed_episodes']!=eval_episodes:
         raise RuntimeError('Missing deferred evaluation worlds')
-    return dict(vector_step=int(snapshot['vector_step']),
+    result=dict(vector_step=int(snapshot['vector_step']),
                 actor_sha256=snapshot['sha256'],eval_seed_base=base_seed,
                 requested_episodes=eval_episodes,paired_seed_bank=True,
                 eval_batch_envs=batch_envs,seed_bank_id=seed_bank_id(base_seed,eval_episodes,batch_envs),
-                deterministic=True,metrics=combined,
+                deterministic=True,metrics=combined,evaluation_source_digest=evaluation_source_digest(),
                 chunks=[dict(seed=c['seed'],worlds=c['worlds'],production_oracle=c['production_oracle']) for c in chunks])
+    if seed_protocol==PROTOCOL:
+        from scripts.eval_pool8100.seed_metadata_v421 import independent_metadata
+        result.update(independent_metadata(base_seed,eval_episodes,maps))
+    return result
 
 
-def _read_completed_validation(path:Path,manifest:dict,episodes:int=100,*,batch_envs:int|None=None)->list[dict]:
-    if not path.exists():return []
+def _read_completed_validation(path:Path,manifest:dict,episodes:int=100,*,batch_envs:int|None=None,seed_protocol=None)->list[dict]:
     result=[]
     lines=read_jsonl_lines(path,repair_tail=batch_envs is not None)
     if len(lines)>len(manifest['snapshots']):
@@ -166,10 +184,12 @@ def _read_completed_validation(path:Path,manifest:dict,episodes:int=100,*,batch_
             not row.get('deterministic') or not row.get('paired_seed_bank')):
             raise ValueError(f'Validation journal mismatch at snapshot #{i}')
         _verify_aggregates(row,expected_count=episodes)
-        if ('evaluation_source_digest' in row and
-                row['evaluation_source_digest']!=evaluation_source_digest()):
-            raise ValueError('Validation journal evaluator implementation changed')
         validate_seed_bank(row,VAL_SEED,episodes,batch_envs=batch_envs)
+        if (seed_protocol is not None or batch_envs is not None) and row.get('seed_protocol')!=seed_protocol:
+            raise ValueError('Validation evaluation seed protocol changed')
+        if (batch_envs is not None or 'evaluation_source_digest' in row) and (
+                row.get('evaluation_source_digest')!=evaluation_source_digest()):
+            raise ValueError('Validation journal evaluator implementation changed or missing')
         result.append(row)
     return result
 
@@ -188,8 +208,9 @@ def _verify_aggregates(row:dict,*,expected_count:int)->None:
         if k=='diagnostics':
             recorded=m.get(k,{})
             if set(recorded)!=set(expected) or any(
-                not isinstance(recorded[key],(float,int)) or not math.isclose(recorded[key],value,
-                rel_tol=1e-8,abs_tol=1e-8) for key,value in expected.items()):
+                (recorded[key] is not None if value is None else
+                 not isinstance(recorded[key],(float,int)) or not math.isclose(recorded[key],value,
+                 rel_tol=1e-8,abs_tol=1e-8)) for key,value in expected.items()):
                 raise ValueError('Deferred diagnostic mismatch with raw world records')
             continue
         recorded=m.get(k)
@@ -210,7 +231,7 @@ def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
     test_envs=test_batch_envs(args)
     test_device=heldout_device(args)
     if use_pool and args.eval_batch_envs!=100:
-        raise ValueError('pool8100 requires eval_batch_envs=100')
+        raise ValueError('Pooled evaluation requires eval_batch_envs=100')
     if not args.allow_small_cpu_protocol:
         _source_check(bank)
         if args.validation_episodes!=100 or args.test_episodes!=1000:
@@ -250,8 +271,8 @@ def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
                     best_only_test_episodes=args.test_episodes,
                     seed_train=44,seed_val=VAL_SEED,seed_test=TEST_SEED,
                     output_dir=str(out),
-                    evaluation_backend='pool8100' if use_pool else 'sequential',
-                    allocated_eval_envs_per_gpu=8100 if use_pool else args.eval_batch_envs,
+                    evaluation_backend='pool4000' if use_pool else 'sequential',
+                    allocated_eval_envs_per_gpu=4000 if use_pool else args.eval_batch_envs,
                     gpu_devices=getattr(args,'gpu_devices','auto') if use_pool else [args.device],
                     test_batch_envs=test_envs,
                     test_device=test_device,
@@ -260,11 +281,12 @@ def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
     if getattr(args,'compress_logs',False) or getattr(args,'hf_log_repo',None):
         from baselines_clean.log_archiver_v420 import LogArchiverV420
         archivers.append(LogArchiverV420(out,repo_id=getattr(args,'hf_log_repo',None)))
+    seed_protocol=getattr(args,'seed_protocol',None)
     journal=out/'validation_snapshots.jsonl'
-    completed=_read_completed_validation(journal,bank,args.validation_episodes,batch_envs=args.eval_batch_envs)
+    completed=_read_completed_validation(journal,bank,args.validation_episodes,batch_envs=args.eval_batch_envs,seed_protocol=seed_protocol)
     top_journal=out/'validation_top20_candidates.jsonl'
     top_done=_read_completed_validation(top_journal,{'snapshots':top_candidates},
-                                        args.validation_episodes,batch_envs=args.eval_batch_envs)
+                                        args.validation_episodes,batch_envs=args.eval_batch_envs,seed_protocol=seed_protocol)
     live_eval_reporter=None
     if getattr(args,'wandb_online',False):
         from baselines_clean.v419_wandb_three_sections import (
@@ -285,11 +307,11 @@ def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
             pending += [dict(snapshot=s,bank_dir=str(top_dir),origin='top20_selection_only')
                         for s in top_candidates[len(top_done):]]
             pooled=evaluate_validation_pool(bank=bank,jobs=pending,output_dir=out,
-                                            gpu_spec=getattr(args,'gpu_devices','auto'))
+                                            gpu_spec=getattr(args,'gpu_devices','auto'),seed_protocol=seed_protocol)
         for snap in bank['snapshots'][len(completed):]:
             result=pooled[snap['sha256']] if use_pool else _eval_snapshot(bank=bank,snapshot=snap,bank_dir=bank_dir,
                                  device=args.device,eval_episodes=args.validation_episodes,
-                                 batch_envs=args.eval_batch_envs,base_seed=VAL_SEED)
+                                 batch_envs=args.eval_batch_envs,base_seed=VAL_SEED,seed_protocol=seed_protocol)
             _verify_aggregates(result,expected_count=args.validation_episodes)
             _append_jsonl(journal,result)
             for archive in archivers:archive.notify()
@@ -308,7 +330,7 @@ def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
     for snap in top_candidates[len(top_done):]:
         result=pooled[snap['sha256']] if use_pool else _eval_snapshot(bank=bank,snapshot=snap,bank_dir=top_dir,
                               device=args.device,eval_episodes=args.validation_episodes,
-                              batch_envs=args.eval_batch_envs,base_seed=VAL_SEED)
+                              batch_envs=args.eval_batch_envs,base_seed=VAL_SEED,seed_protocol=seed_protocol)
         _verify_aggregates(result,expected_count=args.validation_episodes)
         _append_jsonl(top_journal,result)
         for archive in archivers:archive.notify()
@@ -333,7 +355,10 @@ def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
                    eval_batch_envs=args.eval_batch_envs,
                    validation_seed_bank_id=seed_bank_id(VAL_SEED,args.validation_episodes,args.eval_batch_envs),
                    val_seed=VAL_SEED,source_bank=str(bank_dir))
-    if use_pool:
+    if seed_protocol is not None:
+        best_meta.update(seed_protocol=seed_protocol,validation_seed_bank_id=seed_bank_id(
+            VAL_SEED,args.validation_episodes,args.eval_batch_envs,protocol=seed_protocol))
+    if use_pool or seed_protocol is not None:
         best_meta.update(test_batch_envs=test_envs,evaluation_source_digest=evaluation_source_digest())
     if best_path.exists():
         if json.loads(best_path.read_text(encoding='utf8'))!=best_meta:
@@ -353,6 +378,10 @@ def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
     if test_path.exists():
         result=json.loads(test_path.read_text(encoding='utf8'))
         validate_seed_bank(result,TEST_SEED,args.test_episodes,batch_envs=test_envs)
+        if result.get('evaluation_source_digest')!=evaluation_source_digest():
+            raise ValueError('Held-out evaluator implementation changed or missing')
+        if result.get('seed_protocol')!=seed_protocol:
+            raise ValueError('Held-out evaluation seed protocol changed')
         if (result.get('actor_sha256')!=chosen['sha256']
             or result.get('eval_seed_base')!=TEST_SEED
             or result.get('requested_episodes')!=args.test_episodes):
@@ -360,7 +389,7 @@ def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
     else:
         result=_eval_snapshot(bank=bank,snapshot=chosen,bank_dir=chosen_dir,
                               device=test_device,eval_episodes=args.test_episodes,
-                              batch_envs=test_envs,base_seed=TEST_SEED)
+                              batch_envs=test_envs,base_seed=TEST_SEED,seed_protocol=seed_protocol)
         _atomic_json(test_path,result)
     _verify_aggregates(result,expected_count=args.test_episodes)
     if result['metrics']['completed_episodes']!=args.test_episodes:
@@ -381,9 +410,9 @@ def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
                  eval_batch_envs=args.eval_batch_envs,
                  test_batch_envs=test_envs,
                  test_device=test_device,
-                 evaluation_backend='pool8100' if use_pool else 'sequential',
-                 validation_seed_bank_id=seed_bank_id(VAL_SEED,args.validation_episodes,args.eval_batch_envs),
-                 test_seed_bank_id=seed_bank_id(TEST_SEED,args.test_episodes,test_envs),
+                 evaluation_backend='pool4000' if use_pool else 'sequential',
+                 validation_seed_bank_id=seed_bank_id(VAL_SEED,args.validation_episodes,args.eval_batch_envs,protocol=seed_protocol),
+                 test_seed_bank_id=seed_bank_id(TEST_SEED,args.test_episodes,test_envs,protocol=seed_protocol),
                  output_dir=str(out),test_metrics={k:v for k,v in result['metrics'].items()
                                                  if k!='episode_records'})
     _atomic_json(out/'complete.json',summary)
@@ -409,8 +438,11 @@ def main(argv=None):
     p.add_argument('--output-dir',type=Path,default=None)
     p.add_argument('--device',default='cuda:0')
     p.add_argument('--eval-batch-envs',type=int,default=100)
-    p.add_argument('--eval-backend',choices=('auto','sequential','pool8100'),default='auto',
-                   help='CUDA auto: 8100 envs/GPU with Val100 cohorts; CPU: sequential.')
+    p.add_argument('--eval-backend',choices=('auto','sequential','pool4000','pool8100'),default='auto',
+                   help='CUDA auto: 4000 envs/GPU, 40 Val100 cohorts; pool8100 is a compatibility alias. CPU: sequential.')
+    from scripts.eval_pool8100.seed_metadata_v421 import PROTOCOL
+    p.add_argument('--seed-protocol',choices=(PROTOCOL,'legacy_v420'),default=PROTOCOL,
+        help='Independent seed per episode; legacy_v420 reproduces the old batch-dependent bank.')
     p.add_argument('--gpu-devices',default='auto',help='Visible CUDA indices, e.g. 0,1; auto uses all.')
     p.add_argument('--validation-episodes',type=int,default=100)
     p.add_argument('--test-episodes',type=int,default=1000)
@@ -423,6 +455,7 @@ def main(argv=None):
     p.add_argument('--dry-run',action='store_true')
     p.add_argument('--allow-small-cpu-protocol',action='store_true',help=argparse.SUPPRESS)
     args=p.parse_args(argv)
+    if args.seed_protocol=='legacy_v420':args.seed_protocol=None
     result=execute(args)
     print(json.dumps(result,ensure_ascii=False,indent=2,allow_nan=False),flush=True)
     return 0

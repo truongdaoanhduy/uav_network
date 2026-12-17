@@ -7,7 +7,7 @@ import pytest
 def backend():return importlib.import_module('scripts.eval_pool8100.coordinator')
 
 
-def test_cuda_defaults_to_8100_pool_and_test1000_is_one_batch():
+def test_cuda_defaults_to_4000_pool_and_test1000_is_one_batch():
     m=backend()
     args=SimpleNamespace(eval_backend='auto',device='cuda:0',test_episodes=1000,eval_batch_envs=100)
     assert m.pool_enabled(args)
@@ -76,6 +76,7 @@ def test_sequential_legacy_best_metadata_remains_resumable(tmp_path,monkeypatch)
         return dict(vector_step=s['vector_step'],actor_sha256=s['sha256'],
             eval_seed_base=seed,requested_episodes=n,eval_batch_envs=100,
             chunks=expected_chunks(seed,n,100),deterministic=True,paired_seed_bank=True,
+            evaluation_source_digest=workflow.evaluation_source_digest(),
             metrics=summarize_episode_rows([_case(i,tp=3 if s['vector_step']==150 else 1) for i in range(n)]))
     monkeypatch.setattr(workflow,'_eval_snapshot',evaluate)
     args=SimpleNamespace(bank_dir=root/'actor_bank',output_dir=root/'deferred_val100_test1000',

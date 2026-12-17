@@ -118,7 +118,7 @@ def test_3_sections_one_run_and_only_plot_values(tmp_path):
     assert [name[0][0] for name in run.metrics if name[0][0].endswith('/*')]==['Training/*','Evaluation/*','Test/*']
     assert all(kwargs['hidden'] for args,kwargs in run.metrics if not args[0].endswith('/*'))
     assert len(run.rows)==5
-    sections=[{k.split('/')[0] for k in x} for x in run.rows]
+    sections=[{k.split('/')[0] for k in x if k!='env_step'} for x in run.rows]
     assert sections==[{'Training'},{'Training'},{'Evaluation'},{'Evaluation'},{'Test'}]
     assert [x['Evaluation/vector_step'] for x in run.rows[2:4]]==[0,150]
     assert all(all(not isinstance(v,(list,dict)) for v in x.values()) for x in run.rows)
@@ -208,7 +208,7 @@ def test_eval_streams_actor150_before_best_only_test_same_run_id(tmp_path,monkey
         (ed/name).unlink()
     monkeypatch.setattr(workflow,'_source_check',lambda bank:None)
     events=[]
-    def eval_stub(*,bank,snapshot,bank_dir,device,eval_episodes,batch_envs,base_seed):
+    def eval_stub(*,bank,snapshot,bank_dir,device,eval_episodes,batch_envs,base_seed,seed_protocol=None):
         events.append((snapshot['vector_step'],eval_episodes,base_seed))
         rows=[_case(i,tp=4 if snapshot['vector_step']==150 else 1)
               for i in range(eval_episodes)]
@@ -232,7 +232,7 @@ def test_eval_streams_actor150_before_best_only_test_same_run_id(tmp_path,monkey
     assert events==[(0,100,1000000044),(150,100,1000000044),
                     (150,1000,2000000044)]
     assert len(fake.runs)==1
-    assert [{k.split('/')[0] for k in p} for p in fake.runs[0].rows]==[
+    assert [{k.split('/')[0] for k in p if k!='env_step'} for p in fake.runs[0].rows]==[
         {'Evaluation'},{'Evaluation'},{'Training'},{'Training'},{'Test'}]
     assert not any('top20' in k.lower() for run in fake.runs
                    for p in run.rows for k in p)

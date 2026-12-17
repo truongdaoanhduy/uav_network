@@ -26,14 +26,14 @@ def test_failed_batch_preserves_offsets_and_retry_uploads_all_shards_once(tmp_pa
     api.fail=False;now[0]+=10
     archiver.process(force=True)
     assert len(api.commits)==1
-    assert len(api.commits[0]['operations'])==6  # 2x (Zstd + Parquet + index)
+    assert len(api.commits[0]['operations'])==5  # 2x (lossless Zstd + index) + manifest
     assert archiver.state['remote_delivery_confirmed']
     archiver.process(force=True)
     assert len(api.commits)==1
-    # A resumed session owns a new namespace; its offsets cannot skip old bytes.
+    # Restarting the same run keeps confirmed offsets and namespace.
     resumed=LogArchiverV420(tmp_path,repo_id='owner/private-logs',api=api,minimum_bytes=1)
     resumed.close()
-    assert resumed.prefix!=archiver.prefix
+    assert resumed.prefix==archiver.prefix
 
 def test_close_during_regular_pass_still_forces_a_final_compaction(tmp_path,monkeypatch):
     import threading

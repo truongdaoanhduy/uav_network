@@ -30,6 +30,7 @@ class V419EvalProbe:
         self.warp_capture_done=wp.from_torch(self.capture_done)
         self.returns=torch.zeros(self.n,dtype=torch.float32,device=self.device)
         self.lengths=torch.zeros(self.n,dtype=torch.int32,device=self.device)
+        self.aoi_valid_steps=torch.zeros_like(self.lengths)
         self.safety=torch.zeros(self.n,dtype=torch.float32,device=self.device)
         self.fp=torch.zeros(self.n,dtype=torch.float32,device=self.device)
         self.tp=torch.zeros(self.n,dtype=torch.float32,device=self.device)
@@ -47,6 +48,8 @@ class V419EvalProbe:
         out=self.original_step(*args,**kwargs)
         _,reward,_,_,done,info=out
         active=~self.seen
+        valid_aoi=active & (info['aoi_valid_uavs']>0)
+        self.aoi_valid_steps.add_(valid_aoi.to(torch.int32))
         self.returns.add_(reward*active.to(reward.dtype))
         self.lengths.add_(active.to(torch.int32))
         self.safety.add_((info['collision_uav_events']+info['oob_uav_events'])
@@ -60,7 +63,8 @@ class V419EvalProbe:
             self.diagnostics.capture(self.warp_capture_done)
             for key,value in self.diagnostics.step_values(info).items():
                 if key not in self.diag_sums:self.diag_sums[key]=torch.zeros_like(value)
-                self.diag_sums[key].add_(value*active.to(value.dtype))
+                mask=valid_aoi if key=='env_aoi' else active
+                self.diag_sums[key].add_(torch.where(mask,value,torch.zeros_like(value)))
                 self.diag_last[key]=torch.where(active,value,self.diag_last.get(key,torch.zeros_like(value)))
             confirmed=b['gcs_tp_active'] if w.params.enable_tp_unlatch else b['gcs_tp']
             w._launch(_capture_fig10_pre_reset_v419,self.n,[
@@ -94,6 +98,7 @@ class V419EvalProbe:
         net=self.network.detach().cpu().tolist()
         sums={key:value.detach().cpu().tolist() for key,value in self.diag_sums.items()}
         lasts={key:value.detach().cpu().tolist() for key,value in self.diag_last.items()}
+        aoi_steps=self.aoi_valid_steps.detach().cpu().tolist()
         episodes=[]
         for i,(a,n) in enumerate(zip(data,net)):
             ret,length,safety,fp,tp,unc=a
@@ -117,10 +122,13 @@ class V419EvalProbe:
                 ('final_' if key in ('gcs_false_positive_cells','battery_empty_uavs',
                  'local_any_uav_true_targets','local_uav_uncertainty_sum_mean','local_gcs_target_gap')
                  else 'mean_step_' if key in ('env_aoi','env_alive_count') else 'sum_')+key:
-                float(lasts[key][i] if key in ('gcs_false_positive_cells','battery_empty_uavs',
+                (None if key=='env_aoi' and not aoi_steps[i] else
+                 float(lasts[key][i] if key in ('gcs_false_positive_cells','battery_empty_uavs',
                  'local_any_uav_true_targets','local_uav_uncertainty_sum_mean','local_gcs_target_gap')
-                 else values[i]/max(length,1) if key in ('env_aoi','env_alive_count') else values[i])
+                 else (values[i]/aoi_steps[i] if aoi_steps[i] else None) if key=='env_aoi'
+                 else values[i]/max(length,1) if key=='env_alive_count' else values[i]))
                 for key,values in sums.items()}
+            row['aoi_valid_steps']=int(aoi_steps[i])
             if any(v is not None and isinstance(v,float) and not math.isfinite(v) for v in row.values()):
                 raise RuntimeError('Nonfinite validation/test metric')
             episodes.append(row)
@@ -138,7 +146,15 @@ def summarize_episode_rows(rows:list[dict])->dict:
     valid_delivery=[r for r in rows if r['gcs_cohort_valid'] and r['gcs_data_unique_arrivals']]
     arrived=sum(r['gcs_data_unique_arrivals'] for r in valid_delivery)
     delay=sum(r['gcs_data_delay_sum_us'] for r in valid_delivery)
-    return dict(completed_episodes=count,mean_episode_return=mean('episode_return'),
+    diagnostics={}
+    for key in sorted({key for r in rows for key in r.get('diagnostics',{})}):
+        values=[r.get('diagnostics',{}).get(key) for r in rows]
+        valid=[v for v in values if v is not None]
+        if any(isinstance(v,bool) or not isinstance(v,(int,float)) or not math.isfinite(v)
+               for v in valid):raise ValueError('Invalid episode diagnostic: '+key)
+        diagnostics[key]=sum(valid)/len(valid) if valid else None
+    from baselines_clean.episode_summary_v421 import episode_summary
+    return dict(**episode_summary(rows),completed_episodes=count,mean_episode_return=mean('episode_return'),
         mean_gcs_true_targets=mean('gcs_true_targets'),
         mean_gcs_false_positive_cells=mean('gcs_false_positive_cells'),
         mean_gcs_uncertainty_sum=mean('gcs_uncertainty_sum'),
@@ -150,6 +166,5 @@ def summarize_episode_rows(rows:list[dict])->dict:
         valid_delivered_delay_sum_us=delay,
         invalid_cohort_episodes=sum(not r['gcs_cohort_valid'] for r in rows),
         pending_packets_at_cutoff=sum(r['gcs_pending_cohorts'] for r in rows),
-        diagnostics={key:sum(r['diagnostics'][key] for r in rows)/count
-            for key in rows[0].get('diagnostics',{})},
+        diagnostics=diagnostics,
         episode_records=rows)

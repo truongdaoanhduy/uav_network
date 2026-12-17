@@ -19,7 +19,7 @@ def test_failed_log_retains_point_and_retries_without_advancing_offset(tmp_path)
     assert json.loads((tmp_path/'wandb_pending_scalars.jsonl').read_text())['Training/q1_mean']==3.
     again=_Wandb();new=reporter(tmp_path,again)
     assert new.data['last_training_step']==5
-    assert again.runs[0].rows==[{'Training/vector_step':5,'Training/q1_mean':3.}]
+    assert again.runs[0].rows==[{'Training/vector_step':5,'Training/q1_mean':3.,'env_step':5*1024}]
 
 
 def test_init_and_finish_failure_do_not_abort_and_rollback_prunes_future(tmp_path):
@@ -47,7 +47,7 @@ def test_uncertain_sdk_delivery_replays_accepted_points_in_a_new_run(tmp_path, f
         r.run.finish=fail_finish
         with pytest.warns(RuntimeWarning):r.close()
     again=_Wandb();new=reporter(tmp_path,again)
-    assert again.runs[0].rows==[point]
+    assert again.runs[0].rows==[{**point,'env_step':5*1024}]
     assert new.data['run_id']!=previous
     assert new.data['previous_runs'][-1]['run_id']==previous
     new.close()

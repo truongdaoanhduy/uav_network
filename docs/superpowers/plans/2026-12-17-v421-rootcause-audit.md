@@ -12,9 +12,9 @@ change whenever the evidence does not determine the appropriate solution.
 
 - Keep historical V417–V420 locks immutable; scientific changes need a V421
   revision and explicit scientific-contract documentation.
-- Keep 8,100 allocated worlds per used evaluation GPU and 1,000 concurrent
-  held-out worlds. A proposed patch that silently returns to 100 execution
-  worlds does not satisfy the user's request.
+- Latest user override (17 Dec 2026): use exactly 4,000 allocated worlds per
+  evaluation GPU, 100 paired cases per checkpoint (40 checkpoints/GPU/wave),
+  and 1,000 concurrent held-out worlds. Preserve Q=200; fail if VRAM is busy.
 - Preserve decentralized actor privacy, FP32, first-terminal metric capture,
   packet custody, TTL, ACK/energy accounting, and best-validation-only testing.
 - No old checkpoint may silently acquire new actor/reward semantics.

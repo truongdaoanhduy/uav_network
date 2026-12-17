@@ -83,15 +83,17 @@ def test_t3_04_terminal_truncated_true_final_and_wrap_bit_exact():
 def test_t3_05_checkpoint_roundtrip_preserves_pending_and_rng():
     r=new_replay(T=5,E=2)
     for t in range(3):push(r,t)
-    # Unwritten capacity is allowed to contain NaN. Round-trip compares bits.
+    # Unwritten live capacity may contain NaN; V421 sanitizes snapshot copies only.
     r.obs[-1].fill_(float('nan'))
     state=r.state_dict()
     other=new_replay(T=5,E=2)
     other.load_state_dict(state)
     assert len(other)==len(r)
     for name in ('obs','pending_next','boundary_id','act_cont'):
-        left,right=getattr(other,name),getattr(r,name)
+        left,right=getattr(other,name),state['tensors'][name]
         assert torch.equal(left.view(torch.uint8),right.view(torch.uint8))
+    assert torch.isnan(r.obs[-1]).all()
+    assert not other.obs[3:].any()
     torch.manual_seed(44);a=r.sample(64)
     torch.manual_seed(44);b=other.sample(64)
     for key in ('obs','next_obs','terminated','truncated'):

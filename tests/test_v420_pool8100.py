@@ -11,17 +11,17 @@ def module(name):
 
 
 @pytest.mark.parametrize('count,gpus,want',[
-    (1,1,[(0,0,0,1)]),(81,1,[(0,0,0,81)]),
-    (82,2,[(0,0,0,81),(0,1,81,1)]),
-    (163,2,[(0,0,0,81),(0,1,81,81),(1,0,162,1)]),
-    (244,3,[(0,0,0,81),(0,1,81,81),(0,2,162,81),(1,0,243,1)]),
+    (1,1,[(0,0,0,1)]),(40,1,[(0,0,0,40)]),
+    (41,2,[(0,0,0,40),(0,1,40,1)]),
+    (81,2,[(0,0,0,40),(0,1,40,40),(1,0,80,1)]),
+    (121,3,[(0,0,0,40),(0,1,40,40),(0,2,80,40),(1,0,120,1)]),
 ])
 def test_schedule_never_drops_duplicates_or_shuffles_checkpoints(count,gpus,want):
     plan=module('schedule').plan_assignments(count,list(range(gpus)))
     assert [(p.wave,p.gpu,p.first_checkpoint,p.checkpoint_count) for p in plan]==want
-    assert all(p.allocated_envs==8100 and p.episodes_per_checkpoint==100 for p in plan)
+    assert all(p.allocated_envs==4000 and p.episodes_per_checkpoint==100 for p in plan)
     assert [(p.env_range(0)) for p in plan]==[(1,100)]*len(plan)
-    assert plan[0].env_range(plan[0].checkpoint_count-1)[1]==min(count,81)*100
+    assert plan[0].env_range(plan[0].checkpoint_count-1)[1]==min(count,40)*100
 
 
 @pytest.mark.parametrize('devices', [[],[0,0],[-1],[True]])

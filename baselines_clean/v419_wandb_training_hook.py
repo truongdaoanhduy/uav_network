@@ -49,14 +49,34 @@ class V419WandbTrainingHook:
 
     def attach(self,env,replay,agent):
         self.replay,self.agent=replay,agent
+        env._training_diagnostic_hook_v421=self
         if getattr(self.args,'compress_logs',False) or getattr(self.args,'hf_log_repo',None):
             from baselines_clean.log_archiver_v420 import LogArchiverV420
             self.archiver=LogArchiverV420(self.root,repo_id=getattr(self.args,'hf_log_repo',None),
                 minimum_bytes=getattr(self.args,'log_archive_bytes',8*1024*1024),
-                upload_interval_s=getattr(self.args,'hf_upload_interval_s',900))
+                upload_interval_s=getattr(self.args,'hf_upload_interval_s',180))
         if hasattr(env,'world'):
             from baselines_clean.rollout_diagnostics_v420 import RolloutDiagnosticsV420
             self.rollout=RolloutDiagnosticsV420(env,wrap_reset=True)
+        restored=getattr(env,'_training_diagnostics_restored_v421',None)
+        if restored is not None:self.load_state_dict(restored)
+
+    def state_dict(self):
+        return dict(schema='V421_TRAIN_DIAGNOSTIC_STATE_1',start_step=self.start_step,
+            sums={k:v.detach().cpu().clone() for k,v in self.sums.items()},
+            weights={k:v.detach().cpu().clone() for k,v in self.weights.items()},
+            previous=({k:v.detach().cpu().clone() for k,v in self.rollout.previous.items()}
+                      if self.rollout is not None else {}))
+
+    def load_state_dict(self,state):
+        from baselines_clean.diagnostic_state_v421 import validate_diagnostic_state
+        validate_diagnostic_state(state,num_envs=self.rollout.env.num_envs if self.rollout else 0,
+                                  keys=self.sums,warp=self.rollout is not None)
+        self.start_step=state['start_step']
+        for field in ('sums','weights'):
+            for key,value in getattr(self,field).items():value.copy_(state[field][key].to(value.device))
+        if self.rollout is not None:
+            self.rollout.previous={k:v.to(self.rollout.env.device).clone() for k,v in state['previous'].items()}
 
     def observe(self,info):
         if self.rollout is not None:

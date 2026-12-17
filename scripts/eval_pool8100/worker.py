@@ -26,27 +26,33 @@ def run_worker(request):
     import torch
     from scripts.v419_deferred_val100_test1000 import _source_check
     from baselines_clean.unified_e2e_common_v414 import configure_strict_fp32,resolve_device
-    from baselines_clean.unified_e2e_evaluation_v414 import _make_env,evaluate_vectorized
+    from baselines_clean.unified_e2e_evaluation_v414 import evaluate_vectorized
+    from baselines_clean.runtime_guards_v421 import make_env_v421 as _make_env
     from baselines_clean.unified_e2e_agents_v414 import build_agent
     from baselines_clean.v419_actor_bank import sha256_file
     from baselines_clean.v419_deferred_eval_metrics import V419EvalProbe,summarize_episode_rows
     from baselines_clean.evaluation_seed_bank_v420 import seed_bank_id
     from scripts.eval_pool8100.actors import install_batched_actors
     from scripts.eval_pool8100.worlds import prepare_paired_pool
+    from scripts.eval_pool8100.seeded_worlds_v421 import prepare_independent_seed_bank
+    from scripts.eval_pool8100.seed_metadata_v421 import PROTOCOL,case_seeds,independent_metadata
     from scripts.eval_pool8100.coordinator import evaluation_source_digest
     bank=request['bank']
     _source_check(bank)
     if request.get('evaluation_source_digest')!=evaluation_source_digest():
         raise ValueError('Worker evaluator implementation differs from coordinator')
+    from scripts.eval_pool8100.schedule import POOL_ENVS
+    from scripts.eval_pool8100.memory_v421 import pool_capacity
     n=request['allocated_envs']
     size=request.get('cohort_size',100)
     jobs=request['jobs']
-    if size!=100 or n!=8100 or not 1<=len(jobs)<=81:
-        raise ValueError('Production pool requires exactly 8100 envs and Val100 cohorts')
+    if size!=100 or n!=POOL_ENVS or not 1<=len(jobs)<=n//size:
+        raise ValueError('Production pool requires exactly 4000 envs and Val100 cohorts')
     configure_strict_fp32()
     device=resolve_device(request['device'])
     if device.type!='cuda':raise ValueError('Production pool requires CUDA')
     torch.cuda.set_device(device)
+    memory_preflight=pool_capacity(int(torch.cuda.mem_get_info(device)[0]),requested_envs=n)
     states=[]
     for job in jobs:
         snap=job['snapshot'];path=Path(job['bank_dir'])/snap['file']
@@ -63,24 +69,30 @@ def run_worker(request):
         states.append(state['actor_state'])
     start=time.perf_counter()
     seed=request['seed']
+    protocol=request.get('seed_protocol')
+    if protocol not in (None,PROTOCOL):raise ValueError('Unknown evaluation seed protocol')
     def make(count):
         return _make_env(use_warp=True,num_envs=count,obs_dim=91,cont_dim=5,disc_dim=8,
             horizon=1000,device=device,seed=seed,reward_mode='auto',strict_host_checks=False)
     try:
         pool=make(n)
-        reference=make(size)
+        reference=make(1 if protocol==PROTOCOL else size)
     except (MemoryError,torch.OutOfMemoryError) as exc:
-        raise MemoryError('8100-env evaluation cannot fit this GPU; use a GPU with more VRAM. '
+        raise MemoryError('4000-env evaluation cannot fit the free GPU memory. '
                           'Pool size was not reduced. '+str(exc)) from exc
-    prepare_paired_pool(pool,reference,size)
+    identity=None
+    if protocol==PROTOCOL:
+        identity=prepare_independent_seed_bank(pool,reference,case_seeds(seed,size),repeats=n//size)
+    else:prepare_paired_pool(pool,reference,size)
     del reference
+    torch.cuda.empty_cache()
     # Padding remains allocated but cannot generate episodes/traffic for metrics.
     pool.wp.to_torch(pool.world.buffers['done'])[len(jobs)*size:].fill_(1)
     agent=build_agent(algo=bank['algo'],share_param=bank['share_param'],num_agents=6,
         obs_dim=91,cont_dim=5,disc_dim=8,device=device,seed=44,num_envs=n,
         xy_geometry=bank['xy_geometry'],tau=bank['tau'],
         pre_tanh_reg=float(bank.get('pre_tanh_reg',0.)))
-    install_batched_actors(agent,states+[states[-1]]*(81-len(states)),size)
+    install_batched_actors(agent,states+[states[-1]]*(n//size-len(states)),size)
     torch.cuda.synchronize(device)
     init_s=time.perf_counter()-start
     probe=V419EvalProbe(pool)
@@ -98,6 +110,9 @@ def run_worker(request):
     for slot,job in enumerate(jobs):
         records=cohort_records(rows,slot,size)
         for row in records:row['eval_chunk_seed']=seed
+        if identity is not None:
+            for i,row in enumerate(records):
+                row.update(eval_seed=identity['case_seeds'][i],map_sha256=identity['case_map_sha256'][i])
         results.append(dict(vector_step=job['snapshot']['vector_step'],
             actor_sha256=job['snapshot']['sha256'],eval_seed_base=seed,
             requested_episodes=size,paired_seed_bank=True,eval_batch_envs=size,
@@ -108,9 +123,11 @@ def run_worker(request):
             pool=dict(device=str(device),allocated_envs=n,slot=slot,
                 env_first=slot*size+1,env_last=(slot+1)*size,
                 cohort_local_sensor_indices=True)))
-    return dict(schema='V420_POOL8100_WORKER_1',request_digest=request_digest(request),
+        if identity is not None:
+            results[-1].update(independent_metadata(seed,size,identity['case_map_sha256']))
+    return dict(schema='V421_POOL_WORKER_1',request_digest=request_digest(request),
         evaluation_source_digest=request['evaluation_source_digest'],
-        results=results,allocated_envs=n,active_envs=len(jobs)*size,
+        results=results,allocated_envs=n,active_envs=len(jobs)*size,memory_preflight=memory_preflight,
         initialization_s=init_s,rollout_s=rollout_s,
         active_env_steps_per_s=len(jobs)*size*1000/rollout_s,
         cuda_free_total_bytes=list(torch.cuda.mem_get_info(device)))

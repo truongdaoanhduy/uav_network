@@ -20,6 +20,12 @@ from baselines_clean.wandb_delivery_v420 import SafeWandbDeliveryV420
 SCHEMA='V419_WANDB_PLOTS_THREE_SECTIONS_1'
 SECTIONS=('Training','Evaluation','Test')
 TRAIN_KEYS={
+    'mean_episode_length':'episode_length',
+    'std_episode_return':'episode_return_std',
+    'episode_return_p25':'episode_return_p25',
+    'episode_return_median':'episode_return_median',
+    'episode_return_p75':'episode_return_p75',
+    'full15_success_rate':'full15_success_rate',
     'mean_episode_return':'episode_return',
     'mean_gcs_true_targets':'gcs_confirmed_targets',
     'mean_gcs_false_positive_cells':'gcs_false_positive_cells',
@@ -29,6 +35,12 @@ TRAIN_KEYS={
     'mean_gcs_e2e_delay_ms':'gcs_e2e_delay_ms',
 }
 EVAL_KEYS={
+    'mean_episode_length':'episode_length',
+    'std_episode_return':'episode_return_std',
+    'episode_return_p25':'episode_return_p25',
+    'episode_return_median':'episode_return_median',
+    'episode_return_p75':'episode_return_p75',
+    'full15_success_rate':'full15_success_rate',
     'mean_episode_return':'episode_return',
     'mean_gcs_true_targets':'gcs_confirmed_targets',
     'mean_gcs_false_positive_cells':'gcs_false_positive_cells',
@@ -207,6 +219,10 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
                       test_published=False,previous_runs=[])
             _atomic_json(self.path,data)
         self.data=data
+        envs=(config or {}).get('num_envs',data.get('train_envs',1024))
+        if type(envs) is not int or envs<1:raise ValueError('Invalid training environment count')
+        if 'train_envs' in data and data['train_envs']!=envs:raise ValueError('W&B training env count changed')
+        data['train_envs']=envs
         if data.get('delivery_pending', False):
             # SDK acceptance is not durable delivery. A failed finish or crash
             # must replay retained scalars, without an old SDK step suppressing them.
@@ -241,11 +257,12 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
                       console='off',disable_code=True,disable_git=True,
                       disable_job_creation=True,x_disable_stats=False,
                       x_disable_machine_info=False,init_timeout=20,finish_timeout=20))
+            self.run.define_metric('env_step',hidden=True)
             for sec,x in (('Training','Training/vector_step'),
                           ('Evaluation','Evaluation/vector_step'),
                           ('Test','Test/best_actor_step')):
                 self.run.define_metric(x,hidden=True)
-                self.run.define_metric(sec+'/*',step_metric=x,summary='last')
+                self.run.define_metric(sec+'/*',step_metric='env_step',summary='last')
         except Exception as error:
             self.delivery_error('init',error)
             self.run=None

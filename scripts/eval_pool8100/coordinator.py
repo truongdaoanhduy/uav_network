@@ -10,7 +10,7 @@ import time
 from dataclasses import asdict
 from pathlib import Path
 
-from scripts.eval_pool8100.schedule import plan_assignments,choose_devices
+from scripts.eval_pool8100.schedule import plan_assignments,choose_devices,POOL_ENVS
 from scripts.eval_pool8100.worker import request_digest
 
 ROOT=Path(__file__).resolve().parents[2]
@@ -20,6 +20,7 @@ def evaluation_source_digest(root=None):
     root=ROOT if root is None else Path(root)
     paths=sorted((root/'scripts/eval_pool8100').glob('*.py'))
     paths.append(root/'scripts/v419_deferred_val100_test1000.py')
+    paths.extend(sorted((root/'baselines_clean').glob('*.py')))
     h=hashlib.sha256()
     for path in paths:
         h.update(path.relative_to(root).as_posix().encode()+b'\0'+path.read_bytes())
@@ -28,13 +29,15 @@ def evaluation_source_digest(root=None):
 
 def pool_enabled(args):
     mode=getattr(args,'eval_backend','sequential')
-    if mode not in ('auto','sequential','pool8100'):raise ValueError('Unknown evaluation backend')
+    if mode not in ('auto','sequential','pool4000','pool8100'):raise ValueError('Unknown evaluation backend')
     cuda=str(args.device).startswith('cuda')
-    if mode=='pool8100' and not cuda:raise ValueError('pool8100 requires a CUDA device')
-    return mode=='pool8100' or (mode=='auto' and cuda)
+    if mode in ('pool4000','pool8100') and not cuda:raise ValueError('Pooled evaluation requires a CUDA device')
+    return mode in ('pool4000','pool8100') or (mode=='auto' and cuda)
 
 
 def test_batch_envs(args):
+    from scripts.eval_pool8100.seed_metadata_v421 import PROTOCOL
+    if getattr(args,'seed_protocol',None)==PROTOCOL:return args.test_episodes
     return args.test_episodes if pool_enabled(args) else args.eval_batch_envs
 
 
@@ -89,9 +92,9 @@ def run_concurrent(jobs, *, cache_paths=None):
 def verify_worker(result,request):
     from scripts.v419_deferred_val100_test1000 import _verify_aggregates
     from baselines_clean.evaluation_seed_bank_v420 import validate_seed_bank
-    if (result.get('schema')!='V420_POOL8100_WORKER_1' or
+    if (result.get('schema')!='V421_POOL_WORKER_1' or
             result.get('request_digest')!=request_digest(request) or
-            result.get('allocated_envs')!=8100 or
+            result.get('allocated_envs')!=request['allocated_envs'] or
             result.get('active_envs')!=100*len(request['jobs']) or
             len(result.get('results',[]))!=len(request['jobs'])):
         raise ValueError('Pool worker identity/shape mismatch')
@@ -110,13 +113,15 @@ def verify_worker(result,request):
             raise ValueError('Pool checkpoint evaluator implementation digest mismatch')
         _verify_aggregates(row,expected_count=100)
         validate_seed_bank(row,request['seed'],100,batch_envs=100)
+        if row.get('seed_protocol')!=request.get('seed_protocol'):
+            raise ValueError('Pool worker evaluation seed protocol mismatch')
         records=row['metrics']['episode_records']
         if [r.get('pool_world_id') for r in records]!=list(range(slot*100,(slot+1)*100)):
             raise ValueError('Pool worker mixed checkpoint cohort records')
     return result['results']
 
 
-def evaluate_validation_pool(*,bank,jobs,output_dir,gpu_spec='auto'):
+def evaluate_validation_pool(*,bank,jobs,output_dir,gpu_spec='auto',seed_protocol=None):
     import torch
     from scripts.v419_deferred_val100_test1000 import VAL_SEED,_source_check
     from baselines_clean.v419_actor_bank import _atomic_json
@@ -124,9 +129,9 @@ def evaluate_validation_pool(*,bank,jobs,output_dir,gpu_spec='auto'):
     if not jobs:return {}
     devices=choose_devices(gpu_spec,torch.cuda.device_count())
     plan=plan_assignments(len(jobs),devices)
-    root=Path(output_dir)/'pool8100'
+    root=Path(output_dir)/'pool4000'
     root.mkdir(parents=True,exist_ok=True)
-    plan_data=dict(schema='V420_POOL8100_PLAN_1',allocated_envs_per_gpu=8100,
+    plan_data=dict(schema='V421_POOL4000_PLAN_1',allocated_envs_per_gpu=POOL_ENVS,
         episodes_per_checkpoint=100,gpu_devices=devices,
         assignments=[asdict(a) for a in plan],
         jobs=[dict(vector_step=j['snapshot']['vector_step'],sha256=j['snapshot']['sha256'],
@@ -142,7 +147,8 @@ def evaluate_validation_pool(*,bank,jobs,output_dir,gpu_spec='auto'):
                         assignment.first_checkpoint+assignment.checkpoint_count]
             request=dict(bank=bank,jobs=subset,seed=VAL_SEED,
                 evaluation_source_digest=source_digest,
-                device=f'cuda:{assignment.gpu}',allocated_envs=8100,cohort_size=100)
+                device=f'cuda:{assignment.gpu}',allocated_envs=assignment.allocated_envs,cohort_size=100)
+            if seed_protocol is not None:request['seed_protocol']=seed_protocol
             stem=f'wave{wave:04d}_gpu{assignment.gpu:02d}_{request_digest(request)[:16]}'
             request_path=root/(stem+'.request.json')
             result_path=root/(stem+'.result.json')

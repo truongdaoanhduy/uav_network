@@ -53,6 +53,10 @@ def save_full_checkpoint(
         "best_eval_return": float(best_eval_return),
         "training_fig10_state": training_fig10_state,
         "training_top20_state": training_top20_state,
+        "training_diagnostics_state_v421": (env._training_diagnostic_hook_v421.state_dict()
+            if hasattr(env,'_training_diagnostic_hook_v421') else None),
+        "training_window_state_v421": (env._training_window_state_v421()
+            if hasattr(env,'_training_window_state_v421') else None),
         "obs": obs.detach().cpu().clone(),
         "agent_state": agent_state,
         "replay_state": replay.state_dict(),
@@ -126,6 +130,8 @@ def load_full_checkpoint(
 
     env._training_fig10_restored_state = ckpt.get('training_fig10_state')
     env._training_top20_restored_state = ckpt.get('training_top20_state')
+    env._training_diagnostics_restored_v421=ckpt.get('training_diagnostics_state_v421')
+    env._training_window_restored_v421=ckpt.get('training_window_state_v421')
     if device.type == 'cuda':
         # Restore makes large temporary CUDA copies. Return their unused cache
         # to the driver before Warp requests kernel launch/local-memory space.

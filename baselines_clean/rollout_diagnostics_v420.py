@@ -11,7 +11,14 @@ from zhang_xue.gpu.state_v67 import wp
 REWARD_NAMES=('local_ds_cognition','gcs_ds_discovery','new_false_positive',
               'held_false_positive','failure_and_safety','blocked_motion','radio_airtime','aoi')
 NET_COUNTERS={'retry':'stats_retry','drop':'stats_drop','ttl':'stats_ttl','loop':'stats_loop',
-              'mac_ack':'stats_mac_ack','gcs_arrivals':'stats_gcs','gcs_hops':'stats_gcs_hops_v312'}
+              'mac_ack':'stats_mac_ack','gcs_arrivals':'stats_gcs','gcs_hops':'stats_gcs_hops_v312',
+              'peer':'stats_peer','e2e_ack':'stats_e2e',
+              'retransmit_started':'stats_retransmit_started_v393',
+              'ack_phy_ok':'source_direct_ack_phy_ok','ack_phy_fail':'source_direct_ack_phy_fail',
+              'gcs_requested':'pdr_gcs_requested','gcs_admitted':'pdr_gcs_admitted',
+              'gcs_offered':'pdr_gcs_offered','gcs_received':'pdr_gcs_received',
+              'control_generated':'stats_control_generated_v312',
+              'gcs_delay_us':'stats_gcs_delivery_delay_us_v312','gcs_bits':'stats_gcs_delivery_bits_v312'}
 INFO_KEYS=('aoi','alive_count','energy_j','battery_delta_j','retirement_writeoff_j',
            'radio_energy_j','avoidable_radio_j','gcs_tx_count','gcs_information_gain')
 ENV_DIAGNOSTICS=tuple('reward_'+k for k in REWARD_NAMES)+(

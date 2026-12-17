@@ -1,0 +1,40 @@
+diff --git a/warp/native/clang/clang.cpp b/warp/native/clang/clang.cpp
+index e19c8e7..bef94e6 100644
+--- a/warp/native/clang/clang.cpp
++++ b/warp/native/clang/clang.cpp
+@@ -74,6 +74,12 @@ extern "C" __double2 __sincos_stret(double);
+ extern "C" __float2 __sincosf_stret(float);
+ #endif  // defined(__APPLE__)
+ 
++#if defined(__linux__) && defined(__x86_64__)
++// Compiler runtime fallbacks when a host has no F16C/AVX instructions.
++extern "C" float __extendhfsf2(_Float16);
++extern "C" _Float16 __truncsfhf2(float);
++#endif
++
+ extern "C" {
+ 
+ // GDB and LLDB support debugging of JIT-compiled code by observing calls to __jit_debug_register_code()
+@@ -447,10 +453,8 @@ static std::unique_ptr<clang::CompilerInstance> create_compiler(
+         }
+ 
+ #if defined(__x86_64__) || defined(_M_X64)
+-        // F16C is required for _Float16 conversions in builtin.h. Duplicate
+-        // flags are harmless (last-wins semantics), so add unconditionally.
+-        args.push_back("-target-feature");
+-        args.push_back("+f16c");
++        // V421 non-AVX CPU experiment: never force unsupported F16C.
++        // FP32 kernels require no half conversion instructions.
+ #endif
+ 
+ #if defined(__aarch64__) || defined(_M_ARM64)
+@@ -1199,6 +1203,9 @@ static int load_obj_buffer(std::unique_ptr<llvm::MemoryBuffer> buffer, const cha
+             // Keep this table function-only on Windows ARM64. RTDyld can create
+             // long-branch stubs for calls into warp-clang.dll, but not for
+             // page-relative data references. Do not add data symbols here.
++#if defined(__linux__) && defined(__x86_64__)
++            SYMBOL(__extendhfsf2), SYMBOL(__truncsfhf2),
++#endif
+             SYMBOL(printf), SYMBOL(puts), SYMBOL(putchar), SYMBOL_T(abs, int (*)(int)), SYMBOL(llabs), SYMBOL(fmodf),
+                 SYMBOL_T(fmod, double (*)(double, double)), SYMBOL(logf), SYMBOL_T(log, double (*)(double)),
+                 SYMBOL(log2f), SYMBOL_T(log2, double (*)(double)), SYMBOL(log10f), SYMBOL_T(log10, double (*)(double)),

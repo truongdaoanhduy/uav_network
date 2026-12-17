@@ -19,7 +19,7 @@ JSON_FILES=('heldout_test.json','best_validation.json','complete.json','RESUME_L
 
 class LogArchiverV420:
     def __init__(self,root,*,repo_id=None,minimum_bytes=8*1024*1024,
-                 upload_interval_s=900,token=None,api=None,clock=time.monotonic):
+                 upload_interval_s=180,token=None,api=None,clock=time.monotonic):
         packages = ('zstandard', 'pyarrow') + (('huggingface_hub',) if repo_id else ())
         for package in packages:
             if importlib.util.find_spec(package) is None:
@@ -29,26 +29,43 @@ class LogArchiverV420:
         self.repo_id=repo_id;self.minimum_bytes=minimum_bytes;self.interval=upload_interval_s
         self.token=token;self.api=api;self.clock=clock;self.last_upload=0.;self.next_retry=0.
         self.failure_count=0;self.stop=threading.Event();self.event=threading.Event()
-        self.session=uuid4().hex
-        self.prefix='runs/'+self.root.name+'/'+self.session
-        self.state_path=self.root/('hf_archive_'+self.session+'.json')
-        self.state=dict(schema='V420_LOG_ARCHIVE_SESSION_1',repo_id=repo_id,
-            prefix=self.prefix,files={},status='LOCAL',compression='zstd-6',
-            source_parent_run=str(self.root),remote_delivery_confirmed=False)
+        self.lock=threading.RLock();self.last_compact=self.clock();self.json_hashes={}
+        self.flush_interval=min(180.,self.interval)
+        self.state_path=self.root/'hf_archive_state_v421.json'
+        if self.state_path.exists():
+            self.state=json.loads(self.state_path.read_text())
+            if (self.state.get('schema')!='V421_LOG_ARCHIVE_SESSION_1'
+                    or self.state.get('repo_id')!=repo_id or not isinstance(self.state.get('files'),dict)):
+                raise ValueError('Existing log archive contract mismatch')
+            self.session=self.state['session'];self.prefix=self.state['prefix']
+        else:
+            self.session=uuid4().hex
+            self.prefix='runs/'+self.root.name+'/'+self.session
+            self.state=dict(schema='V421_LOG_ARCHIVE_SESSION_1',repo_id=repo_id,session=self.session,
+                prefix=self.prefix,files={},status='LOCAL',compression='zstd-6-lossless',
+                source_parent_run=str(self.root),remote_delivery_confirmed=False)
+            _atomic_json(self.state_path,self.state)
         self.thread=threading.Thread(target=self._worker,name='uav-log-archive',daemon=True)
         self.thread.start()
 
     def notify(self):self.event.set()
 
     def _candidates(self,force=False):
+        now=self.clock()
+        timed_flush=force or now-self.last_compact>=self.flush_interval
         result=[]
         for name in JOURNALS:
             path=self.root/name
             if not path.exists() and not archive_dir(path).exists():continue
-            compact_journal(path,minimum_bytes=self.minimum_bytes,force=force)
+            compact_journal(path,minimum_bytes=self.minimum_bytes,force=timed_flush)
             folder=archive_dir(path)
             if folder.exists():
-                result.extend(p for p in folder.iterdir() if p.suffix in ('.zst','.parquet') or p.name=='index.json')
+                index=folder/'index.json'
+                if index.exists():
+                    result.append(index)
+                    result.extend(folder/e['file'] for e in json.loads(index.read_text())['shards']
+                                  if e['compression']=='zstd')
+        if timed_flush:self.last_compact=now
         import zstandard as zstd
         folder=self.root/'compressed_json';folder.mkdir(exist_ok=True)
         for name in JSON_FILES:
@@ -56,9 +73,12 @@ class LogArchiverV420:
             if not path.is_file():continue
             raw=path.read_bytes();json.loads(raw)
             destination=folder/(name+'.zst')
-            data=zstd.ZstdCompressor(level=6,write_checksum=True).compress(raw)
-            from baselines_clean.compressed_journal_v420 import _atomic
-            _atomic(destination,data)
+            digest=hashlib.sha256(raw).hexdigest()
+            if self.json_hashes.get(name)!=digest or not destination.exists():
+                data=zstd.ZstdCompressor(level=6,write_checksum=True).compress(raw)
+                from baselines_clean.compressed_journal_v420 import _atomic
+                _atomic(destination,data)
+                self.json_hashes[name]=digest
             result.append(destination)
         return sorted(result)
 
@@ -84,6 +104,10 @@ class LogArchiverV420:
                 data=path.read_bytes();digest=hashlib.sha256(data).hexdigest()
                 operations.append(CommitOperationAdd(path_in_repo=self.prefix+'/'+relative,path_or_fileobj=data))
                 confirmed.append((relative,digest))
+            manifest=dict(schema='V421_HF_ARCHIVE_MANIFEST_1',prefix=self.prefix,
+                session=self.session,files={**self.state['files'],**dict(confirmed)})
+            operations.append(CommitOperationAdd(path_in_repo=self.prefix+'/archive_manifest_v421.json',
+                path_or_fileobj=json.dumps(manifest,sort_keys=True).encode()))
             result=self.api.create_commit(repo_id=self.repo_id,repo_type='dataset',operations=operations,
                 commit_message=f'V420 log batch {self.session[:8]} ({len(batch)} files)')
             self.state['files'].update(confirmed)
@@ -91,9 +115,12 @@ class LogArchiverV420:
             _atomic_json(self.state_path,self.state)
 
     def process(self,*,force=False):
+        with self.lock:return self._process(force=force)
+
+    def _process(self,*,force=False):
         candidates=self._candidates(force=force)
         now=self.clock()
-        if self.repo_id and now>=self.next_retry and (force or now-self.last_upload>=self.interval):
+        if self.repo_id and (force or now>=self.next_retry) and (force or now-self.last_upload>=self.interval):
             try:
                 self._upload(candidates)
                 self.last_upload=now;self.failure_count=0
@@ -116,13 +143,14 @@ class LogArchiverV420:
             closing=self.stop.is_set()
             try:self.process(force=closing)
             except Exception as error:
-                self.state.update(status='LOCAL_ARCHIVE_ERROR',error_type=type(error).__name__)
-                _atomic_json(self.state_path,self.state)
+                with self.lock:
+                    self.state.update(status='LOCAL_ARCHIVE_ERROR',error_type=type(error).__name__)
+                    _atomic_json(self.state_path,self.state)
             if closing:break
 
     def close(self,timeout=30):
         self.stop.set();self.event.set();self.thread.join(timeout=timeout)
         if self.thread.is_alive():
-            self.state.update(status='WORKER_PENDING',remote_delivery_confirmed=False)
-            _atomic_json(self.state_path,self.state)
+            # A timed-out worker retains ownership. Do not race its state write.
+            return dict(self.state,status='WORKER_PENDING',remote_delivery_confirmed=False)
         return dict(self.state)

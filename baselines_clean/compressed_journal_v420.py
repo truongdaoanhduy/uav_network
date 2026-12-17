@@ -110,31 +110,59 @@ def compact_journal(path,*,minimum_bytes=8*1024*1024,force=False):
                                            original_sha256=hashlib.sha256(raw).hexdigest())).encode())
             _atomic(path,raw[len(complete):])
             _atomic(folder/'index.json',json.dumps(index).encode())
-            intent.unlink()
-        pending=[dict(e) for e in index['shards'] if e['compression']=='none']
-    for entry in pending:
-        raw=(folder/entry['file']).read_bytes()
-        if hashlib.sha256(raw).hexdigest()!=entry['raw_sha256']:raise ValueError('Pending shard hash mismatch')
-        compressed=zstd.ZstdCompressor(level=6,write_checksum=True).compress(raw)
-        final=entry['file'].replace('.pending.jsonl','.jsonl.zst')
-        _atomic(folder/final,compressed)
-        rows=[_flatten(json.loads(line)) for line in raw.splitlines()]
-        keys=sorted({key for row in rows for key in row})
-        table=pa.Table.from_pylist([{key:row.get(key) for key in keys} for row in rows])
-        parquet=folder/final.replace('.jsonl.zst','.parquet')
-        temporary=parquet.with_suffix('.tmp')
-        pq.write_table(table,temporary,compression='zstd',compression_level=6)
+            _durable_unlink(intent)
+        pending=[(dict(e),(folder/e['file']).read_bytes())
+                 for e in index['shards'] if e['compression']=='none']
+    for entry,raw in pending:
+        _publish_pending(path,entry,raw,zstd,pa,pq)
+    with journal_lock(path):
+        return [folder/e['file'] for e in _index(path)['shards'] if e['compression']=='zstd']
+
+
+def _durable_unlink(path):
+    path=Path(path);path.unlink(missing_ok=True)
+    descriptor=os.open(path.parent,os.O_RDONLY)
+    try:os.fsync(descriptor)
+    finally:os.close(descriptor)
+
+
+def _publish_pending(path,entry,raw,zstd,pa,pq):
+    if hashlib.sha256(raw).hexdigest()!=entry['raw_sha256']:
+        raise ValueError('Pending shard hash mismatch')
+    compressed=zstd.ZstdCompressor(level=12,write_checksum=True).compress(raw)
+    final=entry['file'].replace('.pending.jsonl','.jsonl.zst')
+    rows=[]
+    for line in raw.splitlines():
+        flat=_flatten(json.loads(line))
+        # Scalar columns are an analysis view; the exact raw record retains
+        # lists, nested records, nulls and dotted-key collisions losslessly.
+        flat['__raw_json_v421']=line.decode('utf8')
+        rows.append(flat)
+    keys=sorted({key for row in rows for key in row})
+    table=pa.Table.from_pylist([{key:row.get(key) for key in keys} for row in rows])
+    # A checkpoint rollback may retire the original folder during compression.
+    # Stage outside that folder, then revalidate the indexed entry under lock.
+    temporary=path.with_name(path.name+'.'+uuid4().hex+'.parquet.tmp')
+    try:
+        pq.write_table(table,temporary,compression='zstd',compression_level=12)
         with temporary.open('rb') as stream:os.fsync(stream.fileno())
-        os.replace(temporary,parquet)
         with journal_lock(path):
             index=_index(path)
-            current=next(e for e in index['shards'] if e['file']==entry['file'])
+            current=next((e for e in index['shards'] if e['file']==entry['file']),None)
+            if current is None:return
+            if current['raw_sha256']!=entry['raw_sha256']:
+                raise ValueError('Pending journal identity changed during compression')
+            folder=archive_dir(path)
+            parquet=folder/final.replace('.jsonl.zst','.parquet')
+            _atomic(folder/final,compressed)
+            os.replace(temporary,parquet)
             current.update(file=final,compression='zstd',compressed_bytes=len(compressed),
                 compressed_sha256=hashlib.sha256(compressed).hexdigest(),rows=len(rows),
                 parquet_file=parquet.name,parquet_sha256=hashlib.sha256(parquet.read_bytes()).hexdigest())
             _atomic(folder/'index.json',json.dumps(index,indent=2).encode())
-            (folder/entry['file']).unlink(missing_ok=True)
-    return [folder/e['file'] for e in _index(path)['shards'] if e['compression']=='zstd']
+            _durable_unlink(folder/entry['file'])
+    finally:temporary.unlink(missing_ok=True)
+
 
 
 def recover_rotation(path):
@@ -145,4 +173,4 @@ def recover_rotation(path):
     raw=path.read_bytes() if path.exists() else b''
     if raw!=tail and hashlib.sha256(raw).hexdigest()!=data['original_sha256']:
         raise ValueError('Journal changed during interrupted rotation')
-    _atomic(path,tail);_atomic(folder/'index.json',json.dumps(data['index']).encode());intent.unlink()
+    _atomic(path,tail);_atomic(folder/'index.json',json.dumps(data['index']).encode());_durable_unlink(intent)

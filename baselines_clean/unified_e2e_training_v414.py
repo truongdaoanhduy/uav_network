@@ -3,10 +3,10 @@ from __future__ import annotations
 from baselines_clean.unified_e2e_common_v414 import *
 from baselines_clean.unified_e2e_agents_v414 import *
 from baselines_clean.unified_e2e_checkpoint_v414 import *
-from baselines_clean.unified_e2e_evaluation_v414 import evaluate_vectorized, _make_env, _async_eval_worker
+from baselines_clean.unified_e2e_evaluation_v414 import evaluate_vectorized, _async_eval_worker
+from baselines_clean.runtime_guards_v421 import make_env_v421 as _make_env
 from baselines_clean.transition_validation_v415 import validate_training_transition
 from baselines_clean.async_best_policy_v420 import async_eval_worker_v420
-
 @dataclass
 class RunSummary:
     algo: str
@@ -21,7 +21,6 @@ class RunSummary:
     wall_s: float
     env_sps: float
     last_eval: Optional[Dict[str, float]]
-
 
 def _fmt_eval_optional_v405(value: object, digits: int = 2) -> str:
     """Undefined all-dead AoI is reported as N/A instead of crashing."""
@@ -217,6 +216,15 @@ def run_training_process(
 
     t_start = time.perf_counter()
     t_log = t_start
+    saved_window=getattr(env,'_training_window_restored_v421',None)
+    if saved_window is not None:
+        acc_reward.copy_(saved_window['reward'].to(device));acc_invalid.copy_(saved_window['invalid'].to(device))
+        acc_steps_in_window=saved_window['steps'];acc_updates=saved_window['updates']
+        t_log-=saved_window['elapsed_s']
+    env._training_window_state_v421=lambda:dict(schema='V421_TRAIN_WINDOW_STATE_1',
+        reward=acc_reward.detach().cpu().clone(),invalid=acc_invalid.detach().cpu().clone(),
+        steps=acc_steps_in_window,updates=acc_updates,
+        elapsed_s=max(0.,time.perf_counter()-t_log) if acc_steps_in_window else 0.)
     completed_step = start_step
 
     try:
