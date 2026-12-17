@@ -10,6 +10,10 @@ def launch_dual_seed_mode(args: argparse.Namespace) -> int:
     if any(bool(getattr(args,k,False)) for k in
            ('training_fig10_metrics','actor_snapshot_every','training_top20','wandb_online','pre_tanh_reg')):
         raise ValueError('V419 tracking options require the supported single_gpu protocol')
+    if (getattr(args,'compress_logs',False) or getattr(args,'hf_log_repo',None)
+            or getattr(args,'hf_upload_interval_s',900.) != 900.
+            or getattr(args,'log_archive_bytes',8*1024*1024) != 8*1024*1024):
+        raise ValueError('Compressed logging/HF options require the supported single_gpu protocol')
     if not torch.cuda.is_available() or torch.cuda.device_count() < 2:
         raise RuntimeError(
             f"--mode dual_seed requires >=2 CUDA GPUs, found "

@@ -25,7 +25,9 @@ def test_dual_seed_namespaces_files_and_preserves_replay_capacity(monkeypatch,tm
 
 
 @pytest.mark.parametrize('flag,value',[('resume_from',Path('old.pt')),('wandb_online',True),
-    ('training_fig10_metrics',True),('actor_snapshot_every',150),('training_top20',True)])
+    ('training_fig10_metrics',True),('actor_snapshot_every',150),('training_top20',True),
+    ('compress_logs',True),('hf_log_repo','owner/private-logs'),
+    ('hf_upload_interval_s',180.),('log_archive_bytes',1024*1024)])
 def test_direct_launcher_refuses_unsupported_single_run_options(monkeypatch,flag,value):
     seen=gpu_launcher(monkeypatch);cfg=runner.build_parser().parse_args([]);setattr(cfg,flag,value)
     with pytest.raises(ValueError):runner.launch_dual_seed_mode(cfg)
