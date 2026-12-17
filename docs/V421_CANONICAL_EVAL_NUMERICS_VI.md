@@ -44,3 +44,37 @@ Core comparator cũ được giữ để đọc bằng chứng lịch sử, khô
 
 Các kết quả focused/full-suite/CUDA sau tích hợp phải đọc theo đúng SHA
 trong báo cáo bàn giao. Chưa gán ca E1 hoặc các lượt ee59dc6 cho bản mới.
+
+
+## Phát hiện Test1000 ngày18/12/2026 — chưa coi tương đương kết quả cũ
+
+Test1000 mới đã hoàn tất1000world/1000episode cùng lúc, chọn Actor step0 bằng
+Val100 trước Test. Đây là fixture train8bước, không phải policy đã hội tụ.
+Mean GCS3,852/15, full15 success0%, return−211268,16.
+
+Đối chiếu với Test1000 tại f297f10: các tensor Actor có cùng SHA256
+5423b3ab53402597704040a32be65df94b52d35d569cf060e8be42fdfda1a80b;
+1000seed và1000map hash giống nhau. File checkpoint và evaluator digest khác,
+được giữ nguyên; không đổi fingerprint để ép hai nguồn thành cùng một nguồn.
+
+Trong7trường kết quả đã kiểm,49episode khác ít nhất một trường:48return,
+40safety,31uncertainty,18offered DATA,19received DATA,7GCS true targets,
+1GCS false-positive count. Có ca seed2000000185 đổi8→2true targets.
+Mean GCS của lượt cũ3,862/15 so với3,852/15 của V2; không được giấu khác biệt
+cục bộ lớn bằng chênh lệch trung bình nhỏ. Năm tổng năng lượng còn khác cả
+precision cộng dồn nên không dùng riêng chúng để kết luận nguyên nhân vật lý.
+
+Các phép đối chiếu *trong* V2 vẫn PASS: MATD3/MASAC Val100 batch100vs50 và
+hai cohort pool với đối chứng độc lập đủ1000tick không có khác biệt được bộ
+so sánh phát hiện. Điều này không chứng minh V2 tương đương Test native1000 cũ.
+Ca kiểm soát seed2000000185 đã chạy đủ1000tick trên cùng E1, cùng Actor,
+seed/map/observation ban đầu giống byte, cùng bộ cộng energy FP64. Chỉ đổi
+Actor native1000 và pool40x100 đã tái hiện đúng8vs2targets. Hành động bắt đầu
+khác tick1, vị trí tick3, hành động rời rạc tick514 và true-target count tick517.
+Đây là bằng chứng nhân quả của một ca, không phải chứng minh từng ca trong
+49episode đều cùng cơ chế chi tiết. Đang chờ chủ dự án chọn chuẩn số học
+cho đối chiếu kết quả cũ; chưa coi hai giao thức tương đương.
+
+Không trộn hai protocol trên cùng kết luận benchmark. Cờ legacy_v420 dành
+cho bank seed cũ; nó không phải công tắc khôi phục Actor native1000 trong khi
+vẫn giữ bank independent V421. Nhánh sửa chưa được merge main.

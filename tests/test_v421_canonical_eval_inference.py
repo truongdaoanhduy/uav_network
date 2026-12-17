@@ -32,10 +32,18 @@ def test_reference_matches_production_full_pipeline_at_the_same_logical_rows():
     obs=torch.randn((3,6,91),dtype=torch.float32)
     indices=torch.tensor([3999,0,1])
     full=torch.zeros((4000,6,91));full[indices]=obs
-    expected=fast.act(full)
     proxy=CanonicalEvalInferenceV421(agent,num_envs=3,episode_offset=3999)
-    got=proxy.act(obs)
-    assert all(torch.equal(g,e[indices]) for g,e in zip(got,expected))
+    # Production evaluate_vectorized enters inference_mode for both paths.
+    # Construct the models outside that context, as the real evaluator does.
+    with torch.inference_mode():
+        expected=fast.act(full)
+        got=proxy.act(obs)
+    assert all(torch.equal(g,e[indices]) for g,e in zip(got,expected)), {
+        'max_cont_error':float((got[0]-expected[0][indices]).abs().max()),
+        'discrete_mismatches':int((got[1]!=expected[1][indices]).sum()),
+        'expected_inference':expected[0].is_inference(),
+        'actual_inference':got[0].is_inference(),
+    }
     assert tuple(proxy.staging.shape)==(4000,6,91)
 
 def test_reference_chunk_partition_keeps_logical_episode_rows():
