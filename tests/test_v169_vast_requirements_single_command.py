@@ -49,8 +49,8 @@ def test_pip_requirements_uses_cuda12_warp_compatible_with_r550():
     packages = dependency_lines()
     assert "--extra-index-url https://download.pytorch.org/whl/cu118" in packages
     assert (
-        "warp-lang @ https://github.com/NVIDIA/warp/releases/download/v1.18.0/"
-        "warp_lang-1.18.0%2Bcu12-py3-none-manylinux_2_28_x86_64.whl"
+        "warp-lang @ https://github.com/NVIDIA/warp/releases/download/v1.20.1/"
+        "warp_lang-1.20.1%2Bcu12-py3-none-manylinux_2_28_x86_64.whl#sha256=14042fd2f40010f0a1a2cc4d1e5458b27612861a23585127ea34c826b822014f"
     ) in packages
     assert not any(line.startswith("warp-lang==") for line in packages)
 

@@ -4,12 +4,13 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")" && pwd)"
 cd "$root"
 install=false; check_only=false; prepare_data=false; test_all=false; cpu_gate=false; cpu_gate_datamule=false; cpu_gate_v67=false; qa=false
-gpu_gate=false; gpu_packet_gate=false; gpu=false; dry_run=false
+gpu_gate=false; gpu_packet_gate=false; gpu=false; dry_run=false; with_extras=false
 seed=44; episodes=4
 while (( $# )); do
   case "$1" in
     --install) install=true ;;
     --gpu) gpu=true; install=true ;;
+    --with-extras) with_extras=true; install=true ;;
     --check-only) check_only=true ;;
     --prepare-data) prepare_data=true ;;
     --test) test_all=true ;;
@@ -23,7 +24,7 @@ while (( $# )); do
     --seed) shift; seed="${1:?missing seed}" ;;
     --episodes) shift; episodes="${1:?missing episodes}" ;;
     -h|--help)
-      echo 'Usage: bash setup.sh [--install] [--gpu] [--prepare-data] [--check-only] [--test] [--cpu-gate] [--cpu-gate-datamule] [--cpu-gate-v67] [--gpu-gate] [--gpu-packet-gate] [--qa] [--dry-run] [--seed N] [--episodes N]'
+      echo 'Usage: bash setup.sh [--install] [--gpu] [--with-extras] [--prepare-data] [--check-only] [--test] [--cpu-gate] [--cpu-gate-datamule] [--cpu-gate-v67] [--gpu-gate] [--gpu-packet-gate] [--qa] [--dry-run] [--seed N] [--episodes N]'
       exit 0 ;;
     *) echo "Unknown setup option: $1" >&2; exit 2 ;;
   esac
@@ -36,6 +37,7 @@ requirements_profile=requirements/cpu.txt
 if "$gpu"; then requirements_profile=requirements.txt; fi
 if "$dry_run"; then
   echo "PLAN: pinned requirements profile: $requirements_profile (no installs in dry-run)."
+  echo "PLAN: optional requirements/extras.txt requested=$with_extras."
   echo 'PLAN: algorithm core + seven-radio package install (only when requested), local synthetic data, optional tests and CPU gates.'
   echo 'PLAN: no external dataset required; optional HTTPS sources require SHA-256; outputs ignored by Git.'
   echo "PLAN: install=$install gpu=$gpu check=$check_only data=$prepare_data tests=$test_all cpu_gate=$cpu_gate cpu_gate_datamule=$cpu_gate_datamule cpu_gate_v67=$cpu_gate_v67 gpu_gate=$gpu_gate gpu_packet_gate=$gpu_packet_gate qa=$qa seed=$seed episodes=$episodes"
@@ -43,14 +45,15 @@ if "$dry_run"; then
 fi
 python_bin="${PYTHON:-python3}"
 if "$install"; then
-  # Both pinned Torch profiles provide wheels on Python 3.10–3.12.
-  if ! "$python_bin" -c 'import sys; v=sys.version_info[:2]; sys.exit(0 if (3,10)<=v<=(3,12) else 1)'; then
-    echo "Python version unsupported for $requirements_profile: use Python 3.10–3.12." >&2
+  # Warp 1.20.1 requires Python 3.11; these runtime profiles are tested on 3.11–3.12.
+  if ! "$python_bin" -c 'import sys; v=sys.version_info[:2]; sys.exit(0 if (3,11)<=v<=(3,12) else 1)'; then
+    echo "Python version unsupported for $requirements_profile: use Python 3.11–3.12." >&2
     exit 2
   fi
   "$python_bin" -m venv "$root/.venv"
   python_bin="$root/.venv/bin/python"
   "$python_bin" -m pip install -r "$root/$requirements_profile"
+  if "$with_extras"; then "$python_bin" -m pip install -r "$root/requirements/extras.txt"; fi
 elif [[ -x "$root/.venv/bin/python" ]] && [[ -z "${PYTHON:-}" ]]; then
   python_bin="$root/.venv/bin/python"
 fi

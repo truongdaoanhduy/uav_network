@@ -51,7 +51,7 @@ def test_v260_cpu_gpu_scientific_pins_match_except_torch():
         contents = lines(name)
         assert f"--extra-index-url https://download.pytorch.org/whl/{index}" in contents
         assert any(s.startswith("warp-lang @ https://github.com/NVIDIA/warp/releases/"
-                                "download/v1.18.0/") for s in contents)
+                                "download/v1.20.1/") for s in contents)
         assert "-e ." in contents and "-e ./research/zhang_xue" in contents
 
 
@@ -76,7 +76,8 @@ def test_v260_historical_kaggle_gate_pins_remain_available_by_opt_in():
     combined = pins(GPU) | pins(EXTRAS)
     for package, expected in PROJECT_PINS.items():
         if canonicalize_name(package) == "warp-lang":
-            assert any("warp_lang-1.18.0%2Bcu12" in s for s in lines(GPU))
+            assert expected == "1.18.0+cu12"  # Archived V226 gate retains its original contract.
+            assert any("warp_lang-1.20.1%2Bcu12" in s for s in lines(GPU))
         else:
             assert combined[canonicalize_name(package)] == f"=={expected}"
 
