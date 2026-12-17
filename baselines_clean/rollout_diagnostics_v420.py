@@ -20,6 +20,7 @@ ENV_DIAGNOSTICS=tuple('reward_'+k for k in REWARD_NAMES)+(
     'gcs_false_positive_cells','terminal_unsafe','terminal_battery_empty','terminal_success',
     'terminal_horizon','terminal_mac_overflow',
     'local_any_uav_true_targets','local_uav_uncertainty_sum_mean','local_gcs_target_gap',
+    'reward_live_confirmation_adjustment','live_confirmation_drop_events','live_confirmation_reacquired_events',
 )+tuple('net_'+k+'_events' for k in NET_COUNTERS)+tuple('env_'+k for k in INFO_KEYS)
 
 
@@ -41,6 +42,10 @@ class RolloutDiagnosticsV420:
         for field,key in [('v288_cognitive_bonus','reward_cognitive_subcomponent'),
                           ('v288_discovery_bonus','reward_discovery_subcomponent')]:
             if field in b:values[key]=wp.to_torch(b[field])
+        for field,key in (('live_confirm_adjust_v421','reward_live_confirmation_adjustment'),
+                          ('live_confirm_drops_v421','live_confirmation_drop_events'),
+                          ('live_confirm_reacq_v421','live_confirmation_reacquired_events')):
+            if field in b:values[key]=wp.to_torch(b[field]).float()
         violations=wp.to_torch(b['zhang_violations'])
         for i,key in enumerate(('obstacle_collision_events','uav_uav_collision_events','oob_events')):
             values[key]=violations[:,i].float()

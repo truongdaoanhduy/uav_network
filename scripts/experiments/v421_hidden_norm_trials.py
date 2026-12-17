@@ -20,6 +20,7 @@ import torch
 import warp as wp
 
 from baselines_clean.hidden_norm_v421 import KINDS
+from baselines_clean.live_confirmation_reward_v421 import LiveConfirmationRewardV421
 from baselines_clean.matd3_hidden_norm_v421 import HiddenNormMATD3V421
 from baselines_clean.input_reward_norm_v421 import InputRewardNormMATD3V421
 from baselines_clean.unified_e2e_agents_v414 import build_replay_buffer, sample_uniform_warmup_actions
@@ -46,6 +47,7 @@ def run_trial(args,kind):
     folder=args.output/kind;folder.mkdir()
     env=_make_env(use_warp=True,num_envs=args.num_envs,obs_dim=91,cont_dim=5,disc_dim=8,
         horizon=args.horizon,device=device,seed=44,reward_mode='auto',strict_host_checks=False)
+    refund_hook=LiveConfirmationRewardV421(env.world) if args.ds_reward=='live_delta_v421' else None
     obs=env.reset(seed=44)
     optional=args.obs_normalization or args.reward_normalization
     model_class=InputRewardNormMATD3V421 if optional else HiddenNormMATD3V421
@@ -56,6 +58,7 @@ def run_trial(args,kind):
         tau=.01,pre_tanh_reg=.001,p_min_w=.025,p_max_w=.1,power_cap_w=.1,**extra)
     identity=dict(initial_observation_sha256=hashlib.sha256(obs.cpu().numpy().tobytes()).hexdigest(),
         initial_actor_linear_sha256=linear_digest(model.actor),config=asdict(model.cfg))
+    identity['reward_contract']=dict(refund_hook.contract) if refund_hook else {'version':'V420_LOCKED'}
     _atomic_json(folder/'identity.json',identity)
     replay=build_replay_buffer(num_envs=args.num_envs,
         steps_per_env=max(2,math.ceil(args.replay_capacity/args.num_envs)),num_agents=6,
@@ -105,15 +108,21 @@ def run_trial(args,kind):
             validation_env=_make_env(use_warp=True,num_envs=args.eval_episodes,obs_dim=91,
                 cont_dim=5,disc_dim=8,horizon=args.horizon,device=device,seed=1000000044,
                 reward_mode='auto',strict_host_checks=False)
-            validation=evaluate_vectorized(model,validation_env,horizon=args.horizon,
-                seed=1000000044,eval_tail_silent_steps=0)
+            eval_refund=LiveConfirmationRewardV421(validation_env.world) if refund_hook else None
+            try:
+                validation=evaluate_vectorized(model,validation_env,horizon=args.horizon,
+                    seed=1000000044,eval_tail_silent_steps=0)
+            finally:
+                if eval_refund is not None:eval_refund.close()
         result=dict(status='COMPLETE',norm=kind,**identity,outer_steps=args.outer_steps,
             env_steps=args.outer_steps*args.num_envs,updates=updates,
             elapsed_s=time.monotonic()-started,last_window=last_values,
             validation=validation,test1000_performed=False)
         _atomic_json(folder/'complete.json',result)
         return result
-    finally:hook.close()
+    finally:
+        hook.close()
+        if refund_hook is not None:refund_hook.close()
 
 
 def main(argv=None):
@@ -128,6 +137,7 @@ def main(argv=None):
     p.add_argument('--horizon',type=int,default=1000)
     p.add_argument('--log-interval',type=int,default=50)
     p.add_argument('--eval-episodes',type=int,default=0)
+    p.add_argument('--ds-reward',choices=('v420','live_delta_v421'),default='v420')
     p.add_argument('--obs-normalization',action='store_true')
     p.add_argument('--reward-normalization',action='store_true')
     args=p.parse_args(argv)
@@ -143,7 +153,7 @@ def main(argv=None):
     configure_strict_fp32()
     if args.device.startswith('cuda'):torch.cuda.set_device(torch.device(args.device))
     protocol=dict(schema='V421_HIDDEN_NORM_TRIALS_1',seed=44,utd=4,tau=.01,
-        pre_tanh_reg=.001,world='V420 unchanged',xy='componentwise_tanh_then_unit_disk',
+        pre_tanh_reg=.001,world='V420 physics; reward='+args.ds_reward,xy='componentwise_tanh_then_unit_disk',
         architecture='Linear-Norm-ReLU, Linear-Norm-ReLU, Linear; original action adapter',
         torch=torch.__version__,warp=wp.__version__,
         reduced_diagnostic_protocol=not(args.num_envs==1024 and args.batch_size==2048
