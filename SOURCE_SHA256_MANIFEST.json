@@ -4714,7 +4714,7 @@
   "tests/test_v421_wandb_shared_axis.py": "e8a6c2f8e2425d968293fa831866e0610c41c238b14ca00ebbbba949e9170581",
   "tests/test_v421_wandb_sync_confirmation.py": "74a608472ca28d561f126361b64362aa3b089fa53185ad38495c4c1b6670298a",
   "tests/test_v421_worker_cleanup.py": "5fb7b6c43f3dd554d41c23d1fe9b506586b5ca5494b7955c3139cbe7cbe1bf55",
-  "tests/test_v421_zip_upstream_provenance.py": "ea4b70c399e0a74e25aa26d75d215b4a688c39e7f80f0b14b305fadee498050f",
+  "tests/test_v421_zip_upstream_provenance.py": "c8df23c96751aed9dae727a3733ea3efa32a3b0de48b5ba6a462ebbd231fff90",
   "tests/test_v422_no_route_backoff.py": "fbf2e751ba8d053a16f6f3e0d6d98d74d9730628f3d05b8cbbca7560900693b0",
   "tests/test_v422_no_route_lock.py": "37fd3a06a8bd2fbd583200024a3d1440fd3e722a831802451fa7b0f81542a93e",
   "tests/test_v422_no_route_trials.py": "8e73a792bdea13b40277a6f0cbd7bb2f13cdf1b65b5663f966a0eaf21b3907d7",

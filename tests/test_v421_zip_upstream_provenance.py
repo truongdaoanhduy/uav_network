@@ -29,7 +29,7 @@ def test_archive_integrity_check_rejects_tampering(snapshot,kind):
 
 
 def test_code_only_archive_can_omit_declared_non_runtime_demo_gif(snapshot):
-    (snapshot/'img/visualization.gif').unlink()
+    (snapshot/'img/visualization.gif').unlink(missing_ok=True)
     assert verify_upstream_source(snapshot)==PIN
 
 def test_present_optional_demo_asset_is_still_checksum_verified(snapshot):
@@ -51,7 +51,7 @@ def test_optional_declaration_cannot_hide_a_runtime_source(snapshot,tmp_path,mon
 
 
 def test_absent_optional_asset_cannot_be_replaced_by_a_dangling_link(snapshot):
-    asset=snapshot/'img/visualization.gif';asset.unlink()
+    asset=snapshot/'img/visualization.gif';asset.unlink(missing_ok=True)
     asset.symlink_to(snapshot/'missing.gif')
     with pytest.raises(ValueError,match='missing/linked'):
         verify_upstream_source(snapshot)
