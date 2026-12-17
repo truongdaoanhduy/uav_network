@@ -37,7 +37,7 @@ cho mọi bài RL. Episode seeds không tương đương nhiều lần huấn lu
 
 Mỗi ca mới được tạo bằng reset E=1 nguyên gốc rồi đưa toàn bộ trạng thái vật
 lý/mạng vào pool. Sensing V421 tách slot vật lý khỏi chỉ số RNG logic 0. Khi
-rollout, toàn pool vẫn chạy kernel song song; không chạy 8.100 vòng Python mỗi
+rollout, toàn pool vẫn chạy kernel song song; không chạy 4.000 vòng Python mỗi
 tick. Seed và hash buildings/blackouts/truth được ghi theo từng episode.
 Hash bản đồ không lấy vị trí UAV làm bằng chứng bản đồ địa hình khác nhau.
 

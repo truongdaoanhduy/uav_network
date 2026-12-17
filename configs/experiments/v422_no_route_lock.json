@@ -1,0 +1,21 @@
+{
+  "files": {
+    "baselines_clean/events_v422.py": "7eec2026c3abfc983e7a3f171d4de0034eba5730d19a1b2a5f52b98bb4796e55",
+    "baselines_clean/network_step_v422.py": "b88014d0894c13cc7d0ea4a2ff1b4702054c25da246bf0b1d1b8975027c350c8",
+    "baselines_clean/no_route_config_v422.py": "6f1ce5ecf096e43457bd9bdcadc29fa509a5a4ae6b67ef8a825c2785acfc1f52",
+    "baselines_clean/no_route_network_v422.py": "80f53091dd29611cc42e29aa41886d102cea3e0e98756a5e4a1865033a9bca08",
+    "baselines_clean/no_route_world_v422.py": "8f619340fd67d338aeadfbc991e5e887dd861cd520ab0ad57753883b4bbb15f1",
+    "baselines_clean/study_protocol_v421.py": "4f69c0e3bc8992ca99ea1fc61ed55024e77bbdcfab3d1424b14edfd640006271",
+    "configs/experiments/v422_no_route.yaml": "7b9b614b5cd9efc3af1c1bf0b8d43f18fe952756984d27495278cec815912922",
+    "scripts/experiments/v422_no_route_trials.py": "0efd6757b25f45197446fb3974f1e1bc47c876e147b95c0cab5b1e93c992b4ac",
+    "scripts/maintenance/verify_scenario_lock_v422.py": "75fc313b6087305a33a3226e9a47f70ae5fb806fe66c65cb4e666910d0f209c2"
+  },
+  "network_rule": "v422_no_route",
+  "no_route_is_busy": false,
+  "opt_in": true,
+  "parent": {
+    "path": "research/zhang_xue/SCENARIO_LOCK_V421.json",
+    "sha256": "576f6a0e210054a079644201415897c3f0f5a5c17e17af7e9c14e4a0fd340f02"
+  },
+  "schema": "V422_NO_ROUTE_BACKOFF_LOCK_1"
+}

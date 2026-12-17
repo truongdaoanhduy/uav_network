@@ -93,5 +93,7 @@ Tái lập ca đo replay, mỗi lệnh là tiến trình riêng:
 - Reward debit/refund và obs/reward normalization vẫn là thử nghiệm opt-in,
   không tự bật trong baseline.
 - Chưa có xác minh độc lập hoàn tất cho toàn bộ 104 finding của ZIP đầu vào.
-  HF/W&B được thử ở mức giao thức và dữ liệu cục bộ; ghi rõ từng bằng chứng
-  online khi có, không suy ra upload/restore online từ mock test.
+  W&B đã có bằng chứng gửi online/đọc lại. Fixture HF3 bản ghi giả lập đã upload
+  bằng browser và restore bằng SDK tại commit5433210, checksum/nested values
+  khớp; chưa có bằng chứng upload nền bằng SDK trên Vast. Không suy ra khả năng
+  upload nền từ lượt browser. Xem báo cáo tiếp tục và log bằng chứng riêng.

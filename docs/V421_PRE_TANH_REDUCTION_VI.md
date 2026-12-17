@@ -74,3 +74,10 @@ full-run cộng targeted rerun, không gọi là một full-run xanh mới.
 
 Chủ dự án chốt giữ reward V421 và chỉ giữ thử nghiệm debit/refund đã có;
 không thêm cách tính reward Zhang khác trong lượt tiếp tục này.
+
+Rà soát tiếp nối phát hiện runner đọc lại YAML bên ngoài giữa các child,
+có thể báo paired dù8 và9 bước. Nay ghi RUN_CONFIG.json từ dataclass đã
+kiểm tra, hash trước/sau mỗi child; đối chiếu config thực tế và ngân sách
+trước khi nhận kết quả. V421 còn từ chối Val overflow ở cả child và parent.
+Các kết quả CUDA lịch sử có cùng cấu hình, không overflow; giữ nguyên
+nguồn/hash của các lượt đó, không gán chúng cho bản runner vừa sửa.

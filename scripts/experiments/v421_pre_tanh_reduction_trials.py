@@ -13,6 +13,8 @@ ROOT=Path(__file__).resolve().parents[2]
 sys.path[:0]=[str(ROOT),str(ROOT/'research/zhang_xue/src')]
 from baselines_clean.pre_tanh_study_config_v421 import PreTanhStudyConfigV421
 
+from baselines_clean.study_protocol_v421 import (freeze_config,check_config,validate_pre_tanh_result)
+
 VARIANTS=('agent_mean','team_mean')
 
 
@@ -63,6 +65,8 @@ def run_variant(cfg,output,device,variant):
         try:
             identity=restore_bank_snapshot(env,snapshot)
             result=original_eval(agent,env,**kwargs)
+            if result.get('eval_overflow')!=0:
+                raise RuntimeError('Invalid validation: MAC overflow')
             result.update(seed_protocol=PROTOCOL,case_seeds=identity['case_seeds'],
                 case_map_sha256=identity['case_map_sha256'])
             return result
@@ -85,7 +89,7 @@ def run_variant(cfg,output,device,variant):
         trials.HiddenNormMATD3V421=original_model
         trials.build_replay_buffer=original_replay
         trials.evaluate_vectorized=original_eval
-    result.update(pre_tanh_reduction=variant,study_schema=cfg.schema,
+    result.update(pre_tanh_reduction=variant,study_schema=cfg.schema,study_config=asdict(cfg),
         replay_boundary_capacity=cfg.actual_replay_capacity,
         baseline_formula_unchanged=(variant=='agent_mean'),heldout_used=False)
     atomic(folder/'RESULT.json',result)
@@ -108,11 +112,13 @@ def main(argv=None):
         return 0
     output.mkdir(parents=True,exist_ok=True)
     if any(output.iterdir()):raise FileExistsError('Choose an empty study output directory')
+    config_snapshot,config_sha256=freeze_config(cfg,output)
     from scripts.eval_pool4000.coordinator import evaluation_source_digest
     sources=['scripts/experiments/v421_hidden_norm_trials.py',
         'baselines_clean/matd3_benchmarl_fp32.py','baselines_clean/pre_tanh_reduction_v421.py',
+        'baselines_clean/study_protocol_v421.py','baselines_clean/pre_tanh_study_config_v421.py',
         'scripts/experiments/v421_pre_tanh_reduction_trials.py']
-    protocol=dict(config=asdict(cfg),variants=list(VARIANTS),
+    protocol=dict(config=asdict(cfg),config_sha256=config_sha256,config_snapshot=config_snapshot.name,variants=list(VARIANTS),
         evaluation_source_digest=evaluation_source_digest(),
         source_sha256={p:hashlib.sha256((ROOT/p).read_bytes()).hexdigest() for p in sources},
         boundary_capacity=cfg.actual_replay_capacity,heldout_used=False,
@@ -124,14 +130,17 @@ def main(argv=None):
     atomic(output/'VAL_BANK_IDENTITY.json',identity)
     results=[]
     for variant in VARIANTS:
+        check_config(config_snapshot,config_sha256)
         command=[sys.executable,str(Path(__file__).resolve()),'--variant',variant,
-            '--config',str(args.config.resolve()),'--output',str(output),'--device',args.device]
+            '--config',str(config_snapshot),'--output',str(output),'--device',args.device]
         with (output/(variant+'.log')).open('w') as log:
             status=subprocess.run(command,cwd=ROOT,stdout=log,stderr=subprocess.STDOUT).returncode
         if status:
             atomic(output/'STATUS.json',dict(status='FAILED',variant=variant,exit_code=status))
             raise RuntimeError('Study child failed: '+variant+'; inspect retained log')
+        check_config(config_snapshot,config_sha256)
         result=json.loads((output/variant/'RESULT.json').read_text())
+        validate_pre_tanh_result(result,cfg,variant)
         if results:
             for key in ('initial_observation_sha256','initial_actor_linear_sha256','contact_contract','reward_contract'):
                 if result[key]!=results[0][key]:raise RuntimeError('Unpaired study identity: '+key)
