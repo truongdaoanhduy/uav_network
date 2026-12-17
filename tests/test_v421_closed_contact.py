@@ -9,7 +9,7 @@ import torch
 import warp as wp
 
 
-def run_sweep(kernel,shape):
+def run_sweep(kernel,shape,device='cpu'):
     starts=[[-2.,1.],[0.,1.],[1.,0.],[0.,0.],[-2.,0.],[-2.,2.]]
     ends=[[2.,1.],[2.,1.],[2.,0.],[2.,0.],[2.,0.],[2.,2.]]
     n=len(starts);pos=np.zeros((n,6,3),np.float32);prev=np.zeros((n,6,2),np.float32)
@@ -17,20 +17,22 @@ def run_sweep(kernel,shape):
     battery=np.zeros((n,6),np.float32);battery[:,0]=100.
     fourth=-1. if shape=='rectangle' else 0.
     buildings=np.tile(np.array([[0.,0.,1.,fourth]],np.float32),(n,1))
-    values=[wp.array(a,dtype=wp.float32,device='cpu') for a in [pos,prev,battery,buildings]]
-    reward=wp.zeros(n,dtype=wp.float32,device='cpu')
-    components=wp.zeros((n,8),dtype=wp.float32,device='cpu')
-    reason=wp.zeros(n,dtype=wp.uint8,device='cpu')
-    violations=wp.zeros((n,3),dtype=wp.int32,device='cpu')
-    blocked=wp.zeros(n,dtype=wp.uint8,device='cpu')
-    wp.launch(kernel,n,[*values,1,1,50.,reward,components,reason,violations,blocked,10.],device='cpu')
+    values=[wp.array(a,dtype=wp.float32,device=device) for a in [pos,prev,battery,buildings]]
+    reward=wp.zeros(n,dtype=wp.float32,device=device)
+    components=wp.zeros((n,8),dtype=wp.float32,device=device)
+    reason=wp.zeros(n,dtype=wp.uint8,device=device)
+    violations=wp.zeros((n,3),dtype=wp.int32,device=device)
+    blocked=wp.zeros(n,dtype=wp.uint8,device=device)
+    wp.launch(kernel,n,[*values,1,1,50.,reward,components,reason,violations,blocked,10.],device=device)
     return reward.numpy(),violations.numpy()
 
 
 @pytest.mark.parametrize('shape',['rectangle','circle'])
-def test_closed_contact_penalizes_outside_tangent_boundary_tangent_and_outward_start(shape):
+@pytest.mark.parametrize('device',['cpu','cuda:0'])
+def test_closed_contact_penalizes_outside_tangent_boundary_tangent_and_outward_start(shape,device):
+    if device.startswith('cuda') and not torch.cuda.is_available():pytest.skip('requires Vast CUDA')
     from baselines_clean.closed_contact_kernel_v421 import extra_swept_closed_contact_v421
-    reward,violations=run_sweep(extra_swept_closed_contact_v421,shape)
+    reward,violations=run_sweep(extra_swept_closed_contact_v421,shape,device)
     np.testing.assert_array_equal(violations[:,0],[1,1,1,0,1,0])
     np.testing.assert_array_equal(reward,[-10.,-10.,-10.,0.,-10.,0.])
     assert not violations[:,1:].any()

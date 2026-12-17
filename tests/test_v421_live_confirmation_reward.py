@@ -11,13 +11,15 @@ from zhang_xue.gpu.mission_v288 import apply_zhang_reward_v288
 from baselines_clean.live_confirmation_reward_v421 import LiveConfirmationRewardV421
 
 
-def world(envs=1):
-    return make_one_hop_world_v365(envs=envs,device='cpu',seed=44,hello_frame_bytes=82,
+def world(envs=1,device='cpu'):
+    return make_one_hop_world_v365(envs=envs,device=device,seed=44,hello_frame_bytes=82,
         neighbor82_v377=True,c3_gates_cognition_v401=True)
 
 
-def test_real_false_negative_debits_and_reconfirmation_refunds_only_target_credit():
-    w=world();b=w.buffers;net=w.network.data
+@pytest.mark.parametrize('device',['cpu','cuda:0'])
+def test_real_false_negative_debits_and_reconfirmation_refunds_only_target_credit(device):
+    if device.startswith('cuda') and not torch.cuda.is_available():pytest.skip('requires Vast CUDA')
+    w=world(device=device);b=w.buffers;net=w.network.data
     cell=int(torch.nonzero(wp.to_torch(b['truth'])[0])[0])
     for key in ('ledger_pos','ledger_neg'):wp.to_torch(net[key]).zero_()
     wp.to_torch(net['ledger_gen']).fill_(-1)
@@ -40,8 +42,10 @@ def test_real_false_negative_debits_and_reconfirmation_refunds_only_target_credi
 
 
 @pytest.mark.parametrize('gamma',[0.,.5,.99,1.])
-def test_repeated_live_confirmation_cycles_cannot_exceed_first_discovery_budget(gamma):
-    w=world();b=w.buffers;hook=LiveConfirmationRewardV421(w)
+@pytest.mark.parametrize('device',['cpu','cuda:0'])
+def test_repeated_live_confirmation_cycles_cannot_exceed_first_discovery_budget(gamma,device):
+    if device.startswith('cuda') and not torch.cuda.is_available():pytest.skip('requires Vast CUDA')
+    w=world(device=device);b=w.buffers;hook=LiveConfirmationRewardV421(w)
     cell=int(torch.nonzero(wp.to_torch(b['truth'])[0])[0])
     discounted=0.
     try:

@@ -168,5 +168,8 @@
     "utils/radio.py": "89bf1bb04acb9bacf27625312f1ebb5ce53206ff65bff0183fdee81c089498a5",
     "utils/util_function.py": "d549357b749eabd60835786808d6c3ce3c0eca0f348c5635051c6eb69f491b73"
   },
+  "optional_non_runtime_files": [
+    "img/visualization.gif"
+  ],
   "schema": "V421_UPSTREAM_SOURCE_1"
 }

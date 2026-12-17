@@ -32,6 +32,10 @@ Preset train: E1024, batch2048, replay1M làm tròn 1.000.448, UTD4, tau0.01,
 seed44. V421 entrypoint mặc định phạt cả tiếp xúc mép vật cản; lựa chọn này
 đi xuyên checkpoint, actor bank, Val và Test. Cache/trạng thái khác quy tắc bị
 từ chối. Preset V419 vẫn chọn vật lý V420 để giữ khả năng tái lập.
+V421 closed contact hiện hỗ trợ `single_gpu` train-only và deferred Eval/Test.
+CLI và API từ chối inline eval, async eval, dual-seed cho quy tắc V421; các
+đường legacy đó chưa mang đầy đủ provenance vật lý và không được âm thầm
+quay về V420. Dùng entrypoint V421 ở trên cho luồng đã nối đầy đủ.
 
 ## Replay D5-04
 

@@ -38,6 +38,7 @@ if "$gpu"; then requirements_profile=requirements.txt; fi
 if "$dry_run"; then
   echo "PLAN: pinned requirements profile: $requirements_profile (no installs in dry-run)."
   echo "PLAN: optional requirements/extras.txt requested=$with_extras."
+  echo "PLAN: V421 GPU gate: E1024/replay1M full boundary/batch2048/UTD4; QA checks locks, manifests and full CPU regression."
   echo 'PLAN: algorithm core + seven-radio package install (only when requested), local synthetic data, optional tests and CPU gates.'
   echo 'PLAN: no external dataset required; optional HTTPS sources require SHA-256; outputs ignored by Git.'
   echo "PLAN: install=$install gpu=$gpu check=$check_only data=$prepare_data tests=$test_all cpu_gate=$cpu_gate cpu_gate_datamule=$cpu_gate_datamule cpu_gate_v67=$cpu_gate_v67 gpu_gate=$gpu_gate gpu_packet_gate=$gpu_packet_gate qa=$qa seed=$seed episodes=$episodes"
@@ -65,8 +66,15 @@ fi
 if "$prepare_data"; then
   "$python_bin" scripts/data/prepare_data.py --seed "$seed" --episodes "$episodes"
 fi
-if "$test_all"; then
-  "$python_bin" scripts/maintenance/run_full_regression_v417.py --output outputs/setup/full_cpu
+if "$qa"; then
+  "$python_bin" scripts/maintenance/verify_scenario_lock_v420.py --check
+  "$python_bin" scripts/maintenance/verify_scenario_lock_v421.py --check
+  "$python_bin" scripts/maintenance/verify_source_manifests.py --check
+fi
+if "$test_all" || "$qa"; then
+  mkdir -p "$root/outputs/setup"
+  uav_cpu_gate_dir="$(mktemp -d "$root/outputs/setup/full_cpu.XXXXXX")"
+  "$python_bin" scripts/maintenance/run_full_regression_v417.py --output "$uav_cpu_gate_dir"
 fi
 if "$cpu_gate"; then
   for algo in matd3 masac; do
@@ -93,14 +101,15 @@ if "$cpu_gate_v67"; then
   done
 fi
 if "$gpu_gate"; then
-  # Fail closed until a Q1-Clean 2D + compact-3 GPU runtime is wired and parity tested.
-  # The older v61 7-radio Warp smoke is a different experiment.
-  "$python_bin" scripts/maintenance/q1_gpu_preflight.py
+  mkdir -p "$root/outputs/setup"
+  uav_gpu_gate_dir="$(mktemp -d "$root/outputs/setup/gpu_v421.XXXXXX")"
+  for algo in matd3 masac; do
+    "$python_bin" scripts/maintenance/verify_lossless_replay_cuda_v421.py \
+      --algo "$algo" --device "${WARP_GATE_DEVICE:-cuda:0}" \
+      --output "$uav_gpu_gate_dir/$algo.json"
+  done
 fi
 
 if "$gpu_packet_gate"; then
   "$python_bin" scripts/gpu/warp_packet_cuda_gate.py --envs "${WARP_GATE_ENVS:-4}" --device "${WARP_GATE_DEVICE:-cuda:0}"
-fi
-if "$qa"; then
-  "$python_bin" scripts/maintenance/run_qa_bundle.py --seed "$seed"
 fi

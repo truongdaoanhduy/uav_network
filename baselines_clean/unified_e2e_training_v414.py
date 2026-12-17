@@ -7,6 +7,7 @@ from baselines_clean.unified_e2e_evaluation_v414 import evaluate_vectorized, _as
 from baselines_clean.training_runtime_v421 import make_training_env_v421 as _make_env,preflight_training_v421
 from baselines_clean.transition_validation_v415 import validate_training_transition
 from baselines_clean.async_best_policy_v420 import async_eval_worker_v420
+from baselines_clean.contact_execution_scope_v421 import require_deferred_contact_mode_v421
 @dataclass
 class RunSummary:
     algo: str
@@ -36,6 +37,7 @@ def run_training_process(
     seed: int,
     async_eval_device_str: Optional[str] = None,
 ) -> RunSummary:
+    require_deferred_contact_mode_v421(args,async_eval_device=async_eval_device_str)
     configure_strict_fp32()
     device = resolve_device(train_device_str)
     if device.type == "cuda":

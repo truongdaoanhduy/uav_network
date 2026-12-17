@@ -70,3 +70,23 @@ def test_main_profile_carries_full_storage_and_owner_selected_contact():
     assert cmd[cmd.index('--boundary-capacity')+1]=='0'
     from baselines_clean.unified_e2e_cli_v414 import build_parser
     assert build_parser().parse_args([]).boundary_capacity==0
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(),reason='requires CUDA')
+@pytest.mark.parametrize('all_boundary',[False,True])
+def test_cuda_keeps_live_boundary_bytes_and_exact_replay_resume(all_boundary):
+    r=make('cuda:0');expected=fill(r,all_boundary)
+    times=torch.arange(32,device=r.device).repeat_interleave(16)
+    worlds=torch.arange(16,device=r.device).repeat(32)
+    draw=r._draw_indices
+    r._draw_indices=lambda size:(times,worlds)
+    batch=r.sample(512)
+    assert batch['valid_mask'].all()
+    want=torch.tensor([expected[x] for x in batch['obs'].flatten().cpu().tolist()])
+    assert torch.equal(batch['next_obs'].flatten().cpu(),want)
+    assert int(r._stat_pre_resample_overwritten)==0
+    r._draw_indices=draw
+    restored=make('cuda:0');restored.load_state_dict(r.state_dict())
+    seed=torch.cuda.get_rng_state(r.device)
+    a=r.sample(4096);torch.cuda.set_rng_state(seed,r.device);b=restored.sample(4096)
+    for key in a:assert torch.equal(a[key],b[key]),key

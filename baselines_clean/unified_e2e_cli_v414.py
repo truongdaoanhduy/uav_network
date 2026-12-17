@@ -2,9 +2,11 @@
 from __future__ import annotations
 from baselines_clean.unified_e2e_common_v414 import *
 from baselines_clean.unified_e2e_training_v414 import run_training_process
+from baselines_clean.contact_execution_scope_v421 import require_deferred_contact_mode_v421
 
 def launch_dual_seed_mode(args: argparse.Namespace) -> int:
     """Spawn 2 isolated OS processes (CUDA_VISIBLE_DEVICES=0 and 1, 0 PCIe sync)."""
+    require_deferred_contact_mode_v421(args,mode="dual_seed")
     if args.resume_from is not None:
         raise ValueError('Use single_gpu per seed for --resume-from')
     if any(bool(getattr(args,k,False)) for k in
@@ -245,6 +247,8 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     if getattr(args,"contact_rule","v420")=="v421_closed" and not args.use_warp_world:
         parser.error("V421 closed contact requires a Warp world")
+    try:require_deferred_contact_mode_v421(args)
+    except ValueError as exc:parser.error(str(exc))
     if args.wandb_online and (not args.training_fig10_metrics or args.checkpoint_dir is None
                               or args.mode!='single_gpu' or not args.use_warp_world):
         parser.error("W&B V419 3-section plots require real Warp single_gpu + six training metrics + checkpoint dir")
