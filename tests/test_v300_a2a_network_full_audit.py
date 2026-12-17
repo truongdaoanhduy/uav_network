@@ -26,7 +26,8 @@ def require_pinned()->Path:
     src=original_path()
     if not (src/"phy/a2a.py").is_file():
         pytest.fail("Original submodule absent. Run git submodule update --init third_party/UavNetSim")
-    sha=subprocess.check_output(["git","-C",str(src),"rev-parse","HEAD"],text=True).strip()
+    from scripts.maintenance.upstream_source_v421 import verify_upstream_source
+    sha=verify_upstream_source(src)
     assert sha==PIN
     return src
 
@@ -49,7 +50,7 @@ def invoke(pyfile,tmp_path,*args):
 
 
 def test_uavnetsim_numeric_contract_is_read_from_pinned_original():
-    from scripts.gpu.v300_uavnetsim_network_contract import run
+    from scripts.maintenance.uavnetsim_network_contract_v421 import run
     result=run(require_pinned())
     assert result["selected_channel"]=="uavnetsim_a2a"
     assert result["strict_packet_parity_proven"] is False

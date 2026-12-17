@@ -63,8 +63,8 @@ def test_a2a_gain_matches_original_uavnetsim_path_gain(blocked, distance):
     if not (Path(path) / "phy/a2a.py").is_file():
         pytest.fail("Pinned UavNetSim missing; git submodule update --init third_party/UavNetSim")
     upstream = Path(path)
-    got_sha = subprocess.check_output(
-        ["git", "-C", str(upstream), "rev-parse", "HEAD"], text=True).strip()
+    from scripts.maintenance.upstream_source_v421 import verify_upstream_source
+    got_sha = verify_upstream_source(upstream)
     assert got_sha == PIN
     if blocked and distance <= 10.0:
         # Keep source, receiver and obstacle physically separated at short range.
@@ -113,8 +113,8 @@ def test_real_cuda_a2a_kernel_matches_upstream_path_gain_and_cpu_reference():
     p = os.environ.get("UAVNETSIM_UPSTREAM_SOURCE") or str(ROOT / "third_party/UavNetSim")
     if not (Path(p) / "phy/a2a.py").is_file():
         pytest.fail("Pinned original source missing; initialize third_party/UavNetSim")
-    assert subprocess.check_output(["git", "-C", p, "rev-parse", "HEAD"],
-                                   text=True).strip() == PIN
+    from scripts.maintenance.upstream_source_v421 import verify_upstream_source
+    assert verify_upstream_source(p) == PIN
     import importlib.util
     # Import actual original function through a child interpreter to avoid 'utils' collisions.
     src = (
@@ -169,8 +169,8 @@ def test_original_uavnetsim_airspace_los_matches_flat_rectangle_geometry():
     if not (Path(path) / 'scene/airspace.py').is_file():
         pytest.fail('Pinned original source missing; initialize third_party/UavNetSim')
     upstream = Path(path)
-    assert subprocess.check_output(['git','-C',str(upstream),'rev-parse','HEAD'],
-                                   text=True).strip() == PIN
+    from scripts.maintenance.upstream_source_v421 import verify_upstream_source
+    assert verify_upstream_source(upstream) == PIN
     code = r'''
 import json,random,sys
 sys.path.insert(0,sys.argv[1])
