@@ -24,7 +24,13 @@ có nghĩa người bất kỳ được ghi. Tải/restore dataset public có th
 token. Plugin HF có phiên xác thực riêng; không suy ra runtime đã có token
 chỉ vì plugin đăng nhập. Không trích token từ plugin.
 
-Phép kiểm tra tiếp nối dùng ba bản ghi giả lập có nhãn rõ ràng, upload qua
-plugin và restore bằng SDK thật trên Sandbox. Đây là transport adapter cho
-commit; không gọi nó là HfApi nền trên Vast đã được xác thực. Kết quả cụ thể
-được ghi ngoài Git, sau khi upload và checksum thực sự hoàn tất.
+Phép kiểm tra ba bản ghi giả lập đã thực hiện với upload bằng phiên browser
+của chủ dự án, vì phiên OAuth plugin bị từ chối ghi. Commit public:
+https://huggingface.co/datasets/duy95/uav-search-diagnostics/commit/54332105b20fec6e7933d2e16bacc4fa1fa6188f
+
+SDK `huggingface_hub` đã tải đúng commit không dùng token: bốn payload khớp
+byte, ba bản ghi khôi phục nguyên kiểu và nội dung. Archiver nhận receipt của
+commit đã được kiểm byte, restart không yêu cầu commit thêm. Đây không phải
+kiểm chứng SDK upload nền trên Vast đã được xác thực. Không thuê compute HF,
+không đưa token, code, model hoặc log thí nghiệm thật vào fixture public.
+Bằng chứng đầy đủ ở ngoài Git, trong hồ sơ kiểm thử của lượt làm việc.
