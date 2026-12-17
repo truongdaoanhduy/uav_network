@@ -39,6 +39,7 @@ def test_qa_checks_both_scenario_locks_and_manifests_before_one_full_suite(tmp_p
     scripts=[c[0] for c in calls]
     assert 'scripts/maintenance/verify_scenario_lock_v420.py' in scripts
     assert 'scripts/maintenance/verify_scenario_lock_v421.py' in scripts
+    assert 'scripts/maintenance/verify_symbol_bindings_v421.py' in scripts
     assert 'scripts/maintenance/verify_source_manifests.py' in scripts
     assert scripts.count('scripts/maintenance/run_full_regression_v417.py')==1
     assert scripts.index('scripts/maintenance/verify_source_manifests.py')<scripts.index('scripts/maintenance/run_full_regression_v417.py')

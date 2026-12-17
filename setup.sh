@@ -69,6 +69,7 @@ fi
 if "$qa"; then
   "$python_bin" scripts/maintenance/verify_scenario_lock_v420.py --check
   "$python_bin" scripts/maintenance/verify_scenario_lock_v421.py --check
+  "$python_bin" scripts/maintenance/verify_symbol_bindings_v421.py --check
   "$python_bin" scripts/maintenance/verify_source_manifests.py --check
 fi
 if "$test_all" || "$qa"; then
