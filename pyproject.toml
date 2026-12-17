@@ -7,11 +7,13 @@ name = "zhang-xue-uav-algorithm-core"
 version = "0.73.0"
 description = "MATD3 and MASAC learner cores for the new seven-radio UAV scenario"
 requires-python = ">=3.10"
-dependencies = ["numpy>=1.24,<3", "torch>=2.3,<3", "PyYAML>=6,<7"]
+dependencies = ["numpy>=1.24,<3", "torch>=2.3,<3", "PyYAML>=6,<7", "SimPy==4.1.2"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<10", "PyYAML>=6,<7"]
-gpu = ["warp-lang==1.18.0"]
+# GPU extra pins the same verified Warp wheel as requirements.txt.
+# The full Torch/CUDA profile and optional logging use requirements files.
+gpu = ["warp-lang @ https://github.com/NVIDIA/warp/releases/download/v1.20.1/warp_lang-1.20.1%2Bcu12-py3-none-manylinux_2_28_x86_64.whl#sha256=14042fd2f40010f0a1a2cc4d1e5458b27612861a23585127ea34c826b822014f"]
 plots = ["matplotlib>=3.8,<4"]
 
 [tool.setuptools.packages.find]

@@ -2959,7 +2959,7 @@
   "notebooks/UAV_V194_KAGGLE_UI_FULLFLOW_SHARED_MATD3_DUAL_GPU8192.ipynb.json": "67c43e55f845caecceca90f771dbb4dd828bd15e12838b3b9ff24e04a7cb79e4",
   "notebooks/UAV_V225_KAGGLE_UI_TEMPLATE.ipynb.json": "6fe77022e076f18f14d15f0feab704c60e0d22d049ca43bf504de7d89542c759",
   "notebooks/V394_KAGGLE_2XT4_FP32_E1024_REPLAY1M_B2048_TRACK3.ipynb": "1e0795a176c8436b8c6b44dc0fecd31e843e30c4a1635abfe8706150c358ef1f",
-  "pyproject.toml": "54808c4ae0604ef3c8b03c19f73b418794d395fcb33593c48d5f1e5a0876d6e3",
+  "pyproject.toml": "acf2231b7543bf72f59ce2eee232a22ac0bd7233517c6f58a9aed82f35eaa174",
   "reports/V136_FROZEN_SOURCE_LINEAGE_SHA256.json": "7db452c9fdc0c591e92d029d50978b5f4b13c515bc74734d52145ec969c8de46",
   "reports/v197_gpu_training_smoke/masac_e1024_132steps_bf16.json": "cedd81cd736f2169c72771cd5aa876547d8711ca1ac3710fc07b9471681a2ea3",
   "reports/v197_gpu_training_smoke/masac_e1024_132steps_bf16.optimizer.jsonl": "979da5a39749f817fb75ef36d4e1e5405c18a96dda9a2de1ecd95a6292edf6ff",
