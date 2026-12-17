@@ -21,6 +21,7 @@ from baselines_clean.v419_wandb_three_sections import (
 )
 from baselines_clean.v419_actor_bank import read_bank
 from baselines_clean.journal_v420 import read_jsonl_lines
+from baselines_clean.compressed_journal_v420 import has_archives
 from scripts.v419_deferred_val100_test1000 import _read_completed_validation
 
 
@@ -34,9 +35,10 @@ def local_phase_data(run_dir:Path, *,phase:str='all',eval_dir:Path|None=None)->d
     diagnostics=root/'training_diagnostics.jsonl'
     if requested('training'):
         previous=0
-        for line in read_jsonl_lines(diagnostics if diagnostics.exists() else tp):
+        have_diagnostics=diagnostics.exists() or has_archives(diagnostics)
+        for line in read_jsonl_lines(diagnostics if have_diagnostics else tp):
             record=json.loads(line)
-            point=record['point'] if diagnostics.exists() else training_point(
+            point=record['point'] if have_diagnostics else training_point(
                 record,step=int(record['train_outer_step_end']))
             step=int(point['Training/vector_step'])
             if step<=previous:raise ValueError('Training plot windows not strictly ascending')
@@ -44,7 +46,8 @@ def local_phase_data(run_dir:Path, *,phase:str='all',eval_dir:Path|None=None)->d
             result['training'].append(point)
     ed=Path(eval_dir).expanduser().resolve() if eval_dir is not None else root/'deferred_val100_test1000'
     bp=root/'actor_bank'
-    if requested('evaluation') and (ed/'validation_snapshots.jsonl').exists():
+    if requested('evaluation') and ((ed/'validation_snapshots.jsonl').exists()
+                                    or has_archives(ed/'validation_snapshots.jsonl')):
         bank=read_bank(bp,verify_files=True,require_complete=True)
         if bank.get('stride')!=150:
             raise ValueError('Only Actor150 is allowed in Evaluation charts')

@@ -9,6 +9,7 @@ from typing import Any
 
 import torch
 from baselines_clean.journal_v420 import read_jsonl_lines,replace_jsonl,append_records
+from baselines_clean.compressed_journal_v420 import has_archives
 from baselines_clean.v419_wandb_three_sections import (
     ThreeSectionWandb,TRAIN_DIAGNOSTICS,training_point,
 )
@@ -42,8 +43,9 @@ class V419WandbTrainingHook:
                     "num_envs","batch_size","utd","tau","horizon","warmup_outer_steps",
                     "replay_capacity","xy_geometry","share_param","actor_snapshot_every","pre_tanh_reg")
                     if hasattr(args,k)})
-            if (self.path is not None and self.path.exists()) or (
-                    self.root/'fig10_training_windows.jsonl').exists():
+            if (self.path is not None and (self.path.exists() or has_archives(self.path))) or (
+                    (self.root/'fig10_training_windows.jsonl').exists()
+                    or has_archives(self.root/'fig10_training_windows.jsonl')):
                 for point in local_phase_data(self.root,phase='training')['training']:
                     self.reporter.emit_training(point)
 
