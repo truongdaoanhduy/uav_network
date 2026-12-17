@@ -18,7 +18,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 ROOT_MANIFEST = 'SOURCE_SHA256_MANIFEST.json'
 SCENARIO_MANIFEST = 'research/zhang_xue/SHA256_MANIFEST.json'
-OMIT = {ROOT_MANIFEST, SCENARIO_MANIFEST}
+# Release envelopes describe the archive; they are not committed source.
+# Keep source_inventory broad so the policy checker still sees unknown files.
+OMIT = {ROOT_MANIFEST, SCENARIO_MANIFEST,
+        'PACKAGE_INFO.json', 'PACKAGE_CONTENTS_SHA256.json'}
 
 
 def expected() -> tuple[dict[str, str], dict[str, str]]:
