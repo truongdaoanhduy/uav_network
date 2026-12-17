@@ -385,6 +385,8 @@ class CanonicalMATD3FP32(nn.Module):
                 penalty=masked_pre_tanh_penalty(
                     pre_tanh if self.cfg.pre_tanh_reg>0 else pre_tanh.detach(),
                     actor_valid,self._learned_cont_mask,share_actor=self.share_actor)
+                reducer=getattr(self,'_reduce_pre_tanh_penalty_v421',None)
+                if reducer is not None:penalty=reducer(penalty,actor_valid)
                 regularization=float(self.cfg.pre_tanh_reg)*penalty
                 if self.cfg.pre_tanh_reg>0:actor_loss=actor_loss+regularization
                 diagnostics.update(actor_rl_loss=actor_rl_loss.detach(),
