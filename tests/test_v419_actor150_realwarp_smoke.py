@@ -82,9 +82,10 @@ def test_rehearsal_end_to_end_realwarp_cpu(tmp_path,algo):
     kwargs['batch_envs']=1
     separately=_eval_snapshot(**kwargs)
     assert together['seed_bank_id']==separately['seed_bank_id']
-    for a,b in zip(together['metrics']['episode_records'],separately['metrics']['episode_records']):
-        assert {k:v for k,v in a.items() if k not in ('world_id','eval_chunk_seed')}=={
-            k:v for k,v in b.items() if k not in ('world_id','eval_chunk_seed')}
+    from baselines_clean.eval_numeric_comparison_v421 import compare_evaluations
+    comparison=compare_evaluations(together,separately)
+    (tmp_path/'batch_numeric_comparison.json').write_text(json.dumps(comparison,indent=2))
+    assert comparison['passed'],comparison
     # Restarting the evaluator must NOT evaluate the held-out test a second time.
     before=(tmp_path/'deferred_val100_test1000/heldout_test.json').read_bytes()
     same=call([EVAL,'--bank-dir',tmp_path/'actor_bank','--device','cpu',
