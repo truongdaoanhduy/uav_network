@@ -28,7 +28,7 @@ import torch.nn as nn
 class EmpiricalObsNormalizerFP32(nn.Module):
     """GPU-resident Welford/Chan running observation normalizer in strict FP32.
 
-    Stores running ``mean``, ``var``, ``m2``, and ``count`` as FP32 module buffers
+    Stores ``mean``, ``var``, ``m2`` as FP32 buffers and exact ``count`` as int64
     so ``state_dict()`` and ``load_state_dict()`` serialize and restore all
     statistics seamlessly across checkpoints and async eval snapshots.
 
@@ -55,7 +55,7 @@ class EmpiricalObsNormalizerFP32(nn.Module):
         self.register_buffer("mean", torch.zeros((self.obs_dim,), dtype=torch.float32, device=dev))
         self.register_buffer("var", torch.ones((self.obs_dim,), dtype=torch.float32, device=dev))
         self.register_buffer("m2", torch.zeros((self.obs_dim,), dtype=torch.float32, device=dev))
-        self.register_buffer("count", torch.zeros((), dtype=torch.float32, device=dev))
+        self.register_buffer("count", torch.zeros((), dtype=torch.int64, device=dev))
 
         norm_mask = torch.ones((self.obs_dim,), dtype=torch.bool, device=dev)
         if exclude_indices is not None:
@@ -83,30 +83,36 @@ class EmpiricalObsNormalizerFP32(nn.Module):
             obs: ``(..., obs_dim)`` FP32 tensor.
             mask: Optional ``(...,)`` boolean/float validity mask (e.g. alive agents).
         """
+        if not self.training:return
+        if obs.ndim<1 or obs.shape[-1]!=self.obs_dim:
+            raise ValueError('Observation shape must end in obs_dim')
         x = obs.detach().to(device=self.mean.device, dtype=torch.float32).reshape(-1, self.obs_dim)
         if x.shape[0] == 0:
             return
 
         if mask is not None:
-            m = mask.detach().to(device=self.mean.device, dtype=torch.float32).reshape(-1, 1)
-            batch_count = m.sum()
-            safe_bc = batch_count.clamp_min(1.0)
-            batch_mean = (x * m).sum(dim=0) / safe_bc
-            batch_m2 = ((x - batch_mean).square() * m).sum(dim=0)
-            has_data = batch_count > 0.0
+            if mask.numel()!=x.shape[0]:raise ValueError('Observation mask shape mismatch')
+            # A positive validity mask selects a sample; it is not a fractional weight.
+            valid = mask.detach().to(device=self.mean.device).reshape(-1, 1)>0
+            batch_count = valid.sum(dtype=torch.int64)
+            safe_bc = batch_count.to(torch.float32).clamp_min(1.0)
+            batch_mean = torch.where(valid,x,0.).sum(dim=0) / safe_bc
+            batch_m2 = torch.where(valid,(x - batch_mean).square(),0.).sum(dim=0)
+            has_data = batch_count > 0
         else:
-            batch_count = torch.tensor(float(x.shape[0]), dtype=torch.float32, device=self.mean.device)
+            batch_count = torch.tensor(x.shape[0], dtype=torch.int64, device=self.mean.device)
             batch_mean = x.mean(dim=0)
             batch_m2 = (x - batch_mean).square().sum(dim=0)
             has_data = torch.ones((), dtype=torch.bool, device=self.mean.device)
 
-        old_count = self.count
-        tot_count = old_count + batch_count
-        safe_tot = tot_count.clamp_min(1.0)
+        tot_count = self.count + batch_count
+        old_count = self.count.to(torch.float32)
+        batch_count_f32 = batch_count.to(torch.float32)
+        safe_tot = tot_count.to(torch.float32).clamp_min(1.0)
 
         delta = batch_mean - self.mean
-        new_mean = self.mean + delta * (batch_count / safe_tot)
-        new_m2 = self.m2 + batch_m2 + delta.square() * (old_count * batch_count / safe_tot)
+        new_mean = self.mean + delta * (batch_count_f32 / safe_tot)
+        new_m2 = self.m2 + batch_m2 + delta.square() * (old_count * (batch_count_f32 / safe_tot))
         new_var = (new_m2 / safe_tot).clamp_min(0.0)
 
         self.mean.copy_(torch.where(has_data, new_mean, self.mean))
@@ -120,6 +126,8 @@ class EmpiricalObsNormalizerFP32(nn.Module):
 
     def normalize(self, obs: torch.Tensor) -> torch.Tensor:
         """Normalize observations without updating running statistics."""
+        if obs.ndim<1 or obs.shape[-1]!=self.obs_dim:
+            raise ValueError('Observation shape must end in obs_dim')
         x = obs.to(device=self.mean.device, dtype=torch.float32)
         std = self._effective_std()
         normed = (x - self.mean) / std
@@ -189,7 +197,7 @@ class ReturnScaledRewardNormalizerFP32(nn.Module):
         self.register_buffer("mean", torch.zeros((), dtype=torch.float32, device=dev))
         self.register_buffer("var", torch.ones((), dtype=torch.float32, device=dev))
         self.register_buffer("m2", torch.zeros((), dtype=torch.float32, device=dev))
-        self.register_buffer("count", torch.zeros((), dtype=torch.float32, device=dev))
+        self.register_buffer("count", torch.zeros((), dtype=torch.int64, device=dev))
 
     @torch.no_grad()
     def reset(self) -> None:
@@ -209,15 +217,15 @@ class ReturnScaledRewardNormalizerFP32(nn.Module):
             reward: ``(E,)`` or ``(E, N)`` FP32 step rewards.
             done: ``(E,)`` bool/uint8/float episode-reset mask (``terminated | truncated``).
         """
+        if not self.training:return
+        if (reward.ndim not in (1,2) or reward.shape[0]!=self.num_envs
+                or tuple(done.shape)!=(self.num_envs,)):
+            raise ValueError('Reward/done shape must match the fixed environment batch')
         dev = self.G_r.device
         r = reward.detach().to(device=dev, dtype=torch.float32)
         if r.ndim > 1:
             r = r.mean(dim=-1)
         d = done.detach().to(device=dev, dtype=torch.float32).reshape(-1)
-
-        if r.shape[0] != self.G_r.shape[0]:
-            self.num_envs = int(r.shape[0])
-            self.G_r = torch.zeros((self.num_envs,), dtype=torch.float32, device=dev)
 
         # Include terminal reward in the return-statistics sample; reset the
         # accumulator AFTER recording this transition, not before adding reward.
@@ -229,17 +237,18 @@ class ReturnScaledRewardNormalizerFP32(nn.Module):
         self.G_r_max.copy_(torch.maximum(self.G_r_max, batch_max))
 
         # Parallel Chan running mean & variance of G_r (zero host sync)
-        batch_count = torch.tensor(float(transition_return.shape[0]), dtype=torch.float32, device=dev)
+        batch_count = torch.tensor(transition_return.shape[0], dtype=torch.int64, device=dev)
         batch_mean = transition_return.mean()
         batch_m2 = (transition_return - batch_mean).square().sum()
 
-        old_count = self.count
-        tot_count = old_count + batch_count
-        safe_tot = tot_count.clamp_min(1.0)
+        tot_count = self.count + batch_count
+        old_count = self.count.to(torch.float32)
+        batch_count_f32 = batch_count.to(torch.float32)
+        safe_tot = tot_count.to(torch.float32).clamp_min(1.0)
 
         delta = batch_mean - self.mean
-        new_mean = self.mean + delta * (batch_count / safe_tot)
-        new_m2 = self.m2 + batch_m2 + delta.square() * (old_count * batch_count / safe_tot)
+        new_mean = self.mean + delta * (batch_count_f32 / safe_tot)
+        new_m2 = self.m2 + batch_m2 + delta.square() * (old_count * (batch_count_f32 / safe_tot))
         new_var = (new_m2 / safe_tot).clamp_min(0.0)
 
         self.mean.copy_(new_mean)
