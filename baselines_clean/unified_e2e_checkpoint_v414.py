@@ -1,6 +1,7 @@
 """V414 extracted unified runner component; original numerical semantics retained."""
 from __future__ import annotations
 from baselines_clean.unified_e2e_common_v414 import *
+from baselines_clean.checkpoint_runtime_v421 import runtime_versions_v421,validate_runtime_versions_v421
 from baselines_clean.unified_e2e_agents_v414 import *
 from baselines_clean.resume_outputs_v420 import prepare_resume_outputs_v420
 
@@ -39,6 +40,7 @@ def save_full_checkpoint(
         "schema": FULL_CKPT_SCHEMA,
         "experiment_contract": _checkpoint_config(args, seed),
         "baseline_source_sha256": _baseline_source_digest(),
+        "runtime_versions_v421": runtime_versions_v421(env),
         "algo": args.algo,
         "seed": int(seed),
         "share_param": bool(args.share_param),
@@ -96,6 +98,7 @@ def load_full_checkpoint(
         raise ValueError('Resume Top20 winner bank state mismatch: cannot silently lose Actor candidates')
     if int(ckpt.get('step',-1))>=int(args.outer_steps):
         raise ValueError('Resume requires --outer-steps greater than the checkpoint step')
+    validate_runtime_versions_v421(ckpt.get('runtime_versions_v421'),env)
 
     from baselines_clean.checkpoint_preflight_v416 import preflight_full_checkpoint_v416
     preflight_full_checkpoint_v416(ckpt,agent,replay,env,device)
