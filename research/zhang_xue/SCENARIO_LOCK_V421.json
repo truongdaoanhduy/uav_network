@@ -1,0 +1,29 @@
+{
+  "schema": "V421_CLOSED_CONTACT_LOCK_1",
+  "parent": {
+    "path": "research/zhang_xue/SCENARIO_LOCK_V420.json",
+    "sha256": "739413e9e3241627389484a0faffb47937f550d15ad4356407d26ce4b83b22b1"
+  },
+  "approved_on": "2026-12-17",
+  "contact_rule": "v421_closed",
+  "opt_in": true,
+  "version": "V421_CLOSED_CONTACT_1",
+  "semantics": {
+    "outside_tangent": "penalize",
+    "boundary_start_tangent": "penalize",
+    "boundary_start_outward": "penalize",
+    "strict_interior_exit": "preserve_legacy_no_duplicate",
+    "endpoint_inside": "preserve_endpoint_no_duplicate"
+  },
+  "files": {
+    "baselines_clean/closed_contact_kernel_v421.py": "f54c420cabdd1774bb85835fa6756dd230595e4b20056abc0a0a81fec78e630c",
+    "baselines_clean/closed_contact_rule_v421.py": "e5762093881352d36b88b178f14c1cf3ce61396effe813a853057ae635f9c1f0",
+    "baselines_clean/contact_config_v421.py": "f2b7e316ef8bf246fb859ff45cdf2b8a982859fa9afdf2b7300a13dd99d449d3",
+    "baselines_clean/runtime_guards_v421.py": "caf4ab402bf84a7c157c7c30a3f7912bd97dd4218ab5bebdb5418935912f11d3",
+    "scripts/experiments/v421_hidden_norm_trials.py": "66e5ef2766346629a49b0427ac2a0a9d97f0d32ab331bffd46bae259c8f5bfd0",
+    "configs/experiments/v421_closed_contact.yaml": "1349449790fe73a2033031ef7ec8b5a307a7475df12da7edffc228232b80bc41",
+    "scripts/maintenance/verify_scenario_lock_v421.py": "d78e7231bf749b77b6d65c553e6c662a105d16bf0717d9db76dcb49f941a8f72",
+    "scripts/maintenance/verify_scenario_lock_v420.py": "4210b78f89dc2b25ff021ceee7fd5cb26031670f44b6c673d59aa7771e16d174",
+    "scripts/maintenance/verify_scenario_lock_v417.py": "b8780d837e8dca522897829ab73f8b1e9d2e7ab6187864225c18f712bd9bc817"
+  }
+}

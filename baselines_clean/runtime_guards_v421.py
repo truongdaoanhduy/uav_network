@@ -69,8 +69,13 @@ class RuntimeFaultGuardV421:
         return output
 
 
-def make_env_v421(**kwargs):
+def make_env_v421(*,contact_rule='v420',**kwargs):
+    from baselines_clean.contact_config_v421 import ContactRuleConfigV421
+    cfg=ContactRuleConfigV421(contact_rule=contact_rule)
     from baselines_clean.unified_e2e_evaluation_v414 import _make_env
     env=_make_env(**kwargs)
     if hasattr(env,'world'):env._runtime_fault_guard_v421=RuntimeFaultGuardV421(env)
+    if cfg.contact_rule=='v421_closed':
+        from baselines_clean.closed_contact_rule_v421 import ClosedContactRuleV421
+        env._closed_contact_rule_v421=ClosedContactRuleV421(env.world)
     return env
