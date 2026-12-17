@@ -18,7 +18,7 @@ class AsyncBestPolicy:
             _atomic_torch_save(dict(schema='V420_ASYNC_BEST_ACTOR_1',policy_only=True,
                 algo=self.algo,seed=self.seed,train_outer_step=int(metrics['train_outer_step']),
                 eval_return_mean=score,actor_state_dict=actor_state),
-                self.root/f'{self.algo}_seed{self.seed}_best_policy.pt')
+                self.root/f'{self.algo}_seed{self.seed}_best_async_actor.pt')
         self.best=score
         return True
 

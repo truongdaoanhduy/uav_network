@@ -24,7 +24,7 @@ def test_async_worker_saves_the_actor_it_actually_evaluated(tmp_path):
         eval_envs=1,obs_dim=91,cont_dim=5,disc_dim=8,eval_horizon=1,
         seed=44,checkpoint_dir=str(tmp_path)), 'cpu',inputs,outputs)
     output=outputs.get_nowait();assert output['train_outer_step']==7
-    payload=torch.load(tmp_path/'matd3_seed44_best_policy.pt',weights_only=False)
+    payload=torch.load(tmp_path/'matd3_seed44_best_async_actor.pt',weights_only=False)
     assert payload['train_outer_step']==7
     assert payload['policy_only'] is True
     for k,v in payload['actor_state_dict'].items():assert torch.equal(v,snapshot[k])

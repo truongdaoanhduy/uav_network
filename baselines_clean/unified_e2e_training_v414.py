@@ -408,19 +408,16 @@ def run_training_process(
         policy_banks.finalize(agent,step=completed_step,updates=total_updates,
                               completed_episodes=fig10.total_episodes if fig10 is not None else 0)
     finally:
-        wandb_hook.close()
-        if fig10_capture is not None:
-            fig10_capture.uninstall()
-        if weight_q is not None and eval_proc is not None:
-            weight_q.put(None)
-            eval_proc.join(timeout=60)
-            if result_q is not None:
-                while True:
-                    try:
-                        last_eval = result_q.get_nowait()
-                        best_eval_return = max(best_eval_return,float(last_eval['eval_return_mean']))
-                    except queue.Empty:
-                        break
+        try:
+            wandb_hook.close()
+            if fig10_capture is not None:fig10_capture.uninstall()
+        finally:
+            if weight_q is not None and eval_proc is not None:
+                from baselines_clean.async_shutdown_v421 import shutdown_async_evaluator_v421
+                stopped=shutdown_async_evaluator_v421(weight_q,result_q,eval_proc)
+                for last_eval in stopped.pop('results'):
+                    best_eval_return=max(best_eval_return,float(last_eval['eval_return_mean']))
+                print('[EVAL shutdown] '+json.dumps(stopped),flush=True)
 
     if device.type == "cuda":
         torch.cuda.synchronize(device)

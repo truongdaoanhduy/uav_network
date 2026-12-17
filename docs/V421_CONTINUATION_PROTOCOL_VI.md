@@ -185,3 +185,16 @@ nạp nếu nguyên, không âm, hữu hạn và nhỏ hơn 2^24. Từ ngưỡng
 trước khi thay trạng thái. Các norm trial đang chạy giữ nguồn đóng băng ban đầu;
 không đổi optimizer giữa bốn lượt. Phép thử số học và exact resume CPU đã qua.
 Chưa biến optimizer này thành fused kernel hoặc tự thêm weight decay.
+
+
+## Đóng evaluator bất đồng bộ
+
+D6-03: sentinel có timeout và tiếp tục rút kết quả trong khi chờ. Worker kẹt
+bị terminate rồi kill nếu cần, đều có thời hạn; queue feeder không được giữ
+interpreter sau khi hủy peer. Log ghi rõ graceful/failed/terminated/killed,
+không gọi phần evaluation bị hủy là đã hoàn tất. Cleanup evaluator vẫn chạy
+khi hook close lỗi. Kiểm thử dùng child process thật, queue đầy và child bỏ qua
+SIGTERM. Actor tốt nhất async lưu `*_best_async_actor.pt`, không còn ghi đè
+`*_best_policy.pt` dạng learner/optimizer của inline eval. Rolling checkpoint
+đã lấy best score từ kết quả async thực nhận; metric chưa về chưa thể được coi
+là đã đánh giá. Test1000/deferred production không đi qua nhánh opt-in này.
