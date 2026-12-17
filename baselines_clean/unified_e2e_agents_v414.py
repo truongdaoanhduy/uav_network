@@ -10,10 +10,11 @@ def build_replay_buffer(
     cont_dim: int,
     disc_dim: int,
     device: torch.device,
-    boundary_capacity: int = 32768,
+    boundary_capacity: int = 0,
 ) -> Any:
     from baselines_clean.gpu_ring_replay_1m_fp32 import GpuRingReplayFP32
 
+    from baselines_clean.replay_capacity_v421 import resolve_boundary_capacity
     return GpuRingReplayFP32(
         num_envs=num_envs,
         time_capacity=steps_per_env,
@@ -21,7 +22,7 @@ def build_replay_buffer(
         obs_dim=obs_dim,
         cont_dim=cont_dim,
         disc_dim=disc_dim,
-        boundary_capacity=max(int(num_envs), int(boundary_capacity)),
+        boundary_capacity=resolve_boundary_capacity(num_envs,steps_per_env,boundary_capacity),
         device=device,
     )
 

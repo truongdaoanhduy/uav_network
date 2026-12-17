@@ -12,25 +12,25 @@ import torch
 from scripts.eval_pool4000.seed_metadata_v421 import PROTOCOL,case_seeds
 
 
-def _key(seed,size,protocol,device,horizon,evaluator_digest):
+def _key(seed,size,protocol,device,horizon,evaluator_digest,contact_rule="v420"):
     return dict(seed=seed,size=size,protocol=protocol,device=str(device),horizon=horizon,
-                evaluator_digest=evaluator_digest)
+                evaluator_digest=evaluator_digest,contact_rule=contact_rule)
 
 
 def _digest(data):
     return hashlib.sha256(json.dumps(data,sort_keys=True).encode()).hexdigest()
 
 
-def obtain_case_snapshot(*,directory,seed,size,protocol,device,horizon,evaluator_digest):
+def obtain_case_snapshot(*,directory,seed,size,protocol,device,horizon,evaluator_digest,contact_rule="v420"):
     from baselines_clean.v419_actor_bank import sha256_file
-    key=_key(seed,size,protocol,device,horizon,evaluator_digest)
+    key=_key(seed,size,protocol,device,horizon,evaluator_digest,contact_rule)
     directory=Path(directory);directory.mkdir(parents=True,exist_ok=True)
     path=directory/('cases_'+_digest(key)[:20]+'.pt');receipt=path.with_suffix('.json')
     if not path.exists() and not receipt.exists():
         command=[sys.executable,'-m','scripts.eval_pool4000.case_bank_v421',
             '--output',str(path),'--seed',str(seed),'--size',str(size),'--device',str(device),
             '--horizon',str(horizon),'--protocol',protocol or 'legacy_v420',
-            '--evaluator-digest',evaluator_digest]
+            '--evaluator-digest',evaluator_digest,'--contact-rule',contact_rule]
         with path.with_suffix('.log').open('w') as log:
             subprocess.run(command,cwd=Path(__file__).resolve().parents[2],
                            stdout=log,stderr=subprocess.STDOUT,check=True)
@@ -50,7 +50,8 @@ def main(argv=None):
     p.add_argument('--output',required=True,type=Path);p.add_argument('--seed',required=True,type=int)
     p.add_argument('--size',required=True,type=int);p.add_argument('--device',required=True)
     p.add_argument('--horizon',required=True,type=int);p.add_argument('--protocol',required=True)
-    p.add_argument('--evaluator-digest',required=True);a=p.parse_args(argv)
+    p.add_argument('--evaluator-digest',required=True)
+    p.add_argument('--contact-rule',choices=('v420','v421_closed'),default='v420');a=p.parse_args(argv)
     if a.size<1 or a.horizon<1 or not 0<=a.seed<2**31:raise ValueError('Invalid canonical bank dimensions')
     protocol=None if a.protocol=='legacy_v420' else a.protocol
     if protocol not in (None,PROTOCOL):raise ValueError('Unknown canonical bank protocol')
@@ -67,7 +68,7 @@ def main(argv=None):
     if device.type=='cuda':torch.cuda.set_device(device)
     def make(n):
         return make_env_v421(use_warp=True,num_envs=n,obs_dim=91,cont_dim=5,disc_dim=8,
-            horizon=a.horizon,device=device,seed=a.seed,reward_mode='auto',strict_host_checks=False)
+            horizon=a.horizon,device=device,seed=a.seed,reward_mode='auto',strict_host_checks=False,contact_rule=a.contact_rule)
     bank=make(a.size);identity=None
     if protocol==PROTOCOL:
         reference=make(1)
@@ -76,7 +77,7 @@ def main(argv=None):
     data=capture_bank_snapshot(bank,identity=identity);data['builder_pid']=os.getpid()
     _atomic_torch_save(data,a.output)
     _atomic_json(a.output.with_suffix('.json'),dict(
-        key=_key(a.seed,a.size,protocol,device,a.horizon,a.evaluator_digest),
+        key=_key(a.seed,a.size,protocol,device,a.horizon,a.evaluator_digest,a.contact_rule),
         builder_pid=os.getpid(),sha256=sha256_file(a.output),gpu_process_exits_after_build=True))
     print(json.dumps(dict(builder_pid=os.getpid(),cohort_size=a.size,protocol=protocol)),flush=True)
     return 0

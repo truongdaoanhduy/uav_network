@@ -20,6 +20,7 @@ from uuid import uuid4
 ROOT=Path(__file__).resolve().parent.parent
 sys.path[:0]=[str(ROOT),str(ROOT/'research/zhang_xue/src'),str(ROOT/'baselines/matd3_masac/src')]
 
+from baselines_clean.policy_contact_v421 import verify_policy_contact
 from baselines_clean.v419_actor_bank import read_bank,sha256_file,_atomic_json
 from baselines_clean.v419_top20_training import read_top20
 from baselines_clean.evaluation_seed_bank_v420 import seed_bank_id,validate_seed_bank
@@ -76,7 +77,7 @@ def _eval_snapshot(*, bank:dict, snapshot:dict, bank_dir:Path,
     import torch
     from baselines_clean.unified_e2e_common_v414 import configure_strict_fp32,resolve_device
     from baselines_clean.unified_e2e_evaluation_v414 import evaluate_vectorized
-    from baselines_clean.runtime_guards_v421 import make_env_v421 as _make_env
+    from baselines_clean.training_runtime_v421 import make_training_env_v421 as _make_env
     from baselines_clean.unified_e2e_agents_v414 import build_agent
     from baselines_clean.v419_deferred_eval_metrics import V419EvalProbe
     if eval_episodes<=0 or batch_envs<=0 or base_seed<=0:
@@ -92,6 +93,8 @@ def _eval_snapshot(*, bank:dict, snapshot:dict, bank_dir:Path,
                        ('cont_dim',bank['cont_dim']),('disc_dim',bank['disc_dim'])]:
         if state.get(k)!=expected:
             raise ValueError(f'Actor-only checkpoint metadata mismatch: {k}')
+    if state.get('contact_rule','v420')!=bank.get('contact_rule','v420'):
+        raise ValueError('Actor-only checkpoint contact rule mismatch')
     if float(state.get('pre_tanh_reg',0.))!=float(bank.get('pre_tanh_reg',0.)):
         raise ValueError('Actor-only checkpoint pre_tanh_reg mismatch')
     seen=0
@@ -108,12 +111,12 @@ def _eval_snapshot(*, bank:dict, snapshot:dict, bank_dir:Path,
         env=_make_env(use_warp=True,num_envs=n,obs_dim=bank['obs_dim'],
                       cont_dim=bank['cont_dim'],disc_dim=bank['disc_dim'],
                       horizon=bank['horizon'],device=d,seed=chunk_seed,
-                      reward_mode='auto',strict_host_checks=False)
+                      reward_mode='auto',strict_host_checks=False,contact_rule=bank.get('contact_rule','v420'))
         identity=None
         if seed_protocol==PROTOCOL:
             reference=_make_env(use_warp=True,num_envs=1,obs_dim=bank['obs_dim'],
                 cont_dim=bank['cont_dim'],disc_dim=bank['disc_dim'],horizon=bank['horizon'],
-                device=d,seed=chunk_seed,reward_mode='auto',strict_host_checks=False)
+                device=d,seed=chunk_seed,reward_mode='auto',strict_host_checks=False,contact_rule=bank.get('contact_rule','v420'))
             identity=prepare_independent_seed_bank(env,reference,case_seeds(chunk_seed,n))
             maps.extend(identity['case_map_sha256'])
             del reference
@@ -156,7 +159,7 @@ def _eval_snapshot(*, bank:dict, snapshot:dict, bank_dir:Path,
     combined=combine_chunks(chunks)
     if combined['completed_episodes']!=eval_episodes:
         raise RuntimeError('Missing deferred evaluation worlds')
-    result=dict(vector_step=int(snapshot['vector_step']),
+    result=dict(vector_step=int(snapshot['vector_step']),contact_rule=bank.get("contact_rule","v420"),
                 actor_sha256=snapshot['sha256'],eval_seed_base=base_seed,
                 requested_episodes=eval_episodes,paired_seed_bank=True,
                 eval_batch_envs=batch_envs,seed_bank_id=seed_bank_id(base_seed,eval_episodes,batch_envs),
@@ -183,6 +186,7 @@ def _read_completed_validation(path:Path,manifest:dict,episodes:int=100,*,batch_
             row.get('metrics',{}).get('completed_episodes')!=episodes or
             not row.get('deterministic') or not row.get('paired_seed_bank')):
             raise ValueError(f'Validation journal mismatch at snapshot #{i}')
+        verify_policy_contact(row,manifest)
         _verify_aggregates(row,expected_count=episodes)
         validate_seed_bank(row,VAL_SEED,episodes,batch_envs=batch_envs)
         if (seed_protocol is not None or batch_envs is not None) and row.get('seed_protocol')!=seed_protocol:
@@ -285,7 +289,7 @@ def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
     journal=out/'validation_snapshots.jsonl'
     completed=_read_completed_validation(journal,bank,args.validation_episodes,batch_envs=args.eval_batch_envs,seed_protocol=seed_protocol)
     top_journal=out/'validation_top20_candidates.jsonl'
-    top_done=_read_completed_validation(top_journal,{'snapshots':top_candidates},
+    top_done=_read_completed_validation(top_journal,{'snapshots':top_candidates,'contact_rule':bank.get('contact_rule','v420')},
                                         args.validation_episodes,batch_envs=args.eval_batch_envs,seed_protocol=seed_protocol)
     live_eval_reporter=None
     if getattr(args,'wandb_online',False):
@@ -378,6 +382,7 @@ def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
     if test_path.exists():
         result=json.loads(test_path.read_text(encoding='utf8'))
         validate_seed_bank(result,TEST_SEED,args.test_episodes,batch_envs=test_envs)
+        verify_policy_contact(result,bank)
         if result.get('evaluation_source_digest')!=evaluation_source_digest():
             raise ValueError('Held-out evaluator implementation changed or missing')
         if result.get('seed_protocol')!=seed_protocol:
@@ -394,7 +399,7 @@ def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
     _verify_aggregates(result,expected_count=args.test_episodes)
     if result['metrics']['completed_episodes']!=args.test_episodes:
         raise RuntimeError('Incomplete held-out evaluation')
-    summary=dict(status='COMPLETE',validation_snapshots=len(completed),
+    summary=dict(status='COMPLETE',contact_rule=bank.get('contact_rule','v420'),validation_snapshots=len(completed),
                  validation_episodes_per_snapshot=args.validation_episodes,
                  top20_training_candidates=len(top_manifest['candidates']) if top_manifest else 0,
                  extra_top20_validated_candidates=len(top_done),

@@ -27,7 +27,8 @@ class V419TrainingPolicyBanks:
             tau=float(args.tau), xy_geometry=str(args.xy_geometry),
             share_param=bool(args.share_param), source_digest=_baseline_source_digest(),
             resume_step=start_step if args.resume_from is not None else None,
-            pre_tanh_reg=float(getattr(agent.cfg,"pre_tanh_reg",0.)))
+            pre_tanh_reg=float(getattr(agent.cfg,"pre_tanh_reg",0.)),
+            contact_rule=getattr(args,"contact_rule","v420"))
         if args.resume_from is None:
             self.actor_bank.capture(agent,step=0,updates=0,completed_episodes=0)
         if getattr(args,'training_top20',False):

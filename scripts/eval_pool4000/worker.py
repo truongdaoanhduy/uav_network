@@ -67,6 +67,8 @@ def run_worker(request):
             raise ValueError('Worker checkpoint pre_tanh_reg mismatch')
         if any(not torch.isfinite(t).all() for t in state['actor_state'].values()):
             raise ValueError('Nonfinite checkpoint actor')
+        if state.get('contact_rule','v420')!=bank.get('contact_rule','v420'):
+            raise ValueError('Actor-only checkpoint contact rule mismatch')
         states.append(state['actor_state'])
     start=time.perf_counter()
     seed=request['seed']
@@ -74,13 +76,13 @@ def run_worker(request):
     if protocol not in (None,PROTOCOL):raise ValueError('Unknown evaluation seed protocol')
     def make(count):
         return _make_env(use_warp=True,num_envs=count,obs_dim=91,cont_dim=5,disc_dim=8,
-            horizon=1000,device=device,seed=seed,reward_mode='auto',strict_host_checks=False)
+            horizon=1000,device=device,seed=seed,reward_mode='auto',strict_host_checks=False,contact_rule=bank.get('contact_rule','v420'))
     # Build the canonical GPU case bank in an exiting process first. Resident
     # CUDA modules use several GiB on this host; a live second constructor
     # would reserve that startup overhead again after the 4000-world pool.
     snapshot=obtain_case_snapshot(directory=request['seed_bank_dir'],seed=seed,size=size,
         protocol=protocol,device=str(device),horizon=1000,
-        evaluator_digest=request['evaluation_source_digest'])
+        evaluator_digest=request['evaluation_source_digest'],contact_rule=bank.get('contact_rule','v420'))
     try:
         pool=make(n)
         from scripts.eval_pool4000.narrow_inject_v421 import NarrowInjectLaunchV421
@@ -118,7 +120,7 @@ def run_worker(request):
         if identity is not None:
             for i,row in enumerate(records):
                 row.update(eval_seed=identity['case_seeds'][i],map_sha256=identity['case_map_sha256'][i])
-        results.append(dict(vector_step=job['snapshot']['vector_step'],
+        results.append(dict(vector_step=job['snapshot']['vector_step'],contact_rule=bank.get('contact_rule','v420'),
             actor_sha256=job['snapshot']['sha256'],eval_seed_base=seed,
             requested_episodes=size,paired_seed_bank=True,eval_batch_envs=size,
             seed_bank_id=seed_bank_id(seed,size,size),deterministic=True,

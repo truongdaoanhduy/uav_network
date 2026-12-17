@@ -31,9 +31,9 @@ Baseline V420 vẫn tái lập được bằng giá trị mặc định `--conta
 Full-world checkpoint mang contract và buffer đánh dấu riêng; nạp sang
 V420 hoặc contract khác bị từ chối. Learner của thử nghiệm gắn
 `experiment_version=V421_HIDDEN_NORM_CLOSED_CONTACT_1`, tách optimizer
-checkpoint khỏi thử nghiệm cũ. Đây chưa phải mở rộng ABI Actor150 V419 để
-trộn actor khác physics vào cùng bank. Việc triển khai chính thức cho bank
-V421 phải mang contact contract xuyên train/Val/Test.
+checkpoint khỏi thử nghiệm cũ. Luồng chính V421 đã mang contact rule xuyên full checkpoint, actor bank,
+seed-bank cache, Val và Test. Cache/payload khác quy tắc bị từ chối.
+Entrypoint chính: `scripts/v421_train_only_utd4.py`; xem `START_V421_POOL4000_VI.md`.
 
 Khóa V421 liên kết SHA256 tới V420 và khóa kernel/config/wrapper/CLI/verifier.
 Không chỉnh hoặc re-seal V417–V420. Kiểm tra:

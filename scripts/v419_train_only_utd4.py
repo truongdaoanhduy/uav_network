@@ -25,6 +25,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--outer-steps", type=int, required=True,
                    help="Number of vector environment steps; NOT completed episodes.")
     p.add_argument("--seed", type=int, default=44)
+    p.add_argument("--contact-rule",choices=("v420","v421_closed"),default="v420")
     p.add_argument("--device", default="cuda:0")
     p.add_argument("--log-interval", type=int, default=25)
     p.add_argument("--checkpoint-dir", type=Path, default=None)
@@ -81,6 +82,7 @@ def make_command(args: argparse.Namespace) -> list[str]:
         "--mode", "single_gpu", "--device", args.device,
         "--seed", str(args.seed),
         "--num-envs", "1024", "--replay-capacity", "1000000",
+        "--boundary-capacity", "0",
         "--batch-size", "2048", "--utd", "4", "--tau", "0.01",
         "--outer-steps", str(args.outer_steps), "--warmup-outer-steps", "4",
         "--horizon", "1000", "--obs-dim", "91", "--cont-dim", "5", "--disc-dim", "8",
@@ -92,6 +94,7 @@ def make_command(args: argparse.Namespace) -> list[str]:
         "--checkpoint-interval", str(args.checkpoint_interval),
         "--actor-snapshot-every", str(args.actor_snapshot_every),
     ]
+    if getattr(args,"contact_rule","v420")!="v420":cmd.extend(["--contact-rule",args.contact_rule])
     if args.pre_tanh_reg>0:cmd.extend(['--pre-tanh-reg',str(args.pre_tanh_reg)])
     if args.compress_logs:cmd.append('--compress-logs')
     if args.hf_log_repo:cmd.extend(['--hf-log-repo',args.hf_log_repo])
@@ -116,12 +119,16 @@ def run_profile(args: argparse.Namespace) -> int:
         build_parser().error(str(exc))
     if args.dry_run:
         print(json.dumps({
-            "profile": ("V420_MATD3_PRETANH_EXPERIMENT" if args.pre_tanh_reg>0 else
+            "profile": ("V421_CLOSED_CONTACT_LOSSLESS_R1M" if getattr(args,"contact_rule","v420")=="v421_closed" else
+                        "V420_MATD3_PRETANH_EXPERIMENT" if args.pre_tanh_reg>0 else
                         "V419_train_only_E1024_B2048_R1M_UTD4_TAU0p01"),
             "polyak_tau": 0.01,
+            "contact_rule": getattr(args,"contact_rule","v420"),
             "actor_pre_tanh_regularization":float(args.pre_tanh_reg),
             "requested_replay_capacity": 1_000_000,
             "allocated_replay_capacity": 977 * 1024,
+            "boundary_storage_capacity": 977 * 1024,
+            "boundary_storage_mode": "full_live_replay",
             "reward_normalization": "unchanged; no RewardNormalizer applied in active V419 agent path",
             "eval_enabled": False,
             "test_enabled": False,

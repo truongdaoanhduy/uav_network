@@ -79,8 +79,10 @@ _CHECKPOINT_CONFIG_KEYS = (
 
 
 def _checkpoint_config(args: argparse.Namespace, seed: int) -> Dict[str, Any]:
-    return {key: (int(seed) if key == "seed" else getattr(args,key,0.) if key=="pre_tanh_reg" else getattr(args, key))
+    result = {key: (int(seed) if key == "seed" else getattr(args,key,0.) if key=="pre_tanh_reg" else getattr(args, key))
             for key in _CHECKPOINT_CONFIG_KEYS}
+    if getattr(args,"contact_rule","v420")!="v420":result["contact_rule"]=args.contact_rule
+    return result
 
 
 def _baseline_source_digest() -> str:
@@ -92,6 +94,8 @@ def _baseline_source_digest() -> str:
     hasher = hashlib.sha256()
     for path in sorted(_THIS_DIR.glob('*.py')):
         hasher.update(path.name.encode('utf-8') + b'\0' + path.read_bytes())
+    dependency=_THIS_DIR.parent/"scripts/eval_pool4000/narrow_inject_v421.py"
+    hasher.update(dependency.name.encode()+b"\0"+dependency.read_bytes())
     return hasher.hexdigest()
 
 

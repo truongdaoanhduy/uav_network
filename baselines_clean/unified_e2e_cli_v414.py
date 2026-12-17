@@ -108,6 +108,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--algo", choices=ALL_ALGOS, default="matd3")
     p.add_argument("--xy-geometry", choices=("radial_disk", "box"), default="radial_disk")
     p.add_argument("--reward-mode", type=str, default="auto")
+    p.add_argument("--contact-rule",choices=("v420","v421_closed"),default="v420")
 
     param_grp = p.add_mutually_exclusive_group()
     param_grp.add_argument("--share-param", dest="share_param", action="store_true", default=True)
@@ -119,7 +120,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--replay-capacity", type=int, default=None,
         help="Requested transition capacity across all environments; rounded UP to E*T slots (e.g. 1M/E1024 => T977).",
     )
-    p.add_argument("--boundary-capacity", type=int, default=32768)
+    p.add_argument("--boundary-capacity",type=int,default=0,
+        help="0: retain terminal/truncated next states for every replay slot; positive: explicit legacy ring size")
     p.add_argument("--batch-size", type=int, default=2048)
     p.add_argument("--utd", type=int, default=2)
     p.add_argument("--tau", type=float, default=0.005,
@@ -241,6 +243,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         args.horizon = min(args.horizon, 40)
         args.log_interval = min(args.log_interval, 4)
 
+    if getattr(args,"contact_rule","v420")=="v421_closed" and not args.use_warp_world:
+        parser.error("V421 closed contact requires a Warp world")
     if args.wandb_online and (not args.training_fig10_metrics or args.checkpoint_dir is None
                               or args.mode!='single_gpu' or not args.use_warp_world):
         parser.error("W&B V419 3-section plots require real Warp single_gpu + six training metrics + checkpoint dir")

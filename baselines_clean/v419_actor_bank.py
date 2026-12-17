@@ -16,6 +16,8 @@ from uuid import uuid4
 
 import torch
 
+from baselines_clean.contact_config_v421 import ContactRuleConfigV421
+
 SCHEMA = 'V419_DEFERRED_ACTOR_BANK_1'
 
 
@@ -49,6 +51,7 @@ def _atomic_json(path:Path,data:dict)->None:
 def read_bank(root:Path,*,verify_files:bool=True,require_complete:bool=True)->dict:
     root=Path(root)
     bank=json.loads((root/'manifest.json').read_text(encoding='utf8'))
+    ContactRuleConfigV421(contact_rule=bank.get('contact_rule','v420'))
     if bank.get('schema')!=SCHEMA:
         raise ValueError('Unsupported V419 actor bank schema')
     if require_complete and not bank.get('complete'):
@@ -72,11 +75,12 @@ class V419ActorBank:
     def __init__(self,root:Path,*,algo:str,seed:int,train_envs:int,stride:int,
                  horizon:int,obs_dim:int,cont_dim:int,disc_dim:int,
                  tau:float,xy_geometry:str,share_param:bool,
-                 source_digest:str,resume_step:int|None=None,pre_tanh_reg:float=0.):
+                 source_digest:str,resume_step:int|None=None,pre_tanh_reg:float=0.,contact_rule:str="v420"):
         if algo not in ('matd3','masac') or seed!=44 or train_envs<=0 or stride<=0:
             raise ValueError('V419 actor bank requires MATD3/MASAC, seed44, valid envs/stride')
         from baselines_clean.pre_tanh_regularization_v420 import validate_pre_tanh_reg
         coefficient=validate_pre_tanh_reg(pre_tanh_reg)
+        contact_rule=ContactRuleConfigV421(contact_rule=contact_rule).contact_rule
         self.root=Path(root)
         self.root.mkdir(parents=True,exist_ok=True)
         self.meta=dict(schema=SCHEMA,algo=algo,seed=int(seed),train_envs=int(train_envs),
@@ -85,6 +89,7 @@ class V419ActorBank:
             xy_geometry=str(xy_geometry),share_param=bool(share_param),
             source_digest=str(source_digest))
         if coefficient>0:self.meta['pre_tanh_reg']=coefficient
+        if contact_rule!='v420':self.meta['contact_rule']=contact_rule
         mf=self.root/'manifest.json'
         if resume_step is None:
             if mf.exists() or any(self.root.iterdir()):
@@ -93,6 +98,8 @@ class V419ActorBank:
             _atomic_json(mf,self.manifest)
         else:
             self.manifest=read_bank(self.root,require_complete=False)
+            if self.manifest.get('contact_rule','v420')!=contact_rule:
+                raise ValueError('Actor bank training contract mismatch: contact_rule')
             if float(self.manifest.get('pre_tanh_reg',0.))!=coefficient:
                 raise ValueError('Actor bank training contract mismatch: pre_tanh_reg')
             for key,v in self.meta.items():

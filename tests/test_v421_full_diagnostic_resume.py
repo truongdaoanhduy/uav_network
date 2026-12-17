@@ -4,14 +4,17 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import pytest
 
 
-def test_mid_window_checkpoint_reproduces_next_complete_diagnostic_point(tmp_path):
+@pytest.mark.parametrize("contact_rule",["v420","v421_closed"])
+def test_mid_window_checkpoint_reproduces_next_complete_diagnostic_point(tmp_path,contact_rule):
     root=Path(__file__).resolve().parents[1]
     env=os.environ.copy();env.update(OMP_NUM_THREADS='1',MKL_NUM_THREADS='1',OPENBLAS_NUM_THREADS='1')
     env['PYTHONPATH']=os.pathsep.join((str(root),str(root/'research/zhang_xue/src'),str(root/'baselines/matd3_masac/src')))
     common=[sys.executable,str(root/'baselines_clean/unified_e2e_train_eval_2xt4.py'),
         '--mode','single_gpu','--device','cpu','--algo','matd3','--seed','44','--tau','.01',
+        '--contact-rule',contact_rule,'--boundary-capacity','0',
         '--num-envs','2','--replay-capacity','16','--batch-size','4','--utd','4',
         '--warmup-outer-steps','2','--horizon','3','--obs-dim','91','--cont-dim','5','--disc-dim','8',
         '--eval-envs','0','--eval-interval','0','--log-interval','4','--checkpoint-interval','3',

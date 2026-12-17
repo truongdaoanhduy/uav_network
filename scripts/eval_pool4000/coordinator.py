@@ -100,7 +100,9 @@ def verify_worker(result,request):
         raise ValueError('Pool worker identity/shape mismatch')
     if result.get('evaluation_source_digest')!=request['evaluation_source_digest']:
         raise ValueError('Pool evaluator implementation digest mismatch')
+    from baselines_clean.policy_contact_v421 import verify_policy_contact
     for slot,(row,job) in enumerate(zip(result['results'],request['jobs'])):
+        verify_policy_contact(row,request['bank'])
         snap=job['snapshot']
         if (row.get('vector_step')!=snap['vector_step'] or
                 row.get('actor_sha256')!=snap['sha256'] or

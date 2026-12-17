@@ -4,7 +4,7 @@ from baselines_clean.unified_e2e_common_v414 import *
 from baselines_clean.unified_e2e_agents_v414 import *
 from baselines_clean.unified_e2e_checkpoint_v414 import *
 from baselines_clean.unified_e2e_evaluation_v414 import evaluate_vectorized, _async_eval_worker
-from baselines_clean.runtime_guards_v421 import make_env_v421 as _make_env
+from baselines_clean.training_runtime_v421 import make_training_env_v421 as _make_env,preflight_training_v421
 from baselines_clean.transition_validation_v415 import validate_training_transition
 from baselines_clean.async_best_policy_v420 import async_eval_worker_v420
 @dataclass
@@ -46,25 +46,7 @@ def run_training_process(
     if device.type == "cuda":
         torch.cuda.manual_seed_all(int(seed))
 
-    if device.type == "cuda" and bool(args.use_warp_world):
-        try:
-            from audit.track3.t4_fp32_memory_preflight_v395 import (
-                estimate_track3_fp32,
-                require_free_vram,
-            )
-
-            estimate = estimate_track3_fp32(
-                envs=args.num_envs,
-                T=args.replay_steps_per_env,
-                batch=args.batch_size,
-                obs_dim=args.obs_dim,
-                cont_dim=args.cont_dim,
-                q_cap=200,
-            )
-            preflight = require_free_vram(estimate, str(device))
-            print("[VRAM preflight]", preflight, flush=True)
-        except ImportError:
-            pass
+    preflight_training_v421(args,device)
 
     env = _make_env(
         use_warp=bool(args.use_warp_world),
@@ -77,6 +59,7 @@ def run_training_process(
         seed=int(seed),
         reward_mode=str(args.reward_mode),
         strict_host_checks=bool(args.strict_host_checks),
+        contact_rule=getattr(args,"contact_rule","v420"),
     )
     obs_dim = int(env.obs_dim)
     fig10_enabled = bool(getattr(args, 'training_fig10_metrics', False))
