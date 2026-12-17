@@ -187,12 +187,12 @@ class CanonicalMASACFP32(MASACUpdateMixinV414,nn.Module):
         mean, log_std, disc_logits = self.actor(obs)
         std = torch.exp(log_std)
 
-        if deterministic:
-            u = mean
-        else:
-            u = mean + std * torch.randn_like(mean)
+        epsilon = torch.zeros_like(mean) if deterministic else torch.randn_like(mean)
+        u = mean if deterministic else mean + std * epsilon
 
-        log_prob_u = -0.5 * (((u - mean) / std).square() + 2.0 * log_std + _LOG_2PI)
+        # Reuse the original standard-normal draw. Subtracting a large mean
+        # from its rounded FP32 sample loses noise and perturbs d/d(log_std).
+        log_prob_u = -0.5 * (epsilon.square() + 2.0 * log_std + _LOG_2PI)
         if self.xy_geometry == "radial_disk":
             a_xy, log_det_xy = radial_tanh_squash_and_log_det(u[..., :2])
             log_pi_xy = (log_prob_u[..., :2] * self._learned_cont_mask[:2]).sum(dim=-1) - log_det_xy
