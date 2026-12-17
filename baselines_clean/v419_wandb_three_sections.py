@@ -280,7 +280,10 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
               'matured_offered_packets','matured_received_packets',
               'pending_packets_at_cutoff','invalid_cohort_episodes',*TRAIN_DIAGNOSTICS]}):
             raise ValueError('Unexpected W&B training keys')
+        ready=self.retry_failed_delivery() if spool else True
         if spool:self.spool_scalars(point)
+        if not ready:return False
+        if step<=self.data['last_training_step']:return True
         if not self.safe_log(point):return False
         self.data['last_training_step']=step
         _atomic_json(self.path,self.data)
@@ -291,23 +294,35 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
         for point in points:
             step=int(point['Evaluation/vector_step'])
             if step<=self.data['last_evaluation_step']:continue
+            ready=self.retry_failed_delivery() if spool else True
             if spool:self.spool_scalars(point)
+            if not ready:continue
+            if step<=self.data['last_evaluation_step']:
+                n+=1;continue
             if not self.safe_log(point):continue
             self.data['last_evaluation_step']=step
             _atomic_json(self.path,self.data)
             n+=1
         return n
 
-    def emit_test(self,point:dict):
+    def emit_test(self,point:dict,*,spool=True):
         if self.data['test_published']:
             return False
         if any(not k.startswith('Test/') for k in point):
             raise ValueError('Forbidden non-Test W&B history key')
+        self._pending_test_v421=dict(point)
+        ready=self.retry_failed_delivery() if spool else True
+        if spool:self.spool_scalars(point)
+        if not ready:return False
+        if self.data['test_published']:return True
         if not self.safe_log(point):return False
         try:
             if hasattr(self.run,'summary'):
                 self.run.summary.update({key:value for key,value in point.items() if isinstance(value,(float,int))})
-        except Exception as error:self.delivery_error('summary',error)
+        except Exception as error:
+            self.delivery_error('summary',error)
+            return False
         self.data['test_published']=True
+        self._pending_test_v421=None
         _atomic_json(self.path,self.data)
         return True
