@@ -108,7 +108,14 @@ def sync(*,run_dir:Path,project:str,entity:str|None=None,name:str|None=None,
     delivered=(reporter.data['last_training_step']>=max((p['Training/vector_step'] for p in local['training']),default=-1)
                and reporter.data['last_evaluation_step']>=max((p['Evaluation/vector_step'] for p in local['evaluation']),default=-1)
                and (local['test'] is None or reporter.data['test_published']))
-    return {'status':'SYNC_DONE' if delivered else 'DELIVERY_PENDING',**counts,
+    # run.log() acceptance is not the success boundary: an SDK finish failure
+    # or an open externally owned run still has unconfirmed remote delivery.
+    finished=delivered and not reporter.data.get('delivery_pending',True)
+    remote=finished and mode=='online'
+    status=('SYNC_DONE' if remote else
+            'OFFLINE_LOCAL_RETAINED' if finished else 'DELIVERY_PENDING')
+    return {'status':status,'remote_delivery_confirmed':remote,
+            'sdk_finish_confirmed':finished,**counts,
             'uploaded_training_points':training_uploaded+reporter.replayed_training_points,
             'uploaded_evaluation_points':evaluation_uploaded+reporter.replayed_evaluation_points,
             'uploaded_test_best':bool(test_uploaded),
