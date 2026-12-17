@@ -16,7 +16,7 @@ def expected_chunks(base_seed,episodes,batch_envs):
 
 def seed_bank_id(base_seed,episodes,batch_envs,*,protocol=None):
     if protocol is not None:
-        from scripts.eval_pool8100.seed_metadata_v421 import independent_bank_id,PROTOCOL
+        from scripts.eval_pool4000.seed_metadata_v421 import independent_bank_id,PROTOCOL
         if protocol!=PROTOCOL:raise ValueError('Unknown evaluation seed protocol')
         return independent_bank_id(base_seed,episodes)
     payload=dict(schema='V420_BATCHED_WORLD_BANK_1',base_seed=base_seed,
@@ -27,7 +27,7 @@ def seed_bank_id(base_seed,episodes,batch_envs,*,protocol=None):
 
 def validate_seed_bank(row,base_seed,episodes,*,batch_envs=None):
     if row.get('seed_protocol') is not None:
-        from scripts.eval_pool8100.seed_metadata_v421 import validate_independent_record
+        from scripts.eval_pool4000.seed_metadata_v421 import validate_independent_record
         return validate_independent_record(row,base_seed,episodes)
     chunks=row.get('chunks');recorded=row.get('eval_batch_envs')
     if recorded is None and chunks:recorded=chunks[0].get('worlds')

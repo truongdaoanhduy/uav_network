@@ -9,7 +9,7 @@ import sys
 
 import torch
 
-from scripts.eval_pool8100.seed_metadata_v421 import PROTOCOL,case_seeds
+from scripts.eval_pool4000.seed_metadata_v421 import PROTOCOL,case_seeds
 
 
 def _key(seed,size,protocol,device,horizon,evaluator_digest):
@@ -27,7 +27,7 @@ def obtain_case_snapshot(*,directory,seed,size,protocol,device,horizon,evaluator
     directory=Path(directory);directory.mkdir(parents=True,exist_ok=True)
     path=directory/('cases_'+_digest(key)[:20]+'.pt');receipt=path.with_suffix('.json')
     if not path.exists() and not receipt.exists():
-        command=[sys.executable,'-m','scripts.eval_pool8100.case_bank_v421',
+        command=[sys.executable,'-m','scripts.eval_pool4000.case_bank_v421',
             '--output',str(path),'--seed',str(seed),'--size',str(size),'--device',str(device),
             '--horizon',str(horizon),'--protocol',protocol or 'legacy_v420',
             '--evaluator-digest',evaluator_digest]
@@ -54,13 +54,13 @@ def main(argv=None):
     if a.size<1 or a.horizon<1 or not 0<=a.seed<2**31:raise ValueError('Invalid canonical bank dimensions')
     protocol=None if a.protocol=='legacy_v420' else a.protocol
     if protocol not in (None,PROTOCOL):raise ValueError('Unknown canonical bank protocol')
-    from scripts.eval_pool8100.coordinator import evaluation_source_digest
+    from scripts.eval_pool4000.coordinator import evaluation_source_digest
     if evaluation_source_digest()!=a.evaluator_digest:raise ValueError('Canonical bank evaluator digest changed')
     from baselines_clean.unified_e2e_common_v414 import configure_strict_fp32,_atomic_torch_save
     from baselines_clean.runtime_guards_v421 import make_env_v421
     from baselines_clean.v419_actor_bank import sha256_file,_atomic_json
-    from scripts.eval_pool8100.seeded_worlds_v421 import prepare_independent_seed_bank
-    from scripts.eval_pool8100.bank_transfer_v421 import capture_bank_snapshot
+    from scripts.eval_pool4000.seeded_worlds_v421 import prepare_independent_seed_bank
+    from scripts.eval_pool4000.bank_transfer_v421 import capture_bank_snapshot
     if a.output.exists() or a.output.with_suffix('.json').exists():
         raise FileExistsError('Refuse to overwrite a canonical case bank')
     configure_strict_fp32();device=torch.device(a.device)

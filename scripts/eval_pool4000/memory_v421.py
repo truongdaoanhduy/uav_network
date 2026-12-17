@@ -1,5 +1,5 @@
 """Fixed 4000-world Eval preflight. Never shrink the requested case pool."""
-from scripts.eval_pool8100.schedule import POOL_ENVS,VAL_EPISODES
+from scripts.eval_pool4000.schedule import POOL_ENVS,VAL_EPISODES
 
 
 def pool_capacity(free_bytes,*,requested_envs=POOL_ENVS):

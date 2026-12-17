@@ -27,8 +27,7 @@ Cập nhật theo yêu cầu ngày 17/12/2026: pool Val giảm từ 8.100 xuốn
 GPU tiếp theo nhận checkpoint 41 trở đi; hết GPU thì mở wave kế tiếp. Nhóm
 cuối vẫn cấp phát đủ 4.000, khóa world đệm và loại chúng khỏi thống kê.
 Test vẫn là best checkpoint chạy 1.000 env với 1.000 seed riêng đồng thời.
-Tên backend chính là `pool4000`; `pool8100` chỉ còn là alias CLI tương thích,
-không phải lời hứa cấp phát 8.100. Mọi plan/result ghi kích thước thực tế.
+Tên backend chính là `pool4000`; alias CLI `pool8100` đã bỏ theo yêu cầu tiếp nối; lệnh cũ bị từ chối. Mọi plan/result ghi kích thước thực tế.
 Preflight yêu cầu đủ VRAM trống; không tự giảm pool hoặc queue Q=200.
 100 seed khác nhau **trong một checkpoint**; cùng 100 seed được dùng lại
 **giữa các checkpoint** để so sánh trên cùng ca. Test là bank 1.000 seed tách

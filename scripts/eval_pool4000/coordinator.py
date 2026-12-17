@@ -10,15 +10,15 @@ import time
 from dataclasses import asdict
 from pathlib import Path
 
-from scripts.eval_pool8100.schedule import plan_assignments,choose_devices,POOL_ENVS
-from scripts.eval_pool8100.worker import request_digest
+from scripts.eval_pool4000.schedule import plan_assignments,choose_devices,POOL_ENVS
+from scripts.eval_pool4000.worker import request_digest
 
 ROOT=Path(__file__).resolve().parents[2]
 
 
 def evaluation_source_digest(root=None):
     root=ROOT if root is None else Path(root)
-    paths=sorted((root/'scripts/eval_pool8100').glob('*.py'))
+    paths=sorted((root/'scripts/eval_pool4000').glob('*.py'))
     paths.append(root/'scripts/v419_deferred_val100_test1000.py')
     paths.extend(sorted((root/'baselines_clean').glob('*.py')))
     h=hashlib.sha256()
@@ -29,14 +29,14 @@ def evaluation_source_digest(root=None):
 
 def pool_enabled(args):
     mode=getattr(args,'eval_backend','sequential')
-    if mode not in ('auto','sequential','pool4000','pool8100'):raise ValueError('Unknown evaluation backend')
+    if mode not in ('auto','sequential','pool4000'):raise ValueError('Unknown evaluation backend')
     cuda=str(args.device).startswith('cuda')
-    if mode in ('pool4000','pool8100') and not cuda:raise ValueError('Pooled evaluation requires a CUDA device')
-    return mode in ('pool4000','pool8100') or (mode=='auto' and cuda)
+    if mode in ('pool4000',) and not cuda:raise ValueError('Pooled evaluation requires a CUDA device')
+    return mode in ('pool4000',) or (mode=='auto' and cuda)
 
 
 def test_batch_envs(args):
-    from scripts.eval_pool8100.seed_metadata_v421 import PROTOCOL
+    from scripts.eval_pool4000.seed_metadata_v421 import PROTOCOL
     if getattr(args,'seed_protocol',None)==PROTOCOL:return args.test_episodes
     return args.test_episodes if pool_enabled(args) else args.eval_batch_envs
 
@@ -159,7 +159,7 @@ def evaluate_validation_pool(*,bank,jobs,output_dir,gpu_spec='auto',seed_protoco
                 continue
             _atomic_json(request_path,request)
             cache_paths.append(root/'kernel_cache'/f'gpu{assignment.gpu:02d}_{source_digest[:16]}')
-            commands.append(([sys.executable,'-m','scripts.eval_pool8100.worker',
+            commands.append(([sys.executable,'-m','scripts.eval_pool4000.worker',
                 '--request',str(request_path),'--output',str(result_path)],root/(stem+'.log')))
         run_concurrent(commands,cache_paths=cache_paths)
         for request,path in workers:

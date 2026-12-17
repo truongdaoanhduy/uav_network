@@ -1,13 +1,13 @@
 # V421: pool 4.000 env trên RTX 3060
 
-Giữ nguyên 4.000 world, 6 UAV/world, Q=200, Val100 và horizon 1.000. Padding không đóng góp episode hay metric. Tên thư mục `eval_pool8100` giữ để tương thích import; backend mặc định là `pool4000`, alias cũ cũng cấp phát 4.000.
+Giữ nguyên 4.000 world, 6 UAV/world, Q=200, Val100 và horizon 1.000. Padding không đóng góp episode hay metric. Module và backend chính là `eval_pool4000` / `pool4000`. Alias CLI `pool8100` đã bỏ; lệnh cũ bị từ chối rõ ràng.
 
 Hai lỗi chỉ xuất hiện khi chạy GPU thật:
 
 1. Tạo thêm world tham chiếu sau pool không đủ VRAM. Bank chuẩn vẫn được tạo bằng reset GPU, nhưng trong tiến trình con thoát trước khi cấp phát pool. Snapshot CPU được kiểm tra checksum, source digest, seed protocol rồi copy nguyên buffer về GPU. Không thay GPU RNG bằng CPU RNG.
 2. `inject_v67_unfailed` nhận struct 186 descriptor, compiler tạo 162.440 byte local memory/thread và 255 register. Cấp phát pool thành công nhưng tick đầu OOM; giới hạn grid không giải quyết được.
 
-`scripts/eval_pool8100/narrow_inject_v421.py` tạo view 48 descriptor trỏ cùng buffer. Chỉ đổi tên hàm và annotation struct; không đổi biểu thức hay thứ tự thuật toán. Trên Warp 1.20.1, RTX 3060, kernel mới dùng 176 register, local memory 0. Không giảm Q, số cell, số UAV, số env hay độ chính xác.
+`scripts/eval_pool4000/narrow_inject_v421.py` tạo view 48 descriptor trỏ cùng buffer. Chỉ đổi tên hàm và annotation struct; không đổi biểu thức hay thứ tự thuật toán. Trên Warp 1.20.1, RTX 3060, kernel mới dùng 176 register, local memory 0. Không giảm Q, số cell, số UAV, số env hay độ chính xác.
 
 Kiểm tra gồm AST tương đương của sáu hàm; cùng địa chỉ buffer; so sánh từng byte toàn bộ 186 buffer sau sparse/dense packet, queue đầy, failed/silent lane, benchmark reject; rollout đối chiếu obs/reward/done/RNG trên CPU và CUDA. SHA của ba nguồn gốc được kiểm tra khi tạo wrapper để từ chối ABI cũ đã thay đổi. Đây là bằng chứng trên các ca đã kiểm tra, không phải chứng minh mọi trạng thái có thể xảy ra.
 

@@ -45,8 +45,8 @@ def test_summary_uses_valid_diagnostic_values_in_every_row():
 
 
 def test_evaluator_digest_covers_metric_implementation(tmp_path):
-    from scripts.eval_pool8100.coordinator import evaluation_source_digest
-    (tmp_path/'scripts/eval_pool8100').mkdir(parents=True)
+    from scripts.eval_pool4000.coordinator import evaluation_source_digest
+    (tmp_path/'scripts/eval_pool4000').mkdir(parents=True)
     (tmp_path/'baselines_clean').mkdir()
     (tmp_path/'scripts/v419_deferred_val100_test1000.py').write_text('# entry\n')
     metric=tmp_path/'baselines_clean/v419_deferred_eval_metrics.py'

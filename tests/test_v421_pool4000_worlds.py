@@ -13,7 +13,7 @@ def test_repeated_warp_worlds_keep_sensor_and_mac_randomness_identical(device):
             disc_dim=8,horizon=4,device=torch.device(device),seed=1000000044)
     reference=env(2)
     pool=env(6)
-    m=importlib.import_module('scripts.eval_pool8100.worlds')
+    m=importlib.import_module('scripts.eval_pool4000.worlds')
     m.prepare_paired_pool(pool,reference,2)
     obs=reference.reset(seed=1000000044)
     got=pool.reset(seed=1000000044)
@@ -39,8 +39,8 @@ def test_repeated_warp_worlds_keep_sensor_and_mac_randomness_identical(device):
 def test_padding_worlds_remain_frozen_and_are_excluded_from_active_cohort():
     from baselines_clean.unified_e2e_evaluation_v414 import _make_env,evaluate_vectorized
     from baselines_clean.v419_deferred_eval_metrics import V419EvalProbe
-    from scripts.eval_pool8100.worlds import prepare_paired_pool
-    from scripts.eval_pool8100.worker import cohort_records
+    from scripts.eval_pool4000.worlds import prepare_paired_pool
+    from scripts.eval_pool4000.worker import cohort_records
     def env(n):
         return _make_env(use_warp=True,num_envs=n,obs_dim=91,cont_dim=5,
             disc_dim=8,horizon=3,device=torch.device('cpu'),seed=1000000044)

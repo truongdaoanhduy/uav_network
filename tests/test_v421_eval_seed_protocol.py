@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from scripts.eval_pool8100.seeded_worlds_v421 import PROTOCOL,case_seeds
+from scripts.eval_pool4000.seeded_worlds_v421 import PROTOCOL,case_seeds
 
 
 def test_validation_and_test_are_distinct_unique_seed_banks():
@@ -17,7 +17,7 @@ def test_validation_and_test_are_distinct_unique_seed_banks():
 
 def test_independent_bank_digest_and_validation_do_not_depend_on_batch_size():
     from baselines_clean.evaluation_seed_bank_v420 import seed_bank_id,validate_seed_bank
-    from scripts.eval_pool8100.seed_metadata_v421 import independent_metadata
+    from scripts.eval_pool4000.seed_metadata_v421 import independent_metadata
     from tests.test_v420_deferred_seed_contract import row
     record=row();records=record['metrics']['episode_records']
     identity=dict(case_seeds=case_seeds(1000000044,2),case_map_sha256=['a'*64,'b'*64])
@@ -29,9 +29,9 @@ def test_independent_bank_digest_and_validation_do_not_depend_on_batch_size():
     with pytest.raises(ValueError,match='seed'):validate_seed_bank(corrupt,1000000044,2,batch_envs=1)
 
 
-@pytest.mark.parametrize('backend',['sequential','pool8100'])
+@pytest.mark.parametrize('backend',['sequential','pool4000'])
 def test_independent_test_runs_1000_worlds_in_one_batch(backend):
-    from scripts.eval_pool8100.coordinator import test_batch_envs
+    from scripts.eval_pool4000.coordinator import test_batch_envs
     args=SimpleNamespace(seed_protocol=PROTOCOL,eval_backend=backend,device='cuda:0',
                          test_episodes=1000,eval_batch_envs=100)
     assert test_batch_envs(args)==1000

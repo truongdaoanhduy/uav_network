@@ -8,7 +8,7 @@ def test_independent_completed_evaluation_can_resume_on_pool_backend(tmp_path,mo
     import torch
     from tests.test_v419_wandb_three_sections import _fixture_run,_case
     from scripts import v419_deferred_val100_test1000 as workflow
-    from scripts.eval_pool8100.seed_metadata_v421 import PROTOCOL,case_seeds,independent_metadata
+    from scripts.eval_pool4000.seed_metadata_v421 import PROTOCOL,case_seeds,independent_metadata
     from baselines_clean.v419_deferred_eval_metrics import summarize_episode_rows
     root=_fixture_run(tmp_path);out=root/'deferred_val100_test1000'
     for name in ('validation_snapshots.jsonl','validation_top20_candidates.jsonl',
@@ -38,7 +38,7 @@ def test_independent_completed_evaluation_can_resume_on_pool_backend(tmp_path,mo
         assert not kwargs['jobs'],'all checkpoints already have identical independent Val100 records'
         return {}
     monkeypatch.setattr(workflow,'evaluate_validation_pool',no_pending)
-    args.device='cuda:0';args.eval_backend='pool8100';args.gpu_devices='1'
+    args.device='cuda:0';args.eval_backend='pool4000';args.gpu_devices='1'
     assert workflow.execute(args)['status']=='COMPLETE'
     assert calls==[100,100,1000]
     assert (out/'heldout_test.json').read_bytes()==before

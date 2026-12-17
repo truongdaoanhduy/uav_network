@@ -7,7 +7,7 @@ import torch
 
 
 def module(name):
-    return importlib.import_module('scripts.eval_pool8100.'+name)
+    return importlib.import_module('scripts.eval_pool4000.'+name)
 
 
 @pytest.mark.parametrize('count,gpus,want',[

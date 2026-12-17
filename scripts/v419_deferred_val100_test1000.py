@@ -24,7 +24,7 @@ from baselines_clean.v419_actor_bank import read_bank,sha256_file,_atomic_json
 from baselines_clean.v419_top20_training import read_top20
 from baselines_clean.evaluation_seed_bank_v420 import seed_bank_id,validate_seed_bank
 from baselines_clean.journal_v420 import read_jsonl_lines,append_records
-from scripts.eval_pool8100.coordinator import (pool_enabled,test_batch_envs,heldout_device,
+from scripts.eval_pool4000.coordinator import (pool_enabled,test_batch_envs,heldout_device,
     evaluate_validation_pool,evaluation_source_digest)
 
 VAL_SEED=1_000_000_044
@@ -97,7 +97,7 @@ def _eval_snapshot(*, bank:dict, snapshot:dict, bank_dir:Path,
     seen=0
     chunks=[]
     maps=[]
-    from scripts.eval_pool8100.seeded_worlds_v421 import PROTOCOL,case_seeds,prepare_independent_seed_bank
+    from scripts.eval_pool4000.seeded_worlds_v421 import PROTOCOL,case_seeds,prepare_independent_seed_bank
     if seed_protocol not in (None,PROTOCOL):raise ValueError('Unknown evaluation seed protocol')
     while seen<eval_episodes:
         n=min(batch_envs,eval_episodes-seen)
@@ -163,7 +163,7 @@ def _eval_snapshot(*, bank:dict, snapshot:dict, bank_dir:Path,
                 deterministic=True,metrics=combined,evaluation_source_digest=evaluation_source_digest(),
                 chunks=[dict(seed=c['seed'],worlds=c['worlds'],production_oracle=c['production_oracle']) for c in chunks])
     if seed_protocol==PROTOCOL:
-        from scripts.eval_pool8100.seed_metadata_v421 import independent_metadata
+        from scripts.eval_pool4000.seed_metadata_v421 import independent_metadata
         result.update(independent_metadata(base_seed,eval_episodes,maps))
     return result
 
@@ -438,9 +438,9 @@ def main(argv=None):
     p.add_argument('--output-dir',type=Path,default=None)
     p.add_argument('--device',default='cuda:0')
     p.add_argument('--eval-batch-envs',type=int,default=100)
-    p.add_argument('--eval-backend',choices=('auto','sequential','pool4000','pool8100'),default='auto',
-                   help='CUDA auto: 4000 envs/GPU, 40 Val100 cohorts; pool8100 is a compatibility alias. CPU: sequential.')
-    from scripts.eval_pool8100.seed_metadata_v421 import PROTOCOL
+    p.add_argument('--eval-backend',choices=('auto','sequential','pool4000'),default='auto',
+                   help='CUDA auto: 4000 envs/GPU, 40 Val100 cohorts. CPU: sequential.')
+    from scripts.eval_pool4000.seed_metadata_v421 import PROTOCOL
     p.add_argument('--seed-protocol',choices=(PROTOCOL,'legacy_v420'),default=PROTOCOL,
         help='Independent seed per episode; legacy_v420 reproduces the old batch-dependent bank.')
     p.add_argument('--gpu-devices',default='auto',help='Visible CUDA indices, e.g. 0,1; auto uses all.')

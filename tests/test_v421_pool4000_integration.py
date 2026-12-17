@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 
-def backend():return importlib.import_module('scripts.eval_pool8100.coordinator')
+def backend():return importlib.import_module('scripts.eval_pool4000.coordinator')
 
 
 def test_cuda_defaults_to_4000_pool_and_test1000_is_one_batch():
@@ -15,7 +15,7 @@ def test_cuda_defaults_to_4000_pool_and_test1000_is_one_batch():
     args.device='cpu'
     assert not m.pool_enabled(args)
     assert m.test_batch_envs(args)==100
-    args.eval_backend='pool8100'
+    args.eval_backend='pool4000'
     with pytest.raises(ValueError,match='CUDA'):m.pool_enabled(args)
 
 
@@ -26,7 +26,7 @@ def test_sequential_backend_keeps_previous_batch_protocol():
 
 
 def test_worker_request_fingerprint_detects_seed_checkpoint_and_topology_drift():
-    from scripts.eval_pool8100.worker import request_digest
+    from scripts.eval_pool4000.worker import request_digest
     request=dict(seed=1000000044,device='cuda:0',jobs=[dict(sha256='a'*64)])
     baseline=request_digest(request)
     assert request_digest(dict(reversed(list(request.items()))))==baseline
@@ -54,7 +54,7 @@ def test_worker_module_imports_when_parent_started_outside_repository(tmp_path,m
     import sys
     monkeypatch.chdir(tmp_path)
     log=tmp_path/'worker.log'
-    backend().run_concurrent([([sys.executable,'-m','scripts.eval_pool8100.worker','--help'],log)])
+    backend().run_concurrent([([sys.executable,'-m','scripts.eval_pool4000.worker','--help'],log)])
     assert '--request' in log.read_text()
 
 
@@ -91,7 +91,7 @@ def test_sequential_legacy_best_metadata_remains_resumable(tmp_path,monkeypatch)
 
 def test_evaluator_digest_changes_when_pool_implementation_changes(tmp_path):
     m=backend()
-    folder=tmp_path/'scripts/eval_pool8100'
+    folder=tmp_path/'scripts/eval_pool4000'
     folder.mkdir(parents=True)
     code=folder/'worker.py'
     code.write_text('version=1\n')
@@ -132,7 +132,7 @@ def test_pooled_workflow_tests_selected_checkpoint_in_one_1000_world_batch(tmp_p
     monkeypatch.setattr(workflow,'evaluate_validation_pool',pool)
     monkeypatch.setattr(workflow,'_eval_snapshot',heldout)
     args=SimpleNamespace(bank_dir=root/'actor_bank',output_dir=out,device='cuda:0',
-        eval_backend='pool8100',gpu_devices='1',eval_batch_envs=100,validation_episodes=100,
+        eval_backend='pool4000',gpu_devices='1',eval_batch_envs=100,validation_episodes=100,
         test_episodes=1000,dry_run=False,allow_small_cpu_protocol=False,wandb_online=False)
     assert workflow.execute(args)['selected_actor_step']==150
     saved=json.loads((out/'heldout_test.json').read_text())

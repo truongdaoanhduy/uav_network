@@ -17,8 +17,8 @@ def make(n,device='cpu'):
 @pytest.mark.parametrize('device',['cpu','cuda:0'])
 def test_host_snapshot_repeats_all_seed_rng_and_episode_data_exactly(device):
     if device.startswith('cuda') and not torch.cuda.is_available():pytest.skip('requires CUDA')
-    from scripts.eval_pool8100.seeded_worlds_v421 import prepare_independent_seed_bank
-    from scripts.eval_pool8100.bank_transfer_v421 import capture_bank_snapshot,restore_bank_snapshot
+    from scripts.eval_pool4000.seeded_worlds_v421 import prepare_independent_seed_bank
+    from scripts.eval_pool4000.bank_transfer_v421 import capture_bank_snapshot,restore_bank_snapshot
     bank=make(2,device);reference=make(1,device);pool=make(6,device)
     identity=prepare_independent_seed_bank(bank,reference,[1000000044,1000000045])
     snapshot=capture_bank_snapshot(bank,identity=identity)
@@ -39,8 +39,8 @@ def test_host_snapshot_repeats_all_seed_rng_and_episode_data_exactly(device):
 
 @pytest.mark.parametrize('corruption',['shape','dtype','duplicate_seed'])
 def test_invalid_snapshot_fails_before_reset_or_any_array_copy(corruption):
-    from scripts.eval_pool8100.seeded_worlds_v421 import prepare_independent_seed_bank
-    from scripts.eval_pool8100.bank_transfer_v421 import capture_bank_snapshot,restore_bank_snapshot
+    from scripts.eval_pool4000.seeded_worlds_v421 import prepare_independent_seed_bank
+    from scripts.eval_pool4000.bank_transfer_v421 import capture_bank_snapshot,restore_bank_snapshot
     bank=make(2);ref=make(1);pool=make(4)
     identity=prepare_independent_seed_bank(bank,ref,[1000000044,1000000045])
     snapshot=capture_bank_snapshot(bank,identity=identity)
@@ -53,9 +53,9 @@ def test_invalid_snapshot_fails_before_reset_or_any_array_copy(corruption):
 
 
 def test_case_bank_subprocess_exits_and_reuses_only_checksum_verified_payload(tmp_path):
-    from scripts.eval_pool8100.case_bank_v421 import obtain_case_snapshot
-    from scripts.eval_pool8100.coordinator import evaluation_source_digest
-    from scripts.eval_pool8100.seed_metadata_v421 import PROTOCOL
+    from scripts.eval_pool4000.case_bank_v421 import obtain_case_snapshot
+    from scripts.eval_pool4000.coordinator import evaluation_source_digest
+    from scripts.eval_pool4000.seed_metadata_v421 import PROTOCOL
     args=dict(directory=tmp_path,seed=1000000044,size=2,protocol=PROTOCOL,
         device='cpu',horizon=4,evaluator_digest=evaluation_source_digest())
     snapshot=obtain_case_snapshot(**args)

@@ -10,8 +10,8 @@ import numpy as np
 import torch
 import warp as wp
 
-from scripts.eval_pool8100.worlds import SENSOR_KERNELS
-from scripts.eval_pool8100.seed_metadata_v421 import PROTOCOL,case_seeds
+from scripts.eval_pool4000.worlds import SENSOR_KERNELS
+from scripts.eval_pool4000.seed_metadata_v421 import PROTOCOL,case_seeds
 
 
 class IndependentSensorLaunch:
@@ -22,7 +22,7 @@ class IndependentSensorLaunch:
 
     def __call__(self,kernel,dim,args):
         if kernel.key not in SENSOR_KERNELS:return self.original(kernel,dim,args)
-        from scripts.eval_pool8100.seeded_sensing_v421 import sense_independent_v421
+        from scripts.eval_pool4000.seeded_sensing_v421 import sense_independent_v421
         values=list(args)
         values[11]=self.seeds
         if kernel.key=='_sense_visible_v79':values.extend([50.,0])

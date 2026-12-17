@@ -14,7 +14,7 @@ def make(n, seed=1000000044, device='cpu'):
 @pytest.mark.parametrize('device',['cpu','cuda:0'])
 def test_seed_cases_match_serial_worlds_across_checkpoint_slots_and_sensor_draws(device):
     if device.startswith('cuda') and not torch.cuda.is_available():pytest.skip('requires Vast CUDA')
-    from scripts.eval_pool8100.seeded_worlds_v421 import prepare_independent_seed_bank
+    from scripts.eval_pool4000.seeded_worlds_v421 import prepare_independent_seed_bank
     seeds=[1000000044,1000000045,1000000046]
     pool=make(6,device=device)
     reference=make(1,device=device)
@@ -50,7 +50,7 @@ def test_seed_cases_match_serial_worlds_across_checkpoint_slots_and_sensor_draws
 
 @pytest.mark.parametrize('seeds',[[1,1],[True,2],[-1,2],[2**31,2]])
 def test_seed_bank_rejects_duplicate_or_invalid_case_seeds_before_mutation(seeds):
-    from scripts.eval_pool8100.seeded_worlds_v421 import prepare_independent_seed_bank
+    from scripts.eval_pool4000.seeded_worlds_v421 import prepare_independent_seed_bank
     pool=make(2);reference=make(1)
     before=pool.world.buffers['truth'].numpy().copy()
     with pytest.raises(ValueError):prepare_independent_seed_bank(pool,reference,seeds)

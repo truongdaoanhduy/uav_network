@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from scripts.eval_pool8100.coordinator import run_concurrent
+from scripts.eval_pool4000.coordinator import run_concurrent
 
 
 @pytest.mark.skipif(os.name != 'posix', reason='POSIX process groups required')

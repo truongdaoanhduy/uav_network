@@ -53,7 +53,7 @@ def test_rehearsal_end_to_end_realwarp_cpu(tmp_path,algo):
     assert {r['eval_seed_base'] for r in rows}=={1000000044}
     assert all(len(r['metrics']['episode_records'])==2 for r in rows)
     assert all(r['paired_seed_bank'] and r['deterministic'] for r in rows)
-    from scripts.eval_pool8100.seed_metadata_v421 import PROTOCOL
+    from scripts.eval_pool4000.seed_metadata_v421 import PROTOCOL
     assert all(r['seed_protocol']==PROTOCOL for r in rows)
     assert all(r['case_seeds']==[1000000044,1000000045] for r in rows)
     assert all(r['case_map_sha256']==rows[0]['case_map_sha256'] for r in rows)

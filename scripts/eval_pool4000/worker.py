@@ -32,18 +32,18 @@ def run_worker(request):
     from baselines_clean.v419_actor_bank import sha256_file
     from baselines_clean.v419_deferred_eval_metrics import V419EvalProbe,summarize_episode_rows
     from baselines_clean.evaluation_seed_bank_v420 import seed_bank_id
-    from scripts.eval_pool8100.actors import install_batched_actors
-    from scripts.eval_pool8100.worlds import prepare_paired_pool
-    from scripts.eval_pool8100.case_bank_v421 import obtain_case_snapshot
-    from scripts.eval_pool8100.bank_transfer_v421 import restore_bank_snapshot
-    from scripts.eval_pool8100.seed_metadata_v421 import PROTOCOL,case_seeds,independent_metadata
-    from scripts.eval_pool8100.coordinator import evaluation_source_digest
+    from scripts.eval_pool4000.actors import install_batched_actors
+    from scripts.eval_pool4000.worlds import prepare_paired_pool
+    from scripts.eval_pool4000.case_bank_v421 import obtain_case_snapshot
+    from scripts.eval_pool4000.bank_transfer_v421 import restore_bank_snapshot
+    from scripts.eval_pool4000.seed_metadata_v421 import PROTOCOL,case_seeds,independent_metadata
+    from scripts.eval_pool4000.coordinator import evaluation_source_digest
     bank=request['bank']
     _source_check(bank)
     if request.get('evaluation_source_digest')!=evaluation_source_digest():
         raise ValueError('Worker evaluator implementation differs from coordinator')
-    from scripts.eval_pool8100.schedule import POOL_ENVS
-    from scripts.eval_pool8100.memory_v421 import pool_capacity
+    from scripts.eval_pool4000.schedule import POOL_ENVS
+    from scripts.eval_pool4000.memory_v421 import pool_capacity
     n=request['allocated_envs']
     size=request.get('cohort_size',100)
     jobs=request['jobs']
@@ -83,7 +83,7 @@ def run_worker(request):
         evaluator_digest=request['evaluation_source_digest'])
     try:
         pool=make(n)
-        from scripts.eval_pool8100.narrow_inject_v421 import NarrowInjectLaunchV421
+        from scripts.eval_pool4000.narrow_inject_v421 import NarrowInjectLaunchV421
         pool.world._launch=NarrowInjectLaunchV421(pool.world._launch)
     except (MemoryError,torch.OutOfMemoryError) as exc:
         raise MemoryError('4000-env evaluation cannot fit the free GPU memory. '

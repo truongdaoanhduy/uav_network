@@ -15,7 +15,7 @@ def make(device):
 @pytest.mark.parametrize('case',['sparse','dense','queue_full','failed_and_silent','benchmark_reject'])
 def test_narrow_injection_matches_all_original_network_buffers_byte_for_byte(device,case):
     if device.startswith('cuda') and not torch.cuda.is_available():pytest.skip('requires CUDA')
-    from scripts.eval_pool8100.narrow_inject_v421 import make_inject_view,inject_unfailed_v421
+    from scripts.eval_pool4000.narrow_inject_v421 import make_inject_view,inject_unfailed_v421
     from zhang_xue.gpu.kernels.inject_v67 import inject_v67_unfailed
     a,b=make(device),make(device);x,y=a.world.network,b.world.network
     data=x.data
@@ -54,7 +54,7 @@ def test_narrow_injection_matches_all_original_network_buffers_byte_for_byte(dev
 @pytest.mark.parametrize('device',['cpu','cuda:0'])
 def test_narrow_launcher_preserves_rollout_observations_rewards_and_rng(device):
     if device.startswith('cuda') and not torch.cuda.is_available():pytest.skip('requires CUDA')
-    from scripts.eval_pool8100.narrow_inject_v421 import NarrowInjectLaunchV421
+    from scripts.eval_pool4000.narrow_inject_v421 import NarrowInjectLaunchV421
     a,b=make(device),make(device)
     b.world._launch=NarrowInjectLaunchV421(b.world._launch)
     x,y=a.reset(seed=44),b.reset(seed=44)
@@ -76,7 +76,7 @@ def test_narrow_algorithm_ast_only_changes_names_and_state_annotation():
     originals={n.name:n for path in (kernels/'inject_v67.py',kernels/'inject_payload_v388.py')
         for n in ast.walk(ast.parse(path.read_text())) if isinstance(n,ast.FunctionDef)}
     revised={n.name:n for n in ast.walk(ast.parse(
-        (root/'scripts/eval_pool8100/narrow_inject_v421.py').read_text()))
+        (root/'scripts/eval_pool4000/narrow_inject_v421.py').read_text()))
         if isinstance(n,ast.FunctionDef)}
     pairs={'_inflight_covers_v305':'_inflight_covers_v305_v421',
         '_pack_pending_entry_v276':'_pack_pending_entry_v276_v421',
