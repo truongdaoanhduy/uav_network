@@ -24,7 +24,7 @@ from baselines_clean.v419_actor_bank import read_bank,sha256_file,_atomic_json
 from baselines_clean.v419_top20_training import read_top20
 from baselines_clean.evaluation_seed_bank_v420 import seed_bank_id,validate_seed_bank
 from baselines_clean.journal_v420 import read_jsonl_lines,append_records
-from scripts.eval_pool8100.coordinator import (pool_enabled,test_batch_envs,
+from scripts.eval_pool8100.coordinator import (pool_enabled,test_batch_envs,heldout_device,
     evaluate_validation_pool,evaluation_source_digest)
 
 VAL_SEED=1_000_000_044
@@ -208,6 +208,7 @@ def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
     bank=read_bank(bank_dir,verify_files=True,require_complete=True)
     use_pool=pool_enabled(args)
     test_envs=test_batch_envs(args)
+    test_device=heldout_device(args)
     if use_pool and args.eval_batch_envs!=100:
         raise ValueError('pool8100 requires eval_batch_envs=100')
     if not args.allow_small_cpu_protocol:
@@ -253,6 +254,7 @@ def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
                     allocated_eval_envs_per_gpu=8100 if use_pool else args.eval_batch_envs,
                     gpu_devices=getattr(args,'gpu_devices','auto') if use_pool else [args.device],
                     test_batch_envs=test_envs,
+                    test_device=test_device,
                     explanation='Train stopped; validate every immutable snapshot; choose best; test once')
     out.mkdir(parents=True,exist_ok=True)
     if getattr(args,'compress_logs',False) or getattr(args,'hf_log_repo',None):
@@ -357,7 +359,7 @@ def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
             raise ValueError('Existing held-out result belongs to different selection')
     else:
         result=_eval_snapshot(bank=bank,snapshot=chosen,bank_dir=chosen_dir,
-                              device=args.device,eval_episodes=args.test_episodes,
+                              device=test_device,eval_episodes=args.test_episodes,
                               batch_envs=test_envs,base_seed=TEST_SEED)
         _atomic_json(test_path,result)
     _verify_aggregates(result,expected_count=args.test_episodes)
@@ -378,6 +380,7 @@ def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
                  train_seed=44,val_seed=VAL_SEED,test_seed=TEST_SEED,
                  eval_batch_envs=args.eval_batch_envs,
                  test_batch_envs=test_envs,
+                 test_device=test_device,
                  evaluation_backend='pool8100' if use_pool else 'sequential',
                  validation_seed_bank_id=seed_bank_id(VAL_SEED,args.validation_episodes,args.eval_batch_envs),
                  test_seed_bank_id=seed_bank_id(TEST_SEED,args.test_episodes,test_envs),

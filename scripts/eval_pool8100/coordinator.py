@@ -37,6 +37,15 @@ def test_batch_envs(args):
     return args.test_episodes if pool_enabled(args) else args.eval_batch_envs
 
 
+
+def heldout_device(args):
+    """Use the first selected GPU for the one-batch held-out evaluation."""
+    if not pool_enabled(args):return args.device
+    import torch
+    devices=choose_devices(getattr(args,'gpu_devices','auto'),torch.cuda.device_count())
+    return f'cuda:{devices[0]}'
+
+
 def run_concurrent(jobs):
     """Launch every GPU before waiting. Terminate and reap siblings on any failure."""
     processes=[]

@@ -103,6 +103,8 @@ def test_evaluator_digest_changes_when_pool_implementation_changes(tmp_path):
 
 def test_pooled_workflow_tests_selected_checkpoint_in_one_1000_world_batch(tmp_path,monkeypatch):
     import json
+    import torch
+    monkeypatch.setattr(torch.cuda, 'device_count', lambda: 2)
     from tests.test_v419_wandb_three_sections import _fixture_run,_case
     from scripts import v419_deferred_val100_test1000 as workflow
     from baselines_clean.v419_deferred_eval_metrics import summarize_episode_rows
@@ -124,11 +126,12 @@ def test_pooled_workflow_tests_selected_checkpoint_in_one_1000_world_batch(tmp_p
         assert kwargs['snapshot']['vector_step']==150
         assert kwargs['eval_episodes']==kwargs['batch_envs']==1000
         assert kwargs['base_seed']==workflow.TEST_SEED
+        assert kwargs['device']=='cuda:1'
         return record(kwargs['snapshot'],1000,kwargs['base_seed'],1000)
     monkeypatch.setattr(workflow,'evaluate_validation_pool',pool)
     monkeypatch.setattr(workflow,'_eval_snapshot',heldout)
     args=SimpleNamespace(bank_dir=root/'actor_bank',output_dir=out,device='cuda:0',
-        eval_backend='pool8100',gpu_devices='0,1',eval_batch_envs=100,validation_episodes=100,
+        eval_backend='pool8100',gpu_devices='1',eval_batch_envs=100,validation_episodes=100,
         test_episodes=1000,dry_run=False,allow_small_cpu_protocol=False,wandb_online=False)
     assert workflow.execute(args)['selected_actor_step']==150
     saved=json.loads((out/'heldout_test.json').read_text())
