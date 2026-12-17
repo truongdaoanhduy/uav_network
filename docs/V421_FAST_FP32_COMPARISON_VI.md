@@ -26,3 +26,7 @@ và toàn bộ diagnostics baseline. Ba trường live-confirmation hook là tù
 Aggregate được tính lại từ episode records để kiểm tính nhất quán, rồi so sánh
 cả aggregate và records giữa hai lượt. Khác biệt chunks/eval_batch_envs nằm
 trong execution_differences; không gộp chúng vào khác biệt nhiệm vụ.
+
+Report version2 và cách dùng đúng Actor40×100 giữa các backend được mô tả
+trong docs/V421_CANONICAL_EVAL_NUMERICS_VI.md. Ngưỡng vẫn0,001J; lỗi số học
+và khác biệt nhiệm vụ được tách riêng nhưng đều làm gate không đạt.

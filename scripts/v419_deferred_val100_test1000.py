@@ -126,9 +126,17 @@ def _eval_snapshot(*, bank:dict, snapshot:dict, bank_dir:Path,
                           xy_geometry=bank['xy_geometry'],tau=bank['tau'],pre_tanh_reg=float(bank.get('pre_tanh_reg',0.)))
         agent.actor.load_state_dict(state['actor_state'],strict=True)
         agent.eval()
-        probe=V419EvalProbe(env)
+        inference_agent=agent
+        probe_type=V419EvalProbe
+        if seed_protocol==PROTOCOL:
+            from scripts.eval_pool4000.probe_precision_v421 import PreciseEnergyEvalProbeV421
+            probe_type=PreciseEnergyEvalProbeV421
+            if d.type=='cuda':
+                from scripts.eval_pool4000.canonical_inference_v421 import CanonicalEvalInferenceV421
+                inference_agent=CanonicalEvalInferenceV421(agent,num_envs=n,episode_offset=seen)
+        probe=probe_type(env)
         try:
-            original=evaluate_vectorized(agent,env,horizon=bank['horizon'],
+            original=evaluate_vectorized(inference_agent,env,horizon=bank['horizon'],
                                           seed=chunk_seed,eval_tail_silent_steps=0)
             if original['eval_overflow']!=0:
                 raise RuntimeError('MAC overflow during deferred validation/test')
@@ -168,6 +176,8 @@ def _eval_snapshot(*, bank:dict, snapshot:dict, bank_dir:Path,
     if seed_protocol==PROTOCOL:
         from scripts.eval_pool4000.seed_metadata_v421 import independent_metadata
         result.update(independent_metadata(base_seed,eval_episodes,maps))
+        from scripts.eval_pool4000.probe_precision_v421 import numeric_protocol
+        result['evaluation_numeric_protocol']=numeric_protocol(canonical=d.type=='cuda')
     return result
 
 

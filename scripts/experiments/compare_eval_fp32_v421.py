@@ -3,7 +3,7 @@ import argparse,json,sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
-from baselines_clean.eval_numeric_comparison_v421 import compare_evaluations
+from scripts.eval_pool4000.numeric_comparison_v421 import compare_evaluations
 
 def main():
  p=argparse.ArgumentParser(description=__doc__)

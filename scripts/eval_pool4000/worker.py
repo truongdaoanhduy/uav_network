@@ -102,7 +102,11 @@ def run_worker(request):
     install_batched_actors(agent,states+[states[-1]]*(n//size-len(states)),size)
     torch.cuda.synchronize(device)
     init_s=time.perf_counter()-start
-    probe=V419EvalProbe(pool)
+    probe_type=V419EvalProbe
+    if protocol==PROTOCOL:
+        from scripts.eval_pool4000.probe_precision_v421 import PreciseEnergyEvalProbeV421
+        probe_type=PreciseEnergyEvalProbeV421
+    probe=probe_type(pool)
     started=time.perf_counter()
     try:
         oracle=evaluate_vectorized(agent,pool,horizon=1000,seed=seed,eval_tail_silent_steps=0)
@@ -132,6 +136,8 @@ def run_worker(request):
                 cohort_local_sensor_indices=True)))
         if identity is not None:
             results[-1].update(independent_metadata(seed,size,identity['case_map_sha256']))
+            from scripts.eval_pool4000.probe_precision_v421 import numeric_protocol
+            results[-1]['evaluation_numeric_protocol']=numeric_protocol(canonical=True)
     return dict(schema='V421_POOL_WORKER_1',request_digest=request_digest(request),
         evaluation_source_digest=request['evaluation_source_digest'],
         results=results,allocated_envs=n,active_envs=len(jobs)*size,memory_preflight=memory_preflight,
