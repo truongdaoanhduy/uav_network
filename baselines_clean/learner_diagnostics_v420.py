@@ -9,6 +9,9 @@ def critic_diagnostics(q1,q2,target,weight,grad_norm):
             'td_error_abs_mean':(((q1-target).abs()+(q2-target).abs())*.5*weight).sum()/denom,
             'q_gap_abs_mean':((q1-q2).abs()*weight).sum()/denom,
         }
+        for key,value in (('q1_mean',q1),('q2_mean',q2),('target_q_mean',target)):
+            result[key]=(torch.where(weight>0,value,0.)*weight).sum()/denom
+        result['critic_valid_samples']=weight.sum()
         if grad_norm is not None:
             result.update(critic_grad_norm=grad_norm.detach().mean(),
                           critic_grad_norm_max=grad_norm.detach().max())

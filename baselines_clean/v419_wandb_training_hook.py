@@ -84,10 +84,17 @@ class V419WandbTrainingHook:
             value=learner_metrics.get(key)
             if isinstance(value,torch.Tensor):
                 if value.numel()!=1:raise ValueError('Diagnostic must be scalar: '+key)
-                total.add_(value.detach().to(device=total.device,dtype=torch.float32).reshape(()))
-            elif isinstance(value,Real) and not isinstance(value,bool):total.add_(float(value))
+                scalar=value.detach().to(device=total.device,dtype=torch.float32).reshape(())
+            elif isinstance(value,Real) and not isinstance(value,bool):scalar=float(value)
             else:continue
-            self.weights[key].add_(1)
+            if key in ('q1_mean','q2_mean','target_q_mean','td_error_abs_mean','q_gap_abs_mean') and 'critic_valid_samples' in learner_metrics:
+                count=torch.as_tensor(learner_metrics['critic_valid_samples'],device=total.device,
+                                      dtype=torch.float32).detach().reshape(())
+                total.add_(torch.where(count>0,scalar*count,torch.zeros_like(count)))
+                self.weights[key].add_(count)
+            else:
+                total.add_(scalar)
+                self.weights[key].add_(1)
 
     def extra_tensors(self)->list[torch.Tensor]:
         return [total/self.weights[key].clamp_min(1) for key,total in self.sums.items()]+list(self.weights.values())

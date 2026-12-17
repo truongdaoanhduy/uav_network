@@ -417,9 +417,6 @@ class CanonicalMATD3FP32(nn.Module):
             **diagnostics,
             "critic_loss": critic_loss.detach(),
             **({"actor_loss":actor_loss.detach()} if self.update_steps % int(self.cfg.policy_delay)==0 else {}),
-            "q1_mean": q1.detach().mean(),
-            "q2_mean": q2.detach().mean(),
-            "target_q_mean": y.detach().mean(),
         }
 
     def save(self, path: Union[str, Path]) -> None:
