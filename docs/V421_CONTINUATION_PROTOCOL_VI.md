@@ -173,3 +173,15 @@ Kernel cache được tách riêng. Python/venv CUDA hiện có vẫn dùng cho 
 - Warp release và CPU compiler flags:
   https://github.com/NVIDIA/warp/releases/tag/v1.20.1
   https://nvidia.github.io/warp/v1.20/api_reference/_generated/warp.config.cpu_compiler_flags.html
+
+
+## Bộ đếm optimizer sau 2^24 cập nhật
+
+D5-16 có lỗi số học thật: clock FP32 dừng tăng ở 16.777.216. Clock của
+`ZeroDriftMaskedAdamFP32` nay dùng int64, còn trọng số, moment và bias correction
+vẫn FP32. Clock int64 được giữ nguyên qua checkpoint; clock FP32 cũ chỉ được
+nạp nếu nguyên, không âm, hữu hạn và nhỏ hơn 2^24. Từ ngưỡng đó không thể biết
+đã mất bao nhiêu bước, nên từ chối thay vì đoán. Preflight dùng cùng bộ kiểm tra
+trước khi thay trạng thái. Các norm trial đang chạy giữ nguồn đóng băng ban đầu;
+không đổi optimizer giữa bốn lượt. Phép thử số học và exact resume CPU đã qua.
+Chưa biến optimizer này thành fused kernel hoặc tự thêm weight decay.

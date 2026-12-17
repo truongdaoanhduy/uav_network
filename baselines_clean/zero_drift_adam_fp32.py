@@ -9,6 +9,16 @@ from __future__ import annotations
 from typing import Iterable
 import torch
 
+def validate_adam_clock_v421(step,expected):
+    if not isinstance(step,torch.Tensor) or tuple(step.shape)!=expected:
+        raise ValueError('Track2 masked Adam optimizer checkpoint step shape incompatible')
+    if (step.dtype not in (torch.int64,torch.float32)
+            or not bool(torch.isfinite(step).all()) or bool((step<0).any())):
+        raise ValueError('Invalid masked Adam checkpoint clock dtype/shape/value')
+    if step.is_floating_point() and (bool((step!=step.trunc()).any()) or bool((step>=2**24).any())):
+        raise ValueError('Legacy Adam clock is fractional or saturated; exact count unavailable')
+
+
 class ZeroDriftMaskedAdamFP32(torch.optim.Optimizer):
     """Like torch Adam when all masks true; zero state/parameter drift otherwise.
 
@@ -30,7 +40,7 @@ class ZeroDriftMaskedAdamFP32(torch.optim.Optimizer):
                 if num_agents and (p.ndim<1 or p.shape[0]!=num_agents):
                     raise ValueError('Independent actor tensor must have first axis N')
                 st=self.state[p]
-                st['step']=torch.zeros((num_agents,) if num_agents else (),dtype=torch.float32,device=p.device)
+                st['step']=torch.zeros((num_agents,) if num_agents else (),dtype=torch.int64,device=p.device)
                 st['exp_avg']=torch.zeros_like(p,memory_format=torch.preserve_format)
                 st['exp_avg_sq']=torch.zeros_like(p,memory_format=torch.preserve_format)
 
@@ -52,11 +62,12 @@ class ZeroDriftMaskedAdamFP32(torch.optim.Optimizer):
                 mask=active.reshape((self.num_agents,)+(1,)*(p.ndim-1)) if self.num_agents else active
                 g=torch.where(mask,p.grad,torch.zeros_like(p.grad))
                 m=st['exp_avg'];v=st['exp_avg_sq'];old_step=st['step']
-                new_step=old_step+1.
+                new_step=old_step+1
+                clock_fp32=new_step.to(dtype=torch.float32)
                 next_m=b1*m+(1.-b1)*g
                 next_v=b2*v+(1.-b2)*g.square()
-                bc1=1.-torch.pow(torch.full_like(new_step,b1),new_step)
-                bc2=1.-torch.pow(torch.full_like(new_step,b2),new_step)
+                bc1=1.-torch.pow(torch.full_like(clock_fp32,b1),clock_fp32)
+                bc2=1.-torch.pow(torch.full_like(clock_fp32,b2),clock_fp32)
                 bc_view=(self.num_agents,)+(1,)*(p.ndim-1) if self.num_agents else ()
                 m_hat=next_m/bc1.clamp_min(1.e-12).reshape(bc_view)
                 v_hat=next_v/bc2.clamp_min(1.e-12).reshape(bc_view)
@@ -78,8 +89,7 @@ class ZeroDriftMaskedAdamFP32(torch.optim.Optimizer):
                 if st is None:continue
                 step=st.get('step')
                 expected=(self.num_agents,) if self.num_agents else ()
-                if not isinstance(step,torch.Tensor) or tuple(step.shape)!=expected:
-                    raise ValueError('Track2 masked Adam optimizer checkpoint step shape incompatible')
+                validate_adam_clock_v421(step,expected)
         super().load_state_dict(state_dict)
         for group in self.param_groups:
             for p in group['params']:
@@ -89,4 +99,4 @@ class ZeroDriftMaskedAdamFP32(torch.optim.Optimizer):
                         raise ValueError(f'Track2 optimizer checkpoint {name} shape incompatible')
                 # torch's generic Adam loader keeps non-capturable clocks on
                 # CPU. This optimizer uses its clock in device-side masks.
-                st['step']=st['step'].to(device=p.device,dtype=torch.float32)
+                st['step']=st['step'].to(device=p.device,dtype=torch.int64)

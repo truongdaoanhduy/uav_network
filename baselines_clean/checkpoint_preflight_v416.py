@@ -28,10 +28,10 @@ def validate_optimizer_v416(optimizer,saved,label):
             if hasattr(optimizer,'num_agents'):
                 expected=(optimizer.num_agents,) if optimizer.num_agents else ()
                 step=values.get('step')
-                if (not isinstance(step,torch.Tensor) or tuple(step.shape)!=expected
-                        or step.dtype!=torch.float32 or not bool(torch.isfinite(step).all())
-                        or bool((step<0).any()) or bool((step!=step.floor()).any())):
-                    raise ValueError(f'Checkpoint {label} optimizer step invalid')
+                from baselines_clean.zero_drift_adam_fp32 import validate_adam_clock_v421
+                try:validate_adam_clock_v421(step,expected)
+                except ValueError as exc:
+                    raise ValueError(f'Checkpoint {label} optimizer step invalid: {exc}') from exc
                 if not {'exp_avg','exp_avg_sq'}.issubset(values):
                     raise ValueError(f'Checkpoint {label} optimizer moments missing')
             for name in ('exp_avg','exp_avg_sq','max_exp_avg_sq'):
