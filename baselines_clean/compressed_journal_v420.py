@@ -138,8 +138,8 @@ def _publish_pending(path,entry,raw,zstd,pa,pq):
         # lists, nested records, nulls and dotted-key collisions losslessly.
         flat['__raw_json_v421']=line.decode('utf8')
         rows.append(flat)
-    keys=sorted({key for row in rows for key in row})
-    table=pa.Table.from_pylist([{key:row.get(key) for key in keys} for row in rows])
+    from baselines_clean.parquet_view_v421 import scalar_analysis_table
+    table=scalar_analysis_table(rows,pa)
     # A checkpoint rollback may retire the original folder during compression.
     # Stage outside that folder, then revalidate the indexed entry under lock.
     temporary=path.with_name(path.name+'.'+uuid4().hex+'.parquet.tmp')
