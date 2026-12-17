@@ -34,7 +34,8 @@ def run_worker(request):
     from baselines_clean.evaluation_seed_bank_v420 import seed_bank_id
     from scripts.eval_pool8100.actors import install_batched_actors
     from scripts.eval_pool8100.worlds import prepare_paired_pool
-    from scripts.eval_pool8100.seeded_worlds_v421 import prepare_independent_seed_bank
+    from scripts.eval_pool8100.case_bank_v421 import obtain_case_snapshot
+    from scripts.eval_pool8100.bank_transfer_v421 import restore_bank_snapshot
     from scripts.eval_pool8100.seed_metadata_v421 import PROTOCOL,case_seeds,independent_metadata
     from scripts.eval_pool8100.coordinator import evaluation_source_digest
     bank=request['bank']
@@ -74,17 +75,19 @@ def run_worker(request):
     def make(count):
         return _make_env(use_warp=True,num_envs=count,obs_dim=91,cont_dim=5,disc_dim=8,
             horizon=1000,device=device,seed=seed,reward_mode='auto',strict_host_checks=False)
+    # Build the canonical GPU case bank in an exiting process first. Resident
+    # CUDA modules use several GiB on this host; a live second constructor
+    # would reserve that startup overhead again after the 4000-world pool.
+    snapshot=obtain_case_snapshot(directory=request['seed_bank_dir'],seed=seed,size=size,
+        protocol=protocol,device=str(device),horizon=1000,
+        evaluator_digest=request['evaluation_source_digest'])
     try:
         pool=make(n)
-        reference=make(1 if protocol==PROTOCOL else size)
     except (MemoryError,torch.OutOfMemoryError) as exc:
         raise MemoryError('4000-env evaluation cannot fit the free GPU memory. '
                           'Pool size was not reduced. '+str(exc)) from exc
-    identity=None
-    if protocol==PROTOCOL:
-        identity=prepare_independent_seed_bank(pool,reference,case_seeds(seed,size),repeats=n//size)
-    else:prepare_paired_pool(pool,reference,size)
-    del reference
+    identity=restore_bank_snapshot(pool,snapshot)
+    del snapshot
     torch.cuda.empty_cache()
     # Padding remains allocated but cannot generate episodes/traffic for metrics.
     pool.wp.to_torch(pool.world.buffers['done'])[len(jobs)*size:].fill_(1)
@@ -129,6 +132,7 @@ def run_worker(request):
         evaluation_source_digest=request['evaluation_source_digest'],
         results=results,allocated_envs=n,active_envs=len(jobs)*size,memory_preflight=memory_preflight,
         initialization_s=init_s,rollout_s=rollout_s,
+        reference_bank='GPU_child_to_verified_host_snapshot_before_pool_allocation',
         active_env_steps_per_s=len(jobs)*size*1000/rollout_s,
         cuda_free_total_bytes=list(torch.cuda.mem_get_info(device)))
 

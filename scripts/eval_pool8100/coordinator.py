@@ -147,7 +147,8 @@ def evaluate_validation_pool(*,bank,jobs,output_dir,gpu_spec='auto',seed_protoco
                         assignment.first_checkpoint+assignment.checkpoint_count]
             request=dict(bank=bank,jobs=subset,seed=VAL_SEED,
                 evaluation_source_digest=source_digest,
-                device=f'cuda:{assignment.gpu}',allocated_envs=assignment.allocated_envs,cohort_size=100)
+                device=f'cuda:{assignment.gpu}',allocated_envs=assignment.allocated_envs,cohort_size=100,
+                seed_bank_dir=str(root/'case_banks'))
             if seed_protocol is not None:request['seed_protocol']=seed_protocol
             stem=f'wave{wave:04d}_gpu{assignment.gpu:02d}_{request_digest(request)[:16]}'
             request_path=root/(stem+'.request.json')
