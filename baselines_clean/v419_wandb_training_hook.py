@@ -62,12 +62,21 @@ class V419WandbTrainingHook:
         if self.rollout is not None:
             terminal={'gcs_false_positive_cells','battery_empty_uavs','local_any_uav_true_targets',
                       'local_uav_uncertainty_sum_mean','local_gcs_target_gap'}
-            for key,value in self.rollout.step_values(info).items():
-                if key in terminal:
-                    weight=self.rollout.terminal_mask.float()
-                    self.sums[key].add_((value.float()*weight).sum())
-                    self.weights[key].add_(weight.sum())
-                else:self.update({key:value.float().mean()})
+            values=self.rollout.step_values(info)
+            for key,value in values.items():
+                if key in terminal or key.startswith('terminal_'):
+                    mask=self.rollout.terminal_mask
+                elif key=='env_aoi':
+                    valid=info.get('aoi_valid_uavs',values.get('env_alive_count'))
+                    if valid is None:raise ValueError('AoI diagnostic requires an alive-UAV count')
+                    mask=valid>0
+                else:
+                    self.update({key:value.float().mean()})
+                    continue
+                # Episode outcomes use completed episodes as denominator. AoI
+                # excludes worlds whose all-dead sentinel is not an observation.
+                self.sums[key].add_(torch.where(mask,value.float(),torch.zeros_like(value)).sum())
+                self.weights[key].add_(mask.float().sum())
 
     def update(self,learner_metrics:dict)->None:
         for key,total in self.sums.items():
@@ -102,7 +111,7 @@ class V419WandbTrainingHook:
             critic_loss=critic,actor_loss=actor,step_reward=reward,
             sps=sps,updates=updates,extra=extras)
         if self.path is not None:
-            record=dict(schema='V420_TRAINING_DIAGNOSTICS_1',step=int(step),
+            record=dict(schema='V421_TRAINING_DIAGNOSTICS_1',step=int(step),
                         window_start_step=self.start_step+1,point=point)
             append_records(self.path,[record])
         self.start_step=int(step)
