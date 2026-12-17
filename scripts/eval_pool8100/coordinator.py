@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import hashlib
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -46,14 +47,18 @@ def heldout_device(args):
     return f'cuda:{devices[0]}'
 
 
-def run_concurrent(jobs):
+def run_concurrent(jobs, *, cache_paths=None):
     """Launch every GPU before waiting. Terminate and reap siblings on any failure."""
+    if cache_paths is not None and len(cache_paths)!=len(jobs):
+        raise ValueError('One cache path is required per worker')
     processes=[]
     try:
-        for command,log_path in jobs:
+        for index,(command,log_path) in enumerate(jobs):
             log_path.parent.mkdir(parents=True,exist_ok=True)
             env=os.environ.copy()
-            env['WARP_CACHE_PATH']=str(log_path.resolve().with_suffix('.warp_cache'))
+            cache=(log_path.resolve().with_suffix('.warp_cache') if cache_paths is None
+                   else Path(cache_paths[index]).resolve())
+            env['WARP_CACHE_PATH']=str(cache)
             with log_path.open('ab') as log:
                 proc=subprocess.Popen(command,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,
                                       start_new_session=True)
@@ -66,11 +71,19 @@ def run_concurrent(jobs):
             if all(code==0 for code in states):return
             time.sleep(.1)
     finally:
+        # Each worker owns a session. The leader may already have exited while
+        # a compiler/helper child still runs, so signal the group regardless.
         for proc,_ in processes:
-            if proc.poll() is None:proc.terminate()
+            try:os.killpg(proc.pid,signal.SIGTERM)
+            except ProcessLookupError:pass
+        deadline=time.monotonic()+5
         for proc,_ in processes:
-            try:proc.wait(timeout=5)
-            except subprocess.TimeoutExpired:proc.kill();proc.wait()
+            try:proc.wait(timeout=max(0.,deadline-time.monotonic()))
+            except subprocess.TimeoutExpired:pass
+        for proc,_ in processes:
+            try:os.killpg(proc.pid,signal.SIGKILL)
+            except ProcessLookupError:pass
+            proc.wait()
 
 
 def verify_worker(result,request):
@@ -120,14 +133,15 @@ def evaluate_validation_pool(*,bank,jobs,output_dir,gpu_spec='auto'):
                    origin=j['origin']) for j in jobs])
     # Content-addressed plans allow resuming with fewer pending snapshots.
     _atomic_json(root/('plan_'+request_digest(plan_data)[:16]+'.json'),plan_data)
+    source_digest=evaluation_source_digest()
     collected={}
     for wave in sorted(set(a.wave for a in plan)):
-        workers=[];commands=[]
+        workers=[];commands=[];cache_paths=[]
         for assignment in (a for a in plan if a.wave==wave):
             subset=jobs[assignment.first_checkpoint:
                         assignment.first_checkpoint+assignment.checkpoint_count]
             request=dict(bank=bank,jobs=subset,seed=VAL_SEED,
-                evaluation_source_digest=evaluation_source_digest(),
+                evaluation_source_digest=source_digest,
                 device=f'cuda:{assignment.gpu}',allocated_envs=8100,cohort_size=100)
             stem=f'wave{wave:04d}_gpu{assignment.gpu:02d}_{request_digest(request)[:16]}'
             request_path=root/(stem+'.request.json')
@@ -137,9 +151,10 @@ def evaluate_validation_pool(*,bank,jobs,output_dir,gpu_spec='auto'):
                 verify_worker(json.loads(result_path.read_text()),request)
                 continue
             _atomic_json(request_path,request)
+            cache_paths.append(root/'kernel_cache'/f'gpu{assignment.gpu:02d}_{source_digest[:16]}')
             commands.append(([sys.executable,'-m','scripts.eval_pool8100.worker',
                 '--request',str(request_path),'--output',str(result_path)],root/(stem+'.log')))
-        run_concurrent(commands)
+        run_concurrent(commands,cache_paths=cache_paths)
         for request,path in workers:
             results=verify_worker(json.loads(path.read_text()),request)
             for row in results:
