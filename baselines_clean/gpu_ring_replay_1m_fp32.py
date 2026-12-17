@@ -460,6 +460,8 @@ class GpuRingReplayFP32:
         """Explicit checkpoint snapshot; invoked at checkpoint boundaries only."""
         tensors={k:v.detach().cpu().clone() for k,v in vars(self).items()
                  if isinstance(v,torch.Tensor)}
+        from baselines_clean.replay_snapshot_v421 import zero_unused_snapshot_storage
+        zero_unused_snapshot_storage(self,tensors)
         return {'schema':'V395_T3_FP32_REPLAY',
                 'dims':(self.num_envs,self.time_capacity,self.num_agents,
                         self.obs_dim,self.cont_dim,self.disc_dim,self.boundary_capacity,
