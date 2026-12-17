@@ -20,7 +20,8 @@ JSON_FILES=('heldout_test.json','best_validation.json','complete.json','RESUME_L
 class LogArchiverV420:
     def __init__(self,root,*,repo_id=None,minimum_bytes=8*1024*1024,
                  upload_interval_s=900,token=None,api=None,clock=time.monotonic):
-        for package in ('zstandard','pyarrow'):
+        packages = ('zstandard', 'pyarrow') + (('huggingface_hub',) if repo_id else ())
+        for package in packages:
             if importlib.util.find_spec(package) is None:
                 raise RuntimeError('Compressed logging requires requirements/extras.txt: '+package)
         if minimum_bytes<1 or upload_interval_s<1:raise ValueError('Invalid log archive interval')
