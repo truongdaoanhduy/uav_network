@@ -9,6 +9,7 @@ Giữ nguyên kiểm tra điểm cuối, quy tắc tránh cộng trùng với pe
 thoát từ bên trong đã bị tính ở bước trước, va chạm UAV-UAV, vật lý, RF,
 DS và tạo XY. Không biến quy tắc đã chọn thành một bộ tránh va chạm.
 
+Với hệ số kiểm thử `omega_3=10` (không đổi hệ số cấu hình thực tế),
 V420 tái hiện: đoạn (-2,1)->(2,1) tiếp xúc hình vuông [-1,1]^2 nhận -10;
 đoạn (0,1)->(2,1) bắt đầu trên mép nhận 0. V421 nhận -10 cho cả hai.
 Kiểm thử riêng cả hình chữ nhật và hình tròn, đi ra ngoài từ mép, đi xuyên,

@@ -83,6 +83,8 @@ def run_worker(request):
         evaluator_digest=request['evaluation_source_digest'])
     try:
         pool=make(n)
+        from scripts.eval_pool8100.narrow_inject_v421 import NarrowInjectLaunchV421
+        pool.world._launch=NarrowInjectLaunchV421(pool.world._launch)
     except (MemoryError,torch.OutOfMemoryError) as exc:
         raise MemoryError('4000-env evaluation cannot fit the free GPU memory. '
                           'Pool size was not reduced. '+str(exc)) from exc
@@ -133,6 +135,7 @@ def run_worker(request):
         results=results,allocated_envs=n,active_envs=len(jobs)*size,memory_preflight=memory_preflight,
         initialization_s=init_s,rollout_s=rollout_s,
         reference_bank='GPU_child_to_verified_host_snapshot_before_pool_allocation',
+        injection='V421_ZERO_COPY_NARROW_INJECT_EQUIVALENT_1',
         active_env_steps_per_s=len(jobs)*size*1000/rollout_s,
         cuda_free_total_bytes=list(torch.cuda.mem_get_info(device)))
 
