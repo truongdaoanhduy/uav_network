@@ -26,10 +26,14 @@ def prepare_resume_outputs_v420(args,checkpoint,step):
     destination.mkdir(parents=True,exist_ok=True)
     # Copy only known training journals, never credential files or model caches.
     for pattern in ('fig10_training_*.jsonl','train_metrics*.jsonl','train_diagnostics*.jsonl','training_diagnostics.jsonl'):
-        for path in source.glob(pattern):
-            shutil.copyfile(path,destination/path.name)
+        paths = {path for path in source.glob(pattern) if path.is_file()}
+        # Rotation can leave only the indexed compressed history on disk.
+        paths.update(folder.with_name(folder.name[:-len('.shards')])
+                     for folder in source.glob(pattern + '.shards') if folder.is_dir())
+        for path in sorted(paths):
+            if path.is_file():shutil.copyfile(path,destination/path.name)
             shards=path.with_name(path.name+'.shards')
-            if shards.exists():shutil.copytree(shards,destination/shards.name)
+            if shards.is_dir():shutil.copytree(shards,destination/shards.name)
     if bank is not None:
         target=destination/'actor_bank';target.mkdir()
         for record in previous:
