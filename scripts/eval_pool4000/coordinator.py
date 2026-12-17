@@ -157,8 +157,9 @@ def evaluate_validation_pool(*,bank,jobs,output_dir,gpu_spec='auto',seed_protoco
             result_path=root/(stem+'.result.json')
             workers.append((request,result_path))
             if result_path.exists():
-                verify_worker(json.loads(result_path.read_text()),request)
-                continue
+                from scripts.eval_pool4000.cache_recovery_v421 import reusable_worker_cache
+                if reusable_worker_cache(result_path,request,verify_worker):
+                    continue
             _atomic_json(request_path,request)
             cache_paths.append(root/'kernel_cache'/f'gpu{assignment.gpu:02d}_{source_digest[:16]}')
             commands.append(([sys.executable,'-m','scripts.eval_pool4000.worker',
