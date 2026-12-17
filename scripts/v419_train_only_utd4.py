@@ -34,7 +34,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--top20-min-episodes", type=int, default=8,
                    help="Minimum completed episodes per training metrics window for Top20 consideration.")
     p.add_argument('--compress-logs',action='store_true',help='Rotate durable Zstd/Parquet log shards')
-    p.add_argument('--hf-log-repo',default=None,help='Private HF dataset receiving compressed logs')
+    p.add_argument('--hf-log-repo',default=None,help='HF dataset receiving compressed logs')
+    p.add_argument('--hf-log-visibility',choices=('private','public'),default='private')
     p.add_argument('--hf-upload-interval-s',type=float,default=180.)
     p.add_argument('--log-archive-bytes',type=int,default=8*1024*1024)
     p.add_argument("--wandb-online", action="store_true", default=False,
@@ -55,6 +56,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def make_command(args: argparse.Namespace) -> list[str]:
     import math
+    if getattr(args,'hf_log_visibility','private')=='public' and not args.hf_log_repo:
+        raise ValueError('--hf-log-visibility public requires --hf-log-repo')
     if not math.isfinite(args.pre_tanh_reg) or args.pre_tanh_reg<0:
         raise ValueError("--pre-tanh-reg must be finite and nonnegative")
     if args.pre_tanh_reg>0 and args.algo!="matd3":raise ValueError("--pre-tanh-reg experiment requires MATD3")
@@ -97,7 +100,8 @@ def make_command(args: argparse.Namespace) -> list[str]:
     if getattr(args,"contact_rule","v420")!="v420":cmd.extend(["--contact-rule",args.contact_rule])
     if args.pre_tanh_reg>0:cmd.extend(['--pre-tanh-reg',str(args.pre_tanh_reg)])
     if args.compress_logs:cmd.append('--compress-logs')
-    if args.hf_log_repo:cmd.extend(['--hf-log-repo',args.hf_log_repo])
+    if args.hf_log_repo:cmd.extend(['--hf-log-repo',args.hf_log_repo,
+                                 '--hf-log-visibility',getattr(args,'hf_log_visibility','private')])
     if args.compress_logs or args.hf_log_repo:
         cmd.extend(['--hf-upload-interval-s',str(args.hf_upload_interval_s),
                     '--log-archive-bytes',str(args.log_archive_bytes)])
@@ -139,6 +143,7 @@ def run_profile(args: argparse.Namespace) -> int:
             "top20_visibility": "selection_only_not_convergence_plots",
             "compressed_logging_enabled": bool(args.compress_logs or args.hf_log_repo),
             "hf_log_repo": args.hf_log_repo,
+            "hf_log_visibility": getattr(args,'hf_log_visibility','private'),
             "wandb_three_sections_enabled": bool(args.wandb_online),
             "wandb_plot_only": True,
             "wandb_sections": ["Training", "Evaluation", "Test"],

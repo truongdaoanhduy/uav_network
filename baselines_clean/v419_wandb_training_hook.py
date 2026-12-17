@@ -55,6 +55,7 @@ class V419WandbTrainingHook:
         if getattr(self.args,'compress_logs',False) or getattr(self.args,'hf_log_repo',None):
             from baselines_clean.log_archiver_v420 import LogArchiverV420
             self.archiver=LogArchiverV420(self.root,repo_id=getattr(self.args,'hf_log_repo',None),
+                repo_visibility=getattr(self.args,'hf_log_visibility','private'),
                 minimum_bytes=getattr(self.args,'log_archive_bytes',8*1024*1024),
                 upload_interval_s=getattr(self.args,'hf_upload_interval_s',180))
         if hasattr(env,'world'):

@@ -19,7 +19,9 @@ JSON_FILES=('heldout_test.json','best_validation.json','complete.json','RESUME_L
 
 class LogArchiverV420:
     def __init__(self,root,*,repo_id=None,minimum_bytes=8*1024*1024,
-                 upload_interval_s=180,token=None,api=None,clock=time.monotonic):
+                 upload_interval_s=180,token=None,api=None,clock=time.monotonic,
+                 repo_visibility='private'):
+        if repo_visibility not in ('private','public'):raise ValueError('Invalid HF repository visibility')
         packages = ('zstandard', 'pyarrow') + (('huggingface_hub',) if repo_id else ())
         for package in packages:
             if importlib.util.find_spec(package) is None:
@@ -27,6 +29,7 @@ class LogArchiverV420:
         if minimum_bytes<1 or upload_interval_s<1:raise ValueError('Invalid log archive interval')
         self.root=Path(root);self.root.mkdir(parents=True,exist_ok=True)
         self.repo_id=repo_id;self.minimum_bytes=minimum_bytes;self.interval=upload_interval_s
+        self.repo_visibility=repo_visibility
         self.token=token;self.api=api;self.clock=clock;self.last_upload=0.;self.next_retry=0.
         self.failure_count=0;self.stop=threading.Event();self.event=threading.Event()
         self.lock=threading.RLock();self.last_compact=self.clock();self.json_hashes={}
@@ -35,7 +38,8 @@ class LogArchiverV420:
         if self.state_path.exists():
             self.state=json.loads(self.state_path.read_text())
             if (self.state.get('schema')!='V421_LOG_ARCHIVE_SESSION_1'
-                    or self.state.get('repo_id')!=repo_id or not isinstance(self.state.get('files'),dict)):
+                    or self.state.get('repo_id')!=repo_id or not isinstance(self.state.get('files'),dict)
+                    or self.state.get('repo_visibility','private')!=repo_visibility):
                 raise ValueError('Existing log archive contract mismatch')
             self.session=self.state['session'];self.prefix=self.state['prefix']
         else:
@@ -43,7 +47,8 @@ class LogArchiverV420:
             self.prefix='runs/'+self.root.name+'/'+self.session
             self.state=dict(schema='V421_LOG_ARCHIVE_SESSION_1',repo_id=repo_id,session=self.session,
                 prefix=self.prefix,files={},status='LOCAL',compression='zstd-6-lossless',
-                source_parent_run=str(self.root),remote_delivery_confirmed=False)
+                source_parent_run=str(self.root),remote_delivery_confirmed=False,
+                repo_visibility=repo_visibility)
             _atomic_json(self.state_path,self.state)
         self.thread=threading.Thread(target=self._worker,name='uav-log-archive',daemon=True)
         self.thread.start()
@@ -87,10 +92,13 @@ class LogArchiverV420:
         from huggingface_hub import HfApi,CommitOperationAdd
         if self.api is None:
             self.api=HfApi(token=self.token or os.environ.get('HF_TOKEN'))
-        self.api.create_repo(repo_id=self.repo_id,repo_type='dataset',private=True,exist_ok=True)
-        # Require privacy even when a pre-existing repository is selected.
+        self.api.create_repo(repo_id=self.repo_id,repo_type='dataset',
+                             private=self.repo_visibility=='private',exist_ok=True)
+        # Public upload requires the explicit public contract; never change an
+        # existing repository's visibility or silently publish a private run.
         info=self.api.repo_info(repo_id=self.repo_id,repo_type='dataset')
-        if not info.private:raise ValueError('Training log repository must be private')
+        if bool(info.private)!=(self.repo_visibility=='private'):
+            raise ValueError('Training log repository visibility differs from explicit contract')
         pending=[]
         for path in candidates:
             relative=path.relative_to(self.root).as_posix()

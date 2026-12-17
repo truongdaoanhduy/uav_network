@@ -284,7 +284,8 @@ def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
     out.mkdir(parents=True,exist_ok=True)
     if getattr(args,'compress_logs',False) or getattr(args,'hf_log_repo',None):
         from baselines_clean.log_archiver_v420 import LogArchiverV420
-        archivers.append(LogArchiverV420(out,repo_id=getattr(args,'hf_log_repo',None)))
+        archivers.append(LogArchiverV420(out,repo_id=getattr(args,'hf_log_repo',None),
+            repo_visibility=getattr(args,'hf_log_visibility','private')))
     seed_protocol=getattr(args,'seed_protocol',None)
     journal=out/'validation_snapshots.jsonl'
     completed=_read_completed_validation(journal,bank,args.validation_episodes,batch_envs=args.eval_batch_envs,seed_protocol=seed_protocol)
@@ -430,6 +431,8 @@ def _execute_impl(args:argparse.Namespace,reporters,archivers)->dict:
 
 
 def execute(args):
+    if getattr(args,'hf_log_visibility','private')=='public' and not getattr(args,'hf_log_repo',None):
+        raise ValueError('--hf-log-visibility public requires --hf-log-repo')
     reporters=[];archivers=[]
     try:return _execute_impl(args,reporters,archivers)
     finally:
@@ -453,6 +456,7 @@ def main(argv=None):
     p.add_argument('--test-episodes',type=int,default=1000)
     p.add_argument('--compress-logs',action='store_true')
     p.add_argument('--hf-log-repo',default=None)
+    p.add_argument('--hf-log-visibility',choices=('private','public'),default='private')
     p.add_argument('--wandb-online',action='store_true',help='Opt-in 3-section plot-only upload after Val100/Test1000.')
     p.add_argument('--wandb-project',default='uav-v419')
     p.add_argument('--wandb-entity',default=None)

@@ -13,6 +13,7 @@ def launch_dual_seed_mode(args: argparse.Namespace) -> int:
            ('training_fig10_metrics','actor_snapshot_every','training_top20','wandb_online','pre_tanh_reg')):
         raise ValueError('V419 tracking options require the supported single_gpu protocol')
     if (getattr(args,'compress_logs',False) or getattr(args,'hf_log_repo',None)
+            or getattr(args,'hf_log_visibility','private')!='private'
             or getattr(args,'hf_upload_interval_s',180.) != 180.
             or getattr(args,'log_archive_bytes',8*1024*1024) != 8*1024*1024):
         raise ValueError('Compressed logging/HF options require the supported single_gpu protocol')
@@ -166,7 +167,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--top20-min-episodes", type=int, default=8,
                    help="Minimum completed episodes in a training log window before Top20 consideration.")
     p.add_argument('--compress-logs',action='store_true')
-    p.add_argument('--hf-log-repo',default=None,help='Private HF dataset for compressed logs')
+    p.add_argument('--hf-log-repo',default=None,help='HF dataset for compressed logs')
+    p.add_argument('--hf-log-visibility',choices=('private','public'),default='private',
+                   help='Public makes archived records readable by everyone; explicit opt-in required')
     p.add_argument('--hf-upload-interval-s',type=float,default=180.)
     p.add_argument('--log-archive-bytes',type=int,default=8*1024*1024)
     p.add_argument("--wandb-online", action="store_true", default=False,
@@ -203,6 +206,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Optional[list[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.hf_log_visibility=='public' and not args.hf_log_repo:
+        parser.error('--hf-log-visibility public requires --hf-log-repo')
 
     if not math.isfinite(args.pre_tanh_reg) or args.pre_tanh_reg<0:
         parser.error("--pre-tanh-reg must be finite and nonnegative")
