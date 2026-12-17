@@ -37,3 +37,9 @@ Checkpoint ghi norm/version; nạp optimizer với norm hoặc cấu hình khác
 
 Chế độ independent actor/critic với hidden norm chưa được triển khai và bị chặn.
 Các kiểm thử nhỏ chỉ chứng minh các hành vi được kiểm tra; chưa chứng minh hội tụ.
+
+Có thể thử riêng `--obs-normalization --reward-normalization`; cả hai mặc định
+đều tắt. Replay giữ obs/reward thô. Thống kê được cập nhật một lần mỗi bước
+rollout, còn mini-batch được biến đổi khi lấy ra học; alive và route mask giữ
+nguyên. Checkpoint learner chứa cả thống kê/return accumulator. Các checkpoint
+thử nghiệm này chưa dùng ABI actor-only V419; không trộn vào bank cũ.

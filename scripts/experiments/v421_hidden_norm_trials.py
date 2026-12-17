@@ -21,6 +21,7 @@ import warp as wp
 
 from baselines_clean.hidden_norm_v421 import KINDS
 from baselines_clean.matd3_hidden_norm_v421 import HiddenNormMATD3V421
+from baselines_clean.input_reward_norm_v421 import InputRewardNormMATD3V421
 from baselines_clean.unified_e2e_agents_v414 import build_replay_buffer, sample_uniform_warmup_actions
 from baselines_clean.unified_e2e_common_v414 import configure_strict_fp32
 from baselines_clean.unified_e2e_evaluation_v414 import _make_env, evaluate_vectorized
@@ -46,9 +47,13 @@ def run_trial(args,kind):
     env=_make_env(use_warp=True,num_envs=args.num_envs,obs_dim=91,cont_dim=5,disc_dim=8,
         horizon=args.horizon,device=device,seed=44,reward_mode='auto',strict_host_checks=False)
     obs=env.reset(seed=44)
-    model=HiddenNormMATD3V421(num_agents=6,obs_dim=91,cont_dim=5,disc_dim=8,
+    optional=args.obs_normalization or args.reward_normalization
+    model_class=InputRewardNormMATD3V421 if optional else HiddenNormMATD3V421
+    extra=(dict(obs_normalization=args.obs_normalization,reward_normalization=args.reward_normalization,
+                normalizer_num_envs=args.num_envs) if optional else {})
+    model=model_class(num_agents=6,obs_dim=91,cont_dim=5,disc_dim=8,
         hidden_dims=(256,256),hidden_norm=kind,device=device,xy_geometry='radial_disk',
-        tau=.01,pre_tanh_reg=.001,p_min_w=.025,p_max_w=.1,power_cap_w=.1)
+        tau=.01,pre_tanh_reg=.001,p_min_w=.025,p_max_w=.1,power_cap_w=.1,**extra)
     identity=dict(initial_observation_sha256=hashlib.sha256(obs.cpu().numpy().tobytes()).hexdigest(),
         initial_actor_linear_sha256=linear_digest(model.actor),config=asdict(model.cfg))
     _atomic_json(folder/'identity.json',identity)
@@ -70,6 +75,7 @@ def run_trial(args,kind):
             nxt,reward,terminated,truncated,done,info=env.step(continuous,discrete,auto_reset=True)
             validate_training_transition(obs,continuous,nxt,reward,info)
             hook.observe(info)
+            if optional:model.update_normalizers(obs,reward,done)
             replay.add_step(obs=obs,act_cont=continuous,act_disc=discrete,reward=reward,
                 next_obs=nxt,terminated=terminated,truncated=truncated)
             episode_return.add_(reward)
@@ -122,6 +128,8 @@ def main(argv=None):
     p.add_argument('--horizon',type=int,default=1000)
     p.add_argument('--log-interval',type=int,default=50)
     p.add_argument('--eval-episodes',type=int,default=0)
+    p.add_argument('--obs-normalization',action='store_true')
+    p.add_argument('--reward-normalization',action='store_true')
     args=p.parse_args(argv)
     for field in ('outer_steps','num_envs','batch_size','replay_capacity','horizon','log_interval'):
         if getattr(args,field)<1:p.error(field+' must be positive')
