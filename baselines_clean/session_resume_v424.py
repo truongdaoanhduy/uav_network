@@ -1,0 +1,56 @@
+"""V424 full-session restore, including the contact-aware Top20 contract."""
+import random
+import numpy as np
+import torch
+from baselines_clean.unified_e2e_common_v414 import (
+    FULL_CKPT_SCHEMA, _checkpoint_config, _baseline_source_digest,
+)
+from baselines_clean.checkpoint_runtime_v421 import validate_runtime_versions_v421
+from baselines_clean.checkpoint_preflight_v416 import preflight_full_checkpoint_v416
+from baselines_clean.top20_preflight_v420 import checkpoint_top20_metadata, validate_top20_state
+from baselines_clean.checkpoint_v423 import validate_payload_v423, _apply
+
+
+def load_full_checkpoint_v424(path, *, args, agent, replay, env, device):
+    saved = torch.load(path, map_location='cpu', weights_only=False)
+    if (saved.get('schema') != FULL_CKPT_SCHEMA or saved.get('algo') != args.algo
+            or saved.get('experiment_contract') != _checkpoint_config(args, args.seed)
+            or saved.get('baseline_source_sha256') != _baseline_source_digest()):
+        raise ValueError('V424 full-session experiment/source contract mismatch')
+    if type(saved.get('step')) is not int or not 0 <= saved['step'] < args.outer_steps:
+        raise ValueError('V424 resume requires a later target step')
+    validate_runtime_versions_v421(saved.get('runtime_versions_v421'), env)
+    if bool(args.training_fig10_metrics) != (saved.get('training_fig10_state') is not None):
+        raise ValueError('V424 resume Fig10 state mismatch')
+    if bool(args.training_top20) != (saved.get('training_top20_state') is not None):
+        raise ValueError('V424 resume Top20 state mismatch')
+    if saved.get('training_top20_state') is not None:
+        expected = checkpoint_top20_metadata(saved)
+        contact = saved['experiment_contract'].get('contact_rule', 'v420')
+        if contact != 'v420':
+            expected['actor_meta']['contact_rule'] = contact
+        validate_top20_state(saved['training_top20_state'], start_step=saved['step'],
+                             expected_meta=expected)
+    # Retain the ancestor's world/replay/RNG validation without its historical
+    # omission of contact_rule in the Top20 expected metadata.
+    preflight = dict(saved, training_top20_state=None)
+    preflight_full_checkpoint_v416(preflight, agent, replay, env, device)
+    validate_payload_v423(agent, saved['agent_state'])
+    # All logical validation precedes live mutations. Hardware allocation or
+    # device failures during copies are not promised transactional rollback.
+    _apply(agent, saved['agent_state'], True)
+    replay.load_state_dict(saved['replay_state'])
+    env.load_state_dict(saved['env_state'])
+    obs = saved['obs'].to(device=device, dtype=torch.float32).contiguous()
+    rng = saved['rng_states']
+    random.setstate(rng['python']); np.random.set_state(rng['numpy'])
+    torch.set_rng_state(rng['torch_cpu'])
+    if device.type == 'cuda' and rng.get('torch_cuda') is not None:
+        torch.cuda.set_rng_state(rng['torch_cuda'], device=device)
+    for attr, key in (
+        ('_training_fig10_restored_state', 'training_fig10_state'),
+        ('_training_top20_restored_state', 'training_top20_state'),
+        ('_training_diagnostics_restored_v421', 'training_diagnostics_state_v421'),
+        ('_training_window_restored_v421', 'training_window_state_v421')):
+        setattr(env, attr, saved.get(key))
+    return obs, saved['step'], saved['total_updates'], saved.get('last_eval'), saved['best_eval_return']

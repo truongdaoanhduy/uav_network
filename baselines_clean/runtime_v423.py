@@ -17,9 +17,27 @@ def activate_fixed_mac_v423(env):
 
 
 def close_world_v423(env, original_launch=None):
+    # CUDA installs a narrow injector outside the contact launch hook. Complete
+    # queued work before dropping its descriptors, then unwind known layers.
+    if str(env.world.device).startswith("cuda"):
+        env.wp.synchronize_device(env.world.device)
     if original_launch is not None:
         env.world._launch=original_launch
     rule=getattr(env.world,"_no_route_world_v422",None)
     if rule is not None:rule.close()
     contact=getattr(env,"_closed_contact_rule_v421",None)
+    from scripts.eval_pool4000.narrow_inject_v421 import NarrowInjectLaunchV421
+    narrow=env.world._launch
+    if isinstance(narrow,NarrowInjectLaunchV421):
+        original=narrow.original()
+        if original is None:raise RuntimeError("Injection source world was released")
+        if contact is not None and not contact.closed:
+            expected=contact.wrapped['_launch']
+            if original!=expected:
+                raise RuntimeError("Restore outer launch hooks before V423 close")
+            # WeakMethod() returns an equivalent new bound-method object, but
+            # the contact guard deliberately checks exact installed identity.
+            original=expected
+        env.world._launch=original
+        narrow.cache.clear()
     if contact is not None:contact.close()

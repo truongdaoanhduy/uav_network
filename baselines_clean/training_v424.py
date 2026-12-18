@@ -1,0 +1,190 @@
+"""Native V424 BN/no-route training using the existing lossless replay and telemetry."""
+from dataclasses import asdict
+import copy
+import hashlib
+import json
+from pathlib import Path
+import random
+import signal
+import time
+import numpy as np
+import torch
+from baselines_clean.runtime_v424 import make_world_v424, close_world_v424
+from baselines_clean.models_v424 import build_model_v424
+from baselines_clean.provenance_v424 import world_contract_v424
+from baselines_clean.health_diagnostics_v424 import HealthDiagnosticsV424
+from baselines_clean.unified_e2e_agents_v414 import build_replay_buffer, sample_uniform_warmup_actions
+from baselines_clean.unified_e2e_common_v414 import resolve_device, _baseline_source_digest, _atomic_torch_save
+from baselines_clean.unified_e2e_checkpoint_v414 import save_full_checkpoint
+from baselines_clean.session_resume_v424 import load_full_checkpoint_v424
+from baselines_clean.transition_validation_v415 import validate_training_transition
+from baselines_clean.v419_actor_bank import _atomic_json
+
+
+def effective_args(cli, config):
+    from baselines_clean.unified_e2e_cli_v414 import build_parser
+    args = build_parser().parse_args([])
+    args.__dict__.update(vars(cli))
+    args.__dict__.update(num_envs=config.train_envs, batch_size=config.batch_size,
+        replay_capacity=config.replay_capacity, boundary_capacity=config.boundary_capacity,
+        utd=config.utd, tau=config.tau, horizon=config.horizon, seed=config.train_seed,
+        obs_dim=91, cont_dim=5, disc_dim=8, share_param=True, use_warp_world=True,
+        contact_rule=config.contact_rule, reward_mode=config.reward_mode, compile=False,
+        eval_envs=0, eval_interval=0, eval_horizon=config.horizon,
+        actor_snapshot_every=config.actor_snapshot_stride, training_fig10_metrics=True,
+        training_top20=True, pre_tanh_reg=0., warmup_outer_steps=4)
+    if cli.profile == 'smoke':
+        args.__dict__.update(num_envs=2, batch_size=8, replay_capacity=64,
+            horizon=8, eval_horizon=8, actor_snapshot_every=4, log_interval=4,
+            top20_min_episodes=1)
+    args.replay_steps_per_env = max(2, (args.replay_capacity + args.num_envs - 1)//args.num_envs)
+    return args
+
+
+def run(cli, config):
+    from baselines_clean.training_runtime_v421 import preflight_training_v421
+    from baselines_clean.v419_fig10_capture import Fig10PreResetCapture
+    from baselines_clean.v419_fig10_metrics import TrainingFig10Metrics
+    from baselines_clean.v419_wandb_training_hook import V419WandbTrainingHook
+    from baselines_clean.v419_deferred_policy_tracking import V419TrainingPolicyBanks
+    args = effective_args(cli, config)
+    root = Path(args.checkpoint_dir).resolve()
+    if args.resume_from is None and root.exists() and any(root.iterdir()):
+        raise FileExistsError('Choose a new run directory or an explicit full-session resume')
+    root.mkdir(parents=True, exist_ok=True)
+    device = resolve_device(args.device)
+    if device.type == 'cuda':
+        torch.cuda.set_device(device)
+    random.seed(args.seed); np.random.seed(args.seed); torch.manual_seed(args.seed)
+    torch.set_num_threads(1)
+    preflight_training_v421(args, device)
+    env = make_world_v424(num_envs=args.num_envs, horizon=args.horizon,
+                         device=device, seed=args.seed)
+    env.strict_host_checks = bool(args.strict_host_checks)
+    model = build_model_v424(args.algo, device=device, num_agents=6,
+        obs_dim=91, cont_dim=5, disc_dim=8,
+        xy_mapping=(cli.xy_mapping or config.matd3_xy_mapping) if args.algo == 'matd3' else 'radial_tanh')
+    replay = build_replay_buffer(args.num_envs, args.replay_steps_per_env, 6,
+                                91, 5, 8, device, boundary_capacity=0)
+    health = HealthDiagnosticsV424(device)
+    start = updates = completed = 0
+    hook = capture = banks = None
+    stopped = [False]
+    previous_handler = signal.getsignal(signal.SIGTERM)
+    signal.signal(signal.SIGTERM, lambda *_: stopped.__setitem__(0, True))
+    try:
+        if args.resume_from is not None:
+            obs, start, updates, _, _ = load_full_checkpoint_v424(args.resume_from,
+                args=args, agent=model, replay=replay, env=env, device=device)
+            # The output helper may fork a finalized run. Resolve the source
+            # identity before that fork, and route every writer to its result.
+            source_arch = Path(args.resume_from).resolve().parent/'actor_bank/architecture_v424.json'
+            resume_initial = json.loads(source_arch.read_text())['initial_state']
+            from baselines_clean.resume_outputs_v420 import prepare_resume_outputs_v420
+            prepare_resume_outputs_v420(args, Path(args.resume_from), start)
+            root = Path(args.checkpoint_dir).resolve()
+        else:
+            obs = env.reset(seed=args.seed)
+        fig = TrainingFig10Metrics(envs=args.num_envs, device=device,
+            log_interval=args.log_interval, output_dir=root, seed=args.seed,
+            start_step=start, restored_state=getattr(env, '_training_fig10_restored_state', None))
+        completed = fig.total_episodes
+        capture = Fig10PreResetCapture(env)
+        delivery_args = copy.copy(args)
+        delivery_args.wandb_online = delivery_args.compress_logs = False
+        delivery_args.hf_log_repo = None
+        hook = V419WandbTrainingHook(delivery_args, seed=args.seed, start_step=start, device=device)
+        hook.attach(env, replay, model)
+        from baselines_clean.telemetry_v424 import reporter, archiver
+        if args.wandb_online:
+            hook.reporter = reporter(args, root, algo=args.algo, seed=args.seed,
+                train_envs=args.num_envs, resume_step=start)
+        if args.compress_logs or args.hf_log_repo:
+            hook.archiver = archiver(args, root)
+        banks = V419TrainingPolicyBanks(args=args, agent=model, obs_dim=91,
+            seed=args.seed, start_step=start,
+            restored_top20=getattr(env, '_training_top20_restored_state', None))
+        arch_path = root/'actor_bank/architecture_v424.json'
+        if args.resume_from is not None:
+            initial = resume_initial
+        else:
+            digest = hashlib.sha256()
+            for key, value in model.actor.state_dict().items():
+                if key != '_radial_xy_v424':
+                    digest.update(key.encode()); digest.update(value.detach().cpu().numpy().tobytes())
+            initial = dict(actor_parameters_and_bn_sha256=digest.hexdigest(),
+                observation_sha256=hashlib.sha256(obs.detach().cpu().numpy().tobytes()).hexdigest())
+        architecture = dict(schema='V424_ARCHITECTURE_1', algo=args.algo, initial_state=initial,
+            model_config=asdict(model.cfg), scenario_contract=env._scenario_rule_v424.contract,
+            world_contract=world_contract_v424(env.world),
+            source_digest=_baseline_source_digest(), reduced_smoke=cli.profile == 'smoke')
+        architecture = json.loads(json.dumps(architecture))
+        if arch_path.exists() and json.loads(arch_path.read_text()) != architecture:
+            raise ValueError('V424 actor-bank architecture/scenario mismatch')
+        _atomic_json(arch_path, architecture)
+        _atomic_json(root/'v424_runtime_contract.json', architecture)
+        last = {}; last_step = start; tick = time.monotonic()
+        reward_sum = torch.zeros((), device=device); window_steps = 0
+        for step in range(start + 1, args.outer_steps + 1):
+            if step <= args.warmup_outer_steps:
+                cont, disc = sample_uniform_warmup_actions(obs, model.adapter, 8, xy_geometry='radial_disk')
+            else:
+                cont, disc = model.act(obs, explore=True)
+            nxt, reward, term, trunc, done, info = env.step(cont, disc, auto_reset=True)
+            validate_training_transition(obs, cont, nxt, reward, info)
+            hook.observe(info)
+            health.observe(model.adapter.get_alive_mask(obs), hook.rollout.values)
+            tp, unc = capture.snapshot_tensors()
+            fig.observe(step, reward, done, info, tp, unc, capture.network_snapshot_tensor())
+            replay.add_step(obs=obs, act_cont=cont, act_disc=disc, reward=reward,
+                            next_obs=nxt, terminated=term, truncated=trunc)
+            obs = info['reset_obs']; completed += int(done.sum())
+            reward_sum += reward.mean(); window_steps += 1
+            if step > args.warmup_outer_steps and len(replay) >= args.batch_size:
+                for _ in range(args.utd):
+                    last = model.update(replay.sample(args.batch_size))
+                    if not bool(torch.stack(list(last.values())).isfinite().all()):
+                        raise RuntimeError('Nonfinite V424 learner metrics')
+                    hook.update(last); updates += 1
+            banks.capture_periodic(model, step=step, updates=updates, completed_episodes=completed)
+            last_step = step
+            if step % args.log_interval == 0 or step == args.outer_steps or stopped[0]:
+                window = fig.flush(step)
+                banks.consider_window(model, step=step, updates=updates, window=window)
+                hook.update(health.snapshot(model, obs))
+                diagnostics = hook.finish_window(torch.stack(hook.extra_tensors()).detach().cpu().tolist())
+                elapsed = max(1.e-9, time.monotonic() - tick)
+                hook.publish_training(window, step=step,
+                    critic=diagnostics.get('critic_loss'), actor=diagnostics.get('actor_loss'),
+                    reward=float(reward_sum)/window_steps, sps=window_steps*args.num_envs/elapsed,
+                    updates=updates, diagnostics=diagnostics)
+                reward_sum.zero_(); window_steps=0; tick=time.monotonic()
+                print(json.dumps(dict(step=step, updates=updates,
+                    completed_episodes=completed, reduced_smoke=cli.profile == 'smoke')), flush=True)
+            if stopped[0]:
+                break
+        if not stopped[0]:
+            banks.finalize(model, step=last_step, updates=updates, completed_episodes=completed)
+        if args.save_full_checkpoint or stopped[0]:
+            save_full_checkpoint(root/'session.pt', args=args, agent=model, replay=replay,
+                env=env, obs=obs, step=last_step, total_updates=updates, seed=args.seed,
+                device=device, last_eval=None, best_eval_return=-float('inf'),
+                training_fig10_state=fig.state_dict(), training_top20_state=banks.full_checkpoint_state())
+        model.save(root/'learner.pt')
+        report = dict(schema='V424_TRAIN_RESULT_1', total_updates=updates,
+            vector_step=last_step, completed_episodes=completed, interrupted=stopped[0],
+            reduced_smoke=cli.profile == 'smoke', boundary_mode='hard', ds_fusion_mode='zhang_max',
+            requested_replay_capacity=args.replay_capacity,
+            allocated_replay_capacity=args.num_envs*args.replay_steps_per_env,
+            evaluation_performed=False, test_performed=False)
+        _atomic_json(root/('interrupted_v424.json' if stopped[0] else 'complete_v424.json'), report)
+        return report
+    finally:
+        signal.signal(signal.SIGTERM, previous_handler)
+        if hook is not None:
+            hook.close()
+            if getattr(env, '_training_diagnostic_hook_v421', None) is hook:
+                del env._training_diagnostic_hook_v421
+        if capture is not None:
+            capture.uninstall()
+        close_world_v424(env)

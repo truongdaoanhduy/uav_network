@@ -18,6 +18,7 @@ JSON_FILES=('heldout_test.json','best_validation.json','complete.json','RESUME_L
 
 
 class LogArchiverV420:
+    JSON_COMPRESSION_LEVEL = 6
     def __init__(self,root,*,repo_id=None,minimum_bytes=8*1024*1024,
                  upload_interval_s=180,token=None,api=None,clock=time.monotonic,
                  repo_visibility='private'):
@@ -80,7 +81,7 @@ class LogArchiverV420:
             destination=folder/(name+'.zst')
             digest=hashlib.sha256(raw).hexdigest()
             if self.json_hashes.get(name)!=digest or not destination.exists():
-                data=zstd.ZstdCompressor(level=6,write_checksum=True).compress(raw)
+                data=zstd.ZstdCompressor(level=self.JSON_COMPRESSION_LEVEL,write_checksum=True).compress(raw)
                 from baselines_clean.compressed_journal_v420 import _atomic
                 _atomic(destination,data)
                 self.json_hashes[name]=digest

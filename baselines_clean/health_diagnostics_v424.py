@@ -1,0 +1,50 @@
+"""Passive V424 safety exposure and explicitly labeled policy/BN probes."""
+import torch
+from baselines_clean.hidden_norm_v421 import batchnorm_inference
+
+
+class HealthDiagnosticsV424:
+    def __init__(self, device):
+        # True counts over this logging window, measured before retirement/reset.
+        self.counts = torch.zeros(3, dtype=torch.float32, device=device)
+
+    @torch.no_grad()
+    def observe(self, alive_before, values):
+        self.counts[0].add_(alive_before.float().sum())
+        self.counts[1].add_(values["oob_events"].sum())
+        self.counts[2].add_(values["uav_uav_collision_events"].sum()
+                            + values["obstacle_collision_events"].sum())
+
+    @torch.no_grad()
+    def snapshot(self, model, obs):
+        alive = model.adapter.get_alive_mask(obs)
+        denominator = alive.float().sum()
+        projected = torch.zeros((), dtype=torch.float32, device=obs.device)
+        # This is a probe of the current actor on the latest rollout observations,
+        # not an estimate of all executed actions during this logging window.
+        if hasattr(model.cfg, "xy_mapping_v424"):
+            with batchnorm_inference(model.actor):
+                raw, _ = model.actor(obs)
+            projected = ((raw[..., :2].norm(dim=-1)>1.) & alive).float().sum()
+            projected = projected / denominator.clamp_min(1.)
+        squared = torch.zeros_like(projected)
+        elements = 0
+        for name in ("actor", "critic"):
+            source = getattr(model, name)
+            target = getattr(model, "target_"+name, None)
+            if target is None:
+                continue
+            buffers = dict(target.named_buffers())
+            for key, value in source.named_buffers():
+                if key.endswith(("running_mean", "running_var")):
+                    squared.add_((value-buffers[key]).square().sum())
+                    elements += value.numel()
+        n, oob, collisions = self.counts.unbind()
+        measured = torch.stack((n.clone(), (n>0).float(),
+            100.*oob/n.clamp_min(1.), 100.*collisions/n.clamp_min(1.),
+            denominator, projected, (squared/max(1,elements)).sqrt())).cpu().tolist()
+        self.counts.zero_()
+        return dict(zip(("alive_uav_steps", "health_exposure_valid",
+            "oob_per_100_alive_steps", "collision_per_100_alive_steps",
+            "policy_probe_alive_count", "policy_probe_xy_projection_rate",
+            "bn_running_stats_rms_drift"), measured))

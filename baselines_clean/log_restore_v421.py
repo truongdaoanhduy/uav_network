@@ -50,9 +50,19 @@ def restore_verified_files(manifest,fetch_bytes,destination):
             records+=len(read_jsonl_lines(path));journals+=1
         import zstandard as zstd
         for compressed in (stage/'compressed_json').glob('*.json.zst'):
-            raw=zstd.ZstdDecompressor().decompress(compressed.read_bytes(),max_output_size=64*1024*1024)
-            json.loads(raw)
-            (stage/compressed.name[:-len('.zst')]).write_bytes(raw)
+            output=stage/compressed.name[:-len('.zst')]
+            decoder=zstd.ZstdDecompressor().decompressobj(write_size=1024*1024)
+            with compressed.open('rb') as source, output.open('wb') as target:
+                while chunk:=source.read(64*1024):
+                    if decoder.eof:
+                        raise ValueError('Trailing data after JSON archive frame')
+                    target.write(decoder.decompress(chunk))
+                    if decoder.unused_data:
+                        raise ValueError('Trailing data after JSON archive frame')
+                if not decoder.eof:
+                    raise ValueError('Incomplete JSON archive frame')
+            with output.open(encoding='utf8') as restored:
+                json.load(restored)
         report=dict(schema='V421_LOG_RESTORE_RECEIPT_1',verified_files=len(files),
                     journals=journals,journal_records=records,prefix=manifest.get('prefix'))
         (stage/'RESTORE_RECEIPT_V421.json').write_text(json.dumps(report,indent=2)+'\n')

@@ -20,6 +20,10 @@ def _model_state(model,payload,load_optimizers):
             raise ValueError("V423 checkpoint tensor shape/dtype mismatch: "+key)
         if value.is_floating_point() and not bool(torch.isfinite(value).all()):
             raise ValueError("V423 checkpoint contains nonfinite tensor: "+key)
+        if key.endswith('._radial_xy_v424'):
+            radial=getattr(model.cfg,'xy_mapping_v424',None)=='radial_tanh'
+            if value.dtype!=torch.bool or bool((value!=radial).any()):
+                raise ValueError('V424 checkpoint action mapping differs from declared config')
         if key.endswith(("running_var","num_batches_tracked",".v",".step_count")):
             if bool((value<0).any()):
                 raise ValueError("V423 checkpoint negative variance/counter: "+key)
@@ -61,18 +65,25 @@ def _apply(model,payload,load_optimizers):
     if load_optimizers:
         _optimizer(model.actor_opt,payload.get("actor_opt"))
         _optimizer(model.critic_opt,payload.get("critic_opt"))
-    model.update_steps=payload["update_steps"]
+        model.update_steps=payload["update_steps"]
 
 
-def load_checkpoint_v423(model,path,*,load_optimizers=True):
-    payload=torch.load(path,map_location=model.device,weights_only=False)
+def validate_payload_v423(model,payload,*,load_optimizers=True):
     if not isinstance(payload,dict) or payload.get("config")!=asdict(model.cfg):
         raise ValueError("V423 checkpoint architecture/config mismatch")
     counter=payload.get("update_steps")
     if type(counter) is not int or counter<0:
         raise ValueError("V423 checkpoint update counter invalid")
-    # No constructor or forward pass: cloning and validation consume no policy RNG.
-    shadow=copy.deepcopy(model)
+    # Never clone a live CUDA learner on the GPU merely to validate a file.
+    # CPU construction preserves global CPU RNG and never initializes CUDA RNG.
+    if model.device.type=="cuda":
+        rng=torch.get_rng_state()
+        try:
+            shadow=type(model)(config=copy.deepcopy(model.cfg),device="cpu")
+        finally:
+            torch.set_rng_state(rng)
+    else:
+        shadow=copy.deepcopy(model)
     # torch.optim's pickle/deepcopy state omits custom optimizer attributes.
     # Restore the mask-axis contract on the isolated copies before preflight.
     for name in ("actor_opt","critic_opt"):
@@ -81,5 +92,10 @@ def load_checkpoint_v423(model,path,*,load_optimizers=True):
         _apply(shadow,payload,load_optimizers)
     except (RuntimeError,TypeError,KeyError,AttributeError,ValueError) as error:
         raise ValueError("Invalid V423 learner checkpoint: "+str(error)) from error
+
+
+def load_checkpoint_v423(model,path,*,load_optimizers=True):
+    payload=torch.load(path,map_location="cpu",weights_only=False)
+    validate_payload_v423(model,payload,load_optimizers=load_optimizers)
     _apply(model,payload,load_optimizers)
     return payload

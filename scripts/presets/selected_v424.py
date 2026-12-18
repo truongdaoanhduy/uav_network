@@ -1,0 +1,73 @@
+"""Owner-selected hard boundary and Zhang MAX, with explicit production/smoke budgets."""
+import argparse
+from dataclasses import dataclass, asdict
+import json
+from pathlib import Path
+from scripts.presets.selected_v423 import SelectedBaselineV423
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+@dataclass(frozen=True)
+class SelectedBaselineV424(SelectedBaselineV423):
+    schema: str = 'V424_SELECTED_BASELINE_1'
+    boundary_mode: str = 'hard'
+    ds_fusion_mode: str = 'zhang_max'
+    e_max_j: float = 220000.
+    matd3_xy_mapping: str = 'radial_tanh'
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('phase', choices=('train', 'evaluate'))
+    p.add_argument('--algo', choices=('matd3', 'masac'), required=True)
+    p.add_argument('--config', type=Path, default=ROOT/'configs/baselines/selected_v424.yaml')
+    p.add_argument('--profile', choices=('production', 'smoke'), default='production')
+    p.add_argument('--device', default='cuda:0')
+    p.add_argument('--outer-steps', type=int)
+    p.add_argument('--xy-mapping', choices=('legacy_projected', 'radial_tanh'))
+    p.add_argument('--checkpoint-dir', type=Path)
+    p.add_argument('--bank-dir', type=Path)
+    p.add_argument('--output-dir', type=Path)
+    p.add_argument('--resume-from', type=Path)
+    p.add_argument('--save-full-checkpoint', action='store_true')
+    p.add_argument('--compress-logs', action='store_true')
+    p.add_argument('--hf-log-repo')
+    p.add_argument('--hf-log-visibility', choices=('public', 'private'), default='private')
+    p.add_argument('--wandb-online', action='store_true')
+    p.add_argument('--wandb-project', default='uav-v424')
+    p.add_argument('--wandb-entity')
+    p.add_argument('--dry-run', action='store_true')
+    args = p.parse_args(argv)
+    try:
+        config = SelectedBaselineV424.load(args.config)
+        if args.phase == 'evaluate' and args.xy_mapping is not None:
+            raise ValueError('Evaluation reads the action mapping from its actor bank')
+        if args.algo == 'masac' and args.xy_mapping == 'legacy_projected':
+            raise ValueError('The legacy XY comparison applies to MATD3 only')
+        if args.profile == 'production' and not args.device.startswith('cuda'):
+            raise ValueError('Production requires CUDA; select --profile smoke for reduced CPU tests')
+        if args.phase == 'train':
+            if args.outer_steps is None or args.outer_steps < 1 or args.checkpoint_dir is None:
+                raise ValueError('Train requires positive --outer-steps and --checkpoint-dir')
+        elif args.bank_dir is None or args.output_dir is None:
+            raise ValueError('Evaluate requires --bank-dir and --output-dir')
+        if args.hf_log_visibility == 'public' and not args.hf_log_repo:
+            raise ValueError('Public log delivery requires an explicit repository')
+    except (ValueError, OSError) as error:
+        p.error(str(error))
+    if args.dry_run:
+        print(json.dumps(dict(status='PLAN_ONLY', baseline=asdict(config),
+            reduced_smoke=args.profile == 'smoke', phase=args.phase,
+            device=args.device), indent=2))
+        return 0
+    if args.phase == 'train':
+        from baselines_clean.training_v424 import run
+    else:
+        from scripts.eval_pool4000.pipeline_v424 import run
+    run(args, config)
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
