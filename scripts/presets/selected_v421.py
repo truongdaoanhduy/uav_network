@@ -26,7 +26,7 @@ class SelectedBaseline:
     reward_mode: str = "auto"
     reward_debit_refund: bool = False
     pre_tanh_reg: float = 0.0
-    pre_tanh_reduction: str = "disabled"
+    pre_tanh_reduction: str = "agent_mean"
     train_envs: int = 1024
     batch_size: int = 2048
     replay_capacity: int = 1000000

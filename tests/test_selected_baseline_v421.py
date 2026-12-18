@@ -74,5 +74,5 @@ def test_cli_dry_run_does_not_create_run_directory(tmp_path):
                             text=True, capture_output=True, check=True)
     plan = json.loads(result.stdout)
     assert plan["status"] == "PLAN_ONLY"
-    assert plan["baseline"]["pre_tanh_reduction"] == "disabled"
+    assert plan["baseline"]["pre_tanh_reduction"] == "agent_mean"
     assert not out.exists()

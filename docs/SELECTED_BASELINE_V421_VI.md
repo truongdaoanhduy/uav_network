@@ -1,8 +1,9 @@
 # Baseline đã chốt ngày 18/12/2026
 
 Chủ dự án chọn pre-Tanh=0 cho cả MATD3 và MASAC. Penalty tắt, vì vậy
-không ghi agent_mean/team_mean như một penalty đang hoạt động. Hai reduction
-chỉ giữ trong study, không tự bật vào baseline. Không sửa kiến trúc Tanh.
+ghi nhận agent_mean làm lựa chọn reduction, nhưng hệ số0 khiến penalty
+không đóng góp loss/gradient. Đây không phải bật penalty cho MASAC; đường
+production MASAC hiện chưa hỗ trợ hệ số dương. Không sửa kiến trúc Tanh.
 
 Nguồn cấu hình: configs/baselines/selected_v421.yaml. CLI duy nhất khuyến nghị:
 scripts/run_selected_baseline.py. YAML được kiểm bằng dataclass; giá trị khác
@@ -13,7 +14,7 @@ bản chốt, khóa lạ hoặc thiếu khóa đều bị từ chối. Không nh
 | Thuật toán | MATD3 hoặc MASAC, shared parameters, FP32, seed44 |
 | Kịch bản | V421 closed contact, phạt cả tiếp xúc mép |
 | Mạng MAC | V421; V422 no-route chỉ thử riêng |
-| Pre-Tanh penalty | Hệ số0 cho cả hai, reduction disabled |
+| Pre-Tanh penalty | Hệ số0 cho cả hai; chọn agent_mean nhưng penalty tắt |
 | Hidden norm | none |
 | Chuẩn hóa obs/reward | Tắt |
 | Reward | auto hiện tại, debit/refund không bật |
@@ -58,3 +59,24 @@ minibatch. Paper không định nghĩa penalty pre-Tanh agent_mean/team_mean
 đang so sánh ở repo; không gán một trong hai reduction này cho paper.
 
 Chốt cấu hình không phải tuyên bố policy hội tụ, an toàn hoặc hết mọi bug.
+
+## Việc còn tồn tại / chưa xác minh (18/12/2026)
+
+- Policy: các study ngắn trước đây còn collision-risk/OOB ở100%episode. Đây
+  là quan sát trên cấu hình study, không phải phép đo mới của baseline hệ số0.
+- V421 còn ca D3-05 poll20microsecond khi route hết ở cuối backoff. Bản sửa
+  V422 đã có nhưng giữ riêng theo quyết định chủ dự án; chưa chứng minh cải
+  thiện học. Không tự nhập bản sửa vào luồng V421 đã khóa.
+- Phép chiếu XY cứng có thể làm mất gradient theo hướng bán kính khi vượt
+  biên. Chưa xác định đó là nguyên nhân duy nhất của hành vi policy.
+- Chưa khép xác minh độc lập toàn bộ104finding; không coi mọi mục là bug
+  thật hoặc đã sửa chỉ vì bộ kiểm thử hiện tại đạt.
+- HF: fixture3bản ghi đã upload bằng browser và restore bằng SDK; chưa có
+  bằng chứng đủ cho upload nền SDK trên Vast. W&B đã có bằng chứng online.
+- Khả năng tái lập: native1000/canonical40×100 có sai khác nhiệm vụ đã tái
+  hiện. Giữ canonical, không gộp số liệu lịch sử. Chưa chứng minh mọi GPU
+  tương đương hoặc chạy thực tế nhiều GPU đồng thời.
+
+Ưu tiên tiếp theo là đo lại chất lượng/safety của đúng baseline đã chốt và
+đóng từng finding bằng ca tái hiện. Chưa có job GPU hay benchmark mới ở lượt
+chỉ ghi nhận lựa chọn agent_mean này.
