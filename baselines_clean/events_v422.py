@@ -228,19 +228,20 @@ if HAS_WARP:
                 # frame BEFORE subtracting its carry from this tick.  Its
                 # prefix was already billed last tick, but no new airtime is
                 # transmitted after blackout starts. Keep the DATA in FIFO.
+                # Clear any receiver locked onto r (main TX or route_mode==2 direct_ack sidecar).
+                for rx in range(dims.n_radio):
+                    if int(nv_6.rx_lock[e,rx])==r:
+                        nv_6.rx_lock[e,rx]=wp.int8(-1)
+                        nv_6.rx_lock_direct_ack[e,rx]=wp.uint8(0)
+                        nv_6.rx_corrupt[e,rx]=wp.uint8(0)
+                        nv_7.rx_sig[e,rx]=0.0
+                        nv_6.rx_interf[e,rx]=0.0
+                        nv_6.rx_lock_dur_us[e,rx]=0
+                        nv_7.rx_sig_energy[e,rx]=0.0
+                        nv_6.rx_interf_energy[e,rx]=0.0
+                        nv_6.rx_interf_inst[e,rx]=0.0
                 st=int(nv_7.state[e,r])
                 if st==ST_TX or st==ST_TX_ACK:
-                    for rx in range(dims.n_radio):
-                        if int(nv_6.rx_lock[e,rx])==r:
-                            nv_6.rx_lock[e,rx]=wp.int8(-1)
-                            nv_6.rx_lock_direct_ack[e,rx]=wp.uint8(0)
-                            nv_6.rx_corrupt[e,rx]=wp.uint8(0)
-                            nv_7.rx_sig[e,rx]=0.0
-                            nv_6.rx_interf[e,rx]=0.0
-                            nv_6.rx_lock_dur_us[e,rx]=0
-                            nv_7.rx_sig_energy[e,rx]=0.0
-                            nv_6.rx_interf_energy[e,rx]=0.0
-                            nv_6.rx_interf_inst[e,rx]=0.0
                     abort_main_tx_on_blackout_v408(NV411_abort_main_tx_on_blackout_v408_0(ack_dst=nv_0.ack_dst,ack_pid=nv_0.ack_pid,active_slot=nv_0.active_slot,backoff_rem=nv_0.backoff_rem,deadline=nv_0.deadline,frozen=nv_2.frozen,next_hop=nv_3.next_hop,now=nv_3.now,q_seq=nv_5.q_seq,q_src=nv_5.q_src,q_type=nv_5.q_type,q_upstream_ttl=nv_5.q_upstream_ttl,q_used=nv_5.q_used,retries=nv_6.retries,source_attempt_count=nv_7.source_attempt_count),NV411_abort_main_tx_on_blackout_v408_1(source_attempt_expiry=nv_7.source_attempt_expiry,source_attempt_key=nv_7.source_attempt_key,state=nv_7.state,tx_pkt_id=nv_8.tx_pkt_id),dims,e,r)
                 elif st==ST_DIFS or st==ST_BACKOFF or st==ST_SIFS:
                     if st==ST_SIFS:

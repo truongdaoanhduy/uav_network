@@ -25,10 +25,11 @@ class NoRouteWorldV422:
         self.world=weakref.proxy(world);self.closed=False
         self.original={k:getattr(world,k)
             for k in ('export_state_dict','validate_state_dict','load_state_dict')}
+        mode_buf=wp.full(world.envs,1,dtype=wp.uint8,device=world.device)
         self.network_hook=attach_network_v422(world.network)
         self.wrapped=dict(export_state_dict=self.export,validate_state_dict=self.validate,
                           load_state_dict=self.load)
-        world.buffers['v422_no_route_mode']=wp.full(world.envs,1,dtype=wp.uint8,device=world.device)
+        world.buffers['v422_no_route_mode']=mode_buf
         for key,value in self.wrapped.items():setattr(world,key,value)
         world._no_route_world_v422=self
 

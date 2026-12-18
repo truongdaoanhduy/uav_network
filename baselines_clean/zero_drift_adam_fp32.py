@@ -83,13 +83,28 @@ class ZeroDriftMaskedAdamFP32(torch.optim.Optimizer):
         Historical unmasked independent Adam had a scalar step; silently
         interpreting it as per-agent is mathematically invalid after a dead UAV.
         """
-        for group in state_dict.get('param_groups',[]):
-            for index in group.get('params',[]):
-                st=state_dict.get('state',{}).get(index)
-                if st is None:continue
-                step=st.get('step')
-                expected=(self.num_agents,) if self.num_agents else ()
-                validate_adam_clock_v421(step,expected)
+        saved_groups=state_dict.get('param_groups',[])
+        if len(saved_groups)==len(self.param_groups):
+            for s_group,l_group in zip(saved_groups,self.param_groups):
+                s_params=s_group.get('params',[])
+                l_params=l_group['params']
+                if len(s_params)==len(l_params):
+                    for index,p in zip(s_params,l_params):
+                        st=state_dict.get('state',{}).get(index)
+                        if st is None:continue
+                        expected=(self.num_agents,) if self.num_agents else ()
+                        validate_adam_clock_v421(st.get('step'),expected)
+                        for name in ('exp_avg','exp_avg_sq'):
+                            val=st.get(name)
+                            if not isinstance(val,torch.Tensor) or tuple(val.shape)!=tuple(p.shape):
+                                raise ValueError(f'Track2 optimizer checkpoint {name} shape incompatible')
+        else:
+            for group in saved_groups:
+                for index in group.get('params',[]):
+                    st=state_dict.get('state',{}).get(index)
+                    if st is None:continue
+                    expected=(self.num_agents,) if self.num_agents else ()
+                    validate_adam_clock_v421(st.get('step'),expected)
         super().load_state_dict(state_dict)
         for group in self.param_groups:
             for p in group['params']:

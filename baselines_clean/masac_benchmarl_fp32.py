@@ -73,6 +73,8 @@ class CanonicalMASACFP32(MASACUpdateMixinV414,nn.Module):
 
         self.register_buffer('_learned_cont_mask',torch.tensor(
             self.adapter.learned_cont_mask,dtype=torch.float32,device=self.device),persistent=False)
+        if self.xy_geometry == "radial_disk" and bool(self._learned_cont_mask[0]) != bool(self._learned_cont_mask[1]):
+            raise ValueError("xy_geometry='radial_disk' requires XY learned_cont_mask[:2] to be both 1 or both 0")
         self.actor = _MASACActor(
             num_agents=self.num_agents,
             obs_dim=self.obs_dim,
@@ -195,7 +197,8 @@ class CanonicalMASACFP32(MASACUpdateMixinV414,nn.Module):
         log_prob_u = -0.5 * (epsilon.square() + 2.0 * log_std + _LOG_2PI)
         if self.xy_geometry == "radial_disk":
             a_xy, log_det_xy = radial_tanh_squash_and_log_det(u[..., :2])
-            log_pi_xy = (log_prob_u[..., :2] * self._learned_cont_mask[:2]).sum(dim=-1) - log_det_xy
+            xy_active = self._learned_cont_mask[:2].all().to(dtype=log_det_xy.dtype)
+            log_pi_xy = ((log_prob_u[..., :2] * self._learned_cont_mask[:2]).sum(dim=-1) - log_det_xy) * xy_active
             if self.cont_dim > 2:
                 u_rest = u[..., 2:]
                 a_rest = torch.tanh(u_rest)
@@ -296,5 +299,7 @@ class CanonicalMASACFP32(MASACUpdateMixinV414,nn.Module):
         if load_optimizers and "actor_opt" in ckpt and "critic_opt" in ckpt:
             self.actor_opt.load_state_dict(ckpt["actor_opt"])
             self.critic_opt.load_state_dict(ckpt["critic_opt"])
-        self.update_steps = int(ckpt.get("update_steps", 0))
+            self.update_steps = int(ckpt.get("update_steps", 0))
+        elif not load_optimizers:
+            self.update_steps = 0
         return ckpt

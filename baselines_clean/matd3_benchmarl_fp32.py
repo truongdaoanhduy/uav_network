@@ -144,6 +144,11 @@ class CanonicalMATD3FP32(nn.Module):
             "_agent_mask_eye",
             torch.eye(self.num_agents, dtype=torch.bool, device=self.device),
         )
+        self.register_buffer(
+            "_critic_polyak_dirty",
+            torch.zeros(() if self.share_critic else (self.num_agents,), dtype=torch.bool, device=self.device),
+            persistent=False,
+        )
         self.update_steps: int = 0
 
     def _build_state(
@@ -312,6 +317,7 @@ class CanonicalMATD3FP32(nn.Module):
             num_agents=self.num_agents,
         )
         self.critic_opt.step(critic_mask)
+        self._critic_polyak_dirty.bitwise_or_(critic_mask)
 
         self.update_steps += 1
         actor_loss = torch.zeros((), dtype=torch.float32, device=self.device)
@@ -416,7 +422,8 @@ class CanonicalMATD3FP32(nn.Module):
             _foreach_polyak_update(self._target_actor_params,self._actor_params,
                                     self.cfg.tau,active=actor_mask)
             _foreach_polyak_update(self._target_critic_params,self._critic_params,
-                                    self.cfg.tau,active=critic_mask)
+                                    self.cfg.tau,active=self._critic_polyak_dirty)
+            self._critic_polyak_dirty.zero_()
 
         return {
             **diagnostics,
@@ -456,5 +463,8 @@ class CanonicalMATD3FP32(nn.Module):
         if load_optimizers and "actor_opt" in ckpt and "critic_opt" in ckpt:
             self.actor_opt.load_state_dict(ckpt["actor_opt"])
             self.critic_opt.load_state_dict(ckpt["critic_opt"])
-        self.update_steps = int(ckpt.get("update_steps", 0))
+            self.update_steps = int(ckpt.get("update_steps", 0))
+        elif not load_optimizers:
+            self.update_steps = 0
+        self._critic_polyak_dirty.zero_()
         return ckpt

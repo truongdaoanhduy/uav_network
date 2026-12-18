@@ -23,6 +23,12 @@ class BatchedActors(nn.Module):
         self.episodes=episodes
         self._forward=vmap(self._one,in_dims=(0,0,0))
 
+    def _apply(self,fn):
+        super()._apply(fn)
+        self.params={k:fn(v) for k,v in self.params.items()}
+        self.buffers_={k:fn(v) for k,v in self.buffers_.items()}
+        return self
+
     def _one(self,params,buffers,obs):
         return functional_call(self.template,(params,buffers),(obs,))
 
