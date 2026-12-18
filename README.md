@@ -1,8 +1,17 @@
-# UAV Network — MATD3 / MASAC baseline V420
+# UAV Network — selected V421 MATD3 / MASAC baseline
 
-V420 closes the independently checked V419 audit. The V419, V418 and V417
-scenario locks are immutable ancestry. The active source and regression runner
-use **V420**. Historical filenames of compatible entrypoints are retained.
+The owner-selected production profile is V421 closed contact, with pre-Tanh
+penalty **disabled (0) for both MATD3 and MASAC**. V422, hidden normalization,
+and pre-Tanh reduction studies remain separate experiments.
+
+Use [the selected baseline](docs/SELECTED_BASELINE_V421_VI.md), the validated
+YAML at configs/baselines/selected_v421.yaml, and
+`scripts/run_selected_baseline.py` for new production runs. Eval is4000env/GPU
+(40 checkpoints ×100episodes); best-only Test is1000concurrent envs.
+
+V420 is the audited parent; its locks and V419/V418/V417 ancestry remain
+immutable. The lower-level historical entrypoints below are retained for
+reproduction; use the selected profile above for the current choices.
 
 The baseline is seed 44, 6 UAVs plus GCS, 15 targets, 10 buildings, 3 blackouts,
 a 1 km map and altitude 100 m. Actors receive 91D decentralized observations,

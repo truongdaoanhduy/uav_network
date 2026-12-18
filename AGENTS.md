@@ -1,7 +1,7 @@
 # Active repository engineering rules
 
 - Active baseline (user confirmed 14 Dec 2026): MATD3/MASAC, single seed 44, Neighbor82 91D, 5 continuous actions (XY + learned HELLO/DATA/ACK), each RF head capped at 0.1 W; eta=0; frozen-position PHY per 1s tick. The effective V395 contract has 15 targets / 10 buildings / 3 blackouts at 100m altitude. See docs/ACTIVE_BASELINE_V415_VI.md and docs/V416_BASELINE_CLOSURE_VI.md. Historical modes are preserved but unsupported.
-- V420 is the active scenario snapshot, closing the independently verified V419 audit. V419, V418 and V417 locks remain immutable ancestry. Run `python scripts/maintenance/verify_scenario_lock_v420.py --check` before/after algorithm work; do not re-seal historical locks. See docs/V420_VERIFIED_AUDIT_VI.md. Any further scientific change requires a new scenario version.
+- Selected production baseline: V421 closed contact; pre-Tanh=0 for MATD3/MASAC, no hidden/obs/reward normalization, V422 opt-in only. Use configs/baselines/selected_v421.yaml and scripts/run_selected_baseline.py; see docs/SELECTED_BASELINE_V421_VI.md. V420 is the immutable audited parent, closing the independently verified V419 audit. V419, V418 and V417 locks remain immutable ancestry. Run `python scripts/maintenance/verify_scenario_lock_v420.py --check` before/after algorithm work; do not re-seal historical locks. See docs/V420_VERIFIED_AUDIT_VI.md. Any further scientific change requires a new scenario version.
 - Old world and radio simulation configs must not be imported or reintroduced.
 - Maintain MATD3 and MASAC loss, actor, critic and optimizer semantics.
 - Keep every owned source file within 500 lines; organize by module/folder.
