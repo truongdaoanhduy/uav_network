@@ -78,7 +78,5 @@ class BatchNormMASACV423(CanonicalMASACFP32):
         return result
 
     def load(self, path, *, load_optimizers=True):
-        payload = torch.load(path, map_location=self.device, weights_only=False)
-        if payload.get("config") != asdict(self.cfg):
-            raise ValueError("V423 MASAC checkpoint architecture/training contract mismatch")
-        return super().load(path, load_optimizers=load_optimizers)
+        from baselines_clean.checkpoint_v423 import load_checkpoint_v423
+        return load_checkpoint_v423(self,path,load_optimizers=load_optimizers)

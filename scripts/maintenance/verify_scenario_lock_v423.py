@@ -12,7 +12,7 @@ ROOT=Path(__file__).resolve().parents[2]
 PARENT="configs/experiments/v422_no_route_lock.json"
 PARENT_SHA256="ee518a2ad735a2a5000402389b4012ae726987c14378a9f62e3291fd5bdb6896"
 LOCK="configs/baselines/v423_runtime_lock.json"
-FILES=("baselines_clean/hidden_norm_v421.py","baselines_clean/matd3_hidden_norm_v421.py",
+FILES=("baselines_clean/checkpoint_v423.py","baselines_clean/hidden_norm_v421.py","baselines_clean/matd3_hidden_norm_v421.py",
        "scripts/presets/selected_v421.py",
        "baselines_clean/models_v423.py","baselines_clean/masac_batchnorm_v423.py",
        "baselines_clean/runtime_v423.py","scripts/experiments/v423_cpu_compare.py",
