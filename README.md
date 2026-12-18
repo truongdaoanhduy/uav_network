@@ -1,17 +1,17 @@
-# UAV Network — selected V421 MATD3 / MASAC baseline
+# UAV Network — selected V423 BatchNorm + corrected MAC
 
-The owner-selected production profile is V421 closed contact, with pre-Tanh
-penalty **disabled (0) for both MATD3 and MASAC**. V422, hidden normalization,
-and pre-Tanh reduction studies remain separate experiments.
+The owner-selected architecture now uses BatchNorm for shared MATD3/MASAC
+and the V422 no-route MAC correction, with V421 closed contact. Pre-Tanh
+remains **zero for both algorithms**; reward and action mappings stay unchanged.
 
-Use [the selected baseline](docs/SELECTED_BASELINE_V421_VI.md), the validated
-YAML at configs/baselines/selected_v421.yaml, and
-`scripts/run_selected_baseline.py` for new production runs. Eval is4000env/GPU
-(40 checkpoints ×100episodes); best-only Test is1000concurrent envs.
+Use [the V423 baseline and CPU diagnostics](docs/SELECTED_BASELINE_V423_VI.md),
+configs/baselines/selected_v423.yaml and scripts/run_selected_baseline.py.
+CPU comparison uses an explicit reduced budget and does not replace production
+Eval4000/Val100/Test1000. V423 GPU pooling/Actor150/Top20 is not wired here;
+CUDA requests fail instead of silently falling back to the old architecture.
 
-V420 is the audited parent; its locks and V419/V418/V417 ancestry remain
-immutable. The lower-level historical entrypoints below are retained for
-reproduction; use the selected profile above for the current choices.
+V421/V422 entrypoints and the lower-level commands below are historical
+reproduction paths. Scenario locks and prior results remain immutable.
 
 The baseline is seed 44, 6 UAVs plus GCS, 15 targets, 10 buildings, 3 blackouts,
 a 1 km map and altitude 100 m. Actors receive 91D decentralized observations,
@@ -75,8 +75,9 @@ python scripts/v419_deferred_val100_test1000.py \
 ```
 
 Each periodic Actor gets paired Val100. Extra Top20 candidates participate only
-in model selection. Only the validation winner gets held-out Test1000. Changing
-evaluation batch size changes the seed-bank identity and prevents incompatible reuse.
+in model selection. Only the validation winner gets held-out Test1000. Episode seeds and maps stay fixed across batch packing under the independent-seed protocol.
+Cached results also require the declared Actor inference context and source identity;
+GPU validation and test use the canonical 40x100 Actor layout.
 The reported PDR excludes unresolved cohorts from matured PDR; pending counts
 and nullable latency are retained rather than replaced by fake zero values.
 

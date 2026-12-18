@@ -1,0 +1,27 @@
+{
+  "schema": "V423_SELECTED_RUNTIME_LOCK_1",
+  "parent": {
+    "path": "configs/experiments/v422_no_route_lock.json",
+    "sha256": "ee518a2ad735a2a5000402389b4012ae726987c14378a9f62e3291fd5bdb6896"
+  },
+  "selected": {
+    "hidden_norm": "batchnorm",
+    "network_rule": "v422_no_route",
+    "contact_rule": "v421_closed",
+    "pre_tanh_reg": 0.0
+  },
+  "files": {
+    "baselines_clean/models_v423.py": "e1cf8ade8b7bc9b5027d63d2f10c922d5e06b9d0dfe568de2100e6679fb08126",
+    "baselines_clean/masac_batchnorm_v423.py": "16f18d9a05e72cc400451c33db221591b54cd81088e76b401df54f9c39d7866e",
+    "baselines_clean/runtime_v423.py": "ab1f8c9c37c528da09e660685c1ff98407083c3cc2ac06560b8d847b52eecfe8",
+    "scripts/experiments/v423_cpu_compare.py": "a84db5762f268885650fc0aeb02b28f0a96058788a03b856a9e1c8fe2cba9aae",
+    "scripts/presets/selected_v423.py": "2b9b31b9fe5f3efe7308e49e136979c3ba4b7b4bf0527225f9420ff3a953044d",
+    "scripts/run_selected_baseline.py": "da2cf9b09e855beb0051c3a05bf6c52ab217d41c85766c4f20569d6b1b4b6252",
+    "configs/baselines/selected_v423.yaml": "b821a1249b81cb612a559b06437f413369d8cca69cc9afb446a25e8d9b6ba5b0",
+    "configs/diagnostics/v423_cpu_comparison.yaml": "eaa352f6d0e3e971373b63da51d07a55aafca072e6919e5d6068a6c563b404c9",
+    "scripts/maintenance/verify_scenario_lock_v423.py": "33063ba7883ddce58d9d2317fbabf80040d3c702cc48094fb2cf97bcb3d4f97e",
+    "baselines_clean/hidden_norm_v421.py": "ff78f573f3f06ef83f43bb396c1441afef04e8b8e47a61d2ebc9f94285c05e42",
+    "baselines_clean/matd3_hidden_norm_v421.py": "eca226c71dc88c98628c663453b531c284ca1d07a77aacb75b9c301af07e0838",
+    "scripts/presets/selected_v421.py": "5f6b2b9479c2fe3398cca4d20a0849efeca5d3988f242aa95a974bf580d234fa"
+  }
+}

@@ -1,0 +1,22 @@
+"""V423 model selection: BatchNorm, unchanged action mapping and zero pre-Tanh."""
+from baselines_clean.matd3_hidden_norm_v421 import HiddenNormMATD3V421
+from baselines_clean.masac_batchnorm_v423 import BatchNormMASACV423
+
+
+def build_model_v423(algo, *, hidden_norm="batchnorm", **kwargs):
+    if hidden_norm not in ("none", "batchnorm"):
+        raise ValueError("V423 supports none/batchnorm")
+    coefficient = kwargs.pop("pre_tanh_reg", 0.)
+    if coefficient != 0:
+        raise ValueError("V423 selected pre-Tanh coefficient is zero")
+    kwargs.setdefault("xy_geometry", "radial_disk")
+    kwargs.setdefault("tau", .01)
+    kwargs.setdefault("p_min_w", .025)
+    kwargs.setdefault("p_max_w", .1)
+    kwargs.setdefault("power_cap_w", .1)
+    if algo == "matd3":
+        return HiddenNormMATD3V421(hidden_norm=hidden_norm, pre_tanh_reg=0.,
+            experiment_version="V423_BATCHNORM_NO_ROUTE_1", **kwargs)
+    if algo == "masac":
+        return BatchNormMASACV423(hidden_norm=hidden_norm, **kwargs)
+    raise ValueError("Expected matd3/masac")
