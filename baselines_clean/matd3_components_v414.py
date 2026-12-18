@@ -49,6 +49,8 @@ def masked_st_gumbel_softmax(
         ``(y_st, idx)`` where ``y_st`` is straight-through one-hot FP32 ``(..., D)`` and
         ``idx`` is ``int64`` argmax indices ``(...,)``.
     """
+    if not math.isfinite(float(tau)) or float(tau) <= 0.0:
+        raise ValueError(f"Gumbel-Softmax tau must be finite and > 0, got {tau}")
     logits_f32 = logits.to(dtype=torch.float32)
     if add_gumbel_noise:
         u = torch.rand_like(logits_f32).clamp_(1e-6, 1.0 - 1e-6)
@@ -155,6 +157,8 @@ class Neighbor82ActionAdapter:
         alive_mask: torch.Tensor,
     ) -> torch.Tensor:
         """Project XY (if enabled), compress RF power cap, and mask dead agents."""
+        if self.cont_dim == 0:
+            return raw_cont[..., :0]
         x = raw_cont.clamp(-1.0, 1.0)
         parts = []
 
@@ -400,24 +404,27 @@ def _clip_grad_norm_batched_or_global(
     if not grads:
         return
 
+    def _safe_l2(x: torch.Tensor, dim: Optional[int] = None) -> torch.Tensor:
+        s = (x.abs().amax(dim=dim, keepdim=True) if dim is not None else x.abs().amax()).clamp_min(1.0)
+        return torch.linalg.vector_norm(x / s, dim=dim) * (s.squeeze(dim) if dim is not None else s)
+
     if not per_agent_dim0:
-        # Branchless global norm clip (avoids host sync from clip_grad_norm_ .item())
-        total_sq = torch.zeros((), dtype=torch.float32, device=grads[0].device)
-        for g in grads:
-            total_sq = total_sq + g.square().sum()
-        scale = (float(max_norm) / torch.sqrt(total_sq).clamp_min(1e-6)).clamp_max(1.0)
+        # Branchless global norm clip using BLAS-style scaled L2 norm (overflow-safe, zero host sync)
+        total_norm = _safe_l2(torch.stack([_safe_l2(g) for g in grads]))
+        scale = (float(max_norm) / total_norm.clamp_min(1e-6)).clamp_max(1.0)
         torch._foreach_mul_(grads, scale)
-        return torch.sqrt(total_sq)
+        return total_norm
 
     # Independent per-agent norm clip along axis 0 (prevents 1/sqrt(N) dilution)
-    per_agent_sq = torch.zeros((num_agents,), dtype=torch.float32, device=grads[0].device)
-    for g in grads:
-        per_agent_sq = per_agent_sq + g.reshape(num_agents, -1).square().sum(dim=1)
-    scales = (float(max_norm) / torch.sqrt(per_agent_sq).clamp_min(1e-6)).clamp_max(1.0)
+    per_agent_norm = _safe_l2(
+        torch.stack([_safe_l2(g.reshape(num_agents, -1), dim=1) for g in grads]),
+        dim=0,
+    )
+    scales = (float(max_norm) / per_agent_norm.clamp_min(1e-6)).clamp_max(1.0)
     for g in grads:
         view_shape = [num_agents] + [1] * (g.ndim - 1)
         g.mul_(scales.view(*view_shape))
-    return torch.sqrt(per_agent_sq)
+    return per_agent_norm
 
 
 

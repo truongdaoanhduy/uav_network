@@ -68,7 +68,7 @@ def radial_tanh_squash_and_log_det(
 ) -> Tuple[torch.Tensor, torch.Tensor]:
     """Exact bijective 2D radial-tanh map R^2 -> B_2(0, 1) and FP32-safe log|det J(u)|."""
     r2 = (u_xy * u_xy).sum(dim=-1, keepdim=True)
-    small = r2 <= 1e-8  # r <= 1e-4
+    small = r2 <= 1e-4  # r <= 1e-2; O(r^6) remainder ~1e-12 << FP32 eps
     # Mask before sqrt so backward() never evaluates d/dx sqrt(x) at x = 0
     r_safe = torch.sqrt(torch.where(small, torch.ones_like(r2), r2))
     tanh_r = torch.tanh(r_safe)
@@ -251,13 +251,14 @@ class MASACUpdateMixinV414:
         obs = batch["obs"].to(dtype=torch.float32)
         next_obs = batch["next_obs"].to(dtype=torch.float32)
         act_cont = batch["act_cont"].to(dtype=torch.float32)
+        bsz = obs.shape[0]
         reward = batch["reward"].to(dtype=torch.float32)
-        terminated = batch["terminated"].to(dtype=torch.float32)
+        terminated = batch["terminated"].to(dtype=torch.float32).reshape(bsz)
         valid_sample = batch.get("valid_mask", None)
+        if valid_sample is not None:
+            valid_sample = valid_sample.reshape(bsz)
         priv = batch.get("privileged", None)
         next_priv = batch.get("next_privileged", None)
-
-        bsz = obs.shape[0]
         alive = self.adapter.get_alive_mask(obs, batch.get("alive_mask", None))
         next_alive = self.adapter.get_alive_mask(next_obs, batch.get("next_alive_mask", None))
         # A replay time-row may be valid while every UAV in it is retired.

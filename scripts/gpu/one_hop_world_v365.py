@@ -312,6 +312,9 @@ if HAS_WARP:
             from zhang_xue.gpu.gcs_ds_cache_v407 import reset_ds_cache_state_v412
             all_rows=wp.full(self.envs,1,dtype=wp.uint8,device=self.device)
             reset_ds_cache_state_v412(self,all_rows)
+            for _scratch in ('_v404_sender_compact6_scratch','_zhang_local_ds_scratch_v280','_zhang_obstacle3_v332_scratch'):
+                if hasattr(self,_scratch):
+                    delattr(self,_scratch)
 
     def hop_mask_v365(world:OneHopWorldV365,*,learner_device:str|None=None,only_mask_u8=None):
         if not isinstance(world,OneHopWorldV365):

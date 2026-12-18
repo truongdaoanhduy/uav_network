@@ -38,12 +38,24 @@ def expected_steps(end: int, stride: int) -> list[int]:
     return steps
 
 
+def _fsync_dir(directory:Path)->None:
+    try:
+        fd=os.open(str(directory),os.O_RDONLY)
+        try:os.fsync(fd)
+        finally:os.close(fd)
+    except OSError:
+        pass
+
+
 def _atomic_json(path:Path,data:dict)->None:
     path.parent.mkdir(parents=True,exist_ok=True)
     tmp=path.with_name(path.name+'.'+uuid4().hex+'.tmp')
+    payload=(json.dumps(data,indent=2,ensure_ascii=False,allow_nan=False)+'\n').encode('utf8')
     try:
-        tmp.write_text(json.dumps(data,indent=2,ensure_ascii=False,allow_nan=False)+'\n',encoding='utf8')
+        with tmp.open('wb') as f:
+            f.write(payload); f.flush(); os.fsync(f.fileno())
         os.replace(tmp,path)
+        _fsync_dir(path.parent)
     finally:
         tmp.unlink(missing_ok=True)
 
@@ -61,9 +73,12 @@ def read_bank(root:Path,*,verify_files:bool=True,require_complete:bool=True)->di
         raise ValueError('Nonmonotone actor bank history')
     if require_complete and steps!=expected_steps(int(bank['final_step']),int(bank['stride'])):
         raise ValueError('Missing expected periodic/final actor snapshots')
+    root_resolved=root.resolve()
     for s in bank['snapshots']:
+        expected_name=f"actor_step{int(s['vector_step']):08d}.pt"
         path=root/s['file']
-        if path.parent!=root or not path.name.startswith('actor_step'):
+        if (s['file']!=expected_name or path.parent!=root or path.is_symlink()
+                or path.resolve().parent!=root_resolved):
             raise ValueError('Unexpected actor bank path')
         if verify_files and (not path.is_file() or sha256_file(path)!=s['sha256']
                              or path.stat().st_size!=s['bytes']):
@@ -97,6 +112,9 @@ class V419ActorBank:
             self.manifest={**self.meta,'snapshots':[],'complete':False,'final_step':None}
             _atomic_json(mf,self.manifest)
         else:
+            if isinstance(resume_step,bool) or not isinstance(resume_step,int) or resume_step<0:
+                raise ValueError('Actor bank resume_step must be a non-negative integer')
+            step=int(resume_step)
             self.manifest=read_bank(self.root,require_complete=False)
             if self.manifest.get('contact_rule','v420')!=contact_rule:
                 raise ValueError('Actor bank training contract mismatch: contact_rule')
@@ -105,7 +123,6 @@ class V419ActorBank:
             for key,v in self.meta.items():
                 if self.manifest.get(key)!=v:
                     raise ValueError(f'Actor bank training contract mismatch: {key}')
-            step=int(resume_step)
             if self.manifest['complete']:
                 raise ValueError('Cannot overwrite a FINALIZED actor bank during training resume')
             previous=[x for x in self.manifest['snapshots'] if x['vector_step']<=step]
@@ -115,14 +132,16 @@ class V419ActorBank:
             keep={x['file'] for x in previous}
             orphaned=sorted(p for p in self.root.glob('actor_step*.pt') if p.name not in keep)
             if future or orphaned:
-                # Keep stale outputs for provenance rather than deleting them.
+                # Commit truncated manifest BEFORE moving superseded files so a crash
+                # cannot leave manifest.json pointing to already-quarantined snapshots.
+                next_manifest={**self.manifest,'snapshots':previous}
+                _atomic_json(mf,next_manifest)
+                self.manifest=next_manifest
                 q=self.root/f'orphaned_after_resume_at_{step:08d}_{uuid4().hex[:8]}'
                 q.mkdir()
                 for path in orphaned:path.replace(q/path.name)
                 _atomic_json(q/'quarantine.json',{'checkpoint_step':step,'superseded_snapshots':future,
                     'unmanifested_files':[p.name for p in orphaned if p.name not in {x['file'] for x in future}]})
-                self.manifest['snapshots']=previous
-                _atomic_json(mf,self.manifest)
 
     def capture(self,agent:Any,*,step:int,updates:int,completed_episodes:int,
                 final:bool=False)->bool:
@@ -136,9 +155,9 @@ class V419ActorBank:
         if recs and step==recs[-1]['vector_step']:
             if not final:
                 raise ValueError('Duplicate actor capture')
-            self.manifest['complete']=True
-            self.manifest['final_step']=step
-            _atomic_json(self.root/'manifest.json',self.manifest)
+            next_manifest={**self.manifest,'complete':True,'final_step':int(step)}
+            _atomic_json(self.root/'manifest.json',next_manifest)
+            self.manifest=next_manifest
             return False
         expected=list(range(0,step+1,self.meta['stride']))
         expected=[x for x in expected if x<step]
@@ -172,14 +191,17 @@ class V419ActorBank:
                 stream.flush()
                 os.fsync(stream.fileno())
             os.replace(tmp,target)
+            _fsync_dir(self.root)
         finally:
             tmp.unlink(missing_ok=True)
-        recs.append(dict(file=name,vector_step=int(step),
-                         transitions=int(step)*self.meta['train_envs'],
-                         optimizer_updates=int(updates),completed_episodes=int(completed_episodes),
-                         sha256=sha256_file(target),bytes=target.stat().st_size))
+        entry=dict(file=name,vector_step=int(step),
+                   transitions=int(step)*self.meta['train_envs'],
+                   optimizer_updates=int(updates),completed_episodes=int(completed_episodes),
+                   sha256=sha256_file(target),bytes=target.stat().st_size)
+        next_manifest={**self.manifest,'snapshots':[*recs,entry]}
         if final:
-            self.manifest['complete']=True
-            self.manifest['final_step']=int(step)
-        _atomic_json(self.root/'manifest.json',self.manifest)
+            next_manifest['complete']=True
+            next_manifest['final_step']=int(step)
+        _atomic_json(self.root/'manifest.json',next_manifest)
+        self.manifest=next_manifest
         return True

@@ -20,7 +20,7 @@ from typing import Any
 from uuid import uuid4
 
 from baselines_clean.v419_actor_bank import (
-    _atomic_json, read_bank, sha256_file,
+    _atomic_json, _fsync_dir, read_bank, sha256_file,
 )
 
 SCHEMA = 'V419_TOP20_TRAINING_ACTORS_1'
@@ -75,11 +75,14 @@ def read_top20(root: Path, *, require_complete: bool = True,
     from baselines_clean.top20_preflight_v420 import validate_manifest
     validate_manifest(bank, require_complete=require_complete)
     entries = bank['candidates']
+    root_resolved = root.resolve()
     for e in entries:
         filename = f"top20_step{int(e['vector_step']):08d}.pt"
         if e['file'] != filename:
             raise ValueError('Top20 file naming mismatch')
         p = root / filename
+        if p.is_symlink() or p.resolve().parent != root_resolved:
+            raise ValueError(f'Unexpected Top20 path: {filename}')
         if verify_files and (not p.is_file() or p.stat().st_size != e['bytes']
                              or sha256_file(p) != e['sha256']):
             raise ValueError(f'Top20 snapshot damaged: {filename}')
@@ -116,19 +119,23 @@ class V419TrainingTop20:
             raise ValueError('Nonmonotone Top20 training step')
         if step != window['train_outer_step_end']:
             raise ValueError('Top20 metrics not aligned with current Actor')
-        self.manifest['last_considered_step'] = int(step)
+        step_i = int(step)
         if int(window['completed_episodes']) < self.meta['min_episodes']:
-            _atomic_json(self.mf, self.manifest)
+            next_manifest = {**self.manifest, 'last_considered_step': step_i}
+            _atomic_json(self.mf, next_manifest)
+            self.manifest = next_manifest
             return False
-        rank = rank_training(window, step)
-        winners = self.manifest['candidates']
+        rank = rank_training(window, step_i)
+        winners = list(self.manifest['candidates'])
         if len(winners) == CAPACITY and rank <= rank_training(
                 winners[-1]['window_metrics'], winners[-1]['vector_step']):
-            _atomic_json(self.mf, self.manifest)
+            next_manifest = {**self.manifest, 'last_considered_step': step_i}
+            _atomic_json(self.mf, next_manifest)
+            self.manifest = next_manifest
             return False
-        if any(x['vector_step'] == step for x in winners):
+        if any(x['vector_step'] == step_i for x in winners):
             raise ValueError('Repeated top20 candidate vector step')
-        filename = f'top20_step{step:08d}.pt'
+        filename = f'top20_step{step_i:08d}.pt'
         path = self.root / filename
         if path.exists():
             raise FileExistsError('Existing top20 actor file, refusing overwrite')
@@ -146,9 +153,13 @@ class V419TrainingTop20:
                    for k, v in agent.actor.state_dict().items()}
         if not weights or any(not bool(torch.isfinite(t).all()) for t in weights.values()):
             raise ValueError('Invalid top20 actor weights')
-        payload = dict(**self.meta['actor_meta'], vector_step=int(step),
+        cum_eps = int(window['cumulative_completed_episodes'])
+        win_metrics = {k: window.get(k) for k in METRIC_KEYS} | {
+            'completed_episodes': int(window['completed_episodes']),
+        }
+        payload = dict(**self.meta['actor_meta'], vector_step=step_i,
                        optimizer_updates=int(updates),
-                       completed_episodes=int(window['cumulative_completed_episodes']),
+                       completed_episodes=cum_eps,
                        actor_state=weights)
         payload['schema'] = 'V419_ACTOR_ONLY_1'
         tmp = path.with_name(path.name + '.' + uuid4().hex + '.tmp')
@@ -158,20 +169,22 @@ class V419TrainingTop20:
                 f.flush()
                 os.fsync(f.fileno())
             os.replace(tmp, path)
+            _fsync_dir(self.root)
         finally:
             tmp.unlink(missing_ok=True)
-        entry = dict(file=filename, vector_step=int(step),
-                     transitions=step*self.meta['actor_meta']['train_envs'],
+        entry = dict(file=filename, vector_step=step_i,
+                     transitions=step_i*self.meta['actor_meta']['train_envs'],
                      optimizer_updates=int(updates),
-                     completed_episodes=int(window['cumulative_completed_episodes']),
-                     window_metrics={k:window[k] for k in METRIC_KEYS} | {
-                         'completed_episodes':int(window['completed_episodes'])},
+                     completed_episodes=cum_eps,
+                     window_metrics=win_metrics,
                      sha256=sha256_file(path), bytes=path.stat().st_size)
         winners.append(entry)
         winners.sort(key=lambda e: rank_training(e['window_metrics'],e['vector_step']),
                      reverse=True)
         evicted = winners.pop() if len(winners) > CAPACITY else None
-        _atomic_json(self.mf, self.manifest)
+        next_manifest = {**self.manifest, 'last_considered_step': step_i, 'candidates': winners}
+        _atomic_json(self.mf, next_manifest)
+        self.manifest = next_manifest
         if evicted is not None:
             (self.root / evicted['file']).unlink()
         return True
@@ -181,9 +194,9 @@ class V419TrainingTop20:
             raise ValueError('Top20 already finalized')
         if self.manifest['last_considered_step'] > step:
             raise ValueError('Top20 final step predates last training window')
-        self.manifest['complete'] = True
-        self.manifest['final_step'] = int(step)
-        _atomic_json(self.mf, self.manifest)
+        next_manifest = {**self.manifest, 'complete': True, 'final_step': int(step)}
+        _atomic_json(self.mf, next_manifest)
+        self.manifest = next_manifest
 
     def state_dict(self) -> dict:
         # Rolling full-session checkpoints retain all 20 winning Actor payloads;
@@ -216,8 +229,10 @@ class V419TrainingTop20:
             p = self.root / e['file']
             temp = p.with_name(p.name + '.' + uuid4().hex + '.tmp')
             try:
-                temp.write_bytes(files[e['file']])
+                with temp.open('wb') as f:
+                    f.write(files[e['file']]); f.flush(); os.fsync(f.fileno())
                 os.replace(temp,p)
+                _fsync_dir(self.root)
             finally:
                 temp.unlink(missing_ok=True)
         self.manifest = deepcopy(incoming)
