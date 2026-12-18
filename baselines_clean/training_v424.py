@@ -33,6 +33,7 @@ def effective_args(cli, config):
         eval_envs=0, eval_interval=0, eval_horizon=config.horizon,
         actor_snapshot_every=config.actor_snapshot_stride, training_fig10_metrics=True,
         training_top20=True,
+        xy_geometry='box',
         pre_tanh_reg=(float(config.pre_tanh_reg) if cli.algo == 'matd3' else 0.),
         reward_scale=(float(config.reward_scale) if cli.algo == 'matd3' else 1.),
         warmup_outer_steps=4)
@@ -69,7 +70,7 @@ def run(cli, config):
                    if args.algo == 'matd3' else {})
     model = build_model_v424(args.algo, device=device, num_agents=6,
         obs_dim=91, cont_dim=5, disc_dim=8,
-        xy_mapping=(cli.xy_mapping or config.matd3_xy_mapping) if args.algo == 'matd3' else 'radial_tanh',
+        xy_mapping=(cli.xy_mapping or config.matd3_xy_mapping),
         **model_extra)
     replay = build_replay_buffer(args.num_envs, args.replay_steps_per_env, 6,
                                 91, 5, 8, device, boundary_capacity=0)
@@ -117,8 +118,7 @@ def run(cli, config):
         else:
             digest = hashlib.sha256()
             for key, value in model.actor.state_dict().items():
-                if key != '_radial_xy_v424':
-                    digest.update(key.encode()); digest.update(value.detach().cpu().numpy().tobytes())
+                digest.update(key.encode()); digest.update(value.detach().cpu().numpy().tobytes())
             initial = dict(actor_parameters_and_bn_sha256=digest.hexdigest(),
                 observation_sha256=hashlib.sha256(obs.detach().cpu().numpy().tobytes()).hexdigest())
         architecture = dict(schema='V424_ARCHITECTURE_1', algo=args.algo, initial_state=initial,
@@ -134,7 +134,7 @@ def run(cli, config):
         reward_sum = torch.zeros((), device=device); window_steps = 0
         for step in range(start + 1, args.outer_steps + 1):
             if step <= args.warmup_outer_steps:
-                cont, disc = sample_uniform_warmup_actions(obs, model.adapter, 8, xy_geometry='radial_disk')
+                cont, disc = sample_uniform_warmup_actions(obs, model.adapter, 8, xy_geometry='box')
             else:
                 cont, disc = model.act(obs, explore=True)
             nxt, reward, term, trunc, done, info = env.step(cont, disc, auto_reset=True)

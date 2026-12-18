@@ -30,7 +30,7 @@ def main(argv=None):
     p.add_argument('--profile', choices=('production', 'smoke'), default='production')
     p.add_argument('--device', default='cuda:0')
     p.add_argument('--outer-steps', type=int)
-    p.add_argument('--xy-mapping', choices=('legacy_projected', 'radial_tanh'))
+    p.add_argument('--xy-mapping', choices=('legacy_projected',))
     p.add_argument('--checkpoint-dir', type=Path)
     p.add_argument('--bank-dir', type=Path)
     p.add_argument('--output-dir', type=Path)
@@ -48,8 +48,6 @@ def main(argv=None):
         config = SelectedBaselineV424.load(args.config)
         if args.phase == 'evaluate' and args.xy_mapping is not None:
             raise ValueError('Evaluation reads the action mapping from its actor bank')
-        if args.algo == 'masac' and args.xy_mapping == 'legacy_projected':
-            raise ValueError('The legacy XY comparison applies to MATD3 only')
         if args.profile == 'production' and not re.fullmatch(r'cuda(?::(?:0|[1-9][0-9]*))?', args.device):
             raise ValueError('Production requires CUDA; select --profile smoke for reduced CPU tests')
         if args.wandb_online and not (args.wandb_project or '').strip():

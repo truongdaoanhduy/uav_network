@@ -63,8 +63,8 @@ class CanonicalMATD3FP32(nn.Module):
         if isinstance(config.reward_scale, bool) or not math.isfinite(float(config.reward_scale)) or float(config.reward_scale) <= 0.0:
             raise ValueError(f"reward_scale must be finite and positive, got {config.reward_scale!r}")
         self.cfg = config
-        if config.xy_geometry not in ("box", "radial_disk"):
-            raise ValueError(f"Unsupported XY geometry: {config.xy_geometry!r}")
+        if config.xy_geometry != "box":
+            raise ValueError(f"Unsupported XY geometry (radial_tanh removed): {config.xy_geometry!r}")
         self.xy_geometry = str(config.xy_geometry)
         self.device = torch.device(device)
         self.num_agents = int(config.num_agents)
@@ -421,9 +421,10 @@ class CanonicalMATD3FP32(nn.Module):
 
             _foreach_polyak_update(self._target_actor_params,self._actor_params,
                                     self.cfg.tau,active=actor_mask)
+            critic_polyak_active = self._critic_polyak_dirty & critic_mask
             _foreach_polyak_update(self._target_critic_params,self._critic_params,
-                                    self.cfg.tau,active=self._critic_polyak_dirty)
-            self._critic_polyak_dirty.zero_()
+                                    self.cfg.tau,active=critic_polyak_active)
+            self._critic_polyak_dirty.bitwise_and_(~critic_mask)
 
         return {
             **diagnostics,

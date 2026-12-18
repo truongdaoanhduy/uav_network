@@ -20,10 +20,6 @@ def _model_state(model,payload,load_optimizers):
             raise ValueError("V423 checkpoint tensor shape/dtype mismatch: "+key)
         if value.is_floating_point() and not bool(torch.isfinite(value).all()):
             raise ValueError("V423 checkpoint contains nonfinite tensor: "+key)
-        if key.endswith('._radial_xy_v424'):
-            radial=getattr(model.cfg,'xy_mapping_v424',None)=='radial_tanh'
-            if value.dtype!=torch.bool or bool((value!=radial).any()):
-                raise ValueError('V424 checkpoint action mapping differs from declared config')
         if key.endswith(("running_var","num_batches_tracked",".v",".step_count")):
             if bool((value<0).any()):
                 raise ValueError("V423 checkpoint negative variance/counter: "+key)

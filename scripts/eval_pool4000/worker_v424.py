@@ -62,9 +62,8 @@ def evaluate_wave(bank_dir, bank, architecture, snapshots, *, device, episodes, 
             raise ValueError('V424 actor step mismatch')
         if architecture['algo'] == 'matd3':
             mapping=snapshot.get('xy_mapping_v424', architecture['model_config']['xy_mapping_v424'])
-            expected=mapping=='radial_tanh'
-            if bool(payload['actor_state']['_radial_xy_v424'])!=expected:
-                raise ValueError('V424 actor mapping differs from checkpoint declaration')
+            if mapping!='legacy_projected':
+                raise ValueError('V424 actor mapping must be legacy_projected (radial_tanh removed)')
         states.append(payload['actor_state'])
     states += [states[-1]]*(size//episodes-len(states))
     if device.type == 'cuda' and episodes >= 100:

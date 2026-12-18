@@ -109,7 +109,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="Unified End-to-End Kaggle 2xT4 FP32 Training & Vectorized Eval Runner"
     )
     p.add_argument("--algo", choices=ALL_ALGOS, default="matd3")
-    p.add_argument("--xy-geometry", choices=("radial_disk", "box"), default="radial_disk")
+    p.add_argument("--xy-geometry", choices=("box",), default="box")
     p.add_argument("--reward-mode", type=str, default="auto")
     p.add_argument("--contact-rule",choices=("v420","v421_closed"),default="v420")
 

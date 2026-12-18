@@ -63,36 +63,6 @@ _LOG_2: float = math.log(2.0)
 _LOG_2PI: float = math.log(2.0 * math.pi)
 
 
-def radial_tanh_squash_and_log_det(
-    u_xy: torch.Tensor,
-) -> Tuple[torch.Tensor, torch.Tensor]:
-    """Exact bijective 2D radial-tanh map R^2 -> B_2(0, 1) and FP32-safe log|det J(u)|."""
-    r2 = (u_xy * u_xy).sum(dim=-1, keepdim=True)
-    small = r2 <= 1e-4  # r <= 1e-2; O(r^6) remainder ~1e-12 << FP32 eps
-    # Mask before sqrt so backward() never evaluates d/dx sqrt(x) at x = 0
-    r_safe = torch.sqrt(torch.where(small, torch.ones_like(r2), r2))
-    tanh_r = torch.tanh(r_safe)
-    scale = torch.where(
-        small,
-        1.0 - r2 / 3.0 + (2.0 / 15.0) * (r2 * r2),
-        tanh_r / r_safe,
-    )
-    a_xy = u_xy * scale
-
-    log_tanh_over_r = torch.where(
-        small,
-        -r2 / 3.0 + (7.0 / 90.0) * (r2 * r2),
-        torch.log(tanh_r.clamp_min(1e-12)) - torch.log(r_safe),
-    )
-    log_sech2 = torch.where(
-        small,
-        -r2 + (1.0 / 6.0) * (r2 * r2),
-        2.0 * (_LOG_2 - r_safe - F.softplus(-2.0 * r_safe)),
-    )
-    log_det_xy = (log_tanh_over_r + log_sech2).squeeze(-1)
-    return a_xy, log_det_xy
-
-
 class BranchlessMaskedAdamFP32(nn.Module):
     """Zero-sync, strict-FP32 masked Adam optimizer for temperature parameters.
 
@@ -238,6 +208,7 @@ class MASACConfig:
     p_max_w: float = 0.1
     silent_idx: int = 0
     fixed_rf_power_w: Optional[Tuple[Optional[float], ...]] = None
+    project_xy: bool = True
     xy_geometry: str = "box"
 
 

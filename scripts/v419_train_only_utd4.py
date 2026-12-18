@@ -89,7 +89,7 @@ def make_command(args: argparse.Namespace) -> list[str]:
         "--batch-size", "2048", "--utd", "4", "--tau", "0.01",
         "--outer-steps", str(args.outer_steps), "--warmup-outer-steps", "4",
         "--horizon", "1000", "--obs-dim", "91", "--cont-dim", "5", "--disc-dim", "8",
-        "--reward-mode", "auto", "--xy-geometry", "radial_disk", "--share-param", "--use-warp-world",
+        "--reward-mode", "auto", "--xy-geometry", "box", "--share-param", "--use-warp-world",
         "--eval-envs", "0", "--eval-interval", "0", "--eval-tail-silent-steps", "0",
         "--log-interval", str(args.log_interval), "--training-fig10-metrics",
         "--training-top20", "--top20-min-episodes", str(args.top20_min_episodes),

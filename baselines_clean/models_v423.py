@@ -16,7 +16,7 @@ def build_model_v423(algo, *, hidden_norm="batchnorm", **kwargs):
     coefficient = kwargs.pop("pre_tanh_reg", 0.)
     if coefficient != 0:
         raise ValueError("V423 selected pre-Tanh coefficient is zero")
-    kwargs.setdefault("xy_geometry", "radial_disk")
+    kwargs.setdefault("xy_geometry", "box")
     kwargs.setdefault("tau", .01)
     kwargs.setdefault("p_min_w", .025)
     kwargs.setdefault("p_max_w", .1)

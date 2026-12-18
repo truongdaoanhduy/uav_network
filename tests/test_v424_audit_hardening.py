@@ -71,14 +71,13 @@ def test_pipeline_v424_receipt_protects_contract_and_validation_jsonl(tmp_path):
     assert "validation_snapshots.jsonl" in receipt["files"]
 
 
-def test_health_probe_detects_diagonal_radial_tanh_saturation_without_mutation():
+def test_health_probe_detects_diagonal_pre_tanh_saturation_without_mutation():
     from baselines_clean.health_diagnostics_v424 import HealthDiagnosticsV424
     from baselines_clean.v419_wandb_three_sections import TRAIN_DIAGNOSTICS
     assert "policy_probe_radial_sat_rate" in TRAIN_DIAGNOSTICS
-    m = model("radial_tanh")
+    m = model("legacy_projected")
     with torch.no_grad():
         m.actor.mlp.net[-1].weight.zero_()
-        # Diagonal logit (10, 10): each coord maps to ~0.7071 (<0.995) but ||a||_2 = 1.0!
         m.actor.mlp.net[-1].bias.fill_(10.)
     obs = torch.zeros(2, 2, 12)
     obs[..., 9] = torch.tensor([[1., 0.], [1., 1.]])
@@ -86,7 +85,7 @@ def test_health_probe_detects_diagonal_radial_tanh_saturation_without_mutation()
     before = copy.deepcopy(m.state_dict())
     rng = torch.get_rng_state().clone()
     result = health.snapshot(m, obs)
-    assert result["policy_probe_xy_projection_rate"] == 0.
+    assert result["policy_probe_xy_projection_rate"] == 1.
     assert result["policy_probe_radial_sat_rate"] == 1.
     assert torch.equal(rng, torch.get_rng_state())
     for k, v in m.state_dict().items():

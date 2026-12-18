@@ -295,7 +295,7 @@ def _async_eval_worker(
         device=device,
         seed=int(args_dict["seed"]) + 10_000,
         num_envs=int(args_dict["eval_envs"]),
-        xy_geometry=str(args_dict.get("xy_geometry", "radial_disk")),
+        xy_geometry=str(args_dict.get("xy_geometry", "box")),
     )
 
     while True:

@@ -110,7 +110,7 @@ def run_cell(cfg,folder,algo,norm,network):
     updates=0;last={};started=time.monotonic();completed=0
     try:
         for step in range(1,cfg.outer_steps+1):
-            if step<=4:c,d=sample_uniform_warmup_actions(obs,model.adapter,8,xy_geometry="radial_disk")
+            if step<=4:c,d=sample_uniform_warmup_actions(obs,model.adapter,8,xy_geometry="box")
             else:c,d=model.act(obs,explore=True)
             nxt,reward,term,trunc,done,info=env.step(c,d,auto_reset=True)
             validate_training_transition(obs,c,nxt,reward,info)

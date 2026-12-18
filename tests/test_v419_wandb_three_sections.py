@@ -64,7 +64,7 @@ def _fixture_run(root):
     actor=_Actor()
     bank=V419ActorBank(root/'actor_bank',algo='matd3',seed=44,train_envs=1024,
         stride=150,horizon=1000,obs_dim=91,cont_dim=5,disc_dim=8,
-        tau=.01,xy_geometry='radial_disk',share_param=True,source_digest='fixture')
+        tau=.01,xy_geometry='box',share_param=True,source_digest='fixture')
     bank.capture(actor,step=0,updates=0,completed_episodes=0)
     bank.capture(actor,step=150,updates=600,completed_episodes=100,final=True)
     b=bank.manifest

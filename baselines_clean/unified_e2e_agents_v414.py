@@ -38,7 +38,7 @@ def build_agent(
     seed: int,
     *,
     num_envs: int = 1024,
-    xy_geometry: str = "radial_disk",
+    xy_geometry: str = "box",
     tau: float = 0.005,
     pre_tanh_reg: float = 0.0,
 ) -> Any:
@@ -97,13 +97,8 @@ def sample_uniform_warmup_actions(
     alive = adapter.get_alive_mask(obs)
 
     raw_cont = torch.empty((bsz, n_ag, adapter.cont_dim), dtype=torch.float32, device=device).uniform_(-1.0, 1.0)
-    if xy_geometry == "radial_disk" and adapter.cont_dim >= 2:
-        shape = (bsz, n_ag, 1)
-        r = torch.rand(shape, dtype=torch.float32, device=device).sqrt()
-        theta = torch.rand(shape, dtype=torch.float32, device=device) * (2.0 * math.pi)
-        raw_cont[..., :2] = torch.cat((r * torch.cos(theta), r * torch.sin(theta)), dim=-1)
-    elif xy_geometry != "box":
-        raise ValueError(f"Unsupported warmup XY geometry: {xy_geometry!r}")
+    if xy_geometry != "box":
+        raise ValueError(f"Unsupported warmup XY geometry (radial_tanh removed): {xy_geometry!r}")
     act_cont = adapter.apply_continuous(raw_cont, alive)
 
     if disc_dim <= 0:

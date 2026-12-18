@@ -5,7 +5,6 @@ from .masac_benchmarl_fp32 import (
     BranchlessMaskedAdamFP32,
     CanonicalMASACFP32,
     MASACConfig,
-    radial_tanh_squash_and_log_det,
 )
 from .matd3_benchmarl_fp32 import (
     CanonicalMATD3FP32,
@@ -29,7 +28,6 @@ __all__ = [
     "CanonicalMASACFP32",
     "MASACConfig",
     "BranchlessMaskedAdamFP32",
-    "radial_tanh_squash_and_log_det",
     "ZeroDriftMaskedAdamFP32",
     "EmpiricalObsNormalizerFP32",
     "ReturnScaledRewardNormalizerFP32",

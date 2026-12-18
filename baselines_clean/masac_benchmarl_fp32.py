@@ -37,21 +37,18 @@ class CanonicalMASACFP32(MASACUpdateMixinV414,nn.Module):
             if config.share_critic is None
             else bool(config.share_critic)
         )
-        if config.xy_geometry not in ("box", "radial_disk"):
+        if config.xy_geometry != "box":
             raise ValueError(
-                f"xy_geometry must be 'box' or 'radial_disk', got {config.xy_geometry!r}"
+                f"xy_geometry must be 'box' (radial_tanh removed), got {config.xy_geometry!r}"
             )
-        if config.xy_geometry == "radial_disk" and self.cont_dim < 2:
-            raise ValueError("xy_geometry='radial_disk' requires cont_dim >= 2")
-        self.xy_geometry: str = str(config.xy_geometry)
+        self.xy_geometry: str = "box"
 
-        # MASAC keeps exact TanhNormal box density (project_xy=False to preserve Jacobian)
         self.adapter = Neighbor82ActionAdapter(
             cont_dim=self.cont_dim,
             disc_dim=self.disc_dim,
             motion_dim=config.motion_dim,
             alive_obs_idx=config.alive_obs_idx,
-            project_xy=False,
+            project_xy=bool(config.project_xy),
             power_cap_w=config.power_cap_w,
             p_min_w=config.p_min_w,
             p_max_w=config.p_max_w,
@@ -73,8 +70,6 @@ class CanonicalMASACFP32(MASACUpdateMixinV414,nn.Module):
 
         self.register_buffer('_learned_cont_mask',torch.tensor(
             self.adapter.learned_cont_mask,dtype=torch.float32,device=self.device),persistent=False)
-        if self.xy_geometry == "radial_disk" and bool(self._learned_cont_mask[0]) != bool(self._learned_cont_mask[1]):
-            raise ValueError("xy_geometry='radial_disk' requires XY learned_cont_mask[:2] to be both 1 or both 0")
         self.actor = _MASACActor(
             num_agents=self.num_agents,
             obs_dim=self.obs_dim,
@@ -195,27 +190,9 @@ class CanonicalMASACFP32(MASACUpdateMixinV414,nn.Module):
         # Reuse the original standard-normal draw. Subtracting a large mean
         # from its rounded FP32 sample loses noise and perturbs d/d(log_std).
         log_prob_u = -0.5 * (epsilon.square() + 2.0 * log_std + _LOG_2PI)
-        if self.xy_geometry == "radial_disk":
-            a_xy, log_det_xy = radial_tanh_squash_and_log_det(u[..., :2])
-            xy_active = self._learned_cont_mask[:2].all().to(dtype=log_det_xy.dtype)
-            log_pi_xy = ((log_prob_u[..., :2] * self._learned_cont_mask[:2]).sum(dim=-1) - log_det_xy) * xy_active
-            if self.cont_dim > 2:
-                u_rest = u[..., 2:]
-                a_rest = torch.tanh(u_rest)
-                log_det_rest = 2.0 * (_LOG_2 - u_rest - F.softplus(-2.0 * u_rest))
-                log_pi_rest = (
-                    (log_prob_u[..., 2:] - log_det_rest) * self._learned_cont_mask[2:]
-                ).sum(dim=-1)
-                raw_cont = torch.cat([a_xy, a_rest], dim=-1)
-                log_pi_c = log_pi_xy + log_pi_rest
-            else:
-                raw_cont = a_xy
-                log_pi_c = log_pi_xy
-        else:
-            raw_cont = torch.tanh(u)
-            # Exact numerically stable TanhNormal log-density (no disk-projection distortion)
-            log_det = 2.0 * (_LOG_2 - u - F.softplus(-2.0 * u))
-            log_pi_c = ((log_prob_u - log_det) * self._learned_cont_mask).sum(dim=-1)
+        raw_cont = torch.tanh(u)
+        log_det = 2.0 * (_LOG_2 - u - F.softplus(-2.0 * u))
+        log_pi_c = ((log_prob_u - log_det) * self._learned_cont_mask).sum(dim=-1)
         log_pi_c = torch.where(alive, log_pi_c - self._rf_log_scale, torch.zeros_like(log_pi_c))
 
         act_cont = self.adapter.apply_continuous(raw_cont, alive)

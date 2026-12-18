@@ -66,7 +66,7 @@ def test_none_control_reproduces_canonical_updates_for_each_algorithm():
     from baselines_clean.masac_benchmarl_fp32 import CanonicalMASACFP32
     for algo, cls in [("matd3",CanonicalMATD3FP32),("masac",CanonicalMASACFP32)]:
         kwargs=dict(num_agents=2,obs_dim=12,cont_dim=2,disc_dim=0,hidden_dims=(8,8),
-                    device="cpu",xy_geometry="radial_disk",tau=.01,
+                    device="cpu",xy_geometry="box",tau=.01,
                     p_min_w=.025,p_max_w=.1,power_cap_w=.1)
         torch.manual_seed(44);reference=cls(**kwargs)
         torch.manual_seed(44);candidate=make(algo,"none")

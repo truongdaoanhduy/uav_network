@@ -6,13 +6,14 @@ import torch
 from tests.test_v424_radial_actor import model
 
 
-@pytest.mark.parametrize("mapping, projected", [("legacy_projected",1.),("radial_tanh",0.)])
-def test_health_probe_preserves_training_state_and_uses_alive_exposure(mapping, projected):
+@pytest.mark.parametrize("algo, projected", [("matd3", 1.), ("masac", 1.)])
+def test_health_probe_preserves_training_state_and_uses_alive_exposure(algo, projected):
     from baselines_clean.health_diagnostics_v424 import HealthDiagnosticsV424
-    m = model(mapping)
+    m = model("legacy_projected", algo=algo)
     with torch.no_grad():
-        m.actor.mlp.net[-1].weight.zero_()
-        m.actor.mlp.net[-1].bias.fill_(1.)
+        head = m.actor.mlp.net[-1]
+        head.weight.zero_()
+        head.bias.fill_(1.)
     obs = torch.zeros(2,2,12)
     obs[...,9] = torch.tensor([[1.,0.],[1.,1.]])
     health = HealthDiagnosticsV424("cpu")
