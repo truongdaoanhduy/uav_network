@@ -44,13 +44,16 @@ def extra_swept_closed_contact_v421(pos: wp.array3d(dtype=wp.float32), pos_prev_
                 elif wp.abs(x0 - cx) >= hx or wp.abs(y0 - cy) >= hy:
                     crossed_any = 1
             else:
+                r2 = hx * hx
+                eps = 1.0e-5 * wp.max(1.0, r2)
                 dx1 = x1 - cx
                 dy1 = y1 - cy
-                if dx1 * dx1 + dy1 * dy1 <= hx * hx:
+                if dx1 * dx1 + dy1 * dy1 <= r2:
                     end_inside_any = 1
                 dx0 = x0 - cx
                 dy0 = y0 - cy
-                if dx0 * dx0 + dy0 * dy0 > hx * hx:
+                d0_sq = dx0 * dx0 + dy0 * dy0
+                if d0_sq > r2 + eps:
                     dx = x1 - x0
                     dy = y1 - y0
                     denom = dx * dx + dy * dy
@@ -59,9 +62,9 @@ def extra_swept_closed_contact_v421(pos: wp.array3d(dtype=wp.float32), pos_prev_
                         t = wp.clamp(-(dx0 * dx + dy0 * dy) / denom, 0.0, 1.0)
                     px = dx0 + t * dx
                     py = dy0 + t * dy
-                    if px * px + py * py <= hx * hx:
+                    if px * px + py * py <= r2 + eps:
                         crossed_any = 1
-                elif dx0 * dx0 + dy0 * dy0 == hx * hx:
+                elif d0_sq >= r2 - eps:
                     crossed_any = 1
         if end_inside_any == 0 and crossed_any != 0:
             extra_building += 1

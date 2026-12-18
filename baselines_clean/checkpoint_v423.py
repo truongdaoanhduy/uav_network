@@ -62,6 +62,8 @@ def _optimizer(optimizer,saved):
 
 def _apply(model,payload,load_optimizers):
     model.load_state_dict(_model_state(model,payload,load_optimizers))
+    dirty=getattr(model,"_critic_polyak_dirty",None)
+    if isinstance(dirty,torch.Tensor):dirty.zero_()
     if load_optimizers:
         _optimizer(model.actor_opt,payload.get("actor_opt"))
         _optimizer(model.critic_opt,payload.get("critic_opt"))

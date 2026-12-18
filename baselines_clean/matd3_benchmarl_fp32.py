@@ -440,7 +440,8 @@ class CanonicalMATD3FP32(nn.Module):
             "critic_opt": self.critic_opt.state_dict(),
             "update_steps": self.update_steps,
         }
-        torch.save(ckpt, str(path))
+        from baselines_clean.unified_e2e_common_v414 import _atomic_torch_save
+        _atomic_torch_save(ckpt, Path(path))
 
     def load(
         self, path: Union[str, Path], *, load_optimizers: bool = True

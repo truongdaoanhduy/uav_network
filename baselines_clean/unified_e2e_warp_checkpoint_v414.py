@@ -87,6 +87,13 @@ class WarpCheckpointMixinV414:
                         dst_wp.assign(src_t.cpu().numpy())
                     else:
                         self.wp.copy(dst_wp, self.wp.from_torch(src_t.to(device=self.device).contiguous()))
+                self.world._gcs_ds_cache_prepared_for_apply_v407 = False
+                for ek, ev in self.world.buffers.items():
+                    if isinstance(ev, self.wp.array) and is_ephemeral_world_key(ek):
+                        ev.zero_()
+                for attr in list(vars(self.world)):
+                    if is_ephemeral_world_key(attr) and isinstance(getattr(self.world, attr, None), self.wp.array):
+                        delattr(self.world, attr)
 
         self.prior_hello.copy_(state["prior_hello"].to(self.device))
         self.prior_data.copy_(state["prior_data"].to(self.device))

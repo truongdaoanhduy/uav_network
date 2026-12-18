@@ -29,8 +29,10 @@ def run(args, config):
     evaluator = evaluation_source_digest()
     if architecture.get('world_contract', {}).get('source_digest') != source_digest():
         raise ValueError('V424 physics source differs from training')
-    fingerprint = hashlib.sha256(json.dumps([bank, architecture, args.profile, evaluator],
-        sort_keys=True).encode()).hexdigest()
+    episodes = 4 if smoke else config.validation_episodes
+    tests = 8 if smoke else config.test_episodes
+    fingerprint = hashlib.sha256(json.dumps([bank, architecture, args.profile, evaluator,
+        episodes, tests, float(config.e_max_j)], sort_keys=True).encode()).hexdigest()
     receipt = root/'complete_v424.json'
     if receipt.exists():
         result = json.loads(receipt.read_text())
@@ -43,8 +45,6 @@ def run(args, config):
     if root.exists() and any(root.iterdir()):
         raise FileExistsError('Incomplete evaluation output: preserve it and select a new directory')
     root.mkdir(parents=True, exist_ok=True)
-    episodes = 4 if smoke else config.validation_episodes
-    tests = 8 if smoke else config.test_episodes
     max_jobs = len(bank['snapshots']) if smoke else 4000//episodes
     if max_jobs <= 0:
         raise ValueError(f'Invalid V424 wave batch size: max_jobs={max_jobs}')

@@ -458,7 +458,7 @@ class GpuRingReplayFP32:
     @torch.no_grad()
     def state_dict(self) -> dict:
         """Explicit checkpoint snapshot; invoked at checkpoint boundaries only."""
-        tensors={k:v.detach().cpu().clone() for k,v in vars(self).items()
+        tensors={k:v.detach().to(device='cpu',copy=True) for k,v in vars(self).items()
                  if isinstance(v,torch.Tensor)}
         from baselines_clean.replay_snapshot_v421 import zero_unused_snapshot_storage
         zero_unused_snapshot_storage(self,tensors)
@@ -479,6 +479,6 @@ class GpuRingReplayFP32:
         self.validate_state_dict(state)
         for name,dst in vars(self).items():
             if isinstance(dst,torch.Tensor):
-                dst.copy_(state['tensors'][name].to(device=self.device))
+                dst.copy_(state['tensors'][name])
         self._t_ptr=int(state['t_ptr'])
         self._total_steps=int(state['total_steps'])

@@ -170,28 +170,37 @@ def run(cli, config):
                     completed_episodes=completed, reduced_smoke=cli.profile == 'smoke')), flush=True)
             if stopped[0]:
                 break
-        if not stopped[0]:
+        interrupted = bool(stopped[0])
+        if not interrupted:
             banks.finalize(model, step=last_step, updates=updates, completed_episodes=completed)
-        if args.save_full_checkpoint or stopped[0]:
+        if args.save_full_checkpoint or interrupted:
             save_full_checkpoint(root/'session.pt', args=args, agent=model, replay=replay,
                 env=env, obs=obs, step=last_step, total_updates=updates, seed=args.seed,
                 device=device, last_eval=None, best_eval_return=-float('inf'),
                 training_fig10_state=fig.state_dict(), training_top20_state=banks.full_checkpoint_state())
         model.save(root/'learner.pt')
         report = dict(schema='V424_TRAIN_RESULT_1', total_updates=updates,
-            vector_step=last_step, completed_episodes=completed, interrupted=stopped[0],
+            vector_step=last_step, completed_episodes=completed, interrupted=interrupted,
             reduced_smoke=cli.profile == 'smoke', boundary_mode='hard', ds_fusion_mode='zhang_max',
             requested_replay_capacity=args.replay_capacity,
             allocated_replay_capacity=args.num_envs*args.replay_steps_per_env,
             evaluation_performed=False, test_performed=False)
-        _atomic_json(root/('interrupted_v424.json' if stopped[0] else 'complete_v424.json'), report)
+        _atomic_json(root/('interrupted_v424.json' if interrupted else 'complete_v424.json'), report)
         return report
     finally:
-        signal.signal(signal.SIGTERM, previous_handler)
-        if hook is not None:
-            hook.close()
-            if getattr(env, '_training_diagnostic_hook_v421', None) is hook:
-                del env._training_diagnostic_hook_v421
-        if capture is not None:
-            capture.uninstall()
-        close_world_v424(env)
+        try:
+            signal.signal(signal.SIGTERM, previous_handler)
+        finally:
+            try:
+                if hook is not None:
+                    try:
+                        hook.close()
+                    finally:
+                        if getattr(env, '_training_diagnostic_hook_v421', None) is hook:
+                            del env._training_diagnostic_hook_v421
+            finally:
+                try:
+                    if capture is not None:
+                        capture.uninstall()
+                finally:
+                    close_world_v424(env)

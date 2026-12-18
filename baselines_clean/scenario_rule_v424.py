@@ -22,6 +22,8 @@ class ScenarioRuleV424:
         self.original_params = world.params
         updates = dict(zhang_padding_margin_m=0., zhang_max_fusion_v364=True)
         if e_max_j is not None:
+            if isinstance(e_max_j, bool):
+                raise ValueError('e_max_j must be numeric, not bool')
             updates['e_max_j'] = float(e_max_j)
         params = replace(world.params, **updates)
         params.validate()

@@ -7,7 +7,7 @@ def zero_unused_snapshot_storage(replay,tensors):
         value=tensors.get(name)
         if value is not None:value[written:].zero_()
     # The counter is already copied to CPU by state_dict(): no extra GPU sync.
-    boundary_used=min(int(tensors['_boundary_ptr']),replay.boundary_capacity)
+    boundary_used=max(0,min(int(tensors['_boundary_ptr']),replay.boundary_capacity))
     for name in ('boundary_next_obs','boundary_next_priv'):
         value=tensors.get(name)
         if value is not None:

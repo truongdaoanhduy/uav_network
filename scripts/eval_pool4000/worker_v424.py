@@ -81,8 +81,8 @@ def evaluate_wave(bank_dir, bank, architecture, snapshots, *, device, episodes, 
             raise ValueError('V424 evaluation scenario/source differs from training')
         identity = prepare_independent_seed_bank(pool, reference, case_seeds(seed, episodes),
                                                   repeats=size//episodes)
-        close_world_v424(reference); reference=None
         saved_launch = pool.world._launch.original
+        close_world_v424(reference); reference=None
         model = build_model(architecture, device)
         install_batched_actors(model, states, episodes)
         before = buffers_digest(model.actor)

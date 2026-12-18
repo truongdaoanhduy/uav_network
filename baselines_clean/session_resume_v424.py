@@ -36,25 +36,34 @@ def load_full_checkpoint_v424(path, *, args, agent, replay, env, device):
     preflight = dict(saved, training_top20_state=None)
     preflight_full_checkpoint_v416(preflight, agent, replay, env, device)
     validate_payload_v423(agent, saved['agent_state'])
+    total_updates = saved.get('total_updates')
+    if type(total_updates) is not int or total_updates < 0:
+        raise ValueError('V424 resume total_updates invalid')
+    best_eval_return = saved.get('best_eval_return')
+    if not isinstance(best_eval_return, (int, float)) or isinstance(best_eval_return, bool):
+        raise ValueError('V424 resume best_eval_return invalid')
+    rng = saved['rng_states']
+    if (device.type == 'cuda') != (rng.get('torch_cuda') is not None):
+        raise ValueError('V424 resume CUDA/CPU RNG device mismatch')
     # All logical validation precedes live mutations. Hardware allocation or
     # device failures during copies are not promised transactional rollback.
     _apply(agent, saved['agent_state'], True)
     replay.load_state_dict(saved['replay_state'])
     env.load_state_dict(saved['env_state'])
     obs = saved['obs'].to(device=device, dtype=torch.float32).contiguous()
-    rng = saved['rng_states']
     random.setstate(rng['python']); np.random.set_state(rng['numpy'])
-    torch.set_rng_state(rng['torch_cpu'])
-    if device.type == 'cuda' and rng.get('torch_cuda') is not None:
-        torch.cuda.set_rng_state(rng['torch_cuda'], device=device)
+    torch.set_rng_state(rng['torch_cpu'].cpu())
+    if device.type == 'cuda':
+        torch.cuda.set_rng_state(rng['torch_cuda'].cpu(), device=device)
     for attr, key in (
         ('_training_fig10_restored_state', 'training_fig10_state'),
         ('_training_top20_restored_state', 'training_top20_state'),
         ('_training_diagnostics_restored_v421', 'training_diagnostics_state_v421'),
         ('_training_window_restored_v421', 'training_window_state_v421')):
         setattr(env, attr, saved.get(key))
-    out = (obs, saved['step'], saved['total_updates'], saved.get('last_eval'), saved['best_eval_return'])
+    out = (obs, saved['step'], total_updates, saved.get('last_eval'), best_eval_return)
     del saved
     if device.type == 'cuda':
-        torch.cuda.empty_cache()
+        with torch.cuda.device(device):
+            torch.cuda.empty_cache()
     return out
