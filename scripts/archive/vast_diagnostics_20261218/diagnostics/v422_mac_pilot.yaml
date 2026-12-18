@@ -1,0 +1,5 @@
+schema: V422_NO_ROUTE_STUDY_1
+seed_base: 1000000044
+contact_rule: v421_closed
+episodes: 4
+horizon: 64

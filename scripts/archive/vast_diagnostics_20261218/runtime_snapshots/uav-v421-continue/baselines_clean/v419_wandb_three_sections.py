@@ -1,0 +1,301 @@
+"""V419 W&B scalar-only, 3 sections in ONE run: Training, Evaluation, Test.
+
+W&B history is not the forensic source of truth: JSONL on disk remains that.
+No model, source code, console capture, artifacts, raw JSONL or per-world
+records are uploaded. Test distributions are compact histograms (not files).
+Only Actor150 Val100 feeds Evaluation; Top20 is for selection *only*.
+"""
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+from baselines_clean.v419_actor_bank import _atomic_json
+from baselines_clean.rollout_diagnostics_v420 import ENV_DIAGNOSTICS
+from baselines_clean.wandb_delivery_v420 import SafeWandbDeliveryV420
+
+SCHEMA='V419_WANDB_PLOTS_THREE_SECTIONS_1'
+SECTIONS=('Training','Evaluation','Test')
+TRAIN_KEYS={
+    'mean_episode_return':'episode_return',
+    'mean_gcs_true_targets':'gcs_confirmed_targets',
+    'mean_gcs_false_positive_cells':'gcs_false_positive_cells',
+    'mean_gcs_uncertainty_sum':'gcs_uncertainty_sum',
+    'mean_safety_uav_step_events':'safety_violations',
+    'mean_gcs_matured_pdr_pct':'gcs_matured_pdr_pct',
+    'mean_gcs_e2e_delay_ms':'gcs_e2e_delay_ms',
+}
+EVAL_KEYS={
+    'mean_episode_return':'episode_return',
+    'mean_gcs_true_targets':'gcs_confirmed_targets',
+    'mean_gcs_false_positive_cells':'gcs_false_positive_cells',
+    'mean_gcs_uncertainty_sum':'gcs_uncertainty_sum',
+    'mean_safety_uav_step_events':'safety_violations',
+    'gcs_matured_pdr_pct':'gcs_matured_pdr_pct',
+    'gcs_e2e_delay_ms':'gcs_e2e_delay_ms',
+}
+TRAIN_DIAGNOSTICS=(
+    'q1_mean','q2_mean','target_q_mean',
+    'actor_rl_loss','actor_pre_tanh_penalty','actor_pre_tanh_regularization',
+    'pre_tanh_xy_abs_mean','pre_tanh_xy_abs_max','pre_tanh_xy_zero_grad_frac',
+    'alpha_c','alpha_d','entropy_c','entropy_d',
+    'critic_grad_norm','critic_grad_norm_max','actor_grad_norm','actor_grad_norm_max',
+    'td_error_abs_mean','q_gap_abs_mean','pre_tanh_sat_frac','xy_action_abs_mean',
+    'xy_action_std','rf_hello_power_w','rf_data_power_w','rf_ack_power_w','silent_action_frac',
+    *ENV_DIAGNOSTICS,'obs_normalization_enabled','reward_normalization_enabled',
+    'replay_boundary_capacity','replay_boundary_ptr','replay_boundary_overflow_count',
+    'replay_boundary_utilization','replay_last_valid_sample_ratio','replay_samples_drawn',
+    'replay_pre_resample_overwritten_rate','replay_post_resample_invalid_rate',
+)
+TEST_DIST_FIELDS={
+    'episode_return':'episode_return_distribution',
+    'gcs_true_targets':'gcs_confirmed_targets_distribution',
+    'gcs_uncertainty_sum':'gcs_uncertainty_distribution',
+    'safety_uav_step_events':'safety_distribution',
+    'gcs_false_positive_cells':'false_positive_distribution',
+    'gcs_matured_pdr_pct':'matured_pdr_distribution',
+    'gcs_e2e_delay_ms':'e2e_delay_distribution',
+}
+
+
+def scalar(value: Any, *, name: str) -> float | None:
+    if value is None:
+        return None
+    if isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(float(value)):
+        raise ValueError(f'Invalid plot scalar {name}')
+    return float(value)
+
+
+def training_point(window:dict, *,step:int, critic_loss:float|None=None,
+                   actor_loss:float|None=None, step_reward:float|None=None,
+                   sps:float|None=None,updates:int|None=None,
+                   extra:dict[str,float]|None=None)->dict:
+    if step!=int(window['train_outer_step_end']) or step<1:
+        raise ValueError('Training W&B point must match completed log window')
+    pt={'Training/vector_step':step}
+    for key,target in TRAIN_KEYS.items():
+        v=scalar(window.get(key),name=key)
+        if v is not None:
+            pt['Training/'+target]=v
+    optional={'critic_loss':critic_loss,'actor_loss':actor_loss,
+              'step_reward_mean':step_reward,'throughput_transitions_per_s':sps,
+              'optimizer_updates':updates,
+              'completed_episodes_total':window.get('cumulative_completed_episodes'),
+              'completed_episodes_window':window.get('completed_episodes'),
+              'matured_cohort_episodes':window.get('matured_valid_episodes'),
+              'matured_offered_packets':window.get('matured_valid_offered'),
+              'matured_received_packets':window.get('matured_valid_received'),
+              'pending_packets_at_cutoff':window.get('pending_packets_at_cutoff'),
+              'invalid_cohort_episodes':window.get('invalid_cohort_episodes')}
+    if extra:
+        if set(extra)-set(TRAIN_DIAGNOSTICS):
+            raise ValueError('Unsupported training diagnostics: '+repr(set(extra)-set(TRAIN_DIAGNOSTICS)))
+        optional.update(extra)
+    for target,value in optional.items():
+        v=scalar(value,name=target)
+        if v is not None:pt['Training/'+target]=v
+    return pt
+
+
+def evaluation_points(plot_rows:list[dict])->list[dict]:
+    """Caller MUST validate Actor150 manifest + Val100 source before calling."""
+    result=[]
+    last=-1
+    for record in plot_rows:
+        step=int(record['vector_step'])
+        if step<=last or step<0:
+            raise ValueError('Evaluation vector steps not strictly ascending')
+        last=step
+        m=record['metrics']
+        point={'Evaluation/vector_step':step}
+        for src,name in EVAL_KEYS.items():
+            v=scalar(m.get(src),name=src)
+            if v is not None:point['Evaluation/'+name]=v
+        for src,name in (
+            ('matured_valid_episodes','matured_cohort_episodes'),
+            ('matured_valid_offered','matured_offered_packets'),
+            ('matured_valid_received','matured_received_packets'),
+            ('pending_packets_at_cutoff','pending_packets_at_cutoff'),
+            ('invalid_cohort_episodes','invalid_cohort_episodes'),
+        ):
+            v=scalar(m.get(src),name=src)
+            if v is not None:point['Evaluation/'+name]=v
+        for key,value in m.get('diagnostics',{}).items():
+            v=scalar(value,name=key)
+            if v is not None:point['Evaluation/'+key]=v
+        result.append(point)
+    return result
+
+
+def build_test_payload(test_record:dict,best_record:dict,*,wandb_module:Any)->dict:
+    """One KPI/one best step + six histogram panels from *1000* heldout worlds.
+
+    Only histogram *bins/counts* leave the machine, never test JSONL or raw
+    per-world rows. Null PDR/Delay worlds are excluded from those histograms.
+    """
+    from scripts.v419_deferred_val100_test1000 import _verify_aggregates,TEST_SEED
+    if test_record['eval_seed_base']!=TEST_SEED or test_record['requested_episodes']!=1000:
+        raise ValueError('W&B Test panel requires genuine held-out Test1000')
+    if test_record['actor_sha256']!=best_record['best_actor_sha256'] or (
+            test_record['vector_step']!=best_record['best_actor_step']):
+        raise ValueError('Test Actor does not match predeclared validation best')
+    _verify_aggregates(test_record,expected_count=1000)
+    metrics=test_record['metrics']
+    pt={'Test/best_actor_step':int(best_record['best_actor_step']),
+        'Test/heldout_episodes':1000.0}
+    for src,name in EVAL_KEYS.items():
+        v=scalar(metrics.get(src),name=src)
+        if v is not None:pt['Test/'+name]=v
+    for src,name in (
+        ('matured_valid_episodes','matured_cohort_episodes'),
+        ('matured_valid_offered','matured_offered_packets'),
+        ('matured_valid_received','matured_received_packets'),
+        ('valid_delivered_data','received_for_delay_count'),
+        ('pending_packets_at_cutoff','pending_packets_at_cutoff'),
+        ('invalid_cohort_episodes','invalid_cohort_episodes')):
+        v=scalar(metrics.get(src),name=src)
+        if v is not None:pt['Test/'+name]=v
+    for key,value in metrics.get('diagnostics',{}).items():
+        v=scalar(value,name=key)
+        if v is not None:pt['Test/'+key]=v
+    import numpy as np
+    rows=metrics['episode_records']
+    for src,name in TEST_DIST_FIELDS.items():
+        values=[scalar(r[src],name=src) for r in rows]
+        vals=np.asarray([v for v in values if v is not None],dtype=np.float64)
+        if vals.size:
+            # np_histogram sends a bounded set of counts/bin edges, not raw worlds.
+            counts,edges=np.histogram(vals,bins=min(30,max(1,math.ceil(vals.size**.5))))
+            pt['Test/'+name]=wandb_module.Histogram(np_histogram=(counts,edges))
+    for field in ('sum_env_energy_j','sum_uav_uav_collision_events','sum_obstacle_collision_events',
+                  'final_battery_empty_uavs','final_local_gcs_target_gap'):
+        vals=np.asarray([r['diagnostics'][field] for r in rows if field in r.get('diagnostics',{})])
+        if vals.size:
+            pt['Test/'+field+'_distribution']=wandb_module.Histogram(
+                np_histogram=np.histogram(vals,bins=min(30,max(1,math.ceil(vals.size**.5)))))
+    return pt
+
+
+class ThreeSectionWandb(SafeWandbDeliveryV420):
+    """Optional remote visualization with persisted ID and step offsets.
+
+    A run is never initialized unless caller passes explicit opt-in. Training
+    can stream live; the finished eval/test process resumes SAME run ID.
+    """
+    def __init__(self,run_dir:Path,*,project:str,entity:str|None,
+                 algo:str,seed:int,name:str|None=None,mode:str='online',
+                 training_resume_step:int|None=None,wandb_module:Any=None,config:dict|None=None):
+        if not project or algo not in ('matd3','masac') or seed!=44:
+            raise ValueError('W&B V419 3-sections requires project/MATD3-MASAC/seed44')
+        if mode not in ('online','offline'):
+            raise ValueError('Invalid W&B mode')
+        self.run_dir=Path(run_dir)
+        self.run_dir.mkdir(parents=True,exist_ok=True)
+        self.path=self.run_dir/'wandb_three_sections_run.json'
+        if self.path.exists():
+            data=json.loads(self.path.read_text(encoding='utf8'))
+            for k,v in dict(schema=SCHEMA,project=project,entity=entity,
+                            algo=algo,seed=seed).items():
+                if data.get(k)!=v:raise ValueError('W&B run contract mismatch: '+k)
+        else:
+            data=dict(schema=SCHEMA,project=project,entity=entity,algo=algo,seed=seed,
+                      run_id=uuid4().hex[:8],run_name=name or f'v419-{algo}-seed44',
+                      last_training_step=-1,last_evaluation_step=-1,
+                      test_published=False,previous_runs=[])
+            _atomic_json(self.path,data)
+        self.data=data
+        envs=(config or {}).get('num_envs',data.get('train_envs',1024))
+        if type(envs) is not int or envs<1:raise ValueError('Invalid training environment count')
+        if 'train_envs' in data and data['train_envs']!=envs:raise ValueError('W&B training env count changed')
+        data['train_envs']=envs
+        if data.get('delivery_pending', False):
+            # SDK acceptance is not durable delivery. A failed finish or crash
+            # must replay retained scalars, without an old SDK step suppressing them.
+            data['previous_runs'].append(dict(run_id=data['run_id'],
+                reason='delivery_uncertain_replayed_local_scalars'))
+            data.update(run_id=uuid4().hex[:8], last_training_step=-1,
+                        last_evaluation_step=-1, test_published=False)
+        if training_resume_step is not None and self.data['last_training_step']>training_resume_step:
+            # Rolling full-session replay discards metrics after checkpoint.
+            # Never mix stale remote values from a discarded trajectory.
+            self.data['previous_runs'].append(dict(run_id=self.data['run_id'],
+                discarded_after_step=training_resume_step))
+            self.data['run_id']=uuid4().hex[:8]
+            self.data['last_training_step']=-1
+            self.data['last_evaluation_step']=-1
+            self.data['test_published']=False
+            _atomic_json(self.path,self.data)
+        if wandb_module is None:
+            import wandb
+            wandb_module=wandb
+        self.wandb=wandb_module
+        self.run=None
+        self.replayed_training_points=0;self.replayed_evaluation_points=0
+        self.data['delivery_pending']=True
+        _atomic_json(self.path,self.data)
+        try:
+            self.run=wandb_module.init(project=project,entity=entity,
+                  id=self.data['run_id'],name=self.data['run_name'],
+                  resume='allow',mode=mode,job_type='three_sections_diagnostics',
+                  config={'algo':algo,'seed':seed,**(config or {})},
+                  save_code=False,settings=wandb_module.Settings(
+                      console='off',disable_code=True,disable_git=True,
+                      disable_job_creation=True,x_disable_stats=False,
+                      x_disable_machine_info=False,init_timeout=20,finish_timeout=20))
+            self.run.define_metric('env_step',hidden=True)
+            for sec,x in (('Training','Training/vector_step'),
+                          ('Evaluation','Evaluation/vector_step'),
+                          ('Test','Test/best_actor_step')):
+                self.run.define_metric(x,hidden=True)
+                self.run.define_metric(sec+'/*',step_metric='env_step',summary='last')
+        except Exception as error:
+            self.delivery_error('init',error)
+            self.run=None
+        if training_resume_step is not None:self.prune_spool(training_resume_step)
+        self.replay_spool(training_resume_step)
+
+    def emit_training(self,point:dict,*,spool=True):
+        step=int(point['Training/vector_step'])
+        if step<=self.data['last_training_step']:
+            return False
+        if set(point)-({'Training/vector_step'}|{'Training/'+k for k in
+             [*TRAIN_KEYS.values(),'critic_loss','actor_loss','step_reward_mean',
+              'throughput_transitions_per_s','optimizer_updates','completed_episodes_total',
+              'completed_episodes_window','matured_cohort_episodes',
+              'matured_offered_packets','matured_received_packets',
+              'pending_packets_at_cutoff','invalid_cohort_episodes',*TRAIN_DIAGNOSTICS]}):
+            raise ValueError('Unexpected W&B training keys')
+        if spool:self.spool_scalars(point)
+        if not self.safe_log(point):return False
+        self.data['last_training_step']=step
+        _atomic_json(self.path,self.data)
+        return True
+
+    def emit_evaluation(self,points:list[dict],*,spool=True):
+        n=0
+        for point in points:
+            step=int(point['Evaluation/vector_step'])
+            if step<=self.data['last_evaluation_step']:continue
+            if spool:self.spool_scalars(point)
+            if not self.safe_log(point):continue
+            self.data['last_evaluation_step']=step
+            _atomic_json(self.path,self.data)
+            n+=1
+        return n
+
+    def emit_test(self,point:dict):
+        if self.data['test_published']:
+            return False
+        if any(not k.startswith('Test/') for k in point):
+            raise ValueError('Forbidden non-Test W&B history key')
+        if not self.safe_log(point):return False
+        try:
+            if hasattr(self.run,'summary'):
+                self.run.summary.update({key:value for key,value in point.items() if isinstance(value,(float,int))})
+        except Exception as error:self.delivery_error('summary',error)
+        self.data['test_published']=True
+        _atomic_json(self.path,self.data)
+        return True

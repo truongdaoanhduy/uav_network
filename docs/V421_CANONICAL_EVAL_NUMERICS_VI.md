@@ -78,3 +78,27 @@ cho đối chiếu kết quả cũ; chưa coi hai giao thức tương đương.
 Không trộn hai protocol trên cùng kết luận benchmark. Cờ legacy_v420 dành
 cho bank seed cũ; nó không phải công tắc khôi phục Actor native1000 trong khi
 vẫn giữ bank independent V421. Nhánh sửa chưa được merge main.
+
+
+## Cập nhật chẩn đoán và lịch Eval/Test trước khi xóa Vast (18/12/2026)
+
+Đối chiếu toàn schema mở rộng thành55episode khác927trường ngoài năng lượng;
+7episode khác số mục tiêu. Con số49 ở phần trên chỉ xét7trường đã chọn.
+Đã chạy đối chứng cả55ca, cùng E55/checkpoint/seed/map/observation ban đầu
+và bộ cộng energy FP64, đủ1000tick mỗi nhánh. Chỉ thay Actor native1000
+với pool40×100 đã tái hiện đúng toàn bộ927khác biệt; mỗi nhánh khớp các
+bản ghi ngoài năng lượng tương ứng trong lịch sử với0trường sai khác.
+Cả7cặp số mục tiêu cũng tái hiện trong đối chứng E1 riêng. Không suy rộng
+kết luận này sang mọi checkpoint, thuật toán hoặc GPU; đây là fixture train ngắn.
+
+Chủ dự án giữ Eval4000env/GPU=40checkpoint×100episode, không tăng lên150.
+Test một checkpoint chọn bằng Val trên1000env đồng thời; giữ đường tính
+Actor canonical40×100 hiện tại. Phần đệm Actor không tạo thêm episode.
+Không chia dở một checkpoint giữa hai wave hoặc chọn lại model bằng Test.
+
+Source probe và các bản tạm đã lưu tại
+`scripts/archive/vast_diagnostics_20261218/README.md`, kèm nguồn gốc Git blob.
+JSON/NPZ bằng chứng giữ riêng trong Library:
+`UAV_TEST1000_ACTOR_LAYOUT_EVIDENCE_20261218.zip` và
+`UAV_EVAL100_TEST1000_KIEM_CHUNG_20261218.md`. Checkpoint không thuộc bản sao
+source này theo yêu cầu chủ dự án. Nhánh vẫn tách khỏi main.
