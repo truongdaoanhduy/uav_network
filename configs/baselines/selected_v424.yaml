@@ -17,7 +17,7 @@ boundary_capacity: 0
 utd: 4
 tau: 0.01
 horizon: 400
-actor_snapshot_stride: 150
+actor_snapshot_stride: 100
 eval_backend: pool4000
 eval_envs_per_gpu: 4000
 validation_episodes: 100

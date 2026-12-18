@@ -10,7 +10,7 @@ from baselines_clean.boundary_kernels_v424 import (
 
 
 class ScenarioRuleV424:
-    def __init__(self, world):
+    def __init__(self, world, *, e_max_j=None):
         if getattr(world, '_scenario_rule_v424', None) is not None:
             raise ValueError('V424 scenario already attached')
         if getattr(world, '_no_route_world_v422', None) is None:
@@ -20,8 +20,10 @@ class ScenarioRuleV424:
         self.world = weakref.proxy(world)
         self.closed = False
         self.original_params = world.params
-        params = replace(world.params, zhang_padding_margin_m=0.,
-                         zhang_max_fusion_v364=True)
+        updates = dict(zhang_padding_margin_m=0., zhang_max_fusion_v364=True)
+        if e_max_j is not None:
+            updates['e_max_j'] = float(e_max_j)
+        params = replace(world.params, **updates)
         params.validate()
         self.original = {key: getattr(world, key) for key in (
             '_launch', 'export_state_dict', 'validate_state_dict', 'load_state_dict')}

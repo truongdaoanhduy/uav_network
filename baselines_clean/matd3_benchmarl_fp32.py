@@ -447,6 +447,11 @@ class CanonicalMATD3FP32(nn.Module):
             coefficient=validate_pre_tanh_reg(saved_config.get('pre_tanh_reg',0.))
             if coefficient!=float(self.cfg.pre_tanh_reg):
                 raise ValueError('Checkpoint pre_tanh_reg mismatch; use explicit weights-only transfer')
+            saved_scale=saved_config.get('reward_scale',1.0)
+            if isinstance(saved_scale,bool) or not math.isfinite(float(saved_scale)) or float(saved_scale)<=0.0:
+                raise ValueError(f'Checkpoint reward_scale invalid: {saved_scale!r}')
+            if float(saved_scale)!=float(self.cfg.reward_scale):
+                raise ValueError('Checkpoint reward_scale mismatch; use explicit weights-only transfer')
         self.load_state_dict(ckpt["model_state_dict"])
         if load_optimizers and "actor_opt" in ckpt and "critic_opt" in ckpt:
             self.actor_opt.load_state_dict(ckpt["actor_opt"])

@@ -16,6 +16,7 @@ class SelectedBaselineV424(SelectedBaselineV423):
     boundary_mode: str = 'hard'
     ds_fusion_mode: str = 'zhang_max'
     horizon: int = 400
+    actor_snapshot_stride: int = 100
     e_max_j: float = 220000.
     matd3_xy_mapping: str = 'legacy_projected'
 

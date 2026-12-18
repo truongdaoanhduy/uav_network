@@ -25,10 +25,11 @@ class HealthDiagnosticsV424:
         # not an estimate of all executed actions during this logging window.
         if hasattr(model.cfg, "xy_mapping_v424"):
             with batchnorm_inference(model.actor):
-                raw, _ = model.actor(obs)
-            xy_norm = raw[..., :2].norm(dim=-1)
+                action, _, pre_act = model.actor(obs, return_preactivation=True)
+            xy_norm = action[..., :2].norm(dim=-1)
+            pre_xy_norm = pre_act[..., :2].norm(dim=-1)
             projected = ((xy_norm>1.) & alive).float().sum() / denominator.clamp_min(1.)
-            radial_sat = ((xy_norm>0.99505475) & alive).float().sum() / denominator.clamp_min(1.)
+            radial_sat = ((pre_xy_norm>3.0) & alive).float().sum() / denominator.clamp_min(1.)
         squared = torch.zeros_like(projected)
         elements = 0
         for name in ("actor", "critic"):

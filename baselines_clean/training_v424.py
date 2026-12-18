@@ -62,7 +62,7 @@ def run(cli, config):
     torch.set_num_threads(1)
     preflight_training_v421(args, device)
     env = make_world_v424(num_envs=args.num_envs, horizon=args.horizon,
-                         device=device, seed=args.seed)
+                         device=device, seed=args.seed, e_max_j=config.e_max_j)
     env.strict_host_checks = bool(args.strict_host_checks)
     model_extra = (dict(pre_tanh_reg=float(config.pre_tanh_reg),
                         reward_scale=float(config.reward_scale))

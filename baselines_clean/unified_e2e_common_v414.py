@@ -82,6 +82,7 @@ def _checkpoint_config(args: argparse.Namespace, seed: int) -> Dict[str, Any]:
     result = {key: (int(seed) if key == "seed" else getattr(args,key,0.) if key=="pre_tanh_reg" else getattr(args, key))
             for key in _CHECKPOINT_CONFIG_KEYS}
     if getattr(args,"contact_rule","v420")!="v420":result["contact_rule"]=args.contact_rule
+    if float(getattr(args,"reward_scale",1.0))!=1.0:result["reward_scale"]=float(args.reward_scale)
     return result
 
 

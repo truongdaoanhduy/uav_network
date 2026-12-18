@@ -12,6 +12,8 @@ def run(args, config):
     bank_dir = Path(args.bank_dir).resolve()
     root = Path(args.output_dir).resolve()
     bank = read_bank(bank_dir)
+    if not bank.get('snapshots'):
+        raise ValueError('V424 actor bank contains no snapshots')
     architecture = json.loads((bank_dir/'architecture_v424.json').read_text())
     smoke = args.profile == 'smoke'
     if (architecture.get('schema') != 'V424_ARCHITECTURE_1'
@@ -44,11 +46,13 @@ def run(args, config):
     episodes = 4 if smoke else config.validation_episodes
     tests = 8 if smoke else config.test_episodes
     max_jobs = len(bank['snapshots']) if smoke else 4000//episodes
+    if max_jobs <= 0:
+        raise ValueError(f'Invalid V424 wave batch size: max_jobs={max_jobs}')
     validations = []; files = []
     for offset in range(0, len(bank['snapshots']), max_jobs):
         snapshots = bank['snapshots'][offset:offset+max_jobs]
         wave = evaluate_wave(bank_dir, bank, architecture, snapshots, device=args.device,
-            episodes=episodes, seed=VAL_SEED, smoke=smoke)
+            episodes=episodes, seed=VAL_SEED, smoke=smoke, e_max_j=config.e_max_j)
         for row in wave:
             name = f'validation_step{row["vector_step"]:08d}.json'
             _atomic_json(root/name, row); files.append(name); validations.append(row)
@@ -59,7 +63,7 @@ def run(args, config):
     winner = selected[0]
     snapshot = next(s for s in bank['snapshots'] if s['vector_step'] == winner['vector_step'])
     heldout = evaluate_wave(bank_dir, bank, architecture, [snapshot], device=args.device,
-        episodes=tests, seed=TEST_SEED, smoke=smoke)[0]
+        episodes=tests, seed=TEST_SEED, smoke=smoke, e_max_j=config.e_max_j)[0]
     _atomic_json(root/'heldout_test.json', heldout); files.append('heldout_test.json')
     best = dict(best_actor_step=winner['vector_step'], best_actor_sha256=winner['actor_sha256'])
     _atomic_json(root/'best_validation.json', best); files.append('best_validation.json')
@@ -71,7 +75,7 @@ def run(args, config):
     from baselines_clean.telemetry_v424 import reporter, archiver
     if args.wandb_online:
         from baselines_clean.v419_wandb_three_sections import evaluation_points, build_test_payload
-        delivery = reporter(args, bank_dir.parent, algo=args.algo, train_envs=bank['train_envs'])
+        delivery = reporter(args, bank_dir.parent, algo=args.algo, seed=bank['seed'], train_envs=bank['train_envs'])
         try:
             delivery.emit_evaluation(evaluation_points(validations))
             if not smoke:
