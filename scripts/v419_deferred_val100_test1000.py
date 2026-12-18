@@ -32,19 +32,23 @@ VAL_SEED=1_000_000_044
 TEST_SEED=2_000_000_044
 
 
+def _finite_val(val, name:str)->float:
+    if isinstance(val,bool) or not isinstance(val,(int,float)) or not math.isfinite(float(val)):
+        raise ValueError(f'Invalid non-finite validation metric: {name}')
+    return float(val)
+
 def rank_validation(record:dict)->tuple:
     """Predeclared mission-first rank; no held-out data touches ranking."""
-    m=record['metrics']
-    pdr=m.get('gcs_matured_pdr_pct')
-    delay=m.get('gcs_e2e_delay_ms')
-    return (float(m['mean_gcs_true_targets']),
-            -float(m['mean_gcs_false_positive_cells']),
-            -float(m['mean_safety_uav_step_events']),
-            -float(m['mean_gcs_uncertainty_sum']),
-            float(pdr) if pdr is not None else -1.0,
-            -float(delay) if delay is not None else float('-inf'),
-            float(m['mean_episode_return']),
-            -int(record['vector_step']))
+    step=record.get('vector_step')
+    if type(step) is not int or step<0:raise ValueError('Invalid validation vector_step')
+    m=record['metrics']; pdr=m.get('gcs_matured_pdr_pct'); delay=m.get('gcs_e2e_delay_ms')
+    return (_finite_val(m['mean_gcs_true_targets'],'mean_gcs_true_targets'),
+            -_finite_val(m['mean_gcs_false_positive_cells'],'mean_gcs_false_positive_cells'),
+            -_finite_val(m['mean_safety_uav_step_events'],'mean_safety_uav_step_events'),
+            -_finite_val(m['mean_gcs_uncertainty_sum'],'mean_gcs_uncertainty_sum'),
+            _finite_val(pdr,'gcs_matured_pdr_pct') if pdr is not None else -1.0,
+            -_finite_val(delay,'gcs_e2e_delay_ms') if delay is not None else float('-inf'),
+            _finite_val(m['mean_episode_return'],'mean_episode_return'),-step)
 
 
 def combine_chunks(chunks:list[dict])->dict:
@@ -221,16 +225,20 @@ def _verify_aggregates(row:dict,*,expected_count:int)->None:
         if k=='episode_records':continue
         if k=='diagnostics':
             recorded=m.get(k,{})
-            if set(recorded)!=set(expected) or any(
+            if not isinstance(recorded,dict) or set(recorded)!=set(expected) or any(
                 (recorded[key] is not None if value is None else
-                 not isinstance(recorded[key],(float,int)) or not math.isclose(recorded[key],value,
+                 isinstance(recorded[key],bool) or not isinstance(recorded[key],(float,int))
+                 or not math.isfinite(float(recorded[key])) or not math.isfinite(float(value))
+                 or not math.isclose(float(recorded[key]),float(value),
                  rel_tol=1e-8,abs_tol=1e-8)) for key,value in expected.items()):
                 raise ValueError('Deferred diagnostic mismatch with raw world records')
             continue
         recorded=m.get(k)
         if expected is None:
             if recorded is not None:raise ValueError('N/A metric was replaced with a number: '+k)
-        elif not isinstance(recorded,(int,float)) or not math.isclose(float(recorded),float(expected),rel_tol=1e-8,abs_tol=1e-8):
+        elif (isinstance(recorded,bool) or not isinstance(recorded,(int,float))
+              or not math.isfinite(float(recorded)) or not math.isfinite(float(expected))
+              or not math.isclose(float(recorded),float(expected),rel_tol=1e-8,abs_tol=1e-8)):
             raise ValueError('Deferred metric mismatch with raw world records: '+k)
 
 

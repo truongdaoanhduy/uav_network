@@ -24,6 +24,7 @@ class RetryingThreeSectionV424(ThreeSectionWandb):
                 prior_pending = True
         self._v424_prior_pending = prior_pending
         super().__init__(*args, **kwargs)
+        self._v424_prior_pending = False
         self._v424_connected = self.run is not None
 
     def retry_failed_delivery(self):

@@ -42,6 +42,13 @@ def run(args, config):
             if sha256_file(root/name) != digest:
                 raise ValueError('Completed V424 evaluation file changed: '+name)
         return result
+    if args.wandb_online:
+        wp_state = bank_dir.parent / 'wandb_three_sections_run.json'
+        if wp_state.exists():
+            ws = json.loads(wp_state.read_text(encoding='utf8'))
+            for k, v in (('project', args.wandb_project), ('entity', args.wandb_entity),
+                         ('algo', args.algo), ('seed', bank['seed']), ('train_envs', bank['train_envs'])):
+                if ws.get(k) != v: raise ValueError(f'W&B evaluation contract mismatch before GPU run: {k}')
     if root.exists() and any(root.iterdir()):
         raise FileExistsError('Incomplete evaluation output: preserve it and select a new directory')
     root.mkdir(parents=True, exist_ok=True)
@@ -54,6 +61,8 @@ def run(args, config):
         wave = evaluate_wave(bank_dir, bank, architecture, snapshots, device=args.device,
             episodes=episodes, seed=VAL_SEED, smoke=smoke, e_max_j=config.e_max_j)
         for row in wave:
+            if validations and row.get('case_map_sha256') != validations[0].get('case_map_sha256'):
+                raise ValueError('Validation cohort case_map_sha256 drifted across waves')
             name = f'validation_step{row["vector_step"]:08d}.json'
             _atomic_json(root/name, row); files.append(name); validations.append(row)
     selected = sorted(validations, key=rank_validation, reverse=True)[:20]

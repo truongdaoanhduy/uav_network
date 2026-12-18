@@ -30,6 +30,10 @@ class HealthDiagnosticsV424:
             pre_xy_norm = pre_act[..., :2].norm(dim=-1)
             projected = ((xy_norm>1.) & alive).float().sum() / denominator.clamp_min(1.)
             radial_sat = ((pre_xy_norm>3.0) & alive).float().sum() / denominator.clamp_min(1.)
+        elif getattr(model.cfg, "xy_geometry", None) == "radial_disk":
+            with batchnorm_inference(model.actor):
+                mean, _, _ = model.actor(obs)
+            radial_sat = ((mean[..., :2].norm(dim=-1) > 3.0) & alive).float().sum() / denominator.clamp_min(1.)
         squared = torch.zeros_like(projected)
         elements = 0
         for name in ("actor", "critic"):

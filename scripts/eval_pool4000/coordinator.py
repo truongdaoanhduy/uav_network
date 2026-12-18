@@ -101,6 +101,7 @@ def verify_worker(result,request):
     if result.get('evaluation_source_digest')!=request['evaluation_source_digest']:
         raise ValueError('Pool evaluator implementation digest mismatch')
     from baselines_clean.policy_contact_v421 import verify_policy_contact
+    ref_maps=None
     for slot,(row,job) in enumerate(zip(result['results'],request['jobs'])):
         verify_policy_contact(row,request['bank'])
         snap=job['snapshot']
@@ -115,6 +116,9 @@ def verify_worker(result,request):
             raise ValueError('Pool checkpoint evaluator implementation digest mismatch')
         _verify_aggregates(row,expected_count=100)
         validate_seed_bank(row,request['seed'],100,batch_envs=100)
+        if 'case_map_sha256' in row:
+            if ref_maps is None:ref_maps=row['case_map_sha256']
+            elif row['case_map_sha256']!=ref_maps:raise ValueError('Pool worker case_map_sha256 drift across slots')
         if row.get('seed_protocol')!=request.get('seed_protocol'):
             raise ValueError('Pool worker evaluation seed protocol mismatch')
         records=row['metrics']['episode_records']

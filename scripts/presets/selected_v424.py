@@ -3,6 +3,7 @@ import argparse
 from dataclasses import dataclass, asdict
 import json
 from pathlib import Path
+import re
 from scripts.presets.selected_v423 import SelectedBaselineV423
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -49,13 +50,20 @@ def main(argv=None):
             raise ValueError('Evaluation reads the action mapping from its actor bank')
         if args.algo == 'masac' and args.xy_mapping == 'legacy_projected':
             raise ValueError('The legacy XY comparison applies to MATD3 only')
-        if args.profile == 'production' and not args.device.startswith('cuda'):
+        if args.profile == 'production' and not re.fullmatch(r'cuda(?::(?:0|[1-9][0-9]*))?', args.device):
             raise ValueError('Production requires CUDA; select --profile smoke for reduced CPU tests')
+        if args.wandb_online and not (args.wandb_project or '').strip():
+            raise ValueError('W&B online delivery requires a non-empty --wandb-project')
         if args.phase == 'train':
+            if args.bank_dir is not None or args.output_dir is not None:
+                raise ValueError('Train does not accept --bank-dir or --output-dir')
             if args.outer_steps is None or args.outer_steps < 1 or args.checkpoint_dir is None:
                 raise ValueError('Train requires positive --outer-steps and --checkpoint-dir')
-        elif args.bank_dir is None or args.output_dir is None:
-            raise ValueError('Evaluate requires --bank-dir and --output-dir')
+        else:
+            if any(v is not None for v in (args.outer_steps, args.checkpoint_dir, args.resume_from)) or args.save_full_checkpoint:
+                raise ValueError('Evaluate does not accept training flags')
+            if args.bank_dir is None or args.output_dir is None:
+                raise ValueError('Evaluate requires --bank-dir and --output-dir')
         if args.hf_log_visibility == 'public' and not args.hf_log_repo:
             raise ValueError('Public log delivery requires an explicit repository')
     except (ValueError, OSError) as error:

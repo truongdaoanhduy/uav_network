@@ -27,13 +27,16 @@ def independent_metadata(base_seed,episodes,map_hashes):
                 seed_bank_id=independent_bank_id(base_seed,episodes))
 
 
-def validate_independent_record(row,base_seed,episodes):
-    maps=row.get('case_map_sha256',[])
+def validate_independent_record(row,base_seed,episodes,*,expected_map_hashes=None):
+    maps=row.get('case_map_sha256')
+    if not isinstance(maps,list):raise ValueError('Independent evaluation missing case_map_sha256 list')
     wanted=independent_metadata(base_seed,episodes,maps)
     for key,value in wanted.items():
         if row.get(key)!=value:raise ValueError('Independent evaluation seed-bank mismatch: '+key)
-    rows=row.get('metrics',{}).get('episode_records',[])
-    if len(rows)!=episodes:raise ValueError('Incomplete independent seed-bank episodes')
+    if expected_map_hashes is not None and maps!=expected_map_hashes:
+        raise ValueError('Independent evaluation case_map_sha256 cohort drift')
+    rows=row.get('metrics',{}).get('episode_records')
+    if not isinstance(rows,list) or len(rows)!=episodes:raise ValueError('Incomplete independent seed-bank episodes')
     for i,(record,seed,digest) in enumerate(zip(rows,wanted['case_seeds'],maps)):
         if (record.get('eval_case_id')!=i or record.get('eval_seed')!=seed
                 or record.get('map_sha256')!=digest):

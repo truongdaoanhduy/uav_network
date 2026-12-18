@@ -6,9 +6,10 @@ import torch
 def validate_warp_adapter_state_v416(env,state):
     if not isinstance(state,dict) or state.get('schema')!='V395_WARP_ADAPTER_STATE':
         raise ValueError('Warp adapter checkpoint schema mismatch')
-    if int(state.get('num_envs',-1))!=env.num_envs:
+    n_envs=state.get('num_envs'); ack_p=state.get('learned_ack_power_v392',False)
+    if type(n_envs) is not int or n_envs!=env.num_envs:
         raise ValueError('Warp adapter checkpoint num_envs mismatch')
-    if bool(state.get('learned_ack_power_v392',False))!=env.learned_ack_power_v392:
+    if type(ack_p) is not bool or ack_p!=env.learned_ack_power_v392:
         raise ValueError('WarpOneHopZeroSyncAdapter learned_ack_power_v392 mismatch.')
     if state.get('obs_schema_v404','v395_91d')!=env.obs_schema_v404:
         raise ValueError('Warp adapter 91D/92D schema cannot be cross-loaded')
@@ -28,8 +29,9 @@ def validate_warp_adapter_state_v416(env,state):
         src=state.get(key)
         if dst is None:
             if src is not None:raise ValueError(f'Warp adapter checkpoint {key} unexpected')
-        elif not isinstance(src,torch.Tensor) or src.shape!=dst.shape or src.dtype!=dst.dtype:
-            raise ValueError(f'Warp adapter checkpoint {key} dtype/shape mismatch')
+        elif (not isinstance(src,torch.Tensor) or src.shape!=dst.shape or src.dtype!=dst.dtype
+                or (src.is_floating_point() and not bool(torch.isfinite(src).all()))):
+            raise ValueError(f'Warp adapter checkpoint {key} dtype/shape/finite mismatch')
     ws=state.get('world_state')
     if not isinstance(ws,dict) or ws.get('mode') not in ('export_state_dict','world_arrays'):
         raise ValueError('Warp adapter checkpoint world_state mode mismatch')
@@ -46,5 +48,6 @@ def validate_warp_adapter_state_v416(env,state):
     for key,dst in dsts.items():
         src=srcs[key]
         if (not isinstance(src,torch.Tensor) or tuple(src.shape)!=tuple(dst.shape)
-                or src.detach().cpu().numpy().dtype!=np.dtype(env.wp.dtype_to_numpy(dst.dtype))):
-            raise ValueError(f'Warp checkpoint array {key} dtype/shape mismatch')
+                or src.detach().cpu().numpy().dtype!=np.dtype(env.wp.dtype_to_numpy(dst.dtype))
+                or (src.is_floating_point() and not bool(torch.isfinite(src).all()))):
+            raise ValueError(f'Warp checkpoint array {key} dtype/shape/finite mismatch')

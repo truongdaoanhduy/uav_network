@@ -71,7 +71,8 @@ class HiddenNormMATD3V421(CanonicalMATD3FP32):
 
     def update(self, batch):
         valid = self.adapter.get_alive_mask(batch['obs'], batch.get('alive_mask'))
-        if 'valid_mask' in batch:valid = valid & batch['valid_mask'].bool().unsqueeze(-1)
+        vm = batch.get('valid_mask')
+        if vm is not None:valid = valid & vm.reshape(valid.shape[0]).bool().unsqueeze(-1)
         with batchnorm_sample_mask(self.actor, valid.reshape(-1)), \
              batchnorm_sample_mask(self.critic, valid.any(-1)):
             result = super().update(batch)

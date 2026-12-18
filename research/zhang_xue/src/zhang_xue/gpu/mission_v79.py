@@ -295,6 +295,8 @@ class WarpParallelMissionV79:
                 ("v313_", "v329_", "v383_", "stats_")
             ):
                 arr.zero_()
+        for _sc in ('_v404_sender_compact6_scratch','_zhang_local_ds_scratch_v280','_zhang_obstacle3_v332_scratch'):
+            if hasattr(self, _sc): delattr(self, _sc)
 
     def reset(self, done: Optional[np.ndarray] = None, *, seed: int | None = None):
         if seed is not None:
@@ -325,9 +327,11 @@ class WarpParallelMissionV79:
     def _update_blackout_aoi_v395(self, blocked):
         from zhang_xue.gpu.kernels.blackout_aoi_v395 import update_blackout_aoi_timed_v413
         w=self.buffers;p=self.params
+        step_battery=(w['battery_pre_motion_v384'] if getattr(p,'zhang_reward_no_shield',False)
+                      and 'battery_pre_motion_v384' in w else w['battery'])
         self._launch(update_blackout_aoi_timed_v413,(self.envs,6),[
             w['positions'],w['blackout_aoi_steps'],w['blackout_staleness_norm'],
-            w['battery'],self.blackout_wp,len(self.blackouts),int(self.blackout_r),
+            step_battery,self.blackout_wp,len(self.blackouts),int(self.blackout_r),
             int(self.bo_stride),int(p.blackout_shape_id),blocked,w['failed'],
             float(p.blackout_theta_f_s),float(getattr(p,'dt_s',1.0))])
 
@@ -438,7 +442,7 @@ class WarpParallelMissionV79:
         # debit. Reject existing overflows before injecting into the queue.
         self._launch(reject_mac_overflow_v248,self.envs,[n.data['overflow'],w['step_blocked'],w['failed'],w['safety_reason']])
         self._launch(compute_dirty_dest_v67_unfailed, (self.envs, 6, 7), [n.state, n.dims,w['step_blocked']])
-        self._launch(resolve_compact3_v67_unfailed, (self.envs, 6), [n.state, n.dims, discrete, w["pos_xy"], n._dest_buf, w['failed'],w['mask']])
+        self._launch(resolve_compact3_v67_unfailed, (self.envs, 6), [n.state, n.dims, discrete, w["pos_xy"], n._dest_buf, w['step_blocked'],w['mask']])
         self._launch(inject_v67_unfailed, (self.envs, 6), [n.state, n.dims, n._dest_buf,w['step_blocked']])
         self._capture_hello_offers(w['step_blocked'])
         n.step(duration_us=1_000_000, max_events=p.max_events, tx_power_w=p.tx_power_w,

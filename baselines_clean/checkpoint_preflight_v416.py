@@ -37,8 +37,9 @@ def validate_optimizer_v416(optimizer,saved,label):
             for name in ('exp_avg','exp_avg_sq','max_exp_avg_sq'):
                 if name in values:
                     value=values[name]
-                    if not isinstance(value,torch.Tensor) or value.shape!=param.shape or value.dtype!=param.dtype:
-                        raise ValueError(f'Checkpoint {label} optimizer {name} dtype/shape mismatch')
+                    if (not isinstance(value,torch.Tensor) or value.shape!=param.shape or value.dtype!=param.dtype
+                            or (value.is_floating_point() and not bool(torch.isfinite(value).all()))):
+                        raise ValueError(f'Checkpoint {label} optimizer {name} dtype/shape/finite mismatch')
     if len(set(all_ids))!=len(all_ids) or not set(saved['state']).issubset(all_ids):
         raise ValueError(f'Checkpoint {label} optimizer parameter identity mismatch')
 
@@ -52,8 +53,9 @@ def validate_synthetic_state_v416(env,state):
         src=state.get(key);dst=getattr(env,'_'+key)
         if not isinstance(src,torch.Tensor) or src.shape!=dst.shape or src.dtype!=dst.dtype:
             raise ValueError(f'Synthetic checkpoint {key} dtype/shape mismatch')
-    generator=torch.Generator(device=env.device)
-    generator.set_state(state['gen_state'].cpu())
+    gen_state=state.get('gen_state')
+    if not isinstance(gen_state,torch.Tensor):raise ValueError('Synthetic checkpoint gen_state invalid')
+    torch.Generator(device=env.device).set_state(gen_state.cpu())
 
 
 def preflight_full_checkpoint_v416(ckpt,agent,replay,env,device):
@@ -76,32 +78,39 @@ def preflight_full_checkpoint_v416(ckpt,agent,replay,env,device):
         raise ValueError('Checkpoint model tensor names mismatch')
     for key,dst in actual.items():
         src=saved[key]
-        if not isinstance(src,torch.Tensor) or src.dtype!=dst.dtype:
-            raise ValueError(f'Checkpoint model {key} dtype mismatch')
-        if src.shape!=dst.shape and key not in ('rew_norm.G_r','env_noise_scales'):
-            raise ValueError(f'Checkpoint model {key} shape mismatch')
+        if (not isinstance(src,torch.Tensor) or src.dtype!=dst.dtype
+                or (src.is_floating_point() and not bool(torch.isfinite(src).all()))):
+            raise ValueError(f'Checkpoint model {key} dtype/finite mismatch')
+        if src.shape!=dst.shape:
+            if key not in ('rew_norm.G_r','env_noise_scales') or src.ndim!=dst.ndim or src.shape[0]<=0 or src.shape[1:]!=dst.shape[1:]:
+                raise ValueError(f'Checkpoint model {key} shape mismatch')
     validate_optimizer_v416(agent.actor_opt,ag.get('actor_opt'),'actor')
     validate_optimizer_v416(agent.critic_opt,ag.get('critic_opt'),'critic')
-    if int(ag.get('update_steps',-1))<0 or int(ckpt.get('step',-1))<0 or int(ckpt.get('total_updates',-1))<0:
-        raise ValueError('Checkpoint progress counters invalid')
-    try:
-        best=float(ckpt.get('best_eval_return',-float('inf')))
-    except (ValueError,TypeError,OverflowError) as exc:
-        raise ValueError('Checkpoint best_eval_return invalid') from exc
+    for c in (ag.get('update_steps'),ckpt.get('step'),ckpt.get('total_updates')):
+        if type(c) is not int or c<0:raise ValueError('Checkpoint progress counters invalid')
+    best_raw=ckpt.get('best_eval_return',-float('inf'))
+    if isinstance(best_raw,bool) or not isinstance(best_raw,(int,float)):
+        raise ValueError('Checkpoint best_eval_return invalid')
+    best=float(best_raw)
     if math.isnan(best) or best==float('inf'):
         raise ValueError('Checkpoint best_eval_return invalid')
     replay.validate_state_dict(ckpt.get('replay_state'))
     env.validate_state_dict(ckpt.get('env_state'))
     obs=ckpt.get('obs')
-    if not isinstance(obs,torch.Tensor) or tuple(obs.shape)!=(env.num_envs,env.num_agents,env.obs_dim) or obs.dtype!=torch.float32:
-        raise ValueError('Checkpoint policy observation dtype/shape mismatch')
+    if (not isinstance(obs,torch.Tensor) or tuple(obs.shape)!=(env.num_envs,env.num_agents,env.obs_dim)
+            or obs.dtype!=torch.float32 or not bool(torch.isfinite(obs).all())):
+        raise ValueError('Checkpoint policy observation dtype/shape/finite mismatch')
     rng=ckpt.get('rng_states')
     if not isinstance(rng,dict):raise ValueError('Checkpoint RNG states missing')
     try:
         random.Random(0).setstate(rng['python'])
         np.random.RandomState(0).set_state(rng['numpy'])
-        torch.Generator(device='cpu').set_state(rng['torch_cpu'].cpu())
-        if device.type=='cuda' and rng.get('torch_cuda') is not None:
-            torch.Generator(device=device).set_state(rng['torch_cuda'].cpu())
+        t_cpu=rng.get('torch_cpu')
+        if not isinstance(t_cpu,torch.Tensor):raise ValueError('Checkpoint CPU RNG missing')
+        torch.Generator(device='cpu').set_state(t_cpu.cpu())
+        if device.type=='cuda':
+            t_cuda=rng.get('torch_cuda')
+            if not isinstance(t_cuda,torch.Tensor):raise ValueError('Checkpoint CUDA RNG missing')
+            torch.Generator(device=device).set_state(t_cuda.cpu())
     except (ValueError,TypeError,RuntimeError,KeyError) as exc:
         raise ValueError('Checkpoint RNG state incompatible') from exc
