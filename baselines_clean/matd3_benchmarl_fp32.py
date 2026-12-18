@@ -29,6 +29,7 @@ class MATD3Config:
     gumbel_tau: float = 1.0
     grad_clip_norm: float = 10.0
     pre_tanh_reg: float = 0.0
+    reward_scale: float = 1.0
     motion_dim: int = 2
     alive_obs_idx: Optional[int] = 9
     project_xy: bool = True
@@ -59,6 +60,8 @@ class CanonicalMATD3FP32(nn.Module):
             config = MATD3Config(**merged)
 
         validate_pre_tanh_reg(config.pre_tanh_reg)
+        if isinstance(config.reward_scale, bool) or not math.isfinite(float(config.reward_scale)) or float(config.reward_scale) <= 0.0:
+            raise ValueError(f"reward_scale must be finite and positive, got {config.reward_scale!r}")
         self.cfg = config
         if config.xy_geometry not in ("box", "radial_disk"):
             raise ValueError(f"Unsupported XY geometry: {config.xy_geometry!r}")
@@ -217,7 +220,7 @@ class CanonicalMATD3FP32(nn.Module):
         obs = batch["obs"].to(dtype=torch.float32)
         next_obs = batch["next_obs"].to(dtype=torch.float32)
         act_cont = batch["act_cont"].to(dtype=torch.float32)
-        reward = batch["reward"].to(dtype=torch.float32)
+        reward = batch["reward"].to(dtype=torch.float32) * float(self.cfg.reward_scale)
         terminated = batch["terminated"].to(dtype=torch.float32)
         valid_sample = batch.get("valid_mask", None)
         priv = batch.get("privileged", None)

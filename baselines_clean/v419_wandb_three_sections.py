@@ -58,7 +58,7 @@ TRAIN_DIAGNOSTICS=(
     'td_error_abs_mean','q_gap_abs_mean','pre_tanh_sat_frac','xy_action_abs_mean',
     'alive_uav_steps','health_exposure_valid','oob_per_100_alive_steps',
     'collision_per_100_alive_steps','policy_probe_alive_count',
-    'policy_probe_xy_projection_rate','bn_running_stats_rms_drift',
+    'policy_probe_xy_projection_rate','policy_probe_radial_sat_rate','bn_running_stats_rms_drift',
     'xy_action_std','rf_hello_power_w','rf_data_power_w','rf_ack_power_w','silent_action_frac',
     *ENV_DIAGNOSTICS,'obs_normalization_enabled','reward_normalization_enabled',
     'replay_boundary_capacity','replay_boundary_ptr','replay_boundary_overflow_count',

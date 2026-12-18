@@ -11,10 +11,13 @@ ROOT = Path(__file__).resolve().parents[2]
 @dataclass(frozen=True)
 class SelectedBaselineV424(SelectedBaselineV423):
     schema: str = 'V424_SELECTED_BASELINE_1'
+    pre_tanh_reg: float = 0.001
+    reward_scale: float = 0.001
     boundary_mode: str = 'hard'
     ds_fusion_mode: str = 'zhang_max'
+    horizon: int = 400
     e_max_j: float = 220000.
-    matd3_xy_mapping: str = 'radial_tanh'
+    matd3_xy_mapping: str = 'legacy_projected'
 
 
 def main(argv=None):

@@ -1,2 +1,0 @@
-# Optional report rendering only; not learner runtime.
-matplotlib==3.10.8

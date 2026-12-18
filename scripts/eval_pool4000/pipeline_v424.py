@@ -20,8 +20,8 @@ def run(args, config):
             or architecture.get('source_digest') != _baseline_source_digest()
             or bank.get('source_digest') != architecture['source_digest']):
         raise ValueError('V424 bank architecture/profile/source mismatch')
-    if not smoke and (bank['stride'] != 150 or bank['horizon'] != 1000):
-        raise ValueError('Production requires Actor150 and horizon1000')
+    if not smoke and (bank['stride'] != config.actor_snapshot_stride or bank['horizon'] != config.horizon):
+        raise ValueError(f'Production requires Actor{config.actor_snapshot_stride} and horizon{config.horizon}')
     from scripts.eval_pool4000.coordinator import evaluation_source_digest
     from scripts.gpu.one_hop_checkpoint_v383 import source_digest
     evaluator = evaluation_source_digest()
@@ -64,8 +64,10 @@ def run(args, config):
     best = dict(best_actor_step=winner['vector_step'], best_actor_sha256=winner['actor_sha256'])
     _atomic_json(root/'best_validation.json', best); files.append('best_validation.json')
     _atomic_json(root/'v424_runtime_contract.json', architecture)
+    files.append('v424_runtime_contract.json')
     from baselines_clean.journal_v420 import append_records
     append_records(root/'validation_snapshots.jsonl', validations)
+    files.append('validation_snapshots.jsonl')
     from baselines_clean.telemetry_v424 import reporter, archiver
     if args.wandb_online:
         from baselines_clean.v419_wandb_three_sections import evaluation_points, build_test_payload

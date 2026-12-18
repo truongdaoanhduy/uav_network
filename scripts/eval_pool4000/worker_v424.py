@@ -67,7 +67,7 @@ def evaluate_wave(bank_dir, bank, architecture, snapshots, *, device, episodes, 
                 raise ValueError('V424 actor mapping differs from checkpoint declaration')
         states.append(payload['actor_state'])
     states += [states[-1]]*(size//episodes-len(states))
-    if device.type == 'cuda':
+    if device.type == 'cuda' and episodes >= 100:
         from scripts.eval_pool4000.memory_v421 import pool_capacity
         pool_capacity(int(torch.cuda.mem_get_info(device)[0]), requested_envs=size)
     reference = make_world_v424(num_envs=1, horizon=bank['horizon'], device=device, seed=seed)

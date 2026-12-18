@@ -1,9 +1,0 @@
-Warp CUDA warning: Could not find or load the NVIDIA CUDA driver. GPU execution will not be available.
-Warp 1.18.0 initialized:
-   CUDA Toolkit 13.4, CUDA driver not available (NVRTC compilation available)
-   Devices:
-     "cpu"      : "x86_64"
-   Kernel cache:
-     /home/aduy/.cache/warp/1.18.0
-Module zhang_xue.gpu.zhang_no_shield_v284 6de7eff load on device 'cpu' took 3583.67 ms  (compiled)
-D1-01: collision_count= 1 expected=1 (living UAV sees depleted UAV)

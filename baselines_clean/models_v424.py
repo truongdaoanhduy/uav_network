@@ -11,7 +11,7 @@ from baselines_clean.masac_components_v414 import radial_tanh_squash_and_log_det
 
 @dataclass
 class MATD3ConfigV424(HiddenNormMATD3ConfigV421):
-    xy_mapping_v424: str = 'radial_tanh'
+    xy_mapping_v424: str = 'legacy_projected'
     experiment_version: str = 'V424_HARD_BOUNDARY_ZHANG_MAX_1'
 
 
@@ -48,7 +48,7 @@ class MATD3V424(MATD3V423):
         self.target_actor = GeometryActorV424(self.target_actor, cfg.xy_mapping_v424)
 
 
-def build_model_v424(algo, *, xy_mapping='radial_tanh', **kwargs):
+def build_model_v424(algo, *, xy_mapping='legacy_projected', **kwargs):
     if algo == 'masac':
         if xy_mapping != 'radial_tanh':
             raise ValueError('MASAC already uses its exact radial-tanh density mapping')
@@ -60,6 +60,4 @@ def build_model_v424(algo, *, xy_mapping='radial_tanh', **kwargs):
     defaults = dict(hidden_norm='batchnorm', xy_geometry='radial_disk', tau=.01,
                     p_min_w=.025, p_max_w=.1, power_cap_w=.1)
     defaults.update(kwargs)
-    if defaults.get('pre_tanh_reg', 0.) != 0.:
-        raise ValueError('V424 paired trial retains pre-Tanh=0')
     return MATD3V424(xy_mapping_v424=xy_mapping, **defaults)

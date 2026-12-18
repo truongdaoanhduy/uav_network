@@ -53,4 +53,8 @@ def load_full_checkpoint_v424(path, *, args, agent, replay, env, device):
         ('_training_diagnostics_restored_v421', 'training_diagnostics_state_v421'),
         ('_training_window_restored_v421', 'training_window_state_v421')):
         setattr(env, attr, saved.get(key))
-    return obs, saved['step'], saved['total_updates'], saved.get('last_eval'), saved['best_eval_return']
+    out = (obs, saved['step'], saved['total_updates'], saved.get('last_eval'), saved['best_eval_return'])
+    del saved
+    if device.type == 'cuda':
+        torch.cuda.empty_cache()
+    return out

@@ -7,7 +7,8 @@ observation_normalization: false
 reward_normalization: false
 reward_mode: auto
 reward_debit_refund: false
-pre_tanh_reg: 0.0
+pre_tanh_reg: 0.001
+reward_scale: 0.001
 pre_tanh_reduction: agent_mean
 train_envs: 1024
 batch_size: 2048
@@ -15,7 +16,7 @@ replay_capacity: 1000000
 boundary_capacity: 0
 utd: 4
 tau: 0.01
-horizon: 1000
+horizon: 400
 actor_snapshot_stride: 150
 eval_backend: pool4000
 eval_envs_per_gpu: 4000
@@ -27,4 +28,4 @@ network_rule: v422_no_route
 boundary_mode: hard
 ds_fusion_mode: zhang_max
 e_max_j: 220000.0
-matd3_xy_mapping: radial_tanh
+matd3_xy_mapping: legacy_projected

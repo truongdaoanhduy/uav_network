@@ -32,7 +32,10 @@ def effective_args(cli, config):
         contact_rule=config.contact_rule, reward_mode=config.reward_mode, compile=False,
         eval_envs=0, eval_interval=0, eval_horizon=config.horizon,
         actor_snapshot_every=config.actor_snapshot_stride, training_fig10_metrics=True,
-        training_top20=True, pre_tanh_reg=0., warmup_outer_steps=4)
+        training_top20=True,
+        pre_tanh_reg=(float(config.pre_tanh_reg) if cli.algo == 'matd3' else 0.),
+        reward_scale=(float(config.reward_scale) if cli.algo == 'matd3' else 1.),
+        warmup_outer_steps=4)
     if cli.profile == 'smoke':
         args.__dict__.update(num_envs=2, batch_size=8, replay_capacity=64,
             horizon=8, eval_horizon=8, actor_snapshot_every=4, log_interval=4,
@@ -61,9 +64,13 @@ def run(cli, config):
     env = make_world_v424(num_envs=args.num_envs, horizon=args.horizon,
                          device=device, seed=args.seed)
     env.strict_host_checks = bool(args.strict_host_checks)
+    model_extra = (dict(pre_tanh_reg=float(config.pre_tanh_reg),
+                        reward_scale=float(config.reward_scale))
+                   if args.algo == 'matd3' else {})
     model = build_model_v424(args.algo, device=device, num_agents=6,
         obs_dim=91, cont_dim=5, disc_dim=8,
-        xy_mapping=(cli.xy_mapping or config.matd3_xy_mapping) if args.algo == 'matd3' else 'radial_tanh')
+        xy_mapping=(cli.xy_mapping or config.matd3_xy_mapping) if args.algo == 'matd3' else 'radial_tanh',
+        **model_extra)
     replay = build_replay_buffer(args.num_envs, args.replay_steps_per_env, 6,
                                 91, 5, 8, device, boundary_capacity=0)
     health = HealthDiagnosticsV424(device)

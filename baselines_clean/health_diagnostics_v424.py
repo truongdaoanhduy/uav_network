@@ -20,13 +20,15 @@ class HealthDiagnosticsV424:
         alive = model.adapter.get_alive_mask(obs)
         denominator = alive.float().sum()
         projected = torch.zeros((), dtype=torch.float32, device=obs.device)
+        radial_sat = torch.zeros((), dtype=torch.float32, device=obs.device)
         # This is a probe of the current actor on the latest rollout observations,
         # not an estimate of all executed actions during this logging window.
         if hasattr(model.cfg, "xy_mapping_v424"):
             with batchnorm_inference(model.actor):
                 raw, _ = model.actor(obs)
-            projected = ((raw[..., :2].norm(dim=-1)>1.) & alive).float().sum()
-            projected = projected / denominator.clamp_min(1.)
+            xy_norm = raw[..., :2].norm(dim=-1)
+            projected = ((xy_norm>1.) & alive).float().sum() / denominator.clamp_min(1.)
+            radial_sat = ((xy_norm>0.99505475) & alive).float().sum() / denominator.clamp_min(1.)
         squared = torch.zeros_like(projected)
         elements = 0
         for name in ("actor", "critic"):
@@ -42,9 +44,9 @@ class HealthDiagnosticsV424:
         n, oob, collisions = self.counts.unbind()
         measured = torch.stack((n.clone(), (n>0).float(),
             100.*oob/n.clamp_min(1.), 100.*collisions/n.clamp_min(1.),
-            denominator, projected, (squared/max(1,elements)).sqrt())).cpu().tolist()
+            denominator, projected, radial_sat, (squared/max(1,elements)).sqrt())).cpu().tolist()
         self.counts.zero_()
         return dict(zip(("alive_uav_steps", "health_exposure_valid",
             "oob_per_100_alive_steps", "collision_per_100_alive_steps",
             "policy_probe_alive_count", "policy_probe_xy_projection_rate",
-            "bn_running_stats_rms_drift"), measured))
+            "policy_probe_radial_sat_rate", "bn_running_stats_rms_drift"), measured))

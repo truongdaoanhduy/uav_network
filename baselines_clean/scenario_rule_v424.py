@@ -79,4 +79,6 @@ class ScenarioRuleV424:
         self.world.params = self.original_params
         del self.world.buffers['v424_boundary_attempts']
         del self.world._scenario_rule_v424
+        self.original.clear()
+        self.wrapped.clear()
         self.closed = True

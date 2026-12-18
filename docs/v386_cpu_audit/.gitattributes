@@ -1,3 +1,0 @@
-CPU_EVIDENCE/*.log -diff
-ORIGINAL_AUDIT/** -diff
-*.csv -diff

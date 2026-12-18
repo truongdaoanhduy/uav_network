@@ -1,5 +1,0 @@
-{
-  "algorithm": "matd3",
-  "description": "Prototype stabilization: reward_scale .01 and soft raw continuous-logit L2 .05. No hard cap; vanilla remains the algorithm control.",
-  "config": {"agents": 6, "obs_dim": 90, "cont_dim": 4, "disc_dim": 8, "alive_index": 9, "hidden": 256, "activation": "tanh", "reward_scale": 0.01, "logit_l2_weight": 0.05}
-}
