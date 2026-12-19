@@ -23,7 +23,8 @@ if [[ -n "${HF_LOG_REPO:-}" ]]; then
   EXTRA_FLAGS+=(--hf-log-repo "$HF_LOG_REPO" --hf-log-visibility "${HF_LOG_VISIBILITY:-public}" --hf-sync-artifacts)
 fi
 latest_bank_dir() {
-  find "$1" -maxdepth 3 -path "*/actor_bank/manifest.json" -printf "%T@ %h\n" 2>/dev/null     | sort -n | tail -n 1 | cut -d' ' -f2-
+  [[ -d "${1:-}" ]] || return 0
+  find "$1" -maxdepth 3 -path "*/actor_bank/manifest.json" -printf "%T@ %h\n" 2>/dev/null     | sort -n | tail -n 1 | cut -d' ' -f2- || true
 }
 manifest_complete() {
   [[ -n "${1:-}" && -f "$1" ]] || return 1
@@ -46,7 +47,10 @@ manifest_complete "${MATD3_BANK}/manifest.json" || {
 MASAC_BANK=$(latest_bank_dir "$MASAC_DIR")
 if ! manifest_complete "${MASAC_BANK}/manifest.json"; then
   RESUME_ARGS=()
-  LATEST_SESSION=$(find "$MASAC_DIR" -maxdepth 2 -name "session.pt" -printf "%T@ %p\n" 2>/dev/null     | sort -n | tail -n 1 | cut -d' ' -f2-)
+  LATEST_SESSION=""
+  if [[ -d "$MASAC_DIR" ]]; then
+    LATEST_SESSION=$(find "$MASAC_DIR" -maxdepth 2 -name "session.pt" -printf "%T@ %p\n" 2>/dev/null       | sort -n | tail -n 1 | cut -d' ' -f2- || true)
+  fi
   if [[ -n "$LATEST_SESSION" && -f "$LATEST_SESSION" ]]; then
     RESUME_ARGS+=(--resume-from "$LATEST_SESSION")
   fi
