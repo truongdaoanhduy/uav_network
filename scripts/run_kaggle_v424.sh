@@ -9,12 +9,13 @@ set -euo pipefail
 REPO="${REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
 PY="${PY:-python3}"
 ALGO="${ALGO:-matd3}"
+PROFILE="${PROFILE:-production}"
 OUTER_STEPS="${OUTER_STEPS:-12000}"
 SESSION_CKPT_EVERY="${SESSION_CKPT_EVERY:-1000}"
 DEVICE="${DEVICE:-cuda:0}"
 WORK_ROOT="${WORK_ROOT:-/kaggle/working/uav_v424}"
 RUN_NAME="${RUN_NAME:-v424_${ALGO}_seed44}"
-HF_LOG_REPO="${HF_LOG_REPO:-duy95/uav-search-checkpoints}"
+HF_LOG_REPO="${HF_LOG_REPO:-duy95/uav-search-diagnostics}"
 HF_RUN_PREFIX="${HF_RUN_PREFIX:-}"
 RESUME_FROM_HF="${RESUME_FROM_HF:-0}"
 RUN_EVAL="${RUN_EVAL:-1}"
@@ -56,7 +57,7 @@ cd "$REPO"
 echo "[Kaggle V424] Training ALGO=${ALGO} OUTER_STEPS=${OUTER_STEPS} HF=${HF_LOG_REPO} (PUBLIC)"
 "$PY" -u -m scripts.presets.selected_v424 train \
   --algo "$ALGO" \
-  --profile production \
+  --profile "$PROFILE" \
   --device "$DEVICE" \
   --outer-steps "$OUTER_STEPS" \
   --xy-mapping box_tanh \
@@ -77,7 +78,7 @@ if [[ "$RUN_EVAL" == "1" ]]; then
   echo "[Kaggle V424] Evaluating actor_bank=${BANK_DIR} -> ${EVAL_DIR}"
   "$PY" -u -m scripts.presets.selected_v424 evaluate \
     --algo "$ALGO" \
-    --profile production \
+    --profile "$PROFILE" \
     --device "$DEVICE" \
     --bank-dir "$BANK_DIR" \
     --output-dir "$EVAL_DIR" \
