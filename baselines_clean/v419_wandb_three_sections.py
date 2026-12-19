@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -257,6 +258,7 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
                   resume='allow',mode=mode,job_type='three_sections_diagnostics',
                   config={'algo':algo,'seed':seed,**(config or {})},
                   save_code=False,settings=wandb_module.Settings(
+                      base_url=os.environ.get('WANDB_BASE_URL','https://api.wandb.ai'),
                       console='off',disable_code=True,disable_git=True,
                       disable_job_creation=True,x_disable_stats=False,
                       x_disable_machine_info=False,init_timeout=20,finish_timeout=20))
