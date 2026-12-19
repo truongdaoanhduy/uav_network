@@ -27,7 +27,7 @@
   "baselines_clean/events_v422.py": "2805b26077dd2a141cd1aff7a6a98331a14634f813bc1a9c2ce6258b13fcfbe9",
   "baselines_clean/gpu_ring_replay_1m_fp32.py": "4650ca79742aa8f8ad8aaf000700569974ef40d60c2fe644f743ce757413fae0",
   "baselines_clean/health_diagnostics_v424.py": "a0e16de36073649f7988a3691051d7346a1ced43ab606f85bde785570689bef1",
-  "baselines_clean/hf_artifact_sync_v425.py": "c66757a11bc671b5ac52e93777e06bed0ae84b0741b858c0d734e26264423bbd",
+  "baselines_clean/hf_artifact_sync_v425.py": "5b97aa4e6ec81ce9cb520ec6611611344baf9c7a3742cbb89a51993c7c0f0181",
   "baselines_clean/hidden_norm_v421.py": "2a6f14974ec2dbab73cd95fe63e0aad0bfb582568837a94b8a5282415bbf2a22",
   "baselines_clean/journal_replace_v420.py": "846dd256d933177503e00cef8ea6ece576a8fd41a15e4e55fec328e43cdd820b",
   "baselines_clean/journal_v420.py": "b14b5a9e12467e721f975f9c42c0032a999bce942ff3cb16553ffe15a7b00c94",

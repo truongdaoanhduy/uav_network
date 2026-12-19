@@ -222,8 +222,9 @@ def download_resume_bundle_v425(
     if api is None:
         api = HfApi(token=tok)
 
-    resolved_prefix = prefix.strip('/') if prefix else None
-    if not resolved_prefix:
+    from huggingface_hub.errors import EntryNotFoundError
+
+    def _resolve_from_latest_pointer() -> str:
         if not run_name:
             raise ValueError('Provide --hf-run-prefix or a checkpoint directory name for --resume-from-hf')
         ptr_local = hf_hub_download(
@@ -231,12 +232,28 @@ def download_resume_bundle_v425(
             filename=f'runs/{run_name}/{LATEST_POINTER}', token=tok,
         )
         ptr = json.loads(Path(ptr_local).read_text(encoding='utf8'))
-        resolved_prefix = str(ptr['prefix']).strip('/')
+        return str(ptr['prefix']).strip('/')
 
-    manifest_local = hf_hub_download(
-        repo_id=repo_id, repo_type='dataset',
-        filename=f'{resolved_prefix}/{MANIFEST_FILE}', token=tok,
-    )
+    resolved_prefix = prefix.strip('/') if prefix else None
+    manifest_local = None
+    if resolved_prefix:
+        try:
+            manifest_local = hf_hub_download(
+                repo_id=repo_id, repo_type='dataset',
+                filename=f'{resolved_prefix}/{MANIFEST_FILE}', token=tok,
+            )
+        except EntryNotFoundError:
+            if not run_name:
+                raise
+            resolved_prefix = _resolve_from_latest_pointer()
+    else:
+        resolved_prefix = _resolve_from_latest_pointer()
+
+    if manifest_local is None:
+        manifest_local = hf_hub_download(
+            repo_id=repo_id, repo_type='dataset',
+            filename=f'{resolved_prefix}/{MANIFEST_FILE}', token=tok,
+        )
     manifest = json.loads(Path(manifest_local).read_text(encoding='utf8'))
     files_meta: dict[str, dict[str, Any]] = manifest.get('files', {})
     if 'session.pt' not in files_meta:
@@ -256,16 +273,26 @@ def download_resume_bundle_v425(
         if _sha256_stream(target) != meta['sha256']:
             raise ValueError(f'SHA-256 mismatch for downloaded HF artifact: {rel}')
 
-    # Also pull compressed Fig10 archives so TrainingFig10Metrics lossless history validates.
+    # Also pull compressed Fig10/training shards (.shards and legacy .archive) so lossless history carries forward.
     try:
         log_manifest_local = hf_hub_download(
             repo_id=repo_id, repo_type='dataset',
             filename=f'{resolved_prefix}/archive_manifest_v421.json', token=tok,
         )
+    except EntryNotFoundError:
+        log_manifest_local = None
+    if log_manifest_local is not None:
         log_files = json.loads(Path(log_manifest_local).read_text(encoding='utf8')).get('files', {})
-        for rel in log_files:
-            if not (rel.startswith('fig10_training_episodes.jsonl.archive/')
-                    or rel.startswith('fig10_training_windows.jsonl.archive/')):
+        allowed_prefixes = (
+            'fig10_training_episodes.jsonl.shards/',
+            'fig10_training_windows.jsonl.shards/',
+            'training_diagnostics.jsonl.shards/',
+            'fig10_training_episodes.jsonl.archive/',
+            'fig10_training_windows.jsonl.archive/',
+            'training_diagnostics.jsonl.archive/',
+        )
+        for rel, expected_sha in log_files.items():
+            if not rel.startswith(allowed_prefixes):
                 continue
             cached = hf_hub_download(
                 repo_id=repo_id, repo_type='dataset',
@@ -274,9 +301,10 @@ def download_resume_bundle_v425(
             target = dest / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(Path(cached).read_bytes())
+            if isinstance(expected_sha, str) and len(expected_sha) == 64:
+                if _sha256_stream(target) != expected_sha:
+                    raise ValueError(f'SHA-256 mismatch for downloaded HF log shard: {rel}')
         _restore_jsonl_from_zst_archives(dest)
-    except Exception:
-        pass
 
     return dest / 'session.pt'
 
