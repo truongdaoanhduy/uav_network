@@ -32,7 +32,7 @@ class MATD3Config:
     reward_scale: float = 1.0
     motion_dim: int = 2
     alive_obs_idx: Optional[int] = 9
-    project_xy: bool = True
+    project_xy: bool = False
     power_cap_w: float = 0.1
     p_min_w: float = 0.025
     p_max_w: float = 0.1

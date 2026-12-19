@@ -23,7 +23,8 @@ class HealthDiagnosticsV424:
         radial_sat = torch.zeros((), dtype=torch.float32, device=obs.device)
         # This is a probe of the current actor on the latest rollout observations,
         # not an estimate of all executed actions during this logging window.
-        if hasattr(model.cfg, "xy_mapping_v424"):
+        from baselines_clean.matd3_benchmarl_fp32 import CanonicalMATD3FP32
+        if isinstance(model, CanonicalMATD3FP32):
             with batchnorm_inference(model.actor):
                 action, _, pre_act = model.actor(obs, return_preactivation=True)
             xy_norm = action[..., :2].norm(dim=-1)

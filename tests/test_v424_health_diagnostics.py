@@ -9,7 +9,7 @@ from tests.test_v424_radial_actor import model
 @pytest.mark.parametrize("algo, projected", [("matd3", 1.), ("masac", 1.)])
 def test_health_probe_preserves_training_state_and_uses_alive_exposure(algo, projected):
     from baselines_clean.health_diagnostics_v424 import HealthDiagnosticsV424
-    m = model("legacy_projected", algo=algo)
+    m = model("box_tanh", algo=algo)
     with torch.no_grad():
         head = m.actor.mlp.net[-1]
         head.weight.zero_()

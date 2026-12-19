@@ -208,7 +208,7 @@ class MASACConfig:
     p_max_w: float = 0.1
     silent_idx: int = 0
     fixed_rf_power_w: Optional[Tuple[Optional[float], ...]] = None
-    project_xy: bool = True
+    project_xy: bool = False
     xy_geometry: str = "box"
 
 

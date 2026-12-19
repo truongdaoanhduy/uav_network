@@ -9,7 +9,7 @@ Architecture locked by Adjudicators 2C & 3C:
   ``disc_dim=8``) action spaces:
   * Safe masked ST-Gumbel-Softmax (add Gumbel noise / tau FIRST, THEN mask with -inf).
   * Deterministic masked argmax for target discrete actions (no noisy Gumbel in target).
-  * Optional differentiable XY unit-disk projection (``project_xy=True`` by default).
+  * Pure box tanh by default (``project_xy=False``) matching TD3/MATD3/SAC & BenchMARL.
   * Full alive-masking: dead agents output zero flight, ``P_min = -1.0`` RF power, and
     ``SILENT (0)`` route, and are masked out of actor loss.
 - Clipped double-Q target using ``terminated`` ONLY (never ``truncated``).
@@ -87,7 +87,7 @@ class Neighbor82ActionAdapter:
         disc_dim: int = 8,
         motion_dim: int = 2,
         alive_obs_idx: Optional[int] = 9,
-        project_xy: bool = True,
+        project_xy: bool = False,
         power_cap_w: float = 0.1,
         p_min_w: float = 0.025,
         p_max_w: float = 0.1,  # Same physical range as the canonical 3RF world.

@@ -75,7 +75,7 @@ def test_health_probe_detects_diagonal_pre_tanh_saturation_without_mutation():
     from baselines_clean.health_diagnostics_v424 import HealthDiagnosticsV424
     from baselines_clean.v419_wandb_three_sections import TRAIN_DIAGNOSTICS
     assert "policy_probe_radial_sat_rate" in TRAIN_DIAGNOSTICS
-    m = model("legacy_projected")
+    m = model("box_tanh")
     with torch.no_grad():
         m.actor.mlp.net[-1].weight.zero_()
         m.actor.mlp.net[-1].bias.fill_(10.)
@@ -105,8 +105,9 @@ def test_matd3_option1_pre_tanh_reg_and_reward_scale_validation():
                          reward_scale=float('nan'))
 
     m = build_model_v424('matd3', device='cpu', num_agents=6, obs_dim=91, cont_dim=5, disc_dim=8,
-                         xy_mapping='legacy_projected', pre_tanh_reg=1e-3, reward_scale=1e-3)
-    assert m.cfg.xy_mapping_v424 == 'legacy_projected'
+                         xy_mapping='box_tanh', pre_tanh_reg=1e-3, reward_scale=1e-3)
+    assert m.cfg.xy_mapping_v424 == 'box_tanh'
+    assert m.cfg.project_xy is False
     assert m.cfg.pre_tanh_reg == 1e-3 and m.cfg.reward_scale == 1e-3
     g = torch.Generator().manual_seed(7)
     obs = torch.randn(8, 6, 91, generator=g)

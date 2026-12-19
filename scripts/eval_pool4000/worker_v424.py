@@ -60,10 +60,12 @@ def evaluate_wave(bank_dir, bank, architecture, snapshots, *, device, episodes, 
                 raise ValueError('V424 actor metadata mismatch: '+key)
         if payload.get('vector_step') != snapshot['vector_step']:
             raise ValueError('V424 actor step mismatch')
+        if architecture['model_config'].get('project_xy', False):
+            raise ValueError('V424 box_tanh requires project_xy=False')
         if architecture['algo'] == 'matd3':
             mapping=snapshot.get('xy_mapping_v424', architecture['model_config']['xy_mapping_v424'])
-            if mapping!='legacy_projected':
-                raise ValueError('V424 actor mapping must be legacy_projected (radial_tanh removed)')
+            if mapping!='box_tanh':
+                raise ValueError('V424 actor mapping must be box_tanh (BenchMARL/original tanh)')
         states.append(payload['actor_state'])
     states += [states[-1]]*(size//episodes-len(states))
     if device.type == 'cuda' and episodes >= 100:

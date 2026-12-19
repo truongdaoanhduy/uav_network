@@ -28,4 +28,4 @@ network_rule: v422_no_route
 boundary_mode: hard
 ds_fusion_mode: zhang_max
 e_max_j: 220000.0
-matd3_xy_mapping: legacy_projected
+matd3_xy_mapping: box_tanh

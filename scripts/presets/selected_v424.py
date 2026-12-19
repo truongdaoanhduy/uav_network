@@ -19,7 +19,7 @@ class SelectedBaselineV424(SelectedBaselineV423):
     horizon: int = 400
     actor_snapshot_stride: int = 100
     e_max_j: float = 220000.
-    matd3_xy_mapping: str = 'legacy_projected'
+    matd3_xy_mapping: str = 'box_tanh'
 
 
 def main(argv=None):
@@ -30,7 +30,7 @@ def main(argv=None):
     p.add_argument('--profile', choices=('production', 'smoke'), default='production')
     p.add_argument('--device', default='cuda:0')
     p.add_argument('--outer-steps', type=int)
-    p.add_argument('--xy-mapping', choices=('legacy_projected',))
+    p.add_argument('--xy-mapping', choices=('box_tanh',))
     p.add_argument('--checkpoint-dir', type=Path)
     p.add_argument('--bank-dir', type=Path)
     p.add_argument('--output-dir', type=Path)
