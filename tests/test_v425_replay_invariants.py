@@ -1,0 +1,25 @@
+"""Terminal states remain sampleable through repeated wraps on CPU and CUDA."""
+import pytest
+import torch
+from baselines_clean.unified_e2e_agents_v414 import build_replay_buffer
+
+
+@pytest.mark.parametrize('device', ['cpu', 'cuda:0'])
+@pytest.mark.parametrize('all_terminal', [False, True])
+def test_full_boundary_capacity_preserves_next_state_after_wrap(device, all_terminal):
+    if device.startswith('cuda') and not torch.cuda.is_available():
+        pytest.skip('CUDA is required')
+    replay = build_replay_buffer(2, 5, 2, 12, 2, 0, torch.device(device))
+    assert replay.boundary_capacity == replay.capacity == 10
+    for step in range(23):
+        code = torch.arange(2, device=device, dtype=torch.float32) + 2*step
+        obs = code[:, None, None].expand(2, 2, 12).clone()
+        nxt = obs + (0.5 if all_terminal else 2.)
+        replay.add_step(obs=obs, next_obs=nxt,
+            act_cont=torch.zeros(2, 2, 2, device=device), reward=code,
+            terminated=torch.full((2,), all_terminal, device=device),
+            truncated=torch.zeros(2, dtype=torch.bool, device=device))
+    sample = replay.sample(512)
+    assert bool(sample['valid_mask'].all())
+    assert bool((sample['obs'][..., 0] >= 36).all())
+    assert torch.equal(sample['next_obs'], sample['obs'] + (0.5 if all_terminal else 2.))

@@ -1,19 +1,21 @@
 {
-  "schema": "V419_RTB_CORRECTIONS",
-  "date_local": "2026-12-15",
+  "schema": "V425_V424_H1_AUDIT_RELEASE_1",
+  "date_local": "2026-12-19",
   "timezone": "Asia/Saigon",
-  "base_commit": "37575d0efd6fcb049ba8a0c5027bd9631cfe9936",
-  "branch": "fix/v419-boundary-retry-poll-20261215",
-  "pushed": false,
-  "merged_to_main": false,
-  "source_lock": "research/zhang_xue/SCENARIO_LOCK_V419.json",
-  "immutable_parent_lock": "research/zhang_xue/SCENARIO_LOCK_V418.json",
-  "runbook": "docs/V419_RTB_FIXES_VI.md",
-  "convergence_in_scope": false,
-  "corrections": [
-    "RTB-01 FP32 centered slab geometry",
-    "RTB-02 retry busy poll waits slot_us"
-  ],
-  "parent_release_metadata_sha256": "f3d556ea2088b14c1db050787d635cdfb700364a19e01d160c991c490c38ecb2",
-  "verification_evidence": "V419 delivery report and original RED/GREEN/JUnit logs; V418 statistics are not reused as V419 test results"
+  "base_commit": "74f01d4dad8ef1eec0da8d281a177eea48588297",
+  "branch": "audit/v425-fullflow-20261219",
+  "active_entrypoint": "python -m scripts.presets.selected_v424",
+  "active_config": "configs/baselines/selected_v424.yaml",
+  "experiment_version": "V424_HARD_BOUNDARY_ZHANG_MAX_1",
+  "retained_source_verification": "bash setup.sh --qa",
+  "historical_cli_reference_commit": "74f01d4dad8ef1eec0da8d281a177eea48588297",
+  "immutable_parent_lock": "research/zhang_xue/SCENARIO_LOCK_V420.json",
+  "historical_lock_scope": "Original full-tree checkouts; not the retained slim release",
+  "runtime_profiles": {
+    "cpu": "requirements/cpu.txt",
+    "gpu": "requirements.txt",
+    "optional": "requirements/extras.txt"
+  },
+  "convergence_verified": false,
+  "evidence": "Fresh CPU/CUDA audit tests and separate production runtime evidence; historical test totals are not reused"
 }

@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""ONE supported full-flow network configuration for the UAV research project.
+"""Historical library helpers; this CLI is retired in V425.
+
+ONE supported full-flow network configuration for the UAV research project.
 
 Network: pinned UavNetSim IEEE 802.11b/CSMA-CA, analytic A2A,
          ONE channel, DSDV, queue=200, ACK/retry/TTL and GCS metrics.
@@ -311,34 +313,9 @@ def make_compact_summary(result:dict)->dict:
     }
 
 
-def main(argv:list[str]|None=None)->int:
-    args=list(sys.argv[1:] if argv is None else argv)
-    try:
-        parsed=_cli(args)
-        cmd=build_command(args)
-        source=verify_profile_source()
-    except (ValueError,FileNotFoundError,RuntimeError) as exc:
-        print('V313 source/flow guard failed: '+str(exc),file=sys.stderr)
-        return 2
-    if parsed.dry_run:
-        print(json.dumps(source,indent=2))
-        print(shlex.join(cmd))
-        return 0
-    # Native runner writes immutable full provenance. After a real successful
-    # run, emit one small human-readable summary for the canonical workflow.
-    proc=subprocess.run(cmd,cwd=ROOT,check=False)
-    if proc.returncode:
-        return proc.returncode
-    with parsed.output.open(encoding='utf-8') as f:
-        result=json.load(f)
-    summary=make_compact_summary(result)
-    out=parsed.output.with_suffix('.summary.json')
-    # Fail rather than overwrite someone else's summary.
-    with out.open('x',encoding='utf-8') as f:
-        json.dump(summary,f,indent=2,ensure_ascii=False,allow_nan=False)
-        f.write('\n')
-    print('V313_SINGLE_FLOW_SUMMARY='+str(out))
-    return 0
+def main(argv=None):
+    from scripts.historical_cli_v425 import retired
+    return retired(__file__)
 
 
 if __name__=='__main__':

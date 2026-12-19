@@ -6,6 +6,7 @@ from baselines_clean.v419_actor_bank import read_bank, _atomic_json, sha256_file
 from baselines_clean.unified_e2e_common_v414 import _baseline_source_digest
 from scripts.v419_deferred_val100_test1000 import rank_validation, VAL_SEED, TEST_SEED
 from scripts.eval_pool4000.worker_v424 import evaluate_wave
+from baselines_clean.v419_top20_training import read_top20
 
 
 def run(args, config):
@@ -14,6 +15,17 @@ def run(args, config):
     bank = read_bank(bank_dir)
     if not bank.get('snapshots'):
         raise ValueError('V424 actor bank contains no snapshots')
+    top_dir = bank_dir.parent/'top20_bank'
+    top_bank = read_top20(top_dir) if top_dir.exists() else None
+    if top_bank is not None:
+        meta = {k: v for k, v in bank.items()
+                if k not in ('snapshots', 'complete', 'final_step')}
+        if top_bank['actor_meta'] != meta or top_bank['final_step'] != bank['final_step']:
+            raise ValueError('V424 Top20 architecture/source/final-step mismatch')
+    periodic_steps = {s['vector_step'] for s in bank['snapshots']}
+    extra_candidates = sorted((s for s in (top_bank['candidates'] if top_bank else [])
+                               if s['vector_step'] not in periodic_steps),
+                              key=lambda s: s['vector_step'])
     architecture = json.loads((bank_dir/'architecture_v424.json').read_text())
     smoke = args.profile == 'smoke'
     if (architecture.get('schema') != 'V424_ARCHITECTURE_1'
@@ -31,7 +43,7 @@ def run(args, config):
         raise ValueError('V424 physics source differs from training')
     episodes = 4 if smoke else config.validation_episodes
     tests = 8 if smoke else config.test_episodes
-    fingerprint = hashlib.sha256(json.dumps([bank, architecture, args.profile, evaluator,
+    fingerprint = hashlib.sha256(json.dumps([bank, top_bank, architecture, args.profile, evaluator,
         episodes, tests, float(config.e_max_j)], sort_keys=True).encode()).hexdigest()
     receipt = root/'complete_v424.json'
     if receipt.exists():
@@ -65,22 +77,38 @@ def run(args, config):
                 raise ValueError('Validation cohort case_map_sha256 drifted across waves')
             name = f'validation_step{row["vector_step"]:08d}.json'
             _atomic_json(root/name, row); files.append(name); validations.append(row)
-    selected = sorted(validations, key=rank_validation, reverse=True)[:20]
-    _atomic_json(root/'top20_validation.json', dict(candidates=selected,
+    eligible = [(row, snap, bank_dir, 'periodic')
+                for row, snap in zip(validations, bank['snapshots'])]
+    extra_validations = []
+    for offset in range(0, len(extra_candidates), max_jobs):
+        snapshots = extra_candidates[offset:offset+max_jobs]
+        wave = evaluate_wave(top_dir, bank, architecture, snapshots, device=args.device,
+            episodes=episodes, seed=VAL_SEED, smoke=smoke, e_max_j=config.e_max_j)
+        for row, snap in zip(wave, snapshots):
+            if row.get('case_map_sha256') != validations[0].get('case_map_sha256'):
+                raise ValueError('Top20 validation cohort case_map_sha256 differs')
+            name = f'validation_top20_step{row["vector_step"]:08d}.json'
+            _atomic_json(root/name, row); files.append(name); extra_validations.append(row)
+            eligible.append((row, snap, top_dir, 'top20_selection_only'))
+    selected = sorted(eligible, key=lambda item: rank_validation(item[0]), reverse=True)[:20]
+    _atomic_json(root/'top20_validation.json', dict(candidates=[item[0] for item in selected],
         ranking='V419_predeclared_mission_first', heldout_used_for_selection=False))
     files.append('top20_validation.json')
-    winner = selected[0]
-    snapshot = next(s for s in bank['snapshots'] if s['vector_step'] == winner['vector_step'])
-    heldout = evaluate_wave(bank_dir, bank, architecture, [snapshot], device=args.device,
+    winner, snapshot, winner_dir, origin = selected[0]
+    heldout = evaluate_wave(winner_dir, bank, architecture, [snapshot], device=args.device,
         episodes=tests, seed=TEST_SEED, smoke=smoke, e_max_j=config.e_max_j)[0]
     _atomic_json(root/'heldout_test.json', heldout); files.append('heldout_test.json')
-    best = dict(best_actor_step=winner['vector_step'], best_actor_sha256=winner['actor_sha256'])
+    best = dict(best_actor_step=winner['vector_step'], best_actor_sha256=winner['actor_sha256'],
+                best_actor_origin=origin)
     _atomic_json(root/'best_validation.json', best); files.append('best_validation.json')
     _atomic_json(root/'v424_runtime_contract.json', architecture)
     files.append('v424_runtime_contract.json')
     from baselines_clean.journal_v420 import append_records
     append_records(root/'validation_snapshots.jsonl', validations)
     files.append('validation_snapshots.jsonl')
+    if extra_validations:
+        append_records(root/'validation_top20_candidates.jsonl', extra_validations)
+        files.append('validation_top20_candidates.jsonl')
     from baselines_clean.telemetry_v424 import reporter, archiver
     if args.wandb_online:
         from baselines_clean.v419_wandb_three_sections import evaluation_points, build_test_payload
@@ -94,6 +122,8 @@ def run(args, config):
     result = dict(schema='V424_EVAL_RESULT_1', request_digest=fingerprint,
         evaluation_source_digest=evaluator, world_contract=architecture['world_contract'],
         validation_snapshots=len(validations), validation_episodes_per_snapshot=episodes,
+        extra_top20_validation_candidates=len(extra_validations),
+        selected_actor_origin=origin,
         test_episodes=tests, selected_actor_step=winner['vector_step'],
         reduced_smoke=smoke, production_pool_envs=None if smoke else 4000,
         batchnorm_buffers_unchanged=True, files={n: sha256_file(root/n) for n in files})

@@ -11,6 +11,19 @@ from baselines_clean.top20_preflight_v420 import checkpoint_top20_metadata, vali
 from baselines_clean.checkpoint_v423 import validate_payload_v423, _apply
 
 
+def resume_top20_state_v424(state, *, step, expected_meta):
+    """Reopen only an exact final-step snapshot, in a detached in-memory manifest."""
+    from baselines_clean.top20_preflight_v420 import validate_manifest
+    incoming = state.get('manifest') if isinstance(state, dict) else None
+    if isinstance(incoming, dict) and incoming.get('complete') is True:
+        validate_manifest(incoming, require_complete=True)
+        if incoming['final_step'] != step:
+            raise ValueError('Finalized Top20 checkpoint step mismatch')
+        state = dict(state, manifest=dict(incoming, complete=False, final_step=None))
+    validate_top20_state(state, start_step=step, expected_meta=expected_meta)
+    return state
+
+
 def load_full_checkpoint_v424(path, *, args, agent, replay, env, device):
     saved = torch.load(path, map_location='cpu', weights_only=False)
     if (saved.get('schema') != FULL_CKPT_SCHEMA or saved.get('algo') != args.algo
@@ -29,8 +42,8 @@ def load_full_checkpoint_v424(path, *, args, agent, replay, env, device):
         contact = saved['experiment_contract'].get('contact_rule', 'v420')
         if contact != 'v420':
             expected['actor_meta']['contact_rule'] = contact
-        validate_top20_state(saved['training_top20_state'], start_step=saved['step'],
-                             expected_meta=expected)
+        saved['training_top20_state'] = resume_top20_state_v424(
+            saved['training_top20_state'], step=saved['step'], expected_meta=expected)
     # Retain the ancestor's world/replay/RNG validation without its historical
     # omission of contact_rule in the Top20 expected metadata.
     preflight = dict(saved, training_top20_state=None)

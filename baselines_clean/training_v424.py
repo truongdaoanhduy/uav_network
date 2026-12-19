@@ -65,22 +65,26 @@ def run(cli, config):
     env = make_world_v424(num_envs=args.num_envs, horizon=args.horizon,
                          device=device, seed=args.seed, e_max_j=config.e_max_j)
     env.strict_host_checks = bool(args.strict_host_checks)
-    model_extra = (dict(pre_tanh_reg=float(config.pre_tanh_reg),
-                        reward_scale=float(config.reward_scale))
-                   if args.algo == 'matd3' else {})
-    model = build_model_v424(args.algo, device=device, num_agents=6,
-        obs_dim=91, cont_dim=5, disc_dim=8,
-        hidden_norm=config.hidden_norm, tau=float(config.tau),
-        xy_mapping=(cli.xy_mapping or config.matd3_xy_mapping),
-        **model_extra)
-    replay = build_replay_buffer(args.num_envs, args.replay_steps_per_env, 6,
-                                91, 5, 8, device, boundary_capacity=0)
-    health = HealthDiagnosticsV424(device)
-    start = updates = completed = 0
-    hook = capture = banks = None
-    stopped = [False]
-    previous_handler = signal.getsignal(signal.SIGTERM)
-    signal.signal(signal.SIGTERM, lambda *_: stopped.__setitem__(0, True))
+    try:
+        model_extra = (dict(pre_tanh_reg=float(config.pre_tanh_reg),
+                            reward_scale=float(config.reward_scale))
+                       if args.algo == 'matd3' else {})
+        model = build_model_v424(args.algo, device=device, num_agents=6,
+            obs_dim=91, cont_dim=5, disc_dim=8,
+            hidden_norm=config.hidden_norm, tau=float(config.tau),
+            xy_mapping=(cli.xy_mapping or config.matd3_xy_mapping),
+            **model_extra)
+        replay = build_replay_buffer(args.num_envs, args.replay_steps_per_env, 6,
+                                    91, 5, 8, device, boundary_capacity=0)
+        health = HealthDiagnosticsV424(device)
+        start = updates = completed = 0
+        hook = capture = banks = None
+        stopped = [False]
+        previous_handler = signal.getsignal(signal.SIGTERM)
+        signal.signal(signal.SIGTERM, lambda *_: stopped.__setitem__(0, True))
+    except BaseException:
+        close_world_v424(env)
+        raise
     try:
         if args.resume_from is not None:
             obs, start, updates, _, _ = load_full_checkpoint_v424(args.resume_from,
