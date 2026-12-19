@@ -70,6 +70,8 @@ def run(args, config):
     validations = []; files = []
     for offset in range(0, len(bank['snapshots']), max_jobs):
         snapshots = bank['snapshots'][offset:offset+max_jobs]
+        print(json.dumps(dict(phase='validation', episodes_per_actor=episodes,
+            actor_steps=[s['vector_step'] for s in snapshots])), flush=True)
         wave = evaluate_wave(bank_dir, bank, architecture, snapshots, device=args.device,
             episodes=episodes, seed=VAL_SEED, smoke=smoke, e_max_j=config.e_max_j)
         for row in wave:
@@ -82,6 +84,8 @@ def run(args, config):
     extra_validations = []
     for offset in range(0, len(extra_candidates), max_jobs):
         snapshots = extra_candidates[offset:offset+max_jobs]
+        print(json.dumps(dict(phase='validation_top20', episodes_per_actor=episodes,
+            actor_steps=[s['vector_step'] for s in snapshots])), flush=True)
         wave = evaluate_wave(top_dir, bank, architecture, snapshots, device=args.device,
             episodes=episodes, seed=VAL_SEED, smoke=smoke, e_max_j=config.e_max_j)
         for row, snap in zip(wave, snapshots):
@@ -95,6 +99,8 @@ def run(args, config):
         ranking='V419_predeclared_mission_first', heldout_used_for_selection=False))
     files.append('top20_validation.json')
     winner, snapshot, winner_dir, origin = selected[0]
+    print(json.dumps(dict(phase='test', episodes=tests,
+        selected_actor_step=winner['vector_step'])), flush=True)
     heldout = evaluate_wave(winner_dir, bank, architecture, [snapshot], device=args.device,
         episodes=tests, seed=TEST_SEED, smoke=smoke, e_max_j=config.e_max_j)[0]
     _atomic_json(root/'heldout_test.json', heldout); files.append('heldout_test.json')

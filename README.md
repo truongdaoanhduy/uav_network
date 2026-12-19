@@ -82,8 +82,12 @@ Every periodic actor receives paired Val100. Extra training-selected Top20
 actors receive the same Val100 for selection only, in a separate journal.
 Only periodic actors feed convergence plots. The predeclared validation winner
 receives held-out Test1000; held-out data never selects a model.
-The CUDA layout allocates 4000 environments and refuses an insufficient memory
-budget. The smoke profile uses four validation and eight test episodes.
+The CUDA layout allocates 4000 environments and uses the same 40×100 Actor
+forward shape for Val100 and Test1000. Each seed-bank builder exits before
+pool allocation; each evaluation wave exits before the next wave starts.
+This releases resident CUDA modules between stages, as required on the
+verified RTX 3060 12 GB path. The memory guard remains enabled.
+The smoke profile uses four validation and eight test episodes.
 
 Successful evaluation receipts bind source, actor hashes, candidate inventory,
 scientific parameters and output files. Repeated evaluation verifies the saved

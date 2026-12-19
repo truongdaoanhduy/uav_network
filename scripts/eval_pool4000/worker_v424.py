@@ -30,7 +30,14 @@ def buffers_digest(actor):
     return h.hexdigest()
 
 
-def evaluate_wave(bank_dir, bank, architecture, snapshots, *, device, episodes, seed, smoke, e_max_j=None):
+def evaluate_wave(bank_dir, bank, architecture, snapshots, **kwargs):
+    if not kwargs['smoke']:
+        from scripts.eval_pool4000.wave_process_v425 import evaluate_wave_isolated
+        return evaluate_wave_isolated(bank_dir, bank, architecture, snapshots, **kwargs)
+    return evaluate_wave_local(bank_dir, bank, architecture, snapshots, **kwargs)
+
+
+def evaluate_wave_local(bank_dir, bank, architecture, snapshots, *, device, episodes, seed, smoke, e_max_j=None):
     from baselines_clean.unified_e2e_common_v414 import configure_strict_fp32, resolve_device, _baseline_source_digest
     from baselines_clean.unified_e2e_evaluation_v414 import evaluate_vectorized
     from scripts.eval_pool4000.probe_precision_v421 import PreciseEnergyEvalProbeV421
@@ -67,25 +74,42 @@ def evaluate_wave(bank_dir, bank, architecture, snapshots, *, device, episodes, 
             if mapping!='box_tanh':
                 raise ValueError('V424 actor mapping must be box_tanh (BenchMARL/original tanh)')
         states.append(payload['actor_state'])
-    states += [states[-1]]*(size//episodes-len(states))
+    from scripts.eval_pool4000.actor_layout_v425 import actor_cohorts
+    states, actor_episodes = actor_cohorts(states, size=size, episodes=episodes, smoke=smoke)
     if device.type == 'cuda' and episodes >= 100:
         from scripts.eval_pool4000.memory_v421 import pool_capacity
         pool_capacity(int(torch.cuda.mem_get_info(device)[0]), requested_envs=size)
-    reference = make_world_v424(num_envs=1, horizon=bank['horizon'], device=device, seed=seed, e_max_j=e_max_j)
+    reference = None
+    host_snapshot = None
+    if not smoke:
+        from scripts.eval_pool4000.case_bank_v424 import obtain_case_snapshot_v424
+        host_snapshot = obtain_case_snapshot_v424(directory=bank_dir.parent/'case_banks_v424',
+            seed=seed, size=episodes, device=str(device), horizon=bank['horizon'],
+            architecture=architecture, e_max_j=e_max_j)
+    else:
+        reference = make_world_v424(num_envs=1, horizon=bank['horizon'], device=device,
+                                    seed=seed, e_max_j=e_max_j)
     pool = probe = None
     saved_launch = None
     try:
-        if world_contract_v424(reference.world) != architecture['world_contract']:
+        if reference is not None and world_contract_v424(reference.world) != architecture['world_contract']:
             raise ValueError('V424 world physics parameters differ from training')
         pool = make_world_v424(num_envs=size, horizon=bank['horizon'], device=device, seed=seed, e_max_j=e_max_j)
-        if pool._scenario_rule_v424.contract != architecture['scenario_contract']:
+        if (pool._scenario_rule_v424.contract != architecture['scenario_contract']
+                or world_contract_v424(pool.world) != architecture['world_contract']):
             raise ValueError('V424 evaluation scenario/source differs from training')
-        identity = prepare_independent_seed_bank(pool, reference, case_seeds(seed, episodes),
-                                                  repeats=size//episodes)
+        if host_snapshot is not None:
+            from scripts.eval_pool4000.bank_transfer_v421 import restore_bank_snapshot
+            identity = restore_bank_snapshot(pool, host_snapshot)
+            del host_snapshot
+        else:
+            identity = prepare_independent_seed_bank(pool, reference, case_seeds(seed, episodes),
+                                                      repeats=size//episodes)
         saved_launch = pool.world._launch.original
-        close_world_v424(reference); reference=None
+        if reference is not None:
+            close_world_v424(reference); reference=None
         model = build_model(architecture, device)
-        install_batched_actors(model, states, episodes)
+        install_batched_actors(model, states, actor_episodes)
         before = buffers_digest(model.actor)
         probe = PreciseEnergyEvalProbeV421(pool)
         oracle = evaluate_vectorized(model, pool, horizon=bank['horizon'], seed=seed,
@@ -107,6 +131,7 @@ def evaluate_wave(bank_dir, bank, architecture, snapshots, *, device, episodes, 
                 actor_sha256=snapshot['sha256'], requested_episodes=episodes,
                 eval_seed_base=seed, eval_batch_envs=episodes,
                 allocated_envs=size, metrics=summarize_episode_rows(records),
+                actor_layout=f'pool{len(states)}x{actor_episodes}',
                 batchnorm_buffers_unchanged=True, evaluation_source_digest=evaluator,
                 world_contract=architecture['world_contract'],
                 **independent_metadata(seed, episodes, identity['case_map_sha256'])))
