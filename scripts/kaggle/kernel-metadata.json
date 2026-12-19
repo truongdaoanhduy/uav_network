@@ -1,0 +1,15 @@
+{
+  "id": "ewklfjala/uav-v424-matd3-2xt4",
+  "title": "UAV V424 MATD3 2xT4 HF-Public WandB-Scalar",
+  "code_file": "uav_v424_matd3_2xt4.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "dataset_sources": [],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}
