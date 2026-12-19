@@ -128,7 +128,15 @@ def export_marl_eval(
                     for p in sorted(eval_dir.glob('validation_step*.json'))]
     val_rows.sort(key=lambda r: int(r['vector_step']))
     seed_dict: dict[str, Any] = {}
-    summary: dict[str, Any] = dict(env=env_name, task=task_name, algo=algo, seed=seed, steps={})
+    summary: dict[str, Any] = dict(
+        env=env_name,
+        task=task_name,
+        algo=algo,
+        seed=seed,
+        ci_scope='within_seed_episode_bootstrap',
+        ci_note='Single-seed episode-level bootstrap 95% CI (excludes between-seed variance; use >=10 seeds for algorithm-level stratified bootstrap per Gorsane et al. NeurIPS 2022).',
+        steps={},
+    )
 
     for row in val_rows:
         step_key = f"step_{int(row['vector_step'])}"

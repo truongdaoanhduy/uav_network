@@ -101,12 +101,14 @@ def test_extract_and_push_scalar_only_bridge(tmp_path: Path):
     assert series['test']['Test/episode_return'] == 250.0
 
     fake_wb = _FakeWandb(fail_init=False)
+    state_file = tmp_path / 'bridge_state.json'
     res = push_scalars_to_wandb(
         series,
         project='uav_search_target',
         entity='truongdaoanhduy-uit',
         algo='matd3',
         run_name='test-bridge',
+        state_file=state_file,
         wandb_module=fake_wb,
     )
     assert res['status'] == 'SYNC_DONE'
@@ -117,3 +119,16 @@ def test_extract_and_push_scalar_only_bridge(tmp_path: Path):
     assert len(run.logged) == 3
     for payload in run.logged:
         assert all(isinstance(v, float) for v in payload.values())
+
+    # Second call with identical series must be a zero-API-call no-op (prevents duplicate zigzag points).
+    res2 = push_scalars_to_wandb(
+        series,
+        project='uav_search_target',
+        entity='truongdaoanhduy-uit',
+        algo='matd3',
+        run_name='test-bridge',
+        state_file=state_file,
+        wandb_module=fake_wb,
+    )
+    assert res2['status'] == 'NO_NEW_POINTS'
+    assert len(fake_wb.runs) == 1

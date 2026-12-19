@@ -9,6 +9,7 @@ on Vast/Clore) while preserving the strict architecture contract:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -22,12 +23,63 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from baselines_clean.v419_wandb_three_sections import (
-    EVAL_KEYS,
-    evaluation_points,
-    scalar,
-    training_point,
+# Pure-Python metric key maps so the bridge runs on any CPU/CI host without torch or warp-lang.
+_COMMON_KEYS = {
+    'mean_episode_length': 'episode_length', 'std_episode_return': 'episode_return_std',
+    'episode_return_p25': 'episode_return_p25', 'episode_return_median': 'episode_return_median',
+    'episode_return_p75': 'episode_return_p75', 'full15_success_rate': 'full15_success_rate',
+    'mean_episode_return': 'episode_return', 'mean_gcs_true_targets': 'gcs_confirmed_targets',
+    'mean_gcs_false_positive_cells': 'gcs_false_positive_cells',
+    'mean_gcs_uncertainty_sum': 'gcs_uncertainty_sum',
+    'mean_safety_uav_step_events': 'safety_violations',
+}
+TRAIN_KEYS = {**_COMMON_KEYS, 'mean_gcs_matured_pdr_pct': 'gcs_matured_pdr_pct', 'mean_gcs_e2e_delay_ms': 'gcs_e2e_delay_ms'}
+EVAL_KEYS = {**_COMMON_KEYS, 'gcs_matured_pdr_pct': 'gcs_matured_pdr_pct', 'gcs_e2e_delay_ms': 'gcs_e2e_delay_ms'}
+_COHORT_MAP = (
+    ('matured_valid_episodes', 'matured_cohort_episodes'), ('matured_valid_offered', 'matured_offered_packets'),
+    ('matured_valid_received', 'matured_received_packets'), ('pending_packets_at_cutoff', 'pending_packets_at_cutoff'),
+    ('invalid_cohort_episodes', 'invalid_cohort_episodes'),
 )
+
+
+def scalar(value: Any, *, name: str) -> float | None:
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+        raise ValueError(f'Invalid plot scalar {name}')
+    return float(value)
+
+
+def training_point(window: dict[str, Any], *, step: int) -> dict[str, float]:
+    pt: dict[str, float] = {'Training/vector_step': float(step)}
+    for src, target in (*TRAIN_KEYS.items(), ('cumulative_completed_episodes', 'completed_episodes_total'),
+                        ('completed_episodes', 'completed_episodes_window'), *_COHORT_MAP):
+        v = scalar(window.get(src), name=target)
+        if v is not None:
+            pt['Training/' + target] = v
+    return pt
+
+
+def evaluation_points(plot_rows: list[dict[str, Any]]) -> list[dict[str, float]]:
+    result: list[dict[str, float]] = []
+    last = -1
+    for record in plot_rows:
+        step = int(record['vector_step'])
+        if step <= last or step < 0:
+            raise ValueError('Evaluation vector steps not strictly ascending')
+        last = step
+        m = record['metrics']
+        point: dict[str, float] = {'Evaluation/vector_step': float(step)}
+        for src, name in (*EVAL_KEYS.items(), *_COHORT_MAP):
+            v = scalar(m.get(src), name=src)
+            if v is not None:
+                point['Evaluation/' + name] = v
+        for key, value in m.get('diagnostics', {}).items():
+            v = scalar(value, name=key)
+            if v is not None:
+                point['Evaluation/' + key] = v
+        result.append(point)
+    return result
 
 LIGHTWEIGHT_TRAIN_FILES = (
     'v424_runtime_contract.json',
@@ -166,10 +218,16 @@ def extract_scalar_series(
         for pt in spool_rows:
             if 'Training/vector_step' in pt:
                 step = int(pt['Training/vector_step'])
-                train_by_step.setdefault(step, _strict_scalar_dict(pt))
+                merged = dict(train_by_step.get(step, {}))
+                for k, v in _strict_scalar_dict(pt).items():
+                    merged.setdefault(k, v)
+                train_by_step[step] = merged
             elif 'Evaluation/vector_step' in pt:
                 step = int(pt['Evaluation/vector_step'])
-                eval_by_step[step] = _strict_scalar_dict(pt)
+                merged_e = dict(eval_by_step.get(step, {}))
+                for k, v in _strict_scalar_dict(pt).items():
+                    merged_e.setdefault(k, v)
+                eval_by_step[step] = merged_e
             elif 'Test/best_actor_step' in pt:
                 test_point = _strict_scalar_dict(pt)
 
@@ -211,6 +269,49 @@ def extract_scalar_series(
     }
 
 
+def deterministic_run_id(entity: str | None, project: str, run_name: str) -> str:
+    raw = f'{entity or ""}:{project}:{run_name}'.encode('utf8')
+    return hashlib.sha256(raw).hexdigest()[:8]
+
+
+def _default_state_file(run_id: str) -> Path:
+    base = Path(os.environ.get('XDG_CACHE_HOME', str(Path.home() / '.cache')))
+    return base / 'uav_v425_wandb_bridge' / f'{run_id}.json'
+
+
+def _load_cursor(path: Path | None) -> dict[str, Any]:
+    if path is not None and path.is_file():
+        try:
+            data = json.loads(path.read_text(encoding='utf8'))
+            if isinstance(data, dict):
+                return data
+        except Exception:
+            pass
+    return {'last_training_step': -1, 'last_evaluation_step': -1, 'test_published': False}
+
+
+def _save_cursor(path: Path | None, cursor: dict[str, Any]) -> None:
+    if path is None:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + '.tmp')
+    tmp.write_text(json.dumps(cursor, indent=2, sort_keys=True), encoding='utf8')
+    tmp.replace(path)
+
+
+def _build_strict_settings(wandb_module: Any) -> Any:
+    base = dict(base_url=os.environ.get('WANDB_BASE_URL', 'https://api.wandb.ai'),
+                console='off', disable_code=True, disable_git=True,
+                disable_job_creation=True, init_timeout=30, finish_timeout=30)
+    extras = dict(x_save_requirements=False, x_disable_meta=True,
+                  x_disable_stats=True, x_disable_machine_info=True,
+                  ignore_globs=('*.pt', '*.ckpt', '*.jsonl', '*.zst'))
+    try:
+        return wandb_module.Settings(**base, **extras)
+    except Exception:
+        return wandb_module.Settings(**base)
+
+
 def push_scalars_to_wandb(
     series: dict[str, Any],
     *,
@@ -219,12 +320,19 @@ def push_scalars_to_wandb(
     algo: str,
     run_name: str,
     run_id: str | None = None,
+    state_file: Path | None = None,
     dry_run: bool = False,
     wandb_module: Any = None,
 ) -> dict[str, Any]:
-    train_pts = series['training']
-    eval_pts = series['evaluation']
-    test_pt = series['test']
+    effective_run_id = run_id or deterministic_run_id(entity, project, run_name)
+    cursor = _load_cursor(state_file)
+    last_train = int(cursor.get('last_training_step', -1))
+    last_eval = int(cursor.get('last_evaluation_step', -1))
+    test_done = bool(cursor.get('test_published', False))
+
+    train_pts = [pt for pt in series['training'] if int(pt['Training/vector_step']) > last_train]
+    eval_pts = [pt for pt in series['evaluation'] if int(pt['Evaluation/vector_step']) > last_eval]
+    test_pt = None if test_done else series['test']
     train_envs = int(series['meta'].get('train_envs') or 1024)
 
     summary: dict[str, Any] = {
@@ -233,12 +341,16 @@ def push_scalars_to_wandb(
         'project': project,
         'entity': entity,
         'run_name': run_name,
+        'run_id': effective_run_id,
         'training_points': len(train_pts),
         'evaluation_points': len(eval_pts),
         'has_test': test_pt is not None,
         'scalar_only': True,
     }
     if dry_run:
+        return summary
+    if not train_pts and not eval_pts and test_pt is None:
+        summary['status'] = 'NO_NEW_POINTS'
         return summary
 
     if wandb_module is None:
@@ -247,22 +359,14 @@ def push_scalars_to_wandb(
     run = wandb_module.init(
         project=project,
         entity=entity,
-        id=run_id,
+        id=effective_run_id,
         name=run_name,
         resume='allow',
         mode='online',
         job_type='hf_to_wandb_scalar_bridge',
         config={'algo': algo, 'seed': int(series['meta'].get('seed') or 44), 'train_envs': train_envs},
         save_code=False,
-        settings=wandb_module.Settings(
-            base_url=os.environ.get('WANDB_BASE_URL', 'https://api.wandb.ai'),
-            console='off',
-            disable_code=True,
-            disable_git=True,
-            disable_job_creation=True,
-            init_timeout=30,
-            finish_timeout=30,
-        ),
+        settings=_build_strict_settings(wandb_module),
     )
     try:
         run.define_metric('env_step', hidden=True)
@@ -276,23 +380,34 @@ def push_scalars_to_wandb(
 
         for pt in train_pts:
             payload = dict(pt)
-            payload['env_step'] = float(int(pt['Training/vector_step']) * train_envs)
+            step = int(pt['Training/vector_step'])
+            payload['env_step'] = float(step * train_envs)
             run.log(payload)
+            last_train = max(last_train, step)
         for pt in eval_pts:
             payload = dict(pt)
-            payload['env_step'] = float(int(pt['Evaluation/vector_step']) * train_envs)
+            step = int(pt['Evaluation/vector_step'])
+            payload['env_step'] = float(step * train_envs)
             run.log(payload)
+            last_eval = max(last_eval, step)
         if test_pt is not None:
             payload = dict(test_pt)
             payload['env_step'] = float(int(test_pt['Test/best_actor_step']) * train_envs)
             run.log(payload)
             if hasattr(run, 'summary'):
                 run.summary.update(test_pt)
+            test_done = True
 
-        summary['run_id'] = getattr(run, 'id', run_id)
+        summary['run_id'] = getattr(run, 'id', effective_run_id)
         summary['wandb_url'] = getattr(run, 'url', None)
     finally:
         run.finish()
+    _save_cursor(state_file, {
+        'run_id': summary['run_id'],
+        'last_training_step': last_train,
+        'last_evaluation_step': last_eval,
+        'test_published': test_done,
+    })
     return summary
 
 
@@ -329,7 +444,8 @@ def sync_once(args: argparse.Namespace) -> dict[str, Any]:
 
     algo = args.algo or series['meta'].get('algo') or 'matd3'
     run_name = args.wandb_run_name or series['meta'].get('run_name') or f'v425-{algo}-hf-bridge'
-    run_id = args.wandb_run_id or series['meta'].get('run_id')
+    run_id = args.wandb_run_id or deterministic_run_id(args.entity, args.project, str(run_name))
+    state_file = None if args.no_state else (args.state_file or _default_state_file(run_id))
     result = push_scalars_to_wandb(
         series,
         project=args.project,
@@ -337,6 +453,7 @@ def sync_once(args: argparse.Namespace) -> dict[str, Any]:
         algo=str(algo),
         run_name=str(run_name),
         run_id=run_id,
+        state_file=state_file,
         dry_run=bool(args.dry_run),
     )
     result['hf_repo'] = args.hf_repo
@@ -356,6 +473,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument('--entity', default='truongdaoanhduy-uit')
     p.add_argument('--wandb-run-name', default=None)
     p.add_argument('--wandb-run-id', default=None)
+    p.add_argument('--state-file', type=Path, default=None, help='Cursor JSON file for idempotent --watch sync')
+    p.add_argument('--no-state', action='store_true', help='Disable local cursor state tracking')
     p.add_argument('--watch', type=int, default=0, help='Poll interval in seconds (0 = single shot)')
     p.add_argument('--dry-run', action='store_true')
     args = p.parse_args(argv)
