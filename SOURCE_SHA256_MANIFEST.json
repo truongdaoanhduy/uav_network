@@ -453,7 +453,7 @@
   "scripts/gpu/warmup_units_v380.py": "2606d6bbcec71a09c68e97a650a756b0543befad9fb4f54248d4872293927b7e",
   "scripts/historical_cli_v425.py": "47758a7ef900f7ddbec939f127be12d115ddb05a5d04bee313acd2fbfa0f0fdc",
   "scripts/kaggle/kernel-metadata.json": "46c35ef08e38f68726badbb55c4cac6c1aa2927dc79470445fa8ccb5856d4f9a",
-  "scripts/kaggle/uav_v424_matd3_2xt4.ipynb": "bfc000fc8f5d76f872c4881c3b8fd5fb6e58f3a2fc999ccc9b3472eff760ab5a",
+  "scripts/kaggle/uav_v424_matd3_2xt4.ipynb": "2f8e40a6c3655a79cf99549d374b3cfcab085eedbb31a6024ef3ef1325401332",
   "scripts/maintenance/check_project_policy.py": "3249e39cc2bd4d9d644478edea1674c4c7a28e68b39266380ecb29a35b2b006d",
   "scripts/maintenance/legacy_line_debt_v420.py": "50fe85f1ebf081acfd0d9caa0bb7de30ad563423a50e481ce1d7ff25fd81c0ec",
   "scripts/maintenance/source_inventory.py": "6641a70691c7af14c0aad6f1d2660cecdf3e85dcfcc6dcc02688c9582920fc5d",
