@@ -21,7 +21,7 @@ class LogArchiverV420:
     JSON_COMPRESSION_LEVEL = 6
     def __init__(self,root,*,repo_id=None,minimum_bytes=8*1024*1024,
                  upload_interval_s=180,token=None,api=None,clock=time.monotonic,
-                 repo_visibility='private'):
+                 repo_visibility='private',prefix=None):
         if repo_visibility not in ('private','public'):raise ValueError('Invalid HF repository visibility')
         packages = ('zstandard', 'pyarrow') + (('huggingface_hub',) if repo_id else ())
         for package in packages:
@@ -45,7 +45,7 @@ class LogArchiverV420:
             self.session=self.state['session'];self.prefix=self.state['prefix']
         else:
             self.session=uuid4().hex
-            self.prefix='runs/'+self.root.name+'/'+self.session
+            self.prefix=str(prefix).strip('/') if prefix else ('runs/'+self.root.name+'/'+self.session)
             self.state=dict(schema='V421_LOG_ARCHIVE_SESSION_1',repo_id=repo_id,session=self.session,
                 prefix=self.prefix,files={},status='LOCAL',compression='zstd-6-lossless',
                 source_parent_run=str(self.root),remote_delivery_confirmed=False,

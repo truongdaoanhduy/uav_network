@@ -53,6 +53,7 @@ def reporter(args, root, *, algo, seed=44, train_envs=1024, resume_step=None):
 def archiver(args, root):
     value = LogArchiverV424(root, repo_id=args.hf_log_repo,
         repo_visibility=args.hf_log_visibility,
+        prefix=getattr(args, 'hf_run_prefix', None),
         minimum_bytes=getattr(args, 'log_archive_bytes', 8*1024*1024),
         upload_interval_s=getattr(args, 'hf_upload_interval_s', 180))
     with value.lock:
