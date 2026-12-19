@@ -53,8 +53,9 @@ def evaluate_wave_local(bank_dir, bank, architecture, snapshots, *, device, epis
     device = resolve_device(str(device))
     if not smoke and (device.type != 'cuda' or episodes not in (100, 1000)):
         raise ValueError('Production evaluation requires CUDA and Val100/Test1000 cohorts')
-    size = len(snapshots)*episodes if smoke else 4000
-    if not snapshots or size % episodes or len(snapshots) > size//episodes:
+    size = len(snapshots) * episodes
+    if (not snapshots or size < 1 or size % episodes
+            or len(snapshots) > size // episodes or (not smoke and size > 4000)):
         raise ValueError('Invalid V424 evaluation cohort layout')
     states = []
     for snapshot in snapshots:

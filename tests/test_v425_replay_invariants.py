@@ -23,3 +23,15 @@ def test_full_boundary_capacity_preserves_next_state_after_wrap(device, all_term
     assert bool(sample['valid_mask'].all())
     assert bool((sample['obs'][..., 0] >= 36).all())
     assert torch.equal(sample['next_obs'], sample['obs'] + (0.5 if all_terminal else 2.))
+
+
+def test_training_v424_forwards_configured_boundary_capacity():
+    import ast
+    from pathlib import Path
+    source = (Path(__file__).resolve().parents[1] / 'baselines_clean/training_v424.py').read_text(encoding='utf8')
+    tree = ast.parse(source)
+    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
+             and isinstance(n.func, ast.Name) and n.func.id == 'build_replay_buffer']
+    assert len(calls) == 1
+    kw = {k.arg: ast.unparse(k.value) for k in calls[0].keywords}
+    assert kw.get('boundary_capacity') == 'int(args.boundary_capacity)'

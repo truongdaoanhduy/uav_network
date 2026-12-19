@@ -43,3 +43,4 @@ else:
         'evaluate', 'train', 'evaluate']
     training = calls[1]
     assert training[training.index('--resume-from')+1] == str(mas/'session.pt')
+    assert all('--compress-logs' in row for row in calls)

@@ -75,7 +75,7 @@ def run(cli, config):
             xy_mapping=(cli.xy_mapping or config.matd3_xy_mapping),
             **model_extra)
         replay = build_replay_buffer(args.num_envs, args.replay_steps_per_env, 6,
-                                    91, 5, 8, device, boundary_capacity=0)
+                                    91, 5, 8, device, boundary_capacity=int(args.boundary_capacity))
         health = HealthDiagnosticsV424(device)
         start = updates = completed = 0
         hook = capture = banks = None

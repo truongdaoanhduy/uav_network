@@ -38,7 +38,7 @@ manifest_complete "${MATD3_DIR}/ckpt/actor_bank/manifest.json" || {
 # Invoke the idempotent evaluator every time: it verifies saved result hashes.
 "$PY" -u -m scripts.presets.selected_v424 evaluate --algo matd3 --profile production \
   --device "$DEVICE" --bank-dir "${MATD3_DIR}/ckpt/actor_bank" \
-  --output-dir "${MATD3_DIR}/eval_pool4000" "${EXTRA_FLAGS[@]}"
+  --output-dir "${MATD3_DIR}/eval_pool4000" --compress-logs "${EXTRA_FLAGS[@]}"
 if ! manifest_complete "${MASAC_DIR}/ckpt/actor_bank/manifest.json"; then
   RESUME_ARGS=()
   if [[ -f "${MASAC_DIR}/ckpt/session.pt" ]]; then
@@ -46,7 +46,7 @@ if ! manifest_complete "${MASAC_DIR}/ckpt/actor_bank/manifest.json"; then
   fi
   "$PY" -u -m scripts.presets.selected_v424 train --algo masac --profile production \
     --device "$DEVICE" --outer-steps "$OUTER_STEPS" --xy-mapping box_tanh \
-    --checkpoint-dir "${MASAC_DIR}/ckpt" --save-full-checkpoint \
+    --checkpoint-dir "${MASAC_DIR}/ckpt" --save-full-checkpoint --compress-logs \
     "${RESUME_ARGS[@]}" "${EXTRA_FLAGS[@]}"
 fi
 manifest_complete "${MASAC_DIR}/ckpt/actor_bank/manifest.json" || {
@@ -55,5 +55,5 @@ manifest_complete "${MASAC_DIR}/ckpt/actor_bank/manifest.json" || {
 }
 "$PY" -u -m scripts.presets.selected_v424 evaluate --algo masac --profile production \
   --device "$DEVICE" --bank-dir "${MASAC_DIR}/ckpt/actor_bank" \
-  --output-dir "${MASAC_DIR}/eval_pool4000" "${EXTRA_FLAGS[@]}"
+  --output-dir "${MASAC_DIR}/eval_pool4000" --compress-logs "${EXTRA_FLAGS[@]}"
 echo 'Completed MATD3 evaluation, MASAC training and MASAC evaluation.'
