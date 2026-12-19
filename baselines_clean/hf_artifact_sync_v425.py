@@ -69,6 +69,18 @@ def _ensure_repo(api: Any, repo_id: str, visibility: str) -> None:
         raise ValueError('HF artifact repository visibility differs from explicit contract')
 
 
+
+def logical_run_name_v425(root: Path | str) -> str:
+    """Stable run name across ckpt/ and forked ckpt.resume_step* directories."""
+    p = Path(root).resolve()
+    name = p.name
+    if name == 'ckpt' or name.startswith('ckpt.resume_step'):
+        return p.parent.name or name
+    if '.resume_step' in name:
+        return name.split('.resume_step', 1)[0]
+    return name
+
+
 def resolve_sync_prefix(root: Path, explicit_prefix: str | None = None) -> str:
     if explicit_prefix:
         return explicit_prefix.strip('/')
@@ -88,6 +100,7 @@ def upload_run_artifacts_v425(
     visibility: str = 'public',
     include_session: bool = True,
     step: int | None = None,
+    run_name: str | None = None,
     token: str | None = None,
     api: Any = None,
 ) -> dict[str, Any]:
@@ -154,7 +167,7 @@ def upload_run_artifacts_v425(
                 session_sha256=merged_files['session.pt']['sha256'],
             )
             ops.append(CommitOperationAdd(
-                path_in_repo=f'runs/{root_path.name}/{LATEST_POINTER}',
+                path_in_repo=f'runs/{run_name or logical_run_name_v425(root_path)}/{LATEST_POINTER}',
                 path_or_fileobj=json.dumps(pointer, indent=2, sort_keys=True).encode('utf8'),
             ))
         result = api.create_commit(

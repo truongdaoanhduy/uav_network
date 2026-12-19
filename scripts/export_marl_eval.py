@@ -42,7 +42,22 @@ def _read_jsonl_any(path: Path) -> list[dict[str, Any]]:
                 rows.extend(json.loads(line) for line in text.splitlines() if line.strip())
     if path.is_file():
         rows.extend(json.loads(line) for line in path.read_text(encoding='utf8').splitlines() if line.strip())
-    return rows
+    if not rows:
+        return rows
+    # Deduplicate when both .jsonl.archive and decompressed .jsonl coexist.
+    seen: set[tuple[Any, ...]] = set()
+    deduped: list[dict[str, Any]] = []
+    for r in rows:
+        if 'train_outer_step' in r and 'world_id' in r:
+            key: tuple[Any, ...] = ('ep', int(r['train_outer_step']), int(r['world_id']))
+        elif 'vector_step' in r:
+            key = ('val', int(r['vector_step']))
+        else:
+            key = ('raw', json.dumps(r, sort_keys=True))
+        if key not in seen:
+            seen.add(key)
+            deduped.append(r)
+    return deduped
 
 
 def compute_iqm(values: np.ndarray) -> float:

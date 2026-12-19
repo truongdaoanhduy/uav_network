@@ -169,3 +169,25 @@ def test_selected_v424_cli_hub_public_default_and_guards(tmp_path):
             '--outer-steps', '4', '--checkpoint-dir', str(tmp_path / 'c2'),
             '--hf-log-visibility', 'public', '--dry-run',
         ])
+
+
+def test_logical_run_name_and_jsonl_dedup(tmp_path):
+    from baselines_clean.hf_artifact_sync_v425 import logical_run_name_v425
+    from scripts.export_marl_eval import _read_jsonl_any
+    import zstandard as zstd
+
+    assert logical_run_name_v425(tmp_path / 'v424_matd3_seed44' / 'ckpt') == 'v424_matd3_seed44'
+    assert logical_run_name_v425(tmp_path / 'v424_matd3_seed44' / 'ckpt.resume_step00001000_abcd') == 'v424_matd3_seed44'
+    assert logical_run_name_v425(tmp_path / 'custom_run.resume_step00002000_ef01') == 'custom_run'
+
+    # Both archive and plain jsonl contain the same episode -> must deduplicate
+    ep_path = tmp_path / 'fig10_training_episodes.jsonl'
+    row = {'train_outer_step': 8, 'world_id': 0, 'episode_return': -10.0}
+    line = (json.dumps(row) + '\n').encode('utf-8')
+    ep_path.write_bytes(line)
+    arch = tmp_path / 'fig10_training_episodes.jsonl.archive'
+    arch.mkdir()
+    (arch / 'shard_000.jsonl.zst').write_bytes(zstd.ZstdCompressor().compress(line))
+    (arch / 'index.json').write_text(json.dumps({'shards': [{'file': 'shard_000.jsonl.zst', 'compression': 'zstd'}]}))
+    rows = _read_jsonl_any(ep_path)
+    assert len(rows) == 1

@@ -53,12 +53,14 @@ def run(cli, config):
     from baselines_clean.v419_deferred_policy_tracking import V419TrainingPolicyBanks
     args = effective_args(cli, config)
     root = Path(args.checkpoint_dir).resolve()
+    from baselines_clean.hf_artifact_sync_v425 import logical_run_name_v425
+    logical_run = logical_run_name_v425(root)
     if getattr(args, 'resume_from_hf', None) and args.resume_from is None:
         from baselines_clean.hf_artifact_sync_v425 import download_resume_bundle_v425
         stage_dir = root.parent / (root.name + '_hf_resume_stage')
         args.resume_from = download_resume_bundle_v425(
             args.resume_from_hf, local_dir=stage_dir,
-            prefix=getattr(args, 'hf_run_prefix', None), run_name=root.name)
+            prefix=getattr(args, 'hf_run_prefix', None), run_name=logical_run)
     if args.resume_from is None and root.exists() and any(root.iterdir()):
         raise FileExistsError('Choose a new run directory or an explicit full-session resume')
     root.mkdir(parents=True, exist_ok=True)
@@ -193,7 +195,7 @@ def run(cli, config):
                     from baselines_clean.hf_artifact_sync_v425 import upload_run_artifacts_v425
                     upload_run_artifacts_v425(root, repo_id=args.hf_log_repo,
                         prefix=getattr(args, 'hf_run_prefix', None),
-                        visibility=args.hf_log_visibility, include_session=True, step=step)
+                        visibility=args.hf_log_visibility, include_session=True, step=step, run_name=logical_run)
             if stopped[0]:
                 break
         interrupted = bool(stopped[0])
@@ -220,7 +222,7 @@ def run(cli, config):
             )
             upload_run_artifacts_v425(root, repo_id=args.hf_log_repo,
                 prefix=getattr(args, 'hf_run_prefix', None),
-                visibility=args.hf_log_visibility, include_session=True, step=last_step)
+                visibility=args.hf_log_visibility, include_session=True, step=last_step, run_name=logical_run)
             if getattr(args, 'cleanup_after_hf_sync', False):
                 cleanup_synced_local_artifacts_v425(root, keep_session=False)
         return report
