@@ -9,7 +9,7 @@ from typing import Any
 
 from baselines_clean.v419_actor_bank import _atomic_json
 
-STATE_FILE = 'hf_artifact_sync_state_v425.json'
+STATE_FILE = 'hub_artifact_sync_state_v425.json'
 MANIFEST_FILE = 'artifact_manifest_v425.json'
 LATEST_POINTER = 'LATEST_SESSION.json'
 TOP_JSON_FILES = (

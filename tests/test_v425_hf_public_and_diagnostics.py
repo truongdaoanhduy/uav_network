@@ -59,7 +59,7 @@ def test_fig10_lossless_episode_diagnostics_and_resume(tmp_path):
     assert diag['terminal_horizon'] == pytest.approx(1.0)
 
 
-def test_hf_public_artifact_sync_and_verified_cleanup(tmp_path):
+def test_hub_public_artifact_sync_and_verified_cleanup(tmp_path):
     (tmp_path / 'actor_bank').mkdir()
     (tmp_path / 'actor_bank/actor_step00000000.pt').write_bytes(b'actor0')
     (tmp_path / 'actor_bank/manifest.json').write_text('{"complete": true}', encoding='utf8')
@@ -156,7 +156,7 @@ def test_export_marl_eval_and_flexible_window_aggregation(tmp_path):
     assert w16[0]['mean_sum_oob_events'] == pytest.approx(3.0)
 
 
-def test_selected_v424_cli_hf_public_default_and_guards(tmp_path):
+def test_selected_v424_cli_hub_public_default_and_guards(tmp_path):
     assert selected_v424_main([
         'train', '--algo', 'matd3', '--profile', 'smoke', '--device', 'cpu',
         '--outer-steps', '4', '--checkpoint-dir', str(tmp_path / 'c'),
