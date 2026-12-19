@@ -132,8 +132,14 @@ def run(args, config):
         selected_actor_origin=origin,
         test_episodes=tests, selected_actor_step=winner['vector_step'],
         reduced_smoke=smoke, production_pool_envs=None if smoke else 4000,
+        max_allocated_envs=max([r['allocated_envs'] for r in validations + extra_validations + [heldout]]),
         batchnorm_buffers_unchanged=True, files={n: sha256_file(root/n) for n in files})
     _atomic_json(receipt, result)
     if args.compress_logs or args.hf_log_repo:
         archiver(args, root).close()
+    if getattr(args, 'hf_log_repo', None) and getattr(args, 'hf_sync_artifacts', False):
+        from baselines_clean.hf_artifact_sync_v425 import upload_run_artifacts_v425
+        upload_run_artifacts_v425(root, repo_id=args.hf_log_repo,
+            prefix=getattr(args, 'hf_run_prefix', None),
+            visibility=args.hf_log_visibility, include_session=False)
     return result

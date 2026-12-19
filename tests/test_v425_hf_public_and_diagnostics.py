@@ -1,0 +1,171 @@
+"""Tests for V425 HF Public artifact sync, lossless episode diagnostics, and marl-eval adapter."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from types import SimpleNamespace
+import pytest
+import torch
+
+from baselines_clean.v419_fig10_metrics import TrainingFig10Metrics
+from baselines_clean.hf_artifact_sync_v425 import (
+    upload_run_artifacts_v425,
+    cleanup_synced_local_artifacts_v425,
+    STATE_FILE,
+)
+from scripts.export_marl_eval import export_marl_eval, aggregate_training_windows
+from scripts.presets.selected_v424 import main as selected_v424_main
+
+
+def test_fig10_lossless_episode_diagnostics_and_resume(tmp_path):
+    dev = torch.device('cpu')
+    fig = TrainingFig10Metrics(envs=2, device=dev, log_interval=4, output_dir=tmp_path, seed=44)
+    for step in (1, 2):
+        done = torch.tensor([step == 2, False])
+        info = {
+            'collision_uav_events': torch.tensor([1.0, 0.0]),
+            'oob_uav_events': torch.tensor([2.0, 0.0]),
+        }
+        step_diag = {
+            'reward_local_ds_cognition': torch.tensor([10.0, 5.0]),
+            'reward_failure_and_safety': torch.tensor([-20.0, 0.0]),
+            'obstacle_collision_events': torch.tensor([1.0, 0.0]),
+            'uav_uav_collision_events': torch.tensor([0.0, 0.0]),
+            'oob_events': torch.tensor([2.0, 0.0]),
+            'env_energy_j': torch.tensor([100.0, 80.0]),
+            'terminal_horizon': torch.tensor([1.0, 0.0]),
+            'terminal_success': torch.tensor([0.0, 0.0]),
+        }
+        fig.observe(
+            step, torch.tensor([-10.0, 5.0]), done, info,
+            torch.tensor([7.0, 2.0]), torch.tensor([120.0, 200.0]),
+            step_diag=step_diag,
+        )
+    # Verify checkpoint round-trip mid-window preserves partial diagnostics
+    saved = fig.state_dict()
+    assert 'episode_diag_v425' in saved
+    fig2 = TrainingFig10Metrics(
+        envs=2, device=dev, log_interval=4, output_dir=tmp_path, seed=44,
+        start_step=2, restored_state=saved,
+    )
+    fig2.flush(2)
+    rows = [json.loads(line) for line in (tmp_path / 'fig10_training_episodes.jsonl').read_text().splitlines()]
+    assert len(rows) == 1
+    diag = rows[0]['diagnostics']
+    assert diag['sum_reward_local_ds_cognition'] == pytest.approx(20.0)
+    assert diag['sum_reward_failure_and_safety'] == pytest.approx(-40.0)
+    assert diag['sum_oob_events'] == pytest.approx(4.0)
+    assert diag['sum_env_energy_j'] == pytest.approx(200.0)
+    assert diag['terminal_horizon'] == pytest.approx(1.0)
+
+
+def test_hf_public_artifact_sync_and_verified_cleanup(tmp_path):
+    (tmp_path / 'actor_bank').mkdir()
+    (tmp_path / 'actor_bank/actor_step00000000.pt').write_bytes(b'actor0')
+    (tmp_path / 'actor_bank/manifest.json').write_text('{"complete": true}', encoding='utf8')
+    (tmp_path / 'session.pt').write_bytes(b'session-blob')
+    (tmp_path / 'learner.pt').write_bytes(b'learner-blob')
+    (tmp_path / 'complete_v424.json').write_text('{"ok": true}', encoding='utf8')
+
+    commits = []
+
+    class FakeHfApi:
+        def __init__(self):
+            self.private = None
+
+        def create_repo(self, *, repo_id, repo_type, private, exist_ok):
+            self.private = private
+
+        def repo_info(self, *, repo_id, repo_type):
+            return SimpleNamespace(private=self.private)
+
+        def create_commit(self, *, repo_id, repo_type, operations, commit_message):
+            commits.append([op.path_in_repo for op in operations])
+            return SimpleNamespace(oid='abc123')
+
+    api = FakeHfApi()
+    res = upload_run_artifacts_v425(
+        tmp_path, repo_id='user/uav-public', visibility='public',
+        include_session=True, step=100, api=api,
+    )
+    assert res['uploaded'] == 5
+    assert api.private is False
+    assert (tmp_path / STATE_FILE).is_file()
+    assert any(p.endswith('LATEST_SESSION.json') for p in commits[0])
+    assert any(p.endswith('session.pt') for p in commits[0])
+
+    # Second call with unchanged files uploads nothing.
+    res2 = upload_run_artifacts_v425(
+        tmp_path, repo_id='user/uav-public', visibility='public',
+        include_session=True, step=100, api=api,
+    )
+    assert res2['uploaded'] == 0
+
+    removed = cleanup_synced_local_artifacts_v425(tmp_path, keep_session=False)
+    assert set(removed) == {'session.pt', 'learner.pt'}
+    assert not (tmp_path / 'session.pt').exists()
+    assert (tmp_path / 'actor_bank/actor_step00000000.pt').exists()
+
+
+def test_export_marl_eval_and_flexible_window_aggregation(tmp_path):
+    eval_dir = tmp_path / 'eval'
+    eval_dir.mkdir()
+    ep_rec = [
+        dict(episode_return=-100.0 + i, gcs_true_targets=10.0 + (i % 6),
+             gcs_uncertainty_sum=50.0, safety_uav_step_events=10.0,
+             gcs_matured_pdr_pct=95.0, gcs_e2e_delay_ms=5.0)
+        for i in range(12)
+    ]
+    (eval_dir / 'validation_step00000100.json').write_text(
+        json.dumps(dict(vector_step=100, metrics=dict(episode_records=ep_rec))), encoding='utf8'
+    )
+    (eval_dir / 'heldout_test.json').write_text(
+        json.dumps(dict(vector_step=100, metrics=dict(episode_records=ep_rec))), encoding='utf8'
+    )
+    out_marl = tmp_path / 'out_marl'
+    summary = export_marl_eval(
+        eval_dir, env_name='uav_v424', task_name='h400', algo='matd3',
+        seed='44', output_dir=out_marl, bootstrap_reps=200,
+    )
+    assert 'step_100' in summary['steps']
+    assert 'absolute_metrics' in summary
+    payload = json.loads((out_marl / 'marl_eval_metrics.json').read_text(encoding='utf8'))
+    assert len(payload['uav_v424']['h400']['matd3']['seed_44']['step_100']['episode_return']) == 12
+
+    train_dir = tmp_path / 'train'
+    train_dir.mkdir()
+    lines = []
+    for i in range(16):
+        lines.append(json.dumps(dict(
+            train_outer_step=i + 1, world_id=0, seed=44,
+            episode_return=-50.0 + i, episode_length=400.0,
+            gcs_true_targets=12.0, gcs_uncertainty_sum=80.0,
+            collision_uav_step_events=5.0, oob_uav_step_events=3.0,
+            safety_uav_step_events=8.0,
+            gcs_cohort_valid=True, gcs_cohort_matured=True,
+            gcs_data_offered=100, gcs_data_received=90,
+            gcs_data_unique_arrivals=90, gcs_data_delay_sum_us=450000,
+            diagnostics=dict(sum_oob_events=3.0, sum_env_energy_j=500.0),
+        )))
+    (train_dir / 'fig10_training_episodes.jsonl').write_text('\n'.join(lines) + '\n', encoding='utf8')
+    w4 = aggregate_training_windows(train_dir / 'fig10_training_episodes.jsonl', window_size=4, output_dir=tmp_path / 'w4')
+    w16 = aggregate_training_windows(train_dir / 'fig10_training_episodes.jsonl', window_size=16, output_dir=tmp_path / 'w16')
+    assert len(w4) == 4 and len(w16) == 1
+    assert w16[0]['gcs_matured_pdr_pct'] == pytest.approx(90.0)
+    assert w16[0]['gcs_e2e_delay_ms'] == pytest.approx(5.0)
+    assert w16[0]['mean_sum_oob_events'] == pytest.approx(3.0)
+
+
+def test_selected_v424_cli_hf_public_default_and_guards(tmp_path):
+    assert selected_v424_main([
+        'train', '--algo', 'matd3', '--profile', 'smoke', '--device', 'cpu',
+        '--outer-steps', '4', '--checkpoint-dir', str(tmp_path / 'c'),
+        '--hf-log-repo', 'user/pub-repo', '--session-checkpoint-every', '2',
+        '--hf-sync-artifacts', '--dry-run',
+    ]) == 0
+    with pytest.raises(SystemExit):
+        selected_v424_main([
+            'train', '--algo', 'matd3', '--profile', 'smoke', '--device', 'cpu',
+            '--outer-steps', '4', '--checkpoint-dir', str(tmp_path / 'c2'),
+            '--hf-log-visibility', 'public', '--dry-run',
+        ])

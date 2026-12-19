@@ -24,6 +24,7 @@ import numpy as np
 import torch
 from baselines_clean.journal_v420 import read_jsonl_lines,replace_jsonl,append_records
 from baselines_clean.compressed_journal_v420 import has_archives
+from baselines_clean.episode_diagnostics_v425 import EpisodeDiagnosticsV425
 
 
 _EP_FIELDS = ('episode_return', 'episode_length', 'gcs_true_targets',
@@ -54,6 +55,7 @@ class TrainingFig10Metrics:
         # Int64 is essential for lossless latency.
         self.network_stage = torch.full((log_interval, envs, 7), -1,
             device=device, dtype=torch.int64)
+        self._ep_diag = EpisodeDiagnosticsV425(envs=envs, log_interval=log_interval, device=device)
         self.stage_start = start_step + 1
         self.stage_filled = 0
         self.total_episodes = 0
@@ -67,7 +69,8 @@ class TrainingFig10Metrics:
 
     def observe(self, step: int, reward: torch.Tensor, done: torch.Tensor,
                 info: dict, gcs_tp: torch.Tensor, gcs_u: torch.Tensor,
-                network: torch.Tensor | None = None) -> None:
+                network: torch.Tensor | None = None,
+                step_diag: dict[str, torch.Tensor] | None = None) -> None:
         if step != self.stage_start + self.stage_filled:
             raise ValueError(f'Nonconsecutive Fig10 step {step}')
         if self.stage_filled >= self.log_interval:
@@ -104,6 +107,7 @@ class TrainingFig10Metrics:
         self.ep_length.masked_fill_(terminal,0)
         self.ep_coll.masked_fill_(terminal,0.0)
         self.ep_oob.masked_fill_(terminal,0.0)
+        self._ep_diag.observe(self.stage_filled, terminal, step_diag)
         self.stage_filled += 1
 
     def flush(self, end_step: int) -> dict[str, Any]:
@@ -124,6 +128,7 @@ class TrainingFig10Metrics:
             raise ValueError('Fig10 flush step mismatch')
         rows = self.stage[:self.stage_filled].detach().cpu().numpy()
         net_rows = self.network_stage[:self.stage_filled].detach().cpu().numpy()
+        diag_rows, diag_has = self._ep_diag.snapshot_cpu(self.stage_filled)
         events = []
         for k,w in np.argwhere(rows[:,:,0] > 0.5):
             measures = {name:float(value) for name,value in zip(_EP_FIELDS,rows[k,w,1:])}
@@ -157,9 +162,12 @@ class TrainingFig10Metrics:
                 'gcs_e2e_delay_ms':delay_us/(1000.0*actual_arrived)
                     if valid and actual_arrived else None,
             }
-            events.append({'train_outer_step':self.stage_start+int(k),
-                           'world_id':int(w),'seed':int(self.seed),**measures,
-                           **net_metrics})
+            row_ev = {'train_outer_step':self.stage_start+int(k),
+                      'world_id':int(w),'seed':int(self.seed),**measures,
+                      **net_metrics}
+            if bool(diag_has[k]):
+                row_ev['diagnostics'] = self._ep_diag.row_dict(diag_rows[k, w])
+            events.append(row_ev)
         append_records(self.episodes_path,events)
         window_sums = {field:sum(row[field] for row in events) for field in _EP_FIELDS}
         n = len(events)
@@ -218,7 +226,8 @@ class TrainingFig10Metrics:
                 'ep_coll':self.ep_coll.detach().cpu().clone(),
                 'ep_oob':self.ep_oob.detach().cpu().clone(),
                 'stage':self.stage.detach().cpu().clone(),
-                'network_stage':self.network_stage.detach().cpu().clone()}
+                'network_stage':self.network_stage.detach().cpu().clone(),
+                'episode_diag_v425':self._ep_diag.state_dict()}
 
     def load_state_dict(self, state: dict[str, Any], *, start_step: int) -> None:
         if (state.get('schema')!='V419_FIG10_TRAINING_METRICS_2'
@@ -236,6 +245,8 @@ class TrainingFig10Metrics:
         self.stage_start,self.stage_filled=begin,filled
         self.total_episodes=int(state['total_episodes'])
         self.totals={k:float(state['totals'][k]) for k in _EP_FIELDS}
+        if state.get('episode_diag_v425') is not None:
+            self._ep_diag.load_state_dict(state['episode_diag_v425'])
 
     def _truncate_future_records(self, checkpoint_step: int) -> None:
         # The checkpoint already owns every staged row since stage_start.

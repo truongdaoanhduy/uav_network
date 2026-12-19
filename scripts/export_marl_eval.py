@@ -1,0 +1,233 @@
+"""Offline BenchMARL / marl-eval / rliable adapter & flexible post-hoc window aggregator.
+
+Reads lossless per-episode training/eval/test logs (plain .jsonl/.json or .zst archives)
+and exports:
+  1) Standard instadeepai/marl-eval nested JSON + IQM & 95% bootstrap CI summary.
+  2) Arbitrary window-size K (e.g. 4, 16, 32, 100) post-hoc aggregations from
+     fig10_training_episodes.jsonl with exact packet-weighted PDR/delay.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+MARL_EVAL_METRICS = (
+    'episode_return',
+    'gcs_true_targets',
+    'gcs_uncertainty_sum',
+    'safety_uav_step_events',
+    'full15_success',
+    'gcs_matured_pdr_pct',
+    'gcs_e2e_delay_ms',
+)
+
+
+def _read_jsonl_any(path: Path) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    archive = path.parent / (path.name + '.archive')
+    index_path = archive / 'index.json'
+    if index_path.is_file():
+        import zstandard as zstd
+        dctx = zstd.ZstdDecompressor()
+        index = json.loads(index_path.read_text(encoding='utf8'))
+        for shard in index.get('shards', []):
+            sf = archive / shard['file']
+            if sf.is_file() and shard.get('compression') == 'zstd':
+                text = dctx.decompress(sf.read_bytes()).decode('utf8')
+                rows.extend(json.loads(line) for line in text.splitlines() if line.strip())
+    if path.is_file():
+        rows.extend(json.loads(line) for line in path.read_text(encoding='utf8').splitlines() if line.strip())
+    return rows
+
+
+def compute_iqm(values: np.ndarray) -> float:
+    arr = np.sort(np.asarray(values, dtype=np.float64))
+    n = len(arr)
+    if n == 0:
+        return float('nan')
+    if n < 4:
+        return float(arr.mean())
+    lo = int(np.floor(0.25 * n))
+    hi = int(np.ceil(0.75 * n))
+    return float(arr[lo:hi].mean())
+
+
+def bootstrap_summary(values: list[float], *, reps: int = 2000, seed: int = 0) -> dict[str, float | int]:
+    arr = np.asarray([v for v in values if v is not None and np.isfinite(v)], dtype=np.float64)
+    if arr.size == 0:
+        return dict(n=0)
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, arr.size, size=(reps, arr.size))
+    samples = arr[idx]
+    iqms = np.array([compute_iqm(row) for row in samples], dtype=np.float64)
+    means = samples.mean(axis=1)
+    return dict(
+        n=int(arr.size),
+        mean=float(arr.mean()),
+        std=float(arr.std(ddof=1)) if arr.size > 1 else 0.0,
+        median=float(np.median(arr)),
+        p25=float(np.percentile(arr, 25)),
+        p75=float(np.percentile(arr, 75)),
+        iqm=compute_iqm(arr),
+        iqm_ci95_low=float(np.percentile(iqms, 2.5)),
+        iqm_ci95_high=float(np.percentile(iqms, 97.5)),
+        mean_ci95_low=float(np.percentile(means, 2.5)),
+        mean_ci95_high=float(np.percentile(means, 97.5)),
+    )
+
+
+def _extract_episode_metric_lists(episode_records: list[dict[str, Any]]) -> dict[str, list[float]]:
+    out: dict[str, list[float]] = {k: [] for k in MARL_EVAL_METRICS}
+    for r in episode_records:
+        out['episode_return'].append(float(r['episode_return']))
+        out['gcs_true_targets'].append(float(r['gcs_true_targets']))
+        out['gcs_uncertainty_sum'].append(float(r['gcs_uncertainty_sum']))
+        out['safety_uav_step_events'].append(float(r['safety_uav_step_events']))
+        out['full15_success'].append(1.0 if float(r['gcs_true_targets']) >= 15.0 else 0.0)
+        if r.get('gcs_matured_pdr_pct') is not None:
+            out['gcs_matured_pdr_pct'].append(float(r['gcs_matured_pdr_pct']))
+        if r.get('gcs_e2e_delay_ms') is not None:
+            out['gcs_e2e_delay_ms'].append(float(r['gcs_e2e_delay_ms']))
+    return {k: v for k, v in out.items() if v}
+
+
+def export_marl_eval(
+    eval_dir: Path,
+    *,
+    env_name: str,
+    task_name: str,
+    algo: str,
+    seed: str,
+    output_dir: Path,
+    bootstrap_reps: int = 2000,
+) -> dict[str, Any]:
+    val_rows = _read_jsonl_any(eval_dir / 'validation_snapshots.jsonl')
+    if not val_rows:
+        val_rows = [json.loads(p.read_text(encoding='utf8'))
+                    for p in sorted(eval_dir.glob('validation_step*.json'))]
+    val_rows.sort(key=lambda r: int(r['vector_step']))
+    seed_dict: dict[str, Any] = {}
+    summary: dict[str, Any] = dict(env=env_name, task=task_name, algo=algo, seed=seed, steps={})
+
+    for row in val_rows:
+        step_key = f"step_{int(row['vector_step'])}"
+        records = row.get('metrics', {}).get('episode_records', [])
+        per_metric = _extract_episode_metric_lists(records)
+        seed_dict[step_key] = per_metric
+        summary['steps'][step_key] = {
+            m: bootstrap_summary(vals, reps=bootstrap_reps)
+            for m, vals in per_metric.items()
+        }
+
+    test_path = eval_dir / 'heldout_test.json'
+    if test_path.is_file():
+        heldout = json.loads(test_path.read_text(encoding='utf8'))
+        test_records = heldout.get('metrics', {}).get('episode_records', [])
+        abs_metrics = _extract_episode_metric_lists(test_records)
+        seed_dict['absolute_metrics'] = abs_metrics
+        summary['absolute_metrics'] = {
+            m: bootstrap_summary(vals, reps=bootstrap_reps)
+            for m, vals in abs_metrics.items()
+        }
+
+    marl_eval_payload = {env_name: {task_name: {algo: {f'seed_{seed}': seed_dict}}}}
+    output_dir.mkdir(parents=True, exist_ok=True)
+    (output_dir / 'marl_eval_metrics.json').write_text(
+        json.dumps(marl_eval_payload, indent=2, sort_keys=True), encoding='utf8'
+    )
+    (output_dir / 'rliable_summary.json').write_text(
+        json.dumps(summary, indent=2, sort_keys=True), encoding='utf8'
+    )
+    return summary
+
+
+def aggregate_training_windows(
+    episodes_jsonl: Path,
+    *,
+    window_size: int,
+    output_dir: Path,
+) -> list[dict[str, Any]]:
+    if window_size < 1:
+        raise ValueError('window_size must be >= 1')
+    rows = _read_jsonl_any(episodes_jsonl)
+    windows: list[dict[str, Any]] = []
+    for idx in range(0, len(rows), window_size):
+        chunk = rows[idx:idx + window_size]
+        n = len(chunk)
+        matured = [r for r in chunk if r.get('gcs_cohort_matured')]
+        offered = sum(int(r['gcs_data_offered']) for r in matured)
+        received = sum(int(r['gcs_data_received']) for r in matured)
+        delay_rows = [r for r in chunk if r.get('gcs_cohort_valid') and (r.get('gcs_data_unique_arrivals') or 0) > 0]
+        arrivals = sum(int(r['gcs_data_unique_arrivals']) for r in delay_rows)
+        delay_us = sum(int(r['gcs_data_delay_sum_us']) for r in delay_rows)
+        entry: dict[str, Any] = dict(
+            window_index=len(windows),
+            episode_start=idx,
+            episode_end=idx + n - 1,
+            episodes=n,
+            train_outer_step_start=int(chunk[0]['train_outer_step']),
+            train_outer_step_end=int(chunk[-1]['train_outer_step']),
+            mean_episode_return=float(np.mean([r['episode_return'] for r in chunk])),
+            iqm_episode_return=compute_iqm(np.array([r['episode_return'] for r in chunk])),
+            mean_gcs_true_targets=float(np.mean([r['gcs_true_targets'] for r in chunk])),
+            mean_gcs_uncertainty_sum=float(np.mean([r['gcs_uncertainty_sum'] for r in chunk])),
+            mean_safety_uav_step_events=float(np.mean([r['safety_uav_step_events'] for r in chunk])),
+            full15_success_rate=float(np.mean([1.0 if r['gcs_true_targets'] >= 15.0 else 0.0 for r in chunk])),
+            gcs_matured_pdr_pct=(100.0 * received / offered) if offered > 0 else None,
+            gcs_e2e_delay_ms=(delay_us / (1000.0 * arrivals)) if arrivals > 0 else None,
+        )
+        diag_rows = [r['diagnostics'] for r in chunk if isinstance(r.get('diagnostics'), dict)]
+        if diag_rows:
+            for k in sorted(diag_rows[0].keys()):
+                entry[f'mean_{k}'] = float(np.mean([d[k] for d in diag_rows if k in d]))
+        windows.append(entry)
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    stem = f'training_windows_k{window_size}'
+    (output_dir / f'{stem}.json').write_text(json.dumps(windows, indent=2, sort_keys=True), encoding='utf8')
+    if windows:
+        fieldnames = list(windows[0].keys())
+        with (output_dir / f'{stem}.csv').open('w', newline='', encoding='utf8') as handle:
+            writer = csv.DictWriter(handle, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerows(windows)
+    return windows
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--mode', choices=('marl-eval', 'window'), required=True)
+    parser.add_argument('--input-dir', type=Path, required=True)
+    parser.add_argument('--output-dir', type=Path, required=True)
+    parser.add_argument('--env-name', default='uav_v424')
+    parser.add_argument('--task-name', default='hard_boundary_zhang_max')
+    parser.add_argument('--algo', default='matd3')
+    parser.add_argument('--seed', default='44')
+    parser.add_argument('--window-size', type=int, default=16)
+    parser.add_argument('--bootstrap-reps', type=int, default=2000)
+    args = parser.parse_args(argv)
+    if args.mode == 'marl-eval':
+        summary = export_marl_eval(
+            args.input_dir, env_name=args.env_name, task_name=args.task_name,
+            algo=args.algo, seed=args.seed, output_dir=args.output_dir,
+            bootstrap_reps=args.bootstrap_reps,
+        )
+        print(json.dumps(dict(status='OK', mode='marl-eval', steps=len(summary['steps']),
+                              has_test='absolute_metrics' in summary)))
+    else:
+        windows = aggregate_training_windows(
+            args.input_dir / 'fig10_training_episodes.jsonl',
+            window_size=args.window_size, output_dir=args.output_dir,
+        )
+        print(json.dumps(dict(status='OK', mode='window', window_size=args.window_size,
+                              windows=len(windows))))
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

@@ -35,10 +35,15 @@ def main(argv=None):
     p.add_argument('--bank-dir', type=Path)
     p.add_argument('--output-dir', type=Path)
     p.add_argument('--resume-from', type=Path)
+    p.add_argument('--resume-from-hf')
     p.add_argument('--save-full-checkpoint', action='store_true')
+    p.add_argument('--session-checkpoint-every', type=int, default=0)
     p.add_argument('--compress-logs', action='store_true')
     p.add_argument('--hf-log-repo')
-    p.add_argument('--hf-log-visibility', choices=('public', 'private'), default='private')
+    p.add_argument('--hf-log-visibility', choices=('public', 'private'), default=None)
+    p.add_argument('--hf-run-prefix')
+    p.add_argument('--hf-sync-artifacts', action='store_true')
+    p.add_argument('--cleanup-after-hf-sync', action='store_true')
     p.add_argument('--wandb-online', action='store_true')
     p.add_argument('--wandb-project', default='uav-v424')
     p.add_argument('--wandb-entity')
@@ -57,13 +62,20 @@ def main(argv=None):
                 raise ValueError('Train does not accept --bank-dir or --output-dir')
             if args.outer_steps is None or args.outer_steps < 1 or args.checkpoint_dir is None:
                 raise ValueError('Train requires positive --outer-steps and --checkpoint-dir')
+            if args.resume_from is not None and args.resume_from_hf:
+                raise ValueError('Specify either --resume-from or --resume-from-hf, not both')
+            if args.session_checkpoint_every < 0:
+                raise ValueError('--session-checkpoint-every must be >= 0')
         else:
-            if any(v is not None for v in (args.outer_steps, args.checkpoint_dir, args.resume_from)) or args.save_full_checkpoint:
+            if (any(v is not None for v in (args.outer_steps, args.checkpoint_dir, args.resume_from, args.resume_from_hf))
+                    or args.save_full_checkpoint or args.session_checkpoint_every > 0):
                 raise ValueError('Evaluate does not accept training flags')
             if args.bank_dir is None or args.output_dir is None:
                 raise ValueError('Evaluate requires --bank-dir and --output-dir')
         if args.hf_log_visibility == 'public' and not args.hf_log_repo:
             raise ValueError('Public log delivery requires an explicit repository')
+        if args.hf_log_visibility is None:
+            args.hf_log_visibility = 'public' if args.hf_log_repo else 'private'
     except (ValueError, OSError) as error:
         p.error(str(error))
     if args.dry_run:

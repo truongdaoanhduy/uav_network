@@ -53,6 +53,12 @@ def run(cli, config):
     from baselines_clean.v419_deferred_policy_tracking import V419TrainingPolicyBanks
     args = effective_args(cli, config)
     root = Path(args.checkpoint_dir).resolve()
+    if getattr(args, 'resume_from_hf', None) and args.resume_from is None:
+        from baselines_clean.hf_artifact_sync_v425 import download_resume_bundle_v425
+        stage_dir = root.parent / (root.name + '_hf_resume_stage')
+        args.resume_from = download_resume_bundle_v425(
+            args.resume_from_hf, local_dir=stage_dir,
+            prefix=getattr(args, 'hf_run_prefix', None), run_name=root.name)
     if args.resume_from is None and root.exists() and any(root.iterdir()):
         raise FileExistsError('Choose a new run directory or an explicit full-session resume')
     root.mkdir(parents=True, exist_ok=True)
@@ -147,7 +153,8 @@ def run(cli, config):
             hook.observe(info)
             health.observe(model.adapter.get_alive_mask(obs), hook.rollout.values)
             tp, unc = capture.snapshot_tensors()
-            fig.observe(step, reward, done, info, tp, unc, capture.network_snapshot_tensor())
+            fig.observe(step, reward, done, info, tp, unc, capture.network_snapshot_tensor(),
+                        step_diag=hook.rollout.step_values(info))
             replay.add_step(obs=obs, act_cont=cont, act_disc=disc, reward=reward,
                             next_obs=nxt, terminated=term, truncated=trunc)
             obs = info['reset_obs']; completed += int(done.sum())
@@ -173,6 +180,20 @@ def run(cli, config):
                 reward_sum.zero_(); window_steps=0; tick=time.monotonic()
                 print(json.dumps(dict(step=step, updates=updates,
                     completed_episodes=completed, reduced_smoke=cli.profile == 'smoke')), flush=True)
+            ckpt_every = int(getattr(args, 'session_checkpoint_every', 0) or 0)
+            if ckpt_every > 0 and step % ckpt_every == 0 and step < args.outer_steps and not stopped[0]:
+                save_full_checkpoint(root/'session.pt', args=args, agent=model, replay=replay,
+                    env=env, obs=obs, step=step, total_updates=updates, seed=args.seed,
+                    device=device, last_eval=None, best_eval_return=-float('inf'),
+                    training_fig10_state=fig.state_dict(), training_top20_state=banks.full_checkpoint_state())
+                model.save(root/'learner.pt')
+                if getattr(args, 'hf_log_repo', None) and getattr(args, 'hf_sync_artifacts', False):
+                    if hook.archiver is not None:
+                        hook.archiver.process(force=True)
+                    from baselines_clean.hf_artifact_sync_v425 import upload_run_artifacts_v425
+                    upload_run_artifacts_v425(root, repo_id=args.hf_log_repo,
+                        prefix=getattr(args, 'hf_run_prefix', None),
+                        visibility=args.hf_log_visibility, include_session=True, step=step)
             if stopped[0]:
                 break
         interrupted = bool(stopped[0])
@@ -191,6 +212,17 @@ def run(cli, config):
             allocated_replay_capacity=args.num_envs*args.replay_steps_per_env,
             evaluation_performed=False, test_performed=False)
         _atomic_json(root/('interrupted_v424.json' if interrupted else 'complete_v424.json'), report)
+        if getattr(args, 'hf_log_repo', None) and getattr(args, 'hf_sync_artifacts', False):
+            if hook.archiver is not None:
+                hook.archiver.process(force=True)
+            from baselines_clean.hf_artifact_sync_v425 import (
+                upload_run_artifacts_v425, cleanup_synced_local_artifacts_v425,
+            )
+            upload_run_artifacts_v425(root, repo_id=args.hf_log_repo,
+                prefix=getattr(args, 'hf_run_prefix', None),
+                visibility=args.hf_log_visibility, include_session=True, step=last_step)
+            if getattr(args, 'cleanup_after_hf_sync', False):
+                cleanup_synced_local_artifacts_v425(root, keep_session=False)
         return report
     finally:
         try:

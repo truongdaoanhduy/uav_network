@@ -17,7 +17,7 @@ if [[ "${WANDB_ONLINE:-0}" == "1" ]]; then
   if [[ -n "${WANDB_ENTITY:-}" ]]; then EXTRA_FLAGS+=(--wandb-entity "$WANDB_ENTITY"); fi
 fi
 if [[ -n "${HF_LOG_REPO:-}" ]]; then
-  EXTRA_FLAGS+=(--hf-log-repo "$HF_LOG_REPO" --hf-log-visibility "${HF_LOG_VISIBILITY:-private}")
+  EXTRA_FLAGS+=(--hf-log-repo "$HF_LOG_REPO" --hf-log-visibility "${HF_LOG_VISIBILITY:-public}")
 fi
 manifest_complete() {
   [[ -f "$1" ]] || return 1

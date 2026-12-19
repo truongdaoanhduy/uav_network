@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Kaggle 2xT4 single-algorithm-per-session runner:
+#   - 1 algorithm per session (ALGO=matd3 or ALGO=masac) for ~20 GB disk safety
+#   - HuggingFace PUBLIC repo = single source of truth (logs + checkpoints + actor_bank + eval JSON)
+#   - W&B Online = scalar-only comparison plots (no heavy logs/artifacts)
+#   - Periodic session.pt checkpointing + auto-resume from HF Public + safe local disk cleanup
+set -euo pipefail
+
+REPO="${REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
+PY="${PY:-python3}"
+ALGO="${ALGO:-matd3}"
+OUTER_STEPS="${OUTER_STEPS:-12000}"
+SESSION_CKPT_EVERY="${SESSION_CKPT_EVERY:-1000}"
+DEVICE="${DEVICE:-cuda:0}"
+WORK_ROOT="${WORK_ROOT:-/kaggle/working/uav_v424}"
+RUN_NAME="${RUN_NAME:-v424_${ALGO}_seed44}"
+HF_LOG_REPO="${HF_LOG_REPO:?Set HF_LOG_REPO (e.g. username/uav-v424-logs)}"
+HF_RUN_PREFIX="${HF_RUN_PREFIX:-}"
+RESUME_FROM_HF="${RESUME_FROM_HF:-0}"
+RUN_EVAL="${RUN_EVAL:-1}"
+WANDB_ONLINE="${WANDB_ONLINE:-1}"
+WANDB_PROJECT="${WANDB_PROJECT:-uav-v424}"
+WANDB_ENTITY="${WANDB_ENTITY:-}"
+
+export PYTHONPATH="${REPO}:${REPO}/research/zhang_xue/src${PYTHONPATH:+:$PYTHONPATH}"
+
+CKPT_DIR="${WORK_ROOT}/${RUN_NAME}/ckpt"
+EVAL_DIR="${WORK_ROOT}/${RUN_NAME}/eval_pool4000"
+mkdir -p "${WORK_ROOT}/${RUN_NAME}"
+
+EXTRA_FLAGS=(
+  --compress-logs
+  --hf-log-repo "$HF_LOG_REPO"
+  --hf-log-visibility public
+  --hf-sync-artifacts
+  --cleanup-after-hf-sync
+)
+if [[ -n "$HF_RUN_PREFIX" ]]; then
+  EXTRA_FLAGS+=(--hf-run-prefix "$HF_RUN_PREFIX")
+fi
+if [[ "$WANDB_ONLINE" == "1" ]]; then
+  EXTRA_FLAGS+=(--wandb-online --wandb-project "$WANDB_PROJECT")
+  if [[ -n "$WANDB_ENTITY" ]]; then
+    EXTRA_FLAGS+=(--wandb-entity "$WANDB_ENTITY")
+  fi
+fi
+
+TRAIN_RESUME=()
+if [[ -f "${CKPT_DIR}/session.pt" ]]; then
+  TRAIN_RESUME+=(--resume-from "${CKPT_DIR}/session.pt")
+elif [[ "$RESUME_FROM_HF" == "1" ]]; then
+  TRAIN_RESUME+=(--resume-from-hf "$HF_LOG_REPO")
+fi
+
+cd "$REPO"
+echo "[Kaggle V424] Training ALGO=${ALGO} OUTER_STEPS=${OUTER_STEPS} HF=${HF_LOG_REPO} (PUBLIC)"
+"$PY" -u -m scripts.presets.selected_v424 train \
+  --algo "$ALGO" \
+  --profile production \
+  --device "$DEVICE" \
+  --outer-steps "$OUTER_STEPS" \
+  --xy-mapping box_tanh \
+  --checkpoint-dir "$CKPT_DIR" \
+  --save-full-checkpoint \
+  --session-checkpoint-every "$SESSION_CKPT_EVERY" \
+  "${TRAIN_RESUME[@]}" \
+  "${EXTRA_FLAGS[@]}"
+
+if [[ "$RUN_EVAL" == "1" ]]; then
+  # Resolve latest actor_bank (including forked resume directories if any).
+  BANK_DIR=$(find "${WORK_ROOT}/${RUN_NAME}" -maxdepth 3 -path "*/actor_bank/manifest.json" \
+    -printf "%T@ %h\n" | sort -n | tail -n 1 | cut -d' ' -f2-)
+  if [[ -z "$BANK_DIR" ]]; then
+    echo "ERROR: Could not locate completed actor_bank/manifest.json" >&2
+    exit 1
+  fi
+  echo "[Kaggle V424] Evaluating actor_bank=${BANK_DIR} -> ${EVAL_DIR}"
+  "$PY" -u -m scripts.presets.selected_v424 evaluate \
+    --algo "$ALGO" \
+    --profile production \
+    --device "$DEVICE" \
+    --bank-dir "$BANK_DIR" \
+    --output-dir "$EVAL_DIR" \
+    "${EXTRA_FLAGS[@]}"
+fi
+
+echo "[Kaggle V424] Completed ALGO=${ALGO} and synced all artifacts to HF PUBLIC (${HF_LOG_REPO})."

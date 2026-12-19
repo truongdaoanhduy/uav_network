@@ -1,0 +1,287 @@
+"""Full HuggingFace Public artifact sync, streaming checkpoint upload, and --resume-from-hf."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from pathlib import Path
+from typing import Any
+
+from baselines_clean.v419_actor_bank import _atomic_json
+
+STATE_FILE = 'hf_artifact_sync_state_v425.json'
+MANIFEST_FILE = 'artifact_manifest_v425.json'
+LATEST_POINTER = 'LATEST_SESSION.json'
+TOP_JSON_FILES = (
+    'v424_runtime_contract.json',
+    'complete_v424.json',
+    'interrupted_v424.json',
+    'best_validation.json',
+    'heldout_test.json',
+    'top20_validation.json',
+    'wandb_three_sections_run.json',
+    'RESUME_LINEAGE.json',
+)
+
+
+def _sha256_stream(path: Path, chunk_bytes: int = 8 * 1024 * 1024) -> str:
+    h = hashlib.sha256()
+    with path.open('rb') as handle:
+        while True:
+            chunk = handle.read(chunk_bytes)
+            if not chunk:
+                break
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _discover_artifacts(root: Path, *, include_session: bool = True) -> list[Path]:
+    found: list[Path] = []
+    for name in TOP_JSON_FILES:
+        p = root / name
+        if p.is_file():
+            found.append(p)
+    for pattern in ('validation_step*.json', 'validation_top20_step*.json'):
+        found.extend(sorted(p for p in root.glob(pattern) if p.is_file()))
+    for subdir in ('actor_bank', 'top20_bank'):
+        folder = root / subdir
+        if folder.is_dir():
+            for p in sorted(folder.iterdir()):
+                if p.is_file() and p.suffix in ('.pt', '.json'):
+                    found.append(p)
+    learner = root / 'learner.pt'
+    if learner.is_file():
+        found.append(learner)
+    if include_session:
+        session = root / 'session.pt'
+        if session.is_file():
+            found.append(session)
+    return sorted(set(found))
+
+
+def _ensure_repo(api: Any, repo_id: str, visibility: str) -> None:
+    if visibility not in ('public', 'private'):
+        raise ValueError(f'Invalid HF visibility: {visibility!r}')
+    api.create_repo(repo_id=repo_id, repo_type='dataset',
+                    private=(visibility == 'private'), exist_ok=True)
+    info = api.repo_info(repo_id=repo_id, repo_type='dataset')
+    if bool(info.private) != (visibility == 'private'):
+        raise ValueError('HF artifact repository visibility differs from explicit contract')
+
+
+def resolve_sync_prefix(root: Path, explicit_prefix: str | None = None) -> str:
+    if explicit_prefix:
+        return explicit_prefix.strip('/')
+    archive_state = root / 'hf_archive_state_v421.json'
+    if archive_state.is_file():
+        data = json.loads(archive_state.read_text(encoding='utf8'))
+        if data.get('prefix'):
+            return str(data['prefix']).strip('/')
+    return f'runs/{root.name}'
+
+
+def upload_run_artifacts_v425(
+    root: Path | str,
+    *,
+    repo_id: str,
+    prefix: str | None = None,
+    visibility: str = 'public',
+    include_session: bool = True,
+    step: int | None = None,
+    token: str | None = None,
+    api: Any = None,
+) -> dict[str, Any]:
+    """Stream-upload checkpoints, actor banks, and eval JSONs to HF without OOM."""
+    from huggingface_hub import CommitOperationAdd, HfApi
+
+    root_path = Path(root).resolve()
+    state_path = root_path / STATE_FILE
+    sync_prefix = resolve_sync_prefix(root_path, prefix)
+    if state_path.is_file():
+        state = json.loads(state_path.read_text(encoding='utf8'))
+    else:
+        state = dict(schema='V425_HF_ARTIFACT_SYNC_1', repo_id=repo_id,
+                     visibility=visibility, prefix=sync_prefix, files={})
+    if state.get('repo_id') != repo_id or state.get('visibility') != visibility:
+        state = dict(schema='V425_HF_ARTIFACT_SYNC_1', repo_id=repo_id,
+                     visibility=visibility, prefix=sync_prefix, files={})
+    if api is None:
+        api = HfApi(token=token or os.environ.get('HF_TOKEN'))
+    _ensure_repo(api, repo_id, visibility)
+
+    candidates = _discover_artifacts(root_path, include_session=include_session)
+    pending: list[tuple[str, Path, str, int]] = []
+    for path in candidates:
+        rel = path.relative_to(root_path).as_posix()
+        digest = _sha256_stream(path)
+        size = path.stat().st_size
+        if state['files'].get(rel, {}).get('sha256') != digest:
+            pending.append((rel, path, digest, size))
+
+    if not pending:
+        return dict(state, uploaded=0)
+
+    # Batch smaller files together; stream large .pt files via str(path) so RAM stays low.
+    for offset in range(0, len(pending), 32):
+        batch = pending[offset:offset + 32]
+        ops = []
+        confirmed: dict[str, dict[str, Any]] = {}
+        for rel, path, digest, size in batch:
+            ops.append(CommitOperationAdd(
+                path_in_repo=f'{sync_prefix}/{rel}',
+                path_or_fileobj=str(path),
+            ))
+            confirmed[rel] = dict(sha256=digest, bytes=size)
+        merged_files = {**state['files'], **confirmed}
+        manifest = dict(
+            schema='V425_HF_ARTIFACT_MANIFEST_1',
+            repo_id=repo_id,
+            visibility=visibility,
+            prefix=sync_prefix,
+            step=step,
+            files=merged_files,
+        )
+        ops.append(CommitOperationAdd(
+            path_in_repo=f'{sync_prefix}/{MANIFEST_FILE}',
+            path_or_fileobj=json.dumps(manifest, indent=2, sort_keys=True).encode('utf8'),
+        ))
+        if 'session.pt' in merged_files:
+            pointer = dict(
+                schema='V425_HF_LATEST_SESSION_1',
+                run_name=root_path.name,
+                prefix=sync_prefix,
+                step=step,
+                session_sha256=merged_files['session.pt']['sha256'],
+            )
+            ops.append(CommitOperationAdd(
+                path_in_repo=f'runs/{root_path.name}/{LATEST_POINTER}',
+                path_or_fileobj=json.dumps(pointer, indent=2, sort_keys=True).encode('utf8'),
+            ))
+        result = api.create_commit(
+            repo_id=repo_id,
+            repo_type='dataset',
+            operations=ops,
+            commit_message=f'V425 artifact sync {root_path.name} ({len(batch)} files)',
+        )
+        state['files'] = merged_files
+        state['last_commit'] = str(getattr(result, 'oid', ''))
+        state['prefix'] = sync_prefix
+        _atomic_json(state_path, state)
+    return dict(state, uploaded=len(pending))
+
+
+def _restore_jsonl_from_zst_archives(root: Path) -> None:
+    import zstandard as zstd
+
+    for journal in ('fig10_training_episodes.jsonl', 'fig10_training_windows.jsonl',
+                    'training_diagnostics.jsonl'):
+        archive_folder = root / (journal + '.archive')
+        index_path = archive_folder / 'index.json'
+        if not index_path.is_file():
+            continue
+        index = json.loads(index_path.read_text(encoding='utf8'))
+        dctx = zstd.ZstdDecompressor()
+        chunks: list[bytes] = []
+        for shard in index.get('shards', []):
+            shard_file = archive_folder / shard['file']
+            if shard_file.is_file() and shard.get('compression') == 'zstd':
+                chunks.append(dctx.decompress(shard_file.read_bytes()))
+        target = root / journal
+        if chunks and not target.is_file():
+            target.write_bytes(b''.join(chunks))
+
+
+def download_resume_bundle_v425(
+    repo_id: str,
+    *,
+    local_dir: Path | str,
+    prefix: str | None = None,
+    run_name: str | None = None,
+    token: str | None = None,
+    api: Any = None,
+) -> Path:
+    """Download session.pt, actor_bank, top20_bank, and Fig10 journals from HF Public."""
+    from huggingface_hub import HfApi, hf_hub_download
+
+    dest = Path(local_dir).resolve()
+    dest.mkdir(parents=True, exist_ok=True)
+    tok = token or os.environ.get('HF_TOKEN')
+    if api is None:
+        api = HfApi(token=tok)
+
+    resolved_prefix = prefix.strip('/') if prefix else None
+    if not resolved_prefix:
+        if not run_name:
+            raise ValueError('Provide --hf-run-prefix or a checkpoint directory name for --resume-from-hf')
+        ptr_local = hf_hub_download(
+            repo_id=repo_id, repo_type='dataset',
+            filename=f'runs/{run_name}/{LATEST_POINTER}', token=tok,
+        )
+        ptr = json.loads(Path(ptr_local).read_text(encoding='utf8'))
+        resolved_prefix = str(ptr['prefix']).strip('/')
+
+    manifest_local = hf_hub_download(
+        repo_id=repo_id, repo_type='dataset',
+        filename=f'{resolved_prefix}/{MANIFEST_FILE}', token=tok,
+    )
+    manifest = json.loads(Path(manifest_local).read_text(encoding='utf8'))
+    files_meta: dict[str, dict[str, Any]] = manifest.get('files', {})
+    if 'session.pt' not in files_meta:
+        raise FileNotFoundError(f'No session.pt found in HF manifest under {resolved_prefix}')
+
+    for rel, meta in files_meta.items():
+        if not (rel in ('session.pt', 'v424_runtime_contract.json', 'wandb_three_sections_run.json')
+                or rel.startswith('actor_bank/') or rel.startswith('top20_bank/')):
+            continue
+        cached = hf_hub_download(
+            repo_id=repo_id, repo_type='dataset',
+            filename=f'{resolved_prefix}/{rel}', token=tok,
+        )
+        target = dest / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(Path(cached).read_bytes())
+        if _sha256_stream(target) != meta['sha256']:
+            raise ValueError(f'SHA-256 mismatch for downloaded HF artifact: {rel}')
+
+    # Also pull compressed Fig10 archives so TrainingFig10Metrics lossless history validates.
+    try:
+        log_manifest_local = hf_hub_download(
+            repo_id=repo_id, repo_type='dataset',
+            filename=f'{resolved_prefix}/archive_manifest_v421.json', token=tok,
+        )
+        log_files = json.loads(Path(log_manifest_local).read_text(encoding='utf8')).get('files', {})
+        for rel in log_files:
+            if not (rel.startswith('fig10_training_episodes.jsonl.archive/')
+                    or rel.startswith('fig10_training_windows.jsonl.archive/')):
+                continue
+            cached = hf_hub_download(
+                repo_id=repo_id, repo_type='dataset',
+                filename=f'{resolved_prefix}/{rel}', token=tok,
+            )
+            target = dest / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(Path(cached).read_bytes())
+        _restore_jsonl_from_zst_archives(dest)
+    except Exception:
+        pass
+
+    return dest / 'session.pt'
+
+
+def cleanup_synced_local_artifacts_v425(root: Path | str, *, keep_session: bool = False) -> list[str]:
+    """Delete local heavy checkpoint files ONLY after their exact SHA-256 is synced to HF."""
+    root_path = Path(root).resolve()
+    state_path = root_path / STATE_FILE
+    if not state_path.is_file():
+        return []
+    synced = json.loads(state_path.read_text(encoding='utf8')).get('files', {})
+    removed: list[str] = []
+    targets = ['learner.pt'] + ([] if keep_session else ['session.pt'])
+    for rel in targets:
+        path = root_path / rel
+        if not path.is_file() or rel not in synced:
+            continue
+        if _sha256_stream(path) == synced[rel].get('sha256'):
+            path.unlink()
+            removed.append(rel)
+    return removed
