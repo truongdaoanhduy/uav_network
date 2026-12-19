@@ -21,6 +21,7 @@ if [[ "${WANDB_ONLINE:-0}" == "1" ]]; then
 fi
 if [[ -n "${HF_LOG_REPO:-}" ]]; then
   EXTRA_FLAGS+=(--hf-log-repo "$HF_LOG_REPO" --hf-log-visibility "${HF_LOG_VISIBILITY:-public}" --hf-sync-artifacts)
+  if [[ "${CLEANUP_AFTER_HF_SYNC:-0}" == "1" ]]; then EXTRA_FLAGS+=(--cleanup-after-hf-sync); fi
 fi
 latest_bank_dir() {
   [[ -d "${1:-}" ]] || return 0

@@ -69,8 +69,11 @@ echo "[Kaggle V424] Training ALGO=${ALGO} OUTER_STEPS=${OUTER_STEPS} HF=${HF_LOG
 
 if [[ "$RUN_EVAL" == "1" ]]; then
   # Resolve latest actor_bank (including forked resume directories if any).
-  BANK_DIR=$(find "${WORK_ROOT}/${RUN_NAME}" -maxdepth 3 -path "*/actor_bank/manifest.json" \
-    -printf "%T@ %h\n" | sort -n | tail -n 1 | cut -d' ' -f2-)
+  BANK_DIR=""
+  if [[ -d "${WORK_ROOT}/${RUN_NAME}" ]]; then
+    BANK_DIR=$(find "${WORK_ROOT}/${RUN_NAME}" -maxdepth 3 -path "*/actor_bank/manifest.json" \
+      -printf "%T@ %h\n" 2>/dev/null | sort -n | tail -n 1 | cut -d' ' -f2- || true)
+  fi
   if [[ -z "$BANK_DIR" ]]; then
     echo "ERROR: Could not locate completed actor_bank/manifest.json" >&2
     exit 1
