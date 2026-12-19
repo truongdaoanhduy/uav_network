@@ -1,0 +1,374 @@
+#!/usr/bin/env python3
+"""Scalar-only HuggingFace Public -> W&B Online plotting bridge (V425).
+
+Solves W&B connectivity on GPU nodes whose egress IP is blocked (e.g. GCP LB 403
+on Vast/Clore) while preserving the strict architecture contract:
+  - HuggingFace Public dataset = single source of truth for logs & checkpoints
+  - W&B Online = strictly scalar-only comparison plots (zero files/artifacts)
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from baselines_clean.v419_wandb_three_sections import (
+    EVAL_KEYS,
+    evaluation_points,
+    scalar,
+    training_point,
+)
+
+LIGHTWEIGHT_TRAIN_FILES = (
+    'v424_runtime_contract.json',
+    'wandb_three_sections_run.json',
+    'wandb_pending_scalars.jsonl',
+    'training_diagnostics.jsonl',
+    'fig10_training_windows.jsonl',
+)
+LIGHTWEIGHT_TRAIN_SHARD_DIRS = (
+    'wandb_pending_scalars.jsonl.shards/',
+    'training_diagnostics.jsonl.shards/',
+    'fig10_training_windows.jsonl.shards/',
+)
+LIGHTWEIGHT_EVAL_FILES = (
+    'best_validation.json',
+    'heldout_test.json',
+    'validation_snapshots.jsonl',
+    'v424_runtime_contract.json',
+)
+LIGHTWEIGHT_EVAL_SHARD_DIRS = (
+    'validation_snapshots.jsonl.shards/',
+)
+
+
+def _strict_scalar_dict(raw: dict[str, Any]) -> dict[str, float]:
+    out: dict[str, float] = {}
+    for key, val in raw.items():
+        if val is None or isinstance(val, bool):
+            continue
+        if isinstance(val, (int, float)) and math.isfinite(float(val)):
+            out[str(key)] = float(val)
+    return out
+
+
+def _read_jsonl_or_shards(path: Path) -> list[dict[str, Any]]:
+    records: list[dict[str, Any]] = []
+    shards_dir = Path(str(path) + '.shards')
+    index_file = shards_dir / 'index.json'
+    if index_file.is_file():
+        index_data = json.loads(index_file.read_text(encoding='utf8'))
+        import zstandard as zstd
+        dctx = zstd.ZstdDecompressor()
+        for shard in index_data.get('shards', []):
+            sf = shards_dir / shard['file']
+            if not sf.is_file():
+                continue
+            raw = dctx.decompress(sf.read_bytes()) if shard.get('compression') == 'zstd' else sf.read_bytes()
+            for line in raw.decode('utf8').splitlines():
+                line = line.strip()
+                if line:
+                    records.append(json.loads(line))
+    if path.is_file() and path.stat().st_size > 0:
+        for line in path.read_text(encoding='utf8').splitlines():
+            line = line.strip()
+            if line:
+                records.append(json.loads(line))
+    return records
+
+
+def _download_prefix_subset(
+    api: Any,
+    repo_id: str,
+    prefix: str,
+    dest: Path,
+    exact_files: tuple[str, ...],
+    shard_dirs: tuple[str, ...],
+    token: str | None = None,
+) -> list[str]:
+    from huggingface_hub import hf_hub_download
+
+    clean = prefix.strip('/')
+    repo_files = api.list_repo_files(repo_id=repo_id, repo_type='dataset')
+    wanted: list[str] = []
+    for f in repo_files:
+        if not f.startswith(clean + '/'):
+            continue
+        rel = f[len(clean) + 1:]
+        if rel in exact_files or any(rel.startswith(sd) for sd in shard_dirs):
+            wanted.append(f)
+    downloaded: list[str] = []
+    for remote in sorted(wanted):
+        rel = remote[len(clean) + 1:]
+        local_path = hf_hub_download(
+            repo_id=repo_id,
+            repo_type='dataset',
+            filename=remote,
+            token=token,
+        )
+        target = dest / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(Path(local_path).read_bytes())
+        downloaded.append(rel)
+    return downloaded
+
+
+def extract_scalar_series(
+    train_dir: Path | None,
+    eval_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Extract deduplicated, strictly scalar Training, Evaluation, and Test points."""
+    train_by_step: dict[int, dict[str, float]] = {}
+    eval_by_step: dict[int, dict[str, float]] = {}
+    test_point: dict[str, float] | None = None
+    meta: dict[str, Any] = {'algo': None, 'seed': 44, 'train_envs': 1024, 'run_id': None, 'run_name': None}
+
+    if train_dir is not None and train_dir.is_dir():
+        wp = train_dir / 'wandb_three_sections_run.json'
+        if wp.is_file():
+            ws = json.loads(wp.read_text(encoding='utf8'))
+            for k in ('algo', 'seed', 'train_envs', 'run_id', 'run_name'):
+                if ws.get(k) is not None:
+                    meta[k] = ws[k]
+        rc = train_dir / 'v424_runtime_contract.json'
+        if rc.is_file():
+            rc_data = json.loads(rc.read_text(encoding='utf8'))
+            if meta['algo'] is None and rc_data.get('algo'):
+                meta['algo'] = rc_data['algo']
+            if rc_data.get('num_envs'):
+                meta['train_envs'] = int(rc_data['num_envs'])
+
+        diag_rows = _read_jsonl_or_shards(train_dir / 'training_diagnostics.jsonl')
+        for row in diag_rows:
+            pt = row.get('point', row)
+            if 'Training/vector_step' in pt:
+                step = int(pt['Training/vector_step'])
+                train_by_step[step] = _strict_scalar_dict(pt)
+
+        if not train_by_step:
+            win_rows = _read_jsonl_or_shards(train_dir / 'fig10_training_windows.jsonl')
+            for row in win_rows:
+                step = int(row['train_outer_step_end'])
+                pt = training_point(row, step=step)
+                train_by_step[step] = _strict_scalar_dict(pt)
+
+        spool_rows = _read_jsonl_or_shards(train_dir / 'wandb_pending_scalars.jsonl')
+        for pt in spool_rows:
+            if 'Training/vector_step' in pt:
+                step = int(pt['Training/vector_step'])
+                train_by_step.setdefault(step, _strict_scalar_dict(pt))
+            elif 'Evaluation/vector_step' in pt:
+                step = int(pt['Evaluation/vector_step'])
+                eval_by_step[step] = _strict_scalar_dict(pt)
+            elif 'Test/best_actor_step' in pt:
+                test_point = _strict_scalar_dict(pt)
+
+    if eval_dir is not None and eval_dir.is_dir():
+        val_rows = _read_jsonl_or_shards(eval_dir / 'validation_snapshots.jsonl')
+        if val_rows:
+            dedup_val: dict[int, dict[str, Any]] = {}
+            for r in val_rows:
+                dedup_val[int(r['vector_step'])] = r
+            ordered = [dedup_val[k] for k in sorted(dedup_val)]
+            for pt in evaluation_points(ordered):
+                eval_by_step[int(pt['Evaluation/vector_step'])] = _strict_scalar_dict(pt)
+
+        best_p = eval_dir / 'best_validation.json'
+        test_p = eval_dir / 'heldout_test.json'
+        if best_p.is_file() and test_p.is_file():
+            best = json.loads(best_p.read_text(encoding='utf8'))
+            test = json.loads(test_p.read_text(encoding='utf8'))
+            metrics = test.get('metrics', {})
+            pt_raw: dict[str, Any] = {
+                'Test/best_actor_step': int(best['best_actor_step']),
+                'Test/heldout_episodes': float(test.get('requested_episodes', len(metrics.get('episode_records', [])))),
+            }
+            for src, name in EVAL_KEYS.items():
+                v = scalar(metrics.get(src), name=src)
+                if v is not None:
+                    pt_raw['Test/' + name] = v
+            for key, value in metrics.get('diagnostics', {}).items():
+                v = scalar(value, name=key)
+                if v is not None:
+                    pt_raw['Test/' + key] = v
+            test_point = _strict_scalar_dict(pt_raw)
+
+    return {
+        'meta': meta,
+        'training': [train_by_step[s] for s in sorted(train_by_step)],
+        'evaluation': [eval_by_step[s] for s in sorted(eval_by_step)],
+        'test': test_point,
+    }
+
+
+def push_scalars_to_wandb(
+    series: dict[str, Any],
+    *,
+    project: str,
+    entity: str | None,
+    algo: str,
+    run_name: str,
+    run_id: str | None = None,
+    dry_run: bool = False,
+    wandb_module: Any = None,
+) -> dict[str, Any]:
+    train_pts = series['training']
+    eval_pts = series['evaluation']
+    test_pt = series['test']
+    train_envs = int(series['meta'].get('train_envs') or 1024)
+
+    summary: dict[str, Any] = {
+        'status': 'DRY_RUN' if dry_run else 'SYNC_DONE',
+        'algo': algo,
+        'project': project,
+        'entity': entity,
+        'run_name': run_name,
+        'training_points': len(train_pts),
+        'evaluation_points': len(eval_pts),
+        'has_test': test_pt is not None,
+        'scalar_only': True,
+    }
+    if dry_run:
+        return summary
+
+    if wandb_module is None:
+        import wandb as wandb_module
+
+    run = wandb_module.init(
+        project=project,
+        entity=entity,
+        id=run_id,
+        name=run_name,
+        resume='allow',
+        mode='online',
+        job_type='hf_to_wandb_scalar_bridge',
+        config={'algo': algo, 'seed': int(series['meta'].get('seed') or 44), 'train_envs': train_envs},
+        save_code=False,
+        settings=wandb_module.Settings(
+            base_url=os.environ.get('WANDB_BASE_URL', 'https://api.wandb.ai'),
+            console='off',
+            disable_code=True,
+            disable_git=True,
+            disable_job_creation=True,
+            init_timeout=30,
+            finish_timeout=30,
+        ),
+    )
+    try:
+        run.define_metric('env_step', hidden=True)
+        for sec, x in (
+            ('Training', 'Training/vector_step'),
+            ('Evaluation', 'Evaluation/vector_step'),
+            ('Test', 'Test/best_actor_step'),
+        ):
+            run.define_metric(x, hidden=True)
+            run.define_metric(sec + '/*', step_metric='env_step', summary='last')
+
+        for pt in train_pts:
+            payload = dict(pt)
+            payload['env_step'] = float(int(pt['Training/vector_step']) * train_envs)
+            run.log(payload)
+        for pt in eval_pts:
+            payload = dict(pt)
+            payload['env_step'] = float(int(pt['Evaluation/vector_step']) * train_envs)
+            run.log(payload)
+        if test_pt is not None:
+            payload = dict(test_pt)
+            payload['env_step'] = float(int(test_pt['Test/best_actor_step']) * train_envs)
+            run.log(payload)
+            if hasattr(run, 'summary'):
+                run.summary.update(test_pt)
+
+        summary['run_id'] = getattr(run, 'id', run_id)
+        summary['wandb_url'] = getattr(run, 'url', None)
+    finally:
+        run.finish()
+    return summary
+
+
+def sync_once(args: argparse.Namespace) -> dict[str, Any]:
+    from huggingface_hub import HfApi, hf_hub_download
+
+    token = os.environ.get('HF_TOKEN') or os.environ.get('HUGGINGFACE_HUB_TOKEN')
+    api = HfApi(token=token)
+    train_prefix = args.train_prefix
+    if not train_prefix and args.run_name:
+        ptr = f'runs/{args.run_name}/LATEST_SESSION.json'
+        lp = hf_hub_download(repo_id=args.hf_repo, repo_type='dataset', filename=ptr, token=token)
+        train_prefix = str(json.loads(Path(lp).read_text(encoding='utf8'))['prefix']).strip('/')
+
+    with tempfile.TemporaryDirectory(prefix='hf2wandb_') as tmp:
+        tmp_root = Path(tmp)
+        train_dir: Path | None = None
+        eval_dir: Path | None = None
+        if train_prefix:
+            train_dir = tmp_root / 'train'
+            train_dir.mkdir()
+            _download_prefix_subset(
+                api, args.hf_repo, train_prefix, train_dir,
+                LIGHTWEIGHT_TRAIN_FILES, LIGHTWEIGHT_TRAIN_SHARD_DIRS, token=token,
+            )
+        if args.eval_prefix:
+            eval_dir = tmp_root / 'eval'
+            eval_dir.mkdir()
+            _download_prefix_subset(
+                api, args.hf_repo, args.eval_prefix, eval_dir,
+                LIGHTWEIGHT_EVAL_FILES, LIGHTWEIGHT_EVAL_SHARD_DIRS, token=token,
+            )
+        series = extract_scalar_series(train_dir, eval_dir)
+
+    algo = args.algo or series['meta'].get('algo') or 'matd3'
+    run_name = args.wandb_run_name or series['meta'].get('run_name') or f'v425-{algo}-hf-bridge'
+    run_id = args.wandb_run_id or series['meta'].get('run_id')
+    result = push_scalars_to_wandb(
+        series,
+        project=args.project,
+        entity=args.entity,
+        algo=str(algo),
+        run_name=str(run_name),
+        run_id=run_id,
+        dry_run=bool(args.dry_run),
+    )
+    result['hf_repo'] = args.hf_repo
+    result['train_prefix'] = train_prefix
+    result['eval_prefix'] = args.eval_prefix
+    return result
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--hf-repo', default='duy95/uav-search-diagnostics')
+    p.add_argument('--train-prefix', default=None)
+    p.add_argument('--eval-prefix', default=None)
+    p.add_argument('--run-name', default=None, help='Logical run name to resolve LATEST_SESSION.json on HF')
+    p.add_argument('--algo', choices=['matd3', 'masac'], default=None)
+    p.add_argument('--project', default='uav_search_target')
+    p.add_argument('--entity', default='truongdaoanhduy-uit')
+    p.add_argument('--wandb-run-name', default=None)
+    p.add_argument('--wandb-run-id', default=None)
+    p.add_argument('--watch', type=int, default=0, help='Poll interval in seconds (0 = single shot)')
+    p.add_argument('--dry-run', action='store_true')
+    args = p.parse_args(argv)
+    if not args.train_prefix and not args.eval_prefix and not args.run_name:
+        p.error('Specify at least one of --train-prefix, --eval-prefix, or --run-name')
+
+    while True:
+        res = sync_once(args)
+        print(json.dumps(res, ensure_ascii=False, indent=2), flush=True)
+        if args.watch <= 0:
+            return 0
+        time.sleep(args.watch)
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

@@ -27,14 +27,15 @@ class SafeWandbDeliveryV420:
         return keys[0]
 
     def spool_scalars(self,point):
-        if all(v is None or isinstance(v,Real) for v in point.values()):
+        scalar_point={k:v for k,v in point.items() if v is None or isinstance(v,Real)}
+        if scalar_point:
             path=self.run_dir/'wandb_pending_scalars.jsonl'
             if getattr(self,'_spooled_keys_v421',None) is None:
                 self._spooled_keys_v421={self.scalar_point_key(json.loads(line))
                     for line in read_jsonl_lines(path,repair_tail=True)}
-            key=self.scalar_point_key(point)
+            key=self.scalar_point_key(scalar_point)
             if key not in self._spooled_keys_v421:
-                append_records(path,[point]);self._spooled_keys_v421.add(key)
+                append_records(path,[scalar_point]);self._spooled_keys_v421.add(key)
 
     def retry_failed_delivery(self):
         if not getattr(self,'_delivery_retry_pending_v421',False):return True

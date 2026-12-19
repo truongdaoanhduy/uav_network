@@ -20,6 +20,8 @@ TOP_JSON_FILES = (
     'heldout_test.json',
     'top20_validation.json',
     'wandb_three_sections_run.json',
+    'wandb_pending_scalars.jsonl',
+    'wandb_delivery_status.json',
     'RESUME_LINEAGE.json',
 )
 
