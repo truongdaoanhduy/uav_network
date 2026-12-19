@@ -29,17 +29,18 @@ MARL_EVAL_METRICS = (
 
 def _read_jsonl_any(path: Path) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
-    archive = path.parent / (path.name + '.archive')
-    index_path = archive / 'index.json'
-    if index_path.is_file():
-        import zstandard as zstd
-        dctx = zstd.ZstdDecompressor()
-        index = json.loads(index_path.read_text(encoding='utf8'))
-        for shard in index.get('shards', []):
-            sf = archive / shard['file']
-            if sf.is_file() and shard.get('compression') == 'zstd':
-                text = dctx.decompress(sf.read_bytes()).decode('utf8')
-                rows.extend(json.loads(line) for line in text.splitlines() if line.strip())
+    for suffix in ('.shards', '.archive'):
+        archive = path.parent / (path.name + suffix)
+        index_path = archive / 'index.json'
+        if index_path.is_file():
+            import zstandard as zstd
+            dctx = zstd.ZstdDecompressor()
+            index = json.loads(index_path.read_text(encoding='utf8'))
+            for shard in index.get('shards', []):
+                sf = archive / shard['file']
+                if sf.is_file() and shard.get('compression') == 'zstd':
+                    text = dctx.decompress(sf.read_bytes()).decode('utf8')
+                    rows.extend(json.loads(line) for line in text.splitlines() if line.strip())
     if path.is_file():
         rows.extend(json.loads(line) for line in path.read_text(encoding='utf8').splitlines() if line.strip())
     if not rows:

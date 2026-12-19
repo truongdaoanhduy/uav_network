@@ -51,8 +51,24 @@ def run(args, config):
         if result.get('request_digest') != fingerprint:
             raise ValueError('Existing V424 evaluation belongs to a different actor bank')
         for name, digest in result['files'].items():
-            if sha256_file(root/name) != digest:
-                raise ValueError('Completed V424 evaluation file changed: '+name)
+            target = root/name
+            if sha256_file(target) != digest:
+                shards_idx = root / f'{name}.shards' / 'index.json'
+                archived_ok = False
+                if name.endswith('.jsonl') and target.exists() and target.stat().st_size == 0 and shards_idx.is_file():
+                    idx = json.loads(shards_idx.read_text(encoding='utf8'))
+                    shards = idx.get('shards', [])
+                    if len(shards) == 1 and shards[0].get('raw_sha256') == digest:
+                        archived_ok = True
+                    elif shards:
+                        import zstandard as zstd
+                        h = hashlib.sha256(); dctx = zstd.ZstdDecompressor()
+                        for sh in shards:
+                            sf = shards_idx.parent / sh['file']
+                            h.update(dctx.decompress(sf.read_bytes()) if sh.get('compression') == 'zstd' else sf.read_bytes())
+                        archived_ok = (h.hexdigest() == digest)
+                if not archived_ok:
+                    raise ValueError('Completed V424 evaluation file changed: '+name)
         return result
     if args.wandb_online:
         wp_state = bank_dir.parent / 'wandb_three_sections_run.json'
