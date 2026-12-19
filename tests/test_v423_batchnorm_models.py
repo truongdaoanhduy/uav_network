@@ -21,6 +21,11 @@ def test_default_model_contains_hidden_batchnorm_and_zero_penalty(algo):
     m=make(algo)
     assert sum(isinstance(x,torch.nn.BatchNorm1d) for x in m.actor.modules())==2
     assert sum(isinstance(x,torch.nn.BatchNorm1d) for x in m.critic.modules())==4
+    for net in (m.actor.mlp.net, m.critic.q1.net, m.critic.q2.net):
+        layers = list(net)
+        for i, layer in enumerate(layers[:-1]):
+            if isinstance(layer, torch.nn.Linear) and isinstance(layers[i+1], torch.nn.BatchNorm1d):
+                assert layer.bias is None
     assert getattr(m.cfg,"pre_tanh_reg",0)==0
 
 
@@ -40,8 +45,16 @@ def test_masac_only_current_minibatch_updates_stats_not_target_or_policy_critic(
     for layer in m.critic.modules():
         if isinstance(layer,torch.nn.BatchNorm1d):assert layer.num_batches_tracked==1
     assert not m.target_critic.training
+    target_bufs = dict(m.target_critic.named_buffers())
     for key,value in m.critic.named_buffers():
-        assert torch.equal(value,dict(m.target_critic.named_buffers())[key]),key
+        if "running_mean" in key:
+            expected = torch.zeros_like(value).lerp(value, m.cfg.tau)
+            torch.testing.assert_close(target_bufs[key], expected, rtol=1e-6, atol=1e-7)
+        elif "running_var" in key:
+            expected = torch.ones_like(value).lerp(value, m.cfg.tau)
+            torch.testing.assert_close(target_bufs[key], expected, rtol=1e-6, atol=1e-7)
+        else:
+            assert torch.equal(value, target_bufs[key]), key
 
 
 @pytest.mark.parametrize("algo",["matd3","masac"])

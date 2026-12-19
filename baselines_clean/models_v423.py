@@ -11,8 +11,9 @@ class MATD3V423(HiddenNormMATD3V421):
 
 
 def build_model_v423(algo, *, hidden_norm="batchnorm", **kwargs):
-    if hidden_norm not in ("none", "batchnorm"):
-        raise ValueError("V423 supports none/batchnorm")
+    from baselines_clean.hidden_norm_v421 import KINDS
+    if hidden_norm not in KINDS:
+        raise ValueError("Unsupported hidden_norm")
     coefficient = kwargs.pop("pre_tanh_reg", 0.)
     if coefficient != 0:
         raise ValueError("V423 selected pre-Tanh coefficient is zero")

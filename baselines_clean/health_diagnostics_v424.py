@@ -28,15 +28,16 @@ class HealthDiagnosticsV424:
             with batchnorm_inference(model.actor):
                 action, _, pre_act = model.actor(obs, return_preactivation=True)
             xy_norm = action[..., :2].norm(dim=-1)
-            pre_xy_norm = pre_act[..., :2].norm(dim=-1)
-            projected = ((xy_norm>1.) & alive).float().sum() / denominator.clamp_min(1.)
-            radial_sat = ((pre_xy_norm>3.0) & alive).float().sum() / denominator.clamp_min(1.)
+            if model.adapter.project_xy:
+                projected = ((xy_norm>1.) & alive).float().sum() / denominator.clamp_min(1.)
+            radial_sat = ((pre_act[..., :2].abs()>3.0).any(dim=-1) & alive).float().sum() / denominator.clamp_min(1.)
         else:
             with batchnorm_inference(model.actor):
                 mean, _, _ = model.actor(obs)
             xy_box = torch.tanh(mean[..., :2])
-            projected = ((xy_box.norm(dim=-1) > 1.) & alive).float().sum() / denominator.clamp_min(1.)
-            radial_sat = ((mean[..., :2].norm(dim=-1) > 3.0) & alive).float().sum() / denominator.clamp_min(1.)
+            if model.adapter.project_xy:
+                projected = ((xy_box.norm(dim=-1) > 1.) & alive).float().sum() / denominator.clamp_min(1.)
+            radial_sat = ((mean[..., :2].abs() > 3.0).any(dim=-1) & alive).float().sum() / denominator.clamp_min(1.)
         squared = torch.zeros_like(projected)
         elements = 0
         for name in ("actor", "critic"):
@@ -50,9 +51,10 @@ class HealthDiagnosticsV424:
                     squared.add_((value-buffers[key]).square().sum())
                     elements += value.numel()
         n, oob, collisions = self.counts.unbind()
+        bn_drift = (squared/elements).sqrt() if elements > 0 else torch.full_like(projected, float("nan"))
         measured = torch.stack((n.clone(), (n>0).float(),
             100.*oob/n.clamp_min(1.), 100.*collisions/n.clamp_min(1.),
-            denominator, projected, radial_sat, (squared/max(1,elements)).sqrt())).cpu().tolist()
+            denominator, projected, radial_sat, bn_drift)).cpu().tolist()
         self.counts.zero_()
         return dict(zip(("alive_uav_steps", "health_exposure_valid",
             "oob_per_100_alive_steps", "collision_per_100_alive_steps",

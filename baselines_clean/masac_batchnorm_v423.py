@@ -8,7 +8,7 @@ from baselines_clean.masac_components_v414 import MASACConfig
 from baselines_clean.matd3_components_v414 import _TwinCentralizedCritic
 from baselines_clean.zero_drift_adam_fp32 import ZeroDriftMaskedAdamFP32
 from baselines_clean.hidden_norm_v421 import (
-    normalized_copy, batchnorm_inference, batchnorm_sample_mask, copy_running_stats,
+    KINDS, normalized_copy, batchnorm_inference, batchnorm_sample_mask, copy_running_stats,
 )
 
 
@@ -30,7 +30,7 @@ class PolicySafeTwinCriticV423(_TwinCentralizedCritic):
     def forward(self, q_in):
         # The base SAC update freezes critic parameters during its actor phase.
         # Those policy-gradient queries must not update critic running statistics.
-        if not torch.is_grad_enabled() or not self.q1.net[0].weight.requires_grad:
+        if not torch.is_grad_enabled() or not any(p.requires_grad for p in self.q1.parameters()):
             with batchnorm_inference(self):
                 return super().forward(q_in)
         return super().forward(q_in)
@@ -41,8 +41,8 @@ class BatchNormMASACV423(CanonicalMASACFP32):
         if config is not None and kwargs:
             raise ValueError("Pass config or keyword fields")
         cfg = config or BatchNormMASACConfigV423(**kwargs)
-        if cfg.hidden_norm not in ("none", "batchnorm"):
-            raise ValueError("V423 supports none/batchnorm")
+        if cfg.hidden_norm not in KINDS:
+            raise ValueError("Unsupported hidden_norm")
         super().__init__(cfg, device=device)
         if not self.share_actor or not self.share_critic:
             raise ValueError("V423 BatchNorm requires shared actor/critic")
@@ -61,6 +61,11 @@ class BatchNormMASACV423(CanonicalMASACFP32):
         self.target_critic.eval()
         return self
 
+    @torch.no_grad()
+    def act(self, obs, **kwargs):
+        with batchnorm_inference(self.actor):
+            return super().act(obs, **kwargs)
+
     def _sample_policy(self, *args, **kwargs):
         if not torch.is_grad_enabled():
             with batchnorm_inference(self.actor):
@@ -75,7 +80,7 @@ class BatchNormMASACV423(CanonicalMASACFP32):
         with batchnorm_sample_mask(self.actor, valid.reshape(-1)), \
              batchnorm_sample_mask(self.critic, valid.any(-1)):
             result = super().update(batch)
-        copy_running_stats(self.critic, self.target_critic, valid.any())
+        copy_running_stats(self.critic, self.target_critic, valid.any(), tau=self.cfg.tau)
         return result
 
     def load(self, path, *, load_optimizers=True):

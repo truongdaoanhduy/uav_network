@@ -23,6 +23,11 @@ class BatchedActors(nn.Module):
         self.episodes=episodes
         self._forward=vmap(self._one,in_dims=(0,0,0))
 
+    def train(self,mode=True):
+        super().train(mode)
+        self.template.eval()
+        return self
+
     def _apply(self,fn):
         super()._apply(fn)
         self.params={k:fn(v) for k,v in self.params.items()}

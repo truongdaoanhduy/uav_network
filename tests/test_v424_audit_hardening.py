@@ -85,7 +85,7 @@ def test_health_probe_detects_diagonal_pre_tanh_saturation_without_mutation():
     before = copy.deepcopy(m.state_dict())
     rng = torch.get_rng_state().clone()
     result = health.snapshot(m, obs)
-    assert result["policy_probe_xy_projection_rate"] == 1.
+    assert result["policy_probe_xy_projection_rate"] == 0.
     assert result["policy_probe_radial_sat_rate"] == 1.
     assert torch.equal(rng, torch.get_rng_state())
     for k, v in m.state_dict().items():
@@ -123,3 +123,24 @@ def test_matd3_option1_pre_tanh_reg_and_reward_scale_validation():
     assert float(out['actor_pre_tanh_regularization']) > 0.0
     assert abs(float(out['target_q_mean'])) < 5.0
     assert torch.equal(batch['reward'], raw_reward)
+
+
+def test_v424_bn_polyak_ema_drift_and_batched_actors_eval_lock():
+    import math
+    from baselines_clean.health_diagnostics_v424 import HealthDiagnosticsV424
+    from baselines_clean.models_v424 import build_model_v424
+    from scripts.eval_pool4000.actors import install_batched_actors
+    m = build_model_v424('matd3', device='cpu', num_agents=2, obs_dim=12, cont_dim=2, disc_dim=0, hidden_dims=(8, 8))
+    g = torch.Generator().manual_seed(11)
+    obs = torch.randn(8, 2, 12, generator=g); obs[..., 9] = 1.0
+    batch = dict(obs=obs, next_obs=obs.clone(), act_cont=torch.zeros(8, 2, 2),
+                 reward=torch.randn(8, generator=g), terminated=torch.zeros(8))
+    m.update(batch); m.update(batch)
+    h = HealthDiagnosticsV424('cpu')
+    snap = h.snapshot(m, obs)
+    assert snap['bn_running_stats_rms_drift'] > 0.0
+    m_none = build_model_v424('matd3', device='cpu', hidden_norm='none', num_agents=2, obs_dim=12, cont_dim=2, disc_dim=0, hidden_dims=(8, 8))
+    assert math.isnan(HealthDiagnosticsV424('cpu').snapshot(m_none, obs)['bn_running_stats_rms_drift'])
+    install_batched_actors(m, [m.actor.state_dict()], episodes=2)
+    m.train(True)
+    assert not m.actor.template.training

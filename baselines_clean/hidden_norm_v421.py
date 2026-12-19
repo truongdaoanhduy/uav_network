@@ -52,13 +52,21 @@ def normalized_copy(reference, kind):
     layers = []
     old = list(result.net)
     for index, layer in enumerate(old):
-        layers.append(layer)
         if isinstance(layer, nn.Linear) and index+1 < len(old) and isinstance(old[index+1], nn.ReLU):
-            if kind == 'batchnorm':norm = MaskedBatchNorm1dV421(layer.out_features)
-            elif kind == 'layernorm':norm = nn.LayerNorm(layer.out_features, eps=1e-5)
-            else:norm = nn.RMSNorm(layer.out_features, eps=1e-5)
+            if kind == 'batchnorm':
+                no_bias = nn.Linear(layer.in_features, layer.out_features, bias=False,
+                                    device=layer.weight.device, dtype=layer.weight.dtype)
+                with torch.no_grad():no_bias.weight.copy_(layer.weight)
+                layers.append(no_bias)
+                norm = MaskedBatchNorm1dV421(layer.out_features)
+            else:
+                layers.append(layer)
+                if kind == 'layernorm':norm = nn.LayerNorm(layer.out_features, eps=1e-5)
+                else:norm = nn.RMSNorm(layer.out_features, eps=1e-5)
             norm.to(device=layer.weight.device, dtype=torch.float32)
             layers.append(norm)
+        else:
+            layers.append(layer)
     result.net = nn.Sequential(*layers)
     return result
 
@@ -86,9 +94,14 @@ def batchnorm_sample_mask(module, mask):
 
 
 @torch.no_grad()
-def copy_running_stats(source, target, active):
+def copy_running_stats(source, target, active, tau=1.0):
     target_buffers = dict(target.named_buffers())
+    rate = float(tau)
     for name, value in source.named_buffers():
-        if 'running_' in name or 'num_batches_tracked' in name:
+        if 'running_' in name:
+            saved = target_buffers[name]
+            updated = value if rate >= 1.0 else saved.lerp(value, rate)
+            saved.copy_(torch.where(active, updated, saved))
+        elif 'num_batches_tracked' in name:
             saved = target_buffers[name]
             saved.copy_(torch.where(active, value, saved))

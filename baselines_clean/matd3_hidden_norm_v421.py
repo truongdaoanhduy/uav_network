@@ -77,8 +77,8 @@ class HiddenNormMATD3V421(CanonicalMATD3FP32):
              batchnorm_sample_mask(self.critic, valid.any(-1)):
             result = super().update(batch)
         if self.update_steps % self.cfg.policy_delay == 0:
-            copy_running_stats(self.actor, self.target_actor, valid.any())
-            copy_running_stats(self.critic, self.target_critic, valid.any())
+            copy_running_stats(self.actor, self.target_actor, valid.any(), tau=self.cfg.tau)
+            copy_running_stats(self.critic, self.target_critic, valid.any(), tau=self.cfg.tau)
         return result
 
     def load(self, path, *, load_optimizers=True):

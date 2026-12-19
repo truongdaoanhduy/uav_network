@@ -23,19 +23,17 @@ class MATD3V424(MATD3V423):
 
 
 def build_model_v424(algo, *, xy_mapping='box_tanh', **kwargs):
+    if algo not in ('matd3', 'masac'):
+        raise ValueError('Expected matd3/masac')
     if xy_mapping != 'box_tanh':
         raise ValueError('Only box_tanh XY mapping is supported (BenchMARL/original tanh)')
     if kwargs.get('project_xy', False):
         raise ValueError('V424 box_tanh requires project_xy=False')
-    if algo == 'masac':
-        kwargs.setdefault('xy_geometry', 'box')
-        kwargs['project_xy'] = False
-        model = build_model_v423(algo, **kwargs)
-        model.cfg.experiment_version = 'V424_HARD_BOUNDARY_ZHANG_MAX_1'
-        return model
-    if algo != 'matd3':
-        raise ValueError('Expected matd3/masac')
     defaults = dict(hidden_norm='batchnorm', xy_geometry='box', project_xy=False, tau=.01,
                     p_min_w=.025, p_max_w=.1, power_cap_w=.1)
     defaults.update(kwargs)
+    if algo == 'masac':
+        model = build_model_v423(algo, **defaults)
+        model.cfg.experiment_version = 'V424_HARD_BOUNDARY_ZHANG_MAX_1'
+        return model
     return MATD3V424(xy_mapping_v424='box_tanh', **defaults)

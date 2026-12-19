@@ -70,6 +70,7 @@ def run(cli, config):
                    if args.algo == 'matd3' else {})
     model = build_model_v424(args.algo, device=device, num_agents=6,
         obs_dim=91, cont_dim=5, disc_dim=8,
+        hidden_norm=config.hidden_norm, tau=float(config.tau),
         xy_mapping=(cli.xy_mapping or config.matd3_xy_mapping),
         **model_extra)
     replay = build_replay_buffer(args.num_envs, args.replay_steps_per_env, 6,
@@ -134,7 +135,7 @@ def run(cli, config):
         reward_sum = torch.zeros((), device=device); window_steps = 0
         for step in range(start + 1, args.outer_steps + 1):
             if step <= args.warmup_outer_steps:
-                cont, disc = sample_uniform_warmup_actions(obs, model.adapter, 8, xy_geometry='box')
+                cont, disc = sample_uniform_warmup_actions(obs, model.adapter, 8, xy_geometry=model.xy_geometry)
             else:
                 cont, disc = model.act(obs, explore=True)
             nxt, reward, term, trunc, done, info = env.step(cont, disc, auto_reset=True)

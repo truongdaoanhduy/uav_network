@@ -6,7 +6,7 @@ import torch
 from tests.test_v424_radial_actor import model
 
 
-@pytest.mark.parametrize("algo, projected", [("matd3", 1.), ("masac", 1.)])
+@pytest.mark.parametrize("algo, projected", [("matd3", 0.), ("masac", 0.)])
 def test_health_probe_preserves_training_state_and_uses_alive_exposure(algo, projected):
     from baselines_clean.health_diagnostics_v424 import HealthDiagnosticsV424
     m = model("box_tanh", algo=algo)
