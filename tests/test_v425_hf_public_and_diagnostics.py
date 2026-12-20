@@ -212,3 +212,58 @@ def test_restore_jsonl_from_shards_archive(tmp_path):
     restored = tmp_path / 'fig10_training_episodes.jsonl'
     assert restored.is_file()
     assert restored.read_bytes() == raw
+
+
+def test_kaggle_notebook_cell_syntax_and_bash_magic_line1():
+    import ast
+    import subprocess
+    nb_path = Path(__file__).resolve().parents[1] / 'scripts' / 'kaggle' / 'uav_v424_matd3_2xt4.ipynb'
+    nb = json.loads(nb_path.read_text(encoding='utf8'))
+    for i, cell in enumerate(nb['cells']):
+        if cell.get('cell_type') != 'code':
+            continue
+        src = ''.join(cell.get('source', []))
+        lines = src.splitlines()
+        assert lines, f'Empty code cell {i}'
+        if any(line.strip().startswith('%%') for line in lines):
+            assert lines[0].strip().startswith('%%'), f'Cell {i} has cell magic not on line 1'
+        if lines[0].strip() == '%%bash':
+            r = subprocess.run(['bash', '-n'], input='\n'.join(lines[1:]), text=True, capture_output=True)
+            assert r.returncode == 0, f'Cell {i} bash syntax error: {r.stderr}'
+        else:
+            ast.parse(src)
+
+
+def test_resume_bundle_downloads_wandb_pending_scalars(tmp_path, monkeypatch):
+    import huggingface_hub
+    from baselines_clean.hf_artifact_sync_v425 import (
+        MANIFEST_FILE, _sha256_stream, download_resume_bundle_v425,
+    )
+
+    remote_root = tmp_path / 'remote'
+    remote_root.mkdir()
+    (remote_root / 'session.pt').write_bytes(b'fake-session')
+    (remote_root / 'wandb_three_sections_run.json').write_text('{"run_id": "r1"}', encoding='utf8')
+    (remote_root / 'wandb_pending_scalars.jsonl').write_text('{"Training/vector_step": 4}\n', encoding='utf8')
+    files_meta = {
+        name: {'sha256': _sha256_stream(remote_root / name), 'bytes': (remote_root / name).stat().st_size}
+        for name in ('session.pt', 'wandb_three_sections_run.json', 'wandb_pending_scalars.jsonl')
+    }
+    (remote_root / MANIFEST_FILE).write_text(json.dumps({'files': files_meta}), encoding='utf8')
+
+    def fake_download(*, repo_id, repo_type, filename, **_kwargs):
+        rel = filename.split('runs/test_run/ckpt/', 1)[1]
+        p = remote_root / rel
+        if not p.is_file():
+            from huggingface_hub.errors import EntryNotFoundError
+            raise EntryNotFoundError('missing')
+        return str(p)
+
+    monkeypatch.setattr(huggingface_hub, 'hf_hub_download', fake_download)
+    dest = tmp_path / 'local_stage'
+    session_path = download_resume_bundle_v425(
+        'duy95/uav_network', local_dir=dest, prefix='runs/test_run/ckpt', api=object(),
+    )
+    assert session_path == dest / 'session.pt'
+    assert (dest / 'wandb_three_sections_run.json').is_file()
+    assert (dest / 'wandb_pending_scalars.jsonl').is_file()

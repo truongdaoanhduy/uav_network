@@ -109,9 +109,10 @@ def run(cli, config):
             prepare_resume_outputs_v420(args, Path(args.resume_from), start)
             root = Path(args.checkpoint_dir).resolve()
             if resume_source_dir != root:
-                src_wb = resume_source_dir / 'wandb_three_sections_run.json'
-                if src_wb.is_file() and not (root / 'wandb_three_sections_run.json').exists():
-                    shutil.copyfile(src_wb, root / 'wandb_three_sections_run.json')
+                for wb_file in ('wandb_three_sections_run.json', 'wandb_pending_scalars.jsonl'):
+                    src_wb = resume_source_dir / wb_file
+                    if src_wb.is_file() and not (root / wb_file).exists():
+                        shutil.copyfile(src_wb, root / wb_file)
         else:
             obs = env.reset(seed=args.seed)
         fig = TrainingFig10Metrics(envs=args.num_envs, device=device,
@@ -244,6 +245,8 @@ def run(cli, config):
             evaluation_performed=False, test_performed=False)
         _atomic_json(root/('interrupted_v424.json' if interrupted else 'complete_v424.json'), report)
         if getattr(args, 'hf_log_repo', None) and getattr(args, 'hf_sync_artifacts', False):
+            if hook.reporter is not None:
+                hook.reporter.close()
             if hook.archiver is not None:
                 hook.archiver.process(force=True)
             from baselines_clean.hf_artifact_sync_v425 import (

@@ -270,7 +270,8 @@ def download_resume_bundle_v425(
         raise FileNotFoundError(f'No session.pt found in HF manifest under {resolved_prefix}')
 
     for rel, meta in files_meta.items():
-        if not (rel in ('session.pt', 'v424_runtime_contract.json', 'wandb_three_sections_run.json')
+        if not (rel in ('session.pt', 'v424_runtime_contract.json',
+                        'wandb_three_sections_run.json', 'wandb_pending_scalars.jsonl')
                 or rel.startswith('actor_bank/') or rel.startswith('top20_bank/')):
             continue
         cached = hf_hub_download(
