@@ -109,3 +109,22 @@ def test_pipeline_concurrent_dispatch_across_two_mocked_gpus(tmp_path):
         [('cuda:0', [400, 500])],
     ]
     assert [r['vector_step'] for r in rows] == [0, 100, 200, 300, 400, 500]
+
+
+def test_world_contract_v424_ignores_device():
+    from types import SimpleNamespace
+    from dataclasses import dataclass
+    from baselines_clean.provenance_v424 import world_contract_v424
+
+    @dataclass
+    class DummyParams:
+        envs: int
+        seed: int
+        device: str
+        dt_s: float = 1.0
+        e_max_j: float = 220000.0
+
+    w0 = SimpleNamespace(params=DummyParams(envs=1024, seed=44, device='cuda:0'))
+    w1 = SimpleNamespace(params=DummyParams(envs=4000, seed=1000, device='cuda:1'))
+    assert world_contract_v424(w0) == world_contract_v424(w1)
+    assert 'device' not in world_contract_v424(w0)['params']
