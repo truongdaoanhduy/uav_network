@@ -104,8 +104,17 @@ def run(cli, config):
             source_arch = Path(args.resume_from).resolve().parent/'actor_bank/architecture_v424.json'
             resume_initial = json.loads(source_arch.read_text())['initial_state']
             from baselines_clean.resume_outputs_v420 import prepare_resume_outputs_v420
+            import shutil
+            resume_source_dir = Path(args.resume_from).resolve().parent
             prepare_resume_outputs_v420(args, Path(args.resume_from), start)
             root = Path(args.checkpoint_dir).resolve()
+            if resume_source_dir != root:
+                src_top20 = resume_source_dir / 'top20_bank'
+                if src_top20.is_dir() and not (root / 'top20_bank').exists():
+                    shutil.copytree(src_top20, root / 'top20_bank')
+                src_wb = resume_source_dir / 'wandb_three_sections_run.json'
+                if src_wb.is_file() and not (root / 'wandb_three_sections_run.json').exists():
+                    shutil.copyfile(src_wb, root / 'wandb_three_sections_run.json')
         else:
             obs = env.reset(seed=args.seed)
         fig = TrainingFig10Metrics(envs=args.num_envs, device=device,

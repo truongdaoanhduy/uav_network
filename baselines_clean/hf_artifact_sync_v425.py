@@ -194,20 +194,24 @@ def _restore_jsonl_from_zst_archives(root: Path) -> None:
 
     for journal in ('fig10_training_episodes.jsonl', 'fig10_training_windows.jsonl',
                     'training_diagnostics.jsonl'):
-        archive_folder = root / (journal + '.archive')
-        index_path = archive_folder / 'index.json'
-        if not index_path.is_file():
-            continue
-        index = json.loads(index_path.read_text(encoding='utf8'))
-        dctx = zstd.ZstdDecompressor()
-        chunks: list[bytes] = []
-        for shard in index.get('shards', []):
-            shard_file = archive_folder / shard['file']
-            if shard_file.is_file() and shard.get('compression') == 'zstd':
-                chunks.append(dctx.decompress(shard_file.read_bytes()))
         target = root / journal
-        if chunks and not target.is_file():
-            target.write_bytes(b''.join(chunks))
+        if target.is_file():
+            continue
+        for suffix in ('.shards', '.archive'):
+            archive_folder = root / (journal + suffix)
+            index_path = archive_folder / 'index.json'
+            if not index_path.is_file():
+                continue
+            index = json.loads(index_path.read_text(encoding='utf8'))
+            dctx = zstd.ZstdDecompressor()
+            chunks: list[bytes] = []
+            for shard in index.get('shards', []):
+                shard_file = archive_folder / shard['file']
+                if shard_file.is_file() and shard.get('compression') == 'zstd':
+                    chunks.append(dctx.decompress(shard_file.read_bytes()))
+            if chunks:
+                target.write_bytes(b''.join(chunks))
+                break
 
 
 def download_resume_bundle_v425(

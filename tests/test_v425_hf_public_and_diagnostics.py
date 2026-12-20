@@ -195,3 +195,20 @@ def test_logical_run_name_and_jsonl_dedup(tmp_path):
     (arch / 'index.json').write_text(json.dumps({'shards': [{'file': 'shard_000.jsonl.zst', 'compression': 'zstd'}]}))
     rows = _read_jsonl_any(ep_path)
     assert len(rows) == 1
+
+
+def test_restore_jsonl_from_shards_archive(tmp_path):
+    import zstandard as zstd
+    from baselines_clean.hf_artifact_sync_v425 import _restore_jsonl_from_zst_archives
+
+    shards = tmp_path / 'fig10_training_episodes.jsonl.shards'
+    shards.mkdir()
+    raw = b'{"train_outer_step": 1, "world_id": 0, "episode_return": 12.5}\n'
+    (shards / 'shard_000001.jsonl.zst').write_bytes(zstd.ZstdCompressor().compress(raw))
+    (shards / 'index.json').write_text(json.dumps({
+        'shards': [{'file': 'shard_000001.jsonl.zst', 'compression': 'zstd'}]
+    }), encoding='utf8')
+    _restore_jsonl_from_zst_archives(tmp_path)
+    restored = tmp_path / 'fig10_training_episodes.jsonl'
+    assert restored.is_file()
+    assert restored.read_bytes() == raw
