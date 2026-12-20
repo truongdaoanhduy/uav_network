@@ -29,6 +29,8 @@ def main(argv=None):
     p.add_argument('--config', type=Path, default=ROOT/'configs/baselines/selected_v424.yaml')
     p.add_argument('--profile', choices=('production', 'smoke'), default='production')
     p.add_argument('--device', default='cuda:0')
+    p.add_argument('--gpu-devices', default='auto')
+    p.add_argument('--async-eval-device', default='auto')
     p.add_argument('--outer-steps', type=int)
     p.add_argument('--xy-mapping', choices=('box_tanh',))
     p.add_argument('--checkpoint-dir', type=Path)
@@ -81,7 +83,8 @@ def main(argv=None):
     if args.dry_run:
         print(json.dumps(dict(status='PLAN_ONLY', baseline=asdict(config),
             reduced_smoke=args.profile == 'smoke', phase=args.phase,
-            device=args.device), indent=2))
+            device=args.device, gpu_devices=args.gpu_devices,
+            async_eval_device=args.async_eval_device), indent=2))
         return 0
     if args.phase == 'train':
         from baselines_clean.training_v424 import run

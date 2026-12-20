@@ -16,6 +16,18 @@ def _digest(request):
     return hashlib.sha256(json.dumps(request, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
+def _verify_wave_output(output: Path, request: dict, expected_count: int):
+    result = json.loads(output.read_text())
+    if (result.get('schema') != 'V425_ISOLATED_EVAL_WAVE_1'
+            or result.get('request_digest') != _digest(request)
+            or result.get('evaluation_source_digest') != request['evaluation_source_digest']
+            or type(result.get('worker_pid')) is not int or result['worker_pid'] == os.getpid()
+            or not isinstance(result.get('results'), list)
+            or len(result['results']) != expected_count):
+        raise ValueError('Isolated V424 wave identity/results mismatch')
+    return result['results']
+
+
 def evaluate_wave_isolated(bank_dir, bank, architecture, snapshots, *, device,
                            episodes, seed, smoke, e_max_j=None):
     from scripts.eval_pool4000.coordinator import evaluation_source_digest
@@ -31,15 +43,47 @@ def evaluate_wave_isolated(bank_dir, bank, architecture, snapshots, *, device,
         subprocess.run([sys.executable, '-u', '-m', 'scripts.eval_pool4000.wave_process_v425',
             '--request', str(request_path), '--output', str(output)],
             cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, check=True)
-    result = json.loads(output.read_text())
-    if (result.get('schema') != 'V425_ISOLATED_EVAL_WAVE_1'
-            or result.get('request_digest') != _digest(request)
-            or result.get('evaluation_source_digest') != request['evaluation_source_digest']
-            or type(result.get('worker_pid')) is not int or result['worker_pid'] == os.getpid()
-            or not isinstance(result.get('results'), list)
-            or len(result['results']) != len(snapshots)):
-        raise ValueError('Isolated V424 wave identity/results mismatch')
-    return result['results']
+    return _verify_wave_output(output, request, len(snapshots))
+
+
+def evaluate_waves_concurrent(wave_specs, *, cache_root=None):
+    """Run multiple V424 waves concurrently across distinct GPUs with isolated Warp caches."""
+    from scripts.eval_pool4000.coordinator import evaluation_source_digest, run_concurrent
+    if not wave_specs:
+        return []
+    devices = [str(spec['device']) for spec in wave_specs]
+    if len(set(devices)) != len(devices):
+        raise ValueError('Concurrent V424 waves require distinct devices per batch')
+    evaluator = evaluation_source_digest()
+    jobs = []
+    cache_paths = []
+    records = []
+    env_cache = os.environ.get('WARP_CACHE_PATH')
+    for spec in wave_specs:
+        bank_dir = Path(spec['bank_dir']).resolve()
+        directory = bank_dir.parent / 'evaluation_workers_v425' / uuid4().hex
+        directory.mkdir(parents=True, exist_ok=False)
+        request = dict(
+            bank_dir=str(bank_dir), bank=spec['bank'],
+            architecture=spec['architecture'], snapshots=spec['snapshots'],
+            device=str(spec['device']), episodes=spec['episodes'],
+            seed=spec['seed'], smoke=spec['smoke'], e_max_j=spec.get('e_max_j'),
+            evaluation_source_digest=evaluator,
+        )
+        request_path = directory / 'request.json'
+        output_path = directory / 'result.json'
+        log_path = directory / 'worker.log'
+        _atomic_json(request_path, request)
+        cmd = [sys.executable, '-u', '-m', 'scripts.eval_pool4000.wave_process_v425',
+               '--request', str(request_path), '--output', str(output_path)]
+        jobs.append((cmd, log_path))
+        dev_tag = str(spec['device']).replace(':', '_')
+        base = (Path(cache_root) if cache_root is not None
+                else (Path(env_cache) if env_cache else bank_dir.parent / 'evaluation_workers_v425' / 'warp_cache'))
+        cache_paths.append(base / f'wave_{dev_tag}')
+        records.append((output_path, request, len(spec['snapshots'])))
+    run_concurrent(jobs, cache_paths=cache_paths)
+    return [_verify_wave_output(out, req, n) for out, req, n in records]
 
 
 def main(argv=None):

@@ -4,9 +4,57 @@ import json
 from pathlib import Path
 from baselines_clean.v419_actor_bank import read_bank, _atomic_json, sha256_file
 from baselines_clean.unified_e2e_common_v414 import _baseline_source_digest
+from baselines_clean.async_eval_v425 import load_verified_precomputed_val
 from scripts.v419_deferred_val100_test1000 import rank_validation, VAL_SEED, TEST_SEED
 from scripts.eval_pool4000.worker_v424 import evaluate_wave
+from scripts.eval_pool4000.wave_process_v425 import evaluate_waves_concurrent
 from baselines_clean.v419_top20_training import read_top20
+
+
+def _resolve_eval_devices(args, *, smoke: bool) -> list[str]:
+    if smoke or not str(args.device).startswith('cuda'):
+        return [str(args.device)]
+    import torch
+    from scripts.eval_pool4000.schedule import choose_devices
+    count = int(torch.cuda.device_count())
+    if count <= 1:
+        return [str(args.device)]
+    spec = getattr(args, 'gpu_devices', 'auto') or 'auto'
+    indices = choose_devices(str(spec), count)
+    return [f'cuda:{idx}' for idx in indices]
+
+
+def _run_snapshot_waves(*, phase: str, wave_bank_dir: Path, bank: dict, architecture: dict,
+                        snapshots: list[dict], eval_devices: list[str], max_jobs: int,
+                        episodes: int, seed: int, smoke: bool, e_max_j: float | None) -> list[dict]:
+    if not snapshots:
+        return []
+    chunks = [snapshots[offset:offset + max_jobs] for offset in range(0, len(snapshots), max_jobs)]
+    rows: list[dict] = []
+    stride = max(1, len(eval_devices))
+    for i in range(0, len(chunks), stride):
+        batch = chunks[i:i + stride]
+        if len(batch) > 1 and not smoke:
+            specs = []
+            for chunk, dev in zip(batch, eval_devices):
+                print(json.dumps(dict(phase=phase, device=dev, episodes_per_actor=episodes,
+                    actor_steps=[s['vector_step'] for s in chunk])), flush=True)
+                specs.append(dict(
+                    bank_dir=wave_bank_dir, bank=bank, architecture=architecture,
+                    snapshots=chunk, device=dev, episodes=episodes, seed=seed,
+                    smoke=smoke, e_max_j=e_max_j,
+                ))
+            for wave in evaluate_waves_concurrent(specs):
+                rows.extend(wave)
+        else:
+            chunk = batch[0]
+            dev = eval_devices[0]
+            print(json.dumps(dict(phase=phase, device=dev, episodes_per_actor=episodes,
+                actor_steps=[s['vector_step'] for s in chunk])), flush=True)
+            wave = evaluate_wave(wave_bank_dir, bank, architecture, chunk, device=dev,
+                episodes=episodes, seed=seed, smoke=smoke, e_max_j=e_max_j)
+            rows.extend(wave)
+    return rows
 
 
 def run(args, config):
@@ -80,44 +128,63 @@ def run(args, config):
     if root.exists() and any(root.iterdir()):
         raise FileExistsError('Incomplete evaluation output: preserve it and select a new directory')
     root.mkdir(parents=True, exist_ok=True)
+    eval_devices = _resolve_eval_devices(args, smoke=smoke)
     max_jobs = len(bank['snapshots']) if smoke else 4000//episodes
     if max_jobs <= 0:
         raise ValueError(f'Invalid V424 wave batch size: max_jobs={max_jobs}')
+    precomputed_by_step: dict[int, dict] = {}
+    missing_periodic: list[dict] = []
+    for snap in bank['snapshots']:
+        cached = load_verified_precomputed_val(
+            bank_dir.parent, snapshot=snap, evaluator=evaluator,
+            world_contract=architecture['world_contract'],
+            episodes=episodes, seed=VAL_SEED,
+        )
+        if cached is not None:
+            precomputed_by_step[int(snap['vector_step'])] = cached
+        else:
+            missing_periodic.append(snap)
+    if precomputed_by_step:
+        print(json.dumps(dict(phase='validation_precomputed_reuse',
+            reused_snapshots=len(precomputed_by_step),
+            remaining_snapshots=len(missing_periodic),
+            eval_devices=eval_devices)), flush=True)
+    computed_rows = _run_snapshot_waves(
+        phase='validation', wave_bank_dir=bank_dir, bank=bank, architecture=architecture,
+        snapshots=missing_periodic, eval_devices=eval_devices, max_jobs=max_jobs,
+        episodes=episodes, seed=VAL_SEED, smoke=smoke, e_max_j=config.e_max_j,
+    )
+    computed_by_step = {int(r['vector_step']): r for r in computed_rows}
     validations = []; files = []
-    for offset in range(0, len(bank['snapshots']), max_jobs):
-        snapshots = bank['snapshots'][offset:offset+max_jobs]
-        print(json.dumps(dict(phase='validation', episodes_per_actor=episodes,
-            actor_steps=[s['vector_step'] for s in snapshots])), flush=True)
-        wave = evaluate_wave(bank_dir, bank, architecture, snapshots, device=args.device,
-            episodes=episodes, seed=VAL_SEED, smoke=smoke, e_max_j=config.e_max_j)
-        for row in wave:
-            if validations and row.get('case_map_sha256') != validations[0].get('case_map_sha256'):
-                raise ValueError('Validation cohort case_map_sha256 drifted across waves')
-            name = f'validation_step{row["vector_step"]:08d}.json'
-            _atomic_json(root/name, row); files.append(name); validations.append(row)
+    for snap in bank['snapshots']:
+        step = int(snap['vector_step'])
+        row = precomputed_by_step.get(step) or computed_by_step[step]
+        if validations and row.get('case_map_sha256') != validations[0].get('case_map_sha256'):
+            raise ValueError('Validation cohort case_map_sha256 drifted across waves')
+        name = f'validation_step{row["vector_step"]:08d}.json'
+        _atomic_json(root/name, row); files.append(name); validations.append(row)
     eligible = [(row, snap, bank_dir, 'periodic')
                 for row, snap in zip(validations, bank['snapshots'])]
+    extra_rows = _run_snapshot_waves(
+        phase='validation_top20', wave_bank_dir=top_dir, bank=bank, architecture=architecture,
+        snapshots=extra_candidates, eval_devices=eval_devices, max_jobs=max_jobs,
+        episodes=episodes, seed=VAL_SEED, smoke=smoke, e_max_j=config.e_max_j,
+    )
     extra_validations = []
-    for offset in range(0, len(extra_candidates), max_jobs):
-        snapshots = extra_candidates[offset:offset+max_jobs]
-        print(json.dumps(dict(phase='validation_top20', episodes_per_actor=episodes,
-            actor_steps=[s['vector_step'] for s in snapshots])), flush=True)
-        wave = evaluate_wave(top_dir, bank, architecture, snapshots, device=args.device,
-            episodes=episodes, seed=VAL_SEED, smoke=smoke, e_max_j=config.e_max_j)
-        for row, snap in zip(wave, snapshots):
-            if row.get('case_map_sha256') != validations[0].get('case_map_sha256'):
-                raise ValueError('Top20 validation cohort case_map_sha256 differs')
-            name = f'validation_top20_step{row["vector_step"]:08d}.json'
-            _atomic_json(root/name, row); files.append(name); extra_validations.append(row)
-            eligible.append((row, snap, top_dir, 'top20_selection_only'))
+    for row, snap in zip(extra_rows, extra_candidates):
+        if row.get('case_map_sha256') != validations[0].get('case_map_sha256'):
+            raise ValueError('Top20 validation cohort case_map_sha256 differs')
+        name = f'validation_top20_step{row["vector_step"]:08d}.json'
+        _atomic_json(root/name, row); files.append(name); extra_validations.append(row)
+        eligible.append((row, snap, top_dir, 'top20_selection_only'))
     selected = sorted(eligible, key=lambda item: rank_validation(item[0]), reverse=True)[:20]
     _atomic_json(root/'top20_validation.json', dict(candidates=[item[0] for item in selected],
         ranking='V419_predeclared_mission_first', heldout_used_for_selection=False))
     files.append('top20_validation.json')
     winner, snapshot, winner_dir, origin = selected[0]
-    print(json.dumps(dict(phase='test', episodes=tests,
+    print(json.dumps(dict(phase='test', device=eval_devices[0], episodes=tests,
         selected_actor_step=winner['vector_step'])), flush=True)
-    heldout = evaluate_wave(winner_dir, bank, architecture, [snapshot], device=args.device,
+    heldout = evaluate_wave(winner_dir, bank, architecture, [snapshot], device=eval_devices[0],
         episodes=tests, seed=TEST_SEED, smoke=smoke, e_max_j=config.e_max_j)[0]
     _atomic_json(root/'heldout_test.json', heldout); files.append('heldout_test.json')
     best = dict(best_actor_step=winner['vector_step'], best_actor_sha256=winner['actor_sha256'],
@@ -148,6 +215,8 @@ def run(args, config):
         selected_actor_origin=origin,
         test_episodes=tests, selected_actor_step=winner['vector_step'],
         reduced_smoke=smoke, production_pool_envs=None if smoke else 4000,
+        eval_gpu_devices=eval_devices,
+        precomputed_validation_hits=len(precomputed_by_step),
         max_allocated_envs=max([r['allocated_envs'] for r in validations + extra_validations + [heldout]]),
         batchnorm_buffers_unchanged=True, files={n: sha256_file(root/n) for n in files})
     _atomic_json(receipt, result)

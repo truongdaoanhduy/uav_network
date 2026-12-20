@@ -19,6 +19,7 @@ from baselines_clean.unified_e2e_checkpoint_v414 import save_full_checkpoint
 from baselines_clean.session_resume_v424 import load_full_checkpoint_v424
 from baselines_clean.transition_validation_v415 import validate_training_transition
 from baselines_clean.v419_actor_bank import _atomic_json
+from baselines_clean.async_eval_v425 import AsyncVal100DispatcherV425, resolve_async_eval_device
 
 
 def effective_args(cli, config):
@@ -86,7 +87,7 @@ def run(cli, config):
                                     91, 5, 8, device, boundary_capacity=int(args.boundary_capacity))
         health = HealthDiagnosticsV424(device)
         start = updates = completed = 0
-        hook = capture = banks = None
+        hook = capture = banks = async_eval = None
         stopped = [False]
         previous_handler = signal.getsignal(signal.SIGTERM)
         signal.signal(signal.SIGTERM, lambda *_: stopped.__setitem__(0, True))
@@ -143,6 +144,23 @@ def run(cli, config):
             raise ValueError('V424 actor-bank architecture/scenario mismatch')
         _atomic_json(arch_path, architecture)
         _atomic_json(root/'v424_runtime_contract.json', architecture)
+        async_eval_dev = resolve_async_eval_device(
+            getattr(args, 'async_eval_device', 'auto'),
+            train_device=str(device), profile=cli.profile,
+        )
+        if async_eval_dev is not None and banks.actor_bank is not None:
+            from scripts.v419_deferred_val100_test1000 import VAL_SEED
+            smoke_flag = cli.profile == 'smoke'
+            val_eps = 4 if smoke_flag else config.validation_episodes
+            batch_sz = 2 if smoke_flag else max(1, 4000 // val_eps)
+            async_eval = AsyncVal100DispatcherV425(
+                run_root=root, bank_dir=root / 'actor_bank',
+                architecture=architecture, device=async_eval_dev,
+                episodes=val_eps, seed=VAL_SEED, smoke=smoke_flag,
+                e_max_j=config.e_max_j, batch_size=batch_sz,
+            )
+            print(json.dumps(dict(phase='async_val_enabled', train_device=str(device),
+                eval_device=async_eval_dev, batch_size=batch_sz, episodes=val_eps)), flush=True)
         last = {}; last_step = start; tick = time.monotonic()
         reward_sum = torch.zeros((), device=device); window_steps = 0
         for step in range(start + 1, args.outer_steps + 1):
@@ -167,7 +185,9 @@ def run(cli, config):
                     if not bool(torch.stack(list(last.values())).isfinite().all()):
                         raise RuntimeError('Nonfinite V424 learner metrics')
                     hook.update(last); updates += 1
-            banks.capture_periodic(model, step=step, updates=updates, completed_episodes=completed)
+            captured = banks.capture_periodic(model, step=step, updates=updates, completed_episodes=completed)
+            if captured and async_eval is not None and not stopped[0]:
+                async_eval.maybe_poll_and_dispatch(banks.actor_bank.manifest)
             last_step = step
             if step % args.log_interval == 0 or step == args.outer_steps or stopped[0]:
                 window = fig.flush(step)
@@ -201,6 +221,8 @@ def run(cli, config):
         interrupted = bool(stopped[0])
         if not interrupted:
             banks.finalize(model, step=last_step, updates=updates, completed_episodes=completed)
+        if async_eval is not None:
+            async_eval.finish(wait=not interrupted)
         if args.save_full_checkpoint or interrupted:
             save_full_checkpoint(root/'session.pt', args=args, agent=model, replay=replay,
                 env=env, obs=obs, step=last_step, total_updates=updates, seed=args.seed,
@@ -228,18 +250,22 @@ def run(cli, config):
         return report
     finally:
         try:
-            signal.signal(signal.SIGTERM, previous_handler)
+            if async_eval is not None:
+                async_eval.close()
         finally:
             try:
-                if hook is not None:
-                    try:
-                        hook.close()
-                    finally:
-                        if getattr(env, '_training_diagnostic_hook_v421', None) is hook:
-                            del env._training_diagnostic_hook_v421
+                signal.signal(signal.SIGTERM, previous_handler)
             finally:
                 try:
-                    if capture is not None:
-                        capture.uninstall()
+                    if hook is not None:
+                        try:
+                            hook.close()
+                        finally:
+                            if getattr(env, '_training_diagnostic_hook_v421', None) is hook:
+                                del env._training_diagnostic_hook_v421
                 finally:
-                    close_world_v424(env)
+                    try:
+                        if capture is not None:
+                            capture.uninstall()
+                    finally:
+                        close_world_v424(env)

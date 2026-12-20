@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # Kaggle 2xT4 single-algorithm-per-session runner:
 #   - 1 algorithm per session (ALGO=matd3 or ALGO=masac) for ~20 GB disk safety
+#   - Dual-GPU 2xT4 utilization:
+#       * Training on DEVICE (cuda:0) + non-blocking Async Val100 on secondary GPU (cuda:1) via ASYNC_EVAL_DEVICE=auto
+#       * Remaining Val100 & Top20 waves dispatched concurrently across both GPUs via GPU_DEVICES=auto
+#       * Automatic graceful fallback to 1 GPU when only 1 CUDA device is present
+#   - Persistent WARP_CACHE_PATH across training + eval to avoid kernel recompilation
 #   - HuggingFace PUBLIC repo = single source of truth (logs + checkpoints + actor_bank + eval JSON)
 #   - W&B Online = scalar-only comparison plots (no heavy logs/artifacts)
-#   - Periodic session.pt checkpointing + auto-resume from HF Public + safe local disk cleanup
 set -euo pipefail
 
 REPO="${REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
@@ -13,6 +17,8 @@ PROFILE="${PROFILE:-production}"
 OUTER_STEPS="${OUTER_STEPS:-12000}"
 SESSION_CKPT_EVERY="${SESSION_CKPT_EVERY:-1000}"
 DEVICE="${DEVICE:-cuda:0}"
+GPU_DEVICES="${GPU_DEVICES:-auto}"
+ASYNC_EVAL_DEVICE="${ASYNC_EVAL_DEVICE:-auto}"
 WORK_ROOT="${WORK_ROOT:-/kaggle/working/uav_v424}"
 RUN_NAME="${RUN_NAME:-v424_${ALGO}_seed44}"
 HF_LOG_REPO="${HF_LOG_REPO:-duy95/uav_network}"
@@ -24,6 +30,8 @@ WANDB_PROJECT="${WANDB_PROJECT:-uav_search_target}"
 WANDB_ENTITY="${WANDB_ENTITY:-truongdaoanhduy-uit}"
 
 export PYTHONPATH="${REPO}:${REPO}/research/zhang_xue/src${PYTHONPATH:+:$PYTHONPATH}"
+export WARP_CACHE_PATH="${WARP_CACHE_PATH:-${WORK_ROOT}/.warp_cache}"
+mkdir -p "${WARP_CACHE_PATH}"
 
 CKPT_DIR="${WORK_ROOT}/${RUN_NAME}/ckpt"
 EVAL_DIR="${WORK_ROOT}/${RUN_NAME}/eval_pool4000"
@@ -55,11 +63,12 @@ elif [[ "$RESUME_FROM_HF" == "1" ]]; then
 fi
 
 cd "$REPO"
-echo "[Kaggle V424] Training ALGO=${ALGO} OUTER_STEPS=${OUTER_STEPS} HF=${HF_LOG_REPO}/${TRAIN_HF_PREFIX} (PUBLIC)"
+echo "[Kaggle V424] Training ALGO=${ALGO} OUTER_STEPS=${OUTER_STEPS} DEVICE=${DEVICE} ASYNC_EVAL_DEVICE=${ASYNC_EVAL_DEVICE} HF=${HF_LOG_REPO}/${TRAIN_HF_PREFIX} (PUBLIC)"
 "$PY" -u -m scripts.presets.selected_v424 train \
   --algo "$ALGO" \
   --profile "$PROFILE" \
   --device "$DEVICE" \
+  --async-eval-device "$ASYNC_EVAL_DEVICE" \
   --outer-steps "$OUTER_STEPS" \
   --xy-mapping box_tanh \
   --checkpoint-dir "$CKPT_DIR" \
@@ -85,11 +94,12 @@ if [[ "$RUN_EVAL" == "1" ]]; then
     echo "[Kaggle V424] Training paused/interrupted before OUTER_STEPS (actor_bank incomplete); skipping Eval. Resume next session with RESUME_FROM_HF=1."
     exit 0
   fi
-  echo "[Kaggle V424] Evaluating actor_bank=${BANK_DIR} -> ${EVAL_DIR} (HF=${HF_LOG_REPO}/${EVAL_HF_PREFIX})"
+  echo "[Kaggle V424] Evaluating actor_bank=${BANK_DIR} -> ${EVAL_DIR} GPU_DEVICES=${GPU_DEVICES} (HF=${HF_LOG_REPO}/${EVAL_HF_PREFIX})"
   "$PY" -u -m scripts.presets.selected_v424 evaluate \
     --algo "$ALGO" \
     --profile "$PROFILE" \
     --device "$DEVICE" \
+    --gpu-devices "$GPU_DEVICES" \
     --bank-dir "$BANK_DIR" \
     --output-dir "$EVAL_DIR" \
     --hf-run-prefix "$EVAL_HF_PREFIX" \
