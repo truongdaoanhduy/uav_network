@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import subprocess
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -255,6 +256,24 @@ def count_trainable_params(agent: Any) -> int:
     return total
 
 
+
+def sample_gpu_vram_gb() -> dict[int, float]:
+    out: dict[int, float] = {}
+    try:
+        res = subprocess.run(
+            ['nvidia-smi', '--query-gpu=index,memory.used', '--format=csv,noheader,nounits'],
+            capture_output=True, text=True, timeout=2.0, check=False,
+        )
+        if res.returncode == 0:
+            for line in res.stdout.splitlines():
+                parts = [p.strip() for p in line.split(',')]
+                if len(parts) == 2 and parts[0].isdigit():
+                    out[int(parts[0])] = round(float(parts[1]) / 1024.0, 2)
+    except Exception:
+        pass
+    return out
+
+
 class ThreeSectionWandb(SafeWandbDeliveryV420):
     """Optional remote visualization with persisted ID and step offsets.
 
@@ -361,9 +380,16 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
         _atomic_json(self.path,self.data)
 
     def _sync_run_summary(self):
+        vram=sample_gpu_vram_gb()
+        for idx,key in ((0,'max_gpu0_vram_gb'),(1,'max_gpu1_vram_gb')):
+            prev=float(self.data.get(key,0.0) or 0.0)
+            cur=float(vram.get(idx,0.0))
+            self.data[key]=round(max(prev,cur),2)
         if self.run is not None and hasattr(self.run,'summary'):
             try:
-                payload={'kaggle_account':self.data.get('kaggle_account','local')}
+                payload={'kaggle_account':self.data.get('kaggle_account','local'),
+                         'max_gpu0_vram_gb':self.data['max_gpu0_vram_gb'],
+                         'max_gpu1_vram_gb':self.data['max_gpu1_vram_gb']}
                 if self.data.get('num_param') is not None:payload['num_param']=int(self.data['num_param'])
                 self.run.summary.update(payload)
             except Exception:

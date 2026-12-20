@@ -201,6 +201,7 @@ def test_wandb_run_name_kaggle_account_and_cumulative_runtime(tmp_path: Path, mo
     assert summary['kaggle_account'] == 'acc2'
     assert 'runtime_s' not in summary and 'runtime_min' not in summary
     assert summary['num_param'] == 11233550
+    assert 'max_gpu0_vram_gb' in summary and 'max_gpu1_vram_gb' in summary
     defined = dict(fake_wb.runs[0].defined)
     assert defined['Training/*']['summary'] == 'none'
     assert defined['Evaluation/*']['summary'] == 'none'
