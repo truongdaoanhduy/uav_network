@@ -72,7 +72,8 @@ def run(cli, config):
     torch.set_num_threads(1)
     preflight_training_v421(args, device)
     env = make_world_v424(num_envs=args.num_envs, horizon=args.horizon,
-                         device=device, seed=args.seed, e_max_j=config.e_max_j)
+                         device=device, seed=args.seed, e_max_j=config.e_max_j,
+                         battery_drain_enabled=config.battery_drain_enabled)
     env.strict_host_checks = bool(args.strict_host_checks)
     try:
         model_extra = (dict(pre_tanh_reg=float(config.pre_tanh_reg),
@@ -157,7 +158,7 @@ def run(cli, config):
                 run_root=root, bank_dir=root / 'actor_bank',
                 architecture=architecture, device=async_eval_dev,
                 episodes=val_eps, seed=VAL_SEED, smoke=smoke_flag,
-                e_max_j=config.e_max_j, batch_size=batch_sz,
+                e_max_j=config.e_max_j, battery_drain_enabled=config.battery_drain_enabled, batch_size=batch_sz,
             )
             print(json.dumps(dict(phase='async_val_enabled', train_device=str(device),
                 eval_device=async_eval_dev, batch_size=batch_sz, episodes=val_eps)), flush=True)

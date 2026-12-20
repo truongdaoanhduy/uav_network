@@ -29,13 +29,14 @@ def _verify_wave_output(output: Path, request: dict, expected_count: int):
 
 
 def evaluate_wave_isolated(bank_dir, bank, architecture, snapshots, *, device,
-                           episodes, seed, smoke, e_max_j=None):
+                           episodes, seed, smoke, e_max_j=None, battery_drain_enabled=False):
     from scripts.eval_pool4000.coordinator import evaluation_source_digest
     directory = Path(bank_dir).resolve().parent/'evaluation_workers_v425'/uuid4().hex
     directory.mkdir(parents=True, exist_ok=False)
     request = dict(bank_dir=str(Path(bank_dir).resolve()), bank=bank,
         architecture=architecture, snapshots=snapshots, device=str(device),
         episodes=episodes, seed=seed, smoke=smoke, e_max_j=e_max_j,
+        battery_drain_enabled=bool(battery_drain_enabled),
         evaluation_source_digest=evaluation_source_digest())
     request_path, output = directory/'request.json', directory/'result.json'
     _atomic_json(request_path, request)
@@ -68,6 +69,7 @@ def evaluate_waves_concurrent(wave_specs, *, cache_root=None):
             architecture=spec['architecture'], snapshots=spec['snapshots'],
             device=str(spec['device']), episodes=spec['episodes'],
             seed=spec['seed'], smoke=spec['smoke'], e_max_j=spec.get('e_max_j'),
+            battery_drain_enabled=bool(spec.get('battery_drain_enabled', False)),
             evaluation_source_digest=evaluator,
         )
         request_path = directory / 'request.json'
@@ -100,7 +102,8 @@ def main(argv=None):
     results = evaluate_wave_local(Path(request['bank_dir']), request['bank'],
         request['architecture'], request['snapshots'], device=request['device'],
         episodes=request['episodes'], seed=request['seed'], smoke=request['smoke'],
-        e_max_j=request['e_max_j'])
+        e_max_j=request['e_max_j'],
+        battery_drain_enabled=bool(request.get('battery_drain_enabled', False)))
     _atomic_json(args.output, dict(schema='V425_ISOLATED_EVAL_WAVE_1',
         request_digest=_digest(request), evaluation_source_digest=evaluation_source_digest(),
         worker_pid=os.getpid(), cuda_process_exits_after_wave=True, results=results))

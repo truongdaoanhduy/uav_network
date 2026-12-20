@@ -37,7 +37,7 @@ def evaluate_wave(bank_dir, bank, architecture, snapshots, **kwargs):
     return evaluate_wave_local(bank_dir, bank, architecture, snapshots, **kwargs)
 
 
-def evaluate_wave_local(bank_dir, bank, architecture, snapshots, *, device, episodes, seed, smoke, e_max_j=None):
+def evaluate_wave_local(bank_dir, bank, architecture, snapshots, *, device, episodes, seed, smoke, e_max_j=None, battery_drain_enabled=False):
     from baselines_clean.unified_e2e_common_v414 import configure_strict_fp32, resolve_device, _baseline_source_digest
     from baselines_clean.unified_e2e_evaluation_v414 import evaluate_vectorized
     from scripts.eval_pool4000.probe_precision_v421 import PreciseEnergyEvalProbeV421
@@ -86,16 +86,18 @@ def evaluate_wave_local(bank_dir, bank, architecture, snapshots, *, device, epis
         from scripts.eval_pool4000.case_bank_v424 import obtain_case_snapshot_v424
         host_snapshot = obtain_case_snapshot_v424(directory=bank_dir.parent/'case_banks_v424',
             seed=seed, size=episodes, device=str(device), horizon=bank['horizon'],
-            architecture=architecture, e_max_j=e_max_j)
+            architecture=architecture, e_max_j=e_max_j,
+            battery_drain_enabled=battery_drain_enabled)
     else:
         reference = make_world_v424(num_envs=1, horizon=bank['horizon'], device=device,
-                                    seed=seed, e_max_j=e_max_j)
+                                    seed=seed, e_max_j=e_max_j, battery_drain_enabled=battery_drain_enabled)
     pool = probe = None
     saved_launch = None
     try:
         if reference is not None and world_contract_v424(reference.world) != architecture['world_contract']:
             raise ValueError('V424 world physics parameters differ from training')
-        pool = make_world_v424(num_envs=size, horizon=bank['horizon'], device=device, seed=seed, e_max_j=e_max_j)
+        pool = make_world_v424(num_envs=size, horizon=bank['horizon'], device=device, seed=seed, e_max_j=e_max_j,
+                               battery_drain_enabled=battery_drain_enabled)
         if (pool._scenario_rule_v424.contract != architecture['scenario_contract']
                 or world_contract_v424(pool.world) != architecture['world_contract']):
             raise ValueError('V424 evaluation scenario/source differs from training')

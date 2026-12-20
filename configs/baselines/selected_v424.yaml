@@ -16,7 +16,7 @@ replay_capacity: 1000000
 boundary_capacity: 0
 utd: 4
 tau: 0.01
-horizon: 400
+horizon: 200
 actor_snapshot_stride: 100
 eval_backend: pool4000
 eval_envs_per_gpu: 4000
@@ -28,4 +28,5 @@ network_rule: v422_no_route
 boundary_mode: hard
 ds_fusion_mode: zhang_max
 e_max_j: 220000.0
+battery_drain_enabled: false
 matd3_xy_mapping: box_tanh

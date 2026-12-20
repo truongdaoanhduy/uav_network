@@ -21,6 +21,22 @@ def capture_boundary_attempt_v424(
 
 
 @wp.kernel
+def restore_full_battery_v424(
+    battery: wp.array2d(dtype=wp.float32),
+    battery_comp: wp.array2d(dtype=wp.float32),
+    radio_alive: wp.array2d(dtype=wp.uint8),
+    blocked: wp.array(dtype=wp.uint8),
+    e_max_j: float,
+):
+    e, u = wp.tid()
+    if blocked[e] != wp.uint8(0):
+        return
+    battery[e, u] = e_max_j
+    battery_comp[e, u] = 0.0
+    radio_alive[e, u] = wp.uint8(1)
+
+
+@wp.kernel
 def apply_boundary_attempt_penalty_v424(
     attempts: wp.array2d(dtype=wp.uint8),
     blocked: wp.array(dtype=wp.uint8), reward: wp.array(dtype=wp.float32),

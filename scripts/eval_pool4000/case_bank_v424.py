@@ -13,11 +13,12 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def obtain_case_snapshot_v424(*, directory, seed, size, device, horizon,
-                              architecture, e_max_j):
+                              architecture, e_max_j, battery_drain_enabled=False):
     from scripts.eval_pool4000.coordinator import evaluation_source_digest
     from scripts.eval_pool4000.seed_metadata_v421 import PROTOCOL
     key = dict(schema='V424_HOST_CASE_REQUEST_1', seed=seed, size=size,
-        device=str(device), horizon=horizon, e_max_j=e_max_j, protocol=PROTOCOL,
+        device=str(device), horizon=horizon, e_max_j=e_max_j,
+        battery_drain_enabled=bool(battery_drain_enabled), protocol=PROTOCOL,
         evaluator_digest=evaluation_source_digest(),
         world_contract=architecture['world_contract'],
         scenario_contract=architecture['scenario_contract'])
@@ -70,7 +71,8 @@ def main(argv=None):
     if device.type == 'cuda': torch.cuda.set_device(device)
     def make(count):
         return make_world_v424(num_envs=count, horizon=key['horizon'], device=device,
-                               seed=key['seed'], e_max_j=key['e_max_j'])
+                               seed=key['seed'], e_max_j=key['e_max_j'],
+                               battery_drain_enabled=bool(key.get('battery_drain_enabled', False)))
     bank = reference = None
     try:
         bank = make(key['size']); reference = make(1)

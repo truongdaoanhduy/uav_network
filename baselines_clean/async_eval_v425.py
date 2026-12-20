@@ -126,6 +126,7 @@ class AsyncVal100DispatcherV425:
         smoke: bool,
         e_max_j: float | None,
         batch_size: int,
+        battery_drain_enabled: bool = False,
     ) -> None:
         from scripts.eval_pool4000.coordinator import evaluation_source_digest
 
@@ -137,6 +138,7 @@ class AsyncVal100DispatcherV425:
         self.seed = int(seed)
         self.smoke = bool(smoke)
         self.e_max_j = e_max_j
+        self.battery_drain_enabled = bool(battery_drain_enabled)
         self.batch_size = max(1, int(batch_size))
         self.evaluator = evaluation_source_digest()
         self.out_dir = precomputed_val_dir(self.run_root)
@@ -227,6 +229,7 @@ class AsyncVal100DispatcherV425:
             architecture=self.architecture, snapshots=batch,
             device=self.device, episodes=self.episodes,
             seed=self.seed, smoke=self.smoke, e_max_j=self.e_max_j,
+            battery_drain_enabled=self.battery_drain_enabled,
             evaluation_source_digest=self.evaluator,
         )
         request_path = work_dir / 'request.json'

@@ -5,20 +5,25 @@ from pathlib import Path
 import weakref
 import warp as wp
 from baselines_clean.boundary_kernels_v424 import (
-    capture_boundary_attempt_v424, apply_boundary_attempt_penalty_v424,
+    capture_boundary_attempt_v424,
+    restore_full_battery_v424,
+    apply_boundary_attempt_penalty_v424,
 )
 
 
 class ScenarioRuleV424:
-    def __init__(self, world, *, e_max_j=None):
+    def __init__(self, world, *, e_max_j=None, battery_drain_enabled=False):
         if getattr(world, '_scenario_rule_v424', None) is not None:
             raise ValueError('V424 scenario already attached')
         if getattr(world, '_no_route_world_v422', None) is None:
             raise ValueError('V424 requires the V423 no-route/contact runtime')
         if world.buffers['episode_step'].numpy().any():
             raise ValueError('Attach V424 before the first rollout')
+        if not isinstance(battery_drain_enabled, bool):
+            raise ValueError('battery_drain_enabled must be bool')
         self.world = weakref.proxy(world)
         self.closed = False
+        self.battery_drain_enabled = battery_drain_enabled
         self.original_params = world.params
         updates = dict(zhang_padding_margin_m=0., zhang_max_fusion_v364=True)
         if e_max_j is not None:
@@ -34,6 +39,7 @@ class ScenarioRuleV424:
         folder = Path(__file__).parent
         self.contract = dict(version='V424_HARD_BOUNDARY_ZHANG_MAX_1', boundary_mode='hard',
             ds_fusion_mode='zhang_max',
+            battery_drain_enabled=self.battery_drain_enabled,
             boundary_penalty='pre_clamp_attempt_once_per_alive_uav',
             rule_sha256=hashlib.sha256((folder/'scenario_rule_v424.py').read_bytes()).hexdigest(),
             kernel_sha256=hashlib.sha256((folder/'boundary_kernels_v424.py').read_bytes()).hexdigest())
@@ -53,6 +59,11 @@ class ScenarioRuleV424:
                 b['positions'], b['candidates'], b['battery'], b['step_blocked'],
                 b['failed'], self.attempts, float(world.params.dt_s)])
         result = call(kernel, dim, args)
+        if (not self.battery_drain_enabled
+                and kernel.key in ('_move_nominal_force_v400', '_move_nominal_force_accel_v400')):
+            call(restore_full_battery_v424, (world.envs, 6), [
+                b['battery'], b['battery_comp'], world.network.state.radio_alive,
+                b['step_blocked'], float(world.params.e_max_j)])
         if kernel.key == '_zhang_penalty_v284':
             call(apply_boundary_attempt_penalty_v424, world.envs, [
                 self.attempts, args[10], b['reward'], b['reward_components'],
