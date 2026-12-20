@@ -66,6 +66,27 @@ TRAIN_DIAGNOSTICS=(
     'replay_boundary_utilization','replay_last_valid_sample_ratio','replay_samples_drawn',
     'replay_pre_resample_overwritten_rate','replay_post_resample_invalid_rate',
 )
+WANDB_ESSENTIAL_CORE=(
+    'episode_return','episode_return_median','full15_success_rate',
+    'gcs_confirmed_targets','gcs_false_positive_cells',
+    'gcs_uncertainty_sum','safety_violations',
+    'gcs_matured_pdr_pct','gcs_e2e_delay_ms',
+)
+WANDB_ESSENTIAL_KEYS=frozenset(
+    {'env_step','Training/vector_step','Training/critic_loss','Training/actor_loss',
+     'Evaluation/vector_step','Test/best_actor_step','Test/heldout_episodes',
+     'Test/episode_return_distribution','Test/gcs_confirmed_targets_distribution',
+     'Test/safety_distribution'}
+    |{'Training/'+k for k in WANDB_ESSENTIAL_CORE}
+    |{'Evaluation/'+k for k in WANDB_ESSENTIAL_CORE}
+    |{'Test/'+k for k in WANDB_ESSENTIAL_CORE}
+)
+
+
+def filter_essential_wandb_payload(point:dict)->dict:
+    return {k:v for k,v in point.items() if k in WANDB_ESSENTIAL_KEYS}
+
+
 TEST_DIST_FIELDS={
     'episode_return':'episode_return_distribution',
     'gcs_true_targets':'gcs_confirmed_targets_distribution',
@@ -289,11 +310,12 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
               'matured_offered_packets','matured_received_packets',
               'pending_packets_at_cutoff','invalid_cohort_episodes',*TRAIN_DIAGNOSTICS]}):
             raise ValueError('Unexpected W&B training keys')
+        compact=filter_essential_wandb_payload(point)
         ready=self.retry_failed_delivery() if spool else True
-        if spool:self.spool_scalars(point)
+        if spool:self.spool_scalars(compact)
         if not ready:return False
         if step<=self.data['last_training_step']:return True
-        if not self.safe_log(point):return False
+        if not self.safe_log(compact):return False
         self.data['last_training_step']=step
         _atomic_json(self.path,self.data)
         return True
@@ -303,12 +325,13 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
         for point in points:
             step=int(point['Evaluation/vector_step'])
             if step<=self.data['last_evaluation_step']:continue
+            compact=filter_essential_wandb_payload(point)
             ready=self.retry_failed_delivery() if spool else True
-            if spool:self.spool_scalars(point)
+            if spool:self.spool_scalars(compact)
             if not ready:continue
             if step<=self.data['last_evaluation_step']:
                 n+=1;continue
-            if not self.safe_log(point):continue
+            if not self.safe_log(compact):continue
             self.data['last_evaluation_step']=step
             _atomic_json(self.path,self.data)
             n+=1
@@ -319,15 +342,16 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
             return False
         if any(not k.startswith('Test/') for k in point):
             raise ValueError('Forbidden non-Test W&B history key')
-        self._pending_test_v421=dict(point)
+        compact=filter_essential_wandb_payload(point)
+        self._pending_test_v421=dict(compact)
         ready=self.retry_failed_delivery() if spool else True
-        if spool:self.spool_scalars(point)
+        if spool:self.spool_scalars(compact)
         if not ready:return False
         if self.data['test_published']:return True
-        if not self.safe_log(point):return False
+        if not self.safe_log(compact):return False
         try:
             if hasattr(self.run,'summary'):
-                self.run.summary.update({key:value for key,value in point.items() if isinstance(value,(float,int))})
+                self.run.summary.update({key:value for key,value in compact.items() if isinstance(value,(float,int))})
         except Exception as error:
             self.delivery_error('summary',error)
             return False

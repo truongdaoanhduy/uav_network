@@ -25,20 +25,19 @@ if str(ROOT) not in sys.path:
 
 # Pure-Python metric key maps so the bridge runs on any CPU/CI host without torch or warp-lang.
 _COMMON_KEYS = {
-    'mean_episode_length': 'episode_length', 'std_episode_return': 'episode_return_std',
-    'episode_return_p25': 'episode_return_p25', 'episode_return_median': 'episode_return_median',
-    'episode_return_p75': 'episode_return_p75', 'full15_success_rate': 'full15_success_rate',
-    'mean_episode_return': 'episode_return', 'mean_gcs_true_targets': 'gcs_confirmed_targets',
+    'mean_episode_return': 'episode_return', 'episode_return_median': 'episode_return_median',
+    'full15_success_rate': 'full15_success_rate', 'mean_gcs_true_targets': 'gcs_confirmed_targets',
     'mean_gcs_false_positive_cells': 'gcs_false_positive_cells',
-    'mean_gcs_uncertainty_sum': 'gcs_uncertainty_sum',
-    'mean_safety_uav_step_events': 'safety_violations',
+    'mean_gcs_uncertainty_sum': 'gcs_uncertainty_sum', 'mean_safety_uav_step_events': 'safety_violations',
 }
 TRAIN_KEYS = {**_COMMON_KEYS, 'mean_gcs_matured_pdr_pct': 'gcs_matured_pdr_pct', 'mean_gcs_e2e_delay_ms': 'gcs_e2e_delay_ms'}
 EVAL_KEYS = {**_COMMON_KEYS, 'gcs_matured_pdr_pct': 'gcs_matured_pdr_pct', 'gcs_e2e_delay_ms': 'gcs_e2e_delay_ms'}
-_COHORT_MAP = (
-    ('matured_valid_episodes', 'matured_cohort_episodes'), ('matured_valid_offered', 'matured_offered_packets'),
-    ('matured_valid_received', 'matured_received_packets'), ('pending_packets_at_cutoff', 'pending_packets_at_cutoff'),
-    ('invalid_cohort_episodes', 'invalid_cohort_episodes'),
+_ESSENTIAL_KEYS = frozenset(
+    {'env_step', 'Training/vector_step', 'Training/critic_loss', 'Training/actor_loss',
+     'Evaluation/vector_step', 'Test/best_actor_step', 'Test/heldout_episodes'}
+    | {'Training/' + v for v in TRAIN_KEYS.values()}
+    | {'Evaluation/' + v for v in EVAL_KEYS.values()}
+    | {'Test/' + v for v in EVAL_KEYS.values()}
 )
 
 
@@ -52,8 +51,7 @@ def scalar(value: Any, *, name: str) -> float | None:
 
 def training_point(window: dict[str, Any], *, step: int) -> dict[str, float]:
     pt: dict[str, float] = {'Training/vector_step': float(step)}
-    for src, target in (*TRAIN_KEYS.items(), ('cumulative_completed_episodes', 'completed_episodes_total'),
-                        ('completed_episodes', 'completed_episodes_window'), *_COHORT_MAP):
+    for src, target in TRAIN_KEYS.items():
         v = scalar(window.get(src), name=target)
         if v is not None:
             pt['Training/' + target] = v
@@ -70,14 +68,10 @@ def evaluation_points(plot_rows: list[dict[str, Any]]) -> list[dict[str, float]]
         last = step
         m = record['metrics']
         point: dict[str, float] = {'Evaluation/vector_step': float(step)}
-        for src, name in (*EVAL_KEYS.items(), *_COHORT_MAP):
+        for src, name in EVAL_KEYS.items():
             v = scalar(m.get(src), name=src)
             if v is not None:
                 point['Evaluation/' + name] = v
-        for key, value in m.get('diagnostics', {}).items():
-            v = scalar(value, name=key)
-            if v is not None:
-                point['Evaluation/' + key] = v
         result.append(point)
     return result
 
@@ -107,10 +101,11 @@ LIGHTWEIGHT_EVAL_SHARD_DIRS = (
 def _strict_scalar_dict(raw: dict[str, Any]) -> dict[str, float]:
     out: dict[str, float] = {}
     for key, val in raw.items():
-        if val is None or isinstance(val, bool):
+        skey = str(key)
+        if skey not in _ESSENTIAL_KEYS or val is None or isinstance(val, bool):
             continue
         if isinstance(val, (int, float)) and math.isfinite(float(val)):
-            out[str(key)] = float(val)
+            out[skey] = float(val)
     return out
 
 

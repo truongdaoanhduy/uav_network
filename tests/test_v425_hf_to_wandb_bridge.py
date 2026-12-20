@@ -132,3 +132,45 @@ def test_extract_and_push_scalar_only_bridge(tmp_path: Path):
     )
     assert res2['status'] == 'NO_NEW_POINTS'
     assert len(fake_wb.runs) == 1
+def test_wandb_plots_filter_out_noisy_diagnostics_while_keeping_core_kpis(tmp_path: Path):
+    fake_wb = _FakeWandb(fail_init=False)
+    rep = ThreeSectionWandb(
+        tmp_path,
+        project='uav_v425_baselines',
+        entity='truongdaoanhduy-uit',
+        algo='matd3',
+        seed=44,
+        mode='online',
+        wandb_module=fake_wb,
+    )
+    rep.emit_training({
+        'Training/vector_step': 10,
+        'Training/episode_return': 123.0,
+        'Training/critic_loss': 0.5,
+        'Training/q1_mean': 9.9,
+        'Training/replay_boundary_ptr': 42.0,
+        'Training/matured_cohort_episodes': 10.0,
+    })
+    rep.emit_evaluation([{
+        'Evaluation/vector_step': 10,
+        'Evaluation/episode_return': 200.0,
+        'Evaluation/gcs_confirmed_targets': 12.0,
+        'Evaluation/matured_cohort_episodes': 100.0,
+        'Evaluation/sum_env_energy_j': 5000.0,
+    }])
+    rep.emit_test({
+        'Test/best_actor_step': 10,
+        'Test/heldout_episodes': 1000.0,
+        'Test/episode_return': 250.0,
+        'Test/episode_return_distribution': object(),
+        'Test/e2e_delay_distribution': object(),
+        'Test/matured_cohort_episodes': 1000.0,
+    })
+    rep.close()
+    logged = fake_wb.runs[0].logged
+    assert len(logged) == 3
+    assert 'Training/episode_return' in logged[0] and 'Training/critic_loss' in logged[0]
+    assert 'Training/q1_mean' not in logged[0] and 'Training/replay_boundary_ptr' not in logged[0]
+    assert 'Evaluation/episode_return' in logged[1] and 'Evaluation/sum_env_energy_j' not in logged[1]
+    assert 'Test/episode_return' in logged[2] and 'Test/episode_return_distribution' in logged[2]
+    assert 'Test/e2e_delay_distribution' not in logged[2] and 'Test/matured_cohort_episodes' not in logged[2]
