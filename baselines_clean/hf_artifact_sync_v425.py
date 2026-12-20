@@ -169,7 +169,11 @@ def upload_run_artifacts_v425(
                 session_sha256=merged_files['session.pt']['sha256'],
             )
             ops.append(CommitOperationAdd(
-                path_in_repo=f'runs/{run_name or logical_run_name_v425(root_path)}/{LATEST_POINTER}',
+                path_in_repo=(
+                    f'runs/{run_name or logical_run_name_v425(root_path)}/{LATEST_POINTER}'
+                    if sync_prefix.startswith('runs/')
+                    else (f'{sync_prefix.rsplit("/", 1)[0]}/{LATEST_POINTER}' if '/' in sync_prefix else f'{sync_prefix}/{LATEST_POINTER}')
+                ),
                 path_or_fileobj=json.dumps(pointer, indent=2, sort_keys=True).encode('utf8'),
             ))
         result = api.create_commit(

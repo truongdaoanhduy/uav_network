@@ -77,8 +77,13 @@ if [[ "$RUN_EVAL" == "1" ]]; then
       -printf "%T@ %h\n" 2>/dev/null | sort -n | tail -n 1 | cut -d' ' -f2- || true)
   fi
   if [[ -z "$BANK_DIR" ]]; then
-    echo "ERROR: Could not locate completed actor_bank/manifest.json" >&2
+    echo "ERROR: Could not locate actor_bank/manifest.json" >&2
     exit 1
+  fi
+  BANK_COMPLETE=$("$PY" -c "import json, sys; print('1' if json.load(open(sys.argv[1])).get('complete') else '0')" "${BANK_DIR}/manifest.json")
+  if [[ "$BANK_COMPLETE" != "1" ]]; then
+    echo "[Kaggle V424] Training paused/interrupted before OUTER_STEPS (actor_bank incomplete); skipping Eval. Resume next session with RESUME_FROM_HF=1."
+    exit 0
   fi
   echo "[Kaggle V424] Evaluating actor_bank=${BANK_DIR} -> ${EVAL_DIR} (HF=${HF_LOG_REPO}/${EVAL_HF_PREFIX})"
   "$PY" -u -m scripts.presets.selected_v424 evaluate \
