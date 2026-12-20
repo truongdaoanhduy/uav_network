@@ -15,7 +15,7 @@ MATD3_DIR="${RUNS_ROOT}/v424_h1_box_tanh_bn_ema_h400_s100"
 MASAC_DIR="${RUNS_ROOT}/v424_h1_masac_box_tanh_bn_ema_h400_s100"
 EXTRA_FLAGS=()
 if [[ "${WANDB_ONLINE:-0}" == "1" ]]; then
-  EXTRA_FLAGS+=(--wandb-online --wandb-project "${WANDB_PROJECT:-uav_search_target}")
+  EXTRA_FLAGS+=(--wandb-online --wandb-project "${WANDB_PROJECT:-uav_v425_baselines}")
   WANDB_ENTITY_VAL="${WANDB_ENTITY:-truongdaoanhduy-uit}"
   if [[ -n "$WANDB_ENTITY_VAL" ]]; then EXTRA_FLAGS+=(--wandb-entity "$WANDB_ENTITY_VAL"); fi
 fi

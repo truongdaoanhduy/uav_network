@@ -464,12 +464,12 @@ def sync_once(args: argparse.Namespace) -> dict[str, Any]:
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--hf-repo', default='duy95/uav_network')
+    p.add_argument('--hf-repo', default='duy95/uav_v425_baselines')
     p.add_argument('--train-prefix', default=None)
     p.add_argument('--eval-prefix', default=None)
     p.add_argument('--run-name', default=None, help='Logical run name to resolve LATEST_SESSION.json on HF')
     p.add_argument('--algo', choices=['matd3', 'masac'], default=None)
-    p.add_argument('--project', default='uav_search_target')
+    p.add_argument('--project', default='uav_v425_baselines')
     p.add_argument('--entity', default='truongdaoanhduy-uit')
     p.add_argument('--wandb-run-name', default=None)
     p.add_argument('--wandb-run-id', default=None)
