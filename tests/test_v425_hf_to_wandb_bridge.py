@@ -190,9 +190,10 @@ def test_wandb_run_name_kaggle_account_and_cumulative_runtime(tmp_path: Path, mo
         mode='online',
         wandb_module=fake_wb,
     )
-    assert rep.data['run_name'] == 'MASAC-S44-acc2'
+    assert rep.data['run_name'].startswith('MASAC-acc2-')
+    assert len(rep.data['run_name']) <= 22
     assert rep.data['kaggle_account'] == 'acc2'
-    assert fake_wb.runs[0].kwargs['name'] == 'MASAC-S44-acc2'
+    assert fake_wb.runs[0].kwargs['name'] == rep.data['run_name']
     assert fake_wb.runs[0].kwargs['config']['kaggle_account'] == 'acc2'
     rep.set_num_param(11233550)
     rep.emit_training({'Training/vector_step': 5, 'Training/episode_return': 12.0})
@@ -220,6 +221,6 @@ def test_wandb_run_name_kaggle_account_and_cumulative_runtime(tmp_path: Path, mo
         mode='online',
         wandb_module=fake_local,
     )
-    assert rep_local.data['run_name'] == 'MATD3-H200-S44'
+    assert rep_local.data['run_name'].startswith('MATD3-S44-')
     assert rep_local.data['kaggle_account'] == 'local'
     rep_local.close()

@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import time
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -229,9 +230,10 @@ def default_wandb_run_name(algo: str, seed: int, kaggle_account: str = 'local', 
     if env_name:
         return env_name
     tag = str(algo).upper()
+    stamp = time.strftime('%m%d-%H%M')
     if kaggle_account and kaggle_account != 'local':
-        return f'{tag}-S{seed}-{kaggle_account}'
-    return f'{tag}-H{int(horizon or 200)}-S{seed}'
+        return f'{tag}-{kaggle_account}-{stamp}'
+    return f'{tag}-S{seed}-{stamp}'
 
 
 
