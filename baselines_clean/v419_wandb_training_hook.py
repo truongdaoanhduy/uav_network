@@ -11,7 +11,7 @@ import torch
 from baselines_clean.journal_v420 import read_jsonl_lines,replace_jsonl,append_records
 from baselines_clean.compressed_journal_v420 import has_archives
 from baselines_clean.v419_wandb_three_sections import (
-    ThreeSectionWandb,TRAIN_DIAGNOSTICS,training_point,
+    ThreeSectionWandb,TRAIN_DIAGNOSTICS,count_trainable_params,training_point,
 )
 
 
@@ -51,6 +51,9 @@ class V419WandbTrainingHook:
 
     def attach(self,env,replay,agent):
         self.replay,self.agent=replay,agent
+        if self.reporter is not None:
+            n_params=count_trainable_params(agent)
+            if n_params>0:self.reporter.set_num_param(n_params)
         env._training_diagnostic_hook_v421=self
         if getattr(self.args,'compress_logs',False) or getattr(self.args,'hf_log_repo',None):
             from baselines_clean.log_archiver_v420 import LogArchiverV420

@@ -178,13 +178,13 @@ def extract_scalar_series(
     train_by_step: dict[int, dict[str, float]] = {}
     eval_by_step: dict[int, dict[str, float]] = {}
     test_point: dict[str, float] | None = None
-    meta: dict[str, Any] = {'algo': None, 'seed': 44, 'train_envs': 1024, 'run_id': None, 'run_name': None, 'kaggle_account': None, 'elapsed_runtime_s': None}
+    meta: dict[str, Any] = {'algo': None, 'seed': 44, 'train_envs': 1024, 'run_id': None, 'run_name': None, 'kaggle_account': None, 'elapsed_runtime_s': None, 'num_param': None}
 
     if train_dir is not None and train_dir.is_dir():
         wp = train_dir / 'wandb_three_sections_run.json'
         if wp.is_file():
             ws = json.loads(wp.read_text(encoding='utf8'))
-            for k in ('algo', 'seed', 'train_envs', 'run_id', 'run_name', 'kaggle_account', 'elapsed_runtime_s'):
+            for k in ('algo', 'seed', 'train_envs', 'run_id', 'run_name', 'kaggle_account', 'elapsed_runtime_s', 'num_param'):
                 if ws.get(k) is not None:
                     meta[k] = ws[k]
         rc = train_dir / 'v424_runtime_contract.json'
@@ -360,7 +360,8 @@ def push_scalars_to_wandb(
         mode='online',
         job_type='hf_to_wandb_scalar_bridge',
         config={'algo': algo, 'seed': int(series['meta'].get('seed') or 44), 'train_envs': train_envs,
-                'kaggle_account': str(series['meta'].get('kaggle_account') or os.environ.get('KAGGLE_ACCOUNT') or 'local')},
+                'kaggle_account': str(series['meta'].get('kaggle_account') or os.environ.get('KAGGLE_ACCOUNT') or 'local'),
+                **({'num_param': int(series['meta']['num_param'])} if series['meta'].get('num_param') is not None else {})},
         save_code=False,
         settings=_build_strict_settings(wandb_module),
     )
@@ -372,7 +373,7 @@ def push_scalars_to_wandb(
             ('Test', 'Test/best_actor_step'),
         ):
             run.define_metric(x, hidden=True)
-            run.define_metric(sec + '/*', step_metric='env_step', summary='last')
+            run.define_metric(sec + '/*', step_metric='env_step', summary=('last' if sec == 'Test' else 'none'))
 
         for pt in train_pts:
             payload = dict(pt)
@@ -397,7 +398,8 @@ def push_scalars_to_wandb(
         if hasattr(run, 'summary'):
             acct = str(series['meta'].get('kaggle_account') or os.environ.get('KAGGLE_ACCOUNT') or 'local')
             rt = series['meta'].get('elapsed_runtime_s')
-            run.summary.update({'kaggle_account': acct, **({'runtime_s': round(float(rt), 1), 'runtime_min': round(float(rt) / 60.0, 2)} if rt is not None else {})})
+            np_val = series['meta'].get('num_param')
+            run.summary.update({'kaggle_account': acct, **({'num_param': int(np_val)} if np_val is not None else {}), **({'runtime_s': round(float(rt), 1), 'runtime_min': round(float(rt) / 60.0, 2)} if rt is not None else {})})
         summary['run_id'] = getattr(run, 'id', effective_run_id)
         summary['wandb_url'] = getattr(run, 'url', None)
     finally:

@@ -194,12 +194,18 @@ def test_wandb_run_name_kaggle_account_and_cumulative_runtime(tmp_path: Path, mo
     assert rep.data['kaggle_account'] == 'acc2'
     assert fake_wb.runs[0].kwargs['name'] == 'MASAC-S44-acc2'
     assert fake_wb.runs[0].kwargs['config']['kaggle_account'] == 'acc2'
+    rep.set_num_param(11233550)
     rep.emit_training({'Training/vector_step': 5, 'Training/episode_return': 12.0})
     rep.close()
     summary = fake_wb.runs[0].summary
     assert summary['kaggle_account'] == 'acc2'
     assert 'runtime_s' in summary and summary['runtime_s'] >= 0.0
     assert 'runtime_min' in summary and summary['runtime_min'] >= 0.0
+    assert summary['num_param'] == 11233550
+    defined = dict(fake_wb.runs[0].defined)
+    assert defined['Training/*']['summary'] == 'none'
+    assert defined['Evaluation/*']['summary'] == 'none'
+    assert defined['Test/*']['summary'] == 'last'
 
     # Local fallback without KAGGLE_ACCOUNT produces short readable H200 name.
     monkeypatch.delenv('KAGGLE_ACCOUNT', raising=False)

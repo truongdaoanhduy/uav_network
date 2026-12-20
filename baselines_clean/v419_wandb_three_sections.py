@@ -234,6 +234,28 @@ def default_wandb_run_name(algo: str, seed: int, kaggle_account: str = 'local', 
     return f'{tag}-H{int(horizon or 200)}-S{seed}'
 
 
+
+def count_trainable_params(agent: Any) -> int:
+    seen: set[int] = set()
+    total = 0
+    for attr in ('actor', 'critic', 'actors', 'critics'):
+        mod = getattr(agent, attr, None)
+        if mod is None:
+            continue
+        for m in (mod if isinstance(mod, (list, tuple)) else [mod]):
+            if hasattr(m, 'parameters'):
+                for p in m.parameters():
+                    if getattr(p, 'requires_grad', True) and id(p) not in seen:
+                        seen.add(id(p))
+                        total += int(p.numel())
+    for attr in ('log_alpha', 'log_alpha_c', 'log_alpha_d'):
+        t = getattr(agent, attr, None)
+        if t is not None and hasattr(t, 'numel') and getattr(t, 'requires_grad', False) and id(t) not in seen:
+            seen.add(id(t))
+            total += int(t.numel())
+    return total
+
+
 class ThreeSectionWandb(SafeWandbDeliveryV420):
     """Optional remote visualization with persisted ID and step offsets.
 
@@ -274,6 +296,7 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
         if type(envs) is not int or envs<1:raise ValueError('Invalid training environment count')
         if 'train_envs' in data and data['train_envs']!=envs:raise ValueError('W&B training env count changed')
         data['train_envs']=envs
+        if (config or {}).get('num_param') is not None:data['num_param']=int(config['num_param'])
         if data.get('delivery_pending', False):
             # SDK acceptance is not durable delivery. A failed finish or crash
             # must replay retained scalars, without an old SDK step suppressing them.
@@ -311,14 +334,14 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
             self.run=wandb_module.init(project=project,entity=entity,
                   id=self.data['run_id'],name=self.data['run_name'],
                   resume='allow',mode=mode,job_type='three_sections_diagnostics',
-                  config={'algo':algo,'seed':seed,'kaggle_account':self.data['kaggle_account'],**(config or {})},
+                  config={'algo':algo,'seed':seed,'kaggle_account':self.data['kaggle_account'],**({'num_param':int(self.data['num_param'])} if self.data.get('num_param') is not None else {}),**(config or {})},
                   save_code=False,settings=_wb_settings)
             self.run.define_metric('env_step',hidden=True)
             for sec,x in (('Training','Training/vector_step'),
                           ('Evaluation','Evaluation/vector_step'),
                           ('Test','Test/best_actor_step')):
                 self.run.define_metric(x,hidden=True)
-                self.run.define_metric(sec+'/*',step_metric='env_step',summary='last')
+                self.run.define_metric(sec+'/*',step_metric='env_step',summary=('last' if sec=='Test' else 'none'))
             self._sync_runtime_summary()
         except Exception as error:
             self.delivery_error('init',error)
@@ -326,16 +349,30 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
         if training_resume_step is not None:self.prune_spool(training_resume_step)
         self.replay_spool(training_resume_step)
 
+    def set_num_param(self,num_param:int):
+        n=int(num_param)
+        self.data['num_param']=n
+        if self.run is not None:
+            try:
+                if hasattr(self.run,'config') and hasattr(self.run.config,'update'):
+                    self.run.config.update({'num_param':n},allow_val_change=True)
+            except Exception:
+                pass
+            try:
+                if hasattr(self.run,'summary'):self.run.summary.update({'num_param':n})
+            except Exception:
+                pass
+        _atomic_json(self.path,self.data)
+
     def _sync_runtime_summary(self):
         total_s=round(self._base_runtime_s+max(0.0,time.monotonic()-self._t0),1)
         self.data['elapsed_runtime_s']=total_s
         if self.run is not None and hasattr(self.run,'summary'):
             try:
-                self.run.summary.update({
-                    'kaggle_account':self.data.get('kaggle_account','local'),
-                    'runtime_s':total_s,
-                    'runtime_min':round(total_s/60.0,2),
-                })
+                payload={'kaggle_account':self.data.get('kaggle_account','local'),
+                         'runtime_s':total_s,'runtime_min':round(total_s/60.0,2)}
+                if self.data.get('num_param') is not None:payload['num_param']=int(self.data['num_param'])
+                self.run.summary.update(payload)
             except Exception:
                 pass
 
