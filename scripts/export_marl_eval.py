@@ -121,31 +121,40 @@ def export_marl_eval(
     seed: str,
     output_dir: Path,
     bootstrap_reps: int = 2000,
+    train_envs: int = 1024,
 ) -> dict[str, Any]:
     val_rows = _read_jsonl_any(eval_dir / 'validation_snapshots.jsonl')
     if not val_rows:
         val_rows = [json.loads(p.read_text(encoding='utf8'))
                     for p in sorted(eval_dir.glob('validation_step*.json'))]
     val_rows.sort(key=lambda r: int(r['vector_step']))
+    seed_key = str(seed) if str(seed).startswith('seed_') else f'seed_{seed}'
     seed_dict: dict[str, Any] = {}
     summary: dict[str, Any] = dict(
         env=env_name,
         task=task_name,
         algo=algo,
-        seed=seed,
+        seed=seed_key,
+        train_envs=int(train_envs),
         ci_scope='within_seed_episode_bootstrap',
         ci_note='Single-seed episode-level bootstrap 95% CI (excludes between-seed variance; use >=10 seeds for algorithm-level stratified bootstrap per Gorsane et al. NeurIPS 2022).',
         steps={},
     )
 
     for row in val_rows:
-        step_key = f"step_{int(row['vector_step'])}"
+        vec_step = int(row['vector_step'])
+        eff_envs = int(row.get('train_envs') or train_envs)
+        step_key = f'step_{vec_step}'
         records = row.get('metrics', {}).get('episode_records', [])
         per_metric = _extract_episode_metric_lists(records)
-        seed_dict[step_key] = per_metric
+        # Official instadeepai/marl-eval JSON schema requires integer `step_count` per step entry.
+        seed_dict[step_key] = {'step_count': int(vec_step * eff_envs), **per_metric}
         summary['steps'][step_key] = {
-            m: bootstrap_summary(vals, reps=bootstrap_reps)
-            for m, vals in per_metric.items()
+            'step_count': int(vec_step * eff_envs),
+            **{
+                m: bootstrap_summary(vals, reps=bootstrap_reps)
+                for m, vals in per_metric.items()
+            },
         }
 
     test_path = eval_dir / 'heldout_test.json'
@@ -159,7 +168,7 @@ def export_marl_eval(
             for m, vals in abs_metrics.items()
         }
 
-    marl_eval_payload = {env_name: {task_name: {algo: {f'seed_{seed}': seed_dict}}}}
+    marl_eval_payload = {env_name: {task_name: {algo: {seed_key: seed_dict}}}}
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / 'marl_eval_metrics.json').write_text(
         json.dumps(marl_eval_payload, indent=2, sort_keys=True), encoding='utf8'
@@ -234,12 +243,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--seed', default='44')
     parser.add_argument('--window-size', type=int, default=16)
     parser.add_argument('--bootstrap-reps', type=int, default=2000)
+    parser.add_argument('--train-envs', type=int, default=1024)
     args = parser.parse_args(argv)
     if args.mode == 'marl-eval':
         summary = export_marl_eval(
             args.input_dir, env_name=args.env_name, task_name=args.task_name,
             algo=args.algo, seed=args.seed, output_dir=args.output_dir,
-            bootstrap_reps=args.bootstrap_reps,
+            bootstrap_reps=args.bootstrap_reps, train_envs=args.train_envs,
         )
         print(json.dumps(dict(status='OK', mode='marl-eval', steps=len(summary['steps']),
                               has_test='absolute_metrics' in summary)))

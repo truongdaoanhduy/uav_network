@@ -253,15 +253,19 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
         self.data['delivery_pending']=True
         _atomic_json(self.path,self.data)
         try:
+            _wb_base=dict(base_url=os.environ.get('WANDB_BASE_URL','https://api.wandb.ai'),
+                console='off',disable_code=True,disable_git=True,
+                disable_job_creation=True,init_timeout=20,finish_timeout=20)
+            _wb_extras=dict(x_save_requirements=False,x_disable_meta=True,
+                x_disable_stats=True,x_disable_machine_info=True,
+                ignore_globs=('*.pt','*.ckpt','*.jsonl','*.zst'))
+            try:_wb_settings=wandb_module.Settings(**_wb_base,**_wb_extras)
+            except Exception:_wb_settings=wandb_module.Settings(**_wb_base)
             self.run=wandb_module.init(project=project,entity=entity,
                   id=self.data['run_id'],name=self.data['run_name'],
                   resume='allow',mode=mode,job_type='three_sections_diagnostics',
                   config={'algo':algo,'seed':seed,**(config or {})},
-                  save_code=False,settings=wandb_module.Settings(
-                      base_url=os.environ.get('WANDB_BASE_URL','https://api.wandb.ai'),
-                      console='off',disable_code=True,disable_git=True,
-                      disable_job_creation=True,x_disable_stats=False,
-                      x_disable_machine_info=False,init_timeout=20,finish_timeout=20))
+                  save_code=False,settings=_wb_settings)
             self.run.define_metric('env_step',hidden=True)
             for sec,x in (('Training','Training/vector_step'),
                           ('Evaluation','Evaluation/vector_step'),

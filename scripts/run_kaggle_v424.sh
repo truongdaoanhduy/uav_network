@@ -36,9 +36,10 @@ EXTRA_FLAGS=(
   --hf-sync-artifacts
   --cleanup-after-hf-sync
 )
-if [[ -n "$HF_RUN_PREFIX" ]]; then
-  EXTRA_FLAGS+=(--hf-run-prefix "$HF_RUN_PREFIX")
-fi
+HF_BASE_PREFIX="${HF_RUN_PREFIX:-runs/${RUN_NAME}}"
+HF_BASE_PREFIX="${HF_BASE_PREFIX%/}"
+TRAIN_HF_PREFIX="${HF_BASE_PREFIX}/ckpt"
+EVAL_HF_PREFIX="${HF_BASE_PREFIX}/eval_pool4000"
 if [[ "$WANDB_ONLINE" == "1" ]]; then
   EXTRA_FLAGS+=(--wandb-online --wandb-project "$WANDB_PROJECT")
   if [[ -n "$WANDB_ENTITY" ]]; then
@@ -54,7 +55,7 @@ elif [[ "$RESUME_FROM_HF" == "1" ]]; then
 fi
 
 cd "$REPO"
-echo "[Kaggle V424] Training ALGO=${ALGO} OUTER_STEPS=${OUTER_STEPS} HF=${HF_LOG_REPO} (PUBLIC)"
+echo "[Kaggle V424] Training ALGO=${ALGO} OUTER_STEPS=${OUTER_STEPS} HF=${HF_LOG_REPO}/${TRAIN_HF_PREFIX} (PUBLIC)"
 "$PY" -u -m scripts.presets.selected_v424 train \
   --algo "$ALGO" \
   --profile "$PROFILE" \
@@ -64,6 +65,7 @@ echo "[Kaggle V424] Training ALGO=${ALGO} OUTER_STEPS=${OUTER_STEPS} HF=${HF_LOG
   --checkpoint-dir "$CKPT_DIR" \
   --save-full-checkpoint \
   --session-checkpoint-every "$SESSION_CKPT_EVERY" \
+  --hf-run-prefix "$TRAIN_HF_PREFIX" \
   "${TRAIN_RESUME[@]}" \
   "${EXTRA_FLAGS[@]}"
 
@@ -78,13 +80,14 @@ if [[ "$RUN_EVAL" == "1" ]]; then
     echo "ERROR: Could not locate completed actor_bank/manifest.json" >&2
     exit 1
   fi
-  echo "[Kaggle V424] Evaluating actor_bank=${BANK_DIR} -> ${EVAL_DIR}"
+  echo "[Kaggle V424] Evaluating actor_bank=${BANK_DIR} -> ${EVAL_DIR} (HF=${HF_LOG_REPO}/${EVAL_HF_PREFIX})"
   "$PY" -u -m scripts.presets.selected_v424 evaluate \
     --algo "$ALGO" \
     --profile "$PROFILE" \
     --device "$DEVICE" \
     --bank-dir "$BANK_DIR" \
     --output-dir "$EVAL_DIR" \
+    --hf-run-prefix "$EVAL_HF_PREFIX" \
     "${EXTRA_FLAGS[@]}"
 fi
 

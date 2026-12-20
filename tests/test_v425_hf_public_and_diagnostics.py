@@ -125,11 +125,15 @@ def test_export_marl_eval_and_flexible_window_aggregation(tmp_path):
     out_marl = tmp_path / 'out_marl'
     summary = export_marl_eval(
         eval_dir, env_name='uav_v424', task_name='h400', algo='matd3',
-        seed='44', output_dir=out_marl, bootstrap_reps=200,
+        seed='seed_44', output_dir=out_marl, bootstrap_reps=200, train_envs=1024,
     )
     assert 'step_100' in summary['steps']
+    assert summary['steps']['step_100']['step_count'] == 102400
     assert 'absolute_metrics' in summary
     payload = json.loads((out_marl / 'marl_eval_metrics.json').read_text(encoding='utf8'))
+    assert 'seed_44' in payload['uav_v424']['h400']['matd3']
+    assert 'seed_seed_44' not in payload['uav_v424']['h400']['matd3']
+    assert payload['uav_v424']['h400']['matd3']['seed_44']['step_100']['step_count'] == 102400
     assert len(payload['uav_v424']['h400']['matd3']['seed_44']['step_100']['episode_return']) == 12
 
     train_dir = tmp_path / 'train'

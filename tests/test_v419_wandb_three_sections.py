@@ -131,7 +131,10 @@ def test_3_sections_one_run_and_only_plot_values(tmp_path):
     assert sum(h.counts)==1000
     assert len(h.counts)<=30
     assert f.init_calls[0]['settings'].options['console']=='off'
-    assert f.init_calls[0]['settings'].options['x_disable_stats'] is False
+    assert f.init_calls[0]['settings'].options['x_disable_stats'] is True
+    assert f.init_calls[0]['settings'].options['x_disable_machine_info'] is True
+    assert f.init_calls[0]['settings'].options['x_disable_meta'] is True
+    assert f.init_calls[0]['settings'].options['x_save_requirements'] is False
     assert f.init_calls[0]['settings'].options['disable_git'] is True
     assert f.init_calls[0]['save_code'] is False
     # Identical W&B run ID is resumed: no duplicate history entries.
