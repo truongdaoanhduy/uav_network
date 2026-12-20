@@ -109,9 +109,6 @@ def run(cli, config):
             prepare_resume_outputs_v420(args, Path(args.resume_from), start)
             root = Path(args.checkpoint_dir).resolve()
             if resume_source_dir != root:
-                src_top20 = resume_source_dir / 'top20_bank'
-                if src_top20.is_dir() and not (root / 'top20_bank').exists():
-                    shutil.copytree(src_top20, root / 'top20_bank')
                 src_wb = resume_source_dir / 'wandb_three_sections_run.json'
                 if src_wb.is_file() and not (root / 'wandb_three_sections_run.json').exists():
                     shutil.copyfile(src_wb, root / 'wandb_three_sections_run.json')
