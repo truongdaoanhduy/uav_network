@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import time
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -216,6 +217,23 @@ def build_test_payload(test_record:dict,best_record:dict,*,wandb_module:Any)->di
     return pt
 
 
+
+def resolve_kaggle_account(config: dict | None = None) -> str:
+    raw = (config or {}).get('kaggle_account') or os.environ.get('KAGGLE_ACCOUNT') or os.environ.get('KAGGLE_USERNAME') or ''
+    cleaned = str(raw).strip().replace(' ', '_')
+    return cleaned or 'local'
+
+
+def default_wandb_run_name(algo: str, seed: int, kaggle_account: str = 'local', horizon: int | None = None) -> str:
+    env_name = os.environ.get('WANDB_RUN_NAME', '').strip()
+    if env_name:
+        return env_name
+    tag = str(algo).upper()
+    if kaggle_account and kaggle_account != 'local':
+        return f'{tag}-S{seed}-{kaggle_account}'
+    return f'{tag}-H{int(horizon or 200)}-S{seed}'
+
+
 class ThreeSectionWandb(SafeWandbDeliveryV420):
     """Optional remote visualization with persisted ID and step offsets.
 
@@ -232,18 +250,26 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
         self.run_dir=Path(run_dir)
         self.run_dir.mkdir(parents=True,exist_ok=True)
         self.path=self.run_dir/'wandb_three_sections_run.json'
+        acct=resolve_kaggle_account(config)
+        horizon=(config or {}).get('horizon',200)
         if self.path.exists():
             data=json.loads(self.path.read_text(encoding='utf8'))
             for k,v in dict(schema=SCHEMA,project=project,entity=entity,
                             algo=algo,seed=seed).items():
                 if data.get(k)!=v:raise ValueError('W&B run contract mismatch: '+k)
+            if acct!='local' or 'kaggle_account' not in data:data['kaggle_account']=acct
+            data.setdefault('elapsed_runtime_s',0.0)
         else:
             data=dict(schema=SCHEMA,project=project,entity=entity,algo=algo,seed=seed,
-                      run_id=uuid4().hex[:8],run_name=name or f'v419-{algo}-seed44',
+                      run_id=uuid4().hex[:8],
+                      run_name=name or default_wandb_run_name(algo,seed,acct,horizon),
+                      kaggle_account=acct,elapsed_runtime_s=0.0,
                       last_training_step=-1,last_evaluation_step=-1,
                       test_published=False,previous_runs=[])
             _atomic_json(self.path,data)
         self.data=data
+        self._t0=time.monotonic()
+        self._base_runtime_s=float(data.get('elapsed_runtime_s',0.0))
         envs=(config or {}).get('num_envs',data.get('train_envs',1024))
         if type(envs) is not int or envs<1:raise ValueError('Invalid training environment count')
         if 'train_envs' in data and data['train_envs']!=envs:raise ValueError('W&B training env count changed')
@@ -285,7 +311,7 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
             self.run=wandb_module.init(project=project,entity=entity,
                   id=self.data['run_id'],name=self.data['run_name'],
                   resume='allow',mode=mode,job_type='three_sections_diagnostics',
-                  config={'algo':algo,'seed':seed,**(config or {})},
+                  config={'algo':algo,'seed':seed,'kaggle_account':self.data['kaggle_account'],**(config or {})},
                   save_code=False,settings=_wb_settings)
             self.run.define_metric('env_step',hidden=True)
             for sec,x in (('Training','Training/vector_step'),
@@ -293,11 +319,25 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
                           ('Test','Test/best_actor_step')):
                 self.run.define_metric(x,hidden=True)
                 self.run.define_metric(sec+'/*',step_metric='env_step',summary='last')
+            self._sync_runtime_summary()
         except Exception as error:
             self.delivery_error('init',error)
             self.run=None
         if training_resume_step is not None:self.prune_spool(training_resume_step)
         self.replay_spool(training_resume_step)
+
+    def _sync_runtime_summary(self):
+        total_s=round(self._base_runtime_s+max(0.0,time.monotonic()-self._t0),1)
+        self.data['elapsed_runtime_s']=total_s
+        if self.run is not None and hasattr(self.run,'summary'):
+            try:
+                self.run.summary.update({
+                    'kaggle_account':self.data.get('kaggle_account','local'),
+                    'runtime_s':total_s,
+                    'runtime_min':round(total_s/60.0,2),
+                })
+            except Exception:
+                pass
 
     def emit_training(self,point:dict,*,spool=True):
         step=int(point['Training/vector_step'])
@@ -317,6 +357,7 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
         if step<=self.data['last_training_step']:return True
         if not self.safe_log(compact):return False
         self.data['last_training_step']=step
+        self._sync_runtime_summary()
         _atomic_json(self.path,self.data)
         return True
 
@@ -333,6 +374,7 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
                 n+=1;continue
             if not self.safe_log(compact):continue
             self.data['last_evaluation_step']=step
+            self._sync_runtime_summary()
             _atomic_json(self.path,self.data)
             n+=1
         return n
@@ -357,5 +399,6 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
             return False
         self.data['test_published']=True
         self._pending_test_v421=None
+        self._sync_runtime_summary()
         _atomic_json(self.path,self.data)
         return True

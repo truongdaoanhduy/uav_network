@@ -28,6 +28,16 @@ RUN_EVAL="${RUN_EVAL:-1}"
 WANDB_ONLINE="${WANDB_ONLINE:-1}"
 WANDB_PROJECT="${WANDB_PROJECT:-uav_v425_baselines}"
 WANDB_ENTITY="${WANDB_ENTITY:-truongdaoanhduy-uit}"
+KAGGLE_ACCOUNT="${KAGGLE_ACCOUNT:-}"
+ALGO_UPPER="${ALGO^^}"
+if [[ -z "${WANDB_RUN_NAME:-}" ]]; then
+  if [[ -n "$KAGGLE_ACCOUNT" ]]; then
+    WANDB_RUN_NAME="${ALGO_UPPER}-S44-${KAGGLE_ACCOUNT}"
+  else
+    WANDB_RUN_NAME="${ALGO_UPPER}-H200-S44"
+  fi
+fi
+export KAGGLE_ACCOUNT WANDB_RUN_NAME
 
 export PYTHONPATH="${REPO}:${REPO}/research/zhang_xue/src${PYTHONPATH:+:$PYTHONPATH}"
 export WARP_CACHE_PATH="${WARP_CACHE_PATH:-${WORK_ROOT}/.warp_cache}"
@@ -63,7 +73,7 @@ elif [[ "$RESUME_FROM_HF" == "1" ]]; then
 fi
 
 cd "$REPO"
-echo "[Kaggle V424] Training ALGO=${ALGO} OUTER_STEPS=${OUTER_STEPS} DEVICE=${DEVICE} ASYNC_EVAL_DEVICE=${ASYNC_EVAL_DEVICE} HF=${HF_LOG_REPO}/${TRAIN_HF_PREFIX} (PUBLIC)"
+echo "[Kaggle V424] Training ALGO=${ALGO} RUN=${WANDB_RUN_NAME} ACCOUNT=${KAGGLE_ACCOUNT:-local} OUTER_STEPS=${OUTER_STEPS} DEVICE=${DEVICE} ASYNC_EVAL_DEVICE=${ASYNC_EVAL_DEVICE} HF=${HF_LOG_REPO}/${TRAIN_HF_PREFIX} (PUBLIC)"
 "$PY" -u -m scripts.presets.selected_v424 train \
   --algo "$ALGO" \
   --profile "$PROFILE" \

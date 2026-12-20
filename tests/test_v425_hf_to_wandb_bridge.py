@@ -39,6 +39,7 @@ class _FakeWandb:
         if self.fail_init:
             raise RuntimeError('403 Forbidden from GCP LB')
         r = _FakeRun(kwargs.get('id') or 'fake1234')
+        r.kwargs = dict(kwargs)
         self.runs.append(r)
         return r
 
@@ -174,3 +175,45 @@ def test_wandb_plots_filter_out_noisy_diagnostics_while_keeping_core_kpis(tmp_pa
     assert 'Evaluation/episode_return' in logged[1] and 'Evaluation/sum_env_energy_j' not in logged[1]
     assert 'Test/episode_return' in logged[2] and 'Test/episode_return_distribution' in logged[2]
     assert 'Test/e2e_delay_distribution' not in logged[2] and 'Test/matured_cohort_episodes' not in logged[2]
+
+
+def test_wandb_run_name_kaggle_account_and_cumulative_runtime(tmp_path: Path, monkeypatch):
+    monkeypatch.delenv('WANDB_RUN_NAME', raising=False)
+    monkeypatch.setenv('KAGGLE_ACCOUNT', 'acc2')
+    fake_wb = _FakeWandb(fail_init=False)
+    rep = ThreeSectionWandb(
+        tmp_path,
+        project='uav_v425_baselines',
+        entity='truongdaoanhduy-uit',
+        algo='masac',
+        seed=44,
+        mode='online',
+        wandb_module=fake_wb,
+    )
+    assert rep.data['run_name'] == 'MASAC-S44-acc2'
+    assert rep.data['kaggle_account'] == 'acc2'
+    assert fake_wb.runs[0].kwargs['name'] == 'MASAC-S44-acc2'
+    assert fake_wb.runs[0].kwargs['config']['kaggle_account'] == 'acc2'
+    rep.emit_training({'Training/vector_step': 5, 'Training/episode_return': 12.0})
+    rep.close()
+    summary = fake_wb.runs[0].summary
+    assert summary['kaggle_account'] == 'acc2'
+    assert 'runtime_s' in summary and summary['runtime_s'] >= 0.0
+    assert 'runtime_min' in summary and summary['runtime_min'] >= 0.0
+
+    # Local fallback without KAGGLE_ACCOUNT produces short readable H200 name.
+    monkeypatch.delenv('KAGGLE_ACCOUNT', raising=False)
+    monkeypatch.delenv('KAGGLE_USERNAME', raising=False)
+    fake_local = _FakeWandb(fail_init=False)
+    rep_local = ThreeSectionWandb(
+        tmp_path / 'local_run',
+        project='uav_v425_baselines',
+        entity='truongdaoanhduy-uit',
+        algo='matd3',
+        seed=44,
+        mode='online',
+        wandb_module=fake_local,
+    )
+    assert rep_local.data['run_name'] == 'MATD3-H200-S44'
+    assert rep_local.data['kaggle_account'] == 'local'
+    rep_local.close()

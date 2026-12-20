@@ -86,6 +86,7 @@ class SafeWandbDeliveryV420:
     def close(self):
         if self.run is None:return
         pending_delivered=self.retry_failed_delivery()
+        if hasattr(self,'_sync_runtime_summary'):self._sync_runtime_summary()
         try:self.run.finish()
         except Exception as error:self.delivery_error('finish',error)
         else:
