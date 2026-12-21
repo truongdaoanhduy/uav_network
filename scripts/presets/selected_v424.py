@@ -18,6 +18,7 @@ class SelectedBaselineV424(SelectedBaselineV423):
     ds_fusion_mode: str = 'zhang_max'
     horizon: int = 100
     actor_snapshot_stride: int = 25
+    training_stagger_phases: int = 4
     e_max_j: float = 220000.
     battery_drain_enabled: bool = False
     matd3_xy_mapping: str = 'box_tanh'

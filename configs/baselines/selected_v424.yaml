@@ -18,6 +18,7 @@ utd: 4
 tau: 0.01
 horizon: 100
 actor_snapshot_stride: 25
+training_stagger_phases: 4
 eval_backend: pool4000
 eval_envs_per_gpu: 4000
 validation_episodes: 100

@@ -110,6 +110,18 @@ class TrainingFig10Metrics:
         self._ep_diag.observe(self.stage_filled, terminal, step_diag)
         self.stage_filled += 1
 
+    @torch.no_grad()
+    def reset_accumulators(self, mask: torch.Tensor) -> None:
+        """Zero unfinished episode accumulators for staggered warmup resets without logging."""
+        m = mask.to(device=self.device, dtype=torch.bool)
+        if tuple(m.shape) != (self.envs,):
+            raise ValueError('Invalid Fig10 reset_accumulators mask shape')
+        self.ep_return.masked_fill_(m, 0.0)
+        self.ep_length.masked_fill_(m, 0)
+        self.ep_coll.masked_fill_(m, 0.0)
+        self.ep_oob.masked_fill_(m, 0.0)
+        self._ep_diag.accum.masked_fill_(m[:, None], 0.0)
+
     def flush(self, end_step: int) -> dict[str, Any]:
         from baselines_clean.episode_summary_v421 import episode_summary
         if self.stage_filled == 0:

@@ -20,6 +20,11 @@ from baselines_clean.session_resume_v424 import load_full_checkpoint_v424
 from baselines_clean.transition_validation_v415 import validate_training_transition
 from baselines_clean.v419_actor_bank import _atomic_json
 from baselines_clean.async_eval_v425 import AsyncVal100DispatcherV425, resolve_async_eval_device
+from baselines_clean.stagger_reset_v425 import (
+    apply_stagger_reset_v425,
+    resolve_stagger_phases,
+    stagger_reset_mask,
+)
 
 
 def effective_args(cli, config):
@@ -189,6 +194,9 @@ def run(cli, config):
                 eval_device=async_eval_dev, batch_size=batch_sz, episodes=val_eps)), flush=True)
         last = {}; last_step = start; tick = time.monotonic()
         reward_sum = torch.zeros((), device=device); window_steps = 0
+        stagger_phases = resolve_stagger_phases(
+            config, num_envs=args.num_envs, horizon=args.horizon, profile=cli.profile,
+        )
         max_outer = int(args.outer_steps) if args.outer_steps is not None else None
         target_eps = int(args.target_episodes) if getattr(args, 'target_episodes', None) is not None else None
         step = start
@@ -207,9 +215,19 @@ def run(cli, config):
             tp, unc = capture.snapshot_tensors()
             fig.observe(step, reward, done, info, tp, unc, capture.network_snapshot_tensor(),
                         step_diag=hook.rollout.step_values(info))
+            stagger_mask = stagger_reset_mask(
+                step, num_envs=args.num_envs, horizon=args.horizon,
+                phases=stagger_phases, done=done,
+            )
+            replay_trunc = (
+                (trunc.to(torch.bool) | stagger_mask).to(trunc.dtype)
+                if stagger_mask is not None else trunc
+            )
             replay.add_step(obs=obs, act_cont=cont, act_disc=disc, reward=reward,
-                            next_obs=nxt, terminated=term, truncated=trunc)
+                            next_obs=nxt, terminated=term, truncated=replay_trunc)
             obs = info['reset_obs']; completed += int(done.sum())
+            if stagger_mask is not None:
+                obs = apply_stagger_reset_v425(env, obs, stagger_mask, fig=fig)
             reward_sum += reward.mean(); window_steps += 1
             if step > args.warmup_outer_steps and len(replay) >= args.batch_size:
                 for _ in range(args.utd):
@@ -273,6 +291,7 @@ def run(cli, config):
         report = dict(schema='V424_TRAIN_RESULT_1', total_updates=updates,
             vector_step=last_step, completed_episodes=completed, interrupted=interrupted,
             reduced_smoke=cli.profile == 'smoke', boundary_mode='hard', ds_fusion_mode='zhang_max',
+            training_stagger_phases=stagger_phases,
             requested_replay_capacity=args.replay_capacity,
             allocated_replay_capacity=args.num_envs*args.replay_steps_per_env,
             evaluation_performed=False, test_performed=False)
