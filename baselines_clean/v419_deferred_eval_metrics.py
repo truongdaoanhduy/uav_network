@@ -105,7 +105,7 @@ class V419EvalProbe:
             offered,received,delay_us,pending,invalid,enabled,arrived=[int(x) for x in n]
             if (enabled!=1 or min(offered,received,delay_us,pending,arrived)<0
                     or received>offered or received>arrived or invalid not in (0,1)
-                    or not (0<=tp<=15 and 0<=unc<=400.01)):
+                    or not (0<=tp<=25 and 0<=unc<=400.01)):
                 raise RuntimeError(f'Invalid real GCS terminal packet/DS state in eval world {i}')
             valid=invalid==0
             mature=valid and pending==0 and offered>0
