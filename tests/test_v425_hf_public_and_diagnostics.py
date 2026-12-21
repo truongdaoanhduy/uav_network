@@ -267,3 +267,28 @@ def test_resume_bundle_downloads_wandb_pending_scalars(tmp_path, monkeypatch):
     assert session_path == dest / 'session.pt'
     assert (dest / 'wandb_three_sections_run.json').is_file()
     assert (dest / 'wandb_pending_scalars.jsonl').is_file()
+
+
+def test_hub_preflight_v425_fast_fail_and_skip_create():
+    from baselines_clean.hf_artifact_sync_v425 import preflight_hf_sync_v425
+
+    with pytest.raises(RuntimeError, match='HF_TOKEN is missing'):
+        preflight_hf_sync_v425('duy95/uav_v425_baselines', token='')
+
+    class ExistingRepoApi:
+        def __init__(self):
+            self.created = False
+
+        def whoami(self):
+            return {'name': 'duy95'}
+
+        def repo_info(self, *, repo_id, repo_type):
+            return SimpleNamespace(private=False)
+
+        def create_repo(self, **kwargs):
+            self.created = True
+
+    api = ExistingRepoApi()
+    res = preflight_hf_sync_v425('duy95/uav_v425_baselines', visibility='public', api=api)
+    assert res == {'user': 'duy95', 'repo_id': 'duy95/uav_v425_baselines', 'visibility': 'public'}
+    assert api.created is False

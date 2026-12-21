@@ -450,6 +450,7 @@ if HAS_WARP:
         # Frozen V336 YAML is kept immutable for source parity, but a user
         # must never unknowingly get SUM when actual Neighbor82 is MAX.
         if neighbor82_v377:
+            p=replace(p,uav_alt_m=50.0,fov_radius_m=50.0,v_max_mps=25.0,num_targets=25,num_buildings=15,num_blackouts=5)
             from scripts.gpu.v395_active_config_contract import validate_v395_neighbor82_contract
             validate_v395_neighbor82_contract(p)
         # V369 applies the 90B / 110B radio mode BEFORE the initial 600ms

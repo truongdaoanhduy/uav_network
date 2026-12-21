@@ -127,6 +127,7 @@ class AsyncVal100DispatcherV425:
         e_max_j: float | None,
         batch_size: int,
         battery_drain_enabled: bool = False,
+        on_results=None,
     ) -> None:
         from scripts.eval_pool4000.coordinator import evaluation_source_digest
 
@@ -146,6 +147,7 @@ class AsyncVal100DispatcherV425:
         self._active: dict | None = None
         self._done_sha: set[str] = set()
         self._failed_sha: set[str] = set()
+        self._on_results = on_results
         self.completed_count = 0
 
     def _harvest_if_ready(self, *, wait: bool = False) -> None:
@@ -178,6 +180,7 @@ class AsyncVal100DispatcherV425:
                     or not isinstance(result.get('results'), list)
                     or len(result['results']) != len(snaps)):
                 raise ValueError('Async eval wave identity/results mismatch')
+            harvested_rows: list[dict] = []
             for row, snap in zip(result['results'], snaps):
                 if row.get('actor_sha256') != snap['sha256']:
                     raise ValueError('Async eval row sha256 mismatch')
@@ -185,6 +188,14 @@ class AsyncVal100DispatcherV425:
                 _atomic_json(dest, row)
                 self._done_sha.add(snap['sha256'])
                 self.completed_count += 1
+                harvested_rows.append(row)
+            if self._on_results is not None and harvested_rows:
+                try:
+                    self._on_results(harvested_rows)
+                except Exception as cb_exc:
+                    print(json.dumps(dict(
+                        phase='async_val_callback_warning', error=str(cb_exc),
+                    )), flush=True)
             print(json.dumps(dict(
                 phase='async_val_completed', device=self.device,
                 actor_steps=[s['vector_step'] for s in snaps],
@@ -197,6 +208,10 @@ class AsyncVal100DispatcherV425:
                 phase='async_val_warning', device=self.device, error=str(exc),
                 actor_steps=[s['vector_step'] for s in snaps],
             )), flush=True)
+
+    def poll(self) -> None:
+        """Non-blocking check to harvest completed async wave results immediately."""
+        self._harvest_if_ready(wait=False)
 
     def maybe_poll_and_dispatch(self, bank_manifest: dict) -> bool:
         """Poll any active worker and launch a new wave when batch_size actors are ready."""

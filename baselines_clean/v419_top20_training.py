@@ -53,7 +53,7 @@ def rank_training(window: dict, step: int) -> tuple[float, ...]:
     tp = float(values['mean_gcs_true_targets'])
     u = float(values['mean_gcs_uncertainty_sum'])
     s = float(values['mean_safety_uav_step_events'])
-    if not (0 <= tp <= 15 and 0 <= u <= 400.01 and s >= 0):
+    if not (0 <= tp <= 25 and 0 <= u <= 400.01 and s >= 0):
         raise ValueError('Out-of-range top20 mission/safety metric')
     pdr = values['mean_gcs_matured_pdr_pct']
     delay = values['mean_gcs_e2e_delay_ms']

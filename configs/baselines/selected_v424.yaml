@@ -16,7 +16,7 @@ replay_capacity: 1000000
 boundary_capacity: 0
 utd: 4
 tau: 0.01
-horizon: 200
+horizon: 100
 actor_snapshot_stride: 100
 eval_backend: pool4000
 eval_envs_per_gpu: 4000

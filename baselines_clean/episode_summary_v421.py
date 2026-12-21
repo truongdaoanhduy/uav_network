@@ -5,7 +5,7 @@ FIELDS=('mean_episode_length','std_episode_return','episode_return_p25',
         'episode_return_median','episode_return_p75','full15_success_rate')
 
 
-def episode_summary(rows):
+def episode_summary(rows, *, target_count: int = 25):
     if not rows:return dict.fromkeys(FIELDS)
     returns=[float(r['episode_return']) for r in rows]
     if any(not math.isfinite(v) for v in returns):raise ValueError('Nonfinite episode return')
@@ -21,4 +21,4 @@ def episode_summary(rows):
         std_episode_return=math.sqrt(math.fsum((v-mean)**2 for v in returns)/n),
         episode_return_p25=quantile(.25),episode_return_median=quantile(.5),
         episode_return_p75=quantile(.75),
-        full15_success_rate=sum(float(r['gcs_true_targets'])>=15 for r in rows)/n)
+        full15_success_rate=sum(float(r['gcs_true_targets'])>=target_count for r in rows)/n)

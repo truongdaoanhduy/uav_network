@@ -128,3 +128,54 @@ def test_world_contract_v424_ignores_device():
     w1 = SimpleNamespace(params=DummyParams(envs=4000, seed=1000, device='cuda:1'))
     assert world_contract_v424(w0) == world_contract_v424(w1)
     assert 'device' not in world_contract_v424(w0)['params']
+
+
+def test_precomputed_val_syncs_and_restores_via_hf_bundle(tmp_path, monkeypatch):
+    from pathlib import Path
+    import huggingface_hub
+    from types import SimpleNamespace
+    from baselines_clean.hf_artifact_sync_v425 import (
+        MANIFEST_FILE, upload_run_artifacts_v425, download_resume_bundle_v425,
+    )
+
+    run_dir = tmp_path / 'run'
+    (run_dir / 'precomputed_val_v425').mkdir(parents=True)
+    (run_dir / 'session.pt').write_bytes(b'session-data')
+    val_payload = json.dumps({'vector_step': 100, 'metrics': {'mean_episode_return': 12.0}})
+    (run_dir / 'precomputed_val_v425' / 'validation_step00000100.json').write_text(val_payload, encoding='utf8')
+
+    stored = {}
+
+    class MemHfApi:
+        def repo_info(self, *, repo_id, repo_type):
+            return SimpleNamespace(private=False)
+
+        def create_commit(self, *, repo_id, repo_type, operations, commit_message):
+            for op in operations:
+                src = op.path_or_fileobj
+                stored[op.path_in_repo] = src if isinstance(src, bytes) else Path(src).read_bytes()
+            return SimpleNamespace(oid='oid1')
+
+    res = upload_run_artifacts_v425(
+        run_dir, repo_id='duy95/uav_v425_baselines', prefix='runs/r1/ckpt',
+        visibility='public', include_session=True, step=100, api=MemHfApi(),
+    )
+    assert 'precomputed_val_v425/validation_step00000100.json' in res['files']
+
+    cache_dir = tmp_path / 'cache'
+    cache_dir.mkdir()
+
+    def fake_download(*, repo_id, repo_type, filename, **_kwargs):
+        if filename not in stored:
+            from huggingface_hub.errors import EntryNotFoundError
+            raise EntryNotFoundError(filename)
+        out = cache_dir / filename.replace('/', '__')
+        out.write_bytes(stored[filename])
+        return str(out)
+
+    monkeypatch.setattr(huggingface_hub, 'hf_hub_download', fake_download)
+    dest = tmp_path / 'restored'
+    download_resume_bundle_v425('duy95/uav_v425_baselines', local_dir=dest, prefix='runs/r1/ckpt', api=object())
+    restored_val = dest / 'precomputed_val_v425' / 'validation_step00000100.json'
+    assert restored_val.is_file()
+    assert json.loads(restored_val.read_text(encoding='utf8'))['vector_step'] == 100

@@ -165,7 +165,7 @@ class EnvConfigV54:
         if self.scene_v240 and not (
             self.randomize_geometry and self.randomize_sizes and self.obstacle_shape == "rectangle"
             and self.blackout_shape == "circle_m"
-            and (self.num_buildings, self.num_targets, self.num_blackouts) in ((15, 30, 7), (20, 30, 7), (20, 40, 7), (10, 15, 3))
+            and (self.num_buildings, self.num_targets, self.num_blackouts) in ((15, 30, 7), (20, 30, 7), (20, 40, 7), (10, 15, 3), (15, 25, 5))
             and self.uav_initialization == "gcs_quarter_disk"
             and self.launch_radius_m == 150.0 and self.gcs_target_exclusion_m == 201.0
             and self.blackout_radius_min_m == 100 and self.blackout_radius_max_m == 140

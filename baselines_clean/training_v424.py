@@ -71,6 +71,10 @@ def run(cli, config):
     random.seed(args.seed); np.random.seed(args.seed); torch.manual_seed(args.seed)
     torch.set_num_threads(1)
     preflight_training_v421(args, device)
+    if getattr(args, 'hf_log_repo', None) and cli.profile != 'smoke':
+        from baselines_clean.hf_artifact_sync_v425 import preflight_hf_sync_v425
+        hf_info = preflight_hf_sync_v425(args.hf_log_repo, visibility=args.hf_log_visibility)
+        print(json.dumps(dict(phase='hf_preflight_ok', **hf_info)), flush=True)
     env = make_world_v424(num_envs=args.num_envs, horizon=args.horizon,
                          device=device, seed=args.seed, e_max_j=config.e_max_j,
                          battery_drain_enabled=config.battery_drain_enabled)
@@ -113,6 +117,13 @@ def run(cli, config):
                     src_wb = resume_source_dir / wb_file
                     if src_wb.is_file() and not (root / wb_file).exists():
                         shutil.copyfile(src_wb, root / wb_file)
+                src_pre = resume_source_dir / 'precomputed_val_v425'
+                if src_pre.is_dir():
+                    dst_pre = root / 'precomputed_val_v425'
+                    dst_pre.mkdir(parents=True, exist_ok=True)
+                    for vf in src_pre.glob('validation_step*.json'):
+                        if not (dst_pre / vf.name).exists():
+                            shutil.copyfile(vf, dst_pre / vf.name)
         else:
             obs = env.reset(seed=args.seed)
         fig = TrainingFig10Metrics(envs=args.num_envs, device=device,
@@ -160,12 +171,19 @@ def run(cli, config):
             from scripts.v419_deferred_val100_test1000 import VAL_SEED
             smoke_flag = cli.profile == 'smoke'
             val_eps = 4 if smoke_flag else config.validation_episodes
-            batch_sz = 2 if smoke_flag else max(1, 4000 // val_eps)
+            batch_sz = 2 if smoke_flag else min(10, max(1, 4000 // val_eps))
+
+            def _emit_async_eval_wandb(rows):
+                if hook is not None and hook.reporter is not None:
+                    from baselines_clean.v419_wandb_three_sections import evaluation_points
+                    hook.reporter.emit_evaluation(evaluation_points(rows))
+
             async_eval = AsyncVal100DispatcherV425(
                 run_root=root, bank_dir=root / 'actor_bank',
                 architecture=architecture, device=async_eval_dev,
                 episodes=val_eps, seed=VAL_SEED, smoke=smoke_flag,
-                e_max_j=config.e_max_j, battery_drain_enabled=config.battery_drain_enabled, batch_size=batch_sz,
+                e_max_j=config.e_max_j, battery_drain_enabled=config.battery_drain_enabled,
+                batch_size=batch_sz, on_results=_emit_async_eval_wandb,
             )
             print(json.dumps(dict(phase='async_val_enabled', train_device=str(device),
                 eval_device=async_eval_dev, batch_size=batch_sz, episodes=val_eps)), flush=True)
@@ -198,6 +216,8 @@ def run(cli, config):
                 async_eval.maybe_poll_and_dispatch(banks.actor_bank.manifest)
             last_step = step
             if step % args.log_interval == 0 or step == args.outer_steps or stopped[0]:
+                if async_eval is not None:
+                    async_eval.poll()
                 window = fig.flush(step)
                 banks.consider_window(model, step=step, updates=updates, window=window)
                 hook.update(health.snapshot(model, obs))
@@ -218,6 +238,8 @@ def run(cli, config):
                     training_fig10_state=fig.state_dict(), training_top20_state=banks.full_checkpoint_state())
                 model.save(root/'learner.pt')
                 if getattr(args, 'hf_log_repo', None) and getattr(args, 'hf_sync_artifacts', False):
+                    if async_eval is not None:
+                        async_eval.poll()
                     if hook.archiver is not None:
                         hook.archiver.process(force=True)
                     from baselines_clean.hf_artifact_sync_v425 import upload_run_artifacts_v425

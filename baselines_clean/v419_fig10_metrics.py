@@ -133,7 +133,7 @@ class TrainingFig10Metrics:
         for k,w in np.argwhere(rows[:,:,0] > 0.5):
             measures = {name:float(value) for name,value in zip(_EP_FIELDS,rows[k,w,1:])}
             if not (all(math.isfinite(v) for v in measures.values())
-                    and 0 <= measures['gcs_true_targets'] <= 15
+                    and 0 <= measures['gcs_true_targets'] <= 25
                     and 0 <= measures['gcs_uncertainty_sum'] <= 400.0001
                     and measures['collision_uav_step_events'] >= 0
                     and measures['oob_uav_step_events'] >= 0):

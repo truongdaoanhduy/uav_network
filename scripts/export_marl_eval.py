@@ -104,7 +104,7 @@ def _extract_episode_metric_lists(episode_records: list[dict[str, Any]]) -> dict
         out['gcs_true_targets'].append(float(r['gcs_true_targets']))
         out['gcs_uncertainty_sum'].append(float(r['gcs_uncertainty_sum']))
         out['safety_uav_step_events'].append(float(r['safety_uav_step_events']))
-        out['full15_success'].append(1.0 if float(r['gcs_true_targets']) >= 15.0 else 0.0)
+        out['full15_success'].append(1.0 if float(r['gcs_true_targets']) >= 25.0 else 0.0)
         if r.get('gcs_matured_pdr_pct') is not None:
             out['gcs_matured_pdr_pct'].append(float(r['gcs_matured_pdr_pct']))
         if r.get('gcs_e2e_delay_ms') is not None:
@@ -210,7 +210,7 @@ def aggregate_training_windows(
             mean_gcs_true_targets=float(np.mean([r['gcs_true_targets'] for r in chunk])),
             mean_gcs_uncertainty_sum=float(np.mean([r['gcs_uncertainty_sum'] for r in chunk])),
             mean_safety_uav_step_events=float(np.mean([r['safety_uav_step_events'] for r in chunk])),
-            full15_success_rate=float(np.mean([1.0 if r['gcs_true_targets'] >= 15.0 else 0.0 for r in chunk])),
+            full15_success_rate=float(np.mean([1.0 if r['gcs_true_targets'] >= 25.0 else 0.0 for r in chunk])),
             gcs_matured_pdr_pct=(100.0 * received / offered) if offered > 0 else None,
             gcs_e2e_delay_ms=(delay_us / (1000.0 * arrivals)) if arrivals > 0 else None,
         )

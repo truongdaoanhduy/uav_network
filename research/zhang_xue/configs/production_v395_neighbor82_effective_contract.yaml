@@ -25,7 +25,7 @@ scientific:
   hello_power_control_v337: true
   data_power_control_v343: true
   source_dynamic_phy_v330: false
-  uav_alt_m: 100.0
+  uav_alt_m: 50.0
   gcs_z_m: 0.0
   obstacle_model: uavnetsim_a2a
   learned_rf_max_w: 0.1
@@ -35,7 +35,7 @@ scientific:
   energy_full_step_preflight: true
   zhang_reward_no_shield: true
   zhang_force_action: true
-  v_max_mps: 40.0
+  v_max_mps: 25.0
   a_max_mps2: 8.0
   uav_safe_distance_m: 50.0
   e_max_j: 220000.0
@@ -45,10 +45,10 @@ scientific:
   ds_me: 0.8
   confirm_th: 0.95
   ds_uncertainty_ceiling: 1.0
-  fov_radius_m: 100.0
-  num_targets: 15
-  num_buildings: 10
-  num_blackouts: 3
+  fov_radius_m: 50.0
+  num_targets: 25
+  num_buildings: 15
+  num_blackouts: 5
   dt_s: 1.0
   lambda_b: 0.0
   w_loc_team: 0.0

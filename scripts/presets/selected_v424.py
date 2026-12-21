@@ -16,7 +16,7 @@ class SelectedBaselineV424(SelectedBaselineV423):
     reward_scale: float = 0.001
     boundary_mode: str = 'hard'
     ds_fusion_mode: str = 'zhang_max'
-    horizon: int = 200
+    horizon: int = 100
     actor_snapshot_stride: int = 100
     e_max_j: float = 220000.
     battery_drain_enabled: bool = False

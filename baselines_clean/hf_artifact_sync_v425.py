@@ -45,7 +45,7 @@ def _discover_artifacts(root: Path, *, include_session: bool = True) -> list[Pat
             found.append(p)
     for pattern in ('validation_step*.json', 'validation_top20_step*.json'):
         found.extend(sorted(p for p in root.glob(pattern) if p.is_file()))
-    for subdir in ('actor_bank', 'top20_bank'):
+    for subdir in ('actor_bank', 'top20_bank', 'precomputed_val_v425'):
         folder = root / subdir
         if folder.is_dir():
             for p in sorted(folder.iterdir()):
@@ -64,11 +64,47 @@ def _discover_artifacts(root: Path, *, include_session: bool = True) -> list[Pat
 def _ensure_repo(api: Any, repo_id: str, visibility: str) -> None:
     if visibility not in ('public', 'private'):
         raise ValueError(f'Invalid HF visibility: {visibility!r}')
-    api.create_repo(repo_id=repo_id, repo_type='dataset',
-                    private=(visibility == 'private'), exist_ok=True)
-    info = api.repo_info(repo_id=repo_id, repo_type='dataset')
-    if bool(info.private) != (visibility == 'private'):
+    want_private = (visibility == 'private')
+    try:
+        info = api.repo_info(repo_id=repo_id, repo_type='dataset')
+    except Exception:
+        info = None
+    if info is None or getattr(info, 'private', None) is None:
+        api.create_repo(repo_id=repo_id, repo_type='dataset',
+                        private=want_private, exist_ok=True)
+        info = api.repo_info(repo_id=repo_id, repo_type='dataset')
+    if bool(info.private) != want_private:
         raise ValueError('HF artifact repository visibility differs from explicit contract')
+
+
+def preflight_hf_sync_v425(
+    repo_id: str,
+    *,
+    visibility: str = 'public',
+    token: str | None = None,
+    api: Any = None,
+) -> dict[str, Any]:
+    """Fail fast before Warp compile/training if HF_TOKEN is missing, invalid, or lacks repo access."""
+    from huggingface_hub import HfApi
+
+    tok = (token if token is not None else os.environ.get('HF_TOKEN', '')).strip()
+    if api is None and not tok:
+        raise RuntimeError(
+            f'HF_TOKEN is missing/empty for HF sync target {repo_id!r}. '
+            'Update Kaggle Secret HF_TOKEN with a valid Write token before starting training.'
+        )
+    if api is None:
+        api = HfApi(token=tok)
+    try:
+        who = api.whoami()
+    except Exception as exc:
+        raise RuntimeError(
+            f'HF_TOKEN authentication failed for {repo_id!r}: {exc}. '
+            'Update Kaggle Secret HF_TOKEN with a valid Write token before starting training.'
+        ) from exc
+    _ensure_repo(api, repo_id, visibility)
+    return dict(user=who.get('name') if isinstance(who, dict) else None,
+                repo_id=repo_id, visibility=visibility)
 
 
 
@@ -272,7 +308,8 @@ def download_resume_bundle_v425(
     for rel, meta in files_meta.items():
         if not (rel in ('session.pt', 'v424_runtime_contract.json',
                         'wandb_three_sections_run.json', 'wandb_pending_scalars.jsonl')
-                or rel.startswith('actor_bank/') or rel.startswith('top20_bank/')):
+                or rel.startswith('actor_bank/') or rel.startswith('top20_bank/')
+                or rel.startswith('precomputed_val_v425/')):
             continue
         cached = hf_hub_download(
             repo_id=repo_id, repo_type='dataset',

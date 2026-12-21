@@ -302,7 +302,7 @@ def run_training_process(
                     print(f"  [TRAIN FIG10 | completed={fig['cumulative_completed_episodes']}] "
                           f"window_n={fig['completed_episodes']} "
                           f"return={_fmt_fig10(fig['mean_episode_return'])} "
-                          f"gcs_targets={_fmt_fig10(fig['mean_gcs_true_targets'])}/15 "
+                          f"gcs_targets={_fmt_fig10(fig['mean_gcs_true_targets'])}/25 "
                           f"gcs_U_sum={_fmt_fig10(fig['mean_gcs_uncertainty_sum'])}/400 "
                           f"unsafe_events={_fmt_fig10(fig['mean_safety_uav_step_events'])} "
                           f"matured_PDR={_fmt_fig10(fig['mean_gcs_matured_pdr_pct'])}% "
