@@ -33,6 +33,7 @@ def main(argv=None):
     p.add_argument('--gpu-devices', default='auto')
     p.add_argument('--async-eval-device', default='auto')
     p.add_argument('--outer-steps', type=int)
+    p.add_argument('--target-episodes', type=int)
     p.add_argument('--xy-mapping', choices=('box_tanh',))
     p.add_argument('--checkpoint-dir', type=Path)
     p.add_argument('--bank-dir', type=Path)
@@ -63,14 +64,20 @@ def main(argv=None):
         if args.phase == 'train':
             if args.bank_dir is not None or args.output_dir is not None:
                 raise ValueError('Train does not accept --bank-dir or --output-dir')
-            if args.outer_steps is None or args.outer_steps < 1 or args.checkpoint_dir is None:
-                raise ValueError('Train requires positive --outer-steps and --checkpoint-dir')
+            if args.checkpoint_dir is None:
+                raise ValueError('Train requires --checkpoint-dir')
+            if args.outer_steps is None and args.target_episodes is None:
+                raise ValueError('Train requires positive --target-episodes or --outer-steps')
+            if args.outer_steps is not None and args.outer_steps < 1:
+                raise ValueError('--outer-steps must be >= 1')
+            if args.target_episodes is not None and args.target_episodes < 1:
+                raise ValueError('--target-episodes must be >= 1')
             if args.resume_from is not None and args.resume_from_hf:
                 raise ValueError('Specify either --resume-from or --resume-from-hf, not both')
             if args.session_checkpoint_every < 0:
                 raise ValueError('--session-checkpoint-every must be >= 0')
         else:
-            if (any(v is not None for v in (args.outer_steps, args.checkpoint_dir, args.resume_from, args.resume_from_hf))
+            if (any(v is not None for v in (args.outer_steps, args.target_episodes, args.checkpoint_dir, args.resume_from, args.resume_from_hf))
                     or args.save_full_checkpoint or args.session_checkpoint_every > 0):
                 raise ValueError('Evaluate does not accept training flags')
             if args.bank_dir is None or args.output_dir is None:

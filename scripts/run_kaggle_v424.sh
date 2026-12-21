@@ -14,7 +14,8 @@ REPO="${REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
 PY="${PY:-python3}"
 ALGO="${ALGO:-matd3}"
 PROFILE="${PROFILE:-production}"
-OUTER_STEPS="${OUTER_STEPS:-12000}"
+TARGET_EPISODES="${TARGET_EPISODES:-30000}"
+OUTER_STEPS="${OUTER_STEPS:-}"
 SESSION_CKPT_EVERY="${SESSION_CKPT_EVERY:-1000}"
 DEVICE="${DEVICE:-cuda:0}"
 GPU_DEVICES="${GPU_DEVICES:-auto}"
@@ -73,14 +74,22 @@ elif [[ "$RESUME_FROM_HF" == "1" ]]; then
   TRAIN_RESUME+=(--resume-from-hf "$HF_LOG_REPO")
 fi
 
+STOP_ARGS=()
+if [[ -n "$TARGET_EPISODES" ]]; then
+  STOP_ARGS+=(--target-episodes "$TARGET_EPISODES")
+fi
+if [[ -n "$OUTER_STEPS" ]]; then
+  STOP_ARGS+=(--outer-steps "$OUTER_STEPS")
+fi
+
 cd "$REPO"
-echo "[Kaggle V424] Training ALGO=${ALGO} RUN=${WANDB_RUN_NAME} ACCOUNT=${KAGGLE_ACCOUNT:-local} OUTER_STEPS=${OUTER_STEPS} DEVICE=${DEVICE} ASYNC_EVAL_DEVICE=${ASYNC_EVAL_DEVICE} HF=${HF_LOG_REPO}/${TRAIN_HF_PREFIX} (PUBLIC)"
+echo "[Kaggle V424] Training ALGO=${ALGO} RUN=${WANDB_RUN_NAME} ACCOUNT=${KAGGLE_ACCOUNT:-local} TARGET_EPISODES=${TARGET_EPISODES:-unset} DEVICE=${DEVICE} ASYNC_EVAL_DEVICE=${ASYNC_EVAL_DEVICE} HF=${HF_LOG_REPO}/${TRAIN_HF_PREFIX} (PUBLIC)"
 "$PY" -u -m scripts.presets.selected_v424 train \
   --algo "$ALGO" \
   --profile "$PROFILE" \
   --device "$DEVICE" \
   --async-eval-device "$ASYNC_EVAL_DEVICE" \
-  --outer-steps "$OUTER_STEPS" \
+  "${STOP_ARGS[@]}" \
   --xy-mapping box_tanh \
   --checkpoint-dir "$CKPT_DIR" \
   --save-full-checkpoint \
@@ -102,7 +111,7 @@ if [[ "$RUN_EVAL" == "1" ]]; then
   fi
   BANK_COMPLETE=$("$PY" -c "import json, sys; print('1' if json.load(open(sys.argv[1])).get('complete') else '0')" "${BANK_DIR}/manifest.json")
   if [[ "$BANK_COMPLETE" != "1" ]]; then
-    echo "[Kaggle V424] Training paused/interrupted before OUTER_STEPS (actor_bank incomplete); skipping Eval. Resume next session with RESUME_FROM_HF=1."
+    echo "[Kaggle V424] Training paused/interrupted before TARGET_EPISODES (actor_bank incomplete); skipping Eval. Resume next session with RESUME_FROM_HF=1."
     exit 0
   fi
   echo "[Kaggle V424] Evaluating actor_bank=${BANK_DIR} -> ${EVAL_DIR} GPU_DEVICES=${GPU_DEVICES} (HF=${HF_LOG_REPO}/${EVAL_HF_PREFIX})"

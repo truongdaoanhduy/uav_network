@@ -30,8 +30,15 @@ def load_full_checkpoint_v424(path, *, args, agent, replay, env, device):
             or saved.get('experiment_contract') != _checkpoint_config(args, args.seed)
             or saved.get('baseline_source_sha256') != _baseline_source_digest()):
         raise ValueError('V424 full-session experiment/source contract mismatch')
-    if type(saved.get('step')) is not int or not 0 <= saved['step'] < args.outer_steps:
+    if type(saved.get('step')) is not int or saved['step'] < 0:
+        raise ValueError('V424 resume checkpoint step invalid')
+    if args.outer_steps is not None and not saved['step'] < args.outer_steps:
         raise ValueError('V424 resume requires a later target step')
+    target_eps = getattr(args, 'target_episodes', None)
+    if target_eps is not None:
+        saved_eps = int((saved.get('training_fig10_state') or {}).get('total_episodes', 0))
+        if saved_eps >= int(target_eps):
+            raise ValueError('V424 resume requires a higher --target-episodes than checkpoint')
     validate_runtime_versions_v421(saved.get('runtime_versions_v421'), env)
     if bool(args.training_fig10_metrics) != (saved.get('training_fig10_state') is not None):
         raise ValueError('V424 resume Fig10 state mismatch')

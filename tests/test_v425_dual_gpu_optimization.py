@@ -179,3 +179,47 @@ def test_precomputed_val_syncs_and_restores_via_hf_bundle(tmp_path, monkeypatch)
     restored_val = dest / 'precomputed_val_v425' / 'validation_step00000100.json'
     assert restored_val.is_file()
     assert json.loads(restored_val.read_text(encoding='utf8'))['vector_step'] == 100
+
+
+def test_target_episodes_stops_without_outer_steps_and_resumes(tmp_path):
+    """Training with --target-episodes (no --outer-steps) stops cleanly and supports resume."""
+    from scripts.presets.selected_v424 import main
+
+    train_dir = tmp_path / 'ep_train'
+    eval_dir = tmp_path / 'ep_eval'
+    main([
+        'train', '--algo', 'matd3', '--profile', 'smoke', '--device', 'cpu',
+        '--target-episodes', '2', '--save-full-checkpoint',
+        '--checkpoint-dir', str(train_dir),
+    ])
+    receipt = json.loads((train_dir / 'complete_v424.json').read_text(encoding='utf8'))
+    assert receipt['completed_episodes'] >= 2
+    assert receipt['interrupted'] is False
+    manifest = json.loads((train_dir / 'actor_bank' / 'manifest.json').read_text(encoding='utf8'))
+    assert manifest['complete'] is True
+
+    # Resuming to a higher episode target succeeds; resuming to an already-met target fails closed.
+    with pytest.raises(ValueError, match='higher --target-episodes'):
+        main([
+            'train', '--algo', 'matd3', '--profile', 'smoke', '--device', 'cpu',
+            '--target-episodes', str(receipt['completed_episodes']),
+            '--resume-from', str(train_dir / 'session.pt'),
+            '--checkpoint-dir', str(tmp_path / 'ep_fail'),
+        ])
+
+    resumed_dir = tmp_path / 'ep_resumed'
+    main([
+        'train', '--algo', 'matd3', '--profile', 'smoke', '--device', 'cpu',
+        '--target-episodes', str(receipt['completed_episodes'] + 2),
+        '--resume-from', str(train_dir / 'session.pt'),
+        '--checkpoint-dir', str(resumed_dir),
+    ])
+    resumed_receipt = json.loads((resumed_dir / 'complete_v424.json').read_text(encoding='utf8'))
+    assert resumed_receipt['completed_episodes'] >= receipt['completed_episodes'] + 2
+
+    main([
+        'evaluate', '--algo', 'matd3', '--profile', 'smoke', '--device', 'cpu',
+        '--bank-dir', str(train_dir / 'actor_bank'), '--output-dir', str(eval_dir),
+    ])
+    assert (eval_dir / 'complete_v424.json').is_file()
+

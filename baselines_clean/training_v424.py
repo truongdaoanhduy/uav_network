@@ -189,7 +189,13 @@ def run(cli, config):
                 eval_device=async_eval_dev, batch_size=batch_sz, episodes=val_eps)), flush=True)
         last = {}; last_step = start; tick = time.monotonic()
         reward_sum = torch.zeros((), device=device); window_steps = 0
-        for step in range(start + 1, args.outer_steps + 1):
+        max_outer = int(args.outer_steps) if args.outer_steps is not None else None
+        target_eps = int(args.target_episodes) if getattr(args, 'target_episodes', None) is not None else None
+        step = start
+        while True:
+            if (max_outer is not None and step >= max_outer) or (target_eps is not None and completed >= target_eps):
+                break
+            step += 1
             if step <= args.warmup_outer_steps:
                 cont, disc = sample_uniform_warmup_actions(obs, model.adapter, 8, xy_geometry=model.xy_geometry)
             else:
@@ -215,7 +221,11 @@ def run(cli, config):
             if captured and async_eval is not None and not stopped[0]:
                 async_eval.maybe_poll_and_dispatch(banks.actor_bank.manifest)
             last_step = step
-            if step % args.log_interval == 0 or step == args.outer_steps or stopped[0]:
+            reached_target = (
+                (max_outer is not None and step >= max_outer)
+                or (target_eps is not None and completed >= target_eps)
+            )
+            if step % args.log_interval == 0 or reached_target or stopped[0]:
                 if async_eval is not None:
                     async_eval.poll()
                 window = fig.flush(step)
@@ -229,9 +239,10 @@ def run(cli, config):
                     updates=updates, diagnostics=diagnostics)
                 reward_sum.zero_(); window_steps=0; tick=time.monotonic()
                 print(json.dumps(dict(step=step, updates=updates,
-                    completed_episodes=completed, reduced_smoke=cli.profile == 'smoke')), flush=True)
+                    completed_episodes=completed, target_episodes=target_eps,
+                    reduced_smoke=cli.profile == 'smoke')), flush=True)
             ckpt_every = int(getattr(args, 'session_checkpoint_every', 0) or 0)
-            if ckpt_every > 0 and step % ckpt_every == 0 and step < args.outer_steps and not stopped[0]:
+            if ckpt_every > 0 and step % ckpt_every == 0 and not reached_target and not stopped[0]:
                 save_full_checkpoint(root/'session.pt', args=args, agent=model, replay=replay,
                     env=env, obs=obs, step=step, total_updates=updates, seed=args.seed,
                     device=device, last_eval=None, best_eval_return=-float('inf'),
@@ -246,7 +257,7 @@ def run(cli, config):
                     upload_run_artifacts_v425(root, repo_id=args.hf_log_repo,
                         prefix=getattr(args, 'hf_run_prefix', None),
                         visibility=args.hf_log_visibility, include_session=True, step=step, run_name=logical_run)
-            if stopped[0]:
+            if stopped[0] or reached_target:
                 break
         interrupted = bool(stopped[0])
         if not interrupted:
