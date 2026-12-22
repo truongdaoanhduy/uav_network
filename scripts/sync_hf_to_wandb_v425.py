@@ -23,6 +23,8 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from baselines_clean.network_metrics_v425 import DERIVED_NET_KEYS, compute_derived_network_metrics
+
 # Pure-Python metric key maps so the bridge runs on any CPU/CI host without torch or warp-lang.
 _COMMON_KEYS = {
     'mean_episode_return': 'episode_return', 'episode_return_median': 'episode_return_median',
@@ -35,9 +37,9 @@ EVAL_KEYS = {**_COMMON_KEYS, 'gcs_matured_pdr_pct': 'gcs_matured_pdr_pct', 'gcs_
 _ESSENTIAL_KEYS = frozenset(
     {'env_step', 'Training/vector_step', 'Training/critic_loss', 'Training/actor_loss',
      'Evaluation/vector_step', 'Test/best_actor_step', 'Test/heldout_episodes'}
-    | {'Training/' + v for v in TRAIN_KEYS.values()}
-    | {'Evaluation/' + v for v in EVAL_KEYS.values()}
-    | {'Test/' + v for v in EVAL_KEYS.values()}
+    | {'Training/' + v for v in (*TRAIN_KEYS.values(), *DERIVED_NET_KEYS)}
+    | {'Evaluation/' + v for v in (*EVAL_KEYS.values(), *DERIVED_NET_KEYS)}
+    | {'Test/' + v for v in (*EVAL_KEYS.values(), *DERIVED_NET_KEYS)}
 )
 
 
@@ -49,12 +51,14 @@ def scalar(value: Any, *, name: str) -> float | None:
     return float(value)
 
 
-def training_point(window: dict[str, Any], *, step: int) -> dict[str, float]:
+def training_point(window: dict[str, Any], *, step: int, step_extra: dict[str, Any] | None = None) -> dict[str, float]:
     pt: dict[str, float] = {'Training/vector_step': float(step)}
     for src, target in TRAIN_KEYS.items():
         v = scalar(window.get(src), name=target)
         if v is not None:
             pt['Training/' + target] = v
+    for k, v in compute_derived_network_metrics(window, step_extra=step_extra).items():
+        pt['Training/' + k] = v
     return pt
 
 
@@ -72,30 +76,15 @@ def evaluation_points(plot_rows: list[dict[str, Any]]) -> list[dict[str, float]]
             v = scalar(m.get(src), name=src)
             if v is not None:
                 point['Evaluation/' + name] = v
+        for k, v in compute_derived_network_metrics(m, diagnostics=m.get('diagnostics')).items():
+            point['Evaluation/' + k] = v
         result.append(point)
     return result
 
-LIGHTWEIGHT_TRAIN_FILES = (
-    'v424_runtime_contract.json',
-    'wandb_three_sections_run.json',
-    'wandb_pending_scalars.jsonl',
-    'training_diagnostics.jsonl',
-    'fig10_training_windows.jsonl',
-)
-LIGHTWEIGHT_TRAIN_SHARD_DIRS = (
-    'wandb_pending_scalars.jsonl.shards/',
-    'training_diagnostics.jsonl.shards/',
-    'fig10_training_windows.jsonl.shards/',
-)
-LIGHTWEIGHT_EVAL_FILES = (
-    'best_validation.json',
-    'heldout_test.json',
-    'validation_snapshots.jsonl',
-    'v424_runtime_contract.json',
-)
-LIGHTWEIGHT_EVAL_SHARD_DIRS = (
-    'validation_snapshots.jsonl.shards/',
-)
+LIGHTWEIGHT_TRAIN_FILES = ('v424_runtime_contract.json', 'wandb_three_sections_run.json', 'wandb_pending_scalars.jsonl', 'training_diagnostics.jsonl', 'fig10_training_windows.jsonl')
+LIGHTWEIGHT_TRAIN_SHARD_DIRS = ('wandb_pending_scalars.jsonl.shards/', 'training_diagnostics.jsonl.shards/', 'fig10_training_windows.jsonl.shards/')
+LIGHTWEIGHT_EVAL_FILES = ('best_validation.json', 'heldout_test.json', 'validation_snapshots.jsonl', 'v424_runtime_contract.json')
+LIGHTWEIGHT_EVAL_SHARD_DIRS = ('validation_snapshots.jsonl.shards/',)
 
 
 def _strict_scalar_dict(raw: dict[str, Any]) -> dict[str, float]:
@@ -152,7 +141,7 @@ def _download_prefix_subset(
         if not f.startswith(clean + '/'):
             continue
         rel = f[len(clean) + 1:]
-        if rel in exact_files or any(rel.startswith(sd) for sd in shard_dirs):
+        if rel in exact_files or (any(rel.startswith(sd) for sd in shard_dirs) and not rel.endswith('.parquet')):
             wanted.append(f)
     downloaded: list[str] = []
     for remote in sorted(wanted):
@@ -195,19 +184,24 @@ def extract_scalar_series(
             if rc_data.get('num_envs'):
                 meta['train_envs'] = int(rc_data['num_envs'])
 
-        diag_rows = _read_jsonl_or_shards(train_dir / 'training_diagnostics.jsonl')
-        for row in diag_rows:
+        diag_extra_by_step: dict[int, dict[str, Any]] = {}
+        for row in _read_jsonl_or_shards(train_dir / 'training_diagnostics.jsonl'):
             pt = row.get('point', row)
             if 'Training/vector_step' in pt:
                 step = int(pt['Training/vector_step'])
-                train_by_step[step] = _strict_scalar_dict(pt)
-
-        if not train_by_step:
-            win_rows = _read_jsonl_or_shards(train_dir / 'fig10_training_windows.jsonl')
-            for row in win_rows:
-                step = int(row['train_outer_step_end'])
-                pt = training_point(row, step=step)
-                train_by_step[step] = _strict_scalar_dict(pt)
+                ext = {k[9:]: v for k, v in pt.items() if isinstance(k, str) and k.startswith('Training/')}
+                diag_extra_by_step[step] = ext
+                rec = _strict_scalar_dict(pt)
+                for k, v in compute_derived_network_metrics({}, step_extra=ext).items():
+                    rec.setdefault('Training/' + k, v)
+                train_by_step[step] = rec
+        for row in _read_jsonl_or_shards(train_dir / 'fig10_training_windows.jsonl'):
+            step = int(row['train_outer_step_end'])
+            pt = _strict_scalar_dict(training_point(row, step=step, step_extra=diag_extra_by_step.get(step)))
+            merged = dict(train_by_step.get(step, {}))
+            for k, v in pt.items():
+                merged.setdefault(k, v)
+            train_by_step[step] = merged
 
         spool_rows = _read_jsonl_or_shards(train_dir / 'wandb_pending_scalars.jsonl')
         for pt in spool_rows:
@@ -254,6 +248,8 @@ def extract_scalar_series(
                 v = scalar(value, name=key)
                 if v is not None:
                     pt_raw['Test/' + key] = v
+            for k, v in compute_derived_network_metrics(metrics, diagnostics=metrics.get('diagnostics')).items():
+                pt_raw['Test/' + k] = v
             test_point = _strict_scalar_dict(pt_raw)
 
     return {
