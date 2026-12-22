@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -317,7 +318,7 @@ def download_resume_bundle_v425(
         )
         target = dest / rel
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(Path(cached).read_bytes())
+        shutil.copyfile(cached, target)
         if _sha256_stream(target) != meta['sha256']:
             raise ValueError(f'SHA-256 mismatch for downloaded HF artifact: {rel}')
 
@@ -348,7 +349,7 @@ def download_resume_bundle_v425(
             )
             target = dest / rel
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(Path(cached).read_bytes())
+            shutil.copyfile(cached, target)
             if isinstance(expected_sha, str) and len(expected_sha) == 64:
                 if _sha256_stream(target) != expected_sha:
                     raise ValueError(f'SHA-256 mismatch for downloaded HF log shard: {rel}')
