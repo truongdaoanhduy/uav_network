@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import io
 import json
 from pathlib import Path
 from typing import Any
@@ -38,11 +39,18 @@ def _read_jsonl_any(path: Path) -> list[dict[str, Any]]:
             index = json.loads(index_path.read_text(encoding='utf8'))
             for shard in index.get('shards', []):
                 sf = archive / shard['file']
-                if sf.is_file() and shard.get('compression') == 'zstd':
-                    text = dctx.decompress(sf.read_bytes()).decode('utf8')
-                    rows.extend(json.loads(line) for line in text.splitlines() if line.strip())
+                if not sf.is_file():
+                    continue
+                comp = shard.get('compression')
+                if comp == 'zstd' or (comp is None and sf.suffix == '.zst'):
+                    with sf.open('rb') as raw, dctx.stream_reader(raw) as reader, io.TextIOWrapper(reader, encoding='utf8') as text:
+                        rows.extend(json.loads(line) for line in text if line.strip())
+                elif comp in (None, '', 'none'):
+                    with sf.open('r', encoding='utf8') as text:
+                        rows.extend(json.loads(line) for line in text if line.strip())
     if path.is_file():
-        rows.extend(json.loads(line) for line in path.read_text(encoding='utf8').splitlines() if line.strip())
+        with path.open('r', encoding='utf8') as handle:
+            rows.extend(json.loads(line) for line in handle if line.strip())
     if not rows:
         return rows
     # Deduplicate when both .jsonl.archive and decompressed .jsonl coexist.
@@ -216,15 +224,17 @@ def aggregate_training_windows(
         )
         diag_rows = [r['diagnostics'] for r in chunk if isinstance(r.get('diagnostics'), dict)]
         if diag_rows:
-            for k in sorted(diag_rows[0].keys()):
-                entry[f'mean_{k}'] = float(np.mean([d[k] for d in diag_rows if k in d]))
+            for k in sorted({key for d in diag_rows for key in d.keys()}):
+                vals = [d[k] for d in diag_rows if k in d and d[k] is not None]
+                if vals:
+                    entry[f'mean_{k}'] = float(np.mean(vals))
         windows.append(entry)
 
     output_dir.mkdir(parents=True, exist_ok=True)
     stem = f'training_windows_k{window_size}'
     (output_dir / f'{stem}.json').write_text(json.dumps(windows, indent=2, sort_keys=True), encoding='utf8')
     if windows:
-        fieldnames = list(windows[0].keys())
+        fieldnames = list(dict.fromkeys(k for w in windows for k in w.keys()))
         with (output_dir / f'{stem}.csv').open('w', newline='', encoding='utf8') as handle:
             writer = csv.DictWriter(handle, fieldnames=fieldnames)
             writer.writeheader()

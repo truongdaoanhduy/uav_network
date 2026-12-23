@@ -160,3 +160,54 @@ def test_restore_jsonl_streaming_and_zero_byte_stub(tmp_path):
     }), encoding='utf8')
     _restore_jsonl_from_zst_archives(tmp_path)
     assert target.read_text(encoding='utf8') == '{"step": 1}\n{"step": 2}\n'
+
+
+def test_export_marl_eval_streaming_and_heterogeneous_diagnostics(tmp_path):
+    """Regression: _read_jsonl_any streams zstd/plain shards; CSV handles varying diag keys."""
+    import csv
+    import zstandard as zstd
+    from scripts.export_marl_eval import aggregate_training_windows
+
+    base = tmp_path / 'fig10_training_episodes.jsonl'
+    shards = tmp_path / 'fig10_training_episodes.jsonl.shards'
+    shards.mkdir()
+    ep0 = dict(
+        train_outer_step=1, world_id=0, episode_return=1.0, gcs_true_targets=10.0,
+        gcs_uncertainty_sum=100.0, safety_uav_step_events=0.0,
+    )
+    ep1 = dict(
+        train_outer_step=2, world_id=0, episode_return=2.0, gcs_true_targets=25.0,
+        gcs_uncertainty_sum=50.0, safety_uav_step_events=1.0,
+        diagnostics={'a': 1.0},
+    )
+    ep2 = dict(
+        train_outer_step=2, world_id=1, episode_return=3.0, gcs_true_targets=25.0,
+        gcs_uncertainty_sum=40.0, safety_uav_step_events=0.0,
+        diagnostics={'a': 3.0, 'b': 2.0},
+    )
+    # Write shard 0 as streaming zstd (no content-size header) and shard 1 uncompressed.
+    cctx = zstd.ZstdCompressor()
+    with (shards / 's0.zst').open('wb') as raw, cctx.stream_writer(raw) as w:
+        w.write((json.dumps(ep0) + '\n').encode('utf8'))
+    (shards / 's1.jsonl').write_text(json.dumps(ep1) + '\n' + json.dumps(ep2) + '\n', encoding='utf8')
+    (shards / 'index.json').write_text(json.dumps({
+        'shards': [
+            {'file': 's0.zst', 'compression': 'zstd'},
+            {'file': 's1.jsonl', 'compression': 'none'},
+        ]
+    }), encoding='utf8')
+
+    out_dir = tmp_path / 'out'
+    windows = aggregate_training_windows(base, window_size=1, output_dir=out_dir)
+    assert len(windows) == 3
+    assert windows[2]['mean_a'] == pytest.approx(3.0)
+    assert windows[2]['mean_b'] == pytest.approx(2.0)
+
+    # Also verify multi-row chunk where diag_rows[1] introduces a key absent in diag_rows[0].
+    windows2 = aggregate_training_windows(base, window_size=2, output_dir=out_dir)
+    assert len(windows2) == 2
+    with (out_dir / 'training_windows_k1.csv').open('r', encoding='utf8') as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) == 3
+    assert 'mean_b' in rows[0] and rows[2]['mean_b'] == '2.0'
+
