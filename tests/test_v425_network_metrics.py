@@ -95,3 +95,68 @@ def test_bridge_derives_group2_avg_hops(tmp_path: Path):
     assert series['test']['Test/avg_hops'] == pytest.approx(1.65)
     assert 'Evaluation/mean_aoi' not in series['evaluation'][0]
     assert 'Evaluation/traffic_offered_pkts' not in series['evaluation'][0]
+def test_emit_training_accepts_avg_hops_and_multiseed(tmp_path):
+    """Regression: emit_training must allow DERIVED_NET_KEYS (avg_hops) and non-44 seeds."""
+    from types import SimpleNamespace
+    from baselines_clean.v419_wandb_three_sections import ThreeSectionWandb
+
+    logged = []
+
+    class _FakeRun:
+        def __init__(self):
+            self.id = 'run45'
+            self.summary = {}
+            self.config = SimpleNamespace(update=lambda *a, **k: None)
+
+        def define_metric(self, *a, **k):
+            pass
+
+        def log(self, payload):
+            logged.append(dict(payload))
+
+        def finish(self):
+            pass
+
+    fake_wandb = SimpleNamespace(
+        Settings=lambda **kw: kw,
+        init=lambda **kw: _FakeRun(),
+    )
+    wb = ThreeSectionWandb(
+        tmp_path, project='uav_v425_baselines', entity='test',
+        algo='matd3', seed=45, mode='online', wandb_module=fake_wandb,
+        config={'num_envs': 1024},
+    )
+    try:
+        pt = training_point(
+            {'train_outer_step_end': 25, 'mean_episode_return': 12.5},
+            step=25,
+            extra={'net_gcs_hops_events': 30.0, 'net_gcs_arrivals_events': 10.0},
+        )
+        assert pt['Training/avg_hops'] == pytest.approx(3.0)
+        assert wb.emit_training(pt) is True
+        assert logged and logged[0]['Training/avg_hops'] == pytest.approx(3.0)
+    finally:
+        wb.close()
+
+
+def test_restore_jsonl_streaming_and_zero_byte_stub(tmp_path):
+    """Regression: _restore_jsonl_from_zst_archives streams zstd shards and replaces 0-byte stubs."""
+    import json
+    import zstandard as zstd
+    from baselines_clean.hf_artifact_sync_v425 import _restore_jsonl_from_zst_archives
+
+    target = tmp_path / 'fig10_training_windows.jsonl'
+    target.write_bytes(b'')  # 0-byte stub must not block restoration
+    shards_dir = tmp_path / 'fig10_training_windows.jsonl.shards'
+    shards_dir.mkdir()
+    cctx = zstd.ZstdCompressor()
+    (shards_dir / 's0.zst').write_bytes(cctx.compress(b'{"step": 1}\n'))
+    (shards_dir / 's1.zst').write_bytes(cctx.compress(b'{"step": 2}\n'))
+    (shards_dir / 'index.json').write_text(json.dumps({
+        'shards': [
+            {'file': 's0.zst', 'compression': 'zstd'},
+            {'file': 's1.zst', 'compression': 'zstd'},
+        ]
+    }), encoding='utf8')
+    _restore_jsonl_from_zst_archives(tmp_path)
+    assert target.read_text(encoding='utf8') == '{"step": 1}\n{"step": 2}\n'

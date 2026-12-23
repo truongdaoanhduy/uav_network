@@ -2,6 +2,7 @@
 from pathlib import Path
 import json
 import hashlib
+import os
 from baselines_clean.log_archiver_v420 import LogArchiverV420
 from baselines_clean.v419_actor_bank import _atomic_json
 from baselines_clean.wandb_retry_v424 import RetryingThreeSectionV424
@@ -45,7 +46,7 @@ class LogArchiverV424(LogArchiverV420):
 def reporter(args, root, *, algo, seed=44, train_envs=1024, resume_step=None):
     return RetryingThreeSectionV424(Path(root), project=args.wandb_project,
         entity=args.wandb_entity, algo=algo, seed=seed,
-        name=f'v424-{algo}-seed{seed}-{args.profile}',
+        name=os.environ.get('WANDB_RUN_NAME') or None,
         training_resume_step=resume_step, config=dict(num_envs=train_envs,
             scenario='V424_HARD_BOUNDARY_ZHANG_MAX_1', reduced_smoke=args.profile == 'smoke'))
 

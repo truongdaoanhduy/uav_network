@@ -33,6 +33,7 @@ def main(argv=None):
     p.add_argument('--device', default='cuda:0')
     p.add_argument('--gpu-devices', default='auto')
     p.add_argument('--async-eval-device', default='auto')
+    p.add_argument('--seed', type=int, default=None)
     p.add_argument('--outer-steps', type=int)
     p.add_argument('--target-episodes', type=int)
     p.add_argument('--xy-mapping', choices=('box_tanh',))
@@ -75,6 +76,8 @@ def main(argv=None):
                 raise ValueError('--target-episodes must be >= 1')
             if args.resume_from is not None and args.resume_from_hf:
                 raise ValueError('Specify either --resume-from or --resume-from-hf, not both')
+            if args.seed is not None and args.seed < 0:
+                raise ValueError('--seed must be >= 0')
             if args.session_checkpoint_every < 0:
                 raise ValueError('--session-checkpoint-every must be >= 0')
         else:

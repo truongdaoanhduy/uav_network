@@ -91,7 +91,7 @@ class V419ActorBank:
                  horizon:int,obs_dim:int,cont_dim:int,disc_dim:int,
                  tau:float,xy_geometry:str,share_param:bool,
                  source_digest:str,resume_step:int|None=None,pre_tanh_reg:float=0.,contact_rule:str="v420"):
-        if algo not in ('matd3','masac') or seed!=44 or train_envs<=0 or stride<=0:
+        if algo not in ('matd3','masac') or isinstance(seed,bool) or not isinstance(seed,int) or seed<0 or train_envs<=0 or stride<=0:
             raise ValueError('V419 actor bank requires MATD3/MASAC, seed44, valid envs/stride')
         from baselines_clean.pre_tanh_regularization_v420 import validate_pre_tanh_reg
         coefficient=validate_pre_tanh_reg(pre_tanh_reg)

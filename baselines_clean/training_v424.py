@@ -33,7 +33,8 @@ def effective_args(cli, config):
     args.__dict__.update(vars(cli))
     args.__dict__.update(num_envs=config.train_envs, batch_size=config.batch_size,
         replay_capacity=config.replay_capacity, boundary_capacity=config.boundary_capacity,
-        utd=config.utd, tau=config.tau, horizon=config.horizon, seed=config.train_seed,
+        utd=config.utd, tau=config.tau, horizon=config.horizon,
+        seed=(int(cli.seed) if getattr(cli, 'seed', None) is not None else config.train_seed),
         obs_dim=91, cont_dim=5, disc_dim=8, share_param=True, use_warp_world=True,
         contact_rule=config.contact_rule, reward_mode=config.reward_mode, compile=False,
         eval_envs=0, eval_interval=0, eval_horizon=config.horizon,
@@ -129,6 +130,8 @@ def run(cli, config):
                     for vf in src_pre.glob('validation_step*.json'):
                         if not (dst_pre / vf.name).exists():
                             shutil.copyfile(vf, dst_pre / vf.name)
+                if resume_source_dir.name.endswith('_hf_resume_stage'):
+                    shutil.rmtree(resume_source_dir, ignore_errors=True)
         else:
             obs = env.reset(seed=args.seed)
         fig = TrainingFig10Metrics(envs=args.num_envs, device=device,
@@ -143,8 +146,12 @@ def run(cli, config):
         hook.attach(env, replay, model)
         from baselines_clean.telemetry_v424 import reporter, archiver
         if args.wandb_online:
+            from baselines_clean.v419_wandb_three_sections import count_trainable_params
             hook.reporter = reporter(args, root, algo=args.algo, seed=args.seed,
                 train_envs=args.num_envs, resume_step=start)
+            n_params = count_trainable_params(model)
+            if n_params > 0:
+                hook.reporter.set_num_param(n_params)
         if args.compress_logs or args.hf_log_repo:
             hook.archiver = archiver(args, root)
         banks = V419TrainingPolicyBanks(args=args, agent=model, obs_dim=91,
@@ -227,7 +234,7 @@ def run(cli, config):
                             next_obs=nxt, terminated=term, truncated=replay_trunc)
             obs = info['reset_obs']; completed += int(done.sum())
             if stagger_mask is not None:
-                obs = apply_stagger_reset_v425(env, obs, stagger_mask, fig=fig)
+                obs = apply_stagger_reset_v425(env, obs, stagger_mask, fig=fig, rollout=hook.rollout)
             reward_sum += reward.mean(); window_steps += 1
             if step > args.warmup_outer_steps and len(replay) >= args.batch_size:
                 for _ in range(args.utd):

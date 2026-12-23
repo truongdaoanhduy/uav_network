@@ -293,8 +293,8 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
     def __init__(self,run_dir:Path,*,project:str,entity:str|None,
                  algo:str,seed:int,name:str|None=None,mode:str='online',
                  training_resume_step:int|None=None,wandb_module:Any=None,config:dict|None=None):
-        if not project or algo not in ('matd3','masac') or seed!=44:
-            raise ValueError('W&B V419 3-sections requires project/MATD3-MASAC/seed44')
+        if not project or algo not in ('matd3','masac') or isinstance(seed,bool) or not isinstance(seed,int) or seed<0:
+            raise ValueError('W&B V419 3-sections requires project/MATD3-MASAC/non-negative int seed')
         if mode not in ('online','offline'):
             raise ValueError('Invalid W&B mode')
         self.run_dir=Path(run_dir)
@@ -414,7 +414,7 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
               'throughput_transitions_per_s','optimizer_updates','completed_episodes_total',
               'completed_episodes_window','matured_cohort_episodes',
               'matured_offered_packets','matured_received_packets',
-              'pending_packets_at_cutoff','invalid_cohort_episodes',*TRAIN_DIAGNOSTICS]}):
+              'pending_packets_at_cutoff','invalid_cohort_episodes',*TRAIN_DIAGNOSTICS,*DERIVED_NET_KEYS]}):
             raise ValueError('Unexpected W&B training keys')
         compact=filter_essential_wandb_payload(point)
         ready=self.retry_failed_delivery() if spool else True

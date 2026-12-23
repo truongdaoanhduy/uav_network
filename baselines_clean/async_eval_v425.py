@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 from pathlib import Path
 import re
 import signal
@@ -196,6 +197,7 @@ class AsyncVal100DispatcherV425:
                     print(json.dumps(dict(
                         phase='async_val_callback_warning', error=str(cb_exc),
                     )), flush=True)
+            shutil.rmtree(active['output_path'].parent, ignore_errors=True)
             print(json.dumps(dict(
                 phase='async_val_completed', device=self.device,
                 actor_steps=[s['vector_step'] for s in snaps],

@@ -116,7 +116,13 @@ def run(args, config):
                         h = hashlib.sha256(); dctx = zstd.ZstdDecompressor()
                         for sh in shards:
                             sf = shards_idx.parent / sh['file']
-                            h.update(dctx.decompress(sf.read_bytes()) if sh.get('compression') == 'zstd' else sf.read_bytes())
+                            with sf.open('rb') as fh:
+                                reader = dctx.stream_reader(fh) if sh.get('compression') == 'zstd' else fh
+                                while True:
+                                    chunk = reader.read(1024 * 1024)
+                                    if not chunk:
+                                        break
+                                    h.update(chunk)
                         archived_ok = (h.hexdigest() == digest)
                 if not archived_ok:
                     raise ValueError('Completed V424 evaluation file changed: '+name)

@@ -63,6 +63,7 @@ def apply_stagger_reset_v425(
     mask: torch.Tensor,
     *,
     fig=None,
+    rollout=None,
 ) -> torch.Tensor:
     """Selectively reset masked training envs without touching unmasked envs or Fig10 counts."""
     mask_bool = mask.to(device=obs.device, dtype=torch.bool)
@@ -91,4 +92,7 @@ def apply_stagger_reset_v425(
 
     if fig is not None:
         fig.reset_accumulators(mask_bool)
+    if rollout is not None and hasattr(rollout, 'previous'):
+        for key, prev in rollout.previous.items():
+            rollout.previous[key] = torch.where(mask_bool.to(prev.device), torch.zeros_like(prev), prev)
     return new_obs

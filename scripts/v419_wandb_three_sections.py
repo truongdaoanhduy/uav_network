@@ -49,8 +49,8 @@ def local_phase_data(run_dir:Path, *,phase:str='all',eval_dir:Path|None=None)->d
     if requested('evaluation') and ((ed/'validation_snapshots.jsonl').exists()
                                     or has_archives(ed/'validation_snapshots.jsonl')):
         bank=read_bank(bp,verify_files=True,require_complete=True)
-        if bank.get('stride')!=150:
-            raise ValueError('Only Actor150 is allowed in Evaluation charts')
+        if not isinstance(bank.get('stride'),int) or bank.get('stride')<=0:
+            raise ValueError('Invalid Actor bank stride for Evaluation charts')
         rows=_read_completed_validation(ed/'validation_snapshots.jsonl',bank,episodes=100)
         if len(rows)!=len(bank['snapshots']):
             raise ValueError('All Actor150 Val100 snapshots must exist before plotting')
@@ -88,13 +88,15 @@ def sync(*,run_dir:Path,project:str,entity:str|None=None,name:str|None=None,
             'sections':['Training','Evaluation','Test']}
     if dry_run:
         return {'status':'DRY_RUN',**counts}
+    bank_file=root/'actor_bank/manifest.json'
+    bank_meta=json.loads(bank_file.read_text(encoding='utf8')) if bank_file.is_file() else {}
     if algo is None:
-        bank_file=root/'actor_bank/manifest.json'
-        if not bank_file.is_file():raise ValueError('Cannot infer algorithm without Actor bank')
-        algo=json.loads(bank_file.read_text(encoding='utf8'))['algo']
+        if not bank_meta:raise ValueError('Cannot infer algorithm without Actor bank')
+        algo=bank_meta['algo']
+    run_seed=int(bank_meta.get('seed',44))
     own_reporter=reporter is None
     if own_reporter:reporter=ThreeSectionWandb(root,project=project,entity=entity,
-                                algo=algo,seed=44,name=name,mode=mode,
+                                algo=algo,seed=run_seed,name=name,mode=mode,
                                 wandb_module=wandb_module)
     try:
         training_uploaded=sum(reporter.emit_training(pt) for pt in local['training'])

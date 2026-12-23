@@ -232,7 +232,7 @@ def _restore_jsonl_from_zst_archives(root: Path) -> None:
     for journal in ('fig10_training_episodes.jsonl', 'fig10_training_windows.jsonl',
                     'training_diagnostics.jsonl'):
         target = root / journal
-        if target.is_file():
+        if target.is_file() and target.stat().st_size > 0:
             continue
         for suffix in ('.shards', '.archive'):
             archive_folder = root / (journal + suffix)
@@ -241,14 +241,26 @@ def _restore_jsonl_from_zst_archives(root: Path) -> None:
                 continue
             index = json.loads(index_path.read_text(encoding='utf8'))
             dctx = zstd.ZstdDecompressor()
-            chunks: list[bytes] = []
-            for shard in index.get('shards', []):
-                shard_file = archive_folder / shard['file']
-                if shard_file.is_file() and shard.get('compression') == 'zstd':
-                    chunks.append(dctx.decompress(shard_file.read_bytes()))
-            if chunks:
-                target.write_bytes(b''.join(chunks))
-                break
+            tmp = target.with_suffix(target.suffix + '.tmp')
+            wrote_any = False
+            try:
+                with tmp.open('wb') as dst:
+                    for shard in index.get('shards', []):
+                        shard_file = archive_folder / shard['file']
+                        if not shard_file.is_file():
+                            continue
+                        with shard_file.open('rb') as src:
+                            if shard.get('compression') == 'zstd':
+                                dctx.copy_stream(src, dst)
+                            else:
+                                shutil.copyfileobj(src, dst, length=1024 * 1024)
+                        wrote_any = True
+                if wrote_any and tmp.stat().st_size > 0:
+                    os.replace(tmp, target)
+                    break
+            finally:
+                if tmp.exists():
+                    tmp.unlink(missing_ok=True)
 
 
 def download_resume_bundle_v425(
@@ -341,7 +353,7 @@ def download_resume_bundle_v425(
             'training_diagnostics.jsonl.archive/',
         )
         for rel, expected_sha in log_files.items():
-            if not rel.startswith(allowed_prefixes):
+            if not rel.startswith(allowed_prefixes) or rel.endswith('.parquet'):
                 continue
             cached = hf_hub_download(
                 repo_id=repo_id, repo_type='dataset',

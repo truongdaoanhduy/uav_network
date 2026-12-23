@@ -13,6 +13,7 @@ set -euo pipefail
 REPO="${REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
 PY="${PY:-python3}"
 ALGO="${ALGO:-matd3}"
+SEED="${SEED:-44}"
 PROFILE="${PROFILE:-production}"
 TARGET_EPISODES="${TARGET_EPISODES:-30000}"
 OUTER_STEPS="${OUTER_STEPS:-}"
@@ -21,7 +22,7 @@ DEVICE="${DEVICE:-cuda:0}"
 GPU_DEVICES="${GPU_DEVICES:-auto}"
 ASYNC_EVAL_DEVICE="${ASYNC_EVAL_DEVICE:-auto}"
 WORK_ROOT="${WORK_ROOT:-/kaggle/working/uav_v424}"
-RUN_NAME="${RUN_NAME:-v424_${ALGO}_seed44}"
+RUN_NAME="${RUN_NAME:-v424_${ALGO}_seed${SEED}}"
 HF_LOG_REPO="${HF_LOG_REPO:-duy95/uav_v425_baselines}"
 HF_RUN_PREFIX="${HF_RUN_PREFIX:-}"
 RESUME_FROM_HF="${RESUME_FROM_HF:-0}"
@@ -36,7 +37,7 @@ if [[ -z "${WANDB_RUN_NAME:-}" ]]; then
   if [[ -n "$KAGGLE_ACCOUNT" ]]; then
     WANDB_RUN_NAME="${ALGO_UPPER}-${KAGGLE_ACCOUNT}-${RUN_STAMP}"
   else
-    WANDB_RUN_NAME="${ALGO_UPPER}-S44-${RUN_STAMP}"
+    WANDB_RUN_NAME="${ALGO_UPPER}-S${SEED}-${RUN_STAMP}"
   fi
 fi
 export KAGGLE_ACCOUNT WANDB_RUN_NAME
@@ -86,6 +87,7 @@ cd "$REPO"
 echo "[Kaggle V424] Training ALGO=${ALGO} RUN=${WANDB_RUN_NAME} ACCOUNT=${KAGGLE_ACCOUNT:-local} TARGET_EPISODES=${TARGET_EPISODES:-unset} DEVICE=${DEVICE} ASYNC_EVAL_DEVICE=${ASYNC_EVAL_DEVICE} HF=${HF_LOG_REPO}/${TRAIN_HF_PREFIX} (PUBLIC)"
 "$PY" -u -m scripts.presets.selected_v424 train \
   --algo "$ALGO" \
+  --seed "$SEED" \
   --profile "$PROFILE" \
   --device "$DEVICE" \
   --async-eval-device "$ASYNC_EVAL_DEVICE" \
@@ -102,7 +104,7 @@ if [[ "$RUN_EVAL" == "1" ]]; then
   # Resolve latest actor_bank (including forked resume directories if any).
   BANK_DIR=""
   if [[ -d "${WORK_ROOT}/${RUN_NAME}" ]]; then
-    BANK_DIR=$(find "${WORK_ROOT}/${RUN_NAME}" -maxdepth 3 -path "*/actor_bank/manifest.json" \
+    BANK_DIR=$(find "${WORK_ROOT}/${RUN_NAME}" -maxdepth 3 -path "*/actor_bank/manifest.json" ! -path "*_hf_resume_stage*" \
       -printf "%T@ %h\n" 2>/dev/null | sort -n | tail -n 1 | cut -d' ' -f2- || true)
   fi
   if [[ -z "$BANK_DIR" ]]; then
