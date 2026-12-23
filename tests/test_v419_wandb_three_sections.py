@@ -240,3 +240,30 @@ def test_eval_streams_actor150_before_best_only_test_same_run_id(tmp_path,monkey
     assert not any('top20' in k.lower() for run in fake.runs
                    for p in run.rows for k in p)
     assert all(run.closed for run in fake.runs)
+
+
+def test_emit_training_updates_live_completed_episodes_summary_without_extra_chart(tmp_path):
+    from baselines_clean.v419_wandb_three_sections import ThreeSectionWandb, training_point
+    fake = _Wandb()
+    wb = ThreeSectionWandb(tmp_path, project='uav-v419', entity=None,
+                           algo='matd3', seed=44, wandb_module=fake)
+    run = fake.runs[0]
+    run.summary = {}
+    win = {'train_outer_step_end': 200, 'cumulative_completed_episodes': 256,
+           'completed_episodes': 256,
+           'mean_episode_return': 120.0, 'mean_gcs_true_targets': 5.0,
+           'full_target_success_rate': 0.1, 'mean_gcs_uncertainty_sum': 210.0,
+           'mean_safety_uav_step_events': 40.0, 'mean_gcs_false_positive_cells': 1.0,
+           'gcs_matured_pdr_pct': 92.0, 'gcs_e2e_delay_ms': 12.0,
+           'mean_hop_count': 1.2}
+    pt = training_point(win, step=200, critic_loss=0.5, actor_loss=-0.1)
+    assert wb.emit_training(pt) is True
+    assert run.summary['completed_episodes'] == 256
+    assert wb.data['completed_episodes'] == 256
+    assert 'Training/completed_episodes_total' not in run.rows[-1]
+    assert 'completed_episodes' not in run.rows[-1]
+    win2 = dict(win, train_outer_step_end=400, cumulative_completed_episodes=512)
+    assert wb.emit_training(training_point(win2, step=400, critic_loss=0.4, actor_loss=-0.2)) is True
+    assert run.summary['completed_episodes'] == 512
+    assert wb.data['completed_episodes'] == 512
+    wb.close()

@@ -401,6 +401,8 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
                          'max_gpu0_vram_gb':self.data['max_gpu0_vram_gb'],
                          'max_gpu1_vram_gb':self.data['max_gpu1_vram_gb']}
                 if self.data.get('num_param') is not None:payload['num_param']=int(self.data['num_param'])
+                if self.data.get('completed_episodes') is not None:
+                    payload['completed_episodes']=int(self.data['completed_episodes'])
                 self.run.summary.update(payload)
             except Exception:
                 pass
@@ -423,6 +425,8 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
         if step<=self.data['last_training_step']:return True
         if not self.safe_log(compact):return False
         self.data['last_training_step']=step
+        if point.get('Training/completed_episodes_total') is not None:
+            self.data['completed_episodes']=int(point['Training/completed_episodes_total'])
         self._sync_run_summary()
         _atomic_json(self.path,self.data)
         return True
