@@ -23,7 +23,14 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from baselines_clean.network_metrics_v425 import DERIVED_NET_KEYS, compute_derived_network_metrics
+from baselines_clean.network_metrics_v425 import (
+    DERIVED_NET_KEYS,
+    WANDB_NET_KEYS,
+    compute_derived_network_metrics,
+    load_runtime_contract,
+    resolve_packet_ttl_ms,
+    resolve_total_targets,
+)
 
 # Pure-Python metric key maps so the bridge runs on any CPU/CI host without torch or warp-lang.
 _COMMON_KEYS = {
@@ -37,9 +44,9 @@ EVAL_KEYS = {**_COMMON_KEYS, 'gcs_matured_pdr_pct': 'gcs_matured_pdr_pct', 'gcs_
 _ESSENTIAL_KEYS = frozenset(
     {'env_step', 'Training/vector_step', 'Training/critic_loss', 'Training/actor_loss',
      'Evaluation/vector_step', 'Test/best_actor_step', 'Test/heldout_episodes'}
-    | {'Training/' + v for v in (*TRAIN_KEYS.values(), *DERIVED_NET_KEYS)}
-    | {'Evaluation/' + v for v in (*EVAL_KEYS.values(), *DERIVED_NET_KEYS)}
-    | {'Test/' + v for v in (*EVAL_KEYS.values(), *DERIVED_NET_KEYS)}
+    | {'Training/' + v for v in (*TRAIN_KEYS.values(), *WANDB_NET_KEYS)}
+    | {'Evaluation/' + v for v in (*EVAL_KEYS.values(), *WANDB_NET_KEYS)}
+    | {'Test/' + v for v in (*EVAL_KEYS.values(), *WANDB_NET_KEYS)}
 )
 
 
@@ -51,20 +58,42 @@ def scalar(value: Any, *, name: str) -> float | None:
     return float(value)
 
 
-def training_point(window: dict[str, Any], *, step: int, step_extra: dict[str, Any] | None = None) -> dict[str, float]:
+def training_point(
+    window: dict[str, Any],
+    *,
+    step: int,
+    step_extra: dict[str, Any] | None = None,
+    total_targets: float | None = None,
+    packet_ttl_ms: float | None = None,
+) -> dict[str, float]:
     pt: dict[str, float] = {'Training/vector_step': float(step)}
     for src, target in TRAIN_KEYS.items():
         v = scalar(window.get(src), name=target)
         if v is not None:
             pt['Training/' + target] = v
-    for k, v in compute_derived_network_metrics(window, step_extra=step_extra).items():
+    derived_kw: dict[str, Any] = {}
+    if total_targets is not None:
+        derived_kw['total_targets'] = total_targets
+    if packet_ttl_ms is not None:
+        derived_kw['packet_ttl_ms'] = packet_ttl_ms
+    for k, v in compute_derived_network_metrics(window, step_extra=step_extra, **derived_kw).items():
         pt['Training/' + k] = v
     return pt
 
 
-def evaluation_points(plot_rows: list[dict[str, Any]]) -> list[dict[str, float]]:
+def evaluation_points(
+    plot_rows: list[dict[str, Any]],
+    *,
+    total_targets: float | None = None,
+    packet_ttl_ms: float | None = None,
+) -> list[dict[str, float]]:
     result: list[dict[str, float]] = []
     last = -1
+    derived_kw: dict[str, Any] = {}
+    if total_targets is not None:
+        derived_kw['total_targets'] = total_targets
+    if packet_ttl_ms is not None:
+        derived_kw['packet_ttl_ms'] = packet_ttl_ms
     for record in plot_rows:
         step = int(record['vector_step'])
         if step <= last or step < 0:
@@ -76,7 +105,7 @@ def evaluation_points(plot_rows: list[dict[str, Any]]) -> list[dict[str, float]]
             v = scalar(m.get(src), name=src)
             if v is not None:
                 point['Evaluation/' + name] = v
-        for k, v in compute_derived_network_metrics(m, diagnostics=m.get('diagnostics')).items():
+        for k, v in compute_derived_network_metrics(m, diagnostics=m.get('diagnostics'), **derived_kw).items():
             point['Evaluation/' + k] = v
         result.append(point)
     return result
@@ -169,6 +198,10 @@ def extract_scalar_series(
     test_point: dict[str, float] | None = None
     meta: dict[str, Any] = {'algo': None, 'seed': 44, 'train_envs': 1024, 'run_id': None, 'run_name': None, 'kaggle_account': None, 'num_param': None, 'max_gpu0_vram_gb': None, 'max_gpu1_vram_gb': None}
 
+    contract = load_runtime_contract(train_dir, eval_dir)
+    total_targets = resolve_total_targets(contract=contract)
+    packet_ttl_ms = resolve_packet_ttl_ms(contract=contract)
+
     if train_dir is not None and train_dir.is_dir():
         wp = train_dir / 'wandb_three_sections_run.json'
         if wp.is_file():
@@ -189,36 +222,34 @@ def extract_scalar_series(
             pt = row.get('point', row)
             if 'Training/vector_step' in pt:
                 step = int(pt['Training/vector_step'])
-                ext = {k[9:]: v for k, v in pt.items() if isinstance(k, str) and k.startswith('Training/')}
+                ext = {k.removeprefix('Training/'): v for k, v in pt.items() if isinstance(k, str) and k.startswith('Training/')}
                 diag_extra_by_step[step] = ext
                 rec = _strict_scalar_dict(pt)
-                for k, v in compute_derived_network_metrics({}, step_extra=ext).items():
-                    rec.setdefault('Training/' + k, v)
+                derived = _strict_scalar_dict({
+                    'Training/' + k: v
+                    for k, v in compute_derived_network_metrics(
+                        {}, step_extra=ext, total_targets=total_targets, packet_ttl_ms=packet_ttl_ms,
+                    ).items()
+                })
+                rec.update(derived)
                 train_by_step[step] = rec
+        derived_train_keys = {'Training/' + k for k in DERIVED_NET_KEYS}
         for row in _read_jsonl_or_shards(train_dir / 'fig10_training_windows.jsonl'):
             step = int(row['train_outer_step_end'])
-            pt = _strict_scalar_dict(training_point(row, step=step, step_extra=diag_extra_by_step.get(step)))
+            step_ext = diag_extra_by_step.get(step)
+            pt = _strict_scalar_dict(training_point(
+                row, step=step, step_extra=step_ext,
+                total_targets=total_targets, packet_ttl_ms=packet_ttl_ms,
+            ))
             merged = dict(train_by_step.get(step, {}))
-            for k, v in pt.items():
-                merged.setdefault(k, v)
+            if step_ext is not None:
+                merged.update(pt)
+            else:
+                for k, v in pt.items():
+                    if k in derived_train_keys and k in merged:
+                        continue
+                    merged[k] = v
             train_by_step[step] = merged
-
-        spool_rows = _read_jsonl_or_shards(train_dir / 'wandb_pending_scalars.jsonl')
-        for pt in spool_rows:
-            if 'Training/vector_step' in pt:
-                step = int(pt['Training/vector_step'])
-                merged = dict(train_by_step.get(step, {}))
-                for k, v in _strict_scalar_dict(pt).items():
-                    merged.setdefault(k, v)
-                train_by_step[step] = merged
-            elif 'Evaluation/vector_step' in pt:
-                step = int(pt['Evaluation/vector_step'])
-                merged_e = dict(eval_by_step.get(step, {}))
-                for k, v in _strict_scalar_dict(pt).items():
-                    merged_e.setdefault(k, v)
-                eval_by_step[step] = merged_e
-            elif 'Test/best_actor_step' in pt:
-                test_point = _strict_scalar_dict(pt)
 
     if eval_dir is not None and eval_dir.is_dir():
         val_rows = _read_jsonl_or_shards(eval_dir / 'validation_snapshots.jsonl')
@@ -227,7 +258,7 @@ def extract_scalar_series(
             for r in val_rows:
                 dedup_val[int(r['vector_step'])] = r
             ordered = [dedup_val[k] for k in sorted(dedup_val)]
-            for pt in evaluation_points(ordered):
+            for pt in evaluation_points(ordered, total_targets=total_targets, packet_ttl_ms=packet_ttl_ms):
                 eval_by_step[int(pt['Evaluation/vector_step'])] = _strict_scalar_dict(pt)
 
         best_p = eval_dir / 'best_validation.json'
@@ -248,9 +279,73 @@ def extract_scalar_series(
                 v = scalar(value, name=key)
                 if v is not None:
                     pt_raw['Test/' + key] = v
-            for k, v in compute_derived_network_metrics(metrics, diagnostics=metrics.get('diagnostics')).items():
+            for k, v in compute_derived_network_metrics(
+                metrics, diagnostics=metrics.get('diagnostics'),
+                total_targets=total_targets, packet_ttl_ms=packet_ttl_ms,
+            ).items():
                 pt_raw['Test/' + k] = v
             test_point = _strict_scalar_dict(pt_raw)
+
+    if train_dir is not None and train_dir.is_dir():
+        spool_rows = _read_jsonl_or_shards(train_dir / 'wandb_pending_scalars.jsonl')
+        for pt in spool_rows:
+            if 'Training/vector_step' in pt:
+                step = int(pt['Training/vector_step'])
+                merged = dict(train_by_step.get(step, {}))
+                for k, v in _strict_scalar_dict(pt).items():
+                    merged.setdefault(k, v)
+                ext = {k.removeprefix('Training/'): v for k, v in merged.items() if isinstance(k, str) and k.startswith('Training/')}
+                for k, v in pt.items():
+                    if isinstance(k, str) and k.startswith('Training/'):
+                        ext.setdefault(k.removeprefix('Training/'), v)
+                derived = _strict_scalar_dict({
+                    'Training/' + k: v
+                    for k, v in compute_derived_network_metrics(
+                        {}, step_extra=ext, total_targets=total_targets, packet_ttl_ms=packet_ttl_ms,
+                    ).items()
+                })
+                merged.update(derived)
+                train_by_step[step] = merged
+            elif 'Evaluation/vector_step' in pt:
+                step = int(pt['Evaluation/vector_step'])
+                merged_e = dict(eval_by_step.get(step, {}))
+                for k, v in _strict_scalar_dict(pt).items():
+                    merged_e.setdefault(k, v)
+                ext_e = {k.removeprefix('Evaluation/'): v for k, v in merged_e.items() if isinstance(k, str) and k.startswith('Evaluation/')}
+                for k, v in pt.items():
+                    if isinstance(k, str) and k.startswith('Evaluation/'):
+                        ext_e.setdefault(k.removeprefix('Evaluation/'), v)
+                derived_e = _strict_scalar_dict({
+                    'Evaluation/' + k: v
+                    for k, v in compute_derived_network_metrics(
+                        {}, step_extra=ext_e, total_targets=total_targets, packet_ttl_ms=packet_ttl_ms,
+                    ).items()
+                })
+                merged_e.update(derived_e)
+                eval_by_step[step] = merged_e
+            elif 'Test/best_actor_step' in pt:
+                step_t = int(pt['Test/best_actor_step'])
+                cur_step_t = int(test_point.get('Test/best_actor_step', -1)) if test_point is not None else -1
+                if test_point is not None and cur_step_t == step_t:
+                    merged_t = dict(test_point)
+                    for k, v in _strict_scalar_dict(pt).items():
+                        merged_t.setdefault(k, v)
+                elif test_point is None or step_t > cur_step_t:
+                    merged_t = _strict_scalar_dict(pt)
+                else:
+                    continue
+                ext_t = {k.removeprefix('Test/'): v for k, v in merged_t.items() if isinstance(k, str) and k.startswith('Test/')}
+                for k, v in pt.items():
+                    if isinstance(k, str) and k.startswith('Test/'):
+                        ext_t.setdefault(k.removeprefix('Test/'), v)
+                derived_t = _strict_scalar_dict({
+                    'Test/' + k: v
+                    for k, v in compute_derived_network_metrics(
+                        {}, step_extra=ext_t, total_targets=total_targets, packet_ttl_ms=packet_ttl_ms,
+                    ).items()
+                })
+                merged_t.update(derived_t)
+                test_point = merged_t
 
     return {
         'meta': meta,

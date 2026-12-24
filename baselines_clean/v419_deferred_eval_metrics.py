@@ -62,9 +62,11 @@ class V419EvalProbe:
             b=w.buffers
             self.diagnostics.capture(self.warp_capture_done)
             for key,value in self.diagnostics.step_values(info).items():
-                if key not in self.diag_sums:self.diag_sums[key]=torch.zeros_like(value)
+                is_f64=key in ('net_gcs_delay_us_events','net_ss_gcs_delay_us_events')
+                acc_val=value.to(torch.float64) if is_f64 else value
+                if key not in self.diag_sums:self.diag_sums[key]=torch.zeros_like(acc_val)
                 mask=valid_aoi if key=='env_aoi' else active
-                self.diag_sums[key].add_(torch.where(mask,value,torch.zeros_like(value)))
+                self.diag_sums[key].add_(torch.where(mask,acc_val,torch.zeros_like(acc_val)))
                 self.diag_last[key]=torch.where(active,value,self.diag_last.get(key,torch.zeros_like(value)))
             confirmed=b['gcs_tp_active'] if w.params.enable_tp_unlatch else b['gcs_tp']
             w._launch(_capture_fig10_pre_reset_v419,self.n,[

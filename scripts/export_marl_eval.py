@@ -12,10 +12,25 @@ import argparse
 import csv
 import io
 import json
+import math
+import numbers
+import sys
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from baselines_clean.network_metrics_v425 import (
+    DERIVED_NET_KEYS,
+    compute_derived_network_metrics,
+    load_runtime_contract,
+    resolve_packet_ttl_ms,
+    resolve_total_targets,
+)
 
 MARL_EVAL_METRICS = (
     'episode_return',
@@ -25,6 +40,7 @@ MARL_EVAL_METRICS = (
     'full15_success',
     'gcs_matured_pdr_pct',
     'gcs_e2e_delay_ms',
+    *DERIVED_NET_KEYS,
 )
 
 
@@ -105,18 +121,66 @@ def bootstrap_summary(values: list[float], *, reps: int = 2000, seed: int = 0) -
     )
 
 
-def _extract_episode_metric_lists(episode_records: list[dict[str, Any]]) -> dict[str, list[float]]:
+def _finite_float(val: Any) -> float | None:
+    if val is None or isinstance(val, bool) or not isinstance(val, numbers.Real):
+        return None
+    try:
+        f = float(val)
+    except OverflowError:
+        return None
+    return f if math.isfinite(f) else None
+
+
+def _paired_diag_sum(
+    diag_rows: list[dict[str, Any]],
+    num_key: str,
+    den_key: str,
+) -> tuple[float, float] | None:
+    num_total = 0.0
+    den_total = 0.0
+    matched = False
+    for d in diag_rows:
+        nv = _finite_float(d.get(num_key))
+        dv = _finite_float(d.get(den_key))
+        if nv is not None and dv is not None:
+            num_total += nv
+            den_total += dv
+            matched = True
+    if not matched or not (math.isfinite(num_total) and math.isfinite(den_total)):
+        return None
+    return (num_total, den_total)
+
+
+def _extract_episode_metric_lists(
+    episode_records: list[dict[str, Any]],
+    *,
+    total_targets: float | None = None,
+    packet_ttl_ms: float | None = None,
+) -> dict[str, list[float]]:
+    target_thresh = resolve_total_targets() if total_targets is None else float(total_targets)
+    derived_kw: dict[str, Any] = {}
+    if total_targets is not None:
+        derived_kw['total_targets'] = total_targets
+    if packet_ttl_ms is not None:
+        derived_kw['packet_ttl_ms'] = packet_ttl_ms
     out: dict[str, list[float]] = {k: [] for k in MARL_EVAL_METRICS}
     for r in episode_records:
         out['episode_return'].append(float(r['episode_return']))
         out['gcs_true_targets'].append(float(r['gcs_true_targets']))
         out['gcs_uncertainty_sum'].append(float(r['gcs_uncertainty_sum']))
         out['safety_uav_step_events'].append(float(r['safety_uav_step_events']))
-        out['full15_success'].append(1.0 if float(r['gcs_true_targets']) >= 25.0 else 0.0)
-        if r.get('gcs_matured_pdr_pct') is not None:
-            out['gcs_matured_pdr_pct'].append(float(r['gcs_matured_pdr_pct']))
-        if r.get('gcs_e2e_delay_ms') is not None:
-            out['gcs_e2e_delay_ms'].append(float(r['gcs_e2e_delay_ms']))
+        out['full15_success'].append(1.0 if float(r['gcs_true_targets']) >= target_thresh else 0.0)
+        pdr = _finite_float(r.get('gcs_matured_pdr_pct'))
+        if pdr is not None:
+            out['gcs_matured_pdr_pct'].append(pdr)
+        delay = _finite_float(r.get('gcs_e2e_delay_ms'))
+        if delay is not None:
+            out['gcs_e2e_delay_ms'].append(delay)
+        derived = compute_derived_network_metrics(r, diagnostics=r.get('diagnostics'), **derived_kw)
+        for dk in DERIVED_NET_KEYS:
+            val = _finite_float(derived.get(dk))
+            if val is not None:
+                out[dk].append(val)
     return {k: v for k, v in out.items() if v}
 
 
@@ -130,7 +194,16 @@ def export_marl_eval(
     output_dir: Path,
     bootstrap_reps: int = 2000,
     train_envs: int = 1024,
+    total_targets: float | None = None,
+    packet_ttl_ms: float | None = None,
 ) -> dict[str, Any]:
+    contract = load_runtime_contract(eval_dir, eval_dir.parent)
+    resolved_targets = (
+        resolve_total_targets(contract=contract) if total_targets is None else float(total_targets)
+    )
+    resolved_ttl_ms = (
+        resolve_packet_ttl_ms(contract=contract) if packet_ttl_ms is None else float(packet_ttl_ms)
+    )
     val_rows = _read_jsonl_any(eval_dir / 'validation_snapshots.jsonl')
     if not val_rows:
         val_rows = [json.loads(p.read_text(encoding='utf8'))
@@ -154,7 +227,9 @@ def export_marl_eval(
         eff_envs = int(row.get('train_envs') or train_envs)
         step_key = f'step_{vec_step}'
         records = row.get('metrics', {}).get('episode_records', [])
-        per_metric = _extract_episode_metric_lists(records)
+        per_metric = _extract_episode_metric_lists(
+            records, total_targets=resolved_targets, packet_ttl_ms=resolved_ttl_ms,
+        )
         # Official instadeepai/marl-eval JSON schema requires integer `step_count` per step entry.
         seed_dict[step_key] = {'step_count': int(vec_step * eff_envs), **per_metric}
         summary['steps'][step_key] = {
@@ -169,7 +244,9 @@ def export_marl_eval(
     if test_path.is_file():
         heldout = json.loads(test_path.read_text(encoding='utf8'))
         test_records = heldout.get('metrics', {}).get('episode_records', [])
-        abs_metrics = _extract_episode_metric_lists(test_records)
+        abs_metrics = _extract_episode_metric_lists(
+            test_records, total_targets=resolved_targets, packet_ttl_ms=resolved_ttl_ms,
+        )
         seed_dict['absolute_metrics'] = abs_metrics
         summary['absolute_metrics'] = {
             m: bootstrap_summary(vals, reps=bootstrap_reps)
@@ -192,9 +269,18 @@ def aggregate_training_windows(
     *,
     window_size: int,
     output_dir: Path,
+    total_targets: float | None = None,
+    packet_ttl_ms: float | None = None,
 ) -> list[dict[str, Any]]:
     if window_size < 1:
         raise ValueError('window_size must be >= 1')
+    contract = load_runtime_contract(episodes_jsonl.parent, episodes_jsonl.parent.parent)
+    resolved_targets = (
+        resolve_total_targets(contract=contract) if total_targets is None else float(total_targets)
+    )
+    resolved_ttl_ms = (
+        resolve_packet_ttl_ms(contract=contract) if packet_ttl_ms is None else float(packet_ttl_ms)
+    )
     rows = _read_jsonl_any(episodes_jsonl)
     windows: list[dict[str, Any]] = []
     for idx in range(0, len(rows), window_size):
@@ -218,23 +304,69 @@ def aggregate_training_windows(
             mean_gcs_true_targets=float(np.mean([r['gcs_true_targets'] for r in chunk])),
             mean_gcs_uncertainty_sum=float(np.mean([r['gcs_uncertainty_sum'] for r in chunk])),
             mean_safety_uav_step_events=float(np.mean([r['safety_uav_step_events'] for r in chunk])),
-            full15_success_rate=float(np.mean([1.0 if r['gcs_true_targets'] >= 25.0 else 0.0 for r in chunk])),
+            full15_success_rate=float(np.mean([1.0 if r['gcs_true_targets'] >= resolved_targets else 0.0 for r in chunk])),
             gcs_matured_pdr_pct=(100.0 * received / offered) if offered > 0 else None,
             gcs_e2e_delay_ms=(delay_us / (1000.0 * arrivals)) if arrivals > 0 else None,
         )
         diag_rows = [r['diagnostics'] for r in chunk if isinstance(r.get('diagnostics'), dict)]
+        diag_sums: dict[str, float] = {}
+        ss_hops_pair: tuple[float, float] | None = None
         if diag_rows:
             for k in sorted({key for d in diag_rows for key in d.keys()}):
-                vals = [d[k] for d in diag_rows if k in d and d[k] is not None]
+                vals = [
+                    fv for d in diag_rows
+                    if k in d and (fv := _finite_float(d[k])) is not None
+                ]
                 if vals:
                     entry[f'mean_{k}'] = float(np.mean(vals))
+            pair = _paired_diag_sum(diag_rows, 'sum_net_gcs_hops_events', 'sum_net_gcs_arrivals_events')
+            if pair is not None:
+                diag_sums['sum_net_gcs_hops_events'], diag_sums['sum_net_gcs_arrivals_events'] = pair
+            ss_pdr_pair = _paired_diag_sum(diag_rows, 'sum_net_ss_gcs_received_events', 'sum_net_ss_gcs_offered_events')
+            if ss_pdr_pair is not None:
+                diag_sums['sum_net_ss_gcs_received_events'], diag_sums['sum_net_ss_gcs_offered_events'] = ss_pdr_pair
+            ss_delay_pair = _paired_diag_sum(diag_rows, 'sum_net_ss_gcs_delay_us_events', 'sum_net_ss_gcs_arrivals_events')
+            if ss_delay_pair is not None:
+                diag_sums['sum_net_ss_gcs_delay_us_events'], diag_sums['sum_net_ss_gcs_arrivals_events'] = ss_delay_pair
+            ss_hops_pair = _paired_diag_sum(diag_rows, 'sum_net_ss_gcs_hops_events', 'sum_net_ss_gcs_arrivals_events')
+        derived = compute_derived_network_metrics(
+            entry, diagnostics=diag_sums,
+            total_targets=resolved_targets, packet_ttl_ms=resolved_ttl_ms,
+        )
+        if ss_hops_pair is not None:
+            ss_hops_only = compute_derived_network_metrics({}, diagnostics={
+                'sum_net_ss_gcs_hops_events': ss_hops_pair[0],
+                'sum_net_ss_gcs_arrivals_events': ss_hops_pair[1],
+            }, total_targets=resolved_targets, packet_ttl_ms=resolved_ttl_ms)
+            if 'ss_avg_hops' in ss_hops_only:
+                derived['ss_avg_hops'] = ss_hops_only['ss_avg_hops']
+        for dk, dv in derived.items():
+            entry[dk] = dv
         windows.append(entry)
 
     output_dir.mkdir(parents=True, exist_ok=True)
     stem = f'training_windows_k{window_size}'
     (output_dir / f'{stem}.json').write_text(json.dumps(windows, indent=2, sort_keys=True), encoding='utf8')
     if windows:
-        fieldnames = list(dict.fromkeys(k for w in windows for k in w.keys()))
+        base_cols = (
+            'window_index',
+            'episode_start',
+            'episode_end',
+            'episodes',
+            'train_outer_step_start',
+            'train_outer_step_end',
+            'mean_episode_return',
+            'iqm_episode_return',
+            'mean_gcs_true_targets',
+            'mean_gcs_uncertainty_sum',
+            'mean_safety_uav_step_events',
+            'full15_success_rate',
+            'gcs_matured_pdr_pct',
+            'gcs_e2e_delay_ms',
+            *DERIVED_NET_KEYS,
+        )
+        all_keys = {k for w in windows for k in w.keys()}
+        fieldnames = [c for c in base_cols if c in all_keys] + sorted(all_keys - set(base_cols))
         with (output_dir / f'{stem}.csv').open('w', newline='', encoding='utf8') as handle:
             writer = csv.DictWriter(handle, fieldnames=fieldnames)
             writer.writeheader()

@@ -21,6 +21,13 @@ SUM_KEYS: tuple[tuple[str, str], ...] = (
     ('env_avoidable_radio_j', 'sum_env_avoidable_radio_j'),
     ('net_retry_events', 'sum_net_retry_events'),
     ('net_drop_events', 'sum_net_drop_events'),
+    ('net_gcs_arrivals_events', 'sum_net_gcs_arrivals_events'),
+    ('net_gcs_hops_events', 'sum_net_gcs_hops_events'),
+    ('net_ss_gcs_offered_events', 'sum_net_ss_gcs_offered_events'),
+    ('net_ss_gcs_received_events', 'sum_net_ss_gcs_received_events'),
+    ('net_ss_gcs_arrivals_events', 'sum_net_ss_gcs_arrivals_events'),
+    ('net_ss_gcs_delay_us_events', 'sum_net_ss_gcs_delay_us_events'),
+    ('net_ss_gcs_hops_events', 'sum_net_ss_gcs_hops_events'),
 )
 
 FINAL_KEYS: tuple[tuple[str, str], ...] = (
@@ -46,8 +53,8 @@ class EpisodeDiagnosticsV425:
         self.envs = int(envs)
         self.log_interval = int(log_interval)
         self.device = device
-        self.accum = torch.zeros((self.envs, NUM_SUM), device=device, dtype=torch.float32)
-        self.stage = torch.zeros((self.log_interval, self.envs, NUM_TOTAL), device=device, dtype=torch.float32)
+        self.accum = torch.zeros((self.envs, NUM_SUM), device=device, dtype=torch.float64)
+        self.stage = torch.zeros((self.log_interval, self.envs, NUM_TOTAL), device=device, dtype=torch.float64)
         self.has_data = torch.zeros(self.log_interval, device=device, dtype=torch.bool)
 
     @torch.no_grad()
@@ -60,7 +67,7 @@ class EpisodeDiagnosticsV425:
         for idx, (src_key, _) in enumerate(SUM_KEYS):
             val = step_values.get(src_key)
             if val is not None:
-                self.accum[:, idx].add_(val.detach().to(device=self.device, dtype=torch.float32))
+                self.accum[:, idx].add_(val.detach().to(device=self.device, dtype=torch.float64))
         row = self.stage[slot]
         t_mask = terminal[:, None]
         row[:, :NUM_SUM].copy_(torch.where(t_mask, self.accum, 0.0))
@@ -68,7 +75,7 @@ class EpisodeDiagnosticsV425:
             val = step_values.get(src_key)
             col = NUM_SUM + offset
             if val is not None:
-                row[:, col].copy_(torch.where(terminal, val.detach().to(device=self.device, dtype=torch.float32), 0.0))
+                row[:, col].copy_(torch.where(terminal, val.detach().to(device=self.device, dtype=torch.float64), 0.0))
             else:
                 row[:, col].zero_()
         self.has_data[slot] = True
@@ -86,7 +93,7 @@ class EpisodeDiagnosticsV425:
 
     def state_dict(self) -> dict[str, Any]:
         return {
-            'schema': 'V425_EPISODE_DIAGNOSTICS_1',
+            'schema': 'V425_EPISODE_DIAGNOSTICS_2',
             'envs': self.envs,
             'log_interval': self.log_interval,
             'accum': self.accum.detach().cpu().clone(),
@@ -95,10 +102,15 @@ class EpisodeDiagnosticsV425:
         }
 
     def load_state_dict(self, state: dict[str, Any]) -> None:
-        if (state.get('schema') != 'V425_EPISODE_DIAGNOSTICS_1'
+        if (not isinstance(state, dict)
+                or state.get('schema') != 'V425_EPISODE_DIAGNOSTICS_2'
                 or state.get('envs') != self.envs
-                or state.get('log_interval') != self.log_interval):
+                or state.get('log_interval') != self.log_interval
+                or 'accum' not in state or 'stage' not in state or 'has_data' not in state
+                or tuple(state['accum'].shape) != tuple(self.accum.shape)
+                or tuple(state['stage'].shape) != tuple(self.stage.shape)
+                or tuple(state['has_data'].shape) != tuple(self.has_data.shape)):
             raise ValueError('Incompatible V425 episode diagnostics checkpoint state')
-        self.accum.copy_(state['accum'].to(self.device))
-        self.stage.copy_(state['stage'].to(self.device))
-        self.has_data.copy_(state['has_data'].to(self.device))
+        self.accum.copy_(state['accum'].to(device=self.device, dtype=torch.float64))
+        self.stage.copy_(state['stage'].to(device=self.device, dtype=torch.float64))
+        self.has_data.copy_(state['has_data'].to(device=self.device, dtype=torch.bool))

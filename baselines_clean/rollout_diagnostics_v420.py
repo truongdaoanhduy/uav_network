@@ -19,6 +19,9 @@ NET_COUNTERS={'retry':'stats_retry','drop':'stats_drop','ttl':'stats_ttl','loop'
               'gcs_offered':'pdr_gcs_offered','gcs_received':'pdr_gcs_received',
               'control_generated':'stats_control_generated_v312',
               'gcs_delay_us':'stats_gcs_delivery_delay_us_v312','gcs_bits':'stats_gcs_delivery_bits_v312'}
+from baselines_clean.network_metrics_v425 import resolve_steady_state_start_s
+
+STEADY_STATE_NET_COUNTERS=('gcs_offered','gcs_received','gcs_arrivals','gcs_delay_us','gcs_hops')
 INFO_KEYS=('aoi','alive_count','energy_j','battery_delta_j','retirement_writeoff_j',
            'radio_energy_j','avoidable_radio_j','gcs_tx_count','gcs_information_gain')
 ENV_DIAGNOSTICS=tuple('reward_'+k for k in REWARD_NAMES)+(
@@ -28,7 +31,7 @@ ENV_DIAGNOSTICS=tuple('reward_'+k for k in REWARD_NAMES)+(
     'terminal_horizon','terminal_mac_overflow',
     'local_any_uav_true_targets','local_uav_uncertainty_sum_mean','local_gcs_target_gap',
     'reward_live_confirmation_adjustment','live_confirmation_drop_events','live_confirmation_reacquired_events',
-)+tuple('net_'+k+'_events' for k in NET_COUNTERS)+tuple('env_'+k for k in INFO_KEYS)
+)+tuple('net_'+k+'_events' for k in NET_COUNTERS)+tuple('net_ss_'+k+'_events' for k in STEADY_STATE_NET_COUNTERS)+tuple('env_'+k for k in INFO_KEYS)
 
 
 class RolloutDiagnosticsV420:
@@ -76,8 +79,17 @@ class RolloutDiagnosticsV420:
             now=wp.to_torch(getattr(net,attr)).to(torch.int64)
             old=self.previous.get(key)
             delta=now if old is None else now-old
-            values['net_'+key+'_events']=delta.float()
+            values['net_'+key+'_events']=delta.to(torch.float64) if key=='gcs_delay_us' else delta.float()
             self.previous[key]=torch.where(done,torch.zeros_like(now),now).clone()
+        # Post-takeoff steady-state window: t in (ss_start_s, T], where T = horizon * dt_s
+        # and ss_start_s is derived dynamically from launch-ring kinematics on world.params.
+        ep_step=wp.to_torch(b['episode_step']).to(torch.float32)
+        dt_s=float(getattr(p,'dt_s',1.0))
+        ss_start_s=resolve_steady_state_start_s(p)
+        steady=(ep_step*dt_s)>(ss_start_s+1e-6)
+        for key in STEADY_STATE_NET_COUNTERS:
+            src=values['net_'+key+'_events']
+            values['net_ss_'+key+'_events']=torch.where(steady,src,0.0)
         # Copies own storage: the caller resets the original Warp buffers next.
         self.values={k:v.detach().clone() for k,v in values.items()}
         return self.values

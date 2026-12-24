@@ -19,7 +19,7 @@ from uuid import uuid4
 from baselines_clean.v419_actor_bank import _atomic_json
 from baselines_clean.rollout_diagnostics_v420 import ENV_DIAGNOSTICS
 from baselines_clean.wandb_delivery_v420 import SafeWandbDeliveryV420
-from baselines_clean.network_metrics_v425 import DERIVED_NET_KEYS, compute_derived_network_metrics
+from baselines_clean.network_metrics_v425 import DERIVED_NET_KEYS, WANDB_NET_KEYS, compute_derived_network_metrics
 
 SCHEMA='V419_WANDB_PLOTS_THREE_SECTIONS_1'
 SECTIONS=('Training','Evaluation','Test')
@@ -74,7 +74,7 @@ WANDB_ESSENTIAL_CORE=(
     'gcs_confirmed_targets','gcs_false_positive_cells',
     'gcs_uncertainty_sum','safety_violations',
     'gcs_matured_pdr_pct','gcs_e2e_delay_ms',
-    *DERIVED_NET_KEYS,
+    *WANDB_NET_KEYS,
 )
 WANDB_ESSENTIAL_KEYS=frozenset(
     {'env_step','Training/vector_step','Training/critic_loss','Training/actor_loss',
@@ -113,7 +113,9 @@ def scalar(value: Any, *, name: str) -> float | None:
 def training_point(window:dict, *,step:int, critic_loss:float|None=None,
                    actor_loss:float|None=None, step_reward:float|None=None,
                    sps:float|None=None,updates:int|None=None,
-                   extra:dict[str,float]|None=None)->dict:
+                   extra:dict[str,float]|None=None,
+                   total_targets:float|None=None,
+                   packet_ttl_ms:float|None=None)->dict:
     if step!=int(window['train_outer_step_end']) or step<1:
         raise ValueError('Training W&B point must match completed log window')
     pt={'Training/vector_step':step}
@@ -138,12 +140,16 @@ def training_point(window:dict, *,step:int, critic_loss:float|None=None,
     for target,value in optional.items():
         v=scalar(value,name=target)
         if v is not None:pt['Training/'+target]=v
-    for k,v in compute_derived_network_metrics(window,step_extra=extra).items():
+    derived_kw:dict[str,Any]={}
+    if total_targets is not None:derived_kw['total_targets']=total_targets
+    if packet_ttl_ms is not None:derived_kw['packet_ttl_ms']=packet_ttl_ms
+    for k,v in compute_derived_network_metrics(window,step_extra=extra,**derived_kw).items():
         pt['Training/'+k]=v
     return pt
 
 
-def evaluation_points(plot_rows:list[dict])->list[dict]:
+def evaluation_points(plot_rows:list[dict],*,total_targets:float|None=None,
+                      packet_ttl_ms:float|None=None)->list[dict]:
     """Caller MUST validate Actor150 manifest + Val100 source before calling."""
     result=[]
     last=-1
@@ -169,13 +175,18 @@ def evaluation_points(plot_rows:list[dict])->list[dict]:
         for key,value in m.get('diagnostics',{}).items():
             v=scalar(value,name=key)
             if v is not None:point['Evaluation/'+key]=v
-        for k,v in compute_derived_network_metrics(m,diagnostics=m.get('diagnostics')).items():
+        derived_kw:dict[str,Any]={}
+        if total_targets is not None:derived_kw['total_targets']=total_targets
+        if packet_ttl_ms is not None:derived_kw['packet_ttl_ms']=packet_ttl_ms
+        for k,v in compute_derived_network_metrics(m,diagnostics=m.get('diagnostics'),**derived_kw).items():
             point['Evaluation/'+k]=v
         result.append(point)
     return result
 
 
-def build_test_payload(test_record:dict,best_record:dict,*,wandb_module:Any)->dict:
+def build_test_payload(test_record:dict,best_record:dict,*,wandb_module:Any,
+                       total_targets:float|None=None,
+                       packet_ttl_ms:float|None=None)->dict:
     """One KPI/one best step + six histogram panels from *1000* heldout worlds.
 
     Only histogram *bins/counts* leave the machine, never test JSONL or raw
@@ -206,7 +217,10 @@ def build_test_payload(test_record:dict,best_record:dict,*,wandb_module:Any)->di
     for key,value in metrics.get('diagnostics',{}).items():
         v=scalar(value,name=key)
         if v is not None:pt['Test/'+key]=v
-    for k,v in compute_derived_network_metrics(metrics,diagnostics=metrics.get('diagnostics')).items():
+    derived_kw:dict[str,Any]={}
+    if total_targets is not None:derived_kw['total_targets']=total_targets
+    if packet_ttl_ms is not None:derived_kw['packet_ttl_ms']=packet_ttl_ms
+    for k,v in compute_derived_network_metrics(metrics,diagnostics=metrics.get('diagnostics'),**derived_kw).items():
         pt['Test/'+k]=v
     import numpy as np
     rows=metrics['episode_records']

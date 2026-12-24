@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
+import numbers
 from pathlib import Path
 import sys
 
@@ -18,6 +20,12 @@ if str(ROOT) not in sys.path:
 
 from baselines_clean.v419_wandb_three_sections import (
     ThreeSectionWandb,training_point,evaluation_points,build_test_payload,
+)
+from baselines_clean.network_metrics_v425 import (
+    compute_derived_network_metrics,
+    load_runtime_contract,
+    resolve_packet_ttl_ms,
+    resolve_total_targets,
 )
 from baselines_clean.v419_actor_bank import read_bank
 from baselines_clean.journal_v420 import read_jsonl_lines
@@ -31,6 +39,10 @@ def local_phase_data(run_dir:Path, *,phase:str='all',eval_dir:Path|None=None)->d
         raise ValueError('Unexpected W&B phase')
     requested=lambda p:phase in ('all',p)
     result=dict(training=[],evaluation=[],test=None,best=None)
+    ed=Path(eval_dir).expanduser().resolve() if eval_dir is not None else root/'deferred_val100_test1000'
+    contract=load_runtime_contract(root,ed)
+    total_targets=resolve_total_targets(contract=contract)
+    packet_ttl_ms=resolve_packet_ttl_ms(contract=contract)
     tp=root/'fig10_training_windows.jsonl'
     diagnostics=root/'training_diagnostics.jsonl'
     if requested('training'):
@@ -38,13 +50,29 @@ def local_phase_data(run_dir:Path, *,phase:str='all',eval_dir:Path|None=None)->d
         have_diagnostics=diagnostics.exists() or has_archives(diagnostics)
         for line in read_jsonl_lines(diagnostics if have_diagnostics else tp):
             record=json.loads(line)
-            point=record['point'] if have_diagnostics else training_point(
-                record,step=int(record['train_outer_step_end']))
+            if have_diagnostics:
+                point=dict(record['point'])
+                ext={k.removeprefix('Training/'):v for k,v in point.items() if isinstance(k,str) and k.startswith('Training/')}
+                for dk,dv in compute_derived_network_metrics(
+                    {},step_extra=ext,total_targets=total_targets,packet_ttl_ms=packet_ttl_ms
+                ).items():
+                    if isinstance(dv,bool) or not isinstance(dv,numbers.Real):
+                        continue
+                    try:
+                        fv=float(dv)
+                    except OverflowError:
+                        continue
+                    if math.isfinite(fv):
+                        point['Training/'+dk]=fv
+            else:
+                point=training_point(
+                    record,step=int(record['train_outer_step_end']),
+                    total_targets=total_targets,packet_ttl_ms=packet_ttl_ms,
+                )
             step=int(point['Training/vector_step'])
             if step<=previous:raise ValueError('Training plot windows not strictly ascending')
             previous=step
             result['training'].append(point)
-    ed=Path(eval_dir).expanduser().resolve() if eval_dir is not None else root/'deferred_val100_test1000'
     bp=root/'actor_bank'
     if requested('evaluation') and ((ed/'validation_snapshots.jsonl').exists()
                                     or has_archives(ed/'validation_snapshots.jsonl')):
@@ -54,7 +82,9 @@ def local_phase_data(run_dir:Path, *,phase:str='all',eval_dir:Path|None=None)->d
         rows=_read_completed_validation(ed/'validation_snapshots.jsonl',bank,episodes=100)
         if len(rows)!=len(bank['snapshots']):
             raise ValueError('All Actor150 Val100 snapshots must exist before plotting')
-        result['evaluation']=evaluation_points(rows)
+        result['evaluation']=evaluation_points(
+            rows,total_targets=total_targets,packet_ttl_ms=packet_ttl_ms,
+        )
     if requested('test') and (ed/'complete.json').is_file():
         summary=json.loads((ed/'complete.json').read_text(encoding='utf8'))
         if (summary.get('status')!='COMPLETE' or summary.get('heldout_episodes')!=1000
@@ -103,7 +133,13 @@ def sync(*,run_dir:Path,project:str,entity:str|None=None,name:str|None=None,
         evaluation_uploaded=reporter.emit_evaluation(local['evaluation'])
         test_uploaded=False
         if local['test'] is not None:
-            payload=build_test_payload(local['test'],local['best'],wandb_module=reporter.wandb)
+            ed=Path(eval_dir).expanduser().resolve() if eval_dir is not None else root/'deferred_val100_test1000'
+            contract=load_runtime_contract(root,ed)
+            payload=build_test_payload(
+                local['test'],local['best'],wandb_module=reporter.wandb,
+                total_targets=resolve_total_targets(contract=contract),
+                packet_ttl_ms=resolve_packet_ttl_ms(contract=contract),
+            )
             test_uploaded=reporter.emit_test(payload)
     finally:
         if own_reporter:reporter.close()
