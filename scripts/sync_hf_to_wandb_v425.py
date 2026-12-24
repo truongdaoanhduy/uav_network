@@ -58,42 +58,35 @@ def scalar(value: Any, *, name: str) -> float | None:
     return float(value)
 
 
+def _derived_kw(total_targets: float | None, packet_ttl_ms: float | None) -> dict[str, Any]:
+    kw: dict[str, Any] = {}
+    if total_targets is not None:
+        kw['total_targets'] = total_targets
+    if packet_ttl_ms is not None:
+        kw['packet_ttl_ms'] = packet_ttl_ms
+    return kw
+
+
 def training_point(
-    window: dict[str, Any],
-    *,
-    step: int,
-    step_extra: dict[str, Any] | None = None,
-    total_targets: float | None = None,
-    packet_ttl_ms: float | None = None,
+    window: dict[str, Any], *, step: int, step_extra: dict[str, Any] | None = None,
+    total_targets: float | None = None, packet_ttl_ms: float | None = None,
 ) -> dict[str, float]:
     pt: dict[str, float] = {'Training/vector_step': float(step)}
     for src, target in TRAIN_KEYS.items():
         v = scalar(window.get(src), name=target)
         if v is not None:
             pt['Training/' + target] = v
-    derived_kw: dict[str, Any] = {}
-    if total_targets is not None:
-        derived_kw['total_targets'] = total_targets
-    if packet_ttl_ms is not None:
-        derived_kw['packet_ttl_ms'] = packet_ttl_ms
-    for k, v in compute_derived_network_metrics(window, step_extra=step_extra, **derived_kw).items():
+    for k, v in compute_derived_network_metrics(window, step_extra=step_extra, **_derived_kw(total_targets, packet_ttl_ms)).items():
         pt['Training/' + k] = v
     return pt
 
 
 def evaluation_points(
-    plot_rows: list[dict[str, Any]],
-    *,
-    total_targets: float | None = None,
-    packet_ttl_ms: float | None = None,
+    plot_rows: list[dict[str, Any]], *, total_targets: float | None = None, packet_ttl_ms: float | None = None,
 ) -> list[dict[str, float]]:
     result: list[dict[str, float]] = []
     last = -1
-    derived_kw: dict[str, Any] = {}
-    if total_targets is not None:
-        derived_kw['total_targets'] = total_targets
-    if packet_ttl_ms is not None:
-        derived_kw['packet_ttl_ms'] = packet_ttl_ms
+    dkw = _derived_kw(total_targets, packet_ttl_ms)
     for record in plot_rows:
         step = int(record['vector_step'])
         if step <= last or step < 0:
@@ -105,7 +98,7 @@ def evaluation_points(
             v = scalar(m.get(src), name=src)
             if v is not None:
                 point['Evaluation/' + name] = v
-        for k, v in compute_derived_network_metrics(m, diagnostics=m.get('diagnostics'), **derived_kw).items():
+        for k, v in compute_derived_network_metrics(m, diagnostics=m.get('diagnostics'), **dkw).items():
             point['Evaluation/' + k] = v
         result.append(point)
     return result
@@ -152,35 +145,39 @@ def _read_jsonl_or_shards(path: Path) -> list[dict[str, Any]]:
     return records
 
 
+def _backfill_spool_section(
+    merged: dict[str, float], pt: dict[str, Any], prefix: str,
+    total_targets: float, packet_ttl_ms: float,
+) -> dict[str, float]:
+    ext = {k.removeprefix(prefix): v for k, v in merged.items() if isinstance(k, str) and k.startswith(prefix)}
+    for k, v in pt.items():
+        if isinstance(k, str) and k.startswith(prefix):
+            ext.setdefault(k.removeprefix(prefix), v)
+    merged.update(_strict_scalar_dict({
+        prefix + k: v for k, v in compute_derived_network_metrics(
+            {}, step_extra=ext, total_targets=total_targets, packet_ttl_ms=packet_ttl_ms,
+        ).items()
+    }))
+    return merged
+
+
 def _download_prefix_subset(
-    api: Any,
-    repo_id: str,
-    prefix: str,
-    dest: Path,
-    exact_files: tuple[str, ...],
-    shard_dirs: tuple[str, ...],
-    token: str | None = None,
+    api: Any, repo_id: str, prefix: str, dest: Path,
+    exact_files: tuple[str, ...], shard_dirs: tuple[str, ...], token: str | None = None,
 ) -> list[str]:
     from huggingface_hub import hf_hub_download
-
     clean = prefix.strip('/')
     repo_files = api.list_repo_files(repo_id=repo_id, repo_type='dataset')
-    wanted: list[str] = []
-    for f in repo_files:
-        if not f.startswith(clean + '/'):
-            continue
-        rel = f[len(clean) + 1:]
-        if rel in exact_files or (any(rel.startswith(sd) for sd in shard_dirs) and not rel.endswith('.parquet')):
-            wanted.append(f)
+    wanted = [
+        f for f in repo_files if f.startswith(clean + '/') and (
+            (rel := f[len(clean) + 1:]) in exact_files
+            or (any(rel.startswith(sd) for sd in shard_dirs) and not rel.endswith('.parquet'))
+        )
+    ]
     downloaded: list[str] = []
     for remote in sorted(wanted):
         rel = remote[len(clean) + 1:]
-        local_path = hf_hub_download(
-            repo_id=repo_id,
-            repo_type='dataset',
-            filename=remote,
-            token=token,
-        )
+        local_path = hf_hub_download(repo_id=repo_id, repo_type='dataset', filename=remote, token=token)
         target = dest / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(Path(local_path).read_bytes())
@@ -287,42 +284,19 @@ def extract_scalar_series(
             test_point = _strict_scalar_dict(pt_raw)
 
     if train_dir is not None and train_dir.is_dir():
-        spool_rows = _read_jsonl_or_shards(train_dir / 'wandb_pending_scalars.jsonl')
-        for pt in spool_rows:
+        for pt in _read_jsonl_or_shards(train_dir / 'wandb_pending_scalars.jsonl'):
             if 'Training/vector_step' in pt:
                 step = int(pt['Training/vector_step'])
                 merged = dict(train_by_step.get(step, {}))
                 for k, v in _strict_scalar_dict(pt).items():
                     merged.setdefault(k, v)
-                ext = {k.removeprefix('Training/'): v for k, v in merged.items() if isinstance(k, str) and k.startswith('Training/')}
-                for k, v in pt.items():
-                    if isinstance(k, str) and k.startswith('Training/'):
-                        ext.setdefault(k.removeprefix('Training/'), v)
-                derived = _strict_scalar_dict({
-                    'Training/' + k: v
-                    for k, v in compute_derived_network_metrics(
-                        {}, step_extra=ext, total_targets=total_targets, packet_ttl_ms=packet_ttl_ms,
-                    ).items()
-                })
-                merged.update(derived)
-                train_by_step[step] = merged
+                train_by_step[step] = _backfill_spool_section(merged, pt, 'Training/', total_targets, packet_ttl_ms)
             elif 'Evaluation/vector_step' in pt:
                 step = int(pt['Evaluation/vector_step'])
                 merged_e = dict(eval_by_step.get(step, {}))
                 for k, v in _strict_scalar_dict(pt).items():
                     merged_e.setdefault(k, v)
-                ext_e = {k.removeprefix('Evaluation/'): v for k, v in merged_e.items() if isinstance(k, str) and k.startswith('Evaluation/')}
-                for k, v in pt.items():
-                    if isinstance(k, str) and k.startswith('Evaluation/'):
-                        ext_e.setdefault(k.removeprefix('Evaluation/'), v)
-                derived_e = _strict_scalar_dict({
-                    'Evaluation/' + k: v
-                    for k, v in compute_derived_network_metrics(
-                        {}, step_extra=ext_e, total_targets=total_targets, packet_ttl_ms=packet_ttl_ms,
-                    ).items()
-                })
-                merged_e.update(derived_e)
-                eval_by_step[step] = merged_e
+                eval_by_step[step] = _backfill_spool_section(merged_e, pt, 'Evaluation/', total_targets, packet_ttl_ms)
             elif 'Test/best_actor_step' in pt:
                 step_t = int(pt['Test/best_actor_step'])
                 cur_step_t = int(test_point.get('Test/best_actor_step', -1)) if test_point is not None else -1
@@ -334,18 +308,7 @@ def extract_scalar_series(
                     merged_t = _strict_scalar_dict(pt)
                 else:
                     continue
-                ext_t = {k.removeprefix('Test/'): v for k, v in merged_t.items() if isinstance(k, str) and k.startswith('Test/')}
-                for k, v in pt.items():
-                    if isinstance(k, str) and k.startswith('Test/'):
-                        ext_t.setdefault(k.removeprefix('Test/'), v)
-                derived_t = _strict_scalar_dict({
-                    'Test/' + k: v
-                    for k, v in compute_derived_network_metrics(
-                        {}, step_extra=ext_t, total_targets=total_targets, packet_ttl_ms=packet_ttl_ms,
-                    ).items()
-                })
-                merged_t.update(derived_t)
-                test_point = merged_t
+                test_point = _backfill_spool_section(merged_t, pt, 'Test/', total_targets, packet_ttl_ms)
 
     return {
         'meta': meta,
@@ -399,93 +362,54 @@ def _build_strict_settings(wandb_module: Any) -> Any:
 
 
 def push_scalars_to_wandb(
-    series: dict[str, Any],
-    *,
-    project: str,
-    entity: str | None,
-    algo: str,
-    run_name: str,
-    run_id: str | None = None,
-    state_file: Path | None = None,
-    dry_run: bool = False,
-    wandb_module: Any = None,
+    series: dict[str, Any], *, project: str, entity: str | None, algo: str, run_name: str,
+    run_id: str | None = None, state_file: Path | None = None, dry_run: bool = False, wandb_module: Any = None,
 ) -> dict[str, Any]:
     effective_run_id = run_id or deterministic_run_id(entity, project, run_name)
     cursor = _load_cursor(state_file)
-    last_train = int(cursor.get('last_training_step', -1))
-    last_eval = int(cursor.get('last_evaluation_step', -1))
-    test_done = bool(cursor.get('test_published', False))
-
+    last_train, last_eval, test_done = int(cursor.get('last_training_step', -1)), int(cursor.get('last_evaluation_step', -1)), bool(cursor.get('test_published', False))
     train_pts = [pt for pt in series['training'] if int(pt['Training/vector_step']) > last_train]
     eval_pts = [pt for pt in series['evaluation'] if int(pt['Evaluation/vector_step']) > last_eval]
     test_pt = None if test_done else series['test']
     train_envs = int(series['meta'].get('train_envs') or 1024)
-
     summary: dict[str, Any] = {
-        'status': 'DRY_RUN' if dry_run else 'SYNC_DONE',
-        'algo': algo,
-        'project': project,
-        'entity': entity,
-        'run_name': run_name,
-        'run_id': effective_run_id,
-        'training_points': len(train_pts),
-        'evaluation_points': len(eval_pts),
-        'has_test': test_pt is not None,
-        'scalar_only': True,
+        'status': 'DRY_RUN' if dry_run else 'SYNC_DONE', 'algo': algo, 'project': project, 'entity': entity,
+        'run_name': run_name, 'run_id': effective_run_id, 'training_points': len(train_pts),
+        'evaluation_points': len(eval_pts), 'has_test': test_pt is not None, 'scalar_only': True,
     }
     if dry_run:
         return summary
     if not train_pts and not eval_pts and test_pt is None:
         summary['status'] = 'NO_NEW_POINTS'
         return summary
-
     if wandb_module is None:
         import wandb as wandb_module
-
     run = wandb_module.init(
-        project=project,
-        entity=entity,
-        id=effective_run_id,
-        name=run_name,
-        resume='allow',
-        mode='online',
-        job_type='hf_to_wandb_scalar_bridge',
+        project=project, entity=entity, id=effective_run_id, name=run_name,
+        resume='allow', mode='online', job_type='hf_to_wandb_scalar_bridge', save_code=False,
         config={'algo': algo, 'seed': int(series['meta'].get('seed') or 44), 'train_envs': train_envs,
                 'kaggle_account': str(series['meta'].get('kaggle_account') or os.environ.get('KAGGLE_ACCOUNT') or 'local'),
                 **({'num_param': int(series['meta']['num_param'])} if series['meta'].get('num_param') is not None else {})},
-        save_code=False,
         settings=_build_strict_settings(wandb_module),
     )
     try:
         run.define_metric('env_step', hidden=True)
-        for sec, x in (
-            ('Training', 'Training/vector_step'),
-            ('Evaluation', 'Evaluation/vector_step'),
-            ('Test', 'Test/best_actor_step'),
-        ):
+        for sec, x in (('Training', 'Training/vector_step'), ('Evaluation', 'Evaluation/vector_step'), ('Test', 'Test/best_actor_step')):
             run.define_metric(x, hidden=True)
             run.define_metric(sec + '/*', step_metric='env_step', summary=('last' if sec == 'Test' else 'none'))
-
         for pt in train_pts:
-            payload = dict(pt)
             step = int(pt['Training/vector_step'])
-            payload['env_step'] = float(step * train_envs)
-            run.log(payload)
+            run.log({**pt, 'env_step': float(step * train_envs)})
             last_train = max(last_train, step)
         for pt in eval_pts:
-            payload = dict(pt)
             step = int(pt['Evaluation/vector_step'])
-            payload['env_step'] = float(step * train_envs)
-            run.log(payload)
+            run.log({**pt, 'env_step': float(step * train_envs)})
             last_eval = max(last_eval, step)
         if test_pt is not None:
-            payload = dict(test_pt)
-            payload['env_step'] = float(int(test_pt['Test/best_actor_step']) * train_envs)
-            run.log(payload)
+            run.log({**test_pt, 'env_step': float(int(test_pt['Test/best_actor_step']) * train_envs)})
             if hasattr(run, 'summary'):
                 run.summary.update(test_pt)
             test_done = True
-
         if hasattr(run, 'summary'):
             acct = str(series['meta'].get('kaggle_account') or os.environ.get('KAGGLE_ACCOUNT') or 'local')
             np_val = series['meta'].get('num_param')
@@ -494,18 +418,12 @@ def push_scalars_to_wandb(
         summary['wandb_url'] = getattr(run, 'url', None)
     finally:
         run.finish()
-    _save_cursor(state_file, {
-        'run_id': summary['run_id'],
-        'last_training_step': last_train,
-        'last_evaluation_step': last_eval,
-        'test_published': test_done,
-    })
+    _save_cursor(state_file, {'run_id': summary['run_id'], 'last_training_step': last_train, 'last_evaluation_step': last_eval, 'test_published': test_done})
     return summary
 
 
 def sync_once(args: argparse.Namespace) -> dict[str, Any]:
     from huggingface_hub import HfApi, hf_hub_download
-
     token = os.environ.get('HF_TOKEN') or os.environ.get('HUGGINGFACE_HUB_TOKEN')
     api = HfApi(token=token)
     train_prefix = args.train_prefix
@@ -513,7 +431,6 @@ def sync_once(args: argparse.Namespace) -> dict[str, Any]:
         ptr = f'runs/{args.run_name}/LATEST_SESSION.json'
         lp = hf_hub_download(repo_id=args.hf_repo, repo_type='dataset', filename=ptr, token=token)
         train_prefix = str(json.loads(Path(lp).read_text(encoding='utf8'))['prefix']).strip('/')
-
     with tempfile.TemporaryDirectory(prefix='hf2wandb_') as tmp:
         tmp_root = Path(tmp)
         train_dir: Path | None = None
@@ -521,36 +438,21 @@ def sync_once(args: argparse.Namespace) -> dict[str, Any]:
         if train_prefix:
             train_dir = tmp_root / 'train'
             train_dir.mkdir()
-            _download_prefix_subset(
-                api, args.hf_repo, train_prefix, train_dir,
-                LIGHTWEIGHT_TRAIN_FILES, LIGHTWEIGHT_TRAIN_SHARD_DIRS, token=token,
-            )
+            _download_prefix_subset(api, args.hf_repo, train_prefix, train_dir, LIGHTWEIGHT_TRAIN_FILES, LIGHTWEIGHT_TRAIN_SHARD_DIRS, token=token)
         if args.eval_prefix:
             eval_dir = tmp_root / 'eval'
             eval_dir.mkdir()
-            _download_prefix_subset(
-                api, args.hf_repo, args.eval_prefix, eval_dir,
-                LIGHTWEIGHT_EVAL_FILES, LIGHTWEIGHT_EVAL_SHARD_DIRS, token=token,
-            )
+            _download_prefix_subset(api, args.hf_repo, args.eval_prefix, eval_dir, LIGHTWEIGHT_EVAL_FILES, LIGHTWEIGHT_EVAL_SHARD_DIRS, token=token)
         series = extract_scalar_series(train_dir, eval_dir)
-
     algo = args.algo or series['meta'].get('algo') or 'matd3'
     run_name = args.wandb_run_name or series['meta'].get('run_name') or f'{str(algo).upper()}-H200-S44'
     run_id = args.wandb_run_id or deterministic_run_id(args.entity, args.project, str(run_name))
     state_file = None if args.no_state else (args.state_file or _default_state_file(run_id))
     result = push_scalars_to_wandb(
-        series,
-        project=args.project,
-        entity=args.entity,
-        algo=str(algo),
-        run_name=str(run_name),
-        run_id=run_id,
-        state_file=state_file,
-        dry_run=bool(args.dry_run),
+        series, project=args.project, entity=args.entity, algo=str(algo), run_name=str(run_name),
+        run_id=run_id, state_file=state_file, dry_run=bool(args.dry_run),
     )
-    result['hf_repo'] = args.hf_repo
-    result['train_prefix'] = train_prefix
-    result['eval_prefix'] = args.eval_prefix
+    result.update({'hf_repo': args.hf_repo, 'train_prefix': train_prefix, 'eval_prefix': args.eval_prefix})
     return result
 
 
