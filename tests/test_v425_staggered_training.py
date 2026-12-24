@@ -23,14 +23,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_selected_v424_yaml_locks_stagger_phases_4():
     cfg = SelectedBaselineV424.load(ROOT / 'configs/baselines/selected_v424.yaml')
-    assert cfg.horizon == 200
+    assert cfg.horizon == 100
     assert cfg.actor_snapshot_stride == 50
     assert cfg.training_stagger_phases == 4
 
 
 def test_resolve_stagger_phases_validation_and_smoke_clamp():
     cfg = SelectedBaselineV424()
-    assert resolve_stagger_phases(cfg, num_envs=1024, horizon=200, profile='production') == 4
+    assert resolve_stagger_phases(cfg, num_envs=1024, horizon=100, profile='production') == 4
     assert resolve_stagger_phases(cfg, num_envs=8, horizon=8, profile='smoke') == 4
     # Default smoke (num_envs=2, horizon=8) clamps cleanly to 1
     assert resolve_stagger_phases(cfg, num_envs=2, horizon=8, profile='smoke') == 1

@@ -16,7 +16,7 @@ replay_capacity: 1000000
 boundary_capacity: 0
 utd: 4
 tau: 0.01
-horizon: 200
+horizon: 100
 actor_snapshot_stride: 50
 training_stagger_phases: 4
 eval_backend: pool4000
