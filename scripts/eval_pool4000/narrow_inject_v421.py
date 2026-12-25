@@ -11,7 +11,7 @@ from zhang_xue.gpu.network_view_v411_qpush_v67 import NV411_qpush_v67_0,NV411_qp
 
 wp.set_module_options({"enable_backward":False})
 
-ORIGINS={'research/zhang_xue/src/zhang_xue/gpu/kernels/inject_v67.py': '57e60522c26c97ace32a8b9b292a4fb7b75fc41ae95847e6a473724392b839b2', 'research/zhang_xue/src/zhang_xue/gpu/kernels/inject_payload_v388.py': '3d33c5b2e258a2f6aa5f0462aa0a9c1d18ce9ef6cb840cd7733ee8c9b119ccef', 'research/zhang_xue/src/zhang_xue/gpu/state_v67.py': '5dc103f739f6ee7744060f6e2a23878d659b641684e5902f2eff210e076e83c9'}
+ORIGINS={'research/zhang_xue/src/zhang_xue/gpu/kernels/inject_v67.py': '57e60522c26c97ace32a8b9b292a4fb7b75fc41ae95847e6a473724392b839b2', 'research/zhang_xue/src/zhang_xue/gpu/kernels/inject_payload_v388.py': '3d33c5b2e258a2f6aa5f0462aa0a9c1d18ce9ef6cb840cd7733ee8c9b119ccef', 'research/zhang_xue/src/zhang_xue/gpu/state_v67.py': '188e2550f0b4bc8b19ab8a039fb5190c7ba9680494de7b1f7cb85d53594769cf'}
 INJECT_FIELDS=('ack_origin_gen', 'active_slot', 'frozen', 'hello_rng', 'ledger_gen', 'ledger_neg', 'ledger_pos', 'next_pid', 'next_seq', 'now', 'overflow', 'pdr_cohort_v308_enabled', 'pdr_expiry', 'pdr_expiry_v308', 'pdr_gcs_admitted', 'pdr_gcs_offered', 'pdr_invalid', 'pdr_offer_idx', 'pdr_seq', 'pdr_seq_v308', 'pending_dst', 'pending_entries', 'pending_expiry', 'pending_seq', 'pending_valid', 'pending_word0', 'pending_word1', 'q_arrival', 'q_count', 'q_dst', 'q_entries', 'q_expiry', 'q_hops', 'q_order', 'q_pid', 'q_seq', 'q_src', 'q_type', 'q_upstream_ttl', 'q_used', 'q_visited', 'q_word0', 'q_word1', 'radio_alive', 'source_bench_enabled', 'state', 'stats_drop', 'tx_arrival_next')
 
 @wp.struct

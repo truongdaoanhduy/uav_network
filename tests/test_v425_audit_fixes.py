@@ -313,3 +313,22 @@ def test_hook_weighting_parity_across_masked_and_unmasked_steps():
     hook.observe({}, env_mask=None)
     # Exact sample-weighted mean across 2 + 4 = 6 env-steps: (4 + 20) / 6 = 4.0
     assert abs(float(hook.sums['env_alive_count']) / float(hook.weights['env_alive_count']) - 4.0) < 1e-9
+def test_narrow_inject_origins_sha256_match():
+    """Ensure NarrowInjectLaunchV421 ORIGINS digests stay synced with GPU state/inject sources."""
+    import ast
+    import hashlib
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    src = (root / "scripts/eval_pool4000/narrow_inject_v421.py").read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    origins = None
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name) and target.id == "ORIGINS":
+                    origins = ast.literal_eval(node.value)
+    assert isinstance(origins, dict) and origins, "ORIGINS dict missing in narrow_inject_v421.py"
+    for rel_path, expected_sha in origins.items():
+        actual_sha = hashlib.sha256((root / rel_path).read_bytes()).hexdigest()
+        assert actual_sha == expected_sha, f"ORIGINS sha256 mismatch for {rel_path}: {actual_sha} != {expected_sha}"
