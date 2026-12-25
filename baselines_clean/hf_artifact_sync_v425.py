@@ -4,7 +4,9 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import random
 import shutil
+import time
 from pathlib import Path
 from typing import Any
 
@@ -131,6 +133,52 @@ def resolve_sync_prefix(root: Path, explicit_prefix: str | None = None) -> str:
     return f'runs/{root.name}'
 
 
+_RETRYABLE_HF_STATUSES = frozenset({409, 412, 429, 500, 502, 503, 504})
+
+
+def _create_commit_with_retry(
+    api: Any,
+    *,
+    repo_id: str,
+    operations: list[Any],
+    commit_message: str,
+    max_attempts: int = 5,
+    base_delay: float = 1.5,
+) -> Any:
+    """Retry transient HF Hub commit conflicts (412/409/429/5xx) when concurrent runs share a repo."""
+    for attempt in range(max_attempts):
+        try:
+            return api.create_commit(
+                repo_id=repo_id,
+                repo_type='dataset',
+                operations=operations,
+                commit_message=commit_message,
+            )
+        except Exception as exc:
+            resp = getattr(exc, 'response', None)
+            status = getattr(resp, 'status_code', None)
+            is_retryable = (
+                (isinstance(status, int) and status in _RETRYABLE_HF_STATUSES)
+                or isinstance(exc, (TimeoutError, ConnectionError))
+            )
+            if not is_retryable or attempt + 1 >= max_attempts:
+                raise
+            retry_after = None
+            headers = getattr(resp, 'headers', None)
+            if headers and 'Retry-After' in headers:
+                try:
+                    retry_after = float(headers['Retry-After'])
+                except (TypeError, ValueError):
+                    retry_after = None
+            delay = (
+                max(0.1, min(retry_after, 60.0))
+                if retry_after is not None
+                else base_delay * (2 ** attempt) + random.uniform(0.0, 0.5)
+            )
+            time.sleep(delay)
+    raise RuntimeError('Unreachable HF commit retry loop')
+
+
 def upload_run_artifacts_v425(
     root: Path | str,
     *,
@@ -154,7 +202,11 @@ def upload_run_artifacts_v425(
     else:
         state = dict(schema='V425_HF_ARTIFACT_SYNC_1', repo_id=repo_id,
                      visibility=visibility, prefix=sync_prefix, files={})
-    if state.get('repo_id') != repo_id or state.get('visibility') != visibility:
+    if (
+        state.get('repo_id') != repo_id
+        or state.get('visibility') != visibility
+        or state.get('prefix') != sync_prefix
+    ):
         state = dict(schema='V425_HF_ARTIFACT_SYNC_1', repo_id=repo_id,
                      visibility=visibility, prefix=sync_prefix, files={})
     if api is None:
@@ -174,6 +226,7 @@ def upload_run_artifacts_v425(
         return dict(state, uploaded=0)
 
     # Batch smaller files together; stream large .pt files via str(path) so RAM stays low.
+    effective_run_name = run_name or logical_run_name_v425(root_path)
     for offset in range(0, len(pending), 32):
         batch = pending[offset:offset + 32]
         ops = []
@@ -197,25 +250,25 @@ def upload_run_artifacts_v425(
             path_in_repo=f'{sync_prefix}/{MANIFEST_FILE}',
             path_or_fileobj=json.dumps(manifest, indent=2, sort_keys=True).encode('utf8'),
         ))
-        if 'session.pt' in merged_files:
+        if 'session.pt' in confirmed:
             pointer = dict(
                 schema='V425_HF_LATEST_SESSION_1',
-                run_name=root_path.name,
+                run_name=effective_run_name,
                 prefix=sync_prefix,
                 step=step,
-                session_sha256=merged_files['session.pt']['sha256'],
+                session_sha256=confirmed['session.pt']['sha256'],
             )
             ops.append(CommitOperationAdd(
                 path_in_repo=(
-                    f'runs/{run_name or logical_run_name_v425(root_path)}/{LATEST_POINTER}'
+                    f'runs/{effective_run_name}/{LATEST_POINTER}'
                     if sync_prefix.startswith('runs/')
                     else (f'{sync_prefix.rsplit("/", 1)[0]}/{LATEST_POINTER}' if '/' in sync_prefix else f'{sync_prefix}/{LATEST_POINTER}')
                 ),
                 path_or_fileobj=json.dumps(pointer, indent=2, sort_keys=True).encode('utf8'),
             ))
-        result = api.create_commit(
+        result = _create_commit_with_retry(
+            api,
             repo_id=repo_id,
-            repo_type='dataset',
             operations=ops,
             commit_message=f'V425 artifact sync {root_path.name} ({len(batch)} files)',
         )

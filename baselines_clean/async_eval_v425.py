@@ -278,8 +278,9 @@ class AsyncVal100DispatcherV425:
         env = os.environ.copy()
         if not self.smoke:
             dev_tag = self.device.replace(':', '_')
+            leaf = f'async_{dev_tag}'
             base_cache = Path(env.get('WARP_CACHE_PATH') or (self.run_root / 'evaluation_workers_v425' / 'warp_cache'))
-            env['WARP_CACHE_PATH'] = str((base_cache / f'async_{dev_tag}').resolve())
+            env['WARP_CACHE_PATH'] = str((base_cache if base_cache.name == leaf else base_cache / leaf).resolve())
         with log_path.open('wb') as log:
             proc = subprocess.Popen(
                 [sys.executable, '-u', '-m', 'scripts.eval_pool4000.wave_process_v425',

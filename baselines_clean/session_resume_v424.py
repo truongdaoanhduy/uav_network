@@ -1,4 +1,5 @@
 """V424 full-session restore, including the contact-aware Top20 contract."""
+import math
 import random
 import numpy as np
 import torch
@@ -34,16 +35,18 @@ def load_full_checkpoint_v424(path, *, args, agent, replay, env, device):
         raise ValueError('V424 resume checkpoint step invalid')
     if args.outer_steps is not None and not saved['step'] < args.outer_steps:
         raise ValueError('V424 resume requires a later target step')
-    target_eps = getattr(args, 'target_episodes', None)
-    if target_eps is not None:
-        saved_eps = int((saved.get('training_fig10_state') or {}).get('total_episodes', 0))
-        if saved_eps >= int(target_eps):
-            raise ValueError('V424 resume requires a higher --target-episodes than checkpoint')
     validate_runtime_versions_v421(saved.get('runtime_versions_v421'), env)
     if bool(args.training_fig10_metrics) != (saved.get('training_fig10_state') is not None):
         raise ValueError('V424 resume Fig10 state mismatch')
     if bool(args.training_top20) != (saved.get('training_top20_state') is not None):
         raise ValueError('V424 resume Top20 state mismatch')
+    target_eps = getattr(args, 'target_episodes', None)
+    if target_eps is not None:
+        if saved.get('training_fig10_state') is None:
+            raise ValueError('V424 resume --target-episodes requires Fig10 state in checkpoint')
+        saved_eps = int(saved['training_fig10_state'].get('total_episodes', 0))
+        if saved_eps >= int(target_eps):
+            raise ValueError('V424 resume requires a higher --target-episodes than checkpoint')
     if saved.get('training_top20_state') is not None:
         expected = checkpoint_top20_metadata(saved)
         contact = saved['experiment_contract'].get('contact_rule', 'v420')
@@ -60,7 +63,9 @@ def load_full_checkpoint_v424(path, *, args, agent, replay, env, device):
     if type(total_updates) is not int or total_updates < 0:
         raise ValueError('V424 resume total_updates invalid')
     best_eval_return = saved.get('best_eval_return')
-    if not isinstance(best_eval_return, (int, float)) or isinstance(best_eval_return, bool):
+    if (not isinstance(best_eval_return, (int, float))
+            or isinstance(best_eval_return, bool)
+            or math.isnan(best_eval_return)):
         raise ValueError('V424 resume best_eval_return invalid')
     rng = saved['rng_states']
     if (device.type == 'cuda') != (rng.get('torch_cuda') is not None):

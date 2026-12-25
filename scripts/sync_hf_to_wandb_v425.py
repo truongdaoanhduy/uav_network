@@ -403,14 +403,14 @@ def push_scalars_to_wandb(
             run.define_metric(sec + '/*', step_metric='env_step', summary=('last' if sec == 'Test' else 'none'))
         for pt in train_pts:
             step = int(pt['Training/vector_step'])
-            run.log({**pt, 'env_step': int(step * train_envs)})
+            run.log({**pt, 'env_step': float(step * train_envs)})
             last_train = max(last_train, step)
         for pt in eval_pts:
             step = int(pt['Evaluation/vector_step'])
-            run.log({**pt, 'env_step': int(step * train_envs)})
+            run.log({**pt, 'env_step': float(step * train_envs)})
             last_eval = max(last_eval, step)
         if test_pt is not None:
-            run.log({**test_pt, 'env_step': int(int(test_pt['Test/best_actor_step']) * train_envs)})
+            run.log({**test_pt, 'env_step': float(int(test_pt['Test/best_actor_step']) * train_envs)})
             if hasattr(run, 'summary'):
                 run.summary.update(test_pt)
             test_done = True

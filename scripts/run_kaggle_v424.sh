@@ -15,14 +15,14 @@ PY="${PY:-python3}"
 ALGO="${ALGO:-matd3}"
 SEED="${SEED:-44}"
 PROFILE="${PROFILE:-production}"
-TARGET_EPISODES="${TARGET_EPISODES:-50000}"
+TARGET_EPISODES="${TARGET_EPISODES:-25000}"
 OUTER_STEPS="${OUTER_STEPS:-}"
 SESSION_CKPT_EVERY="${SESSION_CKPT_EVERY:-1000}"
 DEVICE="${DEVICE:-cuda:0}"
 GPU_DEVICES="${GPU_DEVICES:-auto}"
 ASYNC_EVAL_DEVICE="${ASYNC_EVAL_DEVICE:-auto}"
 WORK_ROOT="${WORK_ROOT:-/kaggle/working/uav_v424}"
-RUN_NAME="${RUN_NAME:-v425_h100_ep50k_s50_st4_${ALGO}_seed${SEED}}"
+RUN_NAME="${RUN_NAME:-v425_h200_ep25k_s50_st4_${ALGO}_seed${SEED}}"
 HF_LOG_REPO="${HF_LOG_REPO:-duy95/uav_v425_baselines}"
 HF_RUN_PREFIX="${HF_RUN_PREFIX:-}"
 RESUME_FROM_HF="${RESUME_FROM_HF:-0}"
@@ -104,7 +104,7 @@ if [[ "$RUN_EVAL" == "1" ]]; then
   # Resolve latest actor_bank (including forked resume directories if any).
   BANK_DIR=""
   if [[ -d "${WORK_ROOT}/${RUN_NAME}" ]]; then
-    BANK_DIR=$(find "${WORK_ROOT}/${RUN_NAME}" -maxdepth 3 -path "*/actor_bank/manifest.json" ! -path "*_hf_resume_stage*" \
+    BANK_DIR=$(find "${WORK_ROOT}/${RUN_NAME}" -maxdepth 4 -path "*/actor_bank/manifest.json" ! -path "${WORK_ROOT}/${RUN_NAME}/*_hf_resume_stage*" \
       -printf "%T@ %h\n" 2>/dev/null | sort -n | tail -n 1 | cut -d' ' -f2- || true)
   fi
   if [[ -z "$BANK_DIR" ]]; then

@@ -201,6 +201,8 @@ def run(args, config):
         _atomic_json(root/name, row); files.append(name); extra_validations.append(row)
         eligible.append((row, snap, top_dir, 'top20_selection_only'))
     selected = sorted(eligible, key=lambda item: rank_validation(item[0]), reverse=True)[:20]
+    if not selected:
+        raise RuntimeError('No eligible validation snapshots for Top20 selection')
     _atomic_json(root/'top20_validation.json', dict(candidates=[item[0] for item in selected],
         ranking='V425_return_first_fair', heldout_used_for_selection=False))
     files.append('top20_validation.json')

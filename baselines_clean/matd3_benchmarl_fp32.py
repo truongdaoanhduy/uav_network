@@ -422,10 +422,10 @@ class CanonicalMATD3FP32(nn.Module):
 
             _foreach_polyak_update(self._target_actor_params,self._actor_params,
                                     self.cfg.tau,active=actor_mask)
-            critic_polyak_active = self._critic_polyak_dirty.clone()
+            critic_polyak_active = self._critic_polyak_dirty & critic_mask
             _foreach_polyak_update(self._target_critic_params,self._critic_params,
                                     self.cfg.tau,active=critic_polyak_active)
-            self._critic_polyak_dirty.zero_()
+            self._critic_polyak_dirty.logical_and_(~critic_polyak_active)
 
         return {
             **diagnostics,

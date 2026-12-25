@@ -292,3 +292,80 @@ def test_hub_preflight_v425_fast_fail_and_skip_create():
     res = preflight_hf_sync_v425('duy95/uav_v425_baselines', visibility='public', api=api)
     assert res == {'user': 'duy95', 'repo_id': 'duy95/uav_v425_baselines', 'visibility': 'public'}
     assert api.created is False
+
+
+def test_hub_sync_resets_state_on_prefix_change_and_retries_412_429(tmp_path, monkeypatch):
+    import baselines_clean.hf_artifact_sync_v425 as sync_mod
+
+    (tmp_path / 'learner.pt').write_bytes(b'learner-v1')
+    (tmp_path / 'session.pt').write_bytes(b'session-v1')
+    monkeypatch.setattr(sync_mod.time, 'sleep', lambda _sec: None)
+
+    class FlakyConflictApi:
+        def __init__(self):
+            self.calls = 0
+            self.commits = []
+
+        def repo_info(self, *, repo_id, repo_type):
+            return SimpleNamespace(private=False)
+
+        def create_commit(self, *, repo_id, repo_type, operations, commit_message):
+            self.calls += 1
+            if self.calls == 1:
+                err = RuntimeError('precondition failed')
+                err.response = SimpleNamespace(status_code=412, headers={})
+                raise err
+            if self.calls == 2:
+                err = RuntimeError('rate limited')
+                err.response = SimpleNamespace(status_code=429, headers={'Retry-After': '0.1'})
+                raise err
+            self.commits.append([op.path_in_repo for op in operations])
+            return SimpleNamespace(oid=f'oid-{self.calls}')
+
+    api = FlakyConflictApi()
+    res1 = upload_run_artifacts_v425(
+        tmp_path, repo_id='duy95/uav_v425_baselines', prefix='runs/a/ckpt',
+        visibility='public', include_session=True, step=50, run_name='a', api=api,
+    )
+    assert res1['uploaded'] == 2
+    assert api.calls == 3
+
+    # Changing prefix on the same directory must reset state and upload both files to new prefix.
+    res2 = upload_run_artifacts_v425(
+        tmp_path, repo_id='duy95/uav_v425_baselines', prefix='runs/b/ckpt',
+        visibility='public', include_session=True, step=50, run_name='b', api=api,
+    )
+    assert res2['uploaded'] == 2
+    assert any(p == 'runs/b/ckpt/session.pt' for p in api.commits[-1])
+    assert any(p == 'runs/b/LATEST_SESSION.json' for p in api.commits[-1])
+
+
+def test_hub_sync_multibatch_latest_pointer_only_in_session_batch(tmp_path):
+    bank = tmp_path / 'actor_bank'
+    bank.mkdir()
+    for i in range(34):
+        (bank / f'actor_step{i:08d}.pt').write_bytes(f'a{i}'.encode())
+    (tmp_path / 'session.pt').write_bytes(b'session-blob')
+
+    commits = []
+
+    class RecordingApi:
+        def repo_info(self, *, repo_id, repo_type):
+            return SimpleNamespace(private=False)
+
+        def create_commit(self, *, repo_id, repo_type, operations, commit_message):
+            commits.append([op.path_in_repo for op in operations])
+            return SimpleNamespace(oid=f'oid-{len(commits)}')
+
+    res = upload_run_artifacts_v425(
+        tmp_path, repo_id='duy95/uav_v425_baselines', prefix='runs/mb/ckpt',
+        visibility='public', include_session=True, step=200, run_name='mb', api=RecordingApi(),
+    )
+    assert res['uploaded'] == 35
+    assert len(commits) == 2
+    # Batch 1 has 32 actor_bank files (no session.pt) -> must NOT write LATEST_SESSION.json
+    assert not any(p.endswith('LATEST_SESSION.json') for p in commits[0])
+    # Batch 2 has session.pt -> MUST write LATEST_SESSION.json
+    assert any(p.endswith('session.pt') for p in commits[1])
+    assert any(p.endswith('LATEST_SESSION.json') for p in commits[1])
+
