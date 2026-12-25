@@ -61,10 +61,9 @@ def rank_training(window: dict, step: int) -> tuple[float, ...]:
         raise ValueError('Top20 matured PDR out of range')
     if delay is not None and float(delay) < 0:
         raise ValueError('Top20 E2E delay out of range')
-    return (tp, -s, -u,
+    return (float(values['mean_episode_return']), tp, -s, -u,
             float(pdr) if pdr is not None else -1.0,
-            -float(delay) if delay is not None else float('-inf'),
-            float(values['mean_episode_return']), -int(step))
+            -float(delay) if delay is not None else float('-inf'), -int(step))
 
 
 def read_top20(root: Path, *, require_complete: bool = True,

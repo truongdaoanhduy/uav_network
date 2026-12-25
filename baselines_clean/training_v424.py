@@ -43,7 +43,7 @@ def effective_args(cli, config):
         training_top20=True,
         xy_geometry='box',
         pre_tanh_reg=(float(config.pre_tanh_reg) if cli.algo == 'matd3' else 0.),
-        reward_scale=(float(config.reward_scale) if cli.algo == 'matd3' else 1.),
+        reward_scale=float(config.reward_scale),
         warmup_outer_steps=4)
     if cli.profile == 'smoke':
         args.__dict__.update(num_envs=2, batch_size=8, replay_capacity=64,
@@ -91,7 +91,8 @@ def run(cli, config):
     try:
         model_extra = (dict(pre_tanh_reg=float(config.pre_tanh_reg),
                             reward_scale=float(config.reward_scale))
-                       if args.algo == 'matd3' else {})
+                       if args.algo == 'matd3'
+                       else dict(reward_scale=float(config.reward_scale)))
         model = build_model_v424(args.algo, device=device, num_agents=6,
             obs_dim=91, cont_dim=5, disc_dim=8,
             hidden_norm=config.hidden_norm, tau=float(config.tau),

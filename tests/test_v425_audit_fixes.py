@@ -332,3 +332,79 @@ def test_narrow_inject_origins_sha256_match():
     for rel_path, expected_sha in origins.items():
         actual_sha = hashlib.sha256((root / rel_path).read_bytes()).hexdigest()
         assert actual_sha == expected_sha, f"ORIGINS sha256 mismatch for {rel_path}: {actual_sha} != {expected_sha}"
+
+def test_masac_reward_scale_parity():
+    """Verify MASAC validates and applies reward_scale symmetrically with MATD3."""
+    import pytest
+    import torch
+    from baselines_clean.models_v424 import build_model_v424
+
+    for bad in (0.0, -0.001, float('nan'), True):
+        with pytest.raises(ValueError, match='reward_scale'):
+            build_model_v424('masac', device='cpu', obs_dim=91, cont_dim=5, disc_dim=8, reward_scale=bad)
+
+    m_scaled = build_model_v424('masac', device='cpu', obs_dim=91, cont_dim=5, disc_dim=8, reward_scale=0.001)
+    assert float(m_scaled.cfg.reward_scale) == 0.001
+    m_raw = build_model_v424('masac', device='cpu', obs_dim=91, cont_dim=5, disc_dim=8, reward_scale=1.0)
+    m_raw.load_state_dict(m_scaled.state_dict())
+
+    torch.manual_seed(0)
+    bsz, n_ag = 8, 6
+    obs = torch.zeros(bsz, n_ag, 91, dtype=torch.float32)
+    obs[..., 9] = 1.0  # alive flag
+    batch = dict(
+        obs=obs,
+        next_obs=obs.clone(),
+        act_cont=torch.zeros(bsz, n_ag, 5, dtype=torch.float32),
+        act_disc=torch.zeros(bsz, n_ag, dtype=torch.int64),
+        reward=torch.full((bsz,), 1000.0, dtype=torch.float32),
+        terminated=torch.ones(bsz, dtype=torch.float32),
+    )
+    out_scaled = m_scaled.update(batch)
+    out_raw = m_raw.update(batch)
+    assert float(out_scaled['critic_loss']) < 10.0
+    assert float(out_raw['critic_loss']) > 100000.0
+
+
+def test_training_v424_effective_args_reward_scale_parity():
+    """Verify training_v424 gives identical reward_scale from config to both MATD3 and MASAC."""
+    from types import SimpleNamespace
+    from pathlib import Path
+    from scripts.presets.selected_v424 import SelectedBaselineV424
+    from baselines_clean.training_v424 import effective_args
+
+    cfg = SelectedBaselineV424.load(Path(__file__).resolve().parents[1] / 'configs/baselines/selected_v424.yaml')
+    a_td3 = effective_args(SimpleNamespace(algo='matd3', profile='smoke', seed=44), cfg)
+    a_sac = effective_args(SimpleNamespace(algo='masac', profile='smoke', seed=44), cfg)
+    assert float(a_td3.reward_scale) == float(cfg.reward_scale) == 0.001
+    assert float(a_sac.reward_scale) == float(cfg.reward_scale) == 0.001
+
+
+def test_return_first_fair_ranking_validation_and_training():
+    """Verify both Val100 and Top20 training rankers prioritize mean_episode_return."""
+    from scripts.v419_deferred_val100_test1000 import rank_validation
+    from baselines_clean.v419_top20_training import rank_training
+
+    rec_high_ret = dict(vector_step=4950, metrics=dict(
+        mean_episode_return=2329.29, mean_gcs_true_targets=12.68,
+        mean_gcs_false_positive_cells=1.03, mean_safety_uav_step_events=120.30,
+        mean_gcs_uncertainty_sum=199.70, gcs_matured_pdr_pct=92.23, gcs_e2e_delay_ms=4.62,
+    ))
+    rec_high_tgt = dict(vector_step=3450, metrics=dict(
+        mean_episode_return=1972.72, mean_gcs_true_targets=14.23,
+        mean_gcs_false_positive_cells=1.42, mean_safety_uav_step_events=161.46,
+        mean_gcs_uncertainty_sum=177.27, gcs_matured_pdr_pct=94.50, gcs_e2e_delay_ms=3.55,
+    ))
+    assert rank_validation(rec_high_ret) > rank_validation(rec_high_tgt)
+
+    w_high_ret = dict(
+        completed_episodes=100, mean_episode_return=2329.29, mean_gcs_true_targets=12.68,
+        mean_safety_uav_step_events=120.30, mean_gcs_uncertainty_sum=199.70,
+        mean_gcs_matured_pdr_pct=92.23, mean_gcs_e2e_delay_ms=4.62,
+    )
+    w_high_tgt = dict(
+        completed_episodes=100, mean_episode_return=1972.72, mean_gcs_true_targets=14.23,
+        mean_safety_uav_step_events=161.46, mean_gcs_uncertainty_sum=177.27,
+        mean_gcs_matured_pdr_pct=94.50, mean_gcs_e2e_delay_ms=3.55,
+    )
+    assert rank_training(w_high_ret, 4950) > rank_training(w_high_tgt, 3450)

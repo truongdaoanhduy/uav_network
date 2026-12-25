@@ -38,17 +38,17 @@ def _finite_val(val, name:str)->float:
     return float(val)
 
 def rank_validation(record:dict)->tuple:
-    """Predeclared mission-first rank; no held-out data touches ranking."""
+    """Predeclared return-first fair rank; no held-out data touches ranking."""
     step=record.get('vector_step')
     if type(step) is not int or step<0:raise ValueError('Invalid validation vector_step')
     m=record['metrics']; pdr=m.get('gcs_matured_pdr_pct'); delay=m.get('gcs_e2e_delay_ms')
-    return (_finite_val(m['mean_gcs_true_targets'],'mean_gcs_true_targets'),
-            -_finite_val(m['mean_gcs_false_positive_cells'],'mean_gcs_false_positive_cells'),
+    return (_finite_val(m['mean_episode_return'],'mean_episode_return'),
+            _finite_val(m['mean_gcs_true_targets'],'mean_gcs_true_targets'),
             -_finite_val(m['mean_safety_uav_step_events'],'mean_safety_uav_step_events'),
+            -_finite_val(m['mean_gcs_false_positive_cells'],'mean_gcs_false_positive_cells'),
             -_finite_val(m['mean_gcs_uncertainty_sum'],'mean_gcs_uncertainty_sum'),
             _finite_val(pdr,'gcs_matured_pdr_pct') if pdr is not None else -1.0,
-            -_finite_val(delay,'gcs_e2e_delay_ms') if delay is not None else float('-inf'),
-            _finite_val(m['mean_episode_return'],'mean_episode_return'),-step)
+            -_finite_val(delay,'gcs_e2e_delay_ms') if delay is not None else float('-inf'),-step)
 
 
 def combine_chunks(chunks:list[dict])->dict:

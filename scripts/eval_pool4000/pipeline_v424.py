@@ -202,7 +202,7 @@ def run(args, config):
         eligible.append((row, snap, top_dir, 'top20_selection_only'))
     selected = sorted(eligible, key=lambda item: rank_validation(item[0]), reverse=True)[:20]
     _atomic_json(root/'top20_validation.json', dict(candidates=[item[0] for item in selected],
-        ranking='V419_predeclared_mission_first', heldout_used_for_selection=False))
+        ranking='V425_return_first_fair', heldout_used_for_selection=False))
     files.append('top20_validation.json')
     winner, snapshot, winner_dir, origin = selected[0]
     print(json.dumps(dict(phase='test', device=eval_devices[0], episodes=tests,

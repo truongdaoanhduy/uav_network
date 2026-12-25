@@ -201,6 +201,7 @@ class MASACConfig:
     auto_alpha: bool = True
     gumbel_tau: float = 1.0
     grad_clip_norm: float = 10.0
+    reward_scale: float = 1.0
     motion_dim: int = 2
     alive_obs_idx: Optional[int] = 9
     power_cap_w: float = 0.1
@@ -223,7 +224,7 @@ class MASACUpdateMixinV414:
         next_obs = batch["next_obs"].to(dtype=torch.float32)
         act_cont = batch["act_cont"].to(dtype=torch.float32)
         bsz = obs.shape[0]
-        reward = batch["reward"].to(dtype=torch.float32)
+        reward = batch["reward"].to(dtype=torch.float32) * float(self.cfg.reward_scale)
         terminated = batch["terminated"].to(dtype=torch.float32).reshape(bsz)
         valid_sample = batch.get("valid_mask", None)
         if valid_sample is not None:

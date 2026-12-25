@@ -20,6 +20,8 @@ class CanonicalMASACFP32(MASACUpdateMixinV414,nn.Module):
             merged.update(kwargs)
             config = MASACConfig(**merged)
 
+        if isinstance(config.reward_scale, bool) or not math.isfinite(float(config.reward_scale)) or float(config.reward_scale) <= 0.0:
+            raise ValueError(f"reward_scale must be finite and positive, got {config.reward_scale!r}")
         self.cfg = config
         self.device = torch.device(device)
         self.num_agents = int(config.num_agents)
