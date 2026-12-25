@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_selected_v424_yaml_locks_stagger_phases_4():
     cfg = SelectedBaselineV424.load(ROOT / 'configs/baselines/selected_v424.yaml')
-    assert cfg.horizon == 100
+    assert cfg.horizon == 200
     assert cfg.actor_snapshot_stride == 50
     assert cfg.training_stagger_phases == 4
 

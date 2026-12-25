@@ -60,8 +60,8 @@ def evaluate_wave_local(bank_dir, bank, architecture, snapshots, *, device, epis
     if architecture.get('source_digest') != _baseline_source_digest():
         raise ValueError('V424 actor architecture source mismatch')
     device = resolve_device(str(device))
-    if not smoke and (device.type != 'cuda' or episodes not in (100, 1000)):
-        raise ValueError('Production evaluation requires CUDA and Val100/Test1000 cohorts')
+    if not smoke and (device.type != 'cuda' or episodes not in (100, 1000, 4000)):
+        raise ValueError('Production evaluation requires CUDA and Val100/Test1000/Test4000 cohorts')
     size = len(snapshots) * episodes
     if (not snapshots or size < 1 or size % episodes
             or len(snapshots) > size // episodes or (not smoke and size > 4000)):
