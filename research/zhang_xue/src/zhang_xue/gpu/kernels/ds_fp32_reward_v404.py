@@ -158,8 +158,9 @@ if HAS_WARP:
                         tp[e, cid] = wp.uint8(1)
                         trigger_rx=net.gcs_trigger_rx_us[e,cid]
                         trigger_gen=int(net.gcs_trigger_gen[e,cid])
-                        rx_t=float(trigger_rx-net.mission_epoch_us[e])/1.0e6 if trigger_rx>=0 else float(t)
-                        gen_t=float(trigger_gen) if trigger_gen>=0 else float(net.gcs_latest[e,cid])
+                        rx_t=float(trigger_rx-net.mission_epoch_us[e])/1.0e6 if trigger_rx>=net.mission_epoch_us[e] else float(t)
+                        last_t=int(net.gcs_latest[e,cid])
+                        gen_t=float(trigger_gen) if trigger_gen>=0 else (float(last_t) if last_t>=0 else rx_t)
                         delay = wp.max(0.0, rx_t - gen_t)
                         delivered += r_tp + w_aoi * wp.exp(-delay / ref_age)
                 elif truth[e, cid] == wp.uint8(0) and fp[e, cid] == wp.uint8(0):

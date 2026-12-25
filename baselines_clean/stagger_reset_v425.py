@@ -57,6 +57,18 @@ def stagger_reset_mask(
     return (env_ids % phases == cohort) & (~done.to(torch.bool))
 
 
+def stagger_active_diag_mask(
+    step: int, *, num_envs: int, horizon: int, phases: int, device: torch.device,
+) -> torch.Tensor | None:
+    """True for envs NOT in a pre-stagger warmup segment that will be cut short."""
+    if phases <= 1 or step <= 0 or step >= horizon:
+        return None
+    stride = horizon // phases
+    env_ids = torch.arange(num_envs, device=device, dtype=torch.int64)
+    cohorts = env_ids % phases
+    return (cohorts == 0) | (step > cohorts * stride)
+
+
 def apply_stagger_reset_v425(
     env,
     obs: torch.Tensor,
@@ -74,7 +86,11 @@ def apply_stagger_reset_v425(
 
     mask_u8 = mask_bool.to(dtype=torch.uint8).contiguous()
     mask_wp = wp.from_torch(mask_u8)
-    env.world._reset_with_device_mask(mask_wp)
+    env.world._suppress_v313_record_once = True
+    try:
+        env.world._reset_with_device_mask(mask_wp)
+    finally:
+        env.world._suppress_v313_record_once = False
 
     mask_2d = mask_bool.unsqueeze(-1)
     with torch.inference_mode(False), torch.no_grad():
@@ -88,7 +104,8 @@ def apply_stagger_reset_v425(
         refreshed = env._read_obs(only_reset_mask=mask_wp)
     else:
         refreshed = env._read_obs()
-    new_obs = torch.where(mask_2d.unsqueeze(-1), refreshed, obs)
+    obs_mask = mask_bool.view(mask_bool.shape[0], *([1] * (obs.ndim - 1)))
+    new_obs = torch.where(obs_mask, refreshed, obs)
 
     if fig is not None:
         fig.reset_accumulators(mask_bool)

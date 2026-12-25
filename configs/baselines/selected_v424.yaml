@@ -30,4 +30,7 @@ boundary_mode: hard
 ds_fusion_mode: zhang_max
 e_max_j: 220000.0
 battery_drain_enabled: false
+continuous_aoi_penalty_w: 10.0
+lambda_b: 100.0
+w_aoi: 2.0
 matd3_xy_mapping: box_tanh

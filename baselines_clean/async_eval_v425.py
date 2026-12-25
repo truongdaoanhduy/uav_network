@@ -90,6 +90,7 @@ def load_verified_precomputed_val(
     world_contract: dict,
     episodes: int,
     seed: int,
+    scenario_contract: dict | None = None,
 ) -> dict | None:
     """Return a cryptographically verified precomputed Val100 row, or None."""
     path = precomputed_val_dir(run_root) / f'validation_step{int(snapshot["vector_step"]):08d}.json'
@@ -104,6 +105,7 @@ def load_verified_precomputed_val(
             or row.get('actor_sha256') != snapshot.get('sha256')
             or row.get('evaluation_source_digest') != evaluator
             or row.get('world_contract') != world_contract
+            or (scenario_contract is not None and row.get('scenario_contract') != scenario_contract)
             or row.get('requested_episodes') != episodes
             or row.get('eval_seed_base') != seed
             or row.get('batchnorm_buffers_unchanged') is not True
@@ -127,7 +129,10 @@ class AsyncVal100DispatcherV425:
         smoke: bool,
         e_max_j: float | None,
         batch_size: int,
-        battery_drain_enabled: bool = False,
+        battery_drain_enabled: bool | None = None,
+        continuous_aoi_penalty_w: float | None = None,
+        lambda_b: float | None = None,
+        w_aoi: float | None = None,
         on_results=None,
     ) -> None:
         from scripts.eval_pool4000.coordinator import evaluation_source_digest
@@ -140,7 +145,21 @@ class AsyncVal100DispatcherV425:
         self.seed = int(seed)
         self.smoke = bool(smoke)
         self.e_max_j = e_max_j
-        self.battery_drain_enabled = bool(battery_drain_enabled)
+        from scripts.eval_pool4000.wave_process_v425 import _resolve_comm_params
+        (
+            self.battery_drain_enabled,
+            self.continuous_aoi_penalty_w,
+            self.lambda_b,
+            self.w_aoi,
+        ) = _resolve_comm_params(
+            dict(
+                battery_drain_enabled=battery_drain_enabled,
+                continuous_aoi_penalty_w=continuous_aoi_penalty_w,
+                lambda_b=lambda_b,
+                w_aoi=w_aoi,
+            ),
+            architecture,
+        )
         self.batch_size = max(1, int(batch_size))
         self.evaluator = evaluation_source_digest()
         self.out_dir = precomputed_val_dir(self.run_root)
@@ -228,6 +247,7 @@ class AsyncVal100DispatcherV425:
             existing = load_verified_precomputed_val(
                 self.run_root, snapshot=snap, evaluator=self.evaluator,
                 world_contract=self.architecture['world_contract'],
+                scenario_contract=self.architecture.get('scenario_contract'),
                 episodes=self.episodes, seed=self.seed,
             )
             if existing is not None:
@@ -247,6 +267,8 @@ class AsyncVal100DispatcherV425:
             device=self.device, episodes=self.episodes,
             seed=self.seed, smoke=self.smoke, e_max_j=self.e_max_j,
             battery_drain_enabled=self.battery_drain_enabled,
+            continuous_aoi_penalty_w=self.continuous_aoi_penalty_w,
+            lambda_b=self.lambda_b, w_aoi=self.w_aoi,
             evaluation_source_digest=self.evaluator,
         )
         request_path = work_dir / 'request.json'

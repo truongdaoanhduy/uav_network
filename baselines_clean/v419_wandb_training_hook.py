@@ -26,7 +26,7 @@ class V419WandbTrainingHook:
         self.args=args
         self.replay=None
         self.agent=None
-        self.sums={k:torch.zeros((),device=device,dtype=torch.float32)
+        self.sums={k:torch.zeros((),device=device,dtype=torch.float64)
                    for k in ('critic_loss','actor_loss',*TRAIN_DIAGNOSTICS)}
         self.weights={k:torch.zeros_like(v) for k,v in self.sums.items()}
         if self.path is not None:
@@ -85,25 +85,30 @@ class V419WandbTrainingHook:
         if self.rollout is not None:
             self.rollout.previous={k:v.to(self.rollout.env.device).clone() for k,v in state['previous'].items()}
 
-    def observe(self,info):
+    def observe(self,info,*,env_mask=None):
         if self.rollout is not None:
             terminal={'gcs_false_positive_cells','battery_empty_uavs','local_any_uav_true_targets',
                       'local_uav_uncertainty_sum_mean','local_gcs_target_gap'}
             values=self.rollout.step_values(info)
+            em=env_mask.to(device=self.rollout.terminal_mask.device,dtype=torch.bool) if env_mask is not None else None
             for key,value in values.items():
+                v64=value.to(dtype=torch.float64)
                 if key in terminal or key.startswith('terminal_'):
-                    mask=self.rollout.terminal_mask
+                    mask=self.rollout.terminal_mask if em is None else (self.rollout.terminal_mask & em)
                 elif key=='env_aoi':
                     valid=info.get('aoi_valid_uavs',values.get('env_alive_count'))
                     if valid is None:raise ValueError('AoI diagnostic requires an alive-UAV count')
-                    mask=valid>0
+                    mask=(valid>0) if em is None else ((valid>0) & em)
                 else:
-                    self.update({key:value.float().mean()})
-                    continue
+                    if em is None:
+                        self.sums[key].add_(v64.sum())
+                        self.weights[key].add_(float(v64.numel()))
+                        continue
+                    mask=em
                 # Episode outcomes use completed episodes as denominator. AoI
                 # excludes worlds whose all-dead sentinel is not an observation.
-                self.sums[key].add_(torch.where(mask,value.float(),torch.zeros_like(value)).sum())
-                self.weights[key].add_(mask.float().sum())
+                self.sums[key].add_(torch.where(mask,v64,torch.zeros_like(v64)).sum())
+                self.weights[key].add_(mask.to(dtype=torch.float64).sum())
 
     def update(self,learner_metrics:dict)->None:
         for key,total in self.sums.items():
@@ -111,12 +116,12 @@ class V419WandbTrainingHook:
             value=learner_metrics.get(key)
             if isinstance(value,torch.Tensor):
                 if value.numel()!=1:raise ValueError('Diagnostic must be scalar: '+key)
-                scalar=value.detach().to(device=total.device,dtype=torch.float32).reshape(())
+                scalar=value.detach().to(device=total.device,dtype=total.dtype).reshape(())
             elif isinstance(value,Real) and not isinstance(value,bool):scalar=float(value)
             else:continue
             if key in ('q1_mean','q2_mean','target_q_mean','td_error_abs_mean','q_gap_abs_mean') and 'critic_valid_samples' in learner_metrics:
                 count=torch.as_tensor(learner_metrics['critic_valid_samples'],device=total.device,
-                                      dtype=torch.float32).detach().reshape(())
+                                      dtype=total.dtype).detach().reshape(())
                 total.add_(torch.where(count>0,scalar*count,torch.zeros_like(count)))
                 self.weights[key].add_(count)
             else:
@@ -141,9 +146,14 @@ class V419WandbTrainingHook:
         if self.agent is not None:
             extras.update(obs_normalization_enabled=float(hasattr(self.agent,'obs_norm')),
                           reward_normalization_enabled=float(hasattr(self.agent,'rew_norm')))
+        from baselines_clean.network_metrics_v425 import resolve_packet_ttl_ms,resolve_total_targets
+        _env=getattr(self.rollout,'env',None)
+        _w=getattr(_env,'world',None)
         point=training_point({'train_outer_step_end':step,**window},step=step,
             critic_loss=critic,actor_loss=actor,step_reward=reward,
-            sps=sps,updates=updates,extra=extras)
+            sps=sps,updates=updates,extra=extras,
+            total_targets=resolve_total_targets(world=_w),
+            packet_ttl_ms=resolve_packet_ttl_ms(world=_w))
         if self.path is not None:
             record=dict(schema='V421_TRAINING_DIAGNOSTICS_1',step=int(step),
                         window_start_step=self.start_step+1,point=point)

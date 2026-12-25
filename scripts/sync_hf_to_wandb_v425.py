@@ -153,11 +153,12 @@ def _backfill_spool_section(
     for k, v in pt.items():
         if isinstance(k, str) and k.startswith(prefix):
             ext.setdefault(k.removeprefix(prefix), v)
-    merged.update(_strict_scalar_dict({
-        prefix + k: v for k, v in compute_derived_network_metrics(
-            {}, step_extra=ext, total_targets=total_targets, packet_ttl_ms=packet_ttl_ms,
-        ).items()
-    }))
+    if WANDB_NET_KEYS:
+        merged.update(_strict_scalar_dict({
+            prefix + k: v for k, v in compute_derived_network_metrics(
+                {}, step_extra=ext, total_targets=total_targets, packet_ttl_ms=packet_ttl_ms,
+            ).items()
+        }))
     return merged
 
 
@@ -193,7 +194,7 @@ def extract_scalar_series(
     train_by_step: dict[int, dict[str, float]] = {}
     eval_by_step: dict[int, dict[str, float]] = {}
     test_point: dict[str, float] | None = None
-    meta: dict[str, Any] = {'algo': None, 'seed': 44, 'train_envs': 1024, 'run_id': None, 'run_name': None, 'kaggle_account': None, 'num_param': None, 'max_gpu0_vram_gb': None, 'max_gpu1_vram_gb': None}
+    meta: dict[str, Any] = {'algo': None, 'seed': 44, 'horizon': 100, 'train_envs': 1024, 'run_id': None, 'run_name': None, 'kaggle_account': None, 'num_param': None, 'max_gpu0_vram_gb': None, 'max_gpu1_vram_gb': None, 'completed_episodes': None}
 
     contract = load_runtime_contract(train_dir, eval_dir)
     total_targets = resolve_total_targets(contract=contract)
@@ -203,7 +204,7 @@ def extract_scalar_series(
         wp = train_dir / 'wandb_three_sections_run.json'
         if wp.is_file():
             ws = json.loads(wp.read_text(encoding='utf8'))
-            for k in ('algo', 'seed', 'train_envs', 'run_id', 'run_name', 'kaggle_account', 'num_param', 'max_gpu0_vram_gb', 'max_gpu1_vram_gb'):
+            for k in ('algo', 'seed', 'horizon', 'train_envs', 'run_id', 'run_name', 'kaggle_account', 'num_param', 'max_gpu0_vram_gb', 'max_gpu1_vram_gb', 'completed_episodes'):
                 if ws.get(k) is not None:
                     meta[k] = ws[k]
         rc = train_dir / 'v424_runtime_contract.json'
@@ -213,6 +214,8 @@ def extract_scalar_series(
                 meta['algo'] = rc_data['algo']
             if rc_data.get('num_envs'):
                 meta['train_envs'] = int(rc_data['num_envs'])
+            if rc_data.get('horizon'):
+                meta['horizon'] = int(rc_data['horizon'])
 
         diag_extra_by_step: dict[int, dict[str, Any]] = {}
         for row in _read_jsonl_or_shards(train_dir / 'training_diagnostics.jsonl'):
@@ -222,13 +225,14 @@ def extract_scalar_series(
                 ext = {k.removeprefix('Training/'): v for k, v in pt.items() if isinstance(k, str) and k.startswith('Training/')}
                 diag_extra_by_step[step] = ext
                 rec = _strict_scalar_dict(pt)
-                derived = _strict_scalar_dict({
-                    'Training/' + k: v
-                    for k, v in compute_derived_network_metrics(
-                        {}, step_extra=ext, total_targets=total_targets, packet_ttl_ms=packet_ttl_ms,
-                    ).items()
-                })
-                rec.update(derived)
+                if WANDB_NET_KEYS:
+                    derived = _strict_scalar_dict({
+                        'Training/' + k: v
+                        for k, v in compute_derived_network_metrics(
+                            {}, step_extra=ext, total_targets=total_targets, packet_ttl_ms=packet_ttl_ms,
+                        ).items()
+                    })
+                    rec.update(derived)
                 train_by_step[step] = rec
         derived_train_keys = {'Training/' + k for k in DERIVED_NET_KEYS}
         for row in _read_jsonl_or_shards(train_dir / 'fig10_training_windows.jsonl'):
@@ -399,21 +403,22 @@ def push_scalars_to_wandb(
             run.define_metric(sec + '/*', step_metric='env_step', summary=('last' if sec == 'Test' else 'none'))
         for pt in train_pts:
             step = int(pt['Training/vector_step'])
-            run.log({**pt, 'env_step': float(step * train_envs)})
+            run.log({**pt, 'env_step': int(step * train_envs)})
             last_train = max(last_train, step)
         for pt in eval_pts:
             step = int(pt['Evaluation/vector_step'])
-            run.log({**pt, 'env_step': float(step * train_envs)})
+            run.log({**pt, 'env_step': int(step * train_envs)})
             last_eval = max(last_eval, step)
         if test_pt is not None:
-            run.log({**test_pt, 'env_step': float(int(test_pt['Test/best_actor_step']) * train_envs)})
+            run.log({**test_pt, 'env_step': int(int(test_pt['Test/best_actor_step']) * train_envs)})
             if hasattr(run, 'summary'):
                 run.summary.update(test_pt)
             test_done = True
         if hasattr(run, 'summary'):
             acct = str(series['meta'].get('kaggle_account') or os.environ.get('KAGGLE_ACCOUNT') or 'local')
             np_val = series['meta'].get('num_param')
-            run.summary.update({'kaggle_account': acct, **({'num_param': int(np_val)} if np_val is not None else {}), **{k: round(float(series['meta'][k]), 2) for k in ('max_gpu0_vram_gb', 'max_gpu1_vram_gb') if series['meta'].get(k) is not None}})
+            ep_val = series['meta'].get('completed_episodes')
+            run.summary.update({'kaggle_account': acct, **({'num_param': int(np_val)} if np_val is not None else {}), **({'completed_episodes': int(ep_val)} if ep_val is not None else {}), **{k: round(float(series['meta'][k]), 2) for k in ('max_gpu0_vram_gb', 'max_gpu1_vram_gb') if series['meta'].get(k) is not None}})
         summary['run_id'] = getattr(run, 'id', effective_run_id)
         summary['wandb_url'] = getattr(run, 'url', None)
     finally:
@@ -445,8 +450,10 @@ def sync_once(args: argparse.Namespace) -> dict[str, Any]:
             _download_prefix_subset(api, args.hf_repo, args.eval_prefix, eval_dir, LIGHTWEIGHT_EVAL_FILES, LIGHTWEIGHT_EVAL_SHARD_DIRS, token=token)
         series = extract_scalar_series(train_dir, eval_dir)
     algo = args.algo or series['meta'].get('algo') or 'matd3'
-    run_name = args.wandb_run_name or series['meta'].get('run_name') or f'{str(algo).upper()}-H200-S44'
-    run_id = args.wandb_run_id or deterministic_run_id(args.entity, args.project, str(run_name))
+    seed_val = series['meta'].get('seed', 44)
+    horizon_val = series['meta'].get('horizon', 100)
+    run_name = args.wandb_run_name or series['meta'].get('run_name') or f'{str(algo).upper()}-H{horizon_val}-S{seed_val}'
+    run_id = args.wandb_run_id or series['meta'].get('run_id') or deterministic_run_id(args.entity, args.project, str(run_name))
     state_file = None if args.no_state else (args.state_file or _default_state_file(run_id))
     result = push_scalars_to_wandb(
         series, project=args.project, entity=args.entity, algo=str(algo), run_name=str(run_name),

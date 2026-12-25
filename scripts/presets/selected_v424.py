@@ -21,6 +21,9 @@ class SelectedBaselineV424(SelectedBaselineV423):
     training_stagger_phases: int = 4
     e_max_j: float = 220000.
     battery_drain_enabled: bool = False
+    continuous_aoi_penalty_w: float = 10.0
+    lambda_b: float = 100.0
+    w_aoi: float = 2.0
     matd3_xy_mapping: str = 'box_tanh'
 
 

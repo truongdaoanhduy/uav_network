@@ -12,7 +12,7 @@ def validate_diagnostic_state(state,*,num_envs,keys,warp):
         if not isinstance(values,dict) or set(values)!=set(keys):
             raise ValueError('Training diagnostic checkpoint fields changed')
         for value in values.values():
-            if (not isinstance(value,torch.Tensor) or value.shape!=() or value.dtype!=torch.float32
+            if (not isinstance(value,torch.Tensor) or value.shape!=() or value.dtype not in (torch.float32,torch.float64)
                     or not bool(torch.isfinite(value)) or (field=='weights' and bool(value<0))):
                 raise ValueError('Invalid training diagnostic checkpoint tensor')
     previous=state.get('previous')

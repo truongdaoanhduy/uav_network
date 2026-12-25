@@ -291,8 +291,8 @@ class GpuRingReplayFP32:
         if self.debug_validate_continuity and self._total_steps:
             prev=(t-1)%self.time_capacity
             not_done=(self.terminated[prev]==0)&(self.truncated[prev]==0)
-            if not torch.equal(obs[not_done].view(torch.int32),
-                               self.pending_next[not_done].view(torch.int32)):
+            if not torch.equal(obs[not_done].contiguous().view(torch.int32),
+                               self.pending_next[not_done].contiguous().view(torch.int32)):
                 raise ValueError('nonterminal next_obs must bit-match next step obs')
         if self._total_steps*self.num_envs>=2_147_483_647-self.num_envs:
             raise RuntimeError('boundary int32 write-ID exhaustion; checkpoint and restart replay')

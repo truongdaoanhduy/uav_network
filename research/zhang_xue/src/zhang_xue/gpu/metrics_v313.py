@@ -51,6 +51,7 @@ def _read_production_gcs_metrics_common_v381(net, *, terminal_worlds=None) -> di
     historical_admitted = get('v329_gcs_admitted_total')
     historical_offered = get('v313_gcs_offered_total')
     historical_received = get('v313_gcs_received_total')
+    historical_arrivals = get('v313_gcs_arrivals_total') if 'v313_gcs_arrivals_total' in net.data else historical_received
     historical_delay = get('v313_gcs_delays_total_us')
     historical_bits = get('v313_gcs_bits_total')
     historical_hops = get('v313_gcs_hops_total')
@@ -63,6 +64,7 @@ def _read_production_gcs_metrics_common_v381(net, *, terminal_worlds=None) -> di
     current_admitted = get('pdr_gcs_admitted')
     current_offered = get('pdr_gcs_offered')
     current_received = get('pdr_gcs_received')
+    current_arrivals = get('stats_gcs') if 'stats_gcs' in net.data else current_received
     current_delay = get('stats_gcs_delivery_delay_us_v312')
     current_bits = get('stats_gcs_delivery_bits_v312')
     current_hops = get('stats_gcs_hops_v312')
@@ -103,6 +105,7 @@ def _read_production_gcs_metrics_common_v381(net, *, terminal_worlds=None) -> di
     complete_admit = int(historical_admitted.sum() + current_admitted[terminal].sum())
     complete_off = int(historical_offered.sum() + current_offered[terminal].sum())
     complete_rx = int(historical_received.sum() + current_received[terminal].sum())
+    complete_arrivals = int(historical_arrivals.sum() + current_arrivals[terminal].sum())
     complete_delay = int(historical_delay.sum() + current_delay[terminal].sum())
     complete_bits = int(historical_bits.sum() + current_bits[terminal].sum())
     complete_hops = int(historical_hops.sum() + current_hops[terminal].sum())
@@ -137,12 +140,12 @@ def _read_production_gcs_metrics_common_v381(net, *, terminal_worlds=None) -> di
             None if completed_invalid else (100.0 * complete_rx / complete_off if complete_off else None)
         ),
         'completed_mean_gcs_e2e_delay_ms': (
-            None if completed_invalid else (float(complete_delay / complete_rx / 1000.)
-                                             if complete_rx else None)
+            None if completed_invalid else (float(complete_delay / complete_arrivals / 1000.)
+                                             if complete_arrivals else None)
         ),
         'completed_mean_gcs_upstream_ttl_attempts': (
-            None if completed_invalid else (float(complete_hops / complete_rx)
-                                             if complete_rx else None)
+            None if completed_invalid else (float(complete_hops / complete_arrivals)
+                                             if complete_arrivals else None)
         ),
         'completed_gcs_wire_bits': complete_bits,
         'completed_hello_generations': complete_hello,

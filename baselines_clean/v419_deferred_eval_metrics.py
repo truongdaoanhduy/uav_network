@@ -37,6 +37,8 @@ class V419EvalProbe:
         self.uncertainty=torch.zeros(self.n,dtype=torch.float32,device=self.device)
         self.network=torch.full((self.n,7),-1,dtype=torch.int64,device=self.device)
         w=env.world
+        self.target_count=int(getattr(getattr(w,'params',None),'num_targets',25))
+        self.num_cells=int(getattr(getattr(w,'params',None),'num_cells',400))
         self.warp_tp=wp.zeros(self.n,dtype=wp.float32,device=w.device)
         self.warp_u=wp.zeros(self.n,dtype=wp.float32,device=w.device)
         self.warp_network=wp.zeros((self.n,7),dtype=wp.int64,device=w.device)
@@ -107,7 +109,7 @@ class V419EvalProbe:
             offered,received,delay_us,pending,invalid,enabled,arrived=[int(x) for x in n]
             if (enabled!=1 or min(offered,received,delay_us,pending,arrived)<0
                     or received>offered or received>arrived or invalid not in (0,1)
-                    or not (0<=tp<=25 and 0<=unc<=400.01)):
+                    or not (0<=tp<=self.target_count and 0<=unc<=float(self.num_cells)+0.01)):
                 raise RuntimeError(f'Invalid real GCS terminal packet/DS state in eval world {i}')
             valid=invalid==0
             mature=valid and pending==0 and offered>0
@@ -134,10 +136,10 @@ class V419EvalProbe:
             if any(v is not None and isinstance(v,float) and not math.isfinite(v) for v in row.values()):
                 raise RuntimeError('Nonfinite validation/test metric')
             episodes.append(row)
-        return summarize_episode_rows(episodes)
+        return summarize_episode_rows(episodes, target_count=self.target_count)
 
 
-def summarize_episode_rows(rows:list[dict])->dict:
+def summarize_episode_rows(rows:list[dict],*,target_count:int=25)->dict:
     if not rows:
         raise ValueError('Empty validation/test episode records')
     count=len(rows)
@@ -156,7 +158,7 @@ def summarize_episode_rows(rows:list[dict])->dict:
                for v in valid):raise ValueError('Invalid episode diagnostic: '+key)
         diagnostics[key]=sum(valid)/len(valid) if valid else None
     from baselines_clean.episode_summary_v421 import episode_summary
-    return dict(**episode_summary(rows),completed_episodes=count,mean_episode_return=mean('episode_return'),
+    return dict(**episode_summary(rows,target_count=target_count),completed_episodes=count,mean_episode_return=mean('episode_return'),
         mean_gcs_true_targets=mean('gcs_true_targets'),
         mean_gcs_false_positive_cells=mean('gcs_false_positive_cells'),
         mean_gcs_uncertainty_sum=mean('gcs_uncertainty_sum'),

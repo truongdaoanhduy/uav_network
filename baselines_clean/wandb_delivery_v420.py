@@ -26,8 +26,15 @@ class SafeWandbDeliveryV420:
         if len(keys)!=1:raise ValueError('Scalar delivery point requires exactly one phase step')
         return keys[0]
 
+    @staticmethod
+    def _point_step(point, default=None):
+        for k in ('Training/vector_step', 'Evaluation/vector_step', 'Test/best_actor_step'):
+            if point.get(k) is not None:
+                return point[k]
+        return default
+
     def spool_scalars(self,point):
-        scalar_point={k:v for k,v in point.items() if v is None or isinstance(v,Real)}
+        scalar_point={k:v for k,v in point.items() if v is None or (isinstance(v,Real) and not isinstance(v,bool))}
         if scalar_point:
             path=self.run_dir/'wandb_pending_scalars.jsonl'
             if getattr(self,'_spooled_keys_v421',None) is None:
@@ -51,8 +58,7 @@ class SafeWandbDeliveryV420:
     def safe_log(self,point):
         if self.run is None:return False
         point=dict(point)
-        vector_step=point.get('Training/vector_step',point.get('Evaluation/vector_step',
-                                                        point.get('Test/best_actor_step')))
+        vector_step=self._point_step(point)
         if vector_step is not None:point['env_step']=int(vector_step)*self.data['train_envs']
         try:self.run.log(point)
         except Exception as error:
@@ -67,9 +73,8 @@ class SafeWandbDeliveryV420:
         kept=[]
         for line in rows:
             point=json.loads(line)
-            value=point.get('Training/vector_step',point.get('Evaluation/vector_step',
-                                                              point.get('Test/best_actor_step',0)))
-            if value<=step:kept.append(line)
+            value=self._point_step(point)
+            if value is not None and value<=step:kept.append(line)
         if kept!=rows:replace_jsonl(path,kept)
         self._spooled_keys_v421=None
 
@@ -88,8 +93,12 @@ class SafeWandbDeliveryV420:
         pending_delivered=self.retry_failed_delivery()
         if hasattr(self,'_sync_run_summary'):self._sync_run_summary()
         try:self.run.finish()
-        except Exception as error:self.delivery_error('finish',error)
+        except Exception as error:
+            self.delivery_error('finish',error)
+            self.data['delivery_pending']=True
+            _atomic_json(self.path,self.data)
         else:
             self.data['delivery_pending']=not pending_delivered
             _atomic_json(self.path,self.data)
+        finally:
             self.run=None

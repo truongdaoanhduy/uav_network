@@ -37,7 +37,16 @@ def evaluate_wave(bank_dir, bank, architecture, snapshots, **kwargs):
     return evaluate_wave_local(bank_dir, bank, architecture, snapshots, **kwargs)
 
 
-def evaluate_wave_local(bank_dir, bank, architecture, snapshots, *, device, episodes, seed, smoke, e_max_j=None, battery_drain_enabled=False):
+def evaluate_wave_local(bank_dir, bank, architecture, snapshots, *, device, episodes, seed, smoke, e_max_j=None, battery_drain_enabled=None, continuous_aoi_penalty_w=None, lambda_b=None, w_aoi=None):
+    sc = architecture.get('scenario_contract') or {}
+    if battery_drain_enabled is None:
+        battery_drain_enabled = bool(sc.get('battery_drain_enabled', False))
+    if continuous_aoi_penalty_w is None:
+        continuous_aoi_penalty_w = float(sc.get('continuous_aoi_penalty_w', 0.0))
+    if lambda_b is None:
+        lambda_b = float(sc.get('lambda_b', 0.0))
+    if w_aoi is None:
+        w_aoi = float(sc.get('w_aoi', 0.0))
     from baselines_clean.unified_e2e_common_v414 import configure_strict_fp32, resolve_device, _baseline_source_digest
     from baselines_clean.unified_e2e_evaluation_v414 import evaluate_vectorized
     from scripts.eval_pool4000.probe_precision_v421 import PreciseEnergyEvalProbeV421
@@ -87,17 +96,23 @@ def evaluate_wave_local(bank_dir, bank, architecture, snapshots, *, device, epis
         host_snapshot = obtain_case_snapshot_v424(directory=bank_dir.parent/'case_banks_v424',
             seed=seed, size=episodes, device=str(device), horizon=bank['horizon'],
             architecture=architecture, e_max_j=e_max_j,
-            battery_drain_enabled=battery_drain_enabled)
+            battery_drain_enabled=battery_drain_enabled,
+            continuous_aoi_penalty_w=continuous_aoi_penalty_w,
+            lambda_b=lambda_b, w_aoi=w_aoi)
     else:
         reference = make_world_v424(num_envs=1, horizon=bank['horizon'], device=device,
-                                    seed=seed, e_max_j=e_max_j, battery_drain_enabled=battery_drain_enabled)
+                                    seed=seed, e_max_j=e_max_j, battery_drain_enabled=battery_drain_enabled,
+                                    continuous_aoi_penalty_w=continuous_aoi_penalty_w,
+                                    lambda_b=lambda_b, w_aoi=w_aoi)
     pool = probe = None
     saved_launch = None
     try:
         if reference is not None and world_contract_v424(reference.world) != architecture['world_contract']:
             raise ValueError('V424 world physics parameters differ from training')
         pool = make_world_v424(num_envs=size, horizon=bank['horizon'], device=device, seed=seed, e_max_j=e_max_j,
-                               battery_drain_enabled=battery_drain_enabled)
+                               battery_drain_enabled=battery_drain_enabled,
+                               continuous_aoi_penalty_w=continuous_aoi_penalty_w,
+                               lambda_b=lambda_b, w_aoi=w_aoi)
         if (pool._scenario_rule_v424.contract != architecture['scenario_contract']
                 or world_contract_v424(pool.world) != architecture['world_contract']):
             raise ValueError('V424 evaluation scenario/source differs from training')
@@ -137,6 +152,7 @@ def evaluate_wave_local(bank_dir, bank, architecture, snapshots, *, device, epis
                 actor_layout=f'pool{len(states)}x{actor_episodes}',
                 batchnorm_buffers_unchanged=True, evaluation_source_digest=evaluator,
                 world_contract=architecture['world_contract'],
+                scenario_contract=architecture['scenario_contract'],
                 **independent_metadata(seed, episodes, identity['case_map_sha256'])))
         return results
     finally:

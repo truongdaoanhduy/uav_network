@@ -384,8 +384,9 @@ class CanonicalMATD3FP32(nn.Module):
                     m = alive.to(dtype=torch.float32)
                     if valid_sample is not None:
                         m = m * valid_sample.to(dtype=torch.float32).unsqueeze(-1)
-                    per_agent_loss = -(q1_cf * m).sum(dim=0) / m.sum(dim=0).clamp_min(1.0)
-                    actor_loss = per_agent_loss.mean() if self.share_actor else per_agent_loss.sum()
+                    agent_counts = m.sum(dim=0)
+                    per_agent_loss = -(q1_cf * m).sum(dim=0) / agent_counts.clamp_min(1.0)
+                    actor_loss = (per_agent_loss.sum() / (agent_counts > 0).to(dtype=torch.float32).sum().clamp_min(1.0)) if self.share_actor else per_agent_loss.sum()
 
                 actor_valid=alive
                 if valid_sample is not None:
@@ -421,10 +422,10 @@ class CanonicalMATD3FP32(nn.Module):
 
             _foreach_polyak_update(self._target_actor_params,self._actor_params,
                                     self.cfg.tau,active=actor_mask)
-            critic_polyak_active = self._critic_polyak_dirty & critic_mask
+            critic_polyak_active = self._critic_polyak_dirty.clone()
             _foreach_polyak_update(self._target_critic_params,self._critic_params,
                                     self.cfg.tau,active=critic_polyak_active)
-            self._critic_polyak_dirty.bitwise_and_(~critic_mask)
+            self._critic_polyak_dirty.zero_()
 
         return {
             **diagnostics,

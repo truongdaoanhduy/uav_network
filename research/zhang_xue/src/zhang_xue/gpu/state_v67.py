@@ -294,6 +294,7 @@ if HAS_WARP:
         v313_censored_unreceived_at_reset: wp.array(dtype=wp.int64)
         v313_gcs_offered_total: wp.array(dtype=wp.int64)
         v313_gcs_received_total: wp.array(dtype=wp.int64)
+        v313_gcs_arrivals_total: wp.array(dtype=wp.int64)
         v313_gcs_delays_total_us: wp.array(dtype=wp.int64)
         v313_gcs_bits_total: wp.array(dtype=wp.int64)
         v313_gcs_hops_total: wp.array(dtype=wp.int64)

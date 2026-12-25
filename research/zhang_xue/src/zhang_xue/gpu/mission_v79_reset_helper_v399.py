@@ -32,7 +32,8 @@ def reset_with_device_mask_v399(self,done_wp):
         if key in w:
             kernel=clear_byte_rows_v388 if key=="preflight_retire_v383" else clear_float_rows_v388
             self._launch(kernel,(self.envs,w[key].shape[1]),[done_wp,w[key]])
-    self._launch(reset_world_v67, self.envs, [n.state, n.dims, done_wp, int(self.params.seed)])
+    rec_v313 = 0 if getattr(self, '_suppress_v313_record_once', False) else 1
+    self._launch(reset_world_v67, self.envs, [n.state, n.dims, done_wp, int(self.params.seed), rec_v313])
     self._launch(reset_cells_v67, (self.envs, 400), [n.state, n.dims, done_wp])
     if self.params.random_geometry:
         from zhang_xue.gpu.kernels.random_scene_v230 import reset_random_scene_v230

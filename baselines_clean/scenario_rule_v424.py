@@ -1,6 +1,7 @@
 """Explicit V424 scenario identity layered outside the V423 contact/MAC hooks."""
 from dataclasses import replace
 import hashlib
+import math
 from pathlib import Path
 import weakref
 import warp as wp
@@ -11,8 +12,18 @@ from baselines_clean.boundary_kernels_v424 import (
 )
 
 
+def _validate_nonneg_weight(name, value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f'{name} must be finite non-negative numeric, not bool')
+    f = float(value)
+    if not (math.isfinite(f) and f >= 0.0):
+        raise ValueError(f'{name} must be finite and >= 0.0')
+    return f
+
+
 class ScenarioRuleV424:
-    def __init__(self, world, *, e_max_j=None, battery_drain_enabled=False):
+    def __init__(self, world, *, e_max_j=None, battery_drain_enabled=False,
+                 continuous_aoi_penalty_w=0.0, lambda_b=0.0, w_aoi=0.0):
         if getattr(world, '_scenario_rule_v424', None) is not None:
             raise ValueError('V424 scenario already attached')
         if getattr(world, '_no_route_world_v422', None) is None:
@@ -21,11 +32,17 @@ class ScenarioRuleV424:
             raise ValueError('Attach V424 before the first rollout')
         if not isinstance(battery_drain_enabled, bool):
             raise ValueError('battery_drain_enabled must be bool')
+        aoi_w = _validate_nonneg_weight('continuous_aoi_penalty_w', continuous_aoi_penalty_w)
+        air_w = _validate_nonneg_weight('lambda_b', lambda_b)
+        confirm_aoi_w = _validate_nonneg_weight('w_aoi', w_aoi)
         self.world = weakref.proxy(world)
         self.closed = False
         self.battery_drain_enabled = battery_drain_enabled
         self.original_params = world.params
-        updates = dict(zhang_padding_margin_m=0., zhang_max_fusion_v364=True)
+        updates = dict(
+            zhang_padding_margin_m=0., zhang_max_fusion_v364=True,
+            continuous_aoi_penalty_w=aoi_w, lambda_b=air_w, w_aoi=confirm_aoi_w,
+        )
         if e_max_j is not None:
             if isinstance(e_max_j, bool):
                 raise ValueError('e_max_j must be numeric, not bool')
@@ -40,6 +57,9 @@ class ScenarioRuleV424:
         self.contract = dict(version='V424_HARD_BOUNDARY_ZHANG_MAX_1', boundary_mode='hard',
             ds_fusion_mode='zhang_max',
             battery_drain_enabled=self.battery_drain_enabled,
+            continuous_aoi_penalty_w=aoi_w,
+            lambda_b=air_w,
+            w_aoi=confirm_aoi_w,
             boundary_penalty='pre_clamp_attempt_once_per_alive_uav',
             rule_sha256=hashlib.sha256((folder/'scenario_rule_v424.py').read_bytes()).hexdigest(),
             kernel_sha256=hashlib.sha256((folder/'boundary_kernels_v424.py').read_bytes()).hexdigest())

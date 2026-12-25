@@ -325,7 +325,7 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
         else:
             data=dict(schema=SCHEMA,project=project,entity=entity,algo=algo,seed=seed,
                       run_id=uuid4().hex[:8],
-                      run_name=name or default_wandb_run_name(algo,seed,acct,horizon),
+                      horizon=int(horizon),run_name=name or default_wandb_run_name(algo,seed,acct,horizon),
                       kaggle_account=acct,
                       last_training_step=-1,last_evaluation_step=-1,
                       test_published=False,previous_runs=[])
@@ -412,8 +412,8 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
         if self.run is not None and hasattr(self.run,'summary'):
             try:
                 payload={'kaggle_account':self.data.get('kaggle_account','local'),
-                         'max_gpu0_vram_gb':self.data['max_gpu0_vram_gb'],
-                         'max_gpu1_vram_gb':self.data['max_gpu1_vram_gb']}
+                         'max_gpu0_vram_gb':float(self.data.get('max_gpu0_vram_gb',0.0) or 0.0),
+                         'max_gpu1_vram_gb':float(self.data.get('max_gpu1_vram_gb',0.0) or 0.0)}
                 if self.data.get('num_param') is not None:payload['num_param']=int(self.data['num_param'])
                 if self.data.get('completed_episodes') is not None:
                     payload['completed_episodes']=int(self.data['completed_episodes'])
@@ -440,7 +440,8 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
         if not self.safe_log(compact):return False
         self.data['last_training_step']=step
         if point.get('Training/completed_episodes_total') is not None:
-            self.data['completed_episodes']=int(point['Training/completed_episodes_total'])
+            prev_ep=int(self.data.get('completed_episodes') or 0)
+            self.data['completed_episodes']=max(prev_ep,int(point['Training/completed_episodes_total']))
         self._sync_run_summary()
         _atomic_json(self.path,self.data)
         return True

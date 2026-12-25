@@ -27,7 +27,9 @@ def _resolve_eval_devices(args, *, smoke: bool) -> list[str]:
 def _run_snapshot_waves(*, phase: str, wave_bank_dir: Path, bank: dict, architecture: dict,
                         snapshots: list[dict], eval_devices: list[str], max_jobs: int,
                         episodes: int, seed: int, smoke: bool, e_max_j: float | None,
-                        battery_drain_enabled: bool = False) -> list[dict]:
+                        battery_drain_enabled: bool = False,
+                        continuous_aoi_penalty_w: float = 0.0,
+                        lambda_b: float = 0.0, w_aoi: float = 0.0) -> list[dict]:
     if not snapshots:
         return []
     chunks = [snapshots[offset:offset + max_jobs] for offset in range(0, len(snapshots), max_jobs)]
@@ -45,6 +47,8 @@ def _run_snapshot_waves(*, phase: str, wave_bank_dir: Path, bank: dict, architec
                     snapshots=chunk, device=dev, episodes=episodes, seed=seed,
                     smoke=smoke, e_max_j=e_max_j,
                     battery_drain_enabled=battery_drain_enabled,
+                    continuous_aoi_penalty_w=continuous_aoi_penalty_w,
+                    lambda_b=lambda_b, w_aoi=w_aoi,
                 ))
             for wave in evaluate_waves_concurrent(specs):
                 rows.extend(wave)
@@ -55,7 +59,9 @@ def _run_snapshot_waves(*, phase: str, wave_bank_dir: Path, bank: dict, architec
                 actor_steps=[s['vector_step'] for s in chunk])), flush=True)
             wave = evaluate_wave(wave_bank_dir, bank, architecture, chunk, device=dev,
                 episodes=episodes, seed=seed, smoke=smoke, e_max_j=e_max_j,
-                battery_drain_enabled=battery_drain_enabled)
+                battery_drain_enabled=battery_drain_enabled,
+                continuous_aoi_penalty_w=continuous_aoi_penalty_w,
+                lambda_b=lambda_b, w_aoi=w_aoi)
             rows.extend(wave)
     return rows
 
@@ -95,7 +101,8 @@ def run(args, config):
     episodes = 4 if smoke else config.validation_episodes
     tests = 8 if smoke else config.test_episodes
     fingerprint = hashlib.sha256(json.dumps([bank, top_bank, architecture, args.profile, evaluator,
-        episodes, tests, float(config.e_max_j), bool(config.battery_drain_enabled)], sort_keys=True).encode()).hexdigest()
+        episodes, tests, float(config.e_max_j), bool(config.battery_drain_enabled),
+        float(config.continuous_aoi_penalty_w), float(config.lambda_b), float(config.w_aoi)], sort_keys=True).encode()).hexdigest()
     receipt = root/'complete_v424.json'
     if receipt.exists():
         result = json.loads(receipt.read_text())
@@ -147,6 +154,7 @@ def run(args, config):
         cached = load_verified_precomputed_val(
             bank_dir.parent, snapshot=snap, evaluator=evaluator,
             world_contract=architecture['world_contract'],
+            scenario_contract=architecture.get('scenario_contract'),
             episodes=episodes, seed=VAL_SEED,
         )
         if cached is not None:
@@ -163,6 +171,8 @@ def run(args, config):
         snapshots=missing_periodic, eval_devices=eval_devices, max_jobs=max_jobs,
         episodes=episodes, seed=VAL_SEED, smoke=smoke, e_max_j=config.e_max_j,
         battery_drain_enabled=config.battery_drain_enabled,
+        continuous_aoi_penalty_w=config.continuous_aoi_penalty_w,
+        lambda_b=config.lambda_b, w_aoi=config.w_aoi,
     )
     computed_by_step = {int(r['vector_step']): r for r in computed_rows}
     validations = []; files = []
@@ -180,6 +190,8 @@ def run(args, config):
         snapshots=extra_candidates, eval_devices=eval_devices, max_jobs=max_jobs,
         episodes=episodes, seed=VAL_SEED, smoke=smoke, e_max_j=config.e_max_j,
         battery_drain_enabled=config.battery_drain_enabled,
+        continuous_aoi_penalty_w=config.continuous_aoi_penalty_w,
+        lambda_b=config.lambda_b, w_aoi=config.w_aoi,
     )
     extra_validations = []
     for row, snap in zip(extra_rows, extra_candidates):
@@ -197,7 +209,9 @@ def run(args, config):
         selected_actor_step=winner['vector_step'])), flush=True)
     heldout = evaluate_wave(winner_dir, bank, architecture, [snapshot], device=eval_devices[0],
         episodes=tests, seed=TEST_SEED, smoke=smoke, e_max_j=config.e_max_j,
-        battery_drain_enabled=config.battery_drain_enabled)[0]
+        battery_drain_enabled=config.battery_drain_enabled,
+        continuous_aoi_penalty_w=config.continuous_aoi_penalty_w,
+        lambda_b=config.lambda_b, w_aoi=config.w_aoi)[0]
     _atomic_json(root/'heldout_test.json', heldout); files.append('heldout_test.json')
     best = dict(best_actor_step=winner['vector_step'], best_actor_sha256=winner['actor_sha256'],
                 best_actor_origin=origin)
@@ -215,9 +229,12 @@ def run(args, config):
         from baselines_clean.v419_wandb_three_sections import evaluation_points, build_test_payload
         delivery = reporter(args, bank_dir.parent, algo=args.algo, seed=bank['seed'], train_envs=bank['train_envs'])
         try:
-            delivery.emit_evaluation(evaluation_points(validations))
+            from baselines_clean.network_metrics_v425 import resolve_packet_ttl_ms, resolve_total_targets
+            _tt = resolve_total_targets(contract=architecture)
+            _ttl = resolve_packet_ttl_ms(contract=architecture)
+            delivery.emit_evaluation(evaluation_points(validations, total_targets=_tt, packet_ttl_ms=_ttl))
             if not smoke:
-                delivery.emit_test(build_test_payload(heldout, best, wandb_module=delivery.wandb))
+                delivery.emit_test(build_test_payload(heldout, best, wandb_module=delivery.wandb, total_targets=_tt, packet_ttl_ms=_ttl))
         finally:
             delivery.close()
     result = dict(schema='V424_EVAL_RESULT_1', request_digest=fingerprint,

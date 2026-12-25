@@ -23,6 +23,7 @@ from baselines_clean.async_eval_v425 import AsyncVal100DispatcherV425, resolve_a
 from baselines_clean.stagger_reset_v425 import (
     apply_stagger_reset_v425,
     resolve_stagger_phases,
+    stagger_active_diag_mask,
     stagger_reset_mask,
 )
 
@@ -83,7 +84,9 @@ def run(cli, config):
         print(json.dumps(dict(phase='hf_preflight_ok', **hf_info)), flush=True)
     env = make_world_v424(num_envs=args.num_envs, horizon=args.horizon,
                          device=device, seed=args.seed, e_max_j=config.e_max_j,
-                         battery_drain_enabled=config.battery_drain_enabled)
+                         battery_drain_enabled=config.battery_drain_enabled,
+                         continuous_aoi_penalty_w=config.continuous_aoi_penalty_w,
+                         lambda_b=config.lambda_b, w_aoi=config.w_aoi)
     env.strict_host_checks = bool(args.strict_host_checks)
     try:
         model_extra = (dict(pre_tanh_reg=float(config.pre_tanh_reg),
@@ -134,9 +137,12 @@ def run(cli, config):
                     shutil.rmtree(resume_source_dir, ignore_errors=True)
         else:
             obs = env.reset(seed=args.seed)
+        from baselines_clean.network_metrics_v425 import resolve_total_targets
+        _num_cells = int(getattr(getattr(env.world, 'params', None), 'num_cells', 400))
         fig = TrainingFig10Metrics(envs=args.num_envs, device=device,
             log_interval=args.log_interval, output_dir=root, seed=args.seed,
-            start_step=start, restored_state=getattr(env, '_training_fig10_restored_state', None))
+            start_step=start, restored_state=getattr(env, '_training_fig10_restored_state', None),
+            target_count=int(round(resolve_total_targets(world=env.world))), num_cells=_num_cells)
         completed = fig.total_episodes
         capture = Fig10PreResetCapture(env)
         delivery_args = copy.copy(args)
@@ -187,14 +193,21 @@ def run(cli, config):
 
             def _emit_async_eval_wandb(rows):
                 if hook is not None and hook.reporter is not None:
+                    from baselines_clean.network_metrics_v425 import resolve_packet_ttl_ms, resolve_total_targets
                     from baselines_clean.v419_wandb_three_sections import evaluation_points
-                    hook.reporter.emit_evaluation(evaluation_points(rows))
+                    hook.reporter.emit_evaluation(evaluation_points(
+                        rows,
+                        total_targets=resolve_total_targets(world=env.world),
+                        packet_ttl_ms=resolve_packet_ttl_ms(world=env.world),
+                    ))
 
             async_eval = AsyncVal100DispatcherV425(
                 run_root=root, bank_dir=root / 'actor_bank',
                 architecture=architecture, device=async_eval_dev,
                 episodes=val_eps, seed=VAL_SEED, smoke=smoke_flag,
                 e_max_j=config.e_max_j, battery_drain_enabled=config.battery_drain_enabled,
+                continuous_aoi_penalty_w=config.continuous_aoi_penalty_w,
+                lambda_b=config.lambda_b, w_aoi=config.w_aoi,
                 batch_size=batch_sz, on_results=_emit_async_eval_wandb,
             )
             print(json.dumps(dict(phase='async_val_enabled', train_device=str(device),
@@ -217,7 +230,11 @@ def run(cli, config):
                 cont, disc = model.act(obs, explore=True)
             nxt, reward, term, trunc, done, info = env.step(cont, disc, auto_reset=True)
             validate_training_transition(obs, cont, nxt, reward, info)
-            hook.observe(info)
+            diag_mask = stagger_active_diag_mask(
+                step, num_envs=args.num_envs, horizon=args.horizon,
+                phases=stagger_phases, device=done.device,
+            )
+            hook.observe(info, env_mask=diag_mask)
             health.observe(model.adapter.get_alive_mask(obs), hook.rollout.values)
             tp, unc = capture.snapshot_tensors()
             fig.observe(step, reward, done, info, tp, unc, capture.network_snapshot_tensor(),

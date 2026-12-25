@@ -48,6 +48,7 @@ def reporter(args, root, *, algo, seed=44, train_envs=1024, resume_step=None):
         entity=args.wandb_entity, algo=algo, seed=seed,
         name=os.environ.get('WANDB_RUN_NAME') or None,
         training_resume_step=resume_step, config=dict(num_envs=train_envs,
+            horizon=int(getattr(args, 'horizon', 100)),
             scenario='V424_HARD_BOUNDARY_ZHANG_MAX_1', reduced_smoke=args.profile == 'smoke'))
 
 

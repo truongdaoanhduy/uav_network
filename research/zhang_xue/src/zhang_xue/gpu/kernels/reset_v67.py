@@ -26,6 +26,7 @@ if HAS_WARP:
         dims: SimDimsV67,
         done: wp.array(dtype=wp.uint8),
         seed: int,
+        record_completed: int,
     ):
         e = wp.tid()
         if done[e] == wp.uint8(0):
@@ -33,7 +34,7 @@ if HAS_WARP:
         # V313: fold the completed episode's network metrics BEFORE counters
         # are wiped. Initial world reset has now==0 and must NOT count.
         # Only source-derived DSDV canonical routing is aggregated.
-        if dims.route_mode == 2 and s.now[e] > s.mission_epoch_us[e]:
+        if record_completed != 0 and dims.route_mode == 2 and s.now[e] > s.mission_epoch_us[e]:
             s.v313_completed_episodes[e] = s.v313_completed_episodes[e] + 1
             s.v383_control_enqueued_total[e] += wp.int64(s.dsdv_control_enqueued[e])
             s.v383_control_lost_total[e] += wp.int64(s.dsdv_control_lost[e])
@@ -44,6 +45,7 @@ if HAS_WARP:
             s.v329_gcs_admitted_total[e] += wp.int64(s.pdr_gcs_admitted[e])
             s.v313_gcs_offered_total[e] += wp.int64(s.pdr_gcs_offered[e])
             s.v313_gcs_received_total[e] += wp.int64(s.pdr_gcs_received[e])
+            s.v313_gcs_arrivals_total[e] += wp.int64(s.stats_gcs[e])
             s.v313_gcs_delays_total_us[e] += s.stats_gcs_delivery_delay_us_v312[e]
             s.v313_gcs_bits_total[e] += s.stats_gcs_delivery_bits_v312[e]
             s.v313_gcs_hops_total[e] += s.stats_gcs_hops_v312[e]
@@ -320,7 +322,7 @@ def reset_all_v67(
     device: str,
 ) -> None:
     d_gpu = wp.array(np.asarray(done, dtype=np.uint8), dtype=wp.uint8, device=device)
-    wp.launch(reset_world_v67, dim=num_envs, inputs=[state, dims, d_gpu, int(seed)], device=device)
+    wp.launch(reset_world_v67, dim=num_envs, inputs=[state, dims, d_gpu, int(seed), 1], device=device)
     wp.launch(
         reset_cells_v67,
         dim=(num_envs, int(dims.num_cells)),

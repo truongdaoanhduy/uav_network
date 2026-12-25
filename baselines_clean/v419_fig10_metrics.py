@@ -35,12 +35,15 @@ _EP_FIELDS = ('episode_return', 'episode_length', 'gcs_true_targets',
 class TrainingFig10Metrics:
     def __init__(self, *, envs: int, device: torch.device, log_interval: int,
                  output_dir: Path, seed: int, start_step: int = 0,
-                 restored_state: dict[str, Any] | None = None):
+                 restored_state: dict[str, Any] | None = None,
+                 target_count: int = 25, num_cells: int = 400):
         if envs < 1 or log_interval < 1:
             raise ValueError('Invalid Fig10 buffer sizes')
         self.envs, self.device, self.log_interval = envs, device, log_interval
         self.out = Path(output_dir)
         self.seed = seed
+        self.target_count = int(target_count)
+        self.num_cells = int(num_cells)
         self.out.mkdir(parents=True, exist_ok=True)
         self.episodes_path = self.out / 'fig10_training_episodes.jsonl'
         self.windows_path = self.out / 'fig10_training_windows.jsonl'
@@ -145,8 +148,8 @@ class TrainingFig10Metrics:
         for k,w in np.argwhere(rows[:,:,0] > 0.5):
             measures = {name:float(value) for name,value in zip(_EP_FIELDS,rows[k,w,1:])}
             if not (all(math.isfinite(v) for v in measures.values())
-                    and 0 <= measures['gcs_true_targets'] <= 25
-                    and 0 <= measures['gcs_uncertainty_sum'] <= 400.0001
+                    and 0 <= measures['gcs_true_targets'] <= self.target_count
+                    and 0 <= measures['gcs_uncertainty_sum'] <= float(self.num_cells) + 0.0001
                     and measures['collision_uav_step_events'] >= 0
                     and measures['oob_uav_step_events'] >= 0):
                 raise RuntimeError('Invalid Fig10 terminal measurement; refusing to log')
@@ -192,7 +195,7 @@ class TrainingFig10Metrics:
                       and r['gcs_data_unique_arrivals'] > 0]
         valid_received = sum(r['gcs_data_unique_arrivals'] for r in delay_rows)
         delay_sum_us = sum(r['gcs_data_delay_sum_us'] for r in delay_rows)
-        output = {**episode_summary(events),
+        output = {**episode_summary(events, target_count=self.target_count),
             'train_outer_step_start':self.stage_start,
             'train_outer_step_end':end_step,
             'completed_episodes':n,

@@ -113,9 +113,17 @@ def resolve_total_targets(
     contract: dict[str, Any] | None = None,
     summary: dict[str, Any] | None = None,
     *,
+    world: Any = None,
     fallback: float = TOTAL_TARGETS,
 ) -> float:
-    """Resolve scenario target count from summary or runtime contract, with fallback."""
+    """Resolve scenario target count from world, summary, or runtime contract, with fallback."""
+    if world is not None:
+        wparams = getattr(world, 'params', None)
+        for obj in (wparams, world):
+            if obj is not None:
+                v = _pos(getattr(obj, 'num_targets', None))
+                if v is not None:
+                    return v
     if isinstance(summary, dict):
         for k in ('num_targets', 'total_targets', 'target_count'):
             v = _pos(summary.get(k))
@@ -142,9 +150,20 @@ def resolve_packet_ttl_ms(
     contract: dict[str, Any] | None = None,
     summary: dict[str, Any] | None = None,
     *,
+    world: Any = None,
     fallback: float = PACKET_TTL_MS,
 ) -> float:
-    """Resolve packet TTL (ms) from summary/contract or UavNetSim constant."""
+    """Resolve packet TTL (ms) from world/summary/contract or UavNetSim constant."""
+    if world is not None:
+        wparams = getattr(world, 'params', None)
+        for obj in (wparams, world):
+            if obj is not None:
+                ms = _pos(getattr(obj, 'packet_ttl_ms', None))
+                if ms is not None:
+                    return ms
+                us = _pos(getattr(obj, 'packet_lifetime_us', None))
+                if us is not None:
+                    return us / 1000.0
     sources: list[dict[str, Any]] = []
     if isinstance(summary, dict):
         sources.append(summary)
@@ -202,12 +221,11 @@ DERIVED_NET_KEYS: tuple[str, ...] = (
     'ss_penalized_e2e_delay_ms',
 )
 
-# Subset of derived network metrics pushed to W&B Online plots (other derived
-# keys remain in lossless JSONL/HF/CSV exports for appendix & rebuttal tables).
-WANDB_NET_KEYS: tuple[str, ...] = (
-    'task_norm_comm_eff',
-    'ss_penalized_e2e_delay_ms',
-)
+# Subset of derived network metrics pushed to W&B Online plots.
+# Empty so W&B Online stays focused on the 2 canonical FANET QoS metrics
+# (gcs_matured_pdr_pct and gcs_e2e_delay_ms); all 7 DERIVED_NET_KEYS remain
+# in lossless JSONL/HF/CSV exports for appendix & rebuttal tables.
+WANDB_NET_KEYS: tuple[str, ...] = ()
 
 
 def _resolve_summary_scalar(
