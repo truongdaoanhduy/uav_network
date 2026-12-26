@@ -267,12 +267,14 @@ class MASACUpdateMixinV414:
             tq1, tq2 = self.target_critic(next_q_in)
             target_q = torch.minimum(tq1, tq2)
 
-            # Joint team entropy sum over all alive agents: sum_j m'_j (a_c log_pi_c + a_d log_pi_d)
+            # Per-alive-agent mean team entropy: (1/|alive|) sum_j m'_j (a_c log_pi_c + a_d log_pi_d)
+            # Matches per-agent dual temperature tuning and keeps entropy scale invariant to team size N.
             next_ent_term = alpha_c * next_log_pi_c
             if self.disc_dim > 0:
                 assert alpha_d is not None and next_log_pi_d is not None
                 next_ent_term = next_ent_term + alpha_d * next_log_pi_d
-            team_next_ent = next_ent_term.sum(dim=-1)  # (B,)
+            next_alive_cnt = next_alive.sum(dim=-1).to(dtype=torch.float32).clamp_min(1.0)
+            team_next_ent = next_ent_term.sum(dim=-1) / next_alive_cnt  # (B,)
 
             not_term = 1.0 - terminated
             if not self.share_critic:
@@ -326,8 +328,9 @@ class MASACUpdateMixinV414:
                 team_alive = alive.any(dim=-1).to(dtype=torch.float32)
                 if valid_sample is not None:
                     team_alive = team_alive * valid_sample.to(dtype=torch.float32)
+                alive_cnt = alive.sum(dim=-1).to(dtype=torch.float32).clamp_min(1.0)
                 actor_loss = (
-                    (per_agent_ent.sum(dim=-1) - q_pi) * team_alive
+                    (per_agent_ent.sum(dim=-1) / alive_cnt - q_pi) * team_alive
                 ).sum() / team_alive.sum().clamp_min(1.0)
             else:
                 # Independent / non-shared MASAC: teammates use CURRENT policy actions

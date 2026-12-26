@@ -408,3 +408,45 @@ def test_return_first_fair_ranking_validation_and_training():
         mean_gcs_matured_pdr_pct=94.50, mean_gcs_e2e_delay_ms=3.55,
     )
     assert rank_training(w_high_ret, 4950) > rank_training(w_high_tgt, 3450)
+
+
+def test_masac_method_a_canonical_jacobian_and_scaled_alpha():
+    """Verify Method A: normalized [-1,1] TanhNormal log_pi_c, mean team entropy, and scaled alpha bounds."""
+    import math
+    import torch
+    from baselines_clean.models_v424 import build_model_v424
+
+    m_scaled = build_model_v424('masac', device='cpu', obs_dim=91, cont_dim=5, disc_dim=8, reward_scale=0.001)
+    assert not hasattr(m_scaled, '_rf_log_scale')
+    assert float(m_scaled.target_entropy_c) == -5.0
+    assert abs(float(m_scaled.cfg.init_alpha_c) - 0.005) < 1e-9
+    assert abs(float(m_scaled.cfg.init_alpha_d) - 0.005) < 1e-9
+    assert float(m_scaled.cfg.log_alpha_min) == -12.0
+    assert float(m_scaled.cfg.log_alpha_max) == 0.0
+
+    m_raw = build_model_v424('masac', device='cpu', obs_dim=91, cont_dim=5, disc_dim=8, reward_scale=1.0)
+    assert abs(float(m_raw.cfg.init_alpha_c) - 0.2) < 1e-9
+    assert float(m_raw.cfg.log_alpha_max) == 2.0
+
+    # At initialization (near-zero mean, log_std ~ 0), differential entropy in [-1, 1]^5
+    # must be feasible (strictly above target_entropy_c = -5.0), so alpha_c decays rather than exploding.
+    torch.manual_seed(44)
+    bsz, n_ag = 16, 6
+    obs = torch.randn(bsz, n_ag, 91, dtype=torch.float32) * 0.1
+    obs[..., 9] = 1.0
+    obs[..., -8:] = 1.0
+    batch = dict(
+        obs=obs,
+        next_obs=obs.clone(),
+        act_cont=torch.zeros(bsz, n_ag, 5, dtype=torch.float32),
+        act_disc=torch.zeros(bsz, n_ag, dtype=torch.int64),
+        reward=torch.zeros(bsz, dtype=torch.float32),
+        terminated=torch.zeros(bsz, dtype=torch.float32),
+    )
+    alpha_before = float(torch.exp(m_scaled.log_alpha_c).item())
+    out = m_scaled.update(batch)
+    alpha_after = float(out['alpha_c'].item())
+    ent_c = float(out['entropy_c'].item())
+    assert math.isfinite(ent_c) and ent_c > -5.0, f"Unexpected infeasible entropy_c={ent_c}"
+    assert alpha_after <= alpha_before + 1e-6, f"alpha_c should not explode upward on feasible entropy: {alpha_before} -> {alpha_after}"
+

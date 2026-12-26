@@ -66,9 +66,6 @@ class CanonicalMASACFP32(MASACUpdateMixinV414,nn.Module):
             if config.target_entropy_c is None
             else float(config.target_entropy_c)
         )
-        self._rf_log_scale = (sum(self.adapter.learned_cont_mask[config.motion_dim:])
-                              * math.log(float(self.adapter.power_scale))
-                              if self.adapter.power_scale > 0 else 0.0)
 
         self.register_buffer('_learned_cont_mask',torch.tensor(
             self.adapter.learned_cont_mask,dtype=torch.float32,device=self.device),persistent=False)
@@ -194,8 +191,10 @@ class CanonicalMASACFP32(MASACUpdateMixinV414,nn.Module):
         log_prob_u = -0.5 * (epsilon.square() + 2.0 * log_std + _LOG_2PI)
         raw_cont = torch.tanh(u)
         log_det = 2.0 * (_LOG_2 - u - F.softplus(-2.0 * u))
+        # Canonical normalized [-1, 1] TanhNormal log-density (Haarnoja et al. 2019 / SB3),
+        # matching target_entropy_c = -dim(A_c) without unshifted affine-scaling Jacobian offset.
         log_pi_c = ((log_prob_u - log_det) * self._learned_cont_mask).sum(dim=-1)
-        log_pi_c = torch.where(alive, log_pi_c - self._rf_log_scale, torch.zeros_like(log_pi_c))
+        log_pi_c = torch.where(alive, log_pi_c, torch.zeros_like(log_pi_c))
 
         act_cont = self.adapter.apply_continuous(raw_cont, alive)
         self._last_raw_cont_diagnostic=raw_cont.detach()

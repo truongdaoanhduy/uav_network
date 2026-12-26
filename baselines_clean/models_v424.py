@@ -33,6 +33,17 @@ def build_model_v424(algo, *, xy_mapping='box_tanh', **kwargs):
                     p_min_w=.025, p_max_w=.1, power_cap_w=.1)
     defaults.update(kwargs)
     if algo == 'masac':
+        raw_rs = defaults.get('reward_scale', 1.0)
+        if not isinstance(raw_rs, bool):
+            try:
+                rs = float(raw_rs)
+            except (TypeError, ValueError):
+                rs = None
+            if rs is not None and 0.0 < rs < 1.0:
+                defaults.setdefault('init_alpha_c', max(0.005, 0.2 * rs))
+                defaults.setdefault('init_alpha_d', max(0.005, 0.2 * rs))
+                defaults.setdefault('log_alpha_min', -12.0)
+                defaults.setdefault('log_alpha_max', 0.0)
         model = build_model_v423(algo, **defaults)
         model.cfg.experiment_version = 'V424_HARD_BOUNDARY_ZHANG_MAX_1'
         return model
