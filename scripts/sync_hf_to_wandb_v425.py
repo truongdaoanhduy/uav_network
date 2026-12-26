@@ -176,13 +176,30 @@ def _download_prefix_subset(
         downloaded.append(rel)
     return downloaded
 
-def extract_scalar_series(
-    train_dir: Path | None,
-    eval_dir: Path | None = None,
-) -> dict[str, Any]:
+def _eval_dir_mismatch_reason(train_dir: Path | None, eval_dir: Path, pre_rows: dict[int, dict[str, Any]], val_rows: list[dict[str, Any]]) -> str | None:
+    if train_dir is not None and (train_dir / 'v424_runtime_contract.json').is_file() and (eval_dir / 'v424_runtime_contract.json').is_file():
+        td = (json.loads((train_dir / 'v424_runtime_contract.json').read_text(encoding='utf8')).get('world_contract') or {}).get('source_digest')
+        ed = (json.loads((eval_dir / 'v424_runtime_contract.json').read_text(encoding='utf8')).get('world_contract') or {}).get('source_digest')
+        if td and ed and td != ed:
+            return f'world_contract.source_digest mismatch: train={td[:12]} eval={ed[:12]}'
+    for r in val_rows:
+        step = int(r['vector_step'])
+        psha, vsha = (pre_rows.get(step) or {}).get('actor_sha256'), r.get('actor_sha256')
+        if psha and vsha and psha != vsha:
+            return f'actor_sha256 mismatch at step={step}: train={psha[:12]} eval={vsha[:12]}'
+    if (eval_dir / 'best_validation.json').is_file():
+        best = json.loads((eval_dir / 'best_validation.json').read_text(encoding='utf8'))
+        bstep, bsha = best.get('best_actor_step'), best.get('best_actor_sha256')
+        psha = (pre_rows.get(int(bstep)) or {}).get('actor_sha256') if bstep is not None else None
+        if psha and bsha and psha != bsha:
+            return f'best_actor_sha256 mismatch at step={bstep}: train={psha[:12]} eval={bsha[:12]}'
+    return None
+
+def extract_scalar_series(train_dir: Path | None, eval_dir: Path | None = None) -> dict[str, Any]:
     """Extract deduplicated, strictly scalar Training, Evaluation, and Test points."""
     train_by_step: dict[int, dict[str, float]] = {}
     eval_by_step: dict[int, dict[str, float]] = {}
+    pre_rows: dict[int, dict[str, Any]] = {}
     test_point: dict[str, float] | None = None
     test_cdf: dict[str, list[list[float]]] = {}
     meta: dict[str, Any] = {'algo': None, 'seed': 44, 'horizon': 100, 'train_envs': 1024, 'run_id': None, 'run_name': None, 'kaggle_account': None, 'num_param': None, 'max_gpu0_vram_gb': None, 'max_gpu1_vram_gb': None, 'completed_episodes': None}
@@ -217,30 +234,18 @@ def extract_scalar_series(
                 diag_extra_by_step[step] = ext
                 rec = _strict_scalar_dict({**pt, **{'Training/' + k: v for k, v in extract_train_network_scalars(ext, horizon=int(meta.get('horizon') or 200)).items()}})
                 if WANDB_NET_KEYS:
-                    derived = _strict_scalar_dict({
-                        'Training/' + k: v
-                        for k, v in compute_derived_network_metrics(
-                            {}, step_extra=ext, total_targets=total_targets, packet_ttl_ms=packet_ttl_ms,
-                        ).items()
-                    })
-                    rec.update(derived)
+                    rec.update(_strict_scalar_dict({'Training/' + k: v for k, v in compute_derived_network_metrics({}, step_extra=ext, total_targets=total_targets, packet_ttl_ms=packet_ttl_ms).items()}))
                 train_by_step[step] = rec
         derived_train_keys = {'Training/' + k for k in DERIVED_NET_KEYS}
         for row in _read_jsonl_or_shards(train_dir / 'fig10_training_windows.jsonl'):
             step = int(row['train_outer_step_end'])
             step_ext = diag_extra_by_step.get(step)
-            pt = _strict_scalar_dict(training_point(
-                row, step=step, step_extra=step_ext,
-                total_targets=total_targets, packet_ttl_ms=packet_ttl_ms,
-            ))
+            pt = _strict_scalar_dict(training_point(row, step=step, step_extra=step_ext, total_targets=total_targets, packet_ttl_ms=packet_ttl_ms))
             merged = dict(train_by_step.get(step, {}))
             if step_ext is not None:
                 merged.update(pt)
             else:
-                for k, v in pt.items():
-                    if k in derived_train_keys and k in merged:
-                        continue
-                    merged[k] = v
+                merged.update({k: v for k, v in pt.items() if not (k in derived_train_keys and k in merged)})
             train_by_step[step] = merged
 
     if train_dir is not None and (train_dir / 'precomputed_val_v425').is_dir():
@@ -251,6 +256,11 @@ def extract_scalar_series(
 
     if eval_dir is not None and eval_dir.is_dir():
         val_rows = _read_jsonl_or_shards(eval_dir / 'validation_snapshots.jsonl')
+        mismatch_reason = _eval_dir_mismatch_reason(train_dir, eval_dir, pre_rows, val_rows)
+        if mismatch_reason is not None:
+            meta['skipped_stale_eval_dir'] = True
+            meta['eval_mismatch_reason'] = mismatch_reason
+            val_rows = []
         if val_rows:
             dedup_val: dict[int, dict[str, Any]] = {}
             for r in val_rows:
@@ -261,7 +271,7 @@ def extract_scalar_series(
 
         best_p = eval_dir / 'best_validation.json'
         test_p = eval_dir / 'heldout_test.json'
-        if best_p.is_file() and test_p.is_file():
+        if mismatch_reason is None and best_p.is_file() and test_p.is_file():
             best = json.loads(best_p.read_text(encoding='utf8'))
             test = json.loads(test_p.read_text(encoding='utf8'))
             metrics = test.get('metrics', {})
@@ -292,36 +302,22 @@ def extract_scalar_series(
         for pt in _read_jsonl_or_shards(train_dir / 'wandb_pending_scalars.jsonl'):
             if 'Training/vector_step' in pt:
                 step = int(pt['Training/vector_step'])
-                merged = dict(train_by_step.get(step, {}))
-                for k, v in _strict_scalar_dict(pt).items():
-                    merged.setdefault(k, v)
+                merged = {**_strict_scalar_dict(pt), **train_by_step.get(step, {})}
                 train_by_step[step] = _backfill_spool_section(merged, pt, 'Training/', total_targets, packet_ttl_ms)
             elif 'Evaluation/vector_step' in pt:
                 step = int(pt['Evaluation/vector_step'])
-                merged_e = dict(eval_by_step.get(step, {}))
-                for k, v in _strict_scalar_dict(pt).items():
-                    merged_e.setdefault(k, v)
+                merged_e = {**_strict_scalar_dict(pt), **eval_by_step.get(step, {})}
                 eval_by_step[step] = _backfill_spool_section(merged_e, pt, 'Evaluation/', total_targets, packet_ttl_ms)
             elif 'Test/best_actor_step' in pt:
-                step_t = int(pt['Test/best_actor_step'])
-                cur_step_t = int(test_point.get('Test/best_actor_step', -1)) if test_point is not None else -1
+                step_t, cur_step_t = int(pt['Test/best_actor_step']), int(test_point.get('Test/best_actor_step', -1)) if test_point is not None else -1
                 if test_point is not None and cur_step_t == step_t:
-                    merged_t = dict(test_point)
-                    for k, v in _strict_scalar_dict(pt).items():
-                        merged_t.setdefault(k, v)
+                    merged_t = {**_strict_scalar_dict(pt), **test_point}
                 elif test_point is None or step_t > cur_step_t:
                     merged_t = _strict_scalar_dict(pt)
                 else:
                     continue
                 test_point = _backfill_spool_section(merged_t, pt, 'Test/', total_targets, packet_ttl_ms)
-
-    return {
-        'meta': meta,
-        'training': [train_by_step[s] for s in sorted(train_by_step)],
-        'evaluation': [eval_by_step[s] for s in sorted(eval_by_step)],
-        'test': test_point,
-        'test_cdf': test_cdf,
-    }
+    return {'meta': meta, 'training': [train_by_step[s] for s in sorted(train_by_step)], 'evaluation': [eval_by_step[s] for s in sorted(eval_by_step)], 'test': test_point, 'test_cdf': test_cdf}
 
 def deterministic_run_id(entity: str | None, project: str, run_name: str) -> str:
     raw = f'{entity or ""}:{project}:{run_name}'.encode('utf8')
@@ -377,6 +373,9 @@ def push_scalars_to_wandb(
         'run_name': run_name, 'run_id': effective_run_id, 'training_points': len(train_pts),
         'evaluation_points': len(eval_pts), 'has_test': test_pt is not None, 'scalar_only': True,
     }
+    if series['meta'].get('skipped_stale_eval_dir'):
+        summary['skipped_stale_eval_dir'] = True
+        summary['eval_mismatch_reason'] = series['meta'].get('eval_mismatch_reason')
     if dry_run:
         return summary
     if not train_pts and not eval_pts and test_pt is None:

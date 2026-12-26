@@ -227,3 +227,54 @@ def test_wandb_run_name_kaggle_account_and_cumulative_runtime(tmp_path: Path, mo
     assert rep_local.data['run_name'].startswith('MATD3-S44-')
     assert rep_local.data['kaggle_account'] == 'local'
     rep_local.close()
+
+
+def test_stale_eval_dir_rejected_on_actor_sha_or_contract_mismatch(tmp_path: Path):
+    train_dir = tmp_path / 'train'
+    eval_dir = tmp_path / 'eval'
+    pre_dir = train_dir / 'precomputed_val_v425'
+    pre_dir.mkdir(parents=True)
+    eval_dir.mkdir()
+
+    (train_dir / 'v424_runtime_contract.json').write_text(
+        json.dumps({'algo': 'matd3', 'num_envs': 1024, 'world_contract': {'source_digest': 'aaaa1111bbbb2222'}}),
+        encoding='utf8',
+    )
+    (pre_dir / 'validation_step00000000.json').write_text(
+        json.dumps({'vector_step': 0, 'actor_sha256': 'fresh_sha_111111', 'metrics': {'mean_episode_return': -49014.4}}),
+        encoding='utf8',
+    )
+    (eval_dir / 'v424_runtime_contract.json').write_text(
+        json.dumps({'algo': 'matd3', 'num_envs': 1024, 'world_contract': {'source_digest': 'stale9999dead8888'}}),
+        encoding='utf8',
+    )
+    (eval_dir / 'validation_snapshots.jsonl').write_text(
+        json.dumps({'vector_step': 0, 'actor_sha256': 'stale_sha_999999', 'metrics': {'mean_episode_return': -20000.0}}) + '\n',
+        encoding='utf8',
+    )
+    (eval_dir / 'best_validation.json').write_text(
+        json.dumps({'best_actor_step': 0, 'best_actor_sha256': 'stale_sha_999999'}), encoding='utf8'
+    )
+    (eval_dir / 'heldout_test.json').write_text(
+        json.dumps({'requested_episodes': 4000, 'metrics': {'mean_episode_return': -1000.0, 'episode_records': []}}),
+        encoding='utf8',
+    )
+
+    series = extract_scalar_series(train_dir, eval_dir)
+    assert series['meta']['skipped_stale_eval_dir'] is True
+    assert 'source_digest mismatch' in series['meta']['eval_mismatch_reason']
+    assert len(series['evaluation']) == 1
+    assert series['evaluation'][0]['Evaluation/episode_return'] == -49014.4
+    assert series['test'] is None
+
+    # Same source_digest but mismatched actor_sha256 must also reject stale eval_dir.
+    (eval_dir / 'v424_runtime_contract.json').write_text(
+        json.dumps({'algo': 'matd3', 'num_envs': 1024, 'world_contract': {'source_digest': 'aaaa1111bbbb2222'}}),
+        encoding='utf8',
+    )
+    series2 = extract_scalar_series(train_dir, eval_dir)
+    assert series2['meta']['skipped_stale_eval_dir'] is True
+    assert 'actor_sha256 mismatch' in series2['meta']['eval_mismatch_reason']
+    assert series2['evaluation'][0]['Evaluation/episode_return'] == -49014.4
+    assert series2['test'] is None
+
