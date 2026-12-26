@@ -202,11 +202,11 @@ def test_wandb_v425_training_episodes_and_cdf_line_plots(tmp_path):
     )
 
     assert compute_training_episodes(5050, 1024, 200) == pytest.approx(25856.0)
-    assert 'Test/pdr_cdf_curve' in WANDB_ESSENTIAL_KEYS
-    assert 'Test/e2e_delay_cdf_curve' in WANDB_ESSENTIAL_KEYS
+    assert 'Test/cdf_pdr_pct' in WANDB_ESSENTIAL_KEYS
+    assert 'Test/cdf_e2e_delay_ms' in WANDB_ESSENTIAL_KEYS
     assert 'Evaluation/ack_failures' in WANDB_ESSENTIAL_KEYS
-    assert 'Evaluation/gcs_matured_pdr_pct' not in WANDB_ESSENTIAL_KEYS
-    assert 'Evaluation/gcs_e2e_delay_ms' not in WANDB_ESSENTIAL_KEYS
+    assert 'Evaluation/gcs_matured_pdr_pct' in WANDB_ESSENTIAL_KEYS and 'Evaluation/gcs_e2e_delay_ms' in WANDB_ESSENTIAL_KEYS
+    assert 'Evaluation/packet_drops' in WANDB_ESSENTIAL_KEYS and 'Evaluation/avg_hops' in WANDB_ESSENTIAL_KEYS
 
     recs = [
         {'gcs_matured_pdr_pct': 90.0 + i * 0.5, 'gcs_e2e_delay_ms': 2.5 + i * 0.1,
@@ -224,9 +224,11 @@ def test_wandb_v425_training_episodes_and_cdf_line_plots(tmp_path):
         Table=lambda data, columns: {'data': data, 'columns': columns},
         plot=SimpleNamespace(line=lambda tbl, x, y, title='': line_calls.append((x, y, title)) or {'kind': 'line', 'x': x, 'y': y}),
     )
-    charts = build_test_cdf_charts(cdf_pts, wandb_module=fake_wb)
-    assert set(charts) == {'Test/pdr_cdf_curve', 'Test/e2e_delay_cdf_curve'}
-    assert [(c[0], c[1]) for c in line_calls] == [('pdr_pct', 'cdf'), ('e2e_delay_ms', 'cdf')]
+    from baselines_clean.wandb_curves_v425 import extract_test_percentile_rows
+    assert build_test_cdf_charts(cdf_pts, wandb_module=fake_wb) == {}
+    pct_rows = extract_test_percentile_rows(recs)
+    assert len(pct_rows) == 101 and pct_rows[0]['test_percentile'] == 0.0 and pct_rows[-1]['test_percentile'] == 100.0
+    assert 'Test/cdf_pdr_pct' in pct_rows[50] and 'Test/cdf_e2e_delay_ms' in pct_rows[50]
 
     ev = evaluation_points([{'vector_step': 10, 'metrics': {
         'mean_episode_return': -1764.0, 'mean_gcs_true_targets': 16.6,

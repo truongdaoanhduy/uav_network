@@ -21,7 +21,7 @@ from baselines_clean.rollout_diagnostics_v420 import ENV_DIAGNOSTICS
 from baselines_clean.wandb_delivery_v420 import SafeWandbDeliveryV420
 from baselines_clean.network_metrics_v425 import DERIVED_NET_KEYS, WANDB_NET_KEYS, compute_derived_network_metrics
 from baselines_clean.wandb_curves_v425 import (
-    build_test_cdf_charts, compute_test_table1_scalars, extract_ack_failures, extract_test_cdf_points,
+    compute_test_table1_scalars, extract_eval_network_scalars, extract_test_percentile_rows,
 )
 
 SCHEMA='V419_WANDB_PLOTS_THREE_SECTIONS_1'
@@ -73,19 +73,20 @@ TRAIN_DIAGNOSTICS=(
     'replay_pre_resample_overwritten_rate','replay_post_resample_invalid_rate',
 )
 WANDB_EVAL_CORE=(
-    'episode_return','gcs_confirmed_targets','gcs_uncertainty_sum',
-    'safety_violations','ack_failures',*WANDB_NET_KEYS,
+    'episode_return','gcs_confirmed_targets','gcs_uncertainty_sum','safety_violations',
+    'gcs_matured_pdr_pct','gcs_e2e_delay_ms','ack_failures','packet_drops','avg_hops','radio_energy_j',
+    *WANDB_NET_KEYS,
 )
 WANDB_TEST_CORE=(
-    'episode_return','gcs_confirmed_targets','gcs_uncertainty_sum',
-    'safety_violations','ack_failures','gcs_matured_pdr_pct','gcs_e2e_delay_ms',
-    'pdr_weighted_pct','e2e_delay_ms_p95','avg_hops','radio_energy_j',*WANDB_NET_KEYS,
+    'episode_return','gcs_confirmed_targets','gcs_uncertainty_sum','safety_violations',
+    'gcs_matured_pdr_pct','pdr_weighted_pct','gcs_e2e_delay_ms','e2e_delay_ms_p95',
+    'ack_failures','packet_drops','avg_hops','radio_energy_j',*WANDB_NET_KEYS,
 )
 WANDB_ESSENTIAL_CORE=WANDB_EVAL_CORE
 WANDB_ESSENTIAL_KEYS=frozenset(
-    {'training_episodes','env_step','Training/vector_step','Training/critic_loss','Training/actor_loss',
+    {'training_episodes','env_step','test_percentile','Training/vector_step','Training/critic_loss','Training/actor_loss',
      'Evaluation/vector_step','Test/best_actor_step','Test/heldout_episodes',
-     'Test/pdr_cdf_curve','Test/e2e_delay_cdf_curve'}
+     'Test/cdf_pdr_pct','Test/cdf_e2e_delay_ms'}
     |{'Evaluation/'+k for k in WANDB_EVAL_CORE}
     |{'Test/'+k for k in WANDB_TEST_CORE}
 )
@@ -182,8 +183,8 @@ def evaluation_points(plot_rows:list[dict],*,total_targets:float|None=None,
         derived_kw:dict[str,Any]={}
         if total_targets is not None:derived_kw['total_targets']=total_targets
         if packet_ttl_ms is not None:derived_kw['packet_ttl_ms']=packet_ttl_ms
-        ack=extract_ack_failures(m,diagnostics=m.get('diagnostics'))
-        if ack is not None:point['Evaluation/ack_failures']=ack
+        for nk,nv in extract_eval_network_scalars(m,diagnostics=m.get('diagnostics')).items():
+            point['Evaluation/'+nk]=nv
         for k,v in compute_derived_network_metrics(m,diagnostics=m.get('diagnostics'),**derived_kw).items():
             point['Evaluation/'+k]=v
         result.append(point)
@@ -232,7 +233,8 @@ def build_test_payload(test_record:dict,best_record:dict,*,wandb_module:Any,
     rows=metrics['episode_records']
     for k,v in compute_test_table1_scalars(metrics,rows).items():
         pt['Test/'+k]=v
-    pt.update(build_test_cdf_charts(extract_test_cdf_points(rows),wandb_module=wandb_module))
+    cdf_rows=extract_test_percentile_rows(rows)
+    if cdf_rows:pt['Test/_cdf_rows']=cdf_rows
     return pt
 
 
@@ -373,11 +375,16 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
                   save_code=False,settings=_wb_settings)
             self.run.define_metric('training_episodes',hidden=True)
             self.run.define_metric('env_step',hidden=True)
+            self.run.define_metric('test_percentile',hidden=True)
             for sec,x in (('Training','Training/vector_step'),
                           ('Evaluation','Evaluation/vector_step'),
                           ('Test','Test/best_actor_step')):
                 self.run.define_metric(x,hidden=True)
-                self.run.define_metric(sec+'/*',step_metric='training_episodes',summary=('last' if sec=='Test' else 'none'))
+            self.run.define_metric('Training/*',step_metric='training_episodes',step_sync=False,summary='none')
+            self.run.define_metric('Evaluation/*',step_metric='training_episodes',step_sync=False,summary='none')
+            for tk in WANDB_TEST_CORE:
+                self.run.define_metric('Test/'+tk,step_metric='training_episodes',step_sync=False,summary='last')
+            self.run.define_metric('Test/cdf_*',step_metric='test_percentile',step_sync=False,summary='none')
             self._sync_run_summary()
         except Exception as error:
             self.delivery_error('init',error)
@@ -394,10 +401,7 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
                     self.run.config.update({'num_param':n},allow_val_change=True)
             except Exception:
                 pass
-            try:
-                if hasattr(self.run,'summary'):self.run.summary.update({'num_param':n})
-            except Exception:
-                pass
+
         _atomic_json(self.path,self.data)
 
     def _sync_run_summary(self):
@@ -406,7 +410,7 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
             prev=float(self.data.get(key,0.0) or 0.0)
             cur=float(vram.get(idx,0.0))
             self.data[key]=round(max(prev,cur),2)
-        if self.run is not None and hasattr(self.run,'summary'):
+        if self.run is not None and hasattr(self.run,'config') and hasattr(self.run.config,'update'):
             try:
                 payload={'kaggle_account':self.data.get('kaggle_account','local'),
                          'max_gpu0_vram_gb':float(self.data.get('max_gpu0_vram_gb',0.0) or 0.0),
@@ -414,7 +418,7 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
                 if self.data.get('num_param') is not None:payload['num_param']=int(self.data['num_param'])
                 if self.data.get('completed_episodes') is not None:
                     payload['completed_episodes']=int(self.data['completed_episodes'])
-                self.run.summary.update(payload)
+                self.run.config.update(payload,allow_val_change=True)
             except Exception:
                 pass
 
@@ -472,14 +476,20 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
         if spool:self.spool_scalars(compact)
         if not ready:return False
         if self.data['test_published']:return True
-        log_pt={k:v for k,v in compact.items() if k in ('Test/best_actor_step','Test/pdr_cdf_curve','Test/e2e_delay_cdf_curve')}
+        log_pt={k:v for k,v in compact.items() if isinstance(v,(float,int)) and k!='Test/heldout_episodes'}
         if not self.safe_log(log_pt):return False
-        try:
-            if hasattr(self.run,'summary'):
-                self.run.summary.update({key:value for key,value in compact.items() if isinstance(value,(float,int))})
-        except Exception as error:
-            self.delivery_error('summary',error)
-            return False
+        for crow in (point.get('Test/_cdf_rows') or ()):
+            try:self.run.log(dict(crow))
+            except Exception as error:
+                self.delivery_error('log',error)
+                return False
+        if hasattr(self.run,'config') and hasattr(self.run.config,'update'):
+            try:
+                cfg={'best_actor_step':int(point['Test/best_actor_step'])}
+                if point.get('Test/heldout_episodes') is not None:cfg['heldout_episodes']=int(point['Test/heldout_episodes'])
+                self.run.config.update(cfg,allow_val_change=True)
+            except Exception:
+                pass
         self.data['test_published']=True
         self._pending_test_v421=None
         self._sync_run_summary()

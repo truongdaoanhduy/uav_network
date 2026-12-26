@@ -122,20 +122,21 @@ def test_3_sections_one_run_and_only_plot_values(tmp_path):
     assert len(f.runs)==1
     run=f.runs[0]
     assert run.closed
-    assert [name[0][0] for name in run.metrics if name[0][0].endswith('/*')]==['Training/*','Evaluation/*','Test/*']
-    assert all(kwargs['hidden'] for args,kwargs in run.metrics if not args[0].endswith('/*'))
-    assert len(run.rows)==5
-    sections=[{k.split('/')[0] for k in x if k not in ('env_step','training_episodes')} for x in run.rows]
+    assert [name[0][0] for name in run.metrics if name[0][0].endswith('*')]==['Training/*','Evaluation/*','Test/cdf_*']
+    assert all(kwargs.get('hidden') for args,kwargs in run.metrics if args[0] in ('training_episodes','env_step','test_percentile','Training/vector_step','Evaluation/vector_step','Test/best_actor_step'))
+    non_cdf=[r for r in run.rows if 'test_percentile' not in r]
+    cdf_rows=[r for r in run.rows if 'test_percentile' in r]
+    assert len(non_cdf)==5 and len(cdf_rows)==101
+    sections=[{k.split('/')[0] for k in x if k not in ('env_step','training_episodes')} for x in non_cdf]
     assert sections==[{'Training'},{'Training'},{'Evaluation'},{'Evaluation'},{'Test'}]
-    assert [x['Evaluation/vector_step'] for x in run.rows[2:4]]==[0,150]
+    assert [x['Evaluation/vector_step'] for x in non_cdf[2:4]]==[0,150]
     assert all(all(not isinstance(v,(list,dict)) for v in x.values()) for x in run.rows)
     assert all('top20' not in k.lower() for x in run.rows for k in x)
-    test=run.rows[-1]
-    assert run.summary['Test/heldout_episodes']==1000
+    test=non_cdf[-1]
     assert test['Test/best_actor_step']==150
-    assert run.summary['Test/gcs_confirmed_targets']==4
+    assert test['Test/gcs_confirmed_targets']==4
     assert not any(k.endswith('_distribution') for k in test)
-    assert 'Test/pdr_cdf_curve' in test and 'Test/e2e_delay_cdf_curve' in test
+    assert 'Test/cdf_pdr_pct' in cdf_rows[50] and 'Test/cdf_e2e_delay_ms' in cdf_rows[50]
     assert f.init_calls[0]['settings'].options['console']=='off'
     assert f.init_calls[0]['settings'].options['x_disable_stats'] is True
     assert f.init_calls[0]['settings'].options['x_disable_machine_info'] is True
@@ -241,8 +242,10 @@ def test_eval_streams_actor150_before_best_only_test_same_run_id(tmp_path,monkey
     assert events==[(0,100,1000000044),(150,100,1000000044),
                     (150,1000,2000000044)]
     assert len(fake.runs)==1
-    assert [{k.split('/')[0] for k in p if k not in ('env_step','training_episodes')} for p in fake.runs[0].rows]==[
-        {'Evaluation'},{'Evaluation'},{'Training'},{'Training'},{'Test'}]
+    non_cdf=[{k.split('/')[0] for k in p if k not in ('env_step','training_episodes')} for p in fake.runs[0].rows if 'test_percentile' not in p]
+    cdf_rows=[p for p in fake.runs[0].rows if 'test_percentile' in p]
+    assert non_cdf==[{'Evaluation'},{'Evaluation'},{'Training'},{'Training'},{'Test'}]
+    assert len(cdf_rows)==101
     assert not any('top20' in k.lower() for run in fake.runs
                    for p in run.rows for k in p)
     assert all(run.closed for run in fake.runs)
@@ -255,6 +258,9 @@ def test_emit_training_updates_live_completed_episodes_summary_without_extra_cha
                            algo='matd3', seed=44, wandb_module=fake)
     run = fake.runs[0]
     run.summary = {}
+    class _Cfg(dict):
+        def update(self, d, **kw): super().update(d)
+    run.config = _Cfg()
     win = {'train_outer_step_end': 200, 'cumulative_completed_episodes': 256,
            'completed_episodes': 256,
            'mean_episode_return': 120.0, 'mean_gcs_true_targets': 5.0,
@@ -264,12 +270,12 @@ def test_emit_training_updates_live_completed_episodes_summary_without_extra_cha
            'mean_hop_count': 1.2}
     pt = training_point(win, step=200, critic_loss=0.5, actor_loss=-0.1)
     assert wb.emit_training(pt) is True
-    assert run.summary['completed_episodes'] == 256
+    assert run.config['completed_episodes'] == 256 and 'completed_episodes' not in run.summary
     assert wb.data['completed_episodes'] == 256
     assert 'Training/completed_episodes_total' not in run.rows[-1]
     assert 'completed_episodes' not in run.rows[-1]
     win2 = dict(win, train_outer_step_end=400, cumulative_completed_episodes=512)
     assert wb.emit_training(training_point(win2, step=400, critic_loss=0.4, actor_loss=-0.2)) is True
-    assert run.summary['completed_episodes'] == 512
+    assert run.config['completed_episodes'] == 512 and 'completed_episodes' not in run.summary
     assert wb.data['completed_episodes'] == 512
     wb.close()

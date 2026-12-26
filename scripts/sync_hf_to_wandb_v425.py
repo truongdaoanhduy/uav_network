@@ -17,7 +17,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from baselines_clean.network_metrics_v425 import DERIVED_NET_KEYS, WANDB_NET_KEYS, compute_derived_network_metrics, load_runtime_contract, resolve_packet_ttl_ms, resolve_total_targets
-from baselines_clean.wandb_curves_v425 import build_test_cdf_charts, compute_test_table1_scalars, compute_training_episodes, extract_ack_failures, extract_test_cdf_points
+from baselines_clean.wandb_curves_v425 import compute_test_table1_scalars, compute_training_episodes, extract_eval_network_scalars, extract_test_percentile_rows
 
 # Pure-Python metric key maps so the bridge runs on any CPU/CI host without torch or warp-lang.
 _COMMON_KEYS = {
@@ -28,11 +28,19 @@ _COMMON_KEYS = {
 }
 TRAIN_KEYS = {**_COMMON_KEYS, 'mean_gcs_matured_pdr_pct': 'gcs_matured_pdr_pct', 'mean_gcs_e2e_delay_ms': 'gcs_e2e_delay_ms'}
 EVAL_KEYS = {**_COMMON_KEYS, 'gcs_matured_pdr_pct': 'gcs_matured_pdr_pct', 'gcs_e2e_delay_ms': 'gcs_e2e_delay_ms'}
-_EVAL_CORE = ('episode_return', 'gcs_confirmed_targets', 'gcs_uncertainty_sum', 'safety_violations', 'ack_failures', *WANDB_NET_KEYS)
-_TEST_CORE = (*_EVAL_CORE, 'gcs_matured_pdr_pct', 'gcs_e2e_delay_ms', 'pdr_weighted_pct', 'e2e_delay_ms_p95', 'avg_hops', 'radio_energy_j')
+_EVAL_CORE = (
+    'episode_return', 'gcs_confirmed_targets', 'gcs_uncertainty_sum', 'safety_violations',
+    'gcs_matured_pdr_pct', 'gcs_e2e_delay_ms', 'ack_failures', 'packet_drops', 'avg_hops', 'radio_energy_j',
+    *WANDB_NET_KEYS,
+)
+_TEST_CORE = (
+    'episode_return', 'gcs_confirmed_targets', 'gcs_uncertainty_sum', 'safety_violations',
+    'gcs_matured_pdr_pct', 'pdr_weighted_pct', 'gcs_e2e_delay_ms', 'e2e_delay_ms_p95',
+    'ack_failures', 'packet_drops', 'avg_hops', 'radio_energy_j', *WANDB_NET_KEYS,
+)
 _ESSENTIAL_KEYS = frozenset(
-    {'training_episodes', 'env_step', 'Training/vector_step', 'Training/critic_loss', 'Training/actor_loss',
-     'Evaluation/vector_step', 'Test/best_actor_step', 'Test/heldout_episodes'}
+    {'training_episodes', 'env_step', 'test_percentile', 'Training/vector_step', 'Training/critic_loss', 'Training/actor_loss',
+     'Evaluation/vector_step', 'Test/best_actor_step', 'Test/heldout_episodes', 'Test/cdf_pdr_pct', 'Test/cdf_e2e_delay_ms'}
     | {'Evaluation/' + v for v in _EVAL_CORE}
     | {'Test/' + v for v in _TEST_CORE}
 )
@@ -82,16 +90,15 @@ def evaluation_points(
             v = scalar(m.get(src), name=src)
             if v is not None:
                 point['Evaluation/' + name] = v
-        ack = extract_ack_failures(m, diagnostics=m.get('diagnostics'))
-        if ack is not None:
-            point['Evaluation/ack_failures'] = ack
+        for nk, nv in extract_eval_network_scalars(m, diagnostics=m.get('diagnostics')).items():
+            point['Evaluation/' + nk] = nv
         for k, v in compute_derived_network_metrics(m, diagnostics=m.get('diagnostics'), **dkw).items():
             point['Evaluation/' + k] = v
         result.append(point)
     return result
 
 LIGHTWEIGHT_TRAIN_FILES = ('v424_runtime_contract.json', 'wandb_three_sections_run.json', 'wandb_pending_scalars.jsonl', 'training_diagnostics.jsonl', 'fig10_training_windows.jsonl')
-LIGHTWEIGHT_TRAIN_SHARD_DIRS = ('wandb_pending_scalars.jsonl.shards/', 'training_diagnostics.jsonl.shards/', 'fig10_training_windows.jsonl.shards/')
+LIGHTWEIGHT_TRAIN_SHARD_DIRS = ('wandb_pending_scalars.jsonl.shards/', 'training_diagnostics.jsonl.shards/', 'fig10_training_windows.jsonl.shards/', 'precomputed_val_v425/')
 LIGHTWEIGHT_EVAL_FILES = ('best_validation.json', 'heldout_test.json', 'validation_snapshots.jsonl', 'v424_runtime_contract.json')
 LIGHTWEIGHT_EVAL_SHARD_DIRS = ('validation_snapshots.jsonl.shards/',)
 
@@ -235,6 +242,12 @@ def extract_scalar_series(
                     merged[k] = v
             train_by_step[step] = merged
 
+    if train_dir is not None and (train_dir / 'precomputed_val_v425').is_dir():
+        pre_rows = {int(r['vector_step']): r for jf in sorted((train_dir / 'precomputed_val_v425').glob('validation_step*.json'))
+                    for r in [json.loads(jf.read_text(encoding='utf8'))] if isinstance(r, dict) and 'vector_step' in r and isinstance(r.get('metrics'), dict)}
+        for pt in evaluation_points([pre_rows[k] for k in sorted(pre_rows)], total_targets=total_targets, packet_ttl_ms=packet_ttl_ms):
+            eval_by_step[int(pt['Evaluation/vector_step'])] = _strict_scalar_dict(pt)
+
     if eval_dir is not None and eval_dir.is_dir():
         val_rows = _read_jsonl_or_shards(eval_dir / 'validation_snapshots.jsonl')
         if val_rows:
@@ -266,7 +279,7 @@ def extract_scalar_series(
             ep_recs = list(metrics.get('episode_records') or [])
             for k, v in compute_test_table1_scalars(metrics, ep_recs).items():
                 pt_raw['Test/' + k] = v
-            test_cdf = extract_test_cdf_points(ep_recs)
+            test_cdf = extract_test_percentile_rows(ep_recs)
             for k, v in compute_derived_network_metrics(
                 metrics, diagnostics=metrics.get('diagnostics'),
                 total_targets=total_targets, packet_ttl_ms=packet_ttl_ms,
@@ -370,21 +383,27 @@ def push_scalars_to_wandb(
         return summary
     if wandb_module is None:
         import wandb as wandb_module
+    acct = str(series['meta'].get('kaggle_account') or os.environ.get('KAGGLE_ACCOUNT') or 'local')
+    cfg: dict[str, Any] = {'algo': algo, 'seed': int(series['meta'].get('seed') or 44), 'train_envs': train_envs, 'kaggle_account': acct}
+    cfg.update({k: int(series['meta'][k]) for k in ('num_param', 'completed_episodes') if series['meta'].get(k) is not None})
+    cfg.update({k: round(float(series['meta'][k]), 2) for k in ('max_gpu0_vram_gb', 'max_gpu1_vram_gb') if series['meta'].get(k) is not None})
+    if test_pt is not None:
+        cfg['best_actor_step'] = int(test_pt['Test/best_actor_step'])
+        if test_pt.get('Test/heldout_episodes') is not None: cfg['heldout_episodes'] = int(test_pt['Test/heldout_episodes'])
     run = wandb_module.init(
         project=project, entity=entity, id=effective_run_id, name=run_name,
         resume='allow', mode='online', job_type='hf_to_wandb_scalar_bridge', save_code=False,
-        config={'algo': algo, 'seed': int(series['meta'].get('seed') or 44), 'train_envs': train_envs,
-                'kaggle_account': str(series['meta'].get('kaggle_account') or os.environ.get('KAGGLE_ACCOUNT') or 'local'),
-                **({'num_param': int(series['meta']['num_param'])} if series['meta'].get('num_param') is not None else {})},
-        settings=_build_strict_settings(wandb_module),
+        config=cfg, settings=_build_strict_settings(wandb_module),
     )
     horizon = int(series['meta'].get('horizon') or 200)
     try:
-        run.define_metric('training_episodes', hidden=True)
-        run.define_metric('env_step', hidden=True)
-        for sec, x in (('Training', 'Training/vector_step'), ('Evaluation', 'Evaluation/vector_step'), ('Test', 'Test/best_actor_step')):
-            run.define_metric(x, hidden=True)
-            run.define_metric(sec + '/*', step_metric='training_episodes', summary=('last' if sec == 'Test' else 'none'))
+        for h_ax in ('training_episodes', 'env_step', 'test_percentile', 'Training/vector_step', 'Evaluation/vector_step', 'Test/best_actor_step'):
+            run.define_metric(h_ax, hidden=True)
+        run.define_metric('Training/*', step_metric='training_episodes', step_sync=False, summary='none')
+        run.define_metric('Evaluation/*', step_metric='training_episodes', step_sync=False, summary='none')
+        for tk in _TEST_CORE:
+            run.define_metric('Test/' + tk, step_metric='training_episodes', step_sync=False, summary='last')
+        run.define_metric('Test/cdf_*', step_metric='test_percentile', step_sync=False, summary='none')
         for pt in train_pts:
             step = int(pt['Training/vector_step'])
             if len(pt) > 1:
@@ -397,16 +416,12 @@ def push_scalars_to_wandb(
             last_eval = max(last_eval, step)
         if test_pt is not None:
             step_t = int(test_pt['Test/best_actor_step'])
-            cdf = build_test_cdf_charts(series.get('test_cdf') or {}, wandb_module=wandb_module)
-            run.log({'Test/best_actor_step': float(step_t), 'training_episodes': compute_training_episodes(step_t, train_envs, horizon), 'env_step': float(step_t * train_envs), **cdf})
-            if hasattr(run, 'summary'):
-                run.summary.update({k: v for k, v in test_pt.items() if isinstance(v, (int, float))})
+            log_test = {k: v for k, v in test_pt.items() if isinstance(v, (int, float)) and k != 'Test/heldout_episodes'}
+            run.log({**log_test, 'training_episodes': compute_training_episodes(step_t, train_envs, horizon), 'env_step': float(step_t * train_envs)})
+            for crow in (series.get('test_cdf') or ()):
+                if isinstance(crow, dict) and 'test_percentile' in crow:
+                    run.log(dict(crow))
             test_done = True
-        if hasattr(run, 'summary'):
-            acct = str(series['meta'].get('kaggle_account') or os.environ.get('KAGGLE_ACCOUNT') or 'local')
-            np_val = series['meta'].get('num_param')
-            ep_val = series['meta'].get('completed_episodes')
-            run.summary.update({'kaggle_account': acct, **({'num_param': int(np_val)} if np_val is not None else {}), **({'completed_episodes': int(ep_val)} if ep_val is not None else {}), **{k: round(float(series['meta'][k]), 2) for k in ('max_gpu0_vram_gb', 'max_gpu1_vram_gb') if series['meta'].get(k) is not None}})
         summary['run_id'] = getattr(run, 'id', effective_run_id)
         summary['wandb_url'] = getattr(run, 'url', None)
     finally:

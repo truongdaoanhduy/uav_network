@@ -14,6 +14,9 @@ class _FakeRun:
         self.url = f'https://wandb.ai/test/proj/runs/{run_id}'
         self.logged: list[dict] = []
         self.summary: dict = {}
+        class _Cfg(dict):
+            def update(self, d, **kw): super().update(d)
+        self.config = _Cfg()
         self.defined: list[tuple] = []
         self.finished = False
 
@@ -173,7 +176,7 @@ def test_wandb_plots_filter_out_noisy_diagnostics_while_keeping_core_kpis(tmp_pa
     assert 'Training/critic_loss' in logged[0] and 'Training/episode_return' not in logged[0]
     assert 'Training/q1_mean' not in logged[0] and 'Training/replay_boundary_ptr' not in logged[0]
     assert 'Evaluation/episode_return' in logged[1] and 'Evaluation/sum_env_energy_j' not in logged[1]
-    assert fake_wb.runs[0].summary['Test/episode_return'] == 250.0
+    assert logged[2]['Test/episode_return'] == 250.0
     assert 'Test/episode_return_distribution' not in logged[2] and 'Test/matured_cohort_episodes' not in fake_wb.runs[0].summary
 
 
@@ -198,11 +201,11 @@ def test_wandb_run_name_kaggle_account_and_cumulative_runtime(tmp_path: Path, mo
     rep.set_num_param(11233550)
     rep.emit_training({'Training/vector_step': 5, 'Training/episode_return': 12.0})
     rep.close()
-    summary = fake_wb.runs[0].summary
-    assert summary['kaggle_account'] == 'acc2'
-    assert 'runtime_s' not in summary and 'runtime_min' not in summary
-    assert summary['num_param'] == 11233550
-    assert 'max_gpu0_vram_gb' in summary and 'max_gpu1_vram_gb' in summary
+    cfg = fake_wb.runs[0].config
+    assert cfg['kaggle_account'] == 'acc2' and 'kaggle_account' not in fake_wb.runs[0].summary
+    assert 'runtime_s' not in cfg and 'runtime_min' not in cfg
+    assert cfg['num_param'] == 11233550
+    assert 'max_gpu0_vram_gb' in cfg and 'max_gpu1_vram_gb' in summary
     defined = dict(fake_wb.runs[0].defined)
     assert defined['Training/*']['summary'] == 'none'
     assert defined['Evaluation/*']['summary'] == 'none'
