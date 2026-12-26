@@ -209,7 +209,7 @@ def test_wandb_run_name_kaggle_account_and_cumulative_runtime(tmp_path: Path, mo
     defined = dict(fake_wb.runs[0].defined)
     assert defined['Training/*']['summary'] == 'none'
     assert defined['Evaluation/*']['summary'] == 'none'
-    assert defined['Test/*']['summary'] == 'last'
+    assert defined['Test/episode_return']['summary'] == 'last' and defined['Test/cdf_*']['summary'] == 'none'
 
     # Local fallback without KAGGLE_ACCOUNT produces short readable H200 name.
     monkeypatch.delenv('KAGGLE_ACCOUNT', raising=False)

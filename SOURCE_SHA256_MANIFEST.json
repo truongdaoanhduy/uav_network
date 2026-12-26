@@ -457,7 +457,7 @@
   "tests/test_v425_dual_gpu_optimization.py": "85d57c4f43c7944f36ac55043103dbd589d1a07a83d2916ab6c555f9084c9f1d",
   "tests/test_v425_final_checkpoint_resume.py": "23fd7d1af3fdbac0a43a2f20b81b362d71533b5c4fe1e11992e37d8e05e33599",
   "tests/test_v425_hf_public_and_diagnostics.py": "35514919ed41e95c071e7f6af9dd82a0983e53d1d0c2625de66a92893ff1d475",
-  "tests/test_v425_hf_to_wandb_bridge.py": "781326ff4ebaffa11df339dda90b5f8ab955dfc37fdabc735f31243493152d70",
+  "tests/test_v425_hf_to_wandb_bridge.py": "6988d7c5c20ff09220a05bdf9fc5e8d45810d50641b63a7aff04243b716f2dfe",
   "tests/test_v425_historical_commands.py": "a7b3abcd952e24f4d42e05fbe0f518f9104f81700a1ab8ce3eab037600e52ab8",
   "tests/test_v425_horizon200_no_battery.py": "30d9c2211e44da6168c8930df04c98532e9bb5f16f00702f71ebe9fd973f4f56",
   "tests/test_v425_ieee_plots.py": "46747032972f38bf1386215c664f01b367d8813b6fcb9e6b08529dfa678e49df",
