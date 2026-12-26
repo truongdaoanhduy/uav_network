@@ -17,7 +17,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from baselines_clean.network_metrics_v425 import DERIVED_NET_KEYS, WANDB_NET_KEYS, compute_derived_network_metrics, load_runtime_contract, resolve_packet_ttl_ms, resolve_total_targets
-from baselines_clean.wandb_curves_v425 import compute_test_table1_scalars, compute_training_episodes, extract_eval_network_scalars, extract_test_percentile_rows
+from baselines_clean.wandb_curves_v425 import compute_test_table1_scalars, compute_training_episodes, extract_eval_network_scalars, extract_test_percentile_rows, extract_train_network_scalars
 
 # Pure-Python metric key maps so the bridge runs on any CPU/CI host without torch or warp-lang.
 _COMMON_KEYS = {
@@ -41,6 +41,7 @@ _TEST_CORE = (
 _ESSENTIAL_KEYS = frozenset(
     {'training_episodes', 'env_step', 'test_percentile', 'Training/vector_step', 'Training/critic_loss', 'Training/actor_loss',
      'Evaluation/vector_step', 'Test/best_actor_step', 'Test/heldout_episodes', 'Test/cdf_pdr_pct', 'Test/cdf_e2e_delay_ms'}
+    | {'Training/' + v for v in _EVAL_CORE}
     | {'Evaluation/' + v for v in _EVAL_CORE}
     | {'Test/' + v for v in _TEST_CORE}
 )
@@ -214,7 +215,7 @@ def extract_scalar_series(
                 step = int(pt['Training/vector_step'])
                 ext = {k.removeprefix('Training/'): v for k, v in pt.items() if isinstance(k, str) and k.startswith('Training/')}
                 diag_extra_by_step[step] = ext
-                rec = _strict_scalar_dict(pt)
+                rec = _strict_scalar_dict({**pt, **{'Training/' + k: v for k, v in extract_train_network_scalars(ext, horizon=int(meta.get('horizon') or 200)).items()}})
                 if WANDB_NET_KEYS:
                     derived = _strict_scalar_dict({
                         'Training/' + k: v
@@ -399,10 +400,10 @@ def push_scalars_to_wandb(
     try:
         for h_ax in ('training_episodes', 'env_step', 'test_percentile', 'Training/vector_step', 'Evaluation/vector_step', 'Test/best_actor_step'):
             run.define_metric(h_ax, hidden=True)
-        run.define_metric('Training/*', step_metric='training_episodes', step_sync=False, summary='none')
-        run.define_metric('Evaluation/*', step_metric='training_episodes', step_sync=False, summary='none')
+        run.define_metric('Training/*', step_metric='env_step', step_sync=False, summary='none')
+        run.define_metric('Evaluation/*', step_metric='env_step', step_sync=False, summary='none')
         for tk in _TEST_CORE:
-            run.define_metric('Test/' + tk, step_metric='training_episodes', step_sync=False, summary='last')
+            run.define_metric('Test/' + tk, step_metric='env_step', step_sync=False, summary='last')
         run.define_metric('Test/cdf_*', step_metric='test_percentile', step_sync=False, summary='none')
         for pt in train_pts:
             step = int(pt['Training/vector_step'])

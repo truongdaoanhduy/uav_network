@@ -21,7 +21,7 @@ from baselines_clean.rollout_diagnostics_v420 import ENV_DIAGNOSTICS
 from baselines_clean.wandb_delivery_v420 import SafeWandbDeliveryV420
 from baselines_clean.network_metrics_v425 import DERIVED_NET_KEYS, WANDB_NET_KEYS, compute_derived_network_metrics
 from baselines_clean.wandb_curves_v425 import (
-    compute_test_table1_scalars, extract_eval_network_scalars, extract_test_percentile_rows,
+    compute_test_table1_scalars, extract_eval_network_scalars, extract_test_percentile_rows, extract_train_network_scalars,
 )
 
 SCHEMA='V419_WANDB_PLOTS_THREE_SECTIONS_1'
@@ -87,6 +87,7 @@ WANDB_ESSENTIAL_KEYS=frozenset(
     {'training_episodes','env_step','test_percentile','Training/vector_step','Training/critic_loss','Training/actor_loss',
      'Evaluation/vector_step','Test/best_actor_step','Test/heldout_episodes',
      'Test/cdf_pdr_pct','Test/cdf_e2e_delay_ms'}
+    |{'Training/'+k for k in WANDB_EVAL_CORE}
     |{'Evaluation/'+k for k in WANDB_EVAL_CORE}
     |{'Test/'+k for k in WANDB_TEST_CORE}
 )
@@ -380,10 +381,10 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
                           ('Evaluation','Evaluation/vector_step'),
                           ('Test','Test/best_actor_step')):
                 self.run.define_metric(x,hidden=True)
-            self.run.define_metric('Training/*',step_metric='training_episodes',step_sync=False,summary='none')
-            self.run.define_metric('Evaluation/*',step_metric='training_episodes',step_sync=False,summary='none')
+            self.run.define_metric('Training/*',step_metric='env_step',step_sync=False,summary='none')
+            self.run.define_metric('Evaluation/*',step_metric='env_step',step_sync=False,summary='none')
             for tk in WANDB_TEST_CORE:
-                self.run.define_metric('Test/'+tk,step_metric='training_episodes',step_sync=False,summary='last')
+                self.run.define_metric('Test/'+tk,step_metric='env_step',step_sync=False,summary='last')
             self.run.define_metric('Test/cdf_*',step_metric='test_percentile',step_sync=False,summary='none')
             self._sync_run_summary()
         except Exception as error:
@@ -431,7 +432,7 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
               'throughput_transitions_per_s','optimizer_updates','completed_episodes_total',
               'completed_episodes_window','matured_cohort_episodes',
               'matured_offered_packets','matured_received_packets',
-              'pending_packets_at_cutoff','invalid_cohort_episodes',*TRAIN_DIAGNOSTICS,*DERIVED_NET_KEYS]}):
+              'pending_packets_at_cutoff','invalid_cohort_episodes','ack_failures','packet_drops','avg_hops','radio_energy_j',*TRAIN_DIAGNOSTICS,*DERIVED_NET_KEYS]}):
             raise ValueError('Unexpected W&B training keys')
         compact=filter_essential_wandb_payload(point)
         ready=self.retry_failed_delivery() if spool else True

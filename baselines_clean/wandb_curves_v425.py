@@ -54,6 +54,29 @@ def extract_eval_network_scalars(metrics: dict[str, Any], diagnostics: dict[str,
     return out
 
 
+
+
+def extract_train_network_scalars(step_extra: dict[str, Any] | None, *, horizon: int = 200) -> dict[str, float]:
+    """Extract per-episode-scale FANET network scalars for Training/* curves from step diagnostics."""
+    if not step_extra:
+        return {}
+    h = float(max(int(horizon), 1))
+    out: dict[str, float] = {}
+    if (v := _finite(step_extra.get('net_retry_events'))) is not None:
+        out['ack_failures'] = v * h
+    if (v := _finite(step_extra.get('net_drop_events'))) is not None:
+        out['packet_drops'] = v * h
+    if (v := _finite(step_extra.get('avg_hops'))) is not None:
+        out['avg_hops'] = v
+    else:
+        hv, av = _finite(step_extra.get('net_gcs_hops_events')), _finite(step_extra.get('net_gcs_arrivals_events'))
+        if hv is not None and av is not None and av > 0.0:
+            out['avg_hops'] = float(hv / av)
+    if (v := _finite(step_extra.get('env_radio_energy_j'))) is not None:
+        out['radio_energy_j'] = v * h
+    return out
+
+
 def compute_empirical_cdf_points(values: list[float] | np.ndarray, *, max_points: int = 200) -> list[list[float]]:
     """Return sorted [x, F(x)] pairs for a smooth Empirical CDF curve."""
     arr = np.asarray([fv for v in values if (fv := _finite(v)) is not None], dtype=np.float64)

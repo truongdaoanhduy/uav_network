@@ -173,7 +173,7 @@ def test_wandb_plots_filter_out_noisy_diagnostics_while_keeping_core_kpis(tmp_pa
     rep.close()
     logged = fake_wb.runs[0].logged
     assert len(logged) == 3
-    assert 'Training/critic_loss' in logged[0] and 'Training/episode_return' not in logged[0]
+    assert 'Training/critic_loss' in logged[0] and 'Training/episode_return' in logged[0]
     assert 'Training/q1_mean' not in logged[0] and 'Training/replay_boundary_ptr' not in logged[0]
     assert 'Evaluation/episode_return' in logged[1] and 'Evaluation/sum_env_energy_j' not in logged[1]
     assert logged[2]['Test/episode_return'] == 250.0
