@@ -83,6 +83,7 @@ def _write_synthetic_eval_dir(
             'diagnostics': {
                 'sum_net_retry_events': 14.0,
                 'sum_env_radio_energy_j': 11.2,
+                'sum_env_avoidable_radio_j': 1.2,
                 'sum_net_gcs_hops_events': 195.0,
                 'sum_net_gcs_arrivals_events': 100.0,
             },
@@ -143,6 +144,8 @@ def test_ieee_figures_zero_warnings_and_summary_export(tmp_path: Path):
         'fig1_training_convergence_2x3.png',
         'fig2_network_cdf_1x2.pdf',
         'fig2_network_cdf_1x2.png',
+        'fig3_pareto_energy_1x3.pdf',
+        'fig3_pareto_energy_1x3.png',
         'table1_summary.csv',
         'table1_summary.json',
     ):
@@ -156,6 +159,8 @@ def test_ieee_figures_zero_warnings_and_summary_export(tmp_path: Path):
     assert matd3_row['n_test_episodes'] == 120
     assert abs(matd3_row['avg_hops_footnote'] - 1.95) < 1e-6
     assert abs(matd3_row['radio_energy_j_ablation_mean'] - 11.2) < 1e-6
+    assert abs(matd3_row['radio_energy_tx_avoidable_j_mean'] - 1.2) < 1e-6
+    assert abs(matd3_row['radio_energy_idle_rx_j_mean'] - 10.0) < 1e-6
     assert matd3_row['pdr_weighted_pct'] is not None
 
 

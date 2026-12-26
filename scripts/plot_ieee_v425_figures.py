@@ -321,9 +321,73 @@ def _stat(a: np.ndarray, fn: str) -> float | None:
         return None
     if fn == 'mean': return float(a.mean())
     if fn == 'std': return float(a.std(ddof=1)) if a.size > 1 else 0.0
+    if fn == 'ci95': return float(1.96 * a.std(ddof=1) / math.sqrt(a.size)) if a.size > 1 else 0.0
     if fn == 'iqm': return float(compute_iqm(a))
     if fn == 'p95': return float(np.percentile(a, 95))
     return None
+
+
+def plot_fig3_pareto_and_energy(
+    grouped_runs: dict[str, list[Path]], output_dir: Path, *, also_png: bool = False, dpi: int = 300,
+) -> Path | None:
+    _configure_ieee_rc()
+    algo_recs = {lbl: recs for lbl, dirs in grouped_runs.items() if (recs := [r for d in dirs for r in _load_test_records(d)[1]])}
+    if not algo_recs:
+        return None
+    fig, (ax_pdr, ax_dly, ax_nrg) = plt.subplots(1, 3, figsize=(7.16, 2.45), dpi=dpi)
+    labels, tx_means, idle_means = [], [], []
+    for idx, (label, recs) in enumerate(algo_recs.items()):
+        style = IEEE_STYLE_CYCLE[idx % len(IEEE_STYLE_CYCLE)]
+        pairs_p = [(t, p) for r in recs if (t := _finite(r.get('gcs_true_targets'))) is not None and (p := _finite(r.get('gcs_matured_pdr_pct'))) is not None]
+        pairs_d = [(t, d) for r in recs if (t := _finite(r.get('gcs_true_targets'))) is not None and (d := _finite(r.get('gcs_e2e_delay_ms'))) is not None]
+        if pairs_p:
+            tp, pp = np.asarray([x[0] for x in pairs_p]), np.asarray([x[1] for x in pairs_p])
+            ax_pdr.scatter(tp[::max(1, len(tp) // 250)], pp[::max(1, len(pp) // 250)], s=5, alpha=0.14, color=style['color'], edgecolors='none')
+            ax_pdr.errorbar(tp.mean(), pp.mean(), xerr=_stat(tp, 'ci95'), yerr=_stat(pp, 'ci95'), fmt='o', ms=5.5, color=style['color'], capsize=2.5, lw=1.3, label=label, zorder=4)
+        if pairs_d:
+            td, dd = np.asarray([x[0] for x in pairs_d]), np.asarray([x[1] for x in pairs_d])
+            ax_dly.scatter(td[::max(1, len(td) // 250)], dd[::max(1, len(dd) // 250)], s=5, alpha=0.14, color=style['color'], edgecolors='none')
+            ax_dly.errorbar(td.mean(), dd.mean(), xerr=_stat(td, 'ci95'), yerr=_stat(dd, 'ci95'), fmt='o', ms=5.5, color=style['color'], capsize=2.5, lw=1.3, label=label, zorder=4)
+        tot_e = np.asarray([fv for r in recs if (fv := _finite((r.get('diagnostics') or {}).get('sum_env_radio_energy_j'))) is not None], dtype=np.float64)
+        tx_e = np.asarray([fv for r in recs if (fv := _finite((r.get('diagnostics') or {}).get('sum_env_avoidable_radio_j'))) is not None], dtype=np.float64)
+        if tot_e.size > 0:
+            labels.append(label)
+            tx_m = float(tx_e.mean()) if tx_e.size > 0 else 0.0
+            tx_means.append(tx_m)
+            idle_means.append(max(0.0, float(tot_e.mean()) - tx_m))
+    for ax, title, ylabel in ((ax_pdr, '(a) Targets vs. PDR', 'PDR (%)'), (ax_dly, '(b) Targets vs. E2E Delay', 'E2E Delay (ms)')):
+        ax.set_title(title, pad=4.0, fontweight='bold')
+        ax.set_xlabel('Confirmed Targets (of 25)')
+        ax.set_ylabel(ylabel)
+        ax.grid(True, linestyle='--', alpha=0.35)
+        ax.spines['top'].set_visible(False)
+        ax.spines['right'].set_visible(False)
+        if ax.get_legend_handles_labels()[0]:
+            ax.legend(loc='best', frameon=True, framealpha=0.9, edgecolor='#CCCCCC', fontsize=7.0)
+    if labels:
+        x = np.arange(len(labels))
+        ax_nrg.bar(x, idle_means, width=0.52, color='#B0BEC5', label='Idle/RX Baseline')
+        ax_nrg.bar(x, tx_means, width=0.52, bottom=idle_means, color='#D55E00', label='Active TX/reTX')
+        for xi, im, tm in zip(x, idle_means, tx_means):
+            tot = im + tm
+            pct = (100.0 * tm / tot) if tot > 0 else 0.0
+            ax_nrg.text(xi, tot + max(tot * 0.02, 0.2), f'TX: {tm:.2f} J\n({pct:.1f}%)', ha='center', va='bottom', fontsize=6.5)
+        ax_nrg.set_xticks(x, labels)
+        ax_nrg.set_ylim(0.0, max(im + tm for im, tm in zip(idle_means, tx_means)) * 1.24)
+        ax_nrg.legend(loc='lower center', frameon=True, framealpha=0.92, edgecolor='#CCCCCC', fontsize=6.8)
+    ax_nrg.set_title('(c) Radio Energy Split', pad=4.0, fontweight='bold')
+    ax_nrg.set_ylabel('Radio Energy / Ep (J)')
+    ax_nrg.grid(True, axis='y', linestyle='--', alpha=0.35)
+    ax_nrg.spines['top'].set_visible(False)
+    ax_nrg.spines['right'].set_visible(False)
+    fig.tight_layout(w_pad=1.0)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    pdf_path = output_dir / 'fig3_pareto_energy_1x3.pdf'
+    fig.savefig(pdf_path, format='pdf')
+    if also_png:
+        fig.savefig(output_dir / 'fig3_pareto_energy_1x3.png', format='png', dpi=dpi)
+    plt.close(fig)
+    return pdf_path
 
 
 def export_table_summary(grouped_runs: dict[str, list[Path]], output_dir: Path) -> Path | None:
@@ -341,7 +405,10 @@ def export_table_summary(grouped_runs: dict[str, list[Path]], output_dir: Path) 
 
         ret, tgt, unc = _vals('episode_return'), _vals('gcs_true_targets'), _vals('gcs_uncertainty_sum')
         saf, pdr, dly = _vals('safety_uav_step_events'), _vals('gcs_matured_pdr_pct'), _vals('gcs_e2e_delay_ms')
-        ack, nrg = _vals('sum_net_retry_events', diag=True), _vals('sum_env_radio_energy_j', diag=True)
+        ack, nrg, tx_nrg = _vals('sum_net_retry_events', diag=True), _vals('sum_env_radio_energy_j', diag=True), _vals('sum_env_avoidable_radio_j', diag=True)
+        nrg_m, tx_m = _stat(nrg, 'mean'), _stat(tx_nrg, 'mean')
+        idle_m = max(0.0, nrg_m - tx_m) if (nrg_m is not None and tx_m is not None) else None
+        tx_share = (100.0 * tx_m / nrg_m) if (nrg_m and tx_m is not None) else None
         off_tot = sum(float(r.get('gcs_data_offered') or 0.0) for r in all_recs if r.get('gcs_cohort_matured'))
         rec_tot = sum(float(r.get('gcs_data_received') or 0.0) for r in all_recs if r.get('gcs_cohort_matured'))
         pdr_weighted = (100.0 * rec_tot / off_tot) if off_tot > 0.0 else None
@@ -357,15 +424,16 @@ def export_table_summary(grouped_runs: dict[str, list[Path]], output_dir: Path) 
         rows.append({
             'algorithm': label, 'n_runs': len(dirs), 'n_test_episodes': len(all_recs),
             'return_mean': _stat(ret, 'mean'), 'return_std': _stat(ret, 'std'), 'return_iqm': _stat(ret, 'iqm'),
-            'targets_mean': _stat(tgt, 'mean'), 'targets_std': _stat(tgt, 'std'),
+            'targets_mean': _stat(tgt, 'mean'), 'targets_std': _stat(tgt, 'std'), 'targets_ci95': _stat(tgt, 'ci95'),
             'uncertainty_mean': _stat(unc, 'mean'), 'uncertainty_std': _stat(unc, 'std'),
             'safety_mean': _stat(saf, 'mean'), 'safety_std': _stat(saf, 'std'),
-            'pdr_ep_mean_pct': _stat(pdr, 'mean'), 'pdr_ep_std_pct': _stat(pdr, 'std'),
+            'pdr_ep_mean_pct': _stat(pdr, 'mean'), 'pdr_ep_std_pct': _stat(pdr, 'std'), 'pdr_ep_ci95_pct': _stat(pdr, 'ci95'),
             'pdr_weighted_pct': pdr_weighted,
-            'e2e_delay_ms_mean': _stat(dly, 'mean'), 'e2e_delay_ms_p95': _stat(dly, 'p95'),
+            'e2e_delay_ms_mean': _stat(dly, 'mean'), 'e2e_delay_ms_ci95': _stat(dly, 'ci95'), 'e2e_delay_ms_p95': _stat(dly, 'p95'),
             'ack_failures_mean': _stat(ack, 'mean'),
             'avg_hops_footnote': (hops_tot / arr_tot) if arr_tot > 0.0 else None,
-            'radio_energy_j_ablation_mean': _stat(nrg, 'mean'),
+            'radio_energy_j_ablation_mean': nrg_m, 'radio_energy_tx_avoidable_j_mean': tx_m,
+            'radio_energy_idle_rx_j_mean': idle_m, 'radio_energy_tx_share_pct': tx_share,
         })
     if not rows:
         return None
@@ -402,11 +470,13 @@ def main(argv: list[str] | None = None) -> int:
     grouped = parse_run_specs(args.run)
     fig1 = plot_fig1_convergence(grouped, args.output_dir, ema_alpha=args.ema_alpha, also_png=args.also_png, dpi=args.dpi)
     fig2 = plot_fig2_network_cdf(grouped, args.output_dir, also_png=args.also_png, dpi=args.dpi)
+    fig3 = plot_fig3_pareto_and_energy(grouped, args.output_dir, also_png=args.also_png, dpi=args.dpi)
     tbl = export_table_summary(grouped, args.output_dir)
     print(json.dumps({
         'status': 'OK',
         'fig1_pdf': str(fig1) if fig1 else None,
         'fig2_pdf': str(fig2) if fig2 else None,
+        'fig3_pdf': str(fig3) if fig3 else None,
         'table1_csv': str(tbl) if tbl else None,
     }, indent=2))
     return 0

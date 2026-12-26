@@ -26,6 +26,7 @@ RUN_NAME="${RUN_NAME:-v425_h200_ep25k_s50_st4_${ALGO}_seed${SEED}}"
 HF_LOG_REPO="${HF_LOG_REPO:-duy95/uav_v425_baselines}"
 HF_RUN_PREFIX="${HF_RUN_PREFIX:-}"
 RESUME_FROM_HF="${RESUME_FROM_HF:-0}"
+EVAL_ONLY="${EVAL_ONLY:-0}"
 RUN_EVAL="${RUN_EVAL:-1}"
 WANDB_ONLINE="${WANDB_ONLINE:-1}"
 WANDB_PROJECT="${WANDB_PROJECT:-uav_v425_baselines}"
@@ -84,21 +85,55 @@ if [[ -n "$OUTER_STEPS" ]]; then
 fi
 
 cd "$REPO"
-echo "[Kaggle V424] Training ALGO=${ALGO} RUN=${WANDB_RUN_NAME} ACCOUNT=${KAGGLE_ACCOUNT:-local} TARGET_EPISODES=${TARGET_EPISODES:-unset} DEVICE=${DEVICE} ASYNC_EVAL_DEVICE=${ASYNC_EVAL_DEVICE} HF=${HF_LOG_REPO}/${TRAIN_HF_PREFIX} (PUBLIC)"
-"$PY" -u -m scripts.presets.selected_v424 train \
-  --algo "$ALGO" \
-  --seed "$SEED" \
-  --profile "$PROFILE" \
-  --device "$DEVICE" \
-  --async-eval-device "$ASYNC_EVAL_DEVICE" \
-  "${STOP_ARGS[@]}" \
-  --xy-mapping box_tanh \
-  --checkpoint-dir "$CKPT_DIR" \
-  --save-full-checkpoint \
-  --session-checkpoint-every "$SESSION_CKPT_EVERY" \
-  --hf-run-prefix "$TRAIN_HF_PREFIX" \
-  "${TRAIN_RESUME[@]}" \
-  "${EXTRA_FLAGS[@]}"
+if [[ "$EVAL_ONLY" == "1" ]]; then
+  echo "[Kaggle V424] EVAL_ONLY=1: Fetching actor_bank & precomputed_val_v425 from HF ${HF_LOG_REPO}/${TRAIN_HF_PREFIX} -> ${CKPT_DIR}"
+  "$PY" - "$HF_LOG_REPO" "$TRAIN_HF_PREFIX" "$CKPT_DIR" <<'PYEOF'
+import os, shutil, sys
+from pathlib import Path
+from huggingface_hub import snapshot_download
+
+repo_id, prefix, dest = sys.argv[1], sys.argv[2].strip('/'), Path(sys.argv[3])
+token = os.environ.get('HF_TOKEN') or os.environ.get('HUGGINGFACE_HUB_TOKEN')
+stage = dest.parent / '_hf_eval_stage'
+if stage.exists():
+    shutil.rmtree(stage)
+snapshot_download(
+    repo_id=repo_id, repo_type='dataset', local_dir=str(stage), token=token,
+    allow_patterns=[
+        f'{prefix}/actor_bank/**',
+        f'{prefix}/precomputed_val_v425/**',
+        f'{prefix}/v424_runtime_contract.json',
+        f'{prefix}/wandb_three_sections_run.json',
+    ],
+)
+src = stage / prefix
+dest.mkdir(parents=True, exist_ok=True)
+for item in src.iterdir():
+    target = dest / item.name
+    if target.exists():
+        shutil.rmtree(target) if target.is_dir() else target.unlink()
+    shutil.move(str(item), str(target))
+shutil.rmtree(stage, ignore_errors=True)
+print(f'[Kaggle V424] Downloaded actor_bank ready at {dest / "actor_bank"}')
+PYEOF
+  RUN_EVAL=1
+else
+  echo "[Kaggle V424] Training ALGO=${ALGO} RUN=${WANDB_RUN_NAME} ACCOUNT=${KAGGLE_ACCOUNT:-local} TARGET_EPISODES=${TARGET_EPISODES:-unset} DEVICE=${DEVICE} ASYNC_EVAL_DEVICE=${ASYNC_EVAL_DEVICE} HF=${HF_LOG_REPO}/${TRAIN_HF_PREFIX} (PUBLIC)"
+  "$PY" -u -m scripts.presets.selected_v424 train \
+    --algo "$ALGO" \
+    --seed "$SEED" \
+    --profile "$PROFILE" \
+    --device "$DEVICE" \
+    --async-eval-device "$ASYNC_EVAL_DEVICE" \
+    "${STOP_ARGS[@]}" \
+    --xy-mapping box_tanh \
+    --checkpoint-dir "$CKPT_DIR" \
+    --save-full-checkpoint \
+    --session-checkpoint-every "$SESSION_CKPT_EVERY" \
+    --hf-run-prefix "$TRAIN_HF_PREFIX" \
+    "${TRAIN_RESUME[@]}" \
+    "${EXTRA_FLAGS[@]}"
+fi
 
 if [[ "$RUN_EVAL" == "1" ]]; then
   # Resolve latest actor_bank (including forked resume directories if any).
