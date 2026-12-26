@@ -190,3 +190,47 @@ def test_edge_cases_missing_diagnostics_zero_arrivals_and_disjoint_steps(tmp_pat
     rows = json.loads((out / 'table1_summary.json').read_text(encoding='utf8'))
     assert rows[0]['avg_hops_footnote'] is None
     assert rows[0]['e2e_delay_ms_mean'] is None
+
+
+def test_wandb_v425_training_episodes_and_cdf_line_plots(tmp_path):
+    from types import SimpleNamespace
+    from baselines_clean.v419_wandb_three_sections import (
+        WANDB_ESSENTIAL_KEYS, evaluation_points,
+    )
+    from baselines_clean.wandb_curves_v425 import (
+        build_test_cdf_charts, compute_training_episodes, extract_test_cdf_points,
+    )
+
+    assert compute_training_episodes(5050, 1024, 200) == pytest.approx(25856.0)
+    assert 'Test/pdr_cdf_curve' in WANDB_ESSENTIAL_KEYS
+    assert 'Test/e2e_delay_cdf_curve' in WANDB_ESSENTIAL_KEYS
+    assert 'Evaluation/ack_failures' in WANDB_ESSENTIAL_KEYS
+    assert 'Evaluation/gcs_matured_pdr_pct' not in WANDB_ESSENTIAL_KEYS
+    assert 'Evaluation/gcs_e2e_delay_ms' not in WANDB_ESSENTIAL_KEYS
+
+    recs = [
+        {'gcs_matured_pdr_pct': 90.0 + i * 0.5, 'gcs_e2e_delay_ms': 2.5 + i * 0.1,
+         'gcs_cohort_matured': True, 'gcs_data_offered': 10.0, 'gcs_data_received': 9.0,
+         'diagnostics': {'sum_net_retry_events': 4.0, 'sum_net_gcs_hops_events': 18.0, 'sum_net_gcs_arrivals_events': 9.0}}
+        for i in range(20)
+    ]
+    cdf_pts = extract_test_cdf_points(recs)
+    assert len(cdf_pts['pdr_pct']) == 20 and cdf_pts['pdr_pct'][-1][1] == pytest.approx(1.0)
+    assert len(cdf_pts['e2e_delay_ms']) == 20 and cdf_pts['e2e_delay_ms'][0][1] == pytest.approx(0.05)
+
+    line_calls = []
+    fake_wb = SimpleNamespace(
+        Settings=lambda **kw: kw,
+        Table=lambda data, columns: {'data': data, 'columns': columns},
+        plot=SimpleNamespace(line=lambda tbl, x, y, title='': line_calls.append((x, y, title)) or {'kind': 'line', 'x': x, 'y': y}),
+    )
+    charts = build_test_cdf_charts(cdf_pts, wandb_module=fake_wb)
+    assert set(charts) == {'Test/pdr_cdf_curve', 'Test/e2e_delay_cdf_curve'}
+    assert [(c[0], c[1]) for c in line_calls] == [('pdr_pct', 'cdf'), ('e2e_delay_ms', 'cdf')]
+
+    ev = evaluation_points([{'vector_step': 10, 'metrics': {
+        'mean_episode_return': -1764.0, 'mean_gcs_true_targets': 16.6,
+        'mean_gcs_uncertainty_sum': 148.8, 'mean_safety_uav_step_events': 288.0,
+        'diagnostics': {'sum_net_retry_events': 12.5},
+    }}])
+    assert ev[0]['Evaluation/ack_failures'] == pytest.approx(12.5)

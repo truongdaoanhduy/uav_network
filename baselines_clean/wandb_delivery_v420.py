@@ -5,6 +5,7 @@ import warnings
 from numbers import Real
 from baselines_clean.journal_v420 import read_jsonl_lines,replace_jsonl,append_records
 from baselines_clean.v419_actor_bank import _atomic_json
+from baselines_clean.wandb_curves_v425 import compute_training_episodes
 
 
 class SafeWandbDeliveryV420:
@@ -59,7 +60,10 @@ class SafeWandbDeliveryV420:
         if self.run is None:return False
         point=dict(point)
         vector_step=self._point_step(point)
-        if vector_step is not None:point['env_step']=int(vector_step)*self.data['train_envs']
+        if vector_step is not None:
+            point['env_step']=int(vector_step)*self.data['train_envs']
+            point['training_episodes']=compute_training_episodes(
+                vector_step,self.data['train_envs'],int(self.data.get('horizon') or 200))
         try:self.run.log(point)
         except Exception as error:
             self.delivery_error('log',error)

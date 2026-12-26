@@ -128,8 +128,8 @@ def test_dynamic_contract_and_kinematics_resolution(tmp_path: Path, monkeypatch)
         encoding='utf8',
     )
     series = extract_scalar_series(tr, None)
-    assert series['training'][0]['Training/gcs_matured_pdr_pct'] == pytest.approx(80.0)
-    assert series['training'][0]['Training/gcs_e2e_delay_ms'] == pytest.approx(5.0)
+    assert 'Training/gcs_matured_pdr_pct' not in series['training'][0] and series['training'][0]['Training/vector_step'] == pytest.approx(10.0)
+    assert 'Training/gcs_e2e_delay_ms' not in series['training'][0]
     assert 'Training/task_norm_comm_eff' not in series['training'][0]
 
     nested = tr / 'nested'

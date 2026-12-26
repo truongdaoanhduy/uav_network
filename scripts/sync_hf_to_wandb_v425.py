@@ -8,14 +8,7 @@ on Vast/Clore) while preserving the strict architecture contract:
 """
 from __future__ import annotations
 
-import argparse
-import hashlib
-import json
-import math
-import os
-import sys
-import tempfile
-import time
+import argparse, hashlib, json, math, os, sys, tempfile, time
 from pathlib import Path
 from typing import Any
 
@@ -23,14 +16,8 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from baselines_clean.network_metrics_v425 import (
-    DERIVED_NET_KEYS,
-    WANDB_NET_KEYS,
-    compute_derived_network_metrics,
-    load_runtime_contract,
-    resolve_packet_ttl_ms,
-    resolve_total_targets,
-)
+from baselines_clean.network_metrics_v425 import DERIVED_NET_KEYS, WANDB_NET_KEYS, compute_derived_network_metrics, load_runtime_contract, resolve_packet_ttl_ms, resolve_total_targets
+from baselines_clean.wandb_curves_v425 import build_test_cdf_charts, compute_test_table1_scalars, compute_training_episodes, extract_ack_failures, extract_test_cdf_points
 
 # Pure-Python metric key maps so the bridge runs on any CPU/CI host without torch or warp-lang.
 _COMMON_KEYS = {
@@ -41,14 +28,14 @@ _COMMON_KEYS = {
 }
 TRAIN_KEYS = {**_COMMON_KEYS, 'mean_gcs_matured_pdr_pct': 'gcs_matured_pdr_pct', 'mean_gcs_e2e_delay_ms': 'gcs_e2e_delay_ms'}
 EVAL_KEYS = {**_COMMON_KEYS, 'gcs_matured_pdr_pct': 'gcs_matured_pdr_pct', 'gcs_e2e_delay_ms': 'gcs_e2e_delay_ms'}
+_EVAL_CORE = ('episode_return', 'gcs_confirmed_targets', 'gcs_uncertainty_sum', 'safety_violations', 'ack_failures', *WANDB_NET_KEYS)
+_TEST_CORE = (*_EVAL_CORE, 'gcs_matured_pdr_pct', 'gcs_e2e_delay_ms', 'pdr_weighted_pct', 'e2e_delay_ms_p95', 'avg_hops', 'radio_energy_j')
 _ESSENTIAL_KEYS = frozenset(
-    {'env_step', 'Training/vector_step', 'Training/critic_loss', 'Training/actor_loss',
+    {'training_episodes', 'env_step', 'Training/vector_step', 'Training/critic_loss', 'Training/actor_loss',
      'Evaluation/vector_step', 'Test/best_actor_step', 'Test/heldout_episodes'}
-    | {'Training/' + v for v in (*TRAIN_KEYS.values(), *WANDB_NET_KEYS)}
-    | {'Evaluation/' + v for v in (*EVAL_KEYS.values(), *WANDB_NET_KEYS)}
-    | {'Test/' + v for v in (*EVAL_KEYS.values(), *WANDB_NET_KEYS)}
+    | {'Evaluation/' + v for v in _EVAL_CORE}
+    | {'Test/' + v for v in _TEST_CORE}
 )
-
 
 def scalar(value: Any, *, name: str) -> float | None:
     if value is None:
@@ -57,7 +44,6 @@ def scalar(value: Any, *, name: str) -> float | None:
         raise ValueError(f'Invalid plot scalar {name}')
     return float(value)
 
-
 def _derived_kw(total_targets: float | None, packet_ttl_ms: float | None) -> dict[str, Any]:
     kw: dict[str, Any] = {}
     if total_targets is not None:
@@ -65,7 +51,6 @@ def _derived_kw(total_targets: float | None, packet_ttl_ms: float | None) -> dic
     if packet_ttl_ms is not None:
         kw['packet_ttl_ms'] = packet_ttl_ms
     return kw
-
 
 def training_point(
     window: dict[str, Any], *, step: int, step_extra: dict[str, Any] | None = None,
@@ -79,7 +64,6 @@ def training_point(
     for k, v in compute_derived_network_metrics(window, step_extra=step_extra, **_derived_kw(total_targets, packet_ttl_ms)).items():
         pt['Training/' + k] = v
     return pt
-
 
 def evaluation_points(
     plot_rows: list[dict[str, Any]], *, total_targets: float | None = None, packet_ttl_ms: float | None = None,
@@ -98,6 +82,9 @@ def evaluation_points(
             v = scalar(m.get(src), name=src)
             if v is not None:
                 point['Evaluation/' + name] = v
+        ack = extract_ack_failures(m, diagnostics=m.get('diagnostics'))
+        if ack is not None:
+            point['Evaluation/ack_failures'] = ack
         for k, v in compute_derived_network_metrics(m, diagnostics=m.get('diagnostics'), **dkw).items():
             point['Evaluation/' + k] = v
         result.append(point)
@@ -108,7 +95,6 @@ LIGHTWEIGHT_TRAIN_SHARD_DIRS = ('wandb_pending_scalars.jsonl.shards/', 'training
 LIGHTWEIGHT_EVAL_FILES = ('best_validation.json', 'heldout_test.json', 'validation_snapshots.jsonl', 'v424_runtime_contract.json')
 LIGHTWEIGHT_EVAL_SHARD_DIRS = ('validation_snapshots.jsonl.shards/',)
 
-
 def _strict_scalar_dict(raw: dict[str, Any]) -> dict[str, float]:
     out: dict[str, float] = {}
     for key, val in raw.items():
@@ -118,7 +104,6 @@ def _strict_scalar_dict(raw: dict[str, Any]) -> dict[str, float]:
         if isinstance(val, (int, float)) and math.isfinite(float(val)):
             out[skey] = float(val)
     return out
-
 
 def _read_jsonl_or_shards(path: Path) -> list[dict[str, Any]]:
     records: list[dict[str, Any]] = []
@@ -144,7 +129,6 @@ def _read_jsonl_or_shards(path: Path) -> list[dict[str, Any]]:
                 records.append(json.loads(line))
     return records
 
-
 def _backfill_spool_section(
     merged: dict[str, float], pt: dict[str, Any], prefix: str,
     total_targets: float, packet_ttl_ms: float,
@@ -160,7 +144,6 @@ def _backfill_spool_section(
             ).items()
         }))
     return merged
-
 
 def _download_prefix_subset(
     api: Any, repo_id: str, prefix: str, dest: Path,
@@ -185,7 +168,6 @@ def _download_prefix_subset(
         downloaded.append(rel)
     return downloaded
 
-
 def extract_scalar_series(
     train_dir: Path | None,
     eval_dir: Path | None = None,
@@ -194,6 +176,7 @@ def extract_scalar_series(
     train_by_step: dict[int, dict[str, float]] = {}
     eval_by_step: dict[int, dict[str, float]] = {}
     test_point: dict[str, float] | None = None
+    test_cdf: dict[str, list[list[float]]] = {}
     meta: dict[str, Any] = {'algo': None, 'seed': 44, 'horizon': 100, 'train_envs': 1024, 'run_id': None, 'run_name': None, 'kaggle_account': None, 'num_param': None, 'max_gpu0_vram_gb': None, 'max_gpu1_vram_gb': None, 'completed_episodes': None}
 
     contract = load_runtime_contract(train_dir, eval_dir)
@@ -280,6 +263,10 @@ def extract_scalar_series(
                 v = scalar(value, name=key)
                 if v is not None:
                     pt_raw['Test/' + key] = v
+            ep_recs = list(metrics.get('episode_records') or [])
+            for k, v in compute_test_table1_scalars(metrics, ep_recs).items():
+                pt_raw['Test/' + k] = v
+            test_cdf = extract_test_cdf_points(ep_recs)
             for k, v in compute_derived_network_metrics(
                 metrics, diagnostics=metrics.get('diagnostics'),
                 total_targets=total_targets, packet_ttl_ms=packet_ttl_ms,
@@ -319,18 +306,16 @@ def extract_scalar_series(
         'training': [train_by_step[s] for s in sorted(train_by_step)],
         'evaluation': [eval_by_step[s] for s in sorted(eval_by_step)],
         'test': test_point,
+        'test_cdf': test_cdf,
     }
-
 
 def deterministic_run_id(entity: str | None, project: str, run_name: str) -> str:
     raw = f'{entity or ""}:{project}:{run_name}'.encode('utf8')
     return hashlib.sha256(raw).hexdigest()[:8]
 
-
 def _default_state_file(run_id: str) -> Path:
     base = Path(os.environ.get('XDG_CACHE_HOME', str(Path.home() / '.cache')))
     return base / 'uav_v425_wandb_bridge' / f'{run_id}.json'
-
 
 def _load_cursor(path: Path | None) -> dict[str, Any]:
     if path is not None and path.is_file():
@@ -342,7 +327,6 @@ def _load_cursor(path: Path | None) -> dict[str, Any]:
             pass
     return {'last_training_step': -1, 'last_evaluation_step': -1, 'test_published': False}
 
-
 def _save_cursor(path: Path | None, cursor: dict[str, Any]) -> None:
     if path is None:
         return
@@ -350,7 +334,6 @@ def _save_cursor(path: Path | None, cursor: dict[str, Any]) -> None:
     tmp = path.with_suffix(path.suffix + '.tmp')
     tmp.write_text(json.dumps(cursor, indent=2, sort_keys=True), encoding='utf8')
     tmp.replace(path)
-
 
 def _build_strict_settings(wandb_module: Any) -> Any:
     base = dict(base_url=os.environ.get('WANDB_BASE_URL', 'https://api.wandb.ai'),
@@ -363,7 +346,6 @@ def _build_strict_settings(wandb_module: Any) -> Any:
         return wandb_module.Settings(**base, **extras)
     except Exception:
         return wandb_module.Settings(**base)
-
 
 def push_scalars_to_wandb(
     series: dict[str, Any], *, project: str, entity: str | None, algo: str, run_name: str,
@@ -396,23 +378,29 @@ def push_scalars_to_wandb(
                 **({'num_param': int(series['meta']['num_param'])} if series['meta'].get('num_param') is not None else {})},
         settings=_build_strict_settings(wandb_module),
     )
+    horizon = int(series['meta'].get('horizon') or 200)
     try:
+        run.define_metric('training_episodes', hidden=True)
         run.define_metric('env_step', hidden=True)
         for sec, x in (('Training', 'Training/vector_step'), ('Evaluation', 'Evaluation/vector_step'), ('Test', 'Test/best_actor_step')):
             run.define_metric(x, hidden=True)
-            run.define_metric(sec + '/*', step_metric='env_step', summary=('last' if sec == 'Test' else 'none'))
+            run.define_metric(sec + '/*', step_metric='training_episodes', summary=('last' if sec == 'Test' else 'none'))
         for pt in train_pts:
             step = int(pt['Training/vector_step'])
-            run.log({**pt, 'env_step': float(step * train_envs)})
+            if len(pt) > 1:
+                run.log({**pt, 'training_episodes': compute_training_episodes(step, train_envs, horizon), 'env_step': float(step * train_envs)})
             last_train = max(last_train, step)
         for pt in eval_pts:
             step = int(pt['Evaluation/vector_step'])
-            run.log({**pt, 'env_step': float(step * train_envs)})
+            if len(pt) > 1:
+                run.log({**pt, 'training_episodes': compute_training_episodes(step, train_envs, horizon), 'env_step': float(step * train_envs)})
             last_eval = max(last_eval, step)
         if test_pt is not None:
-            run.log({**test_pt, 'env_step': float(int(test_pt['Test/best_actor_step']) * train_envs)})
+            step_t = int(test_pt['Test/best_actor_step'])
+            cdf = build_test_cdf_charts(series.get('test_cdf') or {}, wandb_module=wandb_module)
+            run.log({'Test/best_actor_step': float(step_t), 'training_episodes': compute_training_episodes(step_t, train_envs, horizon), 'env_step': float(step_t * train_envs), **cdf})
             if hasattr(run, 'summary'):
-                run.summary.update(test_pt)
+                run.summary.update({k: v for k, v in test_pt.items() if isinstance(v, (int, float))})
             test_done = True
         if hasattr(run, 'summary'):
             acct = str(series['meta'].get('kaggle_account') or os.environ.get('KAGGLE_ACCOUNT') or 'local')
@@ -425,7 +413,6 @@ def push_scalars_to_wandb(
         run.finish()
     _save_cursor(state_file, {'run_id': summary['run_id'], 'last_training_step': last_train, 'last_evaluation_step': last_eval, 'test_published': test_done})
     return summary
-
 
 def sync_once(args: argparse.Namespace) -> dict[str, Any]:
     from huggingface_hub import HfApi, hf_hub_download
@@ -462,7 +449,6 @@ def sync_once(args: argparse.Namespace) -> dict[str, Any]:
     result.update({'hf_repo': args.hf_repo, 'train_prefix': train_prefix, 'eval_prefix': args.eval_prefix})
     return result
 
-
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--hf-repo', default='duy95/uav_v425_baselines')
@@ -488,7 +474,6 @@ def main(argv: list[str] | None = None) -> int:
         if args.watch <= 0:
             return 0
         time.sleep(args.watch)
-
 
 if __name__ == '__main__':
     raise SystemExit(main())

@@ -20,6 +20,9 @@ from baselines_clean.v419_actor_bank import _atomic_json
 from baselines_clean.rollout_diagnostics_v420 import ENV_DIAGNOSTICS
 from baselines_clean.wandb_delivery_v420 import SafeWandbDeliveryV420
 from baselines_clean.network_metrics_v425 import DERIVED_NET_KEYS, WANDB_NET_KEYS, compute_derived_network_metrics
+from baselines_clean.wandb_curves_v425 import (
+    build_test_cdf_charts, compute_test_table1_scalars, extract_ack_failures, extract_test_cdf_points,
+)
 
 SCHEMA='V419_WANDB_PLOTS_THREE_SECTIONS_1'
 SECTIONS=('Training','Evaluation','Test')
@@ -69,21 +72,22 @@ TRAIN_DIAGNOSTICS=(
     'replay_boundary_utilization','replay_last_valid_sample_ratio','replay_samples_drawn',
     'replay_pre_resample_overwritten_rate','replay_post_resample_invalid_rate',
 )
-WANDB_ESSENTIAL_CORE=(
-    'episode_return','episode_return_median','full15_success_rate',
-    'gcs_confirmed_targets','gcs_false_positive_cells',
-    'gcs_uncertainty_sum','safety_violations',
-    'gcs_matured_pdr_pct','gcs_e2e_delay_ms',
-    *WANDB_NET_KEYS,
+WANDB_EVAL_CORE=(
+    'episode_return','gcs_confirmed_targets','gcs_uncertainty_sum',
+    'safety_violations','ack_failures',*WANDB_NET_KEYS,
 )
+WANDB_TEST_CORE=(
+    'episode_return','gcs_confirmed_targets','gcs_uncertainty_sum',
+    'safety_violations','ack_failures','gcs_matured_pdr_pct','gcs_e2e_delay_ms',
+    'pdr_weighted_pct','e2e_delay_ms_p95','avg_hops','radio_energy_j',*WANDB_NET_KEYS,
+)
+WANDB_ESSENTIAL_CORE=WANDB_EVAL_CORE
 WANDB_ESSENTIAL_KEYS=frozenset(
-    {'env_step','Training/vector_step','Training/critic_loss','Training/actor_loss',
+    {'training_episodes','env_step','Training/vector_step','Training/critic_loss','Training/actor_loss',
      'Evaluation/vector_step','Test/best_actor_step','Test/heldout_episodes',
-     'Test/episode_return_distribution','Test/gcs_confirmed_targets_distribution',
-     'Test/safety_distribution'}
-    |{'Training/'+k for k in WANDB_ESSENTIAL_CORE}
-    |{'Evaluation/'+k for k in WANDB_ESSENTIAL_CORE}
-    |{'Test/'+k for k in WANDB_ESSENTIAL_CORE}
+     'Test/pdr_cdf_curve','Test/e2e_delay_cdf_curve'}
+    |{'Evaluation/'+k for k in WANDB_EVAL_CORE}
+    |{'Test/'+k for k in WANDB_TEST_CORE}
 )
 
 
@@ -178,6 +182,8 @@ def evaluation_points(plot_rows:list[dict],*,total_targets:float|None=None,
         derived_kw:dict[str,Any]={}
         if total_targets is not None:derived_kw['total_targets']=total_targets
         if packet_ttl_ms is not None:derived_kw['packet_ttl_ms']=packet_ttl_ms
+        ack=extract_ack_failures(m,diagnostics=m.get('diagnostics'))
+        if ack is not None:point['Evaluation/ack_failures']=ack
         for k,v in compute_derived_network_metrics(m,diagnostics=m.get('diagnostics'),**derived_kw).items():
             point['Evaluation/'+k]=v
         result.append(point)
@@ -193,15 +199,16 @@ def build_test_payload(test_record:dict,best_record:dict,*,wandb_module:Any,
     per-world rows. Null PDR/Delay worlds are excluded from those histograms.
     """
     from scripts.v419_deferred_val100_test1000 import _verify_aggregates,TEST_SEED
-    if test_record['eval_seed_base']!=TEST_SEED or test_record['requested_episodes']!=1000:
-        raise ValueError('W&B Test panel requires genuine held-out Test1000')
+    req_eps=int(test_record['requested_episodes'])
+    if test_record['eval_seed_base']!=TEST_SEED or req_eps not in (1000,4000):
+        raise ValueError('W&B Test panel requires genuine held-out Test1000/Test4000')
     if test_record['actor_sha256']!=best_record['best_actor_sha256'] or (
             test_record['vector_step']!=best_record['best_actor_step']):
         raise ValueError('Test Actor does not match predeclared validation best')
-    _verify_aggregates(test_record,expected_count=1000)
+    _verify_aggregates(test_record,expected_count=req_eps)
     metrics=test_record['metrics']
     pt={'Test/best_actor_step':int(best_record['best_actor_step']),
-        'Test/heldout_episodes':1000.0}
+        'Test/heldout_episodes':float(req_eps)}
     for src,name in EVAL_KEYS.items():
         v=scalar(metrics.get(src),name=src)
         if v is not None:pt['Test/'+name]=v
@@ -222,21 +229,10 @@ def build_test_payload(test_record:dict,best_record:dict,*,wandb_module:Any,
     if packet_ttl_ms is not None:derived_kw['packet_ttl_ms']=packet_ttl_ms
     for k,v in compute_derived_network_metrics(metrics,diagnostics=metrics.get('diagnostics'),**derived_kw).items():
         pt['Test/'+k]=v
-    import numpy as np
     rows=metrics['episode_records']
-    for src,name in TEST_DIST_FIELDS.items():
-        values=[scalar(r[src],name=src) for r in rows]
-        vals=np.asarray([v for v in values if v is not None],dtype=np.float64)
-        if vals.size:
-            # np_histogram sends a bounded set of counts/bin edges, not raw worlds.
-            counts,edges=np.histogram(vals,bins=min(30,max(1,math.ceil(vals.size**.5))))
-            pt['Test/'+name]=wandb_module.Histogram(np_histogram=(counts,edges))
-    for field in ('sum_env_energy_j','sum_uav_uav_collision_events','sum_obstacle_collision_events',
-                  'final_battery_empty_uavs','final_local_gcs_target_gap'):
-        vals=np.asarray([r['diagnostics'][field] for r in rows if field in r.get('diagnostics',{})])
-        if vals.size:
-            pt['Test/'+field+'_distribution']=wandb_module.Histogram(
-                np_histogram=np.histogram(vals,bins=min(30,max(1,math.ceil(vals.size**.5)))))
+    for k,v in compute_test_table1_scalars(metrics,rows).items():
+        pt['Test/'+k]=v
+    pt.update(build_test_cdf_charts(extract_test_cdf_points(rows),wandb_module=wandb_module))
     return pt
 
 
@@ -375,12 +371,13 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
                   resume='allow',mode=mode,job_type='three_sections_diagnostics',
                   config={'algo':algo,'seed':seed,'kaggle_account':self.data['kaggle_account'],**({'num_param':int(self.data['num_param'])} if self.data.get('num_param') is not None else {}),**(config or {})},
                   save_code=False,settings=_wb_settings)
+            self.run.define_metric('training_episodes',hidden=True)
             self.run.define_metric('env_step',hidden=True)
             for sec,x in (('Training','Training/vector_step'),
                           ('Evaluation','Evaluation/vector_step'),
                           ('Test','Test/best_actor_step')):
                 self.run.define_metric(x,hidden=True)
-                self.run.define_metric(sec+'/*',step_metric='env_step',summary=('last' if sec=='Test' else 'none'))
+                self.run.define_metric(sec+'/*',step_metric='training_episodes',summary=('last' if sec=='Test' else 'none'))
             self._sync_run_summary()
         except Exception as error:
             self.delivery_error('init',error)
@@ -475,7 +472,8 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
         if spool:self.spool_scalars(compact)
         if not ready:return False
         if self.data['test_published']:return True
-        if not self.safe_log(compact):return False
+        log_pt={k:v for k,v in compact.items() if k in ('Test/best_actor_step','Test/pdr_cdf_curve','Test/e2e_delay_cdf_curve')}
+        if not self.safe_log(log_pt):return False
         try:
             if hasattr(self.run,'summary'):
                 self.run.summary.update({key:value for key,value in compact.items() if isinstance(value,(float,int))})

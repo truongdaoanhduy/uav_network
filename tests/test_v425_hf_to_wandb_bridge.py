@@ -79,7 +79,7 @@ def test_extract_and_push_scalar_only_bridge(tmp_path: Path):
         json.dumps({'algo': 'matd3', 'num_envs': 64}), encoding='utf8'
     )
     (train_dir / 'training_diagnostics.jsonl').write_text(
-        json.dumps({'point': {'Training/vector_step': 10, 'Training/episode_return': 123.4, 'Training/note': 'ignore_str'}}) + '\n',
+        json.dumps({'point': {'Training/vector_step': 10, 'Training/critic_loss': 0.25, 'Training/actor_loss': -0.5, 'Training/note': 'ignore_str'}}) + '\n',
         encoding='utf8',
     )
     (eval_dir / 'validation_snapshots.jsonl').write_text(
@@ -170,11 +170,11 @@ def test_wandb_plots_filter_out_noisy_diagnostics_while_keeping_core_kpis(tmp_pa
     rep.close()
     logged = fake_wb.runs[0].logged
     assert len(logged) == 3
-    assert 'Training/episode_return' in logged[0] and 'Training/critic_loss' in logged[0]
+    assert 'Training/critic_loss' in logged[0] and 'Training/episode_return' not in logged[0]
     assert 'Training/q1_mean' not in logged[0] and 'Training/replay_boundary_ptr' not in logged[0]
     assert 'Evaluation/episode_return' in logged[1] and 'Evaluation/sum_env_energy_j' not in logged[1]
-    assert 'Test/episode_return' in logged[2] and 'Test/episode_return_distribution' in logged[2]
-    assert 'Test/e2e_delay_distribution' not in logged[2] and 'Test/matured_cohort_episodes' not in logged[2]
+    assert fake_wb.runs[0].summary['Test/episode_return'] == 250.0
+    assert 'Test/episode_return_distribution' not in logged[2] and 'Test/matured_cohort_episodes' not in fake_wb.runs[0].summary
 
 
 def test_wandb_run_name_kaggle_account_and_cumulative_runtime(tmp_path: Path, monkeypatch):

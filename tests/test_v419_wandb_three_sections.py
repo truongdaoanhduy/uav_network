@@ -37,6 +37,13 @@ class _Wandb:
     class Histogram:
         def __init__(self,*,np_histogram):
             self.counts,self.edges=np_histogram
+    class Table:
+        def __init__(self,*,data,columns):
+            self.data=data;self.columns=columns
+    class plot:
+        @staticmethod
+        def line(table,x,y,title=''):
+            return ('line',table,x,y,title)
     class _Run:
         def __init__(self):
             self.rows=[];self.metrics=[];self.closed=False;self.summary={}
@@ -118,18 +125,17 @@ def test_3_sections_one_run_and_only_plot_values(tmp_path):
     assert [name[0][0] for name in run.metrics if name[0][0].endswith('/*')]==['Training/*','Evaluation/*','Test/*']
     assert all(kwargs['hidden'] for args,kwargs in run.metrics if not args[0].endswith('/*'))
     assert len(run.rows)==5
-    sections=[{k.split('/')[0] for k in x if k!='env_step'} for x in run.rows]
+    sections=[{k.split('/')[0] for k in x if k not in ('env_step','training_episodes')} for x in run.rows]
     assert sections==[{'Training'},{'Training'},{'Evaluation'},{'Evaluation'},{'Test'}]
     assert [x['Evaluation/vector_step'] for x in run.rows[2:4]]==[0,150]
     assert all(all(not isinstance(v,(list,dict)) for v in x.values()) for x in run.rows)
     assert all('top20' not in k.lower() for x in run.rows for k in x)
     test=run.rows[-1]
-    assert test['Test/heldout_episodes']==1000
+    assert run.summary['Test/heldout_episodes']==1000
     assert test['Test/best_actor_step']==150
-    assert test['Test/gcs_confirmed_targets']==4
-    h=test['Test/gcs_confirmed_targets_distribution']
-    assert sum(h.counts)==1000
-    assert len(h.counts)<=30
+    assert run.summary['Test/gcs_confirmed_targets']==4
+    assert not any(k.endswith('_distribution') for k in test)
+    assert 'Test/pdr_cdf_curve' in test and 'Test/e2e_delay_cdf_curve' in test
     assert f.init_calls[0]['settings'].options['console']=='off'
     assert f.init_calls[0]['settings'].options['x_disable_stats'] is True
     assert f.init_calls[0]['settings'].options['x_disable_machine_info'] is True
@@ -235,7 +241,7 @@ def test_eval_streams_actor150_before_best_only_test_same_run_id(tmp_path,monkey
     assert events==[(0,100,1000000044),(150,100,1000000044),
                     (150,1000,2000000044)]
     assert len(fake.runs)==1
-    assert [{k.split('/')[0] for k in p if k!='env_step'} for p in fake.runs[0].rows]==[
+    assert [{k.split('/')[0] for k in p if k not in ('env_step','training_episodes')} for p in fake.runs[0].rows]==[
         {'Evaluation'},{'Evaluation'},{'Training'},{'Training'},{'Test'}]
     assert not any('top20' in k.lower() for run in fake.runs
                    for p in run.rows for k in p)
