@@ -209,9 +209,10 @@ def test_wandb_v425_training_episodes_and_cdf_line_plots(tmp_path):
     assert compute_training_episodes(5050, 1024, 200) == pytest.approx(25856.0)
     assert 'Test/cdf_pdr_pct' in WANDB_ESSENTIAL_KEYS
     assert 'Test/cdf_e2e_delay_ms' in WANDB_ESSENTIAL_KEYS
-    assert 'Evaluation/ack_failures' in WANDB_ESSENTIAL_KEYS
     assert 'Evaluation/gcs_matured_pdr_pct' in WANDB_ESSENTIAL_KEYS and 'Evaluation/gcs_e2e_delay_ms' in WANDB_ESSENTIAL_KEYS
-    assert 'Evaluation/packet_drops' in WANDB_ESSENTIAL_KEYS and 'Evaluation/avg_hops' in WANDB_ESSENTIAL_KEYS
+    assert 'Test/pdr_weighted_pct' in WANDB_ESSENTIAL_KEYS and 'Test/e2e_delay_ms_p95' in WANDB_ESSENTIAL_KEYS
+    for aux in ('ack_failures', 'packet_drops', 'avg_hops', 'radio_energy_j', 'mean_aoi_s', 'goodput_kbps'):
+        assert f'Evaluation/{aux}' not in WANDB_ESSENTIAL_KEYS
 
     recs = [
         {'gcs_matured_pdr_pct': 90.0 + i * 0.5, 'gcs_e2e_delay_ms': 2.5 + i * 0.1,

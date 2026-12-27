@@ -74,13 +74,12 @@ TRAIN_DIAGNOSTICS=(
 )
 WANDB_EVAL_CORE=(
     'episode_return','gcs_confirmed_targets','gcs_uncertainty_sum','safety_violations',
-    'gcs_matured_pdr_pct','gcs_e2e_delay_ms','ack_failures','packet_drops','avg_hops','radio_energy_j',
-    *WANDB_NET_KEYS,
+    'gcs_matured_pdr_pct','gcs_e2e_delay_ms',*WANDB_NET_KEYS,
 )
 WANDB_TEST_CORE=(
     'episode_return','gcs_confirmed_targets','gcs_uncertainty_sum','safety_violations',
     'gcs_matured_pdr_pct','pdr_weighted_pct','gcs_e2e_delay_ms','e2e_delay_ms_p95',
-    'ack_failures','packet_drops','avg_hops','radio_energy_j',*WANDB_NET_KEYS,
+    *WANDB_NET_KEYS,
 )
 WANDB_ESSENTIAL_CORE=WANDB_EVAL_CORE
 WANDB_ESSENTIAL_KEYS=frozenset(
@@ -151,6 +150,8 @@ def training_point(window:dict, *,step:int, critic_loss:float|None=None,
     if packet_ttl_ms is not None:derived_kw['packet_ttl_ms']=packet_ttl_ms
     for k,v in compute_derived_network_metrics(window,step_extra=extra,**derived_kw).items():
         pt['Training/'+k]=v
+    for nk,nv in extract_train_network_scalars(extra).items():
+        pt['Training/'+nk]=nv
     return pt
 
 
@@ -432,7 +433,7 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
               'throughput_transitions_per_s','optimizer_updates','completed_episodes_total',
               'completed_episodes_window','matured_cohort_episodes',
               'matured_offered_packets','matured_received_packets',
-              'pending_packets_at_cutoff','invalid_cohort_episodes','ack_failures','packet_drops','avg_hops','radio_energy_j',*TRAIN_DIAGNOSTICS,*DERIVED_NET_KEYS]}):
+              'pending_packets_at_cutoff','invalid_cohort_episodes','ack_failures','packet_drops','avg_hops','radio_energy_j','mean_aoi_s','goodput_kbps',*TRAIN_DIAGNOSTICS,*DERIVED_NET_KEYS]}):
             raise ValueError('Unexpected W&B training keys')
         compact=filter_essential_wandb_payload(point)
         ready=self.retry_failed_delivery() if spool else True

@@ -15,6 +15,11 @@ def _finite(val: Any) -> float | None:
     return f if math.isfinite(f) else None
 
 
+def _nonneg(val: Any) -> float | None:
+    f = _finite(val)
+    return f if (f is not None and f >= 0.0) else None
+
+
 def compute_training_episodes(vector_step: int, train_envs: int, horizon: int) -> float:
     """Convert outer vector_step to cumulative training episodes."""
     return float(int(vector_step) * int(train_envs)) / float(max(int(horizon), 1))
@@ -34,7 +39,13 @@ def extract_ack_failures(metrics: dict[str, Any], diagnostics: dict[str, Any] | 
     return float(np.mean(vals)) if vals else None
 
 
-def extract_eval_network_scalars(metrics: dict[str, Any], diagnostics: dict[str, Any] | None = None) -> dict[str, float]:
+def extract_eval_network_scalars(
+    metrics: dict[str, Any],
+    diagnostics: dict[str, Any] | None = None,
+    *,
+    horizon: int = 200,
+    dt_s: float = 1.0,
+) -> dict[str, float]:
     """Extract pure-scalar FANET network metrics (CSMA/CA + DSDV) for Evaluation/Test curves."""
     out: dict[str, float] = {}
     diag = diagnostics if diagnostics is not None else (metrics.get('diagnostics') or {})
@@ -51,16 +62,29 @@ def extract_eval_network_scalars(metrics: dict[str, Any], diagnostics: dict[str,
     radio_j = _finite(diag.get('sum_env_radio_energy_j'))
     if radio_j is not None:
         out['radio_energy_j'] = radio_j
+    step_dt = float(dt_s) if _nonneg(dt_s) and float(dt_s) > 0.0 else 1.0
+    aoi = _nonneg(diag.get('mean_step_env_aoi'))
+    if aoi is not None:
+        out['mean_aoi_s'] = float(aoi * step_dt)
+    bits = _nonneg(diag.get('sum_net_gcs_bits_events'))
+    if bits is not None:
+        ep_len = _nonneg(metrics.get('mean_episode_length')) or float(max(int(horizon), 1))
+        if ep_len > 0.0:
+            out['goodput_kbps'] = float(bits / (1000.0 * ep_len * step_dt))
     return out
 
 
-
-
-def extract_train_network_scalars(step_extra: dict[str, Any] | None, *, horizon: int = 200) -> dict[str, float]:
+def extract_train_network_scalars(
+    step_extra: dict[str, Any] | None,
+    *,
+    horizon: int = 200,
+    dt_s: float = 1.0,
+) -> dict[str, float]:
     """Extract per-episode-scale FANET network scalars for Training/* curves from step diagnostics."""
     if not step_extra:
         return {}
     h = float(max(int(horizon), 1))
+    step_dt = float(dt_s) if _nonneg(dt_s) and float(dt_s) > 0.0 else 1.0
     out: dict[str, float] = {}
     if (v := _finite(step_extra.get('net_retry_events'))) is not None:
         out['ack_failures'] = v * h
@@ -74,6 +98,10 @@ def extract_train_network_scalars(step_extra: dict[str, Any] | None, *, horizon:
             out['avg_hops'] = float(hv / av)
     if (v := _finite(step_extra.get('env_radio_energy_j'))) is not None:
         out['radio_energy_j'] = v * h
+    if (v := _nonneg(step_extra.get('env_aoi'))) is not None:
+        out['mean_aoi_s'] = float(v * step_dt)
+    if (v := _nonneg(step_extra.get('net_gcs_bits_events'))) is not None:
+        out['goodput_kbps'] = float(v / (1000.0 * step_dt))
     return out
 
 
@@ -131,9 +159,16 @@ def build_test_cdf_charts(cdf_points: dict[str, list[list[float]]], *, wandb_mod
     return {}
 
 
-def compute_test_table1_scalars(metrics: dict[str, Any], episode_records: list[dict[str, Any]]) -> dict[str, float]:
-    """Compute held-out test scalars (weighted PDR, P95 delay, avg hops, radio energy, drops, ACK failures)."""
-    out = extract_eval_network_scalars(metrics)
+def compute_test_table1_scalars(
+    metrics: dict[str, Any],
+    episode_records: list[dict[str, Any]],
+    *,
+    horizon: int = 200,
+    dt_s: float = 1.0,
+) -> dict[str, float]:
+    """Compute held-out test scalars (weighted PDR, P95 delay/AoI, goodput, avg hops, energy, drops, ACK failures)."""
+    step_dt = float(dt_s) if _nonneg(dt_s) and float(dt_s) > 0.0 else 1.0
+    out = extract_eval_network_scalars(metrics, horizon=horizon, dt_s=step_dt)
     if not episode_records:
         return out
     off_tot = sum(float(r.get('gcs_data_offered') or 0.0) for r in episode_records if r.get('gcs_cohort_matured'))
@@ -146,6 +181,9 @@ def compute_test_table1_scalars(metrics: dict[str, Any], episode_records: list[d
     hops_tot = arr_tot = 0.0
     energies: list[float] = []
     drops: list[float] = []
+    aois: list[float] = []
+    goodputs: list[float] = []
+    default_ep_len = _nonneg(metrics.get('mean_episode_length')) or float(max(int(horizon), 1))
     for r in episode_records:
         dg = r.get('diagnostics') or {}
         hv, av = _finite(dg.get('sum_net_gcs_hops_events')), _finite(dg.get('sum_net_gcs_arrivals_events'))
@@ -156,10 +194,22 @@ def compute_test_table1_scalars(metrics: dict[str, Any], episode_records: list[d
             energies.append(ev)
         if (dv := _finite(dg.get('sum_net_drop_events'))) is not None:
             drops.append(dv)
+        if (av_aoi := _nonneg(dg.get('mean_step_env_aoi'))) is not None:
+            aois.append(float(av_aoi * step_dt))
+        if (bv := _nonneg(dg.get('sum_net_gcs_bits_events'))) is not None:
+            ep_len = _nonneg(r.get('episode_length')) or default_ep_len
+            if ep_len > 0.0:
+                goodputs.append(float(bv / (1000.0 * ep_len * step_dt)))
     if arr_tot > 0.0:
         out['avg_hops'] = float(hops_tot / arr_tot)
     if energies:
         out['radio_energy_j'] = float(np.mean(energies))
     if drops and 'packet_drops' not in out:
         out['packet_drops'] = float(np.mean(drops))
+    if aois:
+        if 'mean_aoi_s' not in out:
+            out['mean_aoi_s'] = float(np.mean(aois))
+        out['p95_aoi_s'] = float(np.percentile(np.asarray(aois, dtype=np.float64), 95))
+    if goodputs and 'goodput_kbps' not in out:
+        out['goodput_kbps'] = float(np.mean(goodputs))
     return out

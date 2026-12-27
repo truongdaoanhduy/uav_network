@@ -57,6 +57,8 @@ def main(argv=None):
     p.add_argument('--wandb-online', action='store_true')
     p.add_argument('--wandb-project', default='uav-v424')
     p.add_argument('--wandb-entity')
+    p.add_argument('--w-aoi-v426', type=float, default=0.0)
+    p.add_argument('--llm-reward-fn', type=Path, default=None)
     p.add_argument('--allow-telemetry-source-drift', action='store_true')
     p.add_argument('--dry-run', action='store_true')
     args = p.parse_args(argv)
@@ -85,9 +87,11 @@ def main(argv=None):
                 raise ValueError('--seed must be >= 0')
             if args.session_checkpoint_every < 0:
                 raise ValueError('--session-checkpoint-every must be >= 0')
+            if args.w_aoi_v426 < 0.0:
+                raise ValueError('--w-aoi-v426 must be >= 0.0')
         else:
-            if (any(v is not None for v in (args.outer_steps, args.target_episodes, args.checkpoint_dir, args.resume_from, args.resume_from_hf))
-                    or args.save_full_checkpoint or args.session_checkpoint_every > 0):
+            if (any(v is not None for v in (args.outer_steps, args.target_episodes, args.checkpoint_dir, args.resume_from, args.resume_from_hf, args.llm_reward_fn))
+                    or args.save_full_checkpoint or args.session_checkpoint_every > 0 or args.w_aoi_v426 != 0.0):
                 raise ValueError('Evaluate does not accept training flags')
             if args.bank_dir is None or args.output_dir is None:
                 raise ValueError('Evaluate requires --bank-dir and --output-dir')

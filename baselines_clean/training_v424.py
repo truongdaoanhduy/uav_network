@@ -102,7 +102,14 @@ def run(cli, config):
                                     91, 5, 8, device, boundary_capacity=int(args.boundary_capacity))
         health = HealthDiagnosticsV424(device)
         start = updates = completed = 0
-        hook = capture = banks = async_eval = None
+        hook = capture = banks = async_eval = blackout_capture = None
+        w_aoi_v426 = float(getattr(args, 'w_aoi_v426', 0.0) or 0.0)
+        llm_reward_path = getattr(args, 'llm_reward_fn', None)
+        llm_reward_fn = None
+        if llm_reward_path is not None:
+            from baselines_clean.reward_shaping_v426 import load_llm_reward_fn
+            llm_reward_fn = load_llm_reward_fn(Path(llm_reward_path))
+        shaping_active_v426 = (w_aoi_v426 > 0.0) or (llm_reward_fn is not None)
         stopped = [False]
         previous_handler = signal.getsignal(signal.SIGTERM)
         signal.signal(signal.SIGTERM, lambda *_: stopped.__setitem__(0, True))
@@ -146,6 +153,9 @@ def run(cli, config):
             target_count=int(round(resolve_total_targets(world=env.world))), num_cells=_num_cells)
         completed = fig.total_episodes
         capture = Fig10PreResetCapture(env)
+        if shaping_active_v426:
+            from baselines_clean.cclr_env_context_v426 import PreResetBlackoutCaptureV426
+            blackout_capture = PreResetBlackoutCaptureV426(env, num_agents=6)
         delivery_args = copy.copy(args)
         delivery_args.wandb_online = delivery_args.compress_logs = False
         delivery_args.hf_log_repo = None
@@ -232,6 +242,19 @@ def run(cli, config):
                 cont, disc = model.act(obs, explore=True)
             nxt, reward, term, trunc, done, info = env.step(cont, disc, auto_reset=True)
             validate_training_transition(obs, cont, nxt, reward, info)
+            if shaping_active_v426:
+                from baselines_clean.cclr_env_context_v426 import build_env_reward_context
+                from baselines_clean.reward_shaping_v426 import apply_reward_shaping_v426
+                _wp_params = getattr(env.world, 'params', None)
+                _ctx_v426 = build_env_reward_context(
+                    reward, info, step_idx=step, horizon=args.horizon, num_agents=6,
+                    theta_f_s=float(getattr(_wp_params, 'blackout_theta_f_s', 30.0)),
+                    dt_s=float(getattr(_wp_params, 'dt_s', 1.0)),
+                    capture=blackout_capture,
+                )
+                reward, _ = apply_reward_shaping_v426(
+                    _ctx_v426, w_aoi=w_aoi_v426, llm_reward_fn=llm_reward_fn,
+                )
             diag_mask = stagger_active_diag_mask(
                 step, num_envs=args.num_envs, horizon=args.horizon,
                 phases=stagger_phases, device=done.device,
@@ -319,6 +342,8 @@ def run(cli, config):
             vector_step=last_step, completed_episodes=completed, interrupted=interrupted,
             reduced_smoke=cli.profile == 'smoke', boundary_mode='hard', ds_fusion_mode='zhang_max',
             training_stagger_phases=stagger_phases,
+            w_aoi_v426=w_aoi_v426,
+            llm_reward_fn=(str(llm_reward_path) if llm_reward_path is not None else None),
             requested_replay_capacity=args.replay_capacity,
             allocated_replay_capacity=args.num_envs*args.replay_steps_per_env,
             evaluation_performed=False, test_performed=False)
@@ -356,6 +381,8 @@ def run(cli, config):
                                 del env._training_diagnostic_hook_v421
                 finally:
                     try:
+                        if blackout_capture is not None:
+                            blackout_capture.uninstall()
                         if capture is not None:
                             capture.uninstall()
                     finally:

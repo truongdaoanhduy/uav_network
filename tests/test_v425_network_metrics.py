@@ -36,18 +36,15 @@ def test_group2_fanet_metrics_all_sections():
     assert PACKET_TTL_MS == pytest.approx(10_000.0)
     assert STEADY_STATE_START_S == pytest.approx(15.0)
     assert TOTAL_TARGETS == pytest.approx(25.0)
-    for key in ('episode_return', 'gcs_confirmed_targets', 'gcs_uncertainty_sum', 'safety_violations', 'ack_failures'):
+    for key in ('episode_return', 'gcs_confirmed_targets', 'gcs_uncertainty_sum', 'safety_violations'):
         assert f'Evaluation/{key}' in WANDB_ESSENTIAL_KEYS
-    for key in ('gcs_matured_pdr_pct', 'gcs_e2e_delay_ms', 'avg_hops'):
+    for key in ('gcs_matured_pdr_pct', 'gcs_e2e_delay_ms'):
         assert f'Training/{key}' in WANDB_ESSENTIAL_KEYS
         assert f'Evaluation/{key}' in WANDB_ESSENTIAL_KEYS
         assert f'Test/{key}' in WANDB_ESSENTIAL_KEYS
     for sec in ('Training', 'Evaluation'):
-        for key in DERIVED_NET_KEYS:
-            if key == 'avg_hops':
-                assert f'{sec}/{key}' in WANDB_ESSENTIAL_KEYS
-            else:
-                assert f'{sec}/{key}' not in WANDB_ESSENTIAL_KEYS
+        for key in (*DERIVED_NET_KEYS, 'ack_failures', 'packet_drops', 'radio_energy_j', 'mean_aoi_s', 'goodput_kbps'):
+            assert f'{sec}/{key}' not in WANDB_ESSENTIAL_KEYS
 
     summary = {
         'train_outer_step_end': 25,
@@ -71,7 +68,7 @@ def test_group2_fanet_metrics_all_sections():
     assert raw_train['Training/ss_gcs_e2e_delay_ms'] == pytest.approx(4.0)
     assert raw_train['Training/ss_avg_hops'] == pytest.approx(2.0)
     pt_train = filter_essential_wandb_payload(raw_train)
-    assert pt_train['Training/avg_hops'] == pytest.approx(1.65)
+    assert 'Training/avg_hops' not in pt_train
     assert 'Training/task_norm_comm_eff' not in pt_train
     assert 'Training/ss_penalized_e2e_delay_ms' not in pt_train
     assert pt_train['Training/gcs_matured_pdr_pct'] == pytest.approx(95.5)
@@ -105,7 +102,7 @@ def test_group2_fanet_metrics_all_sections():
     assert raw_eval['Evaluation/ss_gcs_e2e_delay_ms'] == pytest.approx(4.0)
     assert raw_eval['Evaluation/ss_avg_hops'] == pytest.approx(2.0)
     pt_eval = filter_essential_wandb_payload(raw_eval)
-    assert pt_eval['Evaluation/avg_hops'] == pytest.approx(1.65)
+    assert 'Evaluation/avg_hops' not in pt_eval
     assert 'Evaluation/task_norm_comm_eff' not in pt_eval
     assert 'Evaluation/ss_penalized_e2e_delay_ms' not in pt_eval
     assert pt_eval['Evaluation/gcs_matured_pdr_pct'] == pytest.approx(95.8)
@@ -247,7 +244,8 @@ def test_emit_training_accepts_avg_hops_and_multiseed(tmp_path):
         assert pt['Training/ss_penalized_e2e_delay_ms'] == pytest.approx(0.9 * 4.0 + 0.1 * 10_000.0)
         assert wb.emit_training(pt) is True
         assert logged
-        assert logged[0]['Training/avg_hops'] == pytest.approx(3.0)
+        assert logged[0]['Training/gcs_matured_pdr_pct'] == pytest.approx(80.0)
+        assert 'Training/avg_hops' not in logged[0]
         assert 'Training/task_norm_comm_eff' not in logged[0]
         assert 'Training/ss_penalized_e2e_delay_ms' not in logged[0]
         assert logged[0]['Training/gcs_matured_pdr_pct'] == pytest.approx(80.0) and 'training_episodes' in logged[0]
