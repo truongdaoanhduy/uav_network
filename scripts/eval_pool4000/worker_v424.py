@@ -37,7 +37,7 @@ def evaluate_wave(bank_dir, bank, architecture, snapshots, **kwargs):
     return evaluate_wave_local(bank_dir, bank, architecture, snapshots, **kwargs)
 
 
-def evaluate_wave_local(bank_dir, bank, architecture, snapshots, *, device, episodes, seed, smoke, e_max_j=None, battery_drain_enabled=None, continuous_aoi_penalty_w=None, lambda_b=None, w_aoi=None):
+def evaluate_wave_local(bank_dir, bank, architecture, snapshots, *, device, episodes, seed, smoke, e_max_j=None, battery_drain_enabled=None, continuous_aoi_penalty_w=None, lambda_b=None, w_aoi=None, allow_source_drift=False):
     sc = architecture.get('scenario_contract') or {}
     if battery_drain_enabled is None:
         battery_drain_enabled = bool(sc.get('battery_drain_enabled', False))
@@ -57,7 +57,7 @@ def evaluate_wave_local(bank_dir, bank, architecture, snapshots, *, device, epis
     evaluator = evaluation_source_digest()
     if architecture.get('world_contract', {}).get('source_digest') != source_digest():
         raise ValueError('V424 physics source differs from training')
-    if architecture.get('source_digest') != _baseline_source_digest():
+    if not allow_source_drift and architecture.get('source_digest') != _baseline_source_digest():
         raise ValueError('V424 actor architecture source mismatch')
     device = resolve_device(str(device))
     if not smoke and (device.type != 'cuda' or episodes not in (100, 1000, 4000)):

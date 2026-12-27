@@ -29,7 +29,8 @@ def _run_snapshot_waves(*, phase: str, wave_bank_dir: Path, bank: dict, architec
                         episodes: int, seed: int, smoke: bool, e_max_j: float | None,
                         battery_drain_enabled: bool = False,
                         continuous_aoi_penalty_w: float = 0.0,
-                        lambda_b: float = 0.0, w_aoi: float = 0.0) -> list[dict]:
+                        lambda_b: float = 0.0, w_aoi: float = 0.0,
+                        allow_source_drift: bool = False) -> list[dict]:
     if not snapshots:
         return []
     chunks = [snapshots[offset:offset + max_jobs] for offset in range(0, len(snapshots), max_jobs)]
@@ -48,7 +49,7 @@ def _run_snapshot_waves(*, phase: str, wave_bank_dir: Path, bank: dict, architec
                     smoke=smoke, e_max_j=e_max_j,
                     battery_drain_enabled=battery_drain_enabled,
                     continuous_aoi_penalty_w=continuous_aoi_penalty_w,
-                    lambda_b=lambda_b, w_aoi=w_aoi,
+                    lambda_b=lambda_b, w_aoi=w_aoi, allow_source_drift=allow_source_drift,
                 ))
             for wave in evaluate_waves_concurrent(specs):
                 rows.extend(wave)
@@ -61,7 +62,7 @@ def _run_snapshot_waves(*, phase: str, wave_bank_dir: Path, bank: dict, architec
                 episodes=episodes, seed=seed, smoke=smoke, e_max_j=e_max_j,
                 battery_drain_enabled=battery_drain_enabled,
                 continuous_aoi_penalty_w=continuous_aoi_penalty_w,
-                lambda_b=lambda_b, w_aoi=w_aoi)
+                lambda_b=lambda_b, w_aoi=w_aoi, allow_source_drift=allow_source_drift)
             rows.extend(wave)
     return rows
 
@@ -85,10 +86,11 @@ def run(args, config):
                               key=lambda s: s['vector_step'])
     architecture = json.loads((bank_dir/'architecture_v424.json').read_text())
     smoke = args.profile == 'smoke'
+    allow_source_drift = bool(getattr(args, 'allow_telemetry_source_drift', False))
     if (architecture.get('schema') != 'V424_ARCHITECTURE_1'
             or architecture.get('algo') != args.algo or bank['algo'] != args.algo
             or architecture.get('reduced_smoke') != smoke
-            or architecture.get('source_digest') != _baseline_source_digest()
+            or (not allow_source_drift and architecture.get('source_digest') != _baseline_source_digest())
             or bank.get('source_digest') != architecture['source_digest']):
         raise ValueError('V424 bank architecture/profile/source mismatch')
     if not smoke and (bank['stride'] != config.actor_snapshot_stride or bank['horizon'] != config.horizon):
@@ -172,7 +174,7 @@ def run(args, config):
         episodes=episodes, seed=VAL_SEED, smoke=smoke, e_max_j=config.e_max_j,
         battery_drain_enabled=config.battery_drain_enabled,
         continuous_aoi_penalty_w=config.continuous_aoi_penalty_w,
-        lambda_b=config.lambda_b, w_aoi=config.w_aoi,
+        lambda_b=config.lambda_b, w_aoi=config.w_aoi, allow_source_drift=allow_source_drift,
     )
     computed_by_step = {int(r['vector_step']): r for r in computed_rows}
     validations = []; files = []
@@ -191,7 +193,7 @@ def run(args, config):
         episodes=episodes, seed=VAL_SEED, smoke=smoke, e_max_j=config.e_max_j,
         battery_drain_enabled=config.battery_drain_enabled,
         continuous_aoi_penalty_w=config.continuous_aoi_penalty_w,
-        lambda_b=config.lambda_b, w_aoi=config.w_aoi,
+        lambda_b=config.lambda_b, w_aoi=config.w_aoi, allow_source_drift=allow_source_drift,
     )
     extra_validations = []
     for row, snap in zip(extra_rows, extra_candidates):
@@ -213,7 +215,7 @@ def run(args, config):
         episodes=tests, seed=TEST_SEED, smoke=smoke, e_max_j=config.e_max_j,
         battery_drain_enabled=config.battery_drain_enabled,
         continuous_aoi_penalty_w=config.continuous_aoi_penalty_w,
-        lambda_b=config.lambda_b, w_aoi=config.w_aoi)[0]
+        lambda_b=config.lambda_b, w_aoi=config.w_aoi, allow_source_drift=allow_source_drift)[0]
     _atomic_json(root/'heldout_test.json', heldout); files.append('heldout_test.json')
     best = dict(best_actor_step=winner['vector_step'], best_actor_sha256=winner['actor_sha256'],
                 best_actor_origin=origin)

@@ -43,7 +43,8 @@ def _resolve_comm_params(source: dict, architecture: dict) -> tuple[bool, float,
 
 def evaluate_wave_isolated(bank_dir, bank, architecture, snapshots, *, device,
                            episodes, seed, smoke, e_max_j=None, battery_drain_enabled=None,
-                           continuous_aoi_penalty_w=None, lambda_b=None, w_aoi=None):
+                           continuous_aoi_penalty_w=None, lambda_b=None, w_aoi=None,
+                           allow_source_drift=False):
     from scripts.eval_pool4000.coordinator import evaluation_source_digest
     battery_drain_enabled, continuous_aoi_penalty_w, lambda_b, w_aoi = _resolve_comm_params(
         dict(battery_drain_enabled=battery_drain_enabled, continuous_aoi_penalty_w=continuous_aoi_penalty_w,
@@ -57,6 +58,7 @@ def evaluate_wave_isolated(bank_dir, bank, architecture, snapshots, *, device,
         battery_drain_enabled=bool(battery_drain_enabled),
         continuous_aoi_penalty_w=float(continuous_aoi_penalty_w),
         lambda_b=float(lambda_b), w_aoi=float(w_aoi),
+        allow_source_drift=bool(allow_source_drift),
         evaluation_source_digest=evaluation_source_digest())
     request_path, output = directory/'request.json', directory/'result.json'
     _atomic_json(request_path, request)
@@ -93,6 +95,7 @@ def evaluate_waves_concurrent(wave_specs, *, cache_root=None):
                 ('battery_drain_enabled', 'continuous_aoi_penalty_w', 'lambda_b', 'w_aoi'),
                 _resolve_comm_params(spec, spec['architecture']),
             )),
+            allow_source_drift=bool(spec.get('allow_source_drift', False)),
             evaluation_source_digest=evaluator,
         )
         request_path = directory / 'request.json'
@@ -126,6 +129,7 @@ def main(argv=None):
         request['architecture'], request['snapshots'], device=request['device'],
         episodes=request['episodes'], seed=request['seed'], smoke=request['smoke'],
         e_max_j=request['e_max_j'],
+        allow_source_drift=bool(request.get('allow_source_drift', False)),
         **dict(zip(
             ('battery_drain_enabled', 'continuous_aoi_penalty_w', 'lambda_b', 'w_aoi'),
             _resolve_comm_params(request, request['architecture']),

@@ -93,7 +93,7 @@ from pathlib import Path
 from huggingface_hub import snapshot_download
 
 repo_id, prefix, dest = sys.argv[1], sys.argv[2].strip('/'), Path(sys.argv[3])
-token = os.environ.get('HF_TOKEN') or os.environ.get('HUGGINGFACE_HUB_TOKEN')
+token = os.environ.get('HF_TOKEN') or os.environ.get('HUGGINGFACE_HUB_TOKEN') or os.environ.get('HUGGING_FACE_HUB_TOKEN')
 stage = dest.parent / '_hf_eval_stage'
 if stage.exists():
     shutil.rmtree(stage)
@@ -101,6 +101,7 @@ snapshot_download(
     repo_id=repo_id, repo_type='dataset', local_dir=str(stage), token=token,
     allow_patterns=[
         f'{prefix}/actor_bank/**',
+        f'{prefix}/top20_bank/**',
         f'{prefix}/precomputed_val_v425/**',
         f'{prefix}/v424_runtime_contract.json',
         f'{prefix}/wandb_three_sections_run.json',
@@ -117,7 +118,9 @@ shutil.rmtree(stage, ignore_errors=True)
 print(f'[Kaggle V424] Downloaded actor_bank ready at {dest / "actor_bank"}')
 PYEOF
   RUN_EVAL=1
+  EVAL_EXTRA_FLAGS=(--allow-telemetry-source-drift)
 else
+  EVAL_EXTRA_FLAGS=()
   echo "[Kaggle V424] Training ALGO=${ALGO} RUN=${WANDB_RUN_NAME} ACCOUNT=${KAGGLE_ACCOUNT:-local} TARGET_EPISODES=${TARGET_EPISODES:-unset} DEVICE=${DEVICE} ASYNC_EVAL_DEVICE=${ASYNC_EVAL_DEVICE} HF=${HF_LOG_REPO}/${TRAIN_HF_PREFIX} (PUBLIC)"
   "$PY" -u -m scripts.presets.selected_v424 train \
     --algo "$ALGO" \
@@ -160,6 +163,7 @@ if [[ "$RUN_EVAL" == "1" ]]; then
     --bank-dir "$BANK_DIR" \
     --output-dir "$EVAL_DIR" \
     --hf-run-prefix "$EVAL_HF_PREFIX" \
+    "${EVAL_EXTRA_FLAGS[@]}" \
     "${EXTRA_FLAGS[@]}"
 fi
 

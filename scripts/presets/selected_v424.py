@@ -57,6 +57,7 @@ def main(argv=None):
     p.add_argument('--wandb-online', action='store_true')
     p.add_argument('--wandb-project', default='uav-v424')
     p.add_argument('--wandb-entity')
+    p.add_argument('--allow-telemetry-source-drift', action='store_true')
     p.add_argument('--dry-run', action='store_true')
     args = p.parse_args(argv)
     try:
@@ -68,8 +69,8 @@ def main(argv=None):
         if args.wandb_online and not (args.wandb_project or '').strip():
             raise ValueError('W&B online delivery requires a non-empty --wandb-project')
         if args.phase == 'train':
-            if args.bank_dir is not None or args.output_dir is not None:
-                raise ValueError('Train does not accept --bank-dir or --output-dir')
+            if args.bank_dir is not None or args.output_dir is not None or args.allow_telemetry_source_drift:
+                raise ValueError('Train does not accept --bank-dir, --output-dir, or --allow-telemetry-source-drift')
             if args.checkpoint_dir is None:
                 raise ValueError('Train requires --checkpoint-dir')
             if args.outer_steps is None and args.target_episodes is None:

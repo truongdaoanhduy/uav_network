@@ -373,7 +373,7 @@ def plot_fig3_pareto_and_energy(
             pct = (100.0 * tm / tot) if tot > 0 else 0.0
             ax_nrg.text(xi, tot + max(tot * 0.02, 0.2), f'TX: {tm:.2f} J\n({pct:.1f}%)', ha='center', va='bottom', fontsize=6.5)
         ax_nrg.set_xticks(x, labels)
-        ax_nrg.set_ylim(0.0, max(im + tm for im, tm in zip(idle_means, tx_means)) * 1.24)
+        ax_nrg.set_ylim(0.0, max(max(im + tm for im, tm in zip(idle_means, tx_means)), 1.0) * 1.24)
         ax_nrg.legend(loc='lower center', frameon=True, framealpha=0.92, edgecolor='#CCCCCC', fontsize=6.8)
     ax_nrg.set_title('(c) Radio Energy Split', pad=4.0, fontweight='bold')
     ax_nrg.set_ylabel('Radio Energy / Ep (J)')

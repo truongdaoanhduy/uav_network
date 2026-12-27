@@ -38,13 +38,16 @@ def test_group2_fanet_metrics_all_sections():
     assert TOTAL_TARGETS == pytest.approx(25.0)
     for key in ('episode_return', 'gcs_confirmed_targets', 'gcs_uncertainty_sum', 'safety_violations', 'ack_failures'):
         assert f'Evaluation/{key}' in WANDB_ESSENTIAL_KEYS
-    for key in ('gcs_matured_pdr_pct', 'gcs_e2e_delay_ms'):
-        assert f'Training/{key}' not in WANDB_ESSENTIAL_KEYS
-        assert f'Evaluation/{key}' not in WANDB_ESSENTIAL_KEYS
+    for key in ('gcs_matured_pdr_pct', 'gcs_e2e_delay_ms', 'avg_hops'):
+        assert f'Training/{key}' in WANDB_ESSENTIAL_KEYS
+        assert f'Evaluation/{key}' in WANDB_ESSENTIAL_KEYS
         assert f'Test/{key}' in WANDB_ESSENTIAL_KEYS
     for sec in ('Training', 'Evaluation'):
         for key in DERIVED_NET_KEYS:
-            assert f'{sec}/{key}' not in WANDB_ESSENTIAL_KEYS
+            if key == 'avg_hops':
+                assert f'{sec}/{key}' in WANDB_ESSENTIAL_KEYS
+            else:
+                assert f'{sec}/{key}' not in WANDB_ESSENTIAL_KEYS
 
     summary = {
         'train_outer_step_end': 25,
@@ -68,11 +71,11 @@ def test_group2_fanet_metrics_all_sections():
     assert raw_train['Training/ss_gcs_e2e_delay_ms'] == pytest.approx(4.0)
     assert raw_train['Training/ss_avg_hops'] == pytest.approx(2.0)
     pt_train = filter_essential_wandb_payload(raw_train)
-    assert 'Training/avg_hops' not in pt_train
+    assert pt_train['Training/avg_hops'] == pytest.approx(1.65)
     assert 'Training/task_norm_comm_eff' not in pt_train
     assert 'Training/ss_penalized_e2e_delay_ms' not in pt_train
-    assert 'Training/gcs_matured_pdr_pct' not in pt_train
-    assert 'Training/gcs_e2e_delay_ms' not in pt_train
+    assert pt_train['Training/gcs_matured_pdr_pct'] == pytest.approx(95.5)
+    assert pt_train['Training/gcs_e2e_delay_ms'] == pytest.approx(3.5)
     assert raw_train['Training/gcs_matured_pdr_pct'] == pytest.approx(95.5)
     assert raw_train['Training/gcs_e2e_delay_ms'] == pytest.approx(3.5)
     assert raw_train['Training/task_norm_comm_eff'] == pytest.approx(0.955 * 0.5)
@@ -102,11 +105,11 @@ def test_group2_fanet_metrics_all_sections():
     assert raw_eval['Evaluation/ss_gcs_e2e_delay_ms'] == pytest.approx(4.0)
     assert raw_eval['Evaluation/ss_avg_hops'] == pytest.approx(2.0)
     pt_eval = filter_essential_wandb_payload(raw_eval)
-    assert 'Evaluation/avg_hops' not in pt_eval
+    assert pt_eval['Evaluation/avg_hops'] == pytest.approx(1.65)
     assert 'Evaluation/task_norm_comm_eff' not in pt_eval
     assert 'Evaluation/ss_penalized_e2e_delay_ms' not in pt_eval
-    assert 'Evaluation/gcs_matured_pdr_pct' not in pt_eval
-    assert 'Evaluation/gcs_e2e_delay_ms' not in pt_eval
+    assert pt_eval['Evaluation/gcs_matured_pdr_pct'] == pytest.approx(95.8)
+    assert pt_eval['Evaluation/gcs_e2e_delay_ms'] == pytest.approx(3.4)
     assert raw_eval['Evaluation/gcs_matured_pdr_pct'] == pytest.approx(95.8)
     assert raw_eval['Evaluation/gcs_e2e_delay_ms'] == pytest.approx(3.4)
     assert raw_eval['Evaluation/task_norm_comm_eff'] == pytest.approx(0.958 * 0.6)
@@ -185,8 +188,8 @@ def test_bridge_derives_group2_avg_hops(tmp_path: Path):
         encoding='utf8',
     )
     series = extract_scalar_series(tr, ev)
-    assert 'Training/avg_hops' not in series['training'][0]
-    assert 'Evaluation/avg_hops' not in series['evaluation'][0]
+    assert series['training'][0]['Training/avg_hops'] == pytest.approx(1.65)
+    assert series['evaluation'][0]['Evaluation/avg_hops'] == pytest.approx(1.65)
     assert 'Test/gcs_matured_pdr_pct' in series['test']
     assert 'Evaluation/mean_aoi' not in series['evaluation'][0]
     assert 'Evaluation/traffic_offered_pkts' not in series['evaluation'][0]
@@ -244,10 +247,10 @@ def test_emit_training_accepts_avg_hops_and_multiseed(tmp_path):
         assert pt['Training/ss_penalized_e2e_delay_ms'] == pytest.approx(0.9 * 4.0 + 0.1 * 10_000.0)
         assert wb.emit_training(pt) is True
         assert logged
-        assert 'Training/avg_hops' not in logged[0]
+        assert logged[0]['Training/avg_hops'] == pytest.approx(3.0)
         assert 'Training/task_norm_comm_eff' not in logged[0]
         assert 'Training/ss_penalized_e2e_delay_ms' not in logged[0]
-        assert 'Training/gcs_matured_pdr_pct' not in logged[0] and 'training_episodes' in logged[0]
+        assert logged[0]['Training/gcs_matured_pdr_pct'] == pytest.approx(80.0) and 'training_episodes' in logged[0]
     finally:
         wb.close()
 
@@ -417,18 +420,18 @@ def test_bridge_fresh_override_and_spool_backfill(tmp_path: Path):
     series = extract_scalar_series(tr, None)
     p25 = series['training'][0]
     assert p25['Training/critic_loss'] == pytest.approx(0.2)
-    assert 'Training/gcs_matured_pdr_pct' not in p25
+    assert p25['Training/gcs_matured_pdr_pct'] == pytest.approx(100.0)
     assert 'Training/task_norm_comm_eff' not in p25
     assert 'Training/penalized_e2e_delay_ms' not in p25
 
     p50 = series['training'][1]
-    assert 'Training/gcs_matured_pdr_pct' not in p50
-    assert 'Training/gcs_e2e_delay_ms' not in p50
+    assert p50['Training/gcs_matured_pdr_pct'] == pytest.approx(80.0)
+    assert p50['Training/gcs_e2e_delay_ms'] == pytest.approx(4.0)
     assert 'Training/task_norm_comm_eff' not in p50
     assert 'Training/penalized_e2e_delay_ms' not in p50
     e50 = series['evaluation'][0]
-    assert 'Evaluation/gcs_matured_pdr_pct' not in e50 and e50['Evaluation/gcs_confirmed_targets'] == pytest.approx(20.0)
-    assert 'Evaluation/gcs_e2e_delay_ms' not in e50
+    assert e50['Evaluation/gcs_matured_pdr_pct'] == pytest.approx(90.0) and e50['Evaluation/gcs_confirmed_targets'] == pytest.approx(20.0)
+    assert e50['Evaluation/gcs_e2e_delay_ms'] == pytest.approx(2.0)
     assert series['test']['Test/gcs_matured_pdr_pct'] == pytest.approx(95.0)
     assert series['test']['Test/gcs_e2e_delay_ms'] == pytest.approx(3.0)
 
