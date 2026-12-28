@@ -335,7 +335,6 @@ def test_narrow_inject_origins_sha256_match():
 
 def test_masac_reward_scale_parity():
     """Verify MASAC validates and applies reward_scale symmetrically with MATD3."""
-    import pytest
     import torch
     from baselines_clean.models_v424 import build_model_v424
 

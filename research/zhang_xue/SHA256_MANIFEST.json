@@ -169,11 +169,11 @@
   "src/zhang_xue/gpu/kernels/source_overlap_v383.py": "f8ef85eb2aaf5d3c0403512d017d6a34ccc6bd2e72766bad435335e11947a47d",
   "src/zhang_xue/gpu/layout_v67.py": "b79b5267989a49cbb9f72350de51ed7cb3564843da99a198d73373d843ca290e",
   "src/zhang_xue/gpu/masked_scratch_v420.py": "111ce60e9243f35b31490497cb415ffea3b3f439915a80731ae9b66f7cb96920",
-  "src/zhang_xue/gpu/metrics_v312.py": "e4a1e476db2ae8c3b3ea623ee32e25a5058938de7a81c2dc208613b512d3644e",
+  "src/zhang_xue/gpu/metrics_v312.py": "ed7d3785872dffdad3c3db42944e1f7f27d2916e95dfc197a75b058dc74da670",
   "src/zhang_xue/gpu/metrics_v313.py": "db58882bf547369f746278aa5751f7bd7e3e0da7c97579d4d66a235c8c1d1b9b",
   "src/zhang_xue/gpu/mission_v288.py": "4804ab92cba848d633c36a0435b2e54f3b93725d0e05944a3b7fa5b98ab5385e",
   "src/zhang_xue/gpu/mission_v79.py": "9c0ee9b36ebd732896b58fb7edeaceca6de0ede06bbc71baf23d887767cae65d",
-  "src/zhang_xue/gpu/mission_v79_parameters.py": "bc0ba188a5505afbbe028699095da5a02a70606210d67d9d81fbdcfad084c24e",
+  "src/zhang_xue/gpu/mission_v79_parameters.py": "6f056c758d25624dde29e828721e4b008d348b2a59962b9ef9a3caba17072725",
   "src/zhang_xue/gpu/mission_v79_reset_helper_v399.py": "dc799651372d72c9405e2b574ca89fb6f9a705d6475e081e73dba894a46d7058",
   "src/zhang_xue/gpu/mission_v79_reward_dispatch_v405.py": "51fe156c95961d0a16a7adbda6638c24b52f92900240e46978ec0a2b050b4d16",
   "src/zhang_xue/gpu/mission_v80.py": "58b9cdad8702addd56be40189d5639a1dbb12ded82298d40e553a4114ae757c9",
@@ -224,5 +224,5 @@
   "src/zhang_xue/learners/state_derived_replay.py": "cbd61cc5abf6449794e7f8d622b83b2269e9f4b77f09decf2ad51976b2060e53",
   "src/zhang_xue/mobility/__init__.py": "1845611a069ffa077a64fb3016b802722c4ae66b5de8a9d7aab0b5bf8512962b",
   "src/zhang_xue/mobility/flight_safety_energy.py": "aa25ae9e13520d64c8b19de9e18bd64dce844778ddfbd28c9b5d2edc3cddfcaa",
-  "src/zhang_xue/mobility/rotary_energy.py": "feee0424aee2185388036f88b5fdfb6d2c6cedfdede43b4b15705ca9ce2b4a8e"
+  "src/zhang_xue/mobility/rotary_energy.py": "2072f2e80c41e5a4f2639c2871433be21e53d46b0d251acd6e1fe1c1bed565a3"
 }

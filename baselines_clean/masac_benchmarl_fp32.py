@@ -120,7 +120,6 @@ class CanonicalMASACFP32(MASACUpdateMixinV414,nn.Module):
 
         self.to(device=self.device, dtype=torch.float32)
 
-        is_cuda = self.device.type == "cuda"
         self.actor_opt = ZeroDriftMaskedAdamFP32(
             self.actor.parameters(),lr=float(config.actor_lr),
             num_agents=(0 if self.share_actor else self.num_agents))

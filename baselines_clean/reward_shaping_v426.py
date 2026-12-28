@@ -53,6 +53,11 @@ def apply_reward_shaping_v426(
     w = float(w_aoi)
     if not math.isfinite(w) or w < 0.0:
         raise ValueError(f'w_aoi must be finite and >= 0.0, got {w_aoi!r}')
+    if isinstance(max_abs_delta, bool):
+        raise ValueError(f'max_abs_delta must be finite and >= 0.0, got {max_abs_delta!r}')
+    bound = float(max_abs_delta)
+    if not math.isfinite(bound) or bound < 0.0:
+        raise ValueError(f'max_abs_delta must be finite and >= 0.0, got {max_abs_delta!r}')
     if llm_reward_fn is None and w == 0.0:
         return ctx.base_reward, torch.zeros_like(ctx.base_reward)
 
@@ -68,7 +73,6 @@ def apply_reward_shaping_v426(
         delta = raw_delta.detach().to(device=ctx.base_reward.device, dtype=ctx.base_reward.dtype)
         if not bool(torch.isfinite(delta).all()):
             raise ValueError('LLM reward delta contains non-finite (NaN/Inf) values')
-        bound = float(max_abs_delta)
         if bound > 0.0:
             delta = torch.clamp(delta, -bound, bound)
     else:

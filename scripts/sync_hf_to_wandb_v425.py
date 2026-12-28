@@ -30,13 +30,12 @@ TRAIN_KEYS = {**_COMMON_KEYS, 'mean_gcs_matured_pdr_pct': 'gcs_matured_pdr_pct',
 EVAL_KEYS = {**_COMMON_KEYS, 'gcs_matured_pdr_pct': 'gcs_matured_pdr_pct', 'gcs_e2e_delay_ms': 'gcs_e2e_delay_ms'}
 _EVAL_CORE = (
     'episode_return', 'gcs_confirmed_targets', 'gcs_uncertainty_sum', 'safety_violations',
-    'gcs_matured_pdr_pct', 'gcs_e2e_delay_ms', 'ack_failures', 'packet_drops', 'avg_hops', 'radio_energy_j',
-    *WANDB_NET_KEYS,
+    'gcs_matured_pdr_pct', 'gcs_e2e_delay_ms', *WANDB_NET_KEYS,
 )
 _TEST_CORE = (
     'episode_return', 'gcs_confirmed_targets', 'gcs_uncertainty_sum', 'safety_violations',
     'gcs_matured_pdr_pct', 'pdr_weighted_pct', 'gcs_e2e_delay_ms', 'e2e_delay_ms_p95',
-    'ack_failures', 'packet_drops', 'avg_hops', 'radio_energy_j', *WANDB_NET_KEYS,
+    *WANDB_NET_KEYS,
 )
 _ESSENTIAL_KEYS = frozenset(
     {'training_episodes', 'env_step', 'test_percentile', 'Training/vector_step', 'Training/critic_loss', 'Training/actor_loss',

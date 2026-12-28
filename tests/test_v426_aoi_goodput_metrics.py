@@ -74,6 +74,14 @@ def test_train_eval_test_aoi_and_goodput_extraction():
     assert test_scalars['p95_aoi_s'] == pytest.approx(float(np.percentile(aois, 95)))
     assert test_scalars['goodput_kbps'] == pytest.approx(20.0)
 
+    # Corrupted NaN/Inf/bool offered/received values must not poison pdr_weighted_pct
+    sanitized = compute_test_table1_scalars({}, [
+        {'gcs_cohort_matured': True, 'gcs_data_offered': float('nan'), 'gcs_data_received': 10},
+        {'gcs_cohort_matured': True, 'gcs_data_offered': True, 'gcs_data_received': 10},
+        {'gcs_cohort_matured': True, 'gcs_data_offered': 100, 'gcs_data_received': 80},
+    ])
+    assert sanitized['pdr_weighted_pct'] == pytest.approx(80.0)
+
 
 def test_wandb_essential_keys_and_emit_training_accept_aoi_goodput(tmp_path):
     # W&B Online stays lean (4 Zhang + 2 canonical FANET QoS: PDR, E2E Delay);

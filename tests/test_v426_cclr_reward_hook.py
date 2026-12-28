@@ -105,6 +105,10 @@ def test_cclr_llm_reward_loader_validation_and_clamping(tmp_path: Path):
     with pytest.raises(ValueError, match='finite'):
         apply_reward_shaping_v426(ctx, llm_reward_fn=nan_fn)
 
+    for bad_bound in (float('nan'), float('inf'), -1.0, True):
+        with pytest.raises(ValueError, match='max_abs_delta'):
+            apply_reward_shaping_v426(ctx, max_abs_delta=bad_bound)
+
 
 def test_build_context_fallback_without_warp_capture():
     info = {

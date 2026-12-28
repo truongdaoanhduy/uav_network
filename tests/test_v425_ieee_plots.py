@@ -48,6 +48,9 @@ def _write_synthetic_eval_dir(
                     'sum_env_radio_energy_j': 12.5,
                     'sum_net_gcs_hops_events': 180.0,
                     'sum_net_gcs_arrivals_events': 100.0,
+                    'sum_net_gcs_bits_events': 100.0 * (560.0 + 64.0 * (4.0 + step * 0.02)),
+                    'sum_net_ack_phy_ok_events': 930.0 + step * 0.1,
+                    'sum_net_ack_phy_fail_events': max(5.0, 70.0 - step * 0.1),
                 },
             })
         val_lines.append(json.dumps({
@@ -59,6 +62,10 @@ def _write_synthetic_eval_dir(
                 'mean_safety_uav_step_events': float(np.mean([r['safety_uav_step_events'] for r in recs])),
                 'diagnostics': {
                     'sum_net_retry_events': float(np.mean([r['diagnostics']['sum_net_retry_events'] for r in recs])),
+                    'sum_net_gcs_arrivals_events': float(np.mean([r['diagnostics']['sum_net_gcs_arrivals_events'] for r in recs])),
+                    'sum_net_gcs_bits_events': float(np.mean([r['diagnostics']['sum_net_gcs_bits_events'] for r in recs])),
+                    'sum_net_ack_phy_ok_events': float(np.mean([r['diagnostics']['sum_net_ack_phy_ok_events'] for r in recs])),
+                    'sum_net_ack_phy_fail_events': float(np.mean([r['diagnostics']['sum_net_ack_phy_fail_events'] for r in recs])),
                 },
                 'episode_records': recs,
             },
@@ -96,8 +103,11 @@ def _write_synthetic_eval_dir(
 
 
 def test_script_respects_500_line_policy():
+    from scripts.plot_ieee_v425_figures import FIG1_PANELS
     lines = (REPO_ROOT / 'scripts' / 'plot_ieee_v425_figures.py').read_text(encoding='utf8').splitlines()
     assert len(lines) <= 500
+    assert len(FIG1_PANELS) == 6
+    assert [p[0] for p in FIG1_PANELS[-2:]] == ['gcs_payload_pct', 'direct_ack_phy_fail_pct']
 
 
 def test_ema_and_empirical_cdf_invariants():

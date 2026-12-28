@@ -2,8 +2,8 @@
 """IEEE 2-column curves-only figure generator for UAV V425 evaluation artifacts.
 
 Produces:
-  - Fig. 1 (fig1_training_convergence_2x3.pdf): 7.16 x 3.9 in, 2x3 grid with
-    5 smooth convergence curves (4 Zhang + MAC/PHY ACK Failures) + Cell 6 legend.
+  - Fig. 1 (fig1_training_convergence_2x3.pdf): 7.16 x 4.2 in, 2x3 grid with
+    6 smooth convergence curves (4 Zhang + GCS Payload Efficiency + Direct ACK PHY Failure).
   - Fig. 2 (fig2_network_cdf_1x2.pdf): 7.16 x 2.5 in, 1x2 Empirical CDF curves
     (zero box plots) for PDR (%) [Better ->] & E2E Delay (ms) [<- Better] + P95/P99 zoom.
   - Table I / II summary CSV & JSON (4+3 metrics + Avg Hops + Radio Energy).
@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from baselines_clean.network_metrics_v425 import load_runtime_contract
+from baselines_clean.network_metrics_v425 import compute_derived_network_metrics, load_runtime_contract
 from scripts.export_marl_eval import _read_jsonl_any, compute_iqm
 
 IEEE_STYLE_CYCLE = (
@@ -41,13 +41,14 @@ IEEE_STYLE_CYCLE = (
     {'color': '#56B4E9', 'linestyle': (0, (5, 2))},
 )
 
-# (agg_key, ep_key, title, ylabel, is_diag, nonneg)
+# (agg_key, ep_key, title, ylabel, source_mode, nonneg)
 FIG1_PANELS = (
     ('mean_episode_return', 'episode_return', '(a) Episode Return', 'Return', False, False),
     ('mean_gcs_true_targets', 'gcs_true_targets', '(b) Confirmed Targets', 'Targets (of 25)', False, True),
     ('mean_gcs_uncertainty_sum', 'gcs_uncertainty_sum', '(c) Residual Uncertainty', 'Uncertainty Sum', False, True),
     ('mean_safety_uav_step_events', 'safety_uav_step_events', '(d) Safety Violations', 'Violations / Ep', False, True),
-    ('sum_net_retry_events', 'sum_net_retry_events', '(e) MAC/PHY ACK Failures', 'ACK Failures / Ep', True, True),
+    ('gcs_payload_pct', 'gcs_payload_pct', '(e) GCS Payload Efficiency', 'Payload Efficiency (%)', 'derived', True),
+    ('direct_ack_phy_fail_pct', 'direct_ack_phy_fail_pct', '(f) Direct ACK PHY Failure', 'ACK PHY Failure (%)', 'derived', True),
 )
 
 
@@ -119,13 +120,19 @@ def _extract_val_series(eval_dir: Path) -> dict[str, Any]:
         m = row.get('metrics', {}) or {}
         diag = m.get('diagnostics', {}) or {}
         recs = m.get('episode_records', []) or []
+        derived_agg = compute_derived_network_metrics(m, diagnostics=diag)
+        derived_recs = [compute_derived_network_metrics(r, diagnostics=r.get('diagnostics') or {}) for r in recs]
         steps.append(int(row['vector_step']))
         for agg_key, ep_key, _, _, is_diag, _ in FIG1_PANELS:
-            val = _finite(diag.get(agg_key) if is_diag else m.get(agg_key))
-            ep_clean = [
-                fv for r in recs
-                if (fv := _finite((r.get('diagnostics') or {}).get(ep_key) if is_diag else r.get(ep_key))) is not None
-            ]
+            if is_diag == 'derived':
+                val = _finite(derived_agg.get(agg_key))
+                ep_clean = [fv for dm in derived_recs if (fv := _finite(dm.get(ep_key))) is not None]
+            else:
+                val = _finite(diag.get(agg_key) if is_diag else m.get(agg_key))
+                ep_clean = [
+                    fv for r in recs
+                    if (fv := _finite((r.get('diagnostics') or {}).get(ep_key) if is_diag else r.get(ep_key))) is not None
+                ]
             if val is None and ep_clean:
                 val = float(np.mean(ep_clean))
             means[agg_key].append(float('nan') if val is None else val)
@@ -213,19 +220,18 @@ def plot_fig1_convergence(
         ax.spines['top'].set_visible(False)
         ax.spines['right'].set_visible(False)
 
-    leg_ax = flat_axes[5]
-    leg_ax.axis('off')
     band_note = r'Shaded: $\pm 1\,\mathrm{SD}$ (seeds)' if multi_seed_any else r'Shaded: $\pm 1\,\mathrm{SEM}$ (episodes)'
-    leg = leg_ax.legend(
-        legend_handles, legend_labels, loc='center', frameon=True, framealpha=0.95,
-        edgecolor='#CCCCCC', title='Algorithms', title_fontsize=8.5, handlelength=2.4, labelspacing=0.65,
+    if legend_handles:
+        fig.legend(
+            legend_handles, legend_labels, loc='upper center', ncol=min(len(legend_labels), 4),
+            frameon=True, framealpha=0.95, edgecolor='#CCCCCC', fontsize=7.8,
+            handlelength=2.2, columnspacing=1.2, bbox_to_anchor=(0.5, 0.995),
+        )
+    fig.text(
+        0.5, 0.005, f'EMA ($\\alpha={ema_alpha:.2f}$) | {band_note} | Fixed 5 Blackout Zones | 25 Targets',
+        ha='center', va='bottom', fontsize=7.0, color='#444444',
     )
-    leg.get_title().set_fontweight('bold')
-    leg_ax.text(
-        0.5, 0.08, f'EMA ($\\alpha={ema_alpha:.2f}$) | {band_note}\nFixed 5 Blackout Zones | 25 Targets',
-        transform=leg_ax.transAxes, ha='center', va='bottom', fontsize=7.0, color='#444444',
-    )
-    fig.tight_layout(w_pad=1.0, h_pad=0.9)
+    fig.tight_layout(rect=(0.0, 0.03, 1.0, 0.91), w_pad=1.0, h_pad=0.9)
     output_dir.mkdir(parents=True, exist_ok=True)
     pdf_path = output_dir / 'fig1_training_convergence_2x3.pdf'
     fig.savefig(pdf_path, format='pdf')
@@ -397,9 +403,9 @@ def export_table_summary(grouped_runs: dict[str, list[Path]], output_dir: Path) 
         if not all_recs:
             continue
 
-        def _vals(key: str, *, diag: bool = False) -> np.ndarray:
+        def _vals(key: str, *, diag: bool = False, _recs: list[dict[str, Any]] = all_recs) -> np.ndarray:
             return np.asarray([
-                fv for r in all_recs
+                fv for r in _recs
                 if (fv := _finite((r.get('diagnostics') or {}).get(key) if diag else r.get(key))) is not None
             ], dtype=np.float64)
 
@@ -409,8 +415,14 @@ def export_table_summary(grouped_runs: dict[str, list[Path]], output_dir: Path) 
         nrg_m, tx_m = _stat(nrg, 'mean'), _stat(tx_nrg, 'mean')
         idle_m = max(0.0, nrg_m - tx_m) if (nrg_m is not None and tx_m is not None) else None
         tx_share = (100.0 * tx_m / nrg_m) if (nrg_m and tx_m is not None) else None
-        off_tot = sum(float(r.get('gcs_data_offered') or 0.0) for r in all_recs if r.get('gcs_cohort_matured'))
-        rec_tot = sum(float(r.get('gcs_data_received') or 0.0) for r in all_recs if r.get('gcs_cohort_matured'))
+        off_tot = rec_tot = 0.0
+        for r in all_recs:
+            if not r.get('gcs_cohort_matured'):
+                continue
+            ov, rv = _finite(r.get('gcs_data_offered')), _finite(r.get('gcs_data_received'))
+            if ov is not None and rv is not None and ov >= 0.0 and rv >= 0.0:
+                off_tot += ov
+                rec_tot += rv
         pdr_weighted = (100.0 * rec_tot / off_tot) if off_tot > 0.0 else None
 
         hops_tot = arr_tot = 0.0

@@ -2,7 +2,11 @@
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING
 import numpy as np
+
+if TYPE_CHECKING:
+    from .mission_v79 import GPUWorldV79Params
 
 def validate_v79_params(self) -> None:
     for name in ("overlap_weighted_sinr_optin", "decouple_wait_ack", "pdr_cohort_v308_optin", "upstream_hello_jitter"):

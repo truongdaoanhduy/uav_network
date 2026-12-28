@@ -171,8 +171,14 @@ def compute_test_table1_scalars(
     out = extract_eval_network_scalars(metrics, horizon=horizon, dt_s=step_dt)
     if not episode_records:
         return out
-    off_tot = sum(float(r.get('gcs_data_offered') or 0.0) for r in episode_records if r.get('gcs_cohort_matured'))
-    rec_tot = sum(float(r.get('gcs_data_received') or 0.0) for r in episode_records if r.get('gcs_cohort_matured'))
+    off_tot = rec_tot = 0.0
+    for r in episode_records:
+        if not r.get('gcs_cohort_matured'):
+            continue
+        ov, rv = _nonneg(r.get('gcs_data_offered')), _nonneg(r.get('gcs_data_received'))
+        if ov is not None and rv is not None:
+            off_tot += ov
+            rec_tot += rv
     if off_tot > 0.0:
         out['pdr_weighted_pct'] = float(100.0 * rec_tot / off_tot)
     delays = [fv for r in episode_records if (fv := _finite(r.get('gcs_e2e_delay_ms'))) is not None]

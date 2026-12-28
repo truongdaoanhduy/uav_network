@@ -66,7 +66,7 @@ def _resolve_packet_ttl_ms() -> float:
     """Resolve UavNetSim packet_lifetime_us in ms without requiring torch/warp."""
     try:
         from zhang_xue.communication.uavnetsim_borrowed_v311 import (
-            UAVNETSIM_BORROWED_CONSTANTS,
+            SOURCE as UAVNETSIM_BORROWED_CONSTANTS,
         )
         raw = _pos(UAVNETSIM_BORROWED_CONSTANTS['packet_lifetime_us'])
         if raw is not None:

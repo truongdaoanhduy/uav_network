@@ -52,8 +52,6 @@ def _read_gcs_packet_metrics_common_v381(net) -> dict:
             cohort_unmatured += wp.to_torch(live_gcs_counts_v414(
                 net,expired_only=True)).to(dtype=torch.int64)
         invalid_d=(t('pdr_invalid')!=0).any(dim=1).to(dtype=torch.int64)
-        names=('enabled','offered','delivered','delays','bits','hops','ctrl',
-               'invalid','now','episode_start','unmatured','actual_gcs')
         packed=torch.stack((
             enabled,offered_d,delivered_d,
             t('stats_gcs_delivery_delay_us_v312'),
@@ -88,11 +86,9 @@ def _read_gcs_packet_metrics_common_v381(net) -> dict:
         if getattr(net.dims,'neighbor82_v377',0)!=0:
             from .gcs_packet_liveness_v414 import live_gcs_counts_numpy_v420
             unmatured += live_gcs_counts_numpy_v420(net,expired_only=True)
-        denom=np.maximum(1,offered)
         ddenom=np.maximum(1,delivered)
         elapsed=np.maximum(1,now-episode_start)
         actual_gcs=net.data['stats_gcs'].numpy().astype(np.int64)
-    denom=np.maximum(1,offered)
     ddenom=np.maximum(1,actual_gcs)
     elapsed=now-episode_start
     if np.any(delivered>offered) or np.any(delivered>actual_gcs):

@@ -124,7 +124,6 @@ class CanonicalMATD3FP32(nn.Module):
 
         self.to(device=self.device, dtype=torch.float32)
 
-        is_cuda = self.device.type == "cuda"
         # Track2: Adam with independent per-agent steps; a dead actor must not
         # drift via optimizer momentum after previously active batches.
         self.actor_opt = ZeroDriftMaskedAdamFP32(

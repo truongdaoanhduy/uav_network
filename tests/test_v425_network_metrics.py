@@ -191,8 +191,12 @@ def test_bridge_derives_group2_avg_hops(tmp_path: Path):
         encoding='utf8',
     )
     series = extract_scalar_series(tr, ev)
-    assert series['training'][0]['Training/avg_hops'] == pytest.approx(1.65)
-    assert series['evaluation'][0]['Evaluation/avg_hops'] == pytest.approx(1.65)
+    from scripts.sync_hf_to_wandb_v425 import _ESSENTIAL_KEYS as BRIDGE_ESSENTIAL_KEYS
+    assert BRIDGE_ESSENTIAL_KEYS == WANDB_ESSENTIAL_KEYS
+    assert 'Training/avg_hops' not in series['training'][0]
+    assert 'Evaluation/avg_hops' not in series['evaluation'][0]
+    assert series['training'][0]['Training/gcs_matured_pdr_pct'] == pytest.approx(95.5)
+    assert series['evaluation'][0]['Evaluation/gcs_matured_pdr_pct'] == pytest.approx(95.5)
     assert 'Test/gcs_matured_pdr_pct' in series['test']
     for sec, point in [('Training', series['training'][0]), ('Evaluation', series['evaluation'][0]),
                        ('Test', series['test'])]:

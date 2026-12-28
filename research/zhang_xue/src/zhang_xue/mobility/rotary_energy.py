@@ -30,7 +30,10 @@ class ZengBatteryConfig:
     gravity_mps2: float = 9.81
 
 
-def zeng_propulsion_power_w(v_mps: float, cfg: ZengBatteryConfig = ZengBatteryConfig()) -> float:
+_DEFAULT_ZENG_CFG = ZengBatteryConfig()
+
+
+def zeng_propulsion_power_w(v_mps: float, cfg: ZengBatteryConfig = _DEFAULT_ZENG_CFG) -> float:
     """Steady-level propulsion power P(V) in Watts with stable reciprocal induced term."""
     v = max(0.0, float(v_mps))
     p_blade = cfg.p0_w * (1.0 + 3.0 * (v * v) / (cfg.u_tip_mps * cfg.u_tip_mps))
@@ -70,7 +73,7 @@ def _worst_case_radio_step_j(
 
 def steady_full_step_reserve_j(
     v_max_mps: float, dt_s: float, tx_power_w: float,
-    cfg: ZengBatteryConfig = ZengBatteryConfig(), *,
+    cfg: ZengBatteryConfig = _DEFAULT_ZENG_CFG, *,
     radio_listen_power_w: float = 0.0, ack_sidecar_slots: int = 0,
     ack_max_power_w: float = 0.0, radio_power_w: float | None = None,
 ) -> float:
@@ -94,7 +97,7 @@ def steady_full_step_reserve_j(
 
 def accel_full_step_reserve_v393_j(
     v_max_mps:float, a_max_mps2:float, dt_s:float, tx_power_w:float,
-    cfg:ZengBatteryConfig=ZengBatteryConfig(), *,
+    cfg:ZengBatteryConfig=_DEFAULT_ZENG_CFG, *,
     radio_listen_power_w: float = 0.0, ack_sidecar_slots: int = 0,
     ack_max_power_w: float = 0.0, radio_power_w: float | None = None,
 )->float:
@@ -124,7 +127,7 @@ def zeng_propulsion_power_with_accel_w(
     v_prev_xy: Sequence[float],
     v_new_xy: Sequence[float],
     dt_s: float = 1.0,
-    cfg: ZengBatteryConfig = ZengBatteryConfig(),
+    cfg: ZengBatteryConfig = _DEFAULT_ZENG_CFG,
 ) -> float:
     """Zeng 2019 propulsion power augmented with horizontal acceleration thrust-tilt & kinetic delta."""
     vp = np.asarray(v_prev_xy, dtype=np.float64)
@@ -152,7 +155,7 @@ def uav_step_energy_j(
     actual_speed_mps: float,
     own_tx_airtime_s: float,
     dt_s: float = 1.0,
-    cfg: ZengBatteryConfig = ZengBatteryConfig(),
+    cfg: ZengBatteryConfig = _DEFAULT_ZENG_CFG,
     v_prev_xy: Sequence[float] | None = None,
     v_new_xy: Sequence[float] | None = None,
     tx_power_w: float | None = None,
