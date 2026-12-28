@@ -259,11 +259,11 @@ def test_emit_training_accepts_avg_hops_and_multiseed(tmp_path):
         assert pt['Training/ss_penalized_e2e_delay_ms'] == pytest.approx(0.9 * 4.0 + 0.1 * 10_000.0)
         assert wb.emit_training(pt) is True
         assert logged
-        assert logged[0]['Training/gcs_matured_pdr_pct'] == pytest.approx(80.0)
+        assert pt['Training/gcs_matured_pdr_pct'] == pytest.approx(80.0) and 'Training/gcs_matured_pdr_pct' not in logged[0]
         assert 'Training/avg_hops' not in logged[0]
         assert 'Training/task_norm_comm_eff' not in logged[0]
         assert 'Training/ss_penalized_e2e_delay_ms' not in logged[0]
-        assert logged[0]['Training/gcs_matured_pdr_pct'] == pytest.approx(80.0) and 'training_episodes' in logged[0]
+        assert logged[0]['env_step'] == 25 * 1024 and 'training_episodes' in logged[0]
     finally:
         wb.close()
 

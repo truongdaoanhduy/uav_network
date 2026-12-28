@@ -209,7 +209,7 @@ def test_wandb_run_name_kaggle_account_and_cumulative_runtime(tmp_path: Path, mo
     defined = dict(fake_wb.runs[0].defined)
     assert defined['Training/*']['summary'] == 'none'
     assert defined['Evaluation/*']['summary'] == 'none'
-    assert defined['Test/episode_return']['summary'] == 'last' and defined['Test/cdf_*']['summary'] == 'none'
+    assert defined['Test/episode_return']['summary'] == 'last' and 'Test/cdf_*' not in defined
 
     # Local fallback without KAGGLE_ACCOUNT produces short readable H200 name.
     monkeypatch.delenv('KAGGLE_ACCOUNT', raising=False)
@@ -278,3 +278,34 @@ def test_stale_eval_dir_rejected_on_actor_sha_or_contract_mismatch(tmp_path: Pat
     assert series2['evaluation'][0]['Evaluation/episode_return'] == -49014.4
     assert series2['test'] is None
 
+
+
+def test_live_and_bridge_only_publish_two_network_metrics_per_phase(tmp_path):
+    tasks = {'episode_return', 'gcs_confirmed_targets', 'gcs_uncertainty_sum', 'safety_violations'}
+    curves = {'gcs_payload_pct', 'direct_ack_phy_fail_pct'}
+    quality = {'gcs_matured_pdr_pct', 'gcs_e2e_delay_ms'}
+    losses = {'actor_loss', 'critic_loss'}
+    def point(section, keys):
+        axis = 'best_actor_step' if section == 'Test' else 'vector_step'
+        return {section + '/' + key: 1.0 for key in keys | tasks | {axis}}
+    raw = curves | quality | {'gcs_payload_bps'}
+    train = point('Training', raw | losses)
+    ev = point('Evaluation', raw)
+    test = point('Test', raw | {'pdr_weighted_pct', 'e2e_delay_ms_p95', 'heldout_episodes'})
+    cdf = [{'test_percentile': 50, 'Test/cdf_pdr_pct': 97.0}]
+    live, bridge = _FakeWandb(fail_init=False), _FakeWandb(fail_init=False)
+    rep = ThreeSectionWandb(tmp_path, project='p', entity='e', algo='matd3', seed=44,
+                            mode='online', wandb_module=live)
+    assert rep.emit_training(train)
+    assert rep.emit_evaluation([ev]) == 1
+    assert rep.emit_test({**test, 'Test/_cdf_rows': cdf})
+    rep.close()
+    series = dict(meta={}, training=[train], evaluation=[ev], test=test, test_cdf=cdf)
+    push_scalars_to_wandb(series, project='p', entity='e', algo='matd3', run_name='mock', wandb_module=bridge)
+    for wb in (live, bridge):
+        run = wb.runs[0]
+        assert [{k: v for k, v in row.items() if '/' in k} for row in run.logged] == [
+            point('Training', curves | losses), point('Evaluation', curves), point('Test', quality)]
+        assert {k for k, _ in run.defined if k.startswith('Test/')} == set(point('Test', quality))
+        assert all('env_step' in row and 'training_episodes' in row for row in run.logged)
+    assert series['test_cdf'] == cdf and 'Test/pdr_weighted_pct' in series['test']

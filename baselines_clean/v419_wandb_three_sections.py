@@ -19,7 +19,7 @@ from uuid import uuid4
 from baselines_clean.v419_actor_bank import _atomic_json
 from baselines_clean.rollout_diagnostics_v420 import ENV_DIAGNOSTICS
 from baselines_clean.wandb_delivery_v420 import SafeWandbDeliveryV420
-from baselines_clean.network_metrics_v425 import DERIVED_NET_KEYS, WANDB_NET_KEYS, compute_derived_network_metrics
+from baselines_clean.network_metrics_v425 import ONLINE_TEST_KEYS, online_history, DERIVED_NET_KEYS, WANDB_NET_KEYS, compute_derived_network_metrics
 from baselines_clean.wandb_curves_v425 import (
     compute_test_table1_scalars, extract_eval_network_scalars, extract_test_percentile_rows, extract_train_network_scalars,
 )
@@ -72,6 +72,7 @@ TRAIN_DIAGNOSTICS=(
     'replay_boundary_utilization','replay_last_valid_sample_ratio','replay_samples_drawn',
     'replay_pre_resample_overwritten_rate','replay_post_resample_invalid_rate',
 )
+# Preserve local spool compatibility. online_history filters SDK writes.
 WANDB_EVAL_CORE=(
     'episode_return','gcs_confirmed_targets','gcs_uncertainty_sum','safety_violations',
     'gcs_matured_pdr_pct','gcs_e2e_delay_ms',*WANDB_NET_KEYS,
@@ -377,16 +378,14 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
                   save_code=False,settings=_wb_settings)
             self.run.define_metric('training_episodes',hidden=True)
             self.run.define_metric('env_step',hidden=True)
-            self.run.define_metric('test_percentile',hidden=True)
             for sec,x in (('Training','Training/vector_step'),
                           ('Evaluation','Evaluation/vector_step'),
                           ('Test','Test/best_actor_step')):
                 self.run.define_metric(x,hidden=True)
             self.run.define_metric('Training/*',step_metric='env_step',step_sync=False,summary='none')
             self.run.define_metric('Evaluation/*',step_metric='env_step',step_sync=False,summary='none')
-            for tk in WANDB_TEST_CORE:
+            for tk in ONLINE_TEST_KEYS:
                 self.run.define_metric('Test/'+tk,step_metric='env_step',step_sync=False,summary='last')
-            self.run.define_metric('Test/cdf_*',step_metric='test_percentile',step_sync=False,summary='none')
             self._sync_run_summary()
         except Exception as error:
             self.delivery_error('init',error)
@@ -440,7 +439,7 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
         if spool:self.spool_scalars(compact)
         if not ready:return False
         if step<=self.data['last_training_step']:return True
-        if not self.safe_log(compact):return False
+        if not self.safe_log(online_history(compact)):return False
         self.data['last_training_step']=step
         if point.get('Training/completed_episodes_total') is not None:
             prev_ep=int(self.data.get('completed_episodes') or 0)
@@ -460,7 +459,7 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
             if not ready:continue
             if step<=self.data['last_evaluation_step']:
                 n+=1;continue
-            if not self.safe_log(compact):continue
+            if not self.safe_log(online_history(compact)):continue
             self.data['last_evaluation_step']=step
             self._sync_run_summary()
             _atomic_json(self.path,self.data)
@@ -478,13 +477,8 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
         if spool:self.spool_scalars(compact)
         if not ready:return False
         if self.data['test_published']:return True
-        log_pt={k:v for k,v in compact.items() if isinstance(v,(float,int)) and k!='Test/heldout_episodes'}
+        log_pt={k:v for k,v in online_history(compact).items() if isinstance(v,(float,int))}
         if not self.safe_log(log_pt):return False
-        for crow in (point.get('Test/_cdf_rows') or ()):
-            try:self.run.log(dict(crow))
-            except Exception as error:
-                self.delivery_error('log',error)
-                return False
         if hasattr(self.run,'config') and hasattr(self.run.config,'update'):
             try:
                 cfg={'best_actor_step':int(point['Test/best_actor_step'])}

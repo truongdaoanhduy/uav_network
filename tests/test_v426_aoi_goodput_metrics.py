@@ -84,7 +84,7 @@ def test_train_eval_test_aoi_and_goodput_extraction():
 
 
 def test_wandb_essential_keys_and_emit_training_accept_aoi_goodput(tmp_path):
-    # W&B Online stays lean (4 Zhang + 2 canonical FANET QoS: PDR, E2E Delay);
+    # The local spool retains PDR and delay even when only Test publishes them.
     # AoI / goodput / aux network metrics remain in local JSONL/extraction only.
     for sec in ('Training', 'Evaluation', 'Test'):
         assert f'{sec}/gcs_matured_pdr_pct' in WANDB_ESSENTIAL_KEYS
@@ -98,7 +98,8 @@ def test_wandb_essential_keys_and_emit_training_accept_aoi_goodput(tmp_path):
     pt = training_point(
         {'train_outer_step_end': 10, 'mean_episode_return': 100.0, 'mean_gcs_matured_pdr_pct': 92.5, 'mean_gcs_e2e_delay_ms': 4.2},
         step=10,
-        extra={'env_aoi': 1.75, 'net_gcs_bits_events': 32_000.0},
+        extra={'env_aoi': 1.75, 'net_gcs_bits_events': 32_000.0, 'net_gcs_arrivals_events': 40.0,
+               'net_ack_phy_ok_events': 95.0, 'net_ack_phy_fail_events': 5.0},
     )
     assert pt['Training/mean_aoi_s'] == pytest.approx(1.75)
     assert pt['Training/goodput_kbps'] == pytest.approx(32.0)
@@ -152,8 +153,10 @@ def test_wandb_essential_keys_and_emit_training_accept_aoi_goodput(tmp_path):
     )
     try:
         assert wb.emit_training(pt) is True
-        assert logged[0]['Training/gcs_matured_pdr_pct'] == pytest.approx(92.5)
-        assert logged[0]['Training/gcs_e2e_delay_ms'] == pytest.approx(4.2)
+        assert 'Training/gcs_matured_pdr_pct' not in logged[0]
+        assert logged[0]['Training/gcs_payload_pct'] == pytest.approx(30.0)
+        assert 'Training/gcs_e2e_delay_ms' not in logged[0]
+        assert logged[0]['Training/direct_ack_phy_fail_pct'] == pytest.approx(5.0)
         assert 'Training/mean_aoi_s' not in logged[0]
         assert 'Training/goodput_kbps' not in logged[0]
     finally:

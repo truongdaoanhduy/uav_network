@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from baselines_clean.network_metrics_v425 import DERIVED_NET_KEYS, WANDB_NET_KEYS, compute_derived_network_metrics, load_runtime_contract, resolve_packet_ttl_ms, resolve_total_targets
+from baselines_clean.network_metrics_v425 import ONLINE_TEST_KEYS, online_history, DERIVED_NET_KEYS, WANDB_NET_KEYS, compute_derived_network_metrics, load_runtime_contract, resolve_packet_ttl_ms, resolve_total_targets
 from baselines_clean.wandb_curves_v425 import compute_test_table1_scalars, compute_training_episodes, extract_eval_network_scalars, extract_test_percentile_rows, extract_train_network_scalars
 
 # Pure-Python metric key maps so the bridge runs on any CPU/CI host without torch or warp-lang.
@@ -28,6 +28,7 @@ _COMMON_KEYS = {
 }
 TRAIN_KEYS = {**_COMMON_KEYS, 'mean_gcs_matured_pdr_pct': 'gcs_matured_pdr_pct', 'mean_gcs_e2e_delay_ms': 'gcs_e2e_delay_ms'}
 EVAL_KEYS = {**_COMMON_KEYS, 'gcs_matured_pdr_pct': 'gcs_matured_pdr_pct', 'gcs_e2e_delay_ms': 'gcs_e2e_delay_ms'}
+# Local extraction also feeds paper plots and offline diagnostics.
 _EVAL_CORE = (
     'episode_return', 'gcs_confirmed_targets', 'gcs_uncertainty_sum', 'safety_violations',
     'gcs_matured_pdr_pct', 'gcs_e2e_delay_ms', *WANDB_NET_KEYS,
@@ -396,30 +397,28 @@ def push_scalars_to_wandb(
     )
     horizon = int(series['meta'].get('horizon') or 200)
     try:
-        for h_ax in ('training_episodes', 'env_step', 'test_percentile', 'Training/vector_step', 'Evaluation/vector_step', 'Test/best_actor_step'):
+        for h_ax in ('training_episodes', 'env_step', 'Training/vector_step', 'Evaluation/vector_step', 'Test/best_actor_step'):
             run.define_metric(h_ax, hidden=True)
         run.define_metric('Training/*', step_metric='env_step', step_sync=False, summary='none')
         run.define_metric('Evaluation/*', step_metric='env_step', step_sync=False, summary='none')
-        for tk in _TEST_CORE:
+        for tk in ONLINE_TEST_KEYS:
             run.define_metric('Test/' + tk, step_metric='env_step', step_sync=False, summary='last')
-        run.define_metric('Test/cdf_*', step_metric='test_percentile', step_sync=False, summary='none')
         for pt in train_pts:
             step = int(pt['Training/vector_step'])
+            pt = online_history(pt)
             if len(pt) > 1:
                 run.log({**pt, 'training_episodes': compute_training_episodes(step, train_envs, horizon), 'env_step': float(step * train_envs)})
             last_train = max(last_train, step)
         for pt in eval_pts:
             step = int(pt['Evaluation/vector_step'])
+            pt = online_history(pt)
             if len(pt) > 1:
                 run.log({**pt, 'training_episodes': compute_training_episodes(step, train_envs, horizon), 'env_step': float(step * train_envs)})
             last_eval = max(last_eval, step)
         if test_pt is not None:
             step_t = int(test_pt['Test/best_actor_step'])
-            log_test = {k: v for k, v in test_pt.items() if isinstance(v, (int, float)) and k != 'Test/heldout_episodes'}
+            log_test = {k: v for k, v in online_history(test_pt).items() if isinstance(v, (int, float))}
             run.log({**log_test, 'training_episodes': compute_training_episodes(step_t, train_envs, horizon), 'env_step': float(step_t * train_envs)})
-            for crow in (series.get('test_cdf') or ()):
-                if isinstance(crow, dict) and 'test_percentile' in crow:
-                    run.log(dict(crow))
             test_done = True
         summary['run_id'] = getattr(run, 'id', effective_run_id)
         summary['wandb_url'] = getattr(run, 'url', None)

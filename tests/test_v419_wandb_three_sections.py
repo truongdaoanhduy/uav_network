@@ -122,11 +122,11 @@ def test_3_sections_one_run_and_only_plot_values(tmp_path):
     assert len(f.runs)==1
     run=f.runs[0]
     assert run.closed
-    assert [name[0][0] for name in run.metrics if name[0][0].endswith('*')]==['Training/*','Evaluation/*','Test/cdf_*']
+    assert [name[0][0] for name in run.metrics if name[0][0].endswith('*')]==['Training/*','Evaluation/*']
     assert all(kwargs.get('hidden') for args,kwargs in run.metrics if args[0] in ('training_episodes','env_step','test_percentile','Training/vector_step','Evaluation/vector_step','Test/best_actor_step'))
     non_cdf=[r for r in run.rows if 'test_percentile' not in r]
     cdf_rows=[r for r in run.rows if 'test_percentile' in r]
-    assert len(non_cdf)==5 and len(cdf_rows)==101
+    assert len(non_cdf)==5 and not cdf_rows
     sections=[{k.split('/')[0] for k in x if k not in ('env_step','training_episodes')} for x in non_cdf]
     assert sections==[{'Training'},{'Training'},{'Evaluation'},{'Evaluation'},{'Test'}]
     assert [x['Evaluation/vector_step'] for x in non_cdf[2:4]]==[0,150]
@@ -136,7 +136,7 @@ def test_3_sections_one_run_and_only_plot_values(tmp_path):
     assert test['Test/best_actor_step']==150
     assert test['Test/gcs_confirmed_targets']==4
     assert not any(k.endswith('_distribution') for k in test)
-    assert 'Test/cdf_pdr_pct' in cdf_rows[50] and 'Test/cdf_e2e_delay_ms' in cdf_rows[50]
+    assert 'Test/pdr_weighted_pct' not in test and 'Test/e2e_delay_ms_p95' not in test
     assert f.init_calls[0]['settings'].options['console']=='off'
     assert f.init_calls[0]['settings'].options['x_disable_stats'] is True
     assert f.init_calls[0]['settings'].options['x_disable_machine_info'] is True
@@ -245,7 +245,7 @@ def test_eval_streams_actor150_before_best_only_test_same_run_id(tmp_path,monkey
     non_cdf=[{k.split('/')[0] for k in p if k not in ('env_step','training_episodes')} for p in fake.runs[0].rows if 'test_percentile' not in p]
     cdf_rows=[p for p in fake.runs[0].rows if 'test_percentile' in p]
     assert non_cdf==[{'Evaluation'},{'Evaluation'},{'Training'},{'Training'},{'Test'}]
-    assert len(cdf_rows)==101
+    assert not cdf_rows
     assert not any('top20' in k.lower() for run in fake.runs
                    for p in run.rows for k in p)
     assert all(run.closed for run in fake.runs)

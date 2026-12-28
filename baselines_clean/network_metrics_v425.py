@@ -211,8 +211,25 @@ def resolve_steady_state_start_s(
         return float(math.ceil(t_clear * mf))
     return fallback
 
-# Additional passive scalars published in all three W&B sections.
+# Passive counters for local replay and export. Online history is narrower.
 WANDB_NET_KEYS = ('gcs_payload_pct', 'direct_ack_phy_fail_pct', 'gcs_payload_bps')
+
+# Use the same phase-specific allowlist for live runs, retries and HF replay.
+_TASK_KEYS = ('episode_return', 'gcs_confirmed_targets', 'gcs_uncertainty_sum', 'safety_violations')
+ONLINE_CURVE_KEYS = (*_TASK_KEYS, 'gcs_payload_pct', 'direct_ack_phy_fail_pct')
+ONLINE_TEST_KEYS = (*_TASK_KEYS, 'gcs_matured_pdr_pct', 'gcs_e2e_delay_ms')
+_ONLINE_KEYS = frozenset(
+    {'Training/vector_step', 'Evaluation/vector_step', 'Test/best_actor_step',
+     'Training/actor_loss', 'Training/critic_loss'}
+    | {section + '/' + key for section in ('Training', 'Evaluation') for key in ONLINE_CURVE_KEYS}
+    | {'Test/' + key for key in ONLINE_TEST_KEYS}
+)
+
+
+def online_history(point: dict) -> dict:
+    """Filter before logging. The caller adds env_step and training_episodes."""
+    return {k: v for k, v in point.items() if k in _ONLINE_KEYS}
+
 
 try:
     from zhang_xue.communication.common import APP_HEADER_B, LOWER_HEADERS_B
