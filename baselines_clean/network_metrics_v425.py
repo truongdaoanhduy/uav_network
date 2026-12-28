@@ -1,7 +1,7 @@
 """Passive derived network metrics for Training, Evaluation, and Test W&B logging.
 
 Group 2 (Multi-hop FANET QoS) active set alongside native gcs_matured_pdr_pct
-and gcs_e2e_delay_ms:
+and gcs_e2e_delay_ms, plus payload share, payload rate and direct ACK PHY failure rate:
   1. avg_hops = total_hops / total_arrivals (exact UavNetSim definition).
   2. task_norm_comm_eff = (PDR / 100) * (confirmed_targets / total_targets),
      monotonically rising mission-normalized communication efficiency.
@@ -211,6 +211,58 @@ def resolve_steady_state_start_s(
         return float(math.ceil(t_clear * mf))
     return fallback
 
+# Additional passive scalars published in all three W&B sections.
+WANDB_NET_KEYS = ('gcs_payload_pct', 'direct_ack_phy_fail_pct', 'gcs_payload_bps')
+
+try:
+    from zhang_xue.communication.common import APP_HEADER_B, LOWER_HEADERS_B
+except ModuleNotFoundError:  # Lightweight HF replay without the simulator package.
+    APP_HEADER_B, LOWER_HEADERS_B = 12, 58
+
+
+def _delivery_scalars(
+    summary: dict[str, Any], diag: dict[str, Any], extra: dict[str, Any],
+) -> dict[str, float]:
+    """V425 APP profile, 1 s ticks. Ratios of totals, never averages of ratios.
+
+    Training uses per-world-step means. Evaluation/Test use mean episode sums
+    over the same worlds, including packets received before cutoff even when
+    other packets are pending. Duplicate DATA is excluded in mac_delivery_v383.
+    Payload counts wire entries, not necessarily novel map evidence.
+    """
+    out: dict[str, float] = {}
+    # Do not splice a partial evaluation aggregate with training counters.
+    source, prefix = (diag, 'sum_net_') if diag else (extra, 'net_')
+
+    def counter(name: str) -> float | None:
+        return _nonneg(source.get(prefix + name + '_events'))
+
+    ok, fail = counter('ack_phy_ok'), counter('ack_phy_fail')
+    if ok is not None and fail is not None and _pos(ok + fail):
+        out['direct_ack_phy_fail_pct'] = 100.0 * (fail / (ok + fail))
+
+    bits, arrivals = counter('gcs_bits'), counter('gcs_arrivals')
+    if bits is None or arrivals is None or (arrivals == 0) != (bits == 0):
+        return out
+    profile = summary.get('data_frame_profile', 'uavnetsim_plus_ds_app')
+    if profile not in ('uavnetsim_header', 'uavnetsim_plus_ds_app', 'v300_legacy'):
+        return out
+    header_bits = 8 * (LOWER_HEADERS_B + (0 if profile == 'uavnetsim_header' else APP_HEADER_B))
+    payload = bits - header_bits * arrivals
+    if payload < 0:
+        return out
+    if bits > 0:
+        out['gcs_payload_pct'] = 100.0 * (payload / bits)
+
+    steps = _pos(summary.get('mean_episode_length', summary.get('episode_length'))) if diag else 1.0
+    dt = _pos(summary.get('dt_s', 1.0))
+    if steps and dt and _pos(steps * dt):
+        rate = _nonneg(payload / (steps * dt))
+        if rate is not None:
+            out['gcs_payload_bps'] = rate
+    return out
+
+
 DERIVED_NET_KEYS: tuple[str, ...] = (
     'avg_hops',
     'task_norm_comm_eff',
@@ -219,13 +271,8 @@ DERIVED_NET_KEYS: tuple[str, ...] = (
     'ss_gcs_e2e_delay_ms',
     'ss_avg_hops',
     'ss_penalized_e2e_delay_ms',
+    *WANDB_NET_KEYS,
 )
-
-# Subset of derived network metrics pushed to W&B Online plots.
-# Empty so W&B Online stays focused on the 2 canonical FANET QoS metrics
-# (gcs_matured_pdr_pct and gcs_e2e_delay_ms); all 7 DERIVED_NET_KEYS remain
-# in lossless JSONL/HF/CSV exports for appendix & rebuttal tables.
-WANDB_NET_KEYS: tuple[str, ...] = ()
 
 
 def _resolve_summary_scalar(
@@ -282,6 +329,8 @@ def compute_derived_network_metrics(
     )
     valid_targets = _pos(resolved_targets)
     valid_ttl_ms = _pos(resolved_ttl_ms)
+
+    out.update(_delivery_scalars(summ, diag, ext))
 
     # 1) Full-episode average hop count (exact UavNetSim definition).
     hops, arrs = _pick_pair(

@@ -254,7 +254,7 @@ def test_telemetry_horizon_and_three_sections_safe_vram(tmp_path: Path, monkeypa
 
 
 def test_sync_hf_to_wandb_bridge_fixes(tmp_path: Path):
-    assert WANDB_NET_KEYS == ()
+    assert WANDB_NET_KEYS == ('gcs_payload_pct', 'direct_ack_phy_fail_pct', 'gcs_payload_bps')
     pt = bridge_training_point({'vector_step': 10, 'env_step': 40.0, 'episode_return_mean': 1.5, 'network_offered': 10}, step=10)
     assert pt is not None
     assert pt['Training/vector_step'] == 10

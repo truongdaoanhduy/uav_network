@@ -31,19 +31,21 @@ def test_group2_fanet_metrics_all_sections():
         'ss_gcs_e2e_delay_ms',
         'ss_avg_hops',
         'ss_penalized_e2e_delay_ms',
+        *WANDB_NET_KEYS,
     )
-    assert WANDB_NET_KEYS == ()
+    assert WANDB_NET_KEYS == ('gcs_payload_pct', 'direct_ack_phy_fail_pct', 'gcs_payload_bps')
     assert PACKET_TTL_MS == pytest.approx(10_000.0)
     assert STEADY_STATE_START_S == pytest.approx(15.0)
     assert TOTAL_TARGETS == pytest.approx(25.0)
     for key in ('episode_return', 'gcs_confirmed_targets', 'gcs_uncertainty_sum', 'safety_violations'):
         assert f'Evaluation/{key}' in WANDB_ESSENTIAL_KEYS
-    for key in ('gcs_matured_pdr_pct', 'gcs_e2e_delay_ms'):
+    for key in ('gcs_matured_pdr_pct', 'gcs_e2e_delay_ms', *WANDB_NET_KEYS):
         assert f'Training/{key}' in WANDB_ESSENTIAL_KEYS
         assert f'Evaluation/{key}' in WANDB_ESSENTIAL_KEYS
         assert f'Test/{key}' in WANDB_ESSENTIAL_KEYS
+    local_only = set(DERIVED_NET_KEYS) - set(WANDB_NET_KEYS)
     for sec in ('Training', 'Evaluation'):
-        for key in (*DERIVED_NET_KEYS, 'ack_failures', 'packet_drops', 'radio_energy_j', 'mean_aoi_s', 'goodput_kbps'):
+        for key in (*local_only, 'ack_failures', 'packet_drops', 'radio_energy_j', 'mean_aoi_s', 'goodput_kbps'):
             assert f'{sec}/{key}' not in WANDB_ESSENTIAL_KEYS
 
     summary = {
@@ -155,6 +157,8 @@ def test_bridge_derives_group2_avg_hops(tmp_path: Path):
             'Training/critic_loss': 0.1,
             'Training/net_gcs_hops_events': 33.0,
             'Training/net_gcs_arrivals_events': 20.0,
+            'Training/net_gcs_bits_events': 12480.0,
+            'Training/net_ack_phy_ok_events': 19, 'Training/net_ack_phy_fail_events': 1,
         }}) + '\n',
         encoding='utf8',
     )
@@ -166,12 +170,14 @@ def test_bridge_derives_group2_avg_hops(tmp_path: Path):
         }) + '\n',
         encoding='utf8',
     )
-    diag = {'sum_net_gcs_hops_events': 330.0, 'sum_net_gcs_arrivals_events': 200.0}
+    diag = {'sum_net_gcs_hops_events': 330.0, 'sum_net_gcs_arrivals_events': 200.0,
+            'sum_net_gcs_bits_events': 124800.0,
+            'sum_net_ack_phy_ok_events': 190, 'sum_net_ack_phy_fail_events': 10}
     (ev / 'validation_snapshots.jsonl').write_text(
         json.dumps({'vector_step': 25, 'metrics': {
             'gcs_matured_pdr_pct': 95.5,
             'gcs_e2e_delay_ms': 3.6,
-            'diagnostics': diag,
+            'diagnostics': diag, 'mean_episode_length': 10,
         }}) + '\n',
         encoding='utf8',
     )
@@ -180,7 +186,7 @@ def test_bridge_derives_group2_avg_hops(tmp_path: Path):
         json.dumps({'requested_episodes': 1000, 'metrics': {
             'gcs_matured_pdr_pct': 95.4,
             'gcs_e2e_delay_ms': 3.48,
-            'diagnostics': diag,
+            'diagnostics': diag, 'mean_episode_length': 10,
         }}),
         encoding='utf8',
     )
@@ -188,6 +194,11 @@ def test_bridge_derives_group2_avg_hops(tmp_path: Path):
     assert series['training'][0]['Training/avg_hops'] == pytest.approx(1.65)
     assert series['evaluation'][0]['Evaluation/avg_hops'] == pytest.approx(1.65)
     assert 'Test/gcs_matured_pdr_pct' in series['test']
+    for sec, point in [('Training', series['training'][0]), ('Evaluation', series['evaluation'][0]),
+                       ('Test', series['test'])]:
+        assert point[sec+'/gcs_payload_pct'] == pytest.approx(100 * 64 / 624)
+        assert point[sec+'/direct_ack_phy_fail_pct'] == pytest.approx(5)
+        assert point[sec+'/gcs_payload_bps'] == pytest.approx(1280)
     assert 'Evaluation/mean_aoi' not in series['evaluation'][0]
     assert 'Evaluation/traffic_offered_pkts' not in series['evaluation'][0]
 def test_emit_training_accepts_avg_hops_and_multiseed(tmp_path):
@@ -453,3 +464,32 @@ def test_local_phase_data_backfills_historical_training_diagnostics(tmp_path: Pa
     assert pt['Training/penalized_e2e_delay_ms'] == pytest.approx(0.8 * 5.0 + 0.2 * 10_000.0)
 
 
+def test_payload_and_ack_network_only():
+    ext = dict(net_gcs_bits_events=1312, net_gcs_arrivals_events=2,
+               net_ack_phy_fail_events=0, net_ack_phy_ok_events=7)
+    point = filter_essential_wandb_payload(training_point({'train_outer_step_end': 1}, step=1, extra=ext))
+    assert point['Training/gcs_payload_bps'] == 192
+    assert point['Training/gcs_payload_pct'] == pytest.approx(100 * 192 / 1312)
+    assert point['Training/direct_ack_phy_fail_pct'] == 0
+    diag = {'sum_'+k: v for k, v in ext.items()}
+    m = dict(mean_episode_length=4, diagnostics=diag)
+    ev = filter_essential_wandb_payload(evaluation_points([dict(vector_step=0, metrics=m)])[0])
+    assert ev['Evaluation/gcs_payload_bps'] == 48
+    assert ev['Evaluation/direct_ack_phy_fail_pct'] == 0
+    partial = dict(sum_net_gcs_bits_events=1312, sum_net_ack_phy_ok_events=7)
+    keys = set(WANDB_NET_KEYS)
+    assert not keys.intersection(compute_derived_network_metrics({}, diagnostics=partial, step_extra=ext))
+    for bad in (-1, 5, float('nan'), True, None):
+        broken = dict(ext, net_gcs_bits_events=bad, net_ack_phy_ok_events=0)
+        assert not keys.intersection(compute_derived_network_metrics({}, step_extra=broken))
+    empty = dict.fromkeys(ext, 0)
+    vals = compute_derived_network_metrics({}, step_extra=empty)
+    assert {k: vals[k] for k in keys if k in vals} == {'gcs_payload_bps': 0.0}
+
+    # A different header profile or time base must not reuse the default conversion.
+    cfg = dict(data_frame_profile='uavnetsim_header', dt_s=0.5, mean_episode_length=4)
+    vals = compute_derived_network_metrics(cfg, diagnostics=diag)
+    assert vals['gcs_payload_bps'] == pytest.approx((1312 - 2 * 464) / 2)
+    assert 'gcs_payload_bps' not in compute_derived_network_metrics({}, diagnostics=diag)
+    assert 'gcs_payload_pct' not in compute_derived_network_metrics(
+        {'data_frame_profile': 'unknown'}, diagnostics=diag)
