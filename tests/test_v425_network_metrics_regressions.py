@@ -186,3 +186,78 @@ def test_dynamic_contract_and_kinematics_resolution(tmp_path: Path, monkeypatch)
     assert captured_test[0]['Test/task_norm_comm_eff'] == pytest.approx(0.8)
     assert captured_test[0]['Test/penalized_e2e_delay_ms'] == pytest.approx(0.8 * 5.0 + 0.2 * 5_000.0)
     assert PACKET_TTL_MS == pytest.approx(10_000.0)
+
+
+def test_gcs_payload_pct_small_sample_gate_and_online_allowlist():
+    from baselines_clean.network_metrics_v425 import (
+        MIN_GCS_PAYLOAD_ARRIVALS_PER_EP,
+        MIN_GCS_PAYLOAD_ARRIVALS_PER_STEP,
+        ONLINE_CURVE_KEYS,
+        ONLINE_TEST_KEYS,
+    )
+    assert 'direct_ack_phy_fail_pct' not in ONLINE_CURVE_KEYS
+    assert ONLINE_CURVE_KEYS == (
+        'episode_return', 'gcs_confirmed_targets', 'gcs_uncertainty_sum',
+        'safety_violations', 'gcs_payload_pct',
+    )
+    assert ONLINE_TEST_KEYS == ONLINE_CURVE_KEYS
+
+    # Eval/Test episode-sum gate: MASAC step=0 (~3.24 pkts/ep) must omit gcs_payload_pct.
+    header_bits = 8 * (12 + 58)  # 560 bits/pkt
+    for low_arr in (3.24, MIN_GCS_PAYLOAD_ARRIVALS_PER_EP - 0.01):
+        diag = {
+            'sum_net_gcs_arrivals_events': low_arr,
+            'sum_net_gcs_bits_events': low_arr * (header_bits + 1200.0),
+        }
+        res = compute_derived_network_metrics({'mean_episode_length': 200}, diagnostics=diag)
+        assert 'gcs_payload_pct' not in res
+        assert 'gcs_payload_bps' in res
+
+    diag_ok = {
+        'sum_net_gcs_arrivals_events': MIN_GCS_PAYLOAD_ARRIVALS_PER_EP,
+        'sum_net_gcs_bits_events': MIN_GCS_PAYLOAD_ARRIVALS_PER_EP * (header_bits + 440.0),
+    }
+    res_ok = compute_derived_network_metrics({'mean_episode_length': 200}, diagnostics=diag_ok)
+    assert res_ok['gcs_payload_pct'] == pytest.approx(44.0)
+
+    # Training per-step gate: <0.1 pkts/step omitted, >=0.1 pkts/step kept.
+    tr_low = {
+        'net_gcs_arrivals_events': MIN_GCS_PAYLOAD_ARRIVALS_PER_STEP * 0.5,
+        'net_gcs_bits_events': MIN_GCS_PAYLOAD_ARRIVALS_PER_STEP * 0.5 * (header_bits + 440.0),
+    }
+    assert 'gcs_payload_pct' not in compute_derived_network_metrics({}, step_extra=tr_low)
+    tr_ok = {
+        'net_gcs_arrivals_events': MIN_GCS_PAYLOAD_ARRIVALS_PER_STEP,
+        'net_gcs_bits_events': MIN_GCS_PAYLOAD_ARRIVALS_PER_STEP * (header_bits + 440.0),
+    }
+    assert compute_derived_network_metrics({}, step_extra=tr_ok)['gcs_payload_pct'] == pytest.approx(44.0)
+
+
+def test_bridge_scrubs_stale_spool_gcs_payload_pct_below_eval_gate(tmp_path: Path):
+    """Spool backfill must enforce MIN_GCS_PAYLOAD_ARRIVALS_PER_EP=20 and drop stale step=0 spike."""
+    train_dir = tmp_path / 'ckpt'
+    pre_dir = train_dir / 'precomputed_val_v425'
+    pre_dir.mkdir(parents=True)
+    # Step=0 has only 3.24 arrivals/ep (like MASAC ep25k) -> must be omitted.
+    (pre_dir / 'validation_step00000000.json').write_text(json.dumps({
+        'vector_step': 0,
+        'metrics': {
+            'episode_return': -54483.0,
+            'mean_episode_length': 200.0,
+            'diagnostics': {
+                'sum_net_gcs_arrivals_events': 3.24,
+                'sum_net_gcs_bits_events': 5934.08,
+            },
+        },
+    }), encoding='utf8')
+    # Old unfiltered spool still carries 69.42% at step=0.
+    (train_dir / 'wandb_pending_scalars.jsonl').write_text(json.dumps({
+        'Evaluation/vector_step': 0,
+        'Evaluation/episode_return': -54483.0,
+        'Evaluation/gcs_payload_pct': 69.42,
+        'Evaluation/sum_net_gcs_arrivals_events': 3.24,
+        'Evaluation/sum_net_gcs_bits_events': 5934.08,
+    }) + '\n', encoding='utf8')
+    series = extract_scalar_series(train_dir=train_dir, eval_dir=None)
+    assert len(series['evaluation']) == 1
+    assert 'Evaluation/gcs_payload_pct' not in series['evaluation'][0]

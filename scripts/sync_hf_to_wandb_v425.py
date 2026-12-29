@@ -146,34 +146,40 @@ def _backfill_spool_section(
         if isinstance(k, str) and k.startswith(prefix):
             ext.setdefault(k.removeprefix(prefix), v)
     if WANDB_NET_KEYS:
-        merged.update(_strict_scalar_dict({
-            prefix + k: v for k, v in compute_derived_network_metrics(
-                {}, step_extra=ext, total_targets=total_targets, packet_ttl_ms=packet_ttl_ms,
-            ).items()
-        }))
+        is_ep = prefix in ('Evaluation/', 'Test/')
+        derived = compute_derived_network_metrics(
+            {}, diagnostics=ext if is_ep else None, step_extra=None if is_ep else ext,
+            total_targets=total_targets, packet_ttl_ms=packet_ttl_ms)
+        arr_key = 'sum_net_gcs_arrivals_events' if is_ep else 'net_gcs_arrivals_events'
+        if arr_key in ext and 'gcs_payload_pct' not in derived:
+            merged.pop(prefix + 'gcs_payload_pct', None)
+        merged.update(_strict_scalar_dict({prefix + k: v for k, v in derived.items()}))
     return merged
 
 def _download_prefix_subset(
     api: Any, repo_id: str, prefix: str, dest: Path,
     exact_files: tuple[str, ...], shard_dirs: tuple[str, ...], token: str | None = None,
 ) -> list[str]:
-    from huggingface_hub import hf_hub_download
+    from huggingface_hub import snapshot_download
     clean = prefix.strip('/')
-    repo_files = api.list_repo_files(repo_id=repo_id, repo_type='dataset')
-    wanted = [
-        f for f in repo_files if f.startswith(clean + '/') and (
-            (rel := f[len(clean) + 1:]) in exact_files
-            or (any(rel.startswith(sd) for sd in shard_dirs) and not rel.endswith('.parquet'))
-        )
-    ]
+    patterns = [f'{clean}/{f}' for f in exact_files] + [f'{clean}/{sd}**' for sd in shard_dirs]
+    snap = Path(snapshot_download(
+        repo_id=repo_id, repo_type='dataset', token=token,
+        allow_patterns=patterns, ignore_patterns=['*.parquet'],
+    ))
+    src_root = snap / clean
     downloaded: list[str] = []
-    for remote in sorted(wanted):
-        rel = remote[len(clean) + 1:]
-        local_path = hf_hub_download(repo_id=repo_id, repo_type='dataset', filename=remote, token=token)
-        target = dest / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(Path(local_path).read_bytes())
-        downloaded.append(rel)
+    if not src_root.is_dir():
+        return downloaded
+    for path in sorted(src_root.rglob('*')):
+        if not path.is_file() or path.suffix == '.parquet':
+            continue
+        rel = path.relative_to(src_root).as_posix()
+        if rel in exact_files or any(rel.startswith(sd) for sd in shard_dirs):
+            target = dest / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(path.read_bytes())
+            downloaded.append(rel)
     return downloaded
 
 def _eval_dir_mismatch_reason(train_dir: Path | None, eval_dir: Path, pre_rows: dict[int, dict[str, Any]], val_rows: list[dict[str, Any]]) -> str | None:
