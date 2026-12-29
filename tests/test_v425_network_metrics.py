@@ -511,8 +511,7 @@ def test_gcs_payload_pct_small_sample_gate_and_online_allowlist():
         'episode_return', 'gcs_confirmed_targets', 'gcs_uncertainty_sum',
         'safety_violations', 'gcs_payload_pct',
     )
-    assert 'gcs_matured_pdr_pct' in ONLINE_TEST_KEYS
-    assert 'ss_gcs_pdr_pct' in ONLINE_TEST_KEYS
+    assert ONLINE_TEST_KEYS == ONLINE_CURVE_KEYS
 
     # Eval/Test episode-sum gate: MASAC step=0 (~3.24 pkts/ep) must omit gcs_payload_pct.
     header_bits = 8 * (12 + 58)  # 560 bits/pkt

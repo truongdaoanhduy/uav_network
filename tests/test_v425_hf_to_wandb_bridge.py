@@ -305,7 +305,7 @@ def test_live_and_bridge_only_publish_two_network_metrics_per_phase(tmp_path):
     for wb in (live, bridge):
         run = wb.runs[0]
         assert [{k: v for k, v in row.items() if '/' in k} for row in run.logged] == [
-            point('Training', curves | losses), point('Evaluation', curves), point('Test', quality)]
-        assert {k for k, _ in run.defined if k.startswith('Test/')} == set(point('Test', quality))
+            point('Training', curves | losses), point('Evaluation', curves), point('Test', curves)]
+        assert {k for k, _ in run.defined if k.startswith('Test/')} == set(point('Test', curves))
         assert all('env_step' in row and 'training_episodes' in row for row in run.logged)
     assert series['test_cdf'] == cdf and 'Test/pdr_weighted_pct' in series['test']
