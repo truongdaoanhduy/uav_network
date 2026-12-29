@@ -255,8 +255,6 @@ def test_bridge_scrubs_stale_spool_gcs_payload_pct_below_eval_gate(tmp_path: Pat
         'Evaluation/vector_step': 0,
         'Evaluation/episode_return': -54483.0,
         'Evaluation/gcs_payload_pct': 69.42,
-        'Evaluation/sum_net_gcs_arrivals_events': 3.24,
-        'Evaluation/sum_net_gcs_bits_events': 5934.08,
     }) + '\n', encoding='utf8')
     series = extract_scalar_series(train_dir=train_dir, eval_dir=None)
     assert len(series['evaluation']) == 1

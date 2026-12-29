@@ -308,16 +308,16 @@ def extract_scalar_series(train_dir: Path | None, eval_dir: Path | None = None) 
         for pt in _read_jsonl_or_shards(train_dir / 'wandb_pending_scalars.jsonl'):
             if 'Training/vector_step' in pt:
                 step = int(pt['Training/vector_step'])
-                merged = {**_strict_scalar_dict(pt), **train_by_step.get(step, {})}
+                merged = {**{k: v for k, v in _strict_scalar_dict(pt).items() if step not in train_by_step or k.removeprefix('Training/') not in WANDB_NET_KEYS}, **train_by_step.get(step, {})}
                 train_by_step[step] = _backfill_spool_section(merged, pt, 'Training/', total_targets, packet_ttl_ms)
             elif 'Evaluation/vector_step' in pt:
                 step = int(pt['Evaluation/vector_step'])
-                merged_e = {**_strict_scalar_dict(pt), **eval_by_step.get(step, {})}
+                merged_e = {**{k: v for k, v in _strict_scalar_dict(pt).items() if step not in eval_by_step or k.removeprefix('Evaluation/') not in WANDB_NET_KEYS}, **eval_by_step.get(step, {})}
                 eval_by_step[step] = _backfill_spool_section(merged_e, pt, 'Evaluation/', total_targets, packet_ttl_ms)
             elif 'Test/best_actor_step' in pt:
                 step_t, cur_step_t = int(pt['Test/best_actor_step']), int(test_point.get('Test/best_actor_step', -1)) if test_point is not None else -1
                 if test_point is not None and cur_step_t == step_t:
-                    merged_t = {**_strict_scalar_dict(pt), **test_point}
+                    merged_t = {**{k: v for k, v in _strict_scalar_dict(pt).items() if k.removeprefix('Test/') not in WANDB_NET_KEYS}, **test_point}
                 elif test_point is None or step_t > cur_step_t:
                     merged_t = _strict_scalar_dict(pt)
                 else:
