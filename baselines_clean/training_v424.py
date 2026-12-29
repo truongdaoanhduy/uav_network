@@ -17,7 +17,7 @@ from baselines_clean.unified_e2e_agents_v414 import build_replay_buffer, sample_
 from baselines_clean.unified_e2e_common_v414 import resolve_device, _baseline_source_digest, _atomic_torch_save
 from baselines_clean.unified_e2e_checkpoint_v414 import save_full_checkpoint
 from baselines_clean.session_resume_v424 import load_full_checkpoint_v424
-from baselines_clean.transition_validation_v415 import validate_training_transition
+from baselines_clean.transition_validation_v415 import transition_invalid_tensor
 from baselines_clean.v419_actor_bank import _atomic_json
 from baselines_clean.async_eval_v425 import AsyncVal100DispatcherV425, resolve_async_eval_device
 from baselines_clean.stagger_reset_v425 import (
@@ -232,6 +232,11 @@ def run(cli, config):
         target_eps = int(args.target_episodes) if getattr(args, 'target_episodes', None) is not None else None
         step = start
         reached_target = False
+        invalid_transition_acc = torch.zeros((), dtype=torch.bool, device=device)
+        invalid_learner_acc = torch.zeros((), dtype=torch.bool, device=device)
+        completed_delta = torch.zeros((), dtype=torch.int64, device=device)
+        actor_stride = int(getattr(args, 'actor_snapshot_every', 0) or 0)
+        ckpt_every = int(getattr(args, 'session_checkpoint_every', 0) or 0)
         while True:
             if (max_outer is not None and step >= max_outer) or (target_eps is not None and completed >= target_eps) or stopped[0]:
                 break
@@ -241,7 +246,7 @@ def run(cli, config):
             else:
                 cont, disc = model.act(obs, explore=True)
             nxt, reward, term, trunc, done, info = env.step(cont, disc, auto_reset=True)
-            validate_training_transition(obs, cont, nxt, reward, info)
+            invalid_transition_acc = invalid_transition_acc | transition_invalid_tensor(obs, cont, nxt, reward, info)
             if shaping_active_v426:
                 from baselines_clean.cclr_env_context_v426 import build_env_reward_context
                 from baselines_clean.reward_shaping_v426 import apply_reward_shaping_v426
@@ -274,16 +279,36 @@ def run(cli, config):
             )
             replay.add_step(obs=obs, act_cont=cont, act_disc=disc, reward=reward,
                             next_obs=nxt, terminated=term, truncated=replay_trunc)
-            obs = info['reset_obs']; completed += int(done.sum())
+            obs = info['reset_obs']; completed_delta.add_(done.sum(dtype=torch.int64))
             if stagger_mask is not None:
                 obs = apply_stagger_reset_v425(env, obs, stagger_mask, fig=fig, rollout=hook.rollout)
             reward_sum += reward.mean(); window_steps += 1
             if step > args.warmup_outer_steps and len(replay) >= args.batch_size:
                 for _ in range(args.utd):
                     last = model.update(replay.sample(args.batch_size))
-                    if not bool(torch.stack(list(last.values())).isfinite().all()):
-                        raise RuntimeError('Nonfinite V424 learner metrics')
+                    invalid_learner_acc = invalid_learner_acc | (~torch.stack(list(last.values())).isfinite().all())
                     hook.update(last); updates += 1
+            stop_now = bool(stopped[0])
+            sync_now = (
+                (step % args.log_interval == 0)
+                or (max_outer is not None and step >= max_outer)
+                or (actor_stride > 0 and step % actor_stride == 0)
+                or (ckpt_every > 0 and step % ckpt_every == 0)
+                or stop_now
+            )
+            if sync_now:
+                tr_bad, lr_bad, ep_inc = torch.stack([
+                    invalid_transition_acc.to(torch.int64),
+                    invalid_learner_acc.to(torch.int64),
+                    completed_delta,
+                ]).tolist()
+                completed += int(ep_inc)
+                completed_delta.zero_()
+                if tr_bad:
+                    raise RuntimeError('Invalid training transition: MAC overflow or '
+                        'non-finite observation/action/reward; stopped before replay and learning.')
+                if lr_bad:
+                    raise RuntimeError('Nonfinite V424 learner metrics')
             captured = banks.capture_periodic(model, step=step, updates=updates, completed_episodes=completed)
             if captured and async_eval is not None and not stopped[0]:
                 async_eval.maybe_poll_and_dispatch(banks.actor_bank.manifest)
@@ -292,7 +317,6 @@ def run(cli, config):
                 (max_outer is not None and step >= max_outer)
                 or (target_eps is not None and completed >= target_eps)
             )
-            stop_now = bool(stopped[0])
             if step % args.log_interval == 0 or reached_target or stop_now:
                 if async_eval is not None:
                     async_eval.poll()
@@ -309,7 +333,6 @@ def run(cli, config):
                 print(json.dumps(dict(step=step, updates=updates,
                     completed_episodes=completed, target_episodes=target_eps,
                     reduced_smoke=cli.profile == 'smoke')), flush=True)
-            ckpt_every = int(getattr(args, 'session_checkpoint_every', 0) or 0)
             if ckpt_every > 0 and step % ckpt_every == 0 and not reached_target and not stop_now:
                 save_full_checkpoint(root/'session.pt', args=args, agent=model, replay=replay,
                     env=env, obs=obs, step=step, total_updates=updates, seed=args.seed,

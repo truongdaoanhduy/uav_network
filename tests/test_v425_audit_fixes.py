@@ -449,3 +449,30 @@ def test_masac_method_a_canonical_jacobian_and_scaled_alpha():
     assert math.isfinite(ent_c) and ent_c > -5.0, f"Unexpected infeasible entropy_c={ent_c}"
     assert alpha_after <= alpha_before + 1e-6, f"alpha_c should not explode upward on feasible entropy: {alpha_before} -> {alpha_after}"
 
+
+
+def test_transition_invalid_tensor_and_validation():
+    import pytest
+    from baselines_clean.transition_validation_v415 import (
+        transition_invalid_tensor,
+        validate_training_transition,
+    )
+
+    obs = torch.zeros((4, 6, 8), dtype=torch.float32)
+    act = torch.zeros((4, 6, 5), dtype=torch.float32)
+    nxt = torch.zeros((4, 6, 8), dtype=torch.float32)
+    rew = torch.zeros((4,), dtype=torch.float32)
+    info = {'overflow': torch.zeros((4,), dtype=torch.int32), 'reset_obs': obs.clone()}
+
+    flag = transition_invalid_tensor(obs, act, nxt, rew, info)
+    assert isinstance(flag, torch.Tensor) and flag.dtype == torch.bool and not bool(flag)
+    validate_training_transition(obs, act, nxt, rew, info)
+
+    info_ov = {'overflow': torch.tensor([0, 1, 0, 0], dtype=torch.int32), 'reset_obs': obs.clone()}
+    assert bool(transition_invalid_tensor(obs, act, nxt, rew, info_ov))
+    with pytest.raises(RuntimeError, match='Invalid training transition'):
+        validate_training_transition(obs, act, nxt, rew, info_ov)
+
+    bad_rew = rew.clone()
+    bad_rew[2] = float('nan')
+    assert bool(transition_invalid_tensor(obs, act, nxt, bad_rew, info))

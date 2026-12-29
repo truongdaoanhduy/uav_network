@@ -7,10 +7,14 @@ import torch
 
 
 @torch.no_grad()
-def validate_training_transition(obs, action, next_obs, reward, info):
+def transition_invalid_tensor(obs, action, next_obs, reward, info):
     invalid = (info['overflow'] != 0).any()
     for value in (obs, action, next_obs, reward, info['reset_obs']):
         invalid = invalid | (~torch.isfinite(value)).any()
-    if bool(invalid):
+    return invalid
+
+
+def validate_training_transition(obs, action, next_obs, reward, info):
+    if bool(transition_invalid_tensor(obs, action, next_obs, reward, info)):
         raise RuntimeError('Invalid training transition: MAC overflow or '
             'non-finite observation/action/reward; stopped before replay and learning.')
