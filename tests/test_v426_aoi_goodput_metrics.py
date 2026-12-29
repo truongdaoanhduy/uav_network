@@ -156,7 +156,7 @@ def test_wandb_essential_keys_and_emit_training_accept_aoi_goodput(tmp_path):
         assert 'Training/gcs_matured_pdr_pct' not in logged[0]
         assert logged[0]['Training/gcs_payload_pct'] == pytest.approx(30.0)
         assert 'Training/gcs_e2e_delay_ms' not in logged[0]
-        assert logged[0]['Training/direct_ack_phy_fail_pct'] == pytest.approx(5.0)
+        assert 'Training/direct_ack_phy_fail_pct' not in logged[0]
         assert 'Training/mean_aoi_s' not in logged[0]
         assert 'Training/goodput_kbps' not in logged[0]
     finally:

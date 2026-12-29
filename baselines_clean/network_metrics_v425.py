@@ -216,8 +216,8 @@ WANDB_NET_KEYS = ('gcs_payload_pct', 'direct_ack_phy_fail_pct', 'gcs_payload_bps
 
 # Use the same phase-specific allowlist for live runs, retries and HF replay.
 _TASK_KEYS = ('episode_return', 'gcs_confirmed_targets', 'gcs_uncertainty_sum', 'safety_violations')
-ONLINE_CURVE_KEYS = (*_TASK_KEYS, 'gcs_payload_pct', 'direct_ack_phy_fail_pct')
-ONLINE_TEST_KEYS = (*_TASK_KEYS, 'gcs_matured_pdr_pct', 'gcs_e2e_delay_ms')
+ONLINE_CURVE_KEYS = (*_TASK_KEYS, 'gcs_payload_pct')
+ONLINE_TEST_KEYS = (*_TASK_KEYS, 'gcs_matured_pdr_pct', 'ss_gcs_pdr_pct', 'gcs_e2e_delay_ms')
 _ONLINE_KEYS = frozenset(
     {'Training/vector_step', 'Evaluation/vector_step', 'Test/best_actor_step',
      'Training/actor_loss', 'Training/critic_loss'}
@@ -235,6 +235,11 @@ try:
     from zhang_xue.communication.common import APP_HEADER_B, LOWER_HEADERS_B
 except ModuleNotFoundError:  # Lightweight HF replay without the simulator package.
     APP_HEADER_B, LOWER_HEADERS_B = 12, 58
+
+
+# Gate tiny-sample payload ratios (e.g., step=0 random init with ~3 pkts/ep).
+MIN_GCS_PAYLOAD_ARRIVALS_PER_EP = 20.0
+MIN_GCS_PAYLOAD_ARRIVALS_PER_STEP = 0.1
 
 
 def _delivery_scalars(
@@ -268,7 +273,8 @@ def _delivery_scalars(
     payload = bits - header_bits * arrivals
     if payload < 0:
         return out
-    if bits > 0:
+    min_arrivals = MIN_GCS_PAYLOAD_ARRIVALS_PER_EP if diag else MIN_GCS_PAYLOAD_ARRIVALS_PER_STEP
+    if bits > 0 and arrivals >= min_arrivals:
         out['gcs_payload_pct'] = 100.0 * (payload / bits)
 
     steps = _pos(summary.get('mean_episode_length', summary.get('episode_length'))) if diag else 1.0

@@ -35,7 +35,7 @@ _EVAL_CORE = (
 )
 _TEST_CORE = (
     'episode_return', 'gcs_confirmed_targets', 'gcs_uncertainty_sum', 'safety_violations',
-    'gcs_matured_pdr_pct', 'pdr_weighted_pct', 'gcs_e2e_delay_ms', 'e2e_delay_ms_p95',
+    'gcs_matured_pdr_pct', 'ss_gcs_pdr_pct', 'pdr_weighted_pct', 'gcs_e2e_delay_ms', 'e2e_delay_ms_p95',
     *WANDB_NET_KEYS,
 )
 _ESSENTIAL_KEYS = frozenset(

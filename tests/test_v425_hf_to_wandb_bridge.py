@@ -282,13 +282,13 @@ def test_stale_eval_dir_rejected_on_actor_sha_or_contract_mismatch(tmp_path: Pat
 
 def test_live_and_bridge_only_publish_two_network_metrics_per_phase(tmp_path):
     tasks = {'episode_return', 'gcs_confirmed_targets', 'gcs_uncertainty_sum', 'safety_violations'}
-    curves = {'gcs_payload_pct', 'direct_ack_phy_fail_pct'}
-    quality = {'gcs_matured_pdr_pct', 'gcs_e2e_delay_ms'}
+    curves = {'gcs_payload_pct'}
+    quality = {'gcs_matured_pdr_pct', 'ss_gcs_pdr_pct', 'gcs_e2e_delay_ms'}
     losses = {'actor_loss', 'critic_loss'}
     def point(section, keys):
         axis = 'best_actor_step' if section == 'Test' else 'vector_step'
         return {section + '/' + key: 1.0 for key in keys | tasks | {axis}}
-    raw = curves | quality | {'gcs_payload_bps'}
+    raw = curves | quality | {'direct_ack_phy_fail_pct', 'gcs_payload_bps'}
     train = point('Training', raw | losses)
     ev = point('Evaluation', raw)
     test = point('Test', raw | {'pdr_weighted_pct', 'e2e_delay_ms_p95', 'heldout_episodes'})

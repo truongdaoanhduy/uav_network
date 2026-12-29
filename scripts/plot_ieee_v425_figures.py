@@ -48,7 +48,6 @@ FIG1_PANELS = (
     ('mean_gcs_uncertainty_sum', 'gcs_uncertainty_sum', '(c) Residual Uncertainty', 'Uncertainty Sum', False, True),
     ('mean_safety_uav_step_events', 'safety_uav_step_events', '(d) Safety Violations', 'Violations / Ep', False, True),
     ('gcs_payload_pct', 'gcs_payload_pct', '(e) GCS Payload Efficiency', 'Payload Efficiency (%)', 'derived', True),
-    ('direct_ack_phy_fail_pct', 'direct_ack_phy_fail_pct', '(f) Direct ACK PHY Failure', 'ACK PHY Failure (%)', 'derived', True),
 )
 
 
@@ -133,7 +132,7 @@ def _extract_val_series(eval_dir: Path) -> dict[str, Any]:
                     fv for r in recs
                     if (fv := _finite((r.get('diagnostics') or {}).get(ep_key) if is_diag else r.get(ep_key))) is not None
                 ]
-            if val is None and ep_clean:
+            if val is None and ep_clean and not (is_diag == 'derived' and diag):
                 val = float(np.mean(ep_clean))
             means[agg_key].append(float('nan') if val is None else val)
             ep_stds[agg_key].append(float(np.std(ep_clean, ddof=1)) if len(ep_clean) > 1 else 0.0)
@@ -219,6 +218,8 @@ def plot_fig1_convergence(
         ax.grid(True, linestyle='--', alpha=0.35)
         ax.spines['top'].set_visible(False)
         ax.spines['right'].set_visible(False)
+    for ax in flat_axes[len(FIG1_PANELS):]:
+        ax.set_visible(False)
 
     band_note = r'Shaded: $\pm 1\,\mathrm{SD}$ (seeds)' if multi_seed_any else r'Shaded: $\pm 1\,\mathrm{SEM}$ (episodes)'
     if legend_handles:
