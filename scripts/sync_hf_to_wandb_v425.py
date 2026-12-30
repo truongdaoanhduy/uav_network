@@ -435,7 +435,7 @@ def push_scalars_to_wandb(
 
 def sync_once(args: argparse.Namespace) -> dict[str, Any]:
     from huggingface_hub import HfApi, hf_hub_download
-    token = os.environ.get('HF_TOKEN') or os.environ.get('HUGGINGFACE_HUB_TOKEN')
+    token = os.environ.get('HF_TOKEN') or os.environ.get('HUGGINGFACE_HUB_TOKEN') or os.environ.get('HUGGING_FACE_HUB_TOKEN')
     api = HfApi(token=token)
     train_prefix = args.train_prefix
     if not train_prefix and args.run_name:

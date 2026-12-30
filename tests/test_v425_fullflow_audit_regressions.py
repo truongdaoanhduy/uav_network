@@ -273,3 +273,69 @@ def test_n4_n5_hub_token_and_shell_guard(monkeypatch):
     assert 'HUGGINGFACE_HUB_TOKEN' in rest_src and 'HUGGING_FACE_HUB_TOKEN' in rest_src
     assert '${EXTRA_FLAGS[@]+"${EXTRA_FLAGS[@]}"}' in sh_src
     assert '${RESUME_ARGS[@]+"${RESUME_ARGS[@]}"}' in sh_src
+
+
+def test_a1_a2_a3_a4_a5_second_pass_audit_regressions(tmp_path):
+    """Verify A1-A5: async eval / pipeline_v424 / export_marl_eval initial_uncertainty & compacted shards."""
+    import json
+    from pathlib import Path
+    from types import SimpleNamespace
+    from baselines_clean.compressed_journal_v420 import compact_journal
+    from baselines_clean.journal_v420 import append_records, read_jsonl_lines
+    from baselines_clean.telemetry_v424 import reporter
+    from scripts.export_marl_eval import export_marl_eval, aggregate_training_windows
+
+    # A2: telemetry_v424.reporter accepts explicit horizon override when args lacks horizon (evaluate phase)
+    eval_args = SimpleNamespace(wandb_project='p', wandb_entity=None, profile='production')
+    rep = reporter(eval_args, tmp_path / 'tel_eval', algo='matd3', seed=44, train_envs=1024, horizon=350)
+    assert rep.data['horizon'] == 350
+
+    # A3: compacted 0-byte validation_snapshots.jsonl is still readable via read_jsonl_lines
+    snap_path = tmp_path / 'validation_snapshots.jsonl'
+    append_records(snap_path, [{'vector_step': 50, 'metrics': {'mean_episode_return': 12.5}}])
+    compact_journal(snap_path, minimum_bytes=1, force=True)
+    assert snap_path.stat().st_size == 0
+    rows = [json.loads(line) for line in read_jsonl_lines(snap_path)]
+    assert len(rows) == 1 and rows[0]['vector_step'] == 50
+
+    # A4: export_marl_eval & aggregate_training_windows resolve dynamic num_cells (25x25=625) from contract
+    eval_dir = tmp_path / 'eval_625'
+    eval_dir.mkdir()
+    (eval_dir / 'v424_runtime_contract.json').write_text(json.dumps({
+        'world_contract': {'params': {'num_cells': 625, 'n_targets': 25, 'packet_ttl_ms': 10000}},
+    }), encoding='utf8')
+    ep_rec = {
+        'episode_return': 10.0, 'gcs_true_targets': 10.0, 'gcs_uncertainty_sum': 225.0,
+        'safety_uav_step_events': 0.0, 'episode_length': 200,
+        'gcs_cohort_matured': True, 'gcs_cohort_valid': True,
+        'gcs_data_offered': 100, 'gcs_data_received': 100,
+        'gcs_data_unique_arrivals': 100, 'gcs_data_delay_sum_us': 50000,
+        'gcs_matured_pdr_pct': 100.0, 'gcs_e2e_delay_ms': 0.5,
+        'train_outer_step': 50,
+        'diagnostics': {'sum_net_gcs_bits_events': 200_000.0, 'sum_net_gcs_arrivals_events': 100.0},
+    }
+    (eval_dir / 'validation_step00000050.json').write_text(json.dumps({
+        'vector_step': 50, 'metrics': {'episode_records': [ep_rec]},
+    }), encoding='utf8')
+    out_marl = tmp_path / 'marl_out'
+    res = export_marl_eval(
+        eval_dir, env_name='uav', task_name='t', algo='matd3', seed='44',
+        output_dir=out_marl, bootstrap_reps=10,
+    )
+    # delta_U = 625 - 225 = 400; bits_kbit = 200; info_bandwidth_eff = 400 / 200 = 2.0 (NOT (400-225)/200 = 0.875)
+    assert res['steps']['step_50']['info_bandwidth_eff']['mean'] == pytest.approx(2.0)
+
+    ep_jsonl = eval_dir / 'fig10_training_episodes.jsonl'
+    ep_jsonl.write_text(json.dumps(ep_rec) + '\n', encoding='utf8')
+    wins = aggregate_training_windows(ep_jsonl, window_size=1, output_dir=tmp_path / 'win_out')
+    assert wins[0]['info_bandwidth_eff'] == pytest.approx(2.0)
+
+    # A1 / A2 / A5: source-level propagation guards
+    root = Path(__file__).resolve().parent.parent
+    tr_src = (root / 'baselines_clean/training_v424.py').read_text(encoding='utf8')
+    pl_src = (root / 'scripts/eval_pool4000/pipeline_v424.py').read_text(encoding='utf8')
+    sy_src = (root / 'scripts/sync_hf_to_wandb_v425.py').read_text(encoding='utf8')
+    assert 'initial_uncertainty=resolve_initial_uncertainty(world=env.world)' in tr_src
+    assert 'read_jsonl_lines(root/\'validation_snapshots.jsonl\')' in pl_src
+    assert 'initial_uncertainty=_iu, horizon=_h' in pl_src
+    assert 'HUGGING_FACE_HUB_TOKEN' in sy_src

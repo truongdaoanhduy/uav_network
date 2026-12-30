@@ -213,12 +213,16 @@ def run(cli, config):
 
             def _emit_async_eval_wandb(rows):
                 if hook is not None and hook.reporter is not None:
-                    from baselines_clean.network_metrics_v425 import resolve_packet_ttl_ms, resolve_total_targets
+                    from baselines_clean.network_metrics_v425 import (
+                        resolve_initial_uncertainty, resolve_packet_ttl_ms, resolve_total_targets,
+                    )
                     from baselines_clean.v419_wandb_three_sections import evaluation_points
                     hook.reporter.emit_evaluation(evaluation_points(
                         rows,
                         total_targets=resolve_total_targets(world=env.world),
                         packet_ttl_ms=resolve_packet_ttl_ms(world=env.world),
+                        initial_uncertainty=resolve_initial_uncertainty(world=env.world),
+                        horizon=args.horizon,
                     ))
 
             async_eval = AsyncVal100DispatcherV425(

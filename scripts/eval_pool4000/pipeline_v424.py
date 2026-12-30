@@ -136,19 +136,28 @@ def run(args, config):
                 if not archived_ok:
                     raise ValueError('Completed V424 evaluation file changed: '+name)
         if args.wandb_online:
+            from baselines_clean.journal_v420 import read_jsonl_lines
             from baselines_clean.telemetry_v424 import reporter
             from baselines_clean.v419_wandb_three_sections import evaluation_points, build_test_payload
-            from baselines_clean.network_metrics_v425 import resolve_packet_ttl_ms, resolve_total_targets
-            val_rows = [json.loads(line) for line in (root/'validation_snapshots.jsonl').read_text(encoding='utf8').splitlines() if line.strip()]
+            from baselines_clean.network_metrics_v425 import (
+                resolve_initial_uncertainty, resolve_packet_ttl_ms, resolve_total_targets,
+            )
+            val_rows = [json.loads(line) for line in read_jsonl_lines(root/'validation_snapshots.jsonl')]
             best_row = json.loads((root/'best_validation.json').read_text(encoding='utf8'))
             held_row = json.loads((root/'heldout_test.json').read_text(encoding='utf8')) if (root/'heldout_test.json').is_file() else None
             arch_row = json.loads((root/'v424_runtime_contract.json').read_text(encoding='utf8')) if (root/'v424_runtime_contract.json').is_file() else architecture
-            _tt, _ttl = resolve_total_targets(contract=arch_row), resolve_packet_ttl_ms(contract=arch_row)
-            delivery = reporter(args, bank_dir.parent, algo=args.algo, seed=bank['seed'], train_envs=bank['train_envs'])
+            _tt = resolve_total_targets(contract=arch_row)
+            _ttl = resolve_packet_ttl_ms(contract=arch_row)
+            _iu = resolve_initial_uncertainty(contract=arch_row)
+            _h = bank.get('horizon')
+            delivery = reporter(args, bank_dir.parent, algo=args.algo, seed=bank['seed'], train_envs=bank['train_envs'], horizon=_h)
             try:
-                delivery.emit_evaluation(evaluation_points(val_rows, total_targets=_tt, packet_ttl_ms=_ttl))
+                delivery.emit_evaluation(evaluation_points(
+                    val_rows, total_targets=_tt, packet_ttl_ms=_ttl, initial_uncertainty=_iu, horizon=_h))
                 if not smoke and held_row is not None:
-                    delivery.emit_test(build_test_payload(held_row, best_row, wandb_module=delivery.wandb, total_targets=_tt, packet_ttl_ms=_ttl))
+                    delivery.emit_test(build_test_payload(
+                        held_row, best_row, wandb_module=delivery.wandb, total_targets=_tt,
+                        packet_ttl_ms=_ttl, initial_uncertainty=_iu, horizon=_h))
             finally:
                 delivery.close()
         return result
@@ -247,14 +256,21 @@ def run(args, config):
     from baselines_clean.telemetry_v424 import reporter, archiver
     if args.wandb_online:
         from baselines_clean.v419_wandb_three_sections import evaluation_points, build_test_payload
-        delivery = reporter(args, bank_dir.parent, algo=args.algo, seed=bank['seed'], train_envs=bank['train_envs'])
+        _h = bank.get('horizon')
+        delivery = reporter(args, bank_dir.parent, algo=args.algo, seed=bank['seed'], train_envs=bank['train_envs'], horizon=_h)
         try:
-            from baselines_clean.network_metrics_v425 import resolve_packet_ttl_ms, resolve_total_targets
+            from baselines_clean.network_metrics_v425 import (
+                resolve_initial_uncertainty, resolve_packet_ttl_ms, resolve_total_targets,
+            )
             _tt = resolve_total_targets(contract=architecture)
             _ttl = resolve_packet_ttl_ms(contract=architecture)
-            delivery.emit_evaluation(evaluation_points(validations, total_targets=_tt, packet_ttl_ms=_ttl))
+            _iu = resolve_initial_uncertainty(contract=architecture)
+            delivery.emit_evaluation(evaluation_points(
+                validations, total_targets=_tt, packet_ttl_ms=_ttl, initial_uncertainty=_iu, horizon=_h))
             if not smoke:
-                delivery.emit_test(build_test_payload(heldout, best, wandb_module=delivery.wandb, total_targets=_tt, packet_ttl_ms=_ttl))
+                delivery.emit_test(build_test_payload(
+                    heldout, best, wandb_module=delivery.wandb, total_targets=_tt,
+                    packet_ttl_ms=_ttl, initial_uncertainty=_iu, horizon=_h))
         finally:
             delivery.close()
     result = dict(schema='V424_EVAL_RESULT_1', request_digest=fingerprint,

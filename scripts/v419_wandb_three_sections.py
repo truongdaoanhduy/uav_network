@@ -96,7 +96,7 @@ def local_phase_data(run_dir:Path, *,phase:str='all',eval_dir:Path|None=None)->d
     if requested('test') and (ed/'complete.json').is_file():
         summary=json.loads((ed/'complete.json').read_text(encoding='utf8'))
         if (summary.get('status')!='COMPLETE' or summary.get('heldout_episodes')!=1000
-                or not summary.get('test_selection_leakage') is False):
+                or summary.get('test_selection_leakage') is not False):
             raise ValueError('W&B Test requires complete, best-only heldout Test1000')
         best=json.loads((ed/'best_validation.json').read_text(encoding='utf8'))
         test=json.loads((ed/'heldout_test.json').read_text(encoding='utf8'))

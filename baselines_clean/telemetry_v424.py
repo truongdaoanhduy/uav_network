@@ -43,12 +43,13 @@ class LogArchiverV424(LogArchiverV420):
         return sorted(result)
 
 
-def reporter(args, root, *, algo, seed=44, train_envs=1024, resume_step=None):
+def reporter(args, root, *, algo, seed=44, train_envs=1024, resume_step=None, horizon=None):
+    eff_horizon = int(horizon if horizon is not None else (getattr(args, 'horizon', None) or 200))
     return RetryingThreeSectionV424(Path(root), project=args.wandb_project,
         entity=args.wandb_entity, algo=algo, seed=seed,
         name=os.environ.get('WANDB_RUN_NAME') or None,
         training_resume_step=resume_step, config=dict(num_envs=train_envs,
-            horizon=int(getattr(args, 'horizon', None) or 200),
+            horizon=eff_horizon,
             scenario='V424_HARD_BOUNDARY_ZHANG_MAX_1', reduced_smoke=args.profile == 'smoke'))
 
 

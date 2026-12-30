@@ -28,6 +28,7 @@ from baselines_clean.network_metrics_v425 import (
     DERIVED_NET_KEYS,
     compute_derived_network_metrics,
     load_runtime_contract,
+    resolve_initial_uncertainty,
     resolve_packet_ttl_ms,
     resolve_total_targets,
 )
@@ -156,6 +157,7 @@ def _extract_episode_metric_lists(
     *,
     total_targets: float | None = None,
     packet_ttl_ms: float | None = None,
+    initial_uncertainty: float | None = None,
 ) -> dict[str, list[float]]:
     target_thresh = resolve_total_targets() if total_targets is None else float(total_targets)
     derived_kw: dict[str, Any] = {}
@@ -163,6 +165,8 @@ def _extract_episode_metric_lists(
         derived_kw['total_targets'] = total_targets
     if packet_ttl_ms is not None:
         derived_kw['packet_ttl_ms'] = packet_ttl_ms
+    if initial_uncertainty is not None:
+        derived_kw['initial_uncertainty'] = initial_uncertainty
     out: dict[str, list[float]] = {k: [] for k in MARL_EVAL_METRICS}
     for r in episode_records:
         out['episode_return'].append(float(r['episode_return']))
@@ -196,6 +200,7 @@ def export_marl_eval(
     train_envs: int = 1024,
     total_targets: float | None = None,
     packet_ttl_ms: float | None = None,
+    initial_uncertainty: float | None = None,
 ) -> dict[str, Any]:
     contract = load_runtime_contract(eval_dir, eval_dir.parent)
     resolved_targets = (
@@ -203,6 +208,9 @@ def export_marl_eval(
     )
     resolved_ttl_ms = (
         resolve_packet_ttl_ms(contract=contract) if packet_ttl_ms is None else float(packet_ttl_ms)
+    )
+    resolved_init_u = (
+        resolve_initial_uncertainty(contract=contract) if initial_uncertainty is None else float(initial_uncertainty)
     )
     val_rows = _read_jsonl_any(eval_dir / 'validation_snapshots.jsonl')
     if not val_rows:
@@ -229,6 +237,7 @@ def export_marl_eval(
         records = row.get('metrics', {}).get('episode_records', [])
         per_metric = _extract_episode_metric_lists(
             records, total_targets=resolved_targets, packet_ttl_ms=resolved_ttl_ms,
+            initial_uncertainty=resolved_init_u,
         )
         # Official instadeepai/marl-eval JSON schema requires integer `step_count` per step entry.
         seed_dict[step_key] = {'step_count': int(vec_step * eff_envs), **per_metric}
@@ -246,6 +255,7 @@ def export_marl_eval(
         test_records = heldout.get('metrics', {}).get('episode_records', [])
         abs_metrics = _extract_episode_metric_lists(
             test_records, total_targets=resolved_targets, packet_ttl_ms=resolved_ttl_ms,
+            initial_uncertainty=resolved_init_u,
         )
         seed_dict['absolute_metrics'] = abs_metrics
         summary['absolute_metrics'] = {
@@ -271,6 +281,7 @@ def aggregate_training_windows(
     output_dir: Path,
     total_targets: float | None = None,
     packet_ttl_ms: float | None = None,
+    initial_uncertainty: float | None = None,
 ) -> list[dict[str, Any]]:
     if window_size < 1:
         raise ValueError('window_size must be >= 1')
@@ -280,6 +291,9 @@ def aggregate_training_windows(
     )
     resolved_ttl_ms = (
         resolve_packet_ttl_ms(contract=contract) if packet_ttl_ms is None else float(packet_ttl_ms)
+    )
+    resolved_init_u = (
+        resolve_initial_uncertainty(contract=contract) if initial_uncertainty is None else float(initial_uncertainty)
     )
     rows = _read_jsonl_any(episodes_jsonl)
     windows: list[dict[str, Any]] = []
@@ -341,6 +355,7 @@ def aggregate_training_windows(
         derived = compute_derived_network_metrics(
             entry, diagnostics=diag_sums,
             total_targets=resolved_targets, packet_ttl_ms=resolved_ttl_ms,
+            initial_uncertainty=resolved_init_u,
         )
         if ss_hops_pair is not None:
             ss_hops_only = compute_derived_network_metrics({}, diagnostics={
