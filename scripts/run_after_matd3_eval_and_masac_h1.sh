@@ -44,7 +44,7 @@ manifest_complete "${MATD3_BANK}/manifest.json" || {
   echo 'MATD3 actor bank is missing or incomplete; finish training first.' >&2
   exit 1
 }
-"$PY" -u -m scripts.presets.selected_v424 evaluate --algo matd3 --profile "$PROFILE"   --device "$DEVICE" --bank-dir "$MATD3_BANK"   --output-dir "${MATD3_DIR}/eval_pool4000" --compress-logs "${EXTRA_FLAGS[@]}"
+"$PY" -u -m scripts.presets.selected_v424 evaluate --algo matd3 --profile "$PROFILE"   --device "$DEVICE" --bank-dir "$MATD3_BANK"   --output-dir "${MATD3_DIR}/eval_pool4000" --compress-logs ${EXTRA_FLAGS[@]+"${EXTRA_FLAGS[@]}"}
 MASAC_BANK=$(latest_bank_dir "$MASAC_DIR")
 if ! manifest_complete "${MASAC_BANK}/manifest.json"; then
   RESUME_ARGS=()
@@ -55,12 +55,12 @@ if ! manifest_complete "${MASAC_BANK}/manifest.json"; then
   if [[ -n "$LATEST_SESSION" && -f "$LATEST_SESSION" ]]; then
     RESUME_ARGS+=(--resume-from "$LATEST_SESSION")
   fi
-  "$PY" -u -m scripts.presets.selected_v424 train --algo masac --profile "$PROFILE"     --device "$DEVICE" --outer-steps "$OUTER_STEPS" --xy-mapping box_tanh     --checkpoint-dir "${MASAC_DIR}/ckpt" --save-full-checkpoint     --session-checkpoint-every "$SESSION_CKPT_EVERY" --compress-logs     "${RESUME_ARGS[@]}" "${EXTRA_FLAGS[@]}"
+  "$PY" -u -m scripts.presets.selected_v424 train --algo masac --profile "$PROFILE"     --device "$DEVICE" --outer-steps "$OUTER_STEPS" --xy-mapping box_tanh     --checkpoint-dir "${MASAC_DIR}/ckpt" --save-full-checkpoint     --session-checkpoint-every "$SESSION_CKPT_EVERY" --compress-logs     ${RESUME_ARGS[@]+"${RESUME_ARGS[@]}"} ${EXTRA_FLAGS[@]+"${EXTRA_FLAGS[@]}"}
 fi
 MASAC_BANK=$(latest_bank_dir "$MASAC_DIR")
 manifest_complete "${MASAC_BANK}/manifest.json" || {
   echo 'MASAC actor bank is incomplete; resume its session.pt before evaluation.' >&2
   exit 1
 }
-"$PY" -u -m scripts.presets.selected_v424 evaluate --algo masac --profile "$PROFILE"   --device "$DEVICE" --bank-dir "$MASAC_BANK"   --output-dir "${MASAC_DIR}/eval_pool4000" --compress-logs "${EXTRA_FLAGS[@]}"
+"$PY" -u -m scripts.presets.selected_v424 evaluate --algo masac --profile "$PROFILE"   --device "$DEVICE" --bank-dir "$MASAC_BANK"   --output-dir "${MASAC_DIR}/eval_pool4000" --compress-logs ${EXTRA_FLAGS[@]+"${EXTRA_FLAGS[@]}"}
 echo 'Completed MATD3 evaluation, MASAC training and MASAC evaluation.'

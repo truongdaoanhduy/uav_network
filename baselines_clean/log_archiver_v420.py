@@ -92,7 +92,7 @@ class LogArchiverV420:
         if not self.repo_id:return
         from huggingface_hub import HfApi,CommitOperationAdd
         if self.api is None:
-            self.api=HfApi(token=self.token or os.environ.get('HF_TOKEN'))
+            self.api=HfApi(token=self.token or os.environ.get('HF_TOKEN') or os.environ.get('HUGGINGFACE_HUB_TOKEN') or os.environ.get('HUGGING_FACE_HUB_TOKEN'))
         self.api.create_repo(repo_id=self.repo_id,repo_type='dataset',
                              private=self.repo_visibility=='private',exist_ok=True)
         # Public upload requires the explicit public contract; never change an

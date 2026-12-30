@@ -158,7 +158,7 @@ def test_dynamic_contract_and_kinematics_resolution(tmp_path: Path, monkeypatch)
     (ed / 'heldout_test.json').write_text(json.dumps({'actor_sha256': sha, 'requested_episodes': 1000, 'metrics': {'mean_gcs_true_targets': 15.0, 'gcs_matured_pdr_pct': 80.0, 'gcs_e2e_delay_ms': 5.0, 'episode_records': []}}), encoding='utf8')
     captured_kw: dict[str, object] = {}
 
-    def _spy_build_test_payload(test_rec, best_rec, *, wandb_module, total_targets=None, packet_ttl_ms=None):
+    def _spy_build_test_payload(test_rec, best_rec, *, wandb_module, total_targets=None, packet_ttl_ms=None, **_extra):
         captured_kw['total_targets'] = total_targets
         captured_kw['packet_ttl_ms'] = packet_ttl_ms
         derived = compute_derived_network_metrics(test_rec['metrics'], total_targets=total_targets, packet_ttl_ms=packet_ttl_ms)

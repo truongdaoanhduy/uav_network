@@ -146,14 +146,19 @@ class V419WandbTrainingHook:
         if self.agent is not None:
             extras.update(obs_normalization_enabled=float(hasattr(self.agent,'obs_norm')),
                           reward_normalization_enabled=float(hasattr(self.agent,'rew_norm')))
-        from baselines_clean.network_metrics_v425 import resolve_packet_ttl_ms,resolve_total_targets
+        from baselines_clean.network_metrics_v425 import (
+            resolve_initial_uncertainty,resolve_packet_ttl_ms,resolve_total_targets,
+        )
         _env=getattr(self.rollout,'env',None)
         _w=getattr(_env,'world',None)
+        _h=getattr(_env,'horizon',None) or getattr(getattr(_w,'params',None),'horizon',None)
         point=training_point({'train_outer_step_end':step,**window},step=step,
             critic_loss=critic,actor_loss=actor,step_reward=reward,
             sps=sps,updates=updates,extra=extras,
             total_targets=resolve_total_targets(world=_w),
-            packet_ttl_ms=resolve_packet_ttl_ms(world=_w))
+            packet_ttl_ms=resolve_packet_ttl_ms(world=_w),
+            initial_uncertainty=resolve_initial_uncertainty(world=_w),
+            horizon=(int(_h) if _h and int(_h)>0 else None))
         if self.path is not None:
             record=dict(schema='V421_TRAINING_DIAGNOSTICS_1',step=int(step),
                         window_start_step=self.start_step+1,point=point)

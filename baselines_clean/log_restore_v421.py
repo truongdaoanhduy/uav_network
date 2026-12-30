@@ -72,16 +72,17 @@ def restore_verified_files(manifest,fetch_bytes,destination):
         if stage.exists():shutil.rmtree(stage)
 
 
-def restore_huggingface(repo_id,prefix,destination,*,revision='main'):
+def restore_huggingface(repo_id,prefix,destination,*,revision='main',token=None):
     from huggingface_hub import HfApi,hf_hub_download
     _relative(prefix)
-    api=HfApi()
+    tok=token or os.environ.get('HF_TOKEN') or os.environ.get('HUGGINGFACE_HUB_TOKEN') or os.environ.get('HUGGING_FACE_HUB_TOKEN')
+    api=HfApi(token=tok)
     commit=api.repo_info(repo_id=repo_id,repo_type='dataset',revision=revision).sha
     # Pin every read to one commit, even if training uploads newer log shards.
     def fetch(name):
         _relative(name)
         path=hf_hub_download(repo_id=repo_id,repo_type='dataset',
-            filename=prefix.rstrip('/')+'/'+name,revision=commit)
+            filename=prefix.rstrip('/')+'/'+name,revision=commit,token=tok)
         return Path(path).read_bytes()
     manifest=json.loads(fetch('archive_manifest_v421.json'))
     if manifest.get('prefix')!=prefix.rstrip('/'):raise ValueError('HF archive prefix mismatch')

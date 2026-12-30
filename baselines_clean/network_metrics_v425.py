@@ -146,13 +146,20 @@ def resolve_total_targets(
     return fallback
 
 
-def resolve_initial_uncertainty(contract: dict[str, Any] | None = None, summary: dict[str, Any] | None = None, *, fallback: float | None = None) -> float:
+def resolve_initial_uncertainty(contract: dict[str, Any] | None = None, summary: dict[str, Any] | None = None, *, world: Any = None, fallback: float | None = None) -> float:
+    if world is not None:
+        for obj in (getattr(world, 'params', None), world):
+            if obj is not None:
+                for k in ('initial_uncertainty_sum', 'num_cells'):
+                    if (v := _pos(getattr(obj, k, None))) is not None: return v
+                if (gx := _pos(getattr(obj, 'grid_x', None))) and (gy := _pos(getattr(obj, 'grid_y', None))): return gx * gy
     c = contract if isinstance(contract, dict) else {}
     wp = c.get('world_contract', {}).get('params') if isinstance(c.get('world_contract'), dict) else None
     for src in (summary, wp, c.get('scenario_contract'), c.get('params'), c):
         if isinstance(src, dict):
             for k in ('initial_uncertainty_sum', 'num_cells'):
                 if (v := _pos(src.get(k))) is not None: return v
+            if (gx := _pos(src.get('grid_x'))) and (gy := _pos(src.get('grid_y'))): return gx * gy
     return INITIAL_UNCERTAINTY_SUM if fallback is None else fallback
 
 

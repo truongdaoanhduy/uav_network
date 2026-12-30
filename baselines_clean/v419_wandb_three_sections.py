@@ -119,9 +119,9 @@ def scalar(value: Any, *, name: str) -> float | None:
 def training_point(window:dict, *,step:int, critic_loss:float|None=None,
                    actor_loss:float|None=None, step_reward:float|None=None,
                    sps:float|None=None,updates:int|None=None,
-                   extra:dict[str,float]|None=None,
-                   total_targets:float|None=None,
-                   packet_ttl_ms:float|None=None)->dict:
+                   extra:dict[str,float]|None=None,total_targets:float|None=None,
+                   packet_ttl_ms:float|None=None,initial_uncertainty:float|None=None,
+                   horizon:int|None=None)->dict:
     if step!=int(window['train_outer_step_end']) or step<1:
         raise ValueError('Training W&B point must match completed log window')
     pt={'Training/vector_step':step}
@@ -149,15 +149,17 @@ def training_point(window:dict, *,step:int, critic_loss:float|None=None,
     derived_kw:dict[str,Any]={}
     if total_targets is not None:derived_kw['total_targets']=total_targets
     if packet_ttl_ms is not None:derived_kw['packet_ttl_ms']=packet_ttl_ms
-    for k,v in compute_derived_network_metrics(window,step_extra=extra,**derived_kw).items():
-        pt['Training/'+k]=v
-    for nk,nv in extract_train_network_scalars(extra).items():
-        pt['Training/'+nk]=nv
+    if initial_uncertainty is not None:derived_kw['initial_uncertainty']=initial_uncertainty
+    h_eff=int(horizon) if horizon is not None and not isinstance(horizon,bool) and int(horizon)>0 else None
+    if h_eff is not None:derived_kw['default_episode_length']=float(h_eff)
+    for k,v in compute_derived_network_metrics(window,step_extra=extra,**derived_kw).items():pt['Training/'+k]=v
+    for nk,nv in extract_train_network_scalars(extra,horizon=h_eff or 200).items():pt['Training/'+nk]=nv
     return pt
 
 
 def evaluation_points(plot_rows:list[dict],*,total_targets:float|None=None,
-                      packet_ttl_ms:float|None=None)->list[dict]:
+                      packet_ttl_ms:float|None=None,initial_uncertainty:float|None=None,
+                      horizon:int|None=None)->list[dict]:
     """Caller MUST validate Actor150 manifest + Val100 source before calling."""
     result=[]
     last=-1
@@ -186,17 +188,17 @@ def evaluation_points(plot_rows:list[dict],*,total_targets:float|None=None,
         derived_kw:dict[str,Any]={}
         if total_targets is not None:derived_kw['total_targets']=total_targets
         if packet_ttl_ms is not None:derived_kw['packet_ttl_ms']=packet_ttl_ms
-        for nk,nv in extract_eval_network_scalars(m,diagnostics=m.get('diagnostics')).items():
-            point['Evaluation/'+nk]=nv
-        for k,v in compute_derived_network_metrics(m,diagnostics=m.get('diagnostics'),**derived_kw).items():
-            point['Evaluation/'+k]=v
+        if initial_uncertainty is not None:derived_kw['initial_uncertainty']=initial_uncertainty
+        h_eff=int(horizon) if horizon is not None and not isinstance(horizon,bool) and int(horizon)>0 else 200
+        for nk,nv in extract_eval_network_scalars(m,diagnostics=m.get('diagnostics'),horizon=h_eff).items():point['Evaluation/'+nk]=nv
+        for k,v in compute_derived_network_metrics(m,diagnostics=m.get('diagnostics'),**derived_kw).items():point['Evaluation/'+k]=v
         result.append(point)
     return result
 
 
 def build_test_payload(test_record:dict,best_record:dict,*,wandb_module:Any,
-                       total_targets:float|None=None,
-                       packet_ttl_ms:float|None=None)->dict:
+                       total_targets:float|None=None,packet_ttl_ms:float|None=None,
+                       initial_uncertainty:float|None=None,horizon:int|None=None)->dict:
     """One KPI/one best step + six histogram panels from *1000* heldout worlds.
 
     Only histogram *bins/counts* leave the machine, never test JSONL or raw
@@ -231,11 +233,11 @@ def build_test_payload(test_record:dict,best_record:dict,*,wandb_module:Any,
     derived_kw:dict[str,Any]={}
     if total_targets is not None:derived_kw['total_targets']=total_targets
     if packet_ttl_ms is not None:derived_kw['packet_ttl_ms']=packet_ttl_ms
-    for k,v in compute_derived_network_metrics(metrics,diagnostics=metrics.get('diagnostics'),**derived_kw).items():
-        pt['Test/'+k]=v
+    if initial_uncertainty is not None:derived_kw['initial_uncertainty']=initial_uncertainty
+    h_eff=int(horizon) if horizon is not None and not isinstance(horizon,bool) and int(horizon)>0 else 200
+    for k,v in compute_derived_network_metrics(metrics,diagnostics=metrics.get('diagnostics'),**derived_kw).items():pt['Test/'+k]=v
     rows=metrics['episode_records']
-    for k,v in compute_test_table1_scalars(metrics,rows).items():
-        pt['Test/'+k]=v
+    for k,v in compute_test_table1_scalars(metrics,rows,horizon=h_eff).items():pt['Test/'+k]=v
     cdf_rows=extract_test_percentile_rows(rows)
     if cdf_rows:pt['Test/_cdf_rows']=cdf_rows
     return pt
@@ -316,7 +318,7 @@ class ThreeSectionWandb(SafeWandbDeliveryV420):
         self.run_dir.mkdir(parents=True,exist_ok=True)
         self.path=self.run_dir/'wandb_three_sections_run.json'
         acct=resolve_kaggle_account(config)
-        horizon=(config or {}).get('horizon',200)
+        horizon=(config or {}).get('horizon') or 200
         if self.path.exists():
             data=json.loads(self.path.read_text(encoding='utf8'))
             for k,v in dict(schema=SCHEMA,project=project,entity=entity,

@@ -53,45 +53,48 @@ def scalar(value: Any, *, name: str) -> float | None:
         raise ValueError(f'Invalid plot scalar {name}')
     return float(value)
 
-def _derived_kw(total_targets: float | None, packet_ttl_ms: float | None) -> dict[str, Any]:
+def _derived_kw(
+    total_targets: float | None, packet_ttl_ms: float | None,
+    initial_uncertainty: float | None = None, default_episode_length: float | None = None,
+) -> dict[str, Any]:
     kw: dict[str, Any] = {}
-    if total_targets is not None:
-        kw['total_targets'] = total_targets
-    if packet_ttl_ms is not None:
-        kw['packet_ttl_ms'] = packet_ttl_ms
+    if total_targets is not None: kw['total_targets'] = total_targets
+    if packet_ttl_ms is not None: kw['packet_ttl_ms'] = packet_ttl_ms
+    if initial_uncertainty is not None: kw['initial_uncertainty'] = initial_uncertainty
+    if default_episode_length is not None: kw['default_episode_length'] = default_episode_length
     return kw
 
 def training_point(
     window: dict[str, Any], *, step: int, step_extra: dict[str, Any] | None = None,
     total_targets: float | None = None, packet_ttl_ms: float | None = None,
+    initial_uncertainty: float | None = None, default_episode_length: float | None = None,
 ) -> dict[str, float]:
     pt: dict[str, float] = {'Training/vector_step': float(step)}
     for src, target in TRAIN_KEYS.items():
         v = scalar(window.get(src), name=target)
-        if v is not None:
-            pt['Training/' + target] = v
-    for k, v in compute_derived_network_metrics(window, step_extra=step_extra, **_derived_kw(total_targets, packet_ttl_ms)).items():
+        if v is not None: pt['Training/' + target] = v
+    dkw = _derived_kw(total_targets, packet_ttl_ms, initial_uncertainty, default_episode_length)
+    for k, v in compute_derived_network_metrics(window, step_extra=step_extra, **dkw).items():
         pt['Training/' + k] = v
     return pt
 
 def evaluation_points(
     plot_rows: list[dict[str, Any]], *, total_targets: float | None = None, packet_ttl_ms: float | None = None,
+    initial_uncertainty: float | None = None, horizon: int = 200,
 ) -> list[dict[str, float]]:
     result: list[dict[str, float]] = []
     last = -1
-    dkw = _derived_kw(total_targets, packet_ttl_ms)
+    dkw = _derived_kw(total_targets, packet_ttl_ms, initial_uncertainty)
     for record in plot_rows:
         step = int(record['vector_step'])
-        if step <= last or step < 0:
-            raise ValueError('Evaluation vector steps not strictly ascending')
+        if step <= last or step < 0: raise ValueError('Evaluation vector steps not strictly ascending')
         last = step
         m = record['metrics']
         point: dict[str, float] = {'Evaluation/vector_step': float(step)}
         for src, name in EVAL_KEYS.items():
             v = scalar(m.get(src), name=src)
-            if v is not None:
-                point['Evaluation/' + name] = v
-        for nk, nv in extract_eval_network_scalars(m, diagnostics=m.get('diagnostics')).items():
+            if v is not None: point['Evaluation/' + name] = v
+        for nk, nv in extract_eval_network_scalars(m, diagnostics=m.get('diagnostics'), horizon=horizon).items():
             point['Evaluation/' + nk] = nv
         for k, v in compute_derived_network_metrics(m, diagnostics=m.get('diagnostics'), **dkw).items():
             point['Evaluation/' + k] = v
@@ -240,7 +243,7 @@ def extract_scalar_series(train_dir: Path | None, eval_dir: Path | None = None) 
         for row in _read_jsonl_or_shards(train_dir / 'fig10_training_windows.jsonl'):
             step = int(row['train_outer_step_end'])
             step_ext = diag_extra_by_step.get(step)
-            pt = _strict_scalar_dict(training_point(row, step=step, step_extra=step_ext, total_targets=total_targets, packet_ttl_ms=packet_ttl_ms))
+            pt = _strict_scalar_dict(training_point(row, step=step, step_extra=step_ext, total_targets=total_targets, packet_ttl_ms=packet_ttl_ms, initial_uncertainty=init_u, default_episode_length=float(h_int)))
             merged = dict(train_by_step.get(step, {}))
             if step_ext is not None:
                 merged.update(pt)
@@ -248,10 +251,11 @@ def extract_scalar_series(train_dir: Path | None, eval_dir: Path | None = None) 
                 merged.update({k: v for k, v in pt.items() if not (k in derived_train_keys and k in merged)})
             train_by_step[step] = merged
 
+    eval_h = int(meta['horizon']) if isinstance(meta.get('horizon'), (int, float)) and not isinstance(meta.get('horizon'), bool) and int(meta['horizon']) > 0 else 200
     if train_dir is not None and (train_dir / 'precomputed_val_v425').is_dir():
         pre_rows = {int(r['vector_step']): r for jf in sorted((train_dir / 'precomputed_val_v425').glob('validation_step*.json'))
                     for r in [json.loads(jf.read_text(encoding='utf8'))] if isinstance(r, dict) and 'vector_step' in r and isinstance(r.get('metrics'), dict)}
-        for pt in evaluation_points([pre_rows[k] for k in sorted(pre_rows)], total_targets=total_targets, packet_ttl_ms=packet_ttl_ms):
+        for pt in evaluation_points([pre_rows[k] for k in sorted(pre_rows)], total_targets=total_targets, packet_ttl_ms=packet_ttl_ms, initial_uncertainty=init_u, horizon=eval_h):
             eval_by_step[int(pt['Evaluation/vector_step'])] = _strict_scalar_dict(pt)
 
     if eval_dir is not None and eval_dir.is_dir():
@@ -266,7 +270,7 @@ def extract_scalar_series(train_dir: Path | None, eval_dir: Path | None = None) 
             for r in val_rows:
                 dedup_val[int(r['vector_step'])] = r
             ordered = [dedup_val[k] for k in sorted(dedup_val)]
-            for pt in evaluation_points(ordered, total_targets=total_targets, packet_ttl_ms=packet_ttl_ms):
+            for pt in evaluation_points(ordered, total_targets=total_targets, packet_ttl_ms=packet_ttl_ms, initial_uncertainty=init_u, horizon=eval_h):
                 eval_by_step[int(pt['Evaluation/vector_step'])] = _strict_scalar_dict(pt)
 
         best_p = eval_dir / 'best_validation.json'
@@ -288,12 +292,12 @@ def extract_scalar_series(train_dir: Path | None, eval_dir: Path | None = None) 
                 if v is not None:
                     pt_raw['Test/' + key] = v
             ep_recs = list(metrics.get('episode_records') or [])
-            for k, v in compute_test_table1_scalars(metrics, ep_recs).items():
+            for k, v in compute_test_table1_scalars(metrics, ep_recs, horizon=eval_h).items():
                 pt_raw['Test/' + k] = v
             test_cdf = extract_test_percentile_rows(ep_recs)
             for k, v in compute_derived_network_metrics(
                 metrics, diagnostics=metrics.get('diagnostics'),
-                total_targets=total_targets, packet_ttl_ms=packet_ttl_ms,
+                total_targets=total_targets, packet_ttl_ms=packet_ttl_ms, initial_uncertainty=init_u,
             ).items():
                 pt_raw['Test/' + k] = v
             test_point = _strict_scalar_dict(pt_raw)

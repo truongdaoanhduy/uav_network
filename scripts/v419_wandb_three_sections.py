@@ -24,6 +24,7 @@ from baselines_clean.v419_wandb_three_sections import (
 from baselines_clean.network_metrics_v425 import (
     compute_derived_network_metrics,
     load_runtime_contract,
+    resolve_initial_uncertainty,
     resolve_packet_ttl_ms,
     resolve_total_targets,
 )
@@ -43,6 +44,10 @@ def local_phase_data(run_dir:Path, *,phase:str='all',eval_dir:Path|None=None)->d
     contract=load_runtime_contract(root,ed)
     total_targets=resolve_total_targets(contract=contract)
     packet_ttl_ms=resolve_packet_ttl_ms(contract=contract)
+    init_u=resolve_initial_uncertainty(contract=contract)
+    wp_p=(contract.get('world_contract') or {}).get('params') if isinstance(contract,dict) and isinstance(contract.get('world_contract'),dict) else {}
+    sc=contract.get('scenario_contract') if isinstance(contract,dict) and isinstance(contract.get('scenario_contract'),dict) else {}
+    horizon=next((int(c) for c in (contract.get('horizon') if isinstance(contract,dict) else None,(wp_p or {}).get('horizon'),sc.get('horizon')) if c and not isinstance(c,bool) and int(c)>0),None)
     tp=root/'fig10_training_windows.jsonl'
     diagnostics=root/'training_diagnostics.jsonl'
     if requested('training'):
@@ -54,7 +59,8 @@ def local_phase_data(run_dir:Path, *,phase:str='all',eval_dir:Path|None=None)->d
                 point=dict(record['point'])
                 ext={k.removeprefix('Training/'):v for k,v in point.items() if isinstance(k,str) and k.startswith('Training/')}
                 for dk,dv in compute_derived_network_metrics(
-                    {},step_extra=ext,total_targets=total_targets,packet_ttl_ms=packet_ttl_ms
+                    {},step_extra=ext,total_targets=total_targets,packet_ttl_ms=packet_ttl_ms,
+                    initial_uncertainty=init_u,default_episode_length=(float(horizon) if horizon else None),
                 ).items():
                     if isinstance(dv,bool) or not isinstance(dv,numbers.Real):
                         continue
@@ -68,6 +74,7 @@ def local_phase_data(run_dir:Path, *,phase:str='all',eval_dir:Path|None=None)->d
                 point=training_point(
                     record,step=int(record['train_outer_step_end']),
                     total_targets=total_targets,packet_ttl_ms=packet_ttl_ms,
+                    initial_uncertainty=init_u,horizon=horizon,
                 )
             step=int(point['Training/vector_step'])
             if step<=previous:raise ValueError('Training plot windows not strictly ascending')
@@ -84,6 +91,7 @@ def local_phase_data(run_dir:Path, *,phase:str='all',eval_dir:Path|None=None)->d
             raise ValueError('All Actor150 Val100 snapshots must exist before plotting')
         result['evaluation']=evaluation_points(
             rows,total_targets=total_targets,packet_ttl_ms=packet_ttl_ms,
+            initial_uncertainty=init_u,horizon=horizon,
         )
     if requested('test') and (ed/'complete.json').is_file():
         summary=json.loads((ed/'complete.json').read_text(encoding='utf8'))
@@ -135,10 +143,15 @@ def sync(*,run_dir:Path,project:str,entity:str|None=None,name:str|None=None,
         if local['test'] is not None:
             ed=Path(eval_dir).expanduser().resolve() if eval_dir is not None else root/'deferred_val100_test1000'
             contract=load_runtime_contract(root,ed)
+            _wp_p=(contract.get('world_contract') or {}).get('params') if isinstance(contract,dict) and isinstance(contract.get('world_contract'),dict) else {}
+            _sc=contract.get('scenario_contract') if isinstance(contract,dict) and isinstance(contract.get('scenario_contract'),dict) else {}
+            _h=next((int(c) for c in (contract.get('horizon') if isinstance(contract,dict) else None,(_wp_p or {}).get('horizon'),_sc.get('horizon')) if c and not isinstance(c,bool) and int(c)>0),None)
             payload=build_test_payload(
                 local['test'],local['best'],wandb_module=reporter.wandb,
                 total_targets=resolve_total_targets(contract=contract),
                 packet_ttl_ms=resolve_packet_ttl_ms(contract=contract),
+                initial_uncertainty=resolve_initial_uncertainty(contract=contract),
+                horizon=_h,
             )
             test_uploaded=reporter.emit_test(payload)
     finally:

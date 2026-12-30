@@ -198,3 +198,78 @@ def test_c1_8_c1_9_cli_validation_hardening():
     with pytest.raises(SystemExit):
         main(['train', '--algo', 'matd3', '--profile', 'smoke', '--device', 'cpu',
               '--checkpoint-dir', '/tmp/x', '--outer-steps', '1', '--hf-sync-artifacts'])
+def test_n1_n2_initial_uncertainty_and_horizon_propagation(tmp_path):
+    """N1/N2: initial_uncertainty and horizon propagate across training/eval/test/ThreeSectionWandb."""
+    from types import SimpleNamespace
+    from baselines_clean.v419_wandb_three_sections import (
+        ThreeSectionWandb,
+        training_point,
+        evaluation_points,
+    )
+    from scripts.sync_hf_to_wandb_v425 import (
+        training_point as sync_training_point,
+        evaluation_points as sync_evaluation_points,
+    )
+
+    class _DummyRun:
+        def define_metric(self, *a, **k): pass
+        def log(self, *a, **k): pass
+        def finish(self, *a, **k): pass
+
+    dummy_wb = SimpleNamespace(init=lambda **kw: _DummyRun())
+
+    # N1: ThreeSectionWandb must not crash when config has horizon=None
+    rep = ThreeSectionWandb(
+        tmp_path / 'wb_none_h', project='p', entity=None, algo='matd3', seed=44,
+        mode='offline', wandb_module=dummy_wb, config={'horizon': None, 'num_envs': 1024},
+    )
+    assert rep.data['horizon'] == 200
+
+    # N1: training_point forwards initial_uncertainty (625.0 for 25x25 map) & horizon=150
+    win = {'train_outer_step_end': 10, 'mean_gcs_uncertainty_sum': 225.0, 'mean_gcs_true_targets': 10.0}
+    extra = {'net_gcs_bits_events': 10_000.0, 'net_retry_events': 2.0, 'net_gcs_arrivals_events': 5.0}
+    pt = training_point(win, step=10, extra=extra, initial_uncertainty=625.0, horizon=150)
+    assert pt['Training/ack_failures'] == pytest.approx(300.0)
+    # 10,000 bits/step * 150 steps = 1500 kbit; uncertainty reduction = 625 - 225 = 400 -> 400 / 1500
+    assert pt['Training/info_bandwidth_eff'] == pytest.approx(400.0 / 1500.0)
+    assert pt['Training/comm_cost_kbit_per_target'] == pytest.approx(1500.0 / 10.0)
+
+    # N2: sync_hf_to_wandb_v425 training_point & evaluation_points honor initial_uncertainty & horizon
+    spt = sync_training_point(
+        win, step=10, step_extra=extra, initial_uncertainty=625.0, default_episode_length=150.0
+    )
+    assert spt['Training/info_bandwidth_eff'] == pytest.approx(400.0 / 1500.0)
+
+    eval_rows = [{
+        'vector_step': 10,
+        'metrics': {
+            'mean_gcs_uncertainty_sum': 225.0,
+            'mean_gcs_true_targets': 10.0,
+            'diagnostics': {'sum_net_gcs_bits_events': 200_000.0, 'sum_net_gcs_arrivals_events': 100.0},
+        },
+    }]
+    epts = evaluation_points(eval_rows, initial_uncertainty=625.0, horizon=150)
+    septs = sync_evaluation_points(eval_rows, initial_uncertainty=625.0, horizon=150)
+    assert epts[0]['Evaluation/info_bandwidth_eff'] == pytest.approx(400.0 / 200.0)
+    assert septs[0]['Evaluation/info_bandwidth_eff'] == pytest.approx(400.0 / 200.0)
+    assert epts[0]['Evaluation/goodput_kbps'] == pytest.approx(200_000.0 / (1000.0 * 150.0))
+    assert septs[0]['Evaluation/goodput_kbps'] == pytest.approx(200_000.0 / (1000.0 * 150.0))
+
+    # N3: telemetry_v424.reporter defaults horizon to 200 (not stale 100) and handles None
+    from baselines_clean.telemetry_v424 import reporter
+    args = SimpleNamespace(wandb_project='p', wandb_entity=None, horizon=None, profile='full')
+    r = reporter(args, tmp_path / 'tel', algo='masac', seed=44, train_envs=1024)
+    assert r.data['horizon'] == 200
+
+
+def test_n4_n5_hub_token_and_shell_guard(monkeypatch):
+    """N4/N5: HF log archiver/restore accept HUGGINGFACE_HUB_TOKEN; shell script uses empty-array guard."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    arch_src = (root / 'baselines_clean/log_archiver_v420.py').read_text(encoding='utf-8')
+    rest_src = (root / 'baselines_clean/log_restore_v421.py').read_text(encoding='utf-8')
+    sh_src = (root / 'scripts/run_after_matd3_eval_and_masac_h1.sh').read_text(encoding='utf-8')
+    assert 'HUGGINGFACE_HUB_TOKEN' in arch_src and 'HUGGING_FACE_HUB_TOKEN' in arch_src
+    assert 'HUGGINGFACE_HUB_TOKEN' in rest_src and 'HUGGING_FACE_HUB_TOKEN' in rest_src
+    assert '${EXTRA_FLAGS[@]+"${EXTRA_FLAGS[@]}"}' in sh_src
+    assert '${RESUME_ARGS[@]+"${RESUME_ARGS[@]}"}' in sh_src
