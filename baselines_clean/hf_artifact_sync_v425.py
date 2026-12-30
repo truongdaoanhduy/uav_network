@@ -64,6 +64,23 @@ def _discover_artifacts(root: Path, *, include_session: bool = True) -> list[Pat
     return sorted(set(found))
 
 
+def _resolve_hf_token(token: str | None = None) -> str:
+    if token is not None:
+        return str(token).strip()
+    for key in ('HF_TOKEN', 'HUGGINGFACE_HUB_TOKEN', 'HUGGING_FACE_HUB_TOKEN'):
+        val = (os.environ.get(key) or '').strip()
+        if val:
+            return val
+    return ''
+
+
+def _safe_dest_path(dest: Path, rel: str) -> Path:
+    target = (dest / rel).resolve()
+    if not target.is_relative_to(dest):
+        raise ValueError(f'Unsafe relative path in HF manifest: {rel!r}')
+    return target
+
+
 def _ensure_repo(api: Any, repo_id: str, visibility: str) -> None:
     if visibility not in ('public', 'private'):
         raise ValueError(f'Invalid HF visibility: {visibility!r}')
@@ -90,7 +107,7 @@ def preflight_hf_sync_v425(
     """Fail fast before Warp compile/training if HF_TOKEN is missing, invalid, or lacks repo access."""
     from huggingface_hub import HfApi
 
-    tok = (token if token is not None else os.environ.get('HF_TOKEN', '')).strip()
+    tok = _resolve_hf_token(token)
     if api is None and not tok:
         raise RuntimeError(
             f'HF_TOKEN is missing/empty for HF sync target {repo_id!r}. '
@@ -210,7 +227,7 @@ def upload_run_artifacts_v425(
         state = dict(schema='V425_HF_ARTIFACT_SYNC_1', repo_id=repo_id,
                      visibility=visibility, prefix=sync_prefix, files={})
     if api is None:
-        api = HfApi(token=token or os.environ.get('HF_TOKEN'))
+        api = HfApi(token=_resolve_hf_token(token) or None)
     _ensure_repo(api, repo_id, visibility)
 
     candidates = _discover_artifacts(root_path, include_session=include_session)
@@ -224,6 +241,9 @@ def upload_run_artifacts_v425(
 
     if not pending:
         return dict(state, uploaded=0)
+
+    # Upload supporting artifacts (banks, contract, W&B files) before session.pt + LATEST_SESSION.json.
+    pending.sort(key=lambda item: (1 if item[0] == 'session.pt' else 0, item[0]))
 
     # Batch smaller files together; stream large .pt files via str(path) so RAM stays low.
     effective_run_name = run_name or logical_run_name_v425(root_path)
@@ -296,12 +316,23 @@ def _restore_jsonl_from_zst_archives(root: Path) -> None:
             dctx = zstd.ZstdDecompressor()
             tmp = target.with_suffix(target.suffix + '.tmp')
             wrote_any = False
+            shards = index.get('shards', [])
+            missing = []
+            resolved_shards = []
+            archive_root = archive_folder.resolve()
+            for shard in shards:
+                shard_file = _safe_dest_path(archive_root, str(shard['file']))
+                if not shard_file.is_file():
+                    missing.append(str(shard['file']))
+                else:
+                    resolved_shards.append((shard, shard_file))
+            if missing:
+                raise FileNotFoundError(
+                    f'Missing {len(missing)} archive shard(s) for {journal}: {missing[:3]}'
+                )
             try:
                 with tmp.open('wb') as dst:
-                    for shard in index.get('shards', []):
-                        shard_file = archive_folder / shard['file']
-                        if not shard_file.is_file():
-                            continue
+                    for shard, shard_file in resolved_shards:
                         with shard_file.open('rb') as src:
                             if shard.get('compression') == 'zstd':
                                 dctx.copy_stream(src, dst)
@@ -330,21 +361,35 @@ def download_resume_bundle_v425(
 
     dest = Path(local_dir).resolve()
     dest.mkdir(parents=True, exist_ok=True)
-    tok = token or os.environ.get('HF_TOKEN')
+    tok = _resolve_hf_token(token) or None
     if api is None:
         api = HfApi(token=tok)
 
     from huggingface_hub.errors import EntryNotFoundError
 
     def _resolve_from_latest_pointer() -> str:
-        if not run_name:
+        candidates = []
+        if prefix:
+            clean_p = prefix.strip('/')
+            if not clean_p.startswith('runs/'):
+                parent = clean_p.rsplit('/', 1)[0] if '/' in clean_p else clean_p
+                candidates.append(f'{parent}/{LATEST_POINTER}')
+        if run_name:
+            candidates.append(f'runs/{run_name}/{LATEST_POINTER}')
+        if not candidates:
             raise ValueError('Provide --hf-run-prefix or a checkpoint directory name for --resume-from-hf')
-        ptr_local = hf_hub_download(
-            repo_id=repo_id, repo_type='dataset',
-            filename=f'runs/{run_name}/{LATEST_POINTER}', token=tok,
-        )
-        ptr = json.loads(Path(ptr_local).read_text(encoding='utf8'))
-        return str(ptr['prefix']).strip('/')
+        last_err: Exception | None = None
+        for ptr_path in dict.fromkeys(candidates):
+            try:
+                ptr_local = hf_hub_download(
+                    repo_id=repo_id, repo_type='dataset', filename=ptr_path, token=tok,
+                )
+                ptr = json.loads(Path(ptr_local).read_text(encoding='utf8'))
+                return str(ptr['prefix']).strip('/')
+            except EntryNotFoundError as exc:
+                last_err = exc
+        assert last_err is not None
+        raise last_err
 
     resolved_prefix = prefix.strip('/') if prefix else None
     manifest_local = None
@@ -381,7 +426,7 @@ def download_resume_bundle_v425(
             repo_id=repo_id, repo_type='dataset',
             filename=f'{resolved_prefix}/{rel}', token=tok,
         )
-        target = dest / rel
+        target = _safe_dest_path(dest, rel)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(cached, target)
         if _sha256_stream(target) != meta['sha256']:
@@ -412,7 +457,7 @@ def download_resume_bundle_v425(
                 repo_id=repo_id, repo_type='dataset',
                 filename=f'{resolved_prefix}/{rel}', token=tok,
             )
-            target = dest / rel
+            target = _safe_dest_path(dest, rel)
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(cached, target)
             if isinstance(expected_sha, str) and len(expected_sha) == 64:

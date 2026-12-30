@@ -231,6 +231,9 @@ class CanonicalMATD3FP32(nn.Module):
         next_priv = batch.get("next_privileged", None)
 
         bsz = obs.shape[0]
+        terminated = terminated.reshape(bsz)
+        if valid_sample is not None:
+            valid_sample = valid_sample.reshape(bsz)
         alive = self.adapter.get_alive_mask(obs, batch.get("alive_mask", None))
         next_alive = self.adapter.get_alive_mask(next_obs, batch.get("next_alive_mask", None))
         # A replay time-row may be valid while every UAV in it is retired.

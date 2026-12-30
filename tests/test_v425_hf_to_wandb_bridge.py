@@ -79,7 +79,7 @@ def test_extract_and_push_scalar_only_bridge(tmp_path: Path):
     eval_dir.mkdir()
 
     (train_dir / 'v424_runtime_contract.json').write_text(
-        json.dumps({'algo': 'matd3', 'num_envs': 64}), encoding='utf8'
+        json.dumps({'algo': 'matd3', 'num_envs': 64, 'horizon': 200}), encoding='utf8'
     )
     (train_dir / 'training_diagnostics.jsonl').write_text(
         json.dumps({'point': {'Training/vector_step': 10, 'Training/critic_loss': 0.25, 'Training/actor_loss': -0.5, 'Training/note': 'ignore_str'}}) + '\n',
@@ -237,7 +237,7 @@ def test_stale_eval_dir_rejected_on_actor_sha_or_contract_mismatch(tmp_path: Pat
     eval_dir.mkdir()
 
     (train_dir / 'v424_runtime_contract.json').write_text(
-        json.dumps({'algo': 'matd3', 'num_envs': 1024, 'world_contract': {'source_digest': 'aaaa1111bbbb2222'}}),
+        json.dumps({'algo': 'matd3', 'num_envs': 1024, 'world_contract': {'source_digest': 'aaaa1111bbbb2222', 'params': {'horizon': 200}}}),
         encoding='utf8',
     )
     (pre_dir / 'validation_step00000000.json').write_text(
@@ -269,7 +269,7 @@ def test_stale_eval_dir_rejected_on_actor_sha_or_contract_mismatch(tmp_path: Pat
 
     # Same source_digest but mismatched actor_sha256 must also reject stale eval_dir.
     (eval_dir / 'v424_runtime_contract.json').write_text(
-        json.dumps({'algo': 'matd3', 'num_envs': 1024, 'world_contract': {'source_digest': 'aaaa1111bbbb2222'}}),
+        json.dumps({'algo': 'matd3', 'num_envs': 1024, 'world_contract': {'source_digest': 'aaaa1111bbbb2222', 'params': {'horizon': 200}}}),
         encoding='utf8',
     )
     series2 = extract_scalar_series(train_dir, eval_dir)
@@ -300,7 +300,7 @@ def test_live_and_bridge_only_publish_two_network_metrics_per_phase(tmp_path):
     assert rep.emit_evaluation([ev]) == 1
     assert rep.emit_test({**test, 'Test/_cdf_rows': cdf})
     rep.close()
-    series = dict(meta={}, training=[train], evaluation=[ev], test=test, test_cdf=cdf)
+    series = dict(meta={'horizon': 200}, training=[train], evaluation=[ev], test=test, test_cdf=cdf)
     push_scalars_to_wandb(series, project='p', entity='e', algo='matd3', run_name='mock', wandb_module=bridge)
     for wb in (live, bridge):
         run = wb.runs[0]
@@ -327,6 +327,7 @@ def test_training_diagnostics_only_emits_new_convergence_metrics(tmp_path):
             'Training/net_gcs_arrivals_events': 1.5,
         },
     }
+    (td / 'v424_runtime_contract.json').write_text(json.dumps({'world_contract': {'params': {'horizon': 200}}}), encoding='utf-8')
     (td / 'training_diagnostics.jsonl').write_text(json.dumps(rec) + '\n', encoding='utf-8')
     import pytest
     series = extract_scalar_series(td, None)

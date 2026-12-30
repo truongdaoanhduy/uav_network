@@ -269,6 +269,15 @@ class CanonicalMASACFP32(MASACUpdateMixinV414,nn.Module):
     ) -> Dict[str, object]:
         """Load checkpoint onto ``self.device``."""
         ckpt = torch.load(str(path), map_location=self.device, weights_only=False)
+        if load_optimizers:
+            saved_config = ckpt.get("config")
+            if not isinstance(saved_config, dict):
+                raise ValueError("Checkpoint config missing")
+            saved_scale = saved_config.get("reward_scale", 1.0)
+            if isinstance(saved_scale, bool) or not math.isfinite(float(saved_scale)) or float(saved_scale) <= 0.0:
+                raise ValueError(f"Checkpoint reward_scale invalid: {saved_scale!r}")
+            if float(saved_scale) != float(self.cfg.reward_scale):
+                raise ValueError("Checkpoint reward_scale mismatch; use explicit weights-only transfer")
         model_state = dict(ckpt["model_state_dict"])
         if not load_optimizers:
             model_state.update({k:v for k,v in self.state_dict().items()

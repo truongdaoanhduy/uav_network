@@ -292,6 +292,7 @@ def aggregate_training_windows(
         delay_rows = [r for r in chunk if r.get('gcs_cohort_valid') and (r.get('gcs_data_unique_arrivals') or 0) > 0]
         arrivals = sum(int(r['gcs_data_unique_arrivals']) for r in delay_rows)
         delay_us = sum(int(r['gcs_data_delay_sum_us']) for r in delay_rows)
+        ep_lens = [fv for r in chunk if (fv := _finite_float(r.get('episode_length'))) is not None]
         entry: dict[str, Any] = dict(
             window_index=len(windows),
             episode_start=idx,
@@ -307,6 +308,7 @@ def aggregate_training_windows(
             full15_success_rate=float(np.mean([1.0 if r['gcs_true_targets'] >= resolved_targets else 0.0 for r in chunk])),
             gcs_matured_pdr_pct=(100.0 * received / offered) if offered > 0 else None,
             gcs_e2e_delay_ms=(delay_us / (1000.0 * arrivals)) if arrivals > 0 else None,
+            **({'mean_episode_length': float(np.mean(ep_lens))} if ep_lens else {}),
         )
         diag_rows = [r['diagnostics'] for r in chunk if isinstance(r.get('diagnostics'), dict)]
         diag_sums: dict[str, float] = {}
@@ -322,6 +324,13 @@ def aggregate_training_windows(
             pair = _paired_diag_sum(diag_rows, 'sum_net_gcs_hops_events', 'sum_net_gcs_arrivals_events')
             if pair is not None:
                 diag_sums['sum_net_gcs_hops_events'], diag_sums['sum_net_gcs_arrivals_events'] = pair
+            bits_pair = _paired_diag_sum(diag_rows, 'sum_net_gcs_bits_events', 'sum_net_gcs_arrivals_events')
+            if bits_pair is not None:
+                diag_sums['sum_net_gcs_bits_events'] = bits_pair[0]
+                diag_sums.setdefault('sum_net_gcs_arrivals_events', bits_pair[1])
+            ack_pair = _paired_diag_sum(diag_rows, 'sum_net_ack_phy_ok_events', 'sum_net_ack_phy_fail_events')
+            if ack_pair is not None:
+                diag_sums['sum_net_ack_phy_ok_events'], diag_sums['sum_net_ack_phy_fail_events'] = ack_pair
             ss_pdr_pair = _paired_diag_sum(diag_rows, 'sum_net_ss_gcs_received_events', 'sum_net_ss_gcs_offered_events')
             if ss_pdr_pair is not None:
                 diag_sums['sum_net_ss_gcs_received_events'], diag_sums['sum_net_ss_gcs_offered_events'] = ss_pdr_pair

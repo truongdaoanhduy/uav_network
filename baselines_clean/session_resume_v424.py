@@ -42,9 +42,12 @@ def load_full_checkpoint_v424(path, *, args, agent, replay, env, device):
         raise ValueError('V424 resume Top20 state mismatch')
     target_eps = getattr(args, 'target_episodes', None)
     if target_eps is not None:
-        if saved.get('training_fig10_state') is None:
-            raise ValueError('V424 resume --target-episodes requires Fig10 state in checkpoint')
-        saved_eps = int(saved['training_fig10_state'].get('total_episodes', 0))
+        fig10_state = saved.get('training_fig10_state')
+        if not isinstance(fig10_state, dict):
+            raise ValueError('V424 resume --target-episodes requires Fig10 state dict in checkpoint')
+        saved_eps = fig10_state.get('total_episodes')
+        if type(saved_eps) is not int or saved_eps < 0:
+            raise ValueError('V424 resume Fig10 total_episodes invalid')
         if saved_eps >= int(target_eps):
             raise ValueError('V424 resume requires a higher --target-episodes than checkpoint')
     if saved.get('training_top20_state') is not None:
@@ -65,11 +68,20 @@ def load_full_checkpoint_v424(path, *, args, agent, replay, env, device):
     best_eval_return = saved.get('best_eval_return')
     if (not isinstance(best_eval_return, (int, float))
             or isinstance(best_eval_return, bool)
-            or math.isnan(best_eval_return)):
+            or math.isnan(best_eval_return)
+            or best_eval_return == float('inf')):
         raise ValueError('V424 resume best_eval_return invalid')
-    rng = saved['rng_states']
+    if not isinstance(saved.get('obs'), torch.Tensor):
+        raise ValueError('V424 resume obs tensor missing or invalid')
+    rng = saved.get('rng_states')
+    if (not isinstance(rng, dict)
+            or 'python' not in rng or 'numpy' not in rng
+            or not isinstance(rng.get('torch_cpu'), torch.Tensor)):
+        raise ValueError('V424 resume rng_states missing or invalid')
     if (device.type == 'cuda') != (rng.get('torch_cuda') is not None):
         raise ValueError('V424 resume CUDA/CPU RNG device mismatch')
+    if device.type == 'cuda' and not isinstance(rng.get('torch_cuda'), torch.Tensor):
+        raise ValueError('V424 resume torch_cuda RNG tensor invalid')
     # All logical validation precedes live mutations. Hardware allocation or
     # device failures during copies are not promised transactional rollback.
     _apply(agent, saved['agent_state'], True)

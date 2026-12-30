@@ -1,5 +1,6 @@
 """Owner-selected hard boundary and Zhang MAX, with explicit production/smoke budgets."""
 import argparse
+import math
 from dataclasses import dataclass, asdict
 import json
 from pathlib import Path
@@ -87,14 +88,21 @@ def main(argv=None):
                 raise ValueError('--seed must be >= 0')
             if args.session_checkpoint_every < 0:
                 raise ValueError('--session-checkpoint-every must be >= 0')
-            if args.w_aoi_v426 < 0.0:
-                raise ValueError('--w-aoi-v426 must be >= 0.0')
+            if not math.isfinite(args.w_aoi_v426) or args.w_aoi_v426 < 0.0:
+                raise ValueError('--w-aoi-v426 must be a finite number >= 0.0')
+            if args.resume_from_hf is not None and not str(args.resume_from_hf).strip():
+                raise ValueError('--resume-from-hf must be a non-empty repository ID')
+            if args.llm_reward_fn is not None and not Path(args.llm_reward_fn).is_file():
+                raise ValueError(f'--llm-reward-fn file does not exist: {args.llm_reward_fn}')
         else:
             if (any(v is not None for v in (args.outer_steps, args.target_episodes, args.checkpoint_dir, args.resume_from, args.resume_from_hf, args.llm_reward_fn))
-                    or args.save_full_checkpoint or args.session_checkpoint_every > 0 or args.w_aoi_v426 != 0.0):
+                    or args.save_full_checkpoint or args.session_checkpoint_every != 0
+                    or not math.isfinite(args.w_aoi_v426) or args.w_aoi_v426 != 0.0):
                 raise ValueError('Evaluate does not accept training flags')
             if args.bank_dir is None or args.output_dir is None:
                 raise ValueError('Evaluate requires --bank-dir and --output-dir')
+        if (args.hf_sync_artifacts or args.cleanup_after_hf_sync) and not (args.hf_log_repo or '').strip():
+            raise ValueError('--hf-sync-artifacts/--cleanup-after-hf-sync require --hf-log-repo')
         if args.hf_log_visibility == 'public' and not args.hf_log_repo:
             raise ValueError('Public log delivery requires an explicit repository')
         if args.hf_log_visibility is None:

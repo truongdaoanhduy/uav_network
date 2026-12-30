@@ -149,8 +149,7 @@ def test_q1_derived_metrics_edge_cases():
 def test_bridge_derives_group2_avg_hops(tmp_path: Path):
     tr = tmp_path / 'train'
     ev = tmp_path / 'eval'
-    tr.mkdir()
-    ev.mkdir()
+    tr.mkdir(); ev.mkdir(); (tr / 'v424_runtime_contract.json').write_text(json.dumps({'world_contract': {'params': {'horizon': 200}}}), encoding='utf8')
     (tr / 'training_diagnostics.jsonl').write_text(
         json.dumps({'point': {
             'Training/vector_step': 25,
@@ -390,7 +389,7 @@ def test_no_cross_source_counter_or_summary_mixing():
 def test_bridge_fresh_override_and_spool_backfill(tmp_path: Path):
     """Regressions for Bugs #3 & #8: fresh fig10 overrides stale derived; spool backfills."""
     tr = tmp_path / 'train'
-    tr.mkdir()
+    tr.mkdir(); (tr / 'v424_runtime_contract.json').write_text(json.dumps({'world_contract': {'params': {'horizon': 200}}}), encoding='utf8')
     # Bug #3: stale derived key in training_diagnostics.jsonl must be refreshed by fig10.
     (tr / 'training_diagnostics.jsonl').write_text(
         json.dumps({'point': {

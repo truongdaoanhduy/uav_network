@@ -135,6 +135,22 @@ def run(args, config):
                         archived_ok = (h.hexdigest() == digest)
                 if not archived_ok:
                     raise ValueError('Completed V424 evaluation file changed: '+name)
+        if args.wandb_online:
+            from baselines_clean.telemetry_v424 import reporter
+            from baselines_clean.v419_wandb_three_sections import evaluation_points, build_test_payload
+            from baselines_clean.network_metrics_v425 import resolve_packet_ttl_ms, resolve_total_targets
+            val_rows = [json.loads(line) for line in (root/'validation_snapshots.jsonl').read_text(encoding='utf8').splitlines() if line.strip()]
+            best_row = json.loads((root/'best_validation.json').read_text(encoding='utf8'))
+            held_row = json.loads((root/'heldout_test.json').read_text(encoding='utf8')) if (root/'heldout_test.json').is_file() else None
+            arch_row = json.loads((root/'v424_runtime_contract.json').read_text(encoding='utf8')) if (root/'v424_runtime_contract.json').is_file() else architecture
+            _tt, _ttl = resolve_total_targets(contract=arch_row), resolve_packet_ttl_ms(contract=arch_row)
+            delivery = reporter(args, bank_dir.parent, algo=args.algo, seed=bank['seed'], train_envs=bank['train_envs'])
+            try:
+                delivery.emit_evaluation(evaluation_points(val_rows, total_targets=_tt, packet_ttl_ms=_ttl))
+                if not smoke and held_row is not None:
+                    delivery.emit_test(build_test_payload(held_row, best_row, wandb_module=delivery.wandb, total_targets=_tt, packet_ttl_ms=_ttl))
+            finally:
+                delivery.close()
         return result
     if args.wandb_online:
         wp_state = bank_dir.parent / 'wandb_three_sections_run.json'

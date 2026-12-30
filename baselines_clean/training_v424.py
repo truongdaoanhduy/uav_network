@@ -63,12 +63,18 @@ def run(cli, config):
     root = Path(args.checkpoint_dir).resolve()
     from baselines_clean.hf_artifact_sync_v425 import logical_run_name_v425
     logical_run = logical_run_name_v425(root)
+    hf_stage_dir: Path | None = None
     if getattr(args, 'resume_from_hf', None) and args.resume_from is None:
         from baselines_clean.hf_artifact_sync_v425 import download_resume_bundle_v425
-        stage_dir = root.parent / (root.name + '_hf_resume_stage')
-        args.resume_from = download_resume_bundle_v425(
-            args.resume_from_hf, local_dir=stage_dir,
-            prefix=getattr(args, 'hf_run_prefix', None), run_name=logical_run)
+        hf_stage_dir = root.parent / (root.name + '_hf_resume_stage')
+        try:
+            args.resume_from = download_resume_bundle_v425(
+                args.resume_from_hf, local_dir=hf_stage_dir,
+                prefix=getattr(args, 'hf_run_prefix', None), run_name=logical_run)
+        except BaseException:
+            import shutil as _shutil
+            _shutil.rmtree(hf_stage_dir, ignore_errors=True)
+            raise
     if args.resume_from is None and root.exists() and any(root.iterdir()):
         raise FileExistsError('Choose a new run directory or an explicit full-session resume')
     root.mkdir(parents=True, exist_ok=True)
@@ -115,6 +121,9 @@ def run(cli, config):
         signal.signal(signal.SIGTERM, lambda *_: stopped.__setitem__(0, True))
     except BaseException:
         close_world_v424(env)
+        if hf_stage_dir is not None and hf_stage_dir.exists():
+            import shutil as _shutil
+            _shutil.rmtree(hf_stage_dir, ignore_errors=True)
         raise
     try:
         if args.resume_from is not None:
@@ -260,6 +269,10 @@ def run(cli, config):
                 reward, _ = apply_reward_shaping_v426(
                     _ctx_v426, w_aoi=w_aoi_v426, llm_reward_fn=llm_reward_fn,
                 )
+                invalid_transition_acc = invalid_transition_acc | (~torch.isfinite(reward).all())
+            if bool(getattr(args, 'strict_host_checks', False)) and bool(invalid_transition_acc.item()):
+                raise RuntimeError('Invalid training transition: MAC overflow or '
+                    'non-finite observation/action/reward; stopped before replay and learning.')
             diag_mask = stagger_active_diag_mask(
                 step, num_envs=args.num_envs, horizon=args.horizon,
                 phases=stagger_phases, device=done.device,
@@ -350,9 +363,15 @@ def run(cli, config):
                         visibility=args.hf_log_visibility, include_session=True, step=step, run_name=logical_run)
             if stop_now or reached_target:
                 break
+        ep_rem = int(completed_delta.item())
+        if ep_rem:
+            completed += ep_rem
+            completed_delta.zero_()
         interrupted = bool(stopped[0]) and not reached_target
         if not interrupted:
             banks.finalize(model, step=last_step, updates=updates, completed_episodes=completed)
+            if async_eval is not None:
+                async_eval.maybe_poll_and_dispatch(banks.actor_bank.manifest, flush=True)
         if async_eval is not None:
             async_eval.finish(wait=not interrupted)
         if args.save_full_checkpoint or interrupted:
@@ -388,6 +407,9 @@ def run(cli, config):
                 cleanup_synced_local_artifacts_v425(root, keep_session=False)
         return report
     finally:
+        if hf_stage_dir is not None and hf_stage_dir.exists():
+            import shutil as _shutil
+            _shutil.rmtree(hf_stage_dir, ignore_errors=True)
         try:
             if async_eval is not None:
                 async_eval.close()

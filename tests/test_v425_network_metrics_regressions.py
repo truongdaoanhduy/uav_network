@@ -110,7 +110,7 @@ def test_dynamic_contract_and_kinematics_resolution(tmp_path: Path, monkeypatch)
     p_r0 = type('P', (), {'launch_radius_m': 0.0, 'v_max_mps': 25.0, 'a_max_mps2': 5.0})()
     assert resolve_steady_state_start_s(p_r0) == pytest.approx(0.0)
 
-    contract = {'world_contract': {'params': {'num_targets': 15, 'packet_lifetime_us': 5_000_000}}}
+    contract = {'world_contract': {'params': {'num_targets': 15, 'packet_lifetime_us': 5_000_000, 'horizon': 200}}}
     assert resolve_total_targets(contract=contract) == pytest.approx(15.0)
     assert resolve_packet_ttl_ms(contract=contract) == pytest.approx(5_000.0)
 
@@ -239,6 +239,7 @@ def test_bridge_scrubs_stale_spool_gcs_payload_pct_below_eval_gate(tmp_path: Pat
     train_dir = tmp_path / 'ckpt'
     pre_dir = train_dir / 'precomputed_val_v425'
     pre_dir.mkdir(parents=True)
+    (train_dir / 'v424_runtime_contract.json').write_text(json.dumps({'world_contract': {'params': {'horizon': 200}}}), encoding='utf8')
     # Step=0 has only 3.24 arrivals/ep (like MASAC ep25k) -> must be omitted.
     (pre_dir / 'validation_step00000000.json').write_text(json.dumps({
         'vector_step': 0,

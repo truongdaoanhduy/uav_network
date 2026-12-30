@@ -48,7 +48,7 @@ def stagger_reset_mask(
     if phases <= 1 or step <= 0 or step >= horizon:
         return None
     stride = horizon // phases
-    if step % stride != 0:
+    if stride <= 0 or step % stride != 0:
         return None
     cohort = step // stride
     if not (1 <= cohort < phases):
@@ -64,6 +64,8 @@ def stagger_active_diag_mask(
     if phases <= 1 or step <= 0 or step >= horizon:
         return None
     stride = horizon // phases
+    if stride <= 0:
+        return None
     env_ids = torch.arange(num_envs, device=device, dtype=torch.int64)
     cohorts = env_ids % phases
     return (cohorts == 0) | (step > cohorts * stride)

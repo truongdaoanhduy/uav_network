@@ -87,13 +87,24 @@ fi
 cd "$REPO"
 if [[ "$EVAL_ONLY" == "1" ]]; then
   echo "[Kaggle V424] EVAL_ONLY=1: Fetching actor_bank & precomputed_val_v425 from HF ${HF_LOG_REPO}/${TRAIN_HF_PREFIX} -> ${CKPT_DIR}"
-  "$PY" - "$HF_LOG_REPO" "$TRAIN_HF_PREFIX" "$CKPT_DIR" <<'PYEOF'
-import os, shutil, sys
+  "$PY" - "$HF_LOG_REPO" "$TRAIN_HF_PREFIX" "$CKPT_DIR" "$RUN_NAME" <<'PYEOF'
+import json, os, shutil, sys
 from pathlib import Path
-from huggingface_hub import snapshot_download
+from huggingface_hub import hf_hub_download, snapshot_download
 
-repo_id, prefix, dest = sys.argv[1], sys.argv[2].strip('/'), Path(sys.argv[3])
+repo_id, prefix, dest, run_name = sys.argv[1], sys.argv[2].strip('/'), Path(sys.argv[3]), sys.argv[4]
 token = os.environ.get('HF_TOKEN') or os.environ.get('HUGGINGFACE_HUB_TOKEN') or os.environ.get('HUGGING_FACE_HUB_TOKEN')
+try:
+    ptr_file = hf_hub_download(
+        repo_id=repo_id, repo_type='dataset',
+        filename=f'runs/{run_name}/LATEST_SESSION.json', token=token,
+    )
+    ptr_prefix = str(json.loads(Path(ptr_file).read_text(encoding='utf8')).get('prefix', '')).strip('/')
+    if ptr_prefix:
+        prefix = ptr_prefix
+        print(f'[Kaggle V424] Resolved LATEST_SESSION.json prefix: {prefix}')
+except Exception:
+    pass
 stage = dest.parent / '_hf_eval_stage'
 if stage.exists():
     shutil.rmtree(stage)
@@ -108,6 +119,9 @@ snapshot_download(
     ],
 )
 src = stage / prefix
+if not src.exists():
+    shutil.rmtree(stage, ignore_errors=True)
+    raise SystemExit(f'ERROR: No artifacts downloaded from HF under prefix {prefix!r}')
 dest.mkdir(parents=True, exist_ok=True)
 for item in src.iterdir():
     target = dest / item.name
@@ -128,21 +142,23 @@ else
     --profile "$PROFILE" \
     --device "$DEVICE" \
     --async-eval-device "$ASYNC_EVAL_DEVICE" \
-    "${STOP_ARGS[@]}" \
+    ${STOP_ARGS[@]+"${STOP_ARGS[@]}"} \
     --xy-mapping box_tanh \
     --checkpoint-dir "$CKPT_DIR" \
     --save-full-checkpoint \
     --session-checkpoint-every "$SESSION_CKPT_EVERY" \
     --hf-run-prefix "$TRAIN_HF_PREFIX" \
-    "${TRAIN_RESUME[@]}" \
-    "${EXTRA_FLAGS[@]}"
+    ${TRAIN_RESUME[@]+"${TRAIN_RESUME[@]}"} \
+    ${EXTRA_FLAGS[@]+"${EXTRA_FLAGS[@]}"}
 fi
 
 if [[ "$RUN_EVAL" == "1" ]]; then
   # Resolve latest actor_bank (including forked resume directories if any).
   BANK_DIR=""
-  if [[ -d "${WORK_ROOT}/${RUN_NAME}" ]]; then
-    BANK_DIR=$(find "${WORK_ROOT}/${RUN_NAME}" -maxdepth 4 -path "*/actor_bank/manifest.json" ! -path "${WORK_ROOT}/${RUN_NAME}/*_hf_resume_stage*" \
+  if [[ "$EVAL_ONLY" == "1" && -f "${CKPT_DIR}/actor_bank/manifest.json" ]]; then
+    BANK_DIR="${CKPT_DIR}/actor_bank"
+  elif [[ -d "${WORK_ROOT}/${RUN_NAME}" ]]; then
+    BANK_DIR=$(find "${WORK_ROOT}/${RUN_NAME}" -maxdepth 4 -path "*/actor_bank/manifest.json" ! -path "${WORK_ROOT}/${RUN_NAME}/*_hf_resume_stage*" ! -path "${WORK_ROOT}/${RUN_NAME}/*_hf_eval_stage*" \
       -printf "%T@ %h\n" 2>/dev/null | sort -n | tail -n 1 | cut -d' ' -f2- || true)
   fi
   if [[ -z "$BANK_DIR" ]]; then
@@ -163,8 +179,8 @@ if [[ "$RUN_EVAL" == "1" ]]; then
     --bank-dir "$BANK_DIR" \
     --output-dir "$EVAL_DIR" \
     --hf-run-prefix "$EVAL_HF_PREFIX" \
-    "${EVAL_EXTRA_FLAGS[@]}" \
-    "${EXTRA_FLAGS[@]}"
+    ${EVAL_EXTRA_FLAGS[@]+"${EVAL_EXTRA_FLAGS[@]}"} \
+    ${EXTRA_FLAGS[@]+"${EXTRA_FLAGS[@]}"}
 fi
 
 echo "[Kaggle V424] Completed ALGO=${ALGO} and synced all artifacts to HF PUBLIC (${HF_LOG_REPO})."

@@ -146,6 +146,16 @@ def resolve_total_targets(
     return fallback
 
 
+def resolve_initial_uncertainty(contract: dict[str, Any] | None = None, summary: dict[str, Any] | None = None, *, fallback: float | None = None) -> float:
+    c = contract if isinstance(contract, dict) else {}
+    wp = c.get('world_contract', {}).get('params') if isinstance(c.get('world_contract'), dict) else None
+    for src in (summary, wp, c.get('scenario_contract'), c.get('params'), c):
+        if isinstance(src, dict):
+            for k in ('initial_uncertainty_sum', 'num_cells'):
+                if (v := _pos(src.get(k))) is not None: return v
+    return INITIAL_UNCERTAINTY_SUM if fallback is None else fallback
+
+
 def resolve_packet_ttl_ms(
     contract: dict[str, Any] | None = None,
     summary: dict[str, Any] | None = None,
@@ -285,7 +295,7 @@ def _delivery_scalars(
     if bits > 0 and arrivals >= min_arrivals:
         out['gcs_payload_pct'] = 100.0 * (payload / bits)
 
-    steps = _pos(summary.get('mean_episode_length', summary.get('episode_length'))) if diag else 1.0
+    steps = (_pos(summary.get('mean_episode_length')) or _pos(summary.get('episode_length'))) if diag else 1.0
     dt = _pos(summary.get('dt_s', 1.0))
     if steps and dt and _pos(steps * dt):
         rate = _nonneg(payload / (steps * dt))
@@ -340,11 +350,9 @@ def _pick_pair(
 
 def compute_derived_network_metrics(
     summary: dict[str, Any],
-    *,
-    diagnostics: dict[str, Any] | None = None,
-    step_extra: dict[str, Any] | None = None,
-    total_targets: Any = _UNSET,
-    packet_ttl_ms: Any = _UNSET,
+    *, diagnostics: dict[str, Any] | None = None, step_extra: dict[str, Any] | None = None,
+    total_targets: Any = _UNSET, packet_ttl_ms: Any = _UNSET,
+    initial_uncertainty: Any = _UNSET, default_episode_length: float | None = None,
 ) -> dict[str, float]:
     """Derive Group-2 Q1 FANET metrics from summary, diagnostics, and step_extra."""
     out: dict[str, float] = {}
@@ -358,8 +366,8 @@ def compute_derived_network_metrics(
     resolved_ttl_ms = (
         resolve_packet_ttl_ms(summary=summ) if packet_ttl_ms is _UNSET else packet_ttl_ms
     )
-    valid_targets = _pos(resolved_targets)
-    valid_ttl_ms = _pos(resolved_ttl_ms)
+    resolved_init_u = resolve_initial_uncertainty(summary=summ) if initial_uncertainty is _UNSET else initial_uncertainty
+    valid_targets, valid_ttl_ms, valid_init_u = _pos(resolved_targets), _pos(resolved_ttl_ms), _pos(resolved_init_u)
 
     out.update(_delivery_scalars(summ, diag, ext))
 
@@ -414,20 +422,20 @@ def compute_derived_network_metrics(
         min_arr = MIN_GCS_PAYLOAD_ARRIVALS_PER_EP
     else:
         sb = _nonneg(ext.get('net_gcs_bits_events'))
-        ep_len = _pos(summ.get('mean_episode_length', summ.get('episode_length')))
+        ep_len = _pos(summ.get('mean_episode_length')) or _pos(summ.get('episode_length')) or _pos(default_episode_length)
         ep_bits = sb * ep_len if sb is not None and ep_len is not None else None
         arr_chk = _nonneg(ext.get('net_gcs_arrivals_events'))
         min_arr = MIN_GCS_PAYLOAD_ARRIVALS_PER_STEP
     kbit = ep_bits / 1000.0 if ep_bits is not None and ep_bits > 0.0 else None
-    arr_ok = arr_chk is not None and arr_chk >= min_arr
+    arr_ok = arr_chk is not None and arr_chk >= min_arr and ('gcs_payload_pct' in out)
     if kbit is not None and arr_ok and targets is not None and targets >= MIN_CONFIRMED_TARGETS_FOR_COST:
         out['comm_cost_kbit_per_target'] = kbit / targets
-    if uncertainty is not None and uncertainty <= INITIAL_UNCERTAINTY_SUM + 1e-6:
-        delta_u = max(0.0, INITIAL_UNCERTAINTY_SUM - uncertainty)
+    if valid_init_u is not None and uncertainty is not None and uncertainty <= valid_init_u + 1e-6:
+        delta_u = max(0.0, valid_init_u - uncertainty)
         if kbit is not None and arr_ok:
             out['info_bandwidth_eff'] = delta_u / kbit
         if p is not None:
-            out['recon_pdr_pct'] = 100.0 * p * (delta_u / INITIAL_UNCERTAINTY_SUM)
+            out['recon_pdr_pct'] = 100.0 * p * (delta_u / valid_init_u)
 
     if p is not None and valid_ttl_ms is not None:
         if p == 0.0:

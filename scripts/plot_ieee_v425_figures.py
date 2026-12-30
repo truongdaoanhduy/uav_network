@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from baselines_clean.network_metrics_v425 import compute_derived_network_metrics, load_runtime_contract
+from baselines_clean.network_metrics_v425 import compute_derived_network_metrics, load_runtime_contract, resolve_initial_uncertainty, resolve_packet_ttl_ms, resolve_total_targets
 from scripts.export_marl_eval import _read_jsonl_any, compute_iqm
 
 IEEE_STYLE_CYCLE = (
@@ -94,9 +94,11 @@ def empirical_cdf(values: list[float] | np.ndarray) -> tuple[np.ndarray, np.ndar
 
 
 def _resolve_step_to_episodes_k(eval_dir: Path) -> float:
-    contract = load_runtime_contract(eval_dir, eval_dir.parent) or {}
-    train_envs = int(contract.get('num_envs') or contract.get('train_envs') or 1024)
-    horizon = int(contract.get('horizon') or 200)
+    c = load_runtime_contract(eval_dir, eval_dir.parent) or {}
+    wp = (c.get('world_contract') or {}).get('params') if isinstance(c.get('world_contract'), dict) else {}
+    sc = c.get('scenario_contract') if isinstance(c.get('scenario_contract'), dict) else {}
+    train_envs = int(c.get('num_envs') or c.get('train_envs') or sc.get('train_envs') or 1024)
+    horizon = int(c.get('horizon') or (wp or {}).get('horizon') or sc.get('horizon') or 200)
     return float(train_envs) / float(max(horizon, 1)) / 1000.0
 
 
@@ -109,18 +111,15 @@ def _load_validation_rows(eval_dir: Path) -> list[dict[str, Any]]:
 
 
 def _extract_val_series(eval_dir: Path) -> dict[str, Any]:
-    rows = _load_validation_rows(eval_dir)
-    scale_k = _resolve_step_to_episodes_k(eval_dir)
-    steps: list[int] = []
-    means: dict[str, list[float]] = {p[0]: [] for p in FIG1_PANELS}
-    ep_stds: dict[str, list[float]] = {p[0]: [] for p in FIG1_PANELS}
-    ep_counts: dict[str, list[int]] = {p[0]: [] for p in FIG1_PANELS}
+    rows, scale_k = _load_validation_rows(eval_dir), _resolve_step_to_episodes_k(eval_dir)
+    c = load_runtime_contract(eval_dir, eval_dir.parent)
+    kw = dict(total_targets=resolve_total_targets(contract=c), packet_ttl_ms=resolve_packet_ttl_ms(contract=c), initial_uncertainty=resolve_initial_uncertainty(contract=c))
+    steps, means, ep_stds, ep_counts = [], {p[0]: [] for p in FIG1_PANELS}, {p[0]: [] for p in FIG1_PANELS}, {p[0]: [] for p in FIG1_PANELS}
     for row in rows:
         m = row.get('metrics', {}) or {}
-        diag = m.get('diagnostics', {}) or {}
-        recs = m.get('episode_records', []) or []
-        derived_agg = compute_derived_network_metrics(m, diagnostics=diag)
-        derived_recs = [compute_derived_network_metrics(r, diagnostics=r.get('diagnostics') or {}) for r in recs]
+        diag, recs = m.get('diagnostics', {}) or {}, m.get('episode_records', []) or []
+        derived_agg = compute_derived_network_metrics(m, diagnostics=diag, **kw)
+        derived_recs = [compute_derived_network_metrics(r, diagnostics=r.get('diagnostics') or {}, **kw) for r in recs]
         steps.append(int(row['vector_step']))
         for agg_key, ep_key, _, _, is_diag, _ in FIG1_PANELS:
             if is_diag == 'derived':

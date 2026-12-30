@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from baselines_clean.network_metrics_v425 import ONLINE_TEST_KEYS, online_history, DERIVED_NET_KEYS, WANDB_NET_KEYS, compute_derived_network_metrics, load_runtime_contract, resolve_packet_ttl_ms, resolve_total_targets
+from baselines_clean.network_metrics_v425 import ONLINE_TEST_KEYS, online_history, DERIVED_NET_KEYS, WANDB_NET_KEYS, compute_derived_network_metrics, load_runtime_contract, resolve_initial_uncertainty, resolve_packet_ttl_ms, resolve_total_targets
 from baselines_clean.wandb_curves_v425 import compute_test_table1_scalars, compute_training_episodes, extract_eval_network_scalars, extract_test_percentile_rows, extract_train_network_scalars
 
 # Pure-Python metric key maps so the bridge runs on any CPU/CI host without torch or warp-lang.
@@ -26,7 +26,7 @@ _COMMON_KEYS = {
     'mean_gcs_false_positive_cells': 'gcs_false_positive_cells',
     'mean_gcs_uncertainty_sum': 'gcs_uncertainty_sum', 'mean_safety_uav_step_events': 'safety_violations',
 }
-TRAIN_KEYS = {**_COMMON_KEYS, 'mean_gcs_matured_pdr_pct': 'gcs_matured_pdr_pct', 'mean_gcs_e2e_delay_ms': 'gcs_e2e_delay_ms'}
+TRAIN_KEYS = {**_COMMON_KEYS, 'mean_gcs_matured_pdr_pct': 'gcs_matured_pdr_pct', 'mean_gcs_e2e_delay_ms': 'gcs_e2e_delay_ms', 'mean_episode_length': 'mean_episode_length'}
 EVAL_KEYS = {**_COMMON_KEYS, 'gcs_matured_pdr_pct': 'gcs_matured_pdr_pct', 'gcs_e2e_delay_ms': 'gcs_e2e_delay_ms'}
 # Local extraction also feeds paper plots and offline diagnostics.
 _EVAL_CORE = (
@@ -139,20 +139,16 @@ def _read_jsonl_or_shards(path: Path) -> list[dict[str, Any]]:
 
 def _backfill_spool_section(
     merged: dict[str, float], pt: dict[str, Any], prefix: str,
-    total_targets: float, packet_ttl_ms: float,
+    total_targets: float, packet_ttl_ms: float, initial_uncertainty: float, default_ep_len: float | None = None,
 ) -> dict[str, float]:
     ext = {k.removeprefix(prefix): v for k, v in merged.items() if isinstance(k, str) and k.startswith(prefix)}
     for k, v in pt.items():
-        if isinstance(k, str) and k.startswith(prefix):
-            ext.setdefault(k.removeprefix(prefix), v)
+        if isinstance(k, str) and k.startswith(prefix): ext.setdefault(k.removeprefix(prefix), v)
     if WANDB_NET_KEYS:
         is_ep = prefix in ('Evaluation/', 'Test/')
-        derived = compute_derived_network_metrics(
-            ext, diagnostics=ext if is_ep else None, step_extra=None if is_ep else ext,
-            total_targets=total_targets, packet_ttl_ms=packet_ttl_ms)
-        arr_key = 'sum_net_gcs_arrivals_events' if is_ep else 'net_gcs_arrivals_events'
-        if arr_key in ext and 'gcs_payload_pct' not in derived:
-            merged.pop(prefix + 'gcs_payload_pct', None)
+        derived = compute_derived_network_metrics(ext, diagnostics=ext if is_ep else None, step_extra=None if is_ep else ext, total_targets=total_targets, packet_ttl_ms=packet_ttl_ms, initial_uncertainty=initial_uncertainty, default_episode_length=None if is_ep else default_ep_len)
+        arr_key, bits_key = ('sum_net_gcs_arrivals_events', 'sum_net_gcs_bits_events') if is_ep else ('net_gcs_arrivals_events', 'net_gcs_bits_events')
+        if arr_key in ext and bits_key in ext and 'gcs_payload_pct' not in derived: merged.pop(prefix + 'gcs_payload_pct', None)
         merged.update(_strict_scalar_dict({prefix + k: v for k, v in derived.items()}))
     return merged
 
@@ -208,29 +204,27 @@ def extract_scalar_series(train_dir: Path | None, eval_dir: Path | None = None) 
     pre_rows: dict[int, dict[str, Any]] = {}
     test_point: dict[str, float] | None = None
     test_cdf: dict[str, list[list[float]]] = {}
-    meta: dict[str, Any] = {'algo': None, 'seed': 44, 'horizon': 100, 'train_envs': 1024, 'run_id': None, 'run_name': None, 'kaggle_account': None, 'num_param': None, 'max_gpu0_vram_gb': None, 'max_gpu1_vram_gb': None, 'completed_episodes': None}
-
+    meta: dict[str, Any] = {'algo': None, 'seed': 44, 'horizon': None, 'train_envs': 1024, 'run_id': None, 'run_name': None, 'kaggle_account': None, 'num_param': None, 'max_gpu0_vram_gb': None, 'max_gpu1_vram_gb': None, 'completed_episodes': None}
     contract = load_runtime_contract(train_dir, eval_dir)
-    total_targets = resolve_total_targets(contract=contract)
-    packet_ttl_ms = resolve_packet_ttl_ms(contract=contract)
-
+    total_targets, packet_ttl_ms, init_u = resolve_total_targets(contract=contract), resolve_packet_ttl_ms(contract=contract), resolve_initial_uncertainty(contract=contract)
+    if isinstance(contract, dict):
+        wp_p = (contract.get('world_contract') or {}).get('params') if isinstance(contract.get('world_contract'), dict) else {}
+        sc = contract.get('scenario_contract') if isinstance(contract.get('scenario_contract'), dict) else {}
+        if meta['algo'] is None and contract.get('algo'): meta['algo'] = contract['algo']
+        for cand in (contract.get('num_envs'), contract.get('train_envs'), sc.get('train_envs')):
+            if cand: meta['train_envs'] = int(cand); break
+        for cand in (contract.get('horizon'), (wp_p or {}).get('horizon'), sc.get('horizon')):
+            if cand: meta['horizon'] = int(cand); break
     if train_dir is not None and train_dir.is_dir():
         wp = train_dir / 'wandb_three_sections_run.json'
         if wp.is_file():
             ws = json.loads(wp.read_text(encoding='utf8'))
             for k in ('algo', 'seed', 'horizon', 'train_envs', 'run_id', 'run_name', 'kaggle_account', 'num_param', 'max_gpu0_vram_gb', 'max_gpu1_vram_gb', 'completed_episodes'):
-                if ws.get(k) is not None:
-                    meta[k] = ws[k]
-        rc = train_dir / 'v424_runtime_contract.json'
-        if rc.is_file():
-            rc_data = json.loads(rc.read_text(encoding='utf8'))
-            if meta['algo'] is None and rc_data.get('algo'):
-                meta['algo'] = rc_data['algo']
-            if rc_data.get('num_envs'):
-                meta['train_envs'] = int(rc_data['num_envs'])
-            if rc_data.get('horizon'):
-                meta['horizon'] = int(rc_data['horizon'])
-
+                if ws.get(k) is not None: meta[k] = ws[k]
+        h_val = meta.get('horizon')
+        if not isinstance(h_val, (int, float)) or isinstance(h_val, bool) or int(h_val) <= 0:
+            raise ValueError('Missing positive horizon in runtime contract or wandb_three_sections_run.json')
+        h_int = int(h_val)
         diag_extra_by_step: dict[int, dict[str, Any]] = {}
         for row in _read_jsonl_or_shards(train_dir / 'training_diagnostics.jsonl'):
             pt = row.get('point', row)
@@ -238,9 +232,9 @@ def extract_scalar_series(train_dir: Path | None, eval_dir: Path | None = None) 
                 step = int(pt['Training/vector_step'])
                 ext = {k.removeprefix('Training/'): v for k, v in pt.items() if isinstance(k, str) and k.startswith('Training/')}
                 diag_extra_by_step[step] = ext
-                rec = _strict_scalar_dict({**pt, **{'Training/' + k: v for k, v in extract_train_network_scalars(ext, horizon=int(meta.get('horizon') or 200)).items()}})
+                rec = _strict_scalar_dict({**pt, **{'Training/' + k: v for k, v in extract_train_network_scalars(ext, horizon=h_int).items()}})
                 if WANDB_NET_KEYS:
-                    rec.update(_strict_scalar_dict({'Training/' + k: v for k, v in compute_derived_network_metrics(ext, step_extra=ext, total_targets=total_targets, packet_ttl_ms=packet_ttl_ms).items()}))
+                    rec.update(_strict_scalar_dict({'Training/' + k: v for k, v in compute_derived_network_metrics(ext, step_extra=ext, total_targets=total_targets, packet_ttl_ms=packet_ttl_ms, initial_uncertainty=init_u, default_episode_length=float(h_int)).items()}))
                 train_by_step[step] = rec
         derived_train_keys = {'Training/' + k for k in DERIVED_NET_KEYS}
         for row in _read_jsonl_or_shards(train_dir / 'fig10_training_windows.jsonl'):
@@ -309,11 +303,11 @@ def extract_scalar_series(train_dir: Path | None, eval_dir: Path | None = None) 
             if 'Training/vector_step' in pt:
                 step = int(pt['Training/vector_step'])
                 merged = {**{k: v for k, v in _strict_scalar_dict(pt).items() if step not in train_by_step or k.removeprefix('Training/') not in WANDB_NET_KEYS}, **train_by_step.get(step, {})}
-                train_by_step[step] = _backfill_spool_section(merged, pt, 'Training/', total_targets, packet_ttl_ms)
+                train_by_step[step] = _backfill_spool_section(merged, pt, 'Training/', total_targets, packet_ttl_ms, init_u, float(h_int))
             elif 'Evaluation/vector_step' in pt:
                 step = int(pt['Evaluation/vector_step'])
                 merged_e = {**{k: v for k, v in _strict_scalar_dict(pt).items() if step not in eval_by_step or k.removeprefix('Evaluation/') not in WANDB_NET_KEYS}, **eval_by_step.get(step, {})}
-                eval_by_step[step] = _backfill_spool_section(merged_e, pt, 'Evaluation/', total_targets, packet_ttl_ms)
+                eval_by_step[step] = _backfill_spool_section(merged_e, pt, 'Evaluation/', total_targets, packet_ttl_ms, init_u)
             elif 'Test/best_actor_step' in pt:
                 step_t, cur_step_t = int(pt['Test/best_actor_step']), int(test_point.get('Test/best_actor_step', -1)) if test_point is not None else -1
                 if test_point is not None and cur_step_t == step_t:
@@ -322,7 +316,7 @@ def extract_scalar_series(train_dir: Path | None, eval_dir: Path | None = None) 
                     merged_t = _strict_scalar_dict(pt)
                 else:
                     continue
-                test_point = _backfill_spool_section(merged_t, pt, 'Test/', total_targets, packet_ttl_ms)
+                test_point = _backfill_spool_section(merged_t, pt, 'Test/', total_targets, packet_ttl_ms, init_u)
     return {'meta': meta, 'training': [train_by_step[s] for s in sorted(train_by_step)], 'evaluation': [eval_by_step[s] for s in sorted(eval_by_step)], 'test': test_point, 'test_cdf': test_cdf}
 
 def deterministic_run_id(entity: str | None, project: str, run_name: str) -> str:
@@ -401,7 +395,9 @@ def push_scalars_to_wandb(
         resume='allow', mode='online', job_type='hf_to_wandb_scalar_bridge', save_code=False,
         config=cfg, settings=_build_strict_settings(wandb_module),
     )
-    horizon = int(series['meta'].get('horizon') or 200)
+    h_meta = series['meta'].get('horizon')
+    if not isinstance(h_meta, (int, float)) or isinstance(h_meta, bool) or int(h_meta) <= 0: raise ValueError('Missing positive horizon in series metadata')
+    horizon = int(h_meta)
     try:
         for h_ax in ('training_episodes', 'env_step', 'Training/vector_step', 'Evaluation/vector_step', 'Test/best_actor_step'):
             run.define_metric(h_ax, hidden=True)
@@ -457,7 +453,8 @@ def sync_once(args: argparse.Namespace) -> dict[str, Any]:
         series = extract_scalar_series(train_dir, eval_dir)
     algo = args.algo or series['meta'].get('algo') or 'matd3'
     seed_val = series['meta'].get('seed', 44)
-    horizon_val = series['meta'].get('horizon', 100)
+    horizon_val = series['meta'].get('horizon')
+    if not isinstance(horizon_val, (int, float)) or isinstance(horizon_val, bool) or int(horizon_val) <= 0: raise ValueError('Missing positive horizon in extracted run metadata')
     run_name = args.wandb_run_name or series['meta'].get('run_name') or f'{str(algo).upper()}-H{horizon_val}-S{seed_val}'
     run_id = args.wandb_run_id or series['meta'].get('run_id') or deterministic_run_id(args.entity, args.project, str(run_name))
     state_file = None if args.no_state else (args.state_file or _default_state_file(run_id))

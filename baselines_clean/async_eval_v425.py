@@ -165,8 +165,8 @@ class AsyncVal100DispatcherV425:
         self.out_dir = precomputed_val_dir(self.run_root)
         self.out_dir.mkdir(parents=True, exist_ok=True)
         self._active: dict | None = None
-        self._done_sha: set[str] = set()
-        self._failed_sha: set[str] = set()
+        self._done_sha: set[tuple[int, str]] = set()
+        self._failed_sha: set[tuple[int, str]] = set()
         self._on_results = on_results
         self.completed_count = 0
 
@@ -182,7 +182,7 @@ class AsyncVal100DispatcherV425:
         snaps = active['snapshots']
         if code != 0:
             for s in snaps:
-                self._failed_sha.add(s['sha256'])
+                self._failed_sha.add((int(s['vector_step']), str(s['sha256'])))
             print(json.dumps(dict(
                 phase='async_val_warning', device=self.device, exit_code=code,
                 actor_steps=[s['vector_step'] for s in snaps],
@@ -200,13 +200,20 @@ class AsyncVal100DispatcherV425:
                     or not isinstance(result.get('results'), list)
                     or len(result['results']) != len(snaps)):
                 raise ValueError('Async eval wave identity/results mismatch')
-            harvested_rows: list[dict] = []
+            validated: list[tuple[dict, dict]] = []
             for row, snap in zip(result['results'], snaps):
-                if row.get('actor_sha256') != snap['sha256']:
-                    raise ValueError('Async eval row sha256 mismatch')
+                if (not isinstance(row, dict)
+                        or row.get('actor_sha256') != snap['sha256']
+                        or row.get('vector_step') != snap['vector_step']
+                        or row.get('batchnorm_buffers_unchanged') is not True
+                        or not isinstance(row.get('metrics'), dict)):
+                    raise ValueError('Async eval row contract/identity mismatch')
+                validated.append((row, snap))
+            harvested_rows: list[dict] = []
+            for row, snap in validated:
                 dest = self.out_dir / f'validation_step{int(row["vector_step"]):08d}.json'
                 _atomic_json(dest, row)
-                self._done_sha.add(snap['sha256'])
+                self._done_sha.add((int(snap['vector_step']), str(snap['sha256'])))
                 self.completed_count += 1
                 harvested_rows.append(row)
             if self._on_results is not None and harvested_rows:
@@ -224,7 +231,7 @@ class AsyncVal100DispatcherV425:
             )), flush=True)
         except Exception as exc:
             for s in snaps:
-                self._failed_sha.add(s['sha256'])
+                self._failed_sha.add((int(s['vector_step']), str(s['sha256'])))
             print(json.dumps(dict(
                 phase='async_val_warning', device=self.device, error=str(exc),
                 actor_steps=[s['vector_step'] for s in snaps],
@@ -234,15 +241,15 @@ class AsyncVal100DispatcherV425:
         """Non-blocking check to harvest completed async wave results immediately."""
         self._harvest_if_ready(wait=False)
 
-    def maybe_poll_and_dispatch(self, bank_manifest: dict) -> bool:
-        """Poll any active worker and launch a new wave when batch_size actors are ready."""
+    def maybe_poll_and_dispatch(self, bank_manifest: dict, *, flush: bool = False) -> bool:
+        """Poll any active worker and launch a new wave when batch_size actors are ready (or any when flush=True)."""
         self._harvest_if_ready(wait=False)
         if self._active is not None:
             return False
         pending = []
         for snap in bank_manifest.get('snapshots', []):
-            sha = snap['sha256']
-            if sha in self._done_sha or sha in self._failed_sha:
+            key = (int(snap['vector_step']), str(snap['sha256']))
+            if key in self._done_sha or key in self._failed_sha:
                 continue
             existing = load_verified_precomputed_val(
                 self.run_root, snapshot=snap, evaluator=self.evaluator,
@@ -251,10 +258,10 @@ class AsyncVal100DispatcherV425:
                 episodes=self.episodes, seed=self.seed,
             )
             if existing is not None:
-                self._done_sha.add(sha)
+                self._done_sha.add(key)
                 continue
             pending.append(snap)
-        if len(pending) < self.batch_size:
+        if not pending or (not flush and len(pending) < self.batch_size):
             return False
         batch = pending[:self.batch_size]
         bank_meta = {k: v for k, v in bank_manifest.items() if k != 'snapshots'}
@@ -280,7 +287,9 @@ class AsyncVal100DispatcherV425:
             dev_tag = self.device.replace(':', '_')
             leaf = f'async_{dev_tag}'
             base_cache = Path(env.get('WARP_CACHE_PATH') or (self.run_root / 'evaluation_workers_v425' / 'warp_cache'))
-            env['WARP_CACHE_PATH'] = str((base_cache if base_cache.name == leaf else base_cache / leaf).resolve())
+            warp_cache_dir = (base_cache if base_cache.name == leaf else base_cache / leaf).resolve()
+            warp_cache_dir.mkdir(parents=True, exist_ok=True)
+            env['WARP_CACHE_PATH'] = str(warp_cache_dir)
         with log_path.open('wb') as log:
             proc = subprocess.Popen(
                 [sys.executable, '-u', '-m', 'scripts.eval_pool4000.wave_process_v425',
