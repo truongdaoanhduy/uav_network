@@ -240,7 +240,7 @@ def extract_scalar_series(train_dir: Path | None, eval_dir: Path | None = None) 
                 diag_extra_by_step[step] = ext
                 rec = _strict_scalar_dict({**pt, **{'Training/' + k: v for k, v in extract_train_network_scalars(ext, horizon=int(meta.get('horizon') or 200)).items()}})
                 if WANDB_NET_KEYS:
-                    rec.update(_strict_scalar_dict({'Training/' + k: v for k, v in compute_derived_network_metrics({}, step_extra=ext, total_targets=total_targets, packet_ttl_ms=packet_ttl_ms).items()}))
+                    rec.update(_strict_scalar_dict({'Training/' + k: v for k, v in compute_derived_network_metrics(ext, step_extra=ext, total_targets=total_targets, packet_ttl_ms=packet_ttl_ms).items()}))
                 train_by_step[step] = rec
         derived_train_keys = {'Training/' + k for k in DERIVED_NET_KEYS}
         for row in _read_jsonl_or_shards(train_dir / 'fig10_training_windows.jsonl'):

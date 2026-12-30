@@ -309,3 +309,29 @@ def test_live_and_bridge_only_publish_two_network_metrics_per_phase(tmp_path):
         assert {k for k, _ in run.defined if k.startswith('Test/')} == set(point('Test', curves))
         assert all('env_step' in row and 'training_episodes' in row for row in run.logged)
     assert series['test_cdf'] == cdf and 'Test/pdr_weighted_pct' in series['test']
+
+
+def test_training_diagnostics_only_emits_new_convergence_metrics(tmp_path):
+    td = tmp_path / 'train'
+    td.mkdir()
+    rec = {
+        'schema': 'V421_TRAINING_DIAGNOSTICS_1',
+        'step': 50,
+        'point': {
+            'Training/vector_step': 50.0,
+            'Training/episode_length': 200.0,
+            'Training/gcs_confirmed_targets': 15.0,
+            'Training/gcs_uncertainty_sum': 160.0,
+            'Training/gcs_matured_pdr_pct': 95.0,
+            'Training/net_gcs_bits_events': 1500.0,
+            'Training/net_gcs_arrivals_events': 1.5,
+        },
+    }
+    (td / 'training_diagnostics.jsonl').write_text(json.dumps(rec) + '\n', encoding='utf-8')
+    import pytest
+    series = extract_scalar_series(td, None)
+    assert len(series['training']) == 1
+    row = series['training'][0]
+    assert row['Training/comm_cost_kbit_per_target'] == pytest.approx(20.0)
+    assert row['Training/info_bandwidth_eff'] == pytest.approx(240.0 / 300.0)
+    assert row['Training/recon_pdr_pct'] == pytest.approx(100.0 * 0.95 * (240.0 / 400.0))
