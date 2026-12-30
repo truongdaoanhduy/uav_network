@@ -339,3 +339,9 @@ def test_a1_a2_a3_a4_a5_second_pass_audit_regressions(tmp_path):
     assert 'read_jsonl_lines(root/\'validation_snapshots.jsonl\')' in pl_src
     assert 'initial_uncertainty=_iu, horizon=_h' in pl_src
     assert 'HUGGING_FACE_HUB_TOKEN' in sy_src
+
+
+def test_a7_worker_v424_forwards_probe_target_count():
+    from pathlib import Path
+    w_src = (Path(__file__).resolve().parent.parent / 'scripts/eval_pool4000/worker_v424.py').read_text(encoding='utf8')
+    assert 'summarize_episode_rows(records, target_count=probe.target_count)' in w_src

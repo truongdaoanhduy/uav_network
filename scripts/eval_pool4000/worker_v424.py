@@ -148,7 +148,7 @@ def evaluate_wave_local(bank_dir, bank, architecture, snapshots, *, device, epis
             results.append(dict(vector_step=snapshot['vector_step'],
                 actor_sha256=snapshot['sha256'], requested_episodes=episodes,
                 eval_seed_base=seed, eval_batch_envs=episodes,
-                allocated_envs=size, metrics=summarize_episode_rows(records),
+                allocated_envs=size, metrics=summarize_episode_rows(records, target_count=probe.target_count),
                 actor_layout=f'pool{len(states)}x{actor_episodes}',
                 batchnorm_buffers_unchanged=True, evaluation_source_digest=evaluator,
                 world_contract=architecture['world_contract'],
