@@ -12,6 +12,8 @@ from scripts.eval_pool4000.seed_metadata_v421 import case_seeds, independent_met
 def build_model(architecture, device):
     from baselines_clean.models_v424 import MATD3V424, MATD3ConfigV424
     from baselines_clean.masac_batchnorm_v423 import BatchNormMASACV423, BatchNormMASACConfigV423
+    from baselines_clean.maddpg_v426 import MADDPGV426, MADDPGConfigV426
+    from baselines_clean.mappo_v426 import MAPPOV426, MAPPOConfigV426
     cfg = dict(architecture['model_config'])
     cfg['hidden_dims'] = tuple(cfg['hidden_dims'])
     if cfg['experiment_version'] != 'V424_HARD_BOUNDARY_ZHANG_MAX_1':
@@ -20,6 +22,10 @@ def build_model(architecture, device):
         return MATD3V424(config=MATD3ConfigV424(**cfg), device=device)
     if architecture['algo'] == 'masac':
         return BatchNormMASACV423(config=BatchNormMASACConfigV423(**cfg), device=device)
+    if architecture['algo'] == 'maddpg':
+        return MADDPGV426(config=MADDPGConfigV426(**cfg), device=device)
+    if architecture['algo'] == 'mappo':
+        return MAPPOV426(config=MAPPOConfigV426(**cfg), device=device)
     raise ValueError('Unknown V424 algorithm')
 
 
@@ -79,7 +85,7 @@ def evaluate_wave_local(bank_dir, bank, architecture, snapshots, *, device, epis
             raise ValueError('V424 actor step mismatch')
         if architecture['model_config'].get('project_xy', False):
             raise ValueError('V424 box_tanh requires project_xy=False')
-        if architecture['algo'] == 'matd3':
+        if architecture['algo'] in ('matd3', 'maddpg'):
             mapping=snapshot.get('xy_mapping_v424', architecture['model_config']['xy_mapping_v424'])
             if mapping!='box_tanh':
                 raise ValueError('V424 actor mapping must be box_tanh (BenchMARL/original tanh)')

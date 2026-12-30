@@ -62,7 +62,7 @@ ALIVE_OBS_INDEX: int = 9
 NUM_AGENTS_DEFAULT: int = 6
 DISC_DIM_DEFAULT: int = 8  # 0=SILENT, 1..6=UAV0..5, 7=GCS
 
-ALL_ALGOS: Tuple[str, ...] = ("matd3", "masac")
+ALL_ALGOS: Tuple[str, ...] = ("matd3", "masac", "maddpg", "mappo")
 FULL_CKPT_SCHEMA: str = "V395_UNIFIED_E2E_FULL_SESSION"
 
 # Immutable training contract: allow increasing --outer-steps and changing

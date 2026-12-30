@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Kaggle 2xT4 single-algorithm-per-session runner:
-#   - 1 algorithm per session (ALGO=matd3 or ALGO=masac) for ~20 GB disk safety
+#   - 1 algorithm per session (ALGO=matd3, masac, maddpg, or mappo) for ~20 GB disk safety
 #   - Dual-GPU 2xT4 utilization:
 #       * Training on DEVICE (cuda:0) + non-blocking Async Val100 on secondary GPU (cuda:1) via ASYNC_EVAL_DEVICE=auto
 #       * Remaining Val100 & Top20 waves dispatched concurrently across both GPUs via GPU_DEVICES=auto

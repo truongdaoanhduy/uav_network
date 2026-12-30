@@ -24,7 +24,7 @@ class HealthDiagnosticsV424:
         # This is a probe of the current actor on the latest rollout observations,
         # not an estimate of all executed actions during this logging window.
         from baselines_clean.matd3_benchmarl_fp32 import CanonicalMATD3FP32
-        if isinstance(model, CanonicalMATD3FP32):
+        if isinstance(model, CanonicalMATD3FP32) or getattr(model, "_is_deterministic_actor", False):
             with batchnorm_inference(model.actor):
                 action, _, pre_act = model.actor(obs, return_preactivation=True)
             xy_norm = action[..., :2].norm(dim=-1)
@@ -51,12 +51,15 @@ class HealthDiagnosticsV424:
                     squared.add_((value-buffers[key]).square().sum())
                     elements += value.numel()
         n, oob, collisions = self.counts.unbind()
-        bn_drift = (squared/elements).sqrt() if elements > 0 else torch.full_like(projected, float("nan"))
+        bn_drift = (squared/elements).sqrt() if elements > 0 else torch.zeros_like(projected)
         measured = torch.stack((n.clone(), (n>0).float(),
             100.*oob/n.clamp_min(1.), 100.*collisions/n.clamp_min(1.),
             denominator, projected, radial_sat, bn_drift)).cpu().tolist()
         self.counts.zero_()
-        return dict(zip(("alive_uav_steps", "health_exposure_valid",
+        out = dict(zip(("alive_uav_steps", "health_exposure_valid",
             "oob_per_100_alive_steps", "collision_per_100_alive_steps",
             "policy_probe_alive_count", "policy_probe_xy_projection_rate",
             "policy_probe_radial_sat_rate", "bn_running_stats_rms_drift"), measured))
+        if elements == 0:
+            out.pop("bn_running_stats_rms_drift", None)
+        return out

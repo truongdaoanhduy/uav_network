@@ -13,7 +13,8 @@ from baselines_clean.runtime_v424 import make_world_v424, close_world_v424
 from baselines_clean.models_v424 import build_model_v424
 from baselines_clean.provenance_v424 import world_contract_v424
 from baselines_clean.health_diagnostics_v424 import HealthDiagnosticsV424
-from baselines_clean.unified_e2e_agents_v414 import build_replay_buffer, sample_uniform_warmup_actions
+from baselines_clean.unified_e2e_agents_v414 import sample_uniform_warmup_actions
+from baselines_clean.mappo_training_v426 import build_training_buffer_v426, mappo_record_and_maybe_update_v426
 from baselines_clean.unified_e2e_common_v414 import resolve_device, _baseline_source_digest, _atomic_torch_save
 from baselines_clean.unified_e2e_checkpoint_v414 import save_full_checkpoint
 from baselines_clean.session_resume_v424 import load_full_checkpoint_v424
@@ -42,9 +43,9 @@ def effective_args(cli, config):
         actor_snapshot_every=config.actor_snapshot_stride, training_fig10_metrics=True,
         training_top20=True,
         xy_geometry='box',
-        pre_tanh_reg=(float(config.pre_tanh_reg) if cli.algo == 'matd3' else 0.),
+        pre_tanh_reg=(float(config.pre_tanh_reg) if cli.algo in ('matd3', 'maddpg') else 0.),
         reward_scale=float(config.reward_scale),
-        warmup_outer_steps=4)
+        warmup_outer_steps=(0 if cli.algo == 'mappo' else 4))
     if cli.profile == 'smoke':
         args.__dict__.update(num_envs=2, batch_size=8, replay_capacity=64,
             horizon=8, eval_horizon=8, actor_snapshot_every=4, log_interval=4,
@@ -95,17 +96,25 @@ def run(cli, config):
                          lambda_b=config.lambda_b, w_aoi=config.w_aoi)
     env.strict_host_checks = bool(args.strict_host_checks)
     try:
-        model_extra = (dict(pre_tanh_reg=float(config.pre_tanh_reg),
-                            reward_scale=float(config.reward_scale))
-                       if args.algo == 'matd3'
-                       else dict(reward_scale=float(config.reward_scale)))
+        if args.algo in ('matd3', 'maddpg'):
+            model_extra = dict(pre_tanh_reg=float(config.pre_tanh_reg),
+                               reward_scale=float(config.reward_scale))
+        elif args.algo == 'mappo':
+            model_extra = dict(
+                reward_scale=float(config.reward_scale),
+                rollout_steps=(4 if cli.profile == 'smoke' else 50),
+                ppo_epochs=(2 if cli.profile == 'smoke' else 5),
+                num_minibatches=(2 if cli.profile == 'smoke' else 4),
+            )
+        else:
+            model_extra = dict(reward_scale=float(config.reward_scale))
         model = build_model_v424(args.algo, device=device, num_agents=6,
             obs_dim=91, cont_dim=5, disc_dim=8,
-            hidden_norm=config.hidden_norm, tau=float(config.tau),
+            hidden_norm=('layernorm' if args.algo == 'mappo' else config.hidden_norm),
+            tau=float(config.tau),
             xy_mapping=(cli.xy_mapping or config.matd3_xy_mapping),
             **model_extra)
-        replay = build_replay_buffer(args.num_envs, args.replay_steps_per_env, 6,
-                                    91, 5, 8, device, boundary_capacity=int(args.boundary_capacity))
+        replay = build_training_buffer_v426(args, model, device)
         health = HealthDiagnosticsV424(device)
         start = updates = completed = 0
         hook = capture = banks = async_eval = blackout_capture = None
@@ -254,7 +263,9 @@ def run(cli, config):
             if (max_outer is not None and step >= max_outer) or (target_eps is not None and completed >= target_eps) or stopped[0]:
                 break
             step += 1
-            if step <= args.warmup_outer_steps:
+            if args.algo == 'mappo':
+                cont, disc, u_cont, old_lp, val_step = model.act_with_info(obs, explore=True)
+            elif step <= args.warmup_outer_steps:
                 cont, disc = sample_uniform_warmup_actions(obs, model.adapter, 8, xy_geometry=model.xy_geometry)
             else:
                 cont, disc = model.act(obs, explore=True)
@@ -294,13 +305,25 @@ def run(cli, config):
                 (trunc.to(torch.bool) | stagger_mask).to(trunc.dtype)
                 if stagger_mask is not None else trunc
             )
-            replay.add_step(obs=obs, act_cont=cont, act_disc=disc, reward=reward,
-                            next_obs=nxt, terminated=term, truncated=replay_trunc)
+            if args.algo == 'mappo':
+                last_ppo, ppo_inc = mappo_record_and_maybe_update_v426(
+                    model, replay, obs=obs, u_cont=u_cont, cont=cont, disc=disc,
+                    old_log_prob=old_lp, values=val_step, nxt=nxt, reward=reward,
+                    terminated=term, truncated=replay_trunc,
+                )
+            else:
+                replay.add_step(obs=obs, act_cont=cont, act_disc=disc, reward=reward,
+                                next_obs=nxt, terminated=term, truncated=replay_trunc)
             obs = info['reset_obs']; completed_delta.add_(done.sum(dtype=torch.int64))
             if stagger_mask is not None:
                 obs = apply_stagger_reset_v425(env, obs, stagger_mask, fig=fig, rollout=hook.rollout)
             reward_sum += reward.mean(); window_steps += 1
-            if step > args.warmup_outer_steps and len(replay) >= args.batch_size:
+            if args.algo == 'mappo':
+                if last_ppo is not None:
+                    last = last_ppo
+                    invalid_learner_acc = invalid_learner_acc | (~torch.stack(list(last.values())).isfinite().all())
+                    hook.update(last); updates += ppo_inc
+            elif step > args.warmup_outer_steps and len(replay) >= args.batch_size:
                 for _ in range(args.utd):
                     last = model.update(replay.sample(args.batch_size))
                     invalid_learner_acc = invalid_learner_acc | (~torch.stack(list(last.values())).isfinite().all())
