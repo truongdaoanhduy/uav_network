@@ -33,7 +33,7 @@ def test_group2_fanet_metrics_all_sections():
         'ss_penalized_e2e_delay_ms',
         *WANDB_NET_KEYS,
     )
-    assert WANDB_NET_KEYS == ('gcs_payload_pct', 'direct_ack_phy_fail_pct', 'gcs_payload_bps')
+    assert WANDB_NET_KEYS == ('gcs_payload_pct', 'direct_ack_phy_fail_pct', 'gcs_payload_bps', 'comm_cost_kbit_per_target', 'info_bandwidth_eff', 'recon_pdr_pct')
     assert PACKET_TTL_MS == pytest.approx(10_000.0)
     assert STEADY_STATE_START_S == pytest.approx(15.0)
     assert TOTAL_TARGETS == pytest.approx(25.0)

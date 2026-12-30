@@ -148,7 +148,7 @@ def _backfill_spool_section(
     if WANDB_NET_KEYS:
         is_ep = prefix in ('Evaluation/', 'Test/')
         derived = compute_derived_network_metrics(
-            {}, diagnostics=ext if is_ep else None, step_extra=None if is_ep else ext,
+            ext, diagnostics=ext if is_ep else None, step_extra=None if is_ep else ext,
             total_targets=total_targets, packet_ttl_ms=packet_ttl_ms)
         arr_key = 'sum_net_gcs_arrivals_events' if is_ep else 'net_gcs_arrivals_events'
         if arr_key in ext and 'gcs_payload_pct' not in derived:

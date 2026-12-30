@@ -199,6 +199,7 @@ def test_gcs_payload_pct_small_sample_gate_and_online_allowlist():
     assert ONLINE_CURVE_KEYS == (
         'episode_return', 'gcs_confirmed_targets', 'gcs_uncertainty_sum',
         'safety_violations', 'gcs_payload_pct',
+        'comm_cost_kbit_per_target', 'info_bandwidth_eff', 'recon_pdr_pct',
     )
     assert ONLINE_TEST_KEYS == ONLINE_CURVE_KEYS
 
@@ -259,3 +260,33 @@ def test_bridge_scrubs_stale_spool_gcs_payload_pct_below_eval_gate(tmp_path: Pat
     series = extract_scalar_series(train_dir=train_dir, eval_dir=None)
     assert len(series['evaluation']) == 1
     assert 'Evaluation/gcs_payload_pct' not in series['evaluation'][0]
+
+
+def test_three_new_convergence_network_metrics_train_and_eval():
+    # Eval/Test episode-sum path
+    summ_ev = {
+        'mean_episode_length': 200,
+        'mean_gcs_true_targets': 15.0,
+        'mean_gcs_uncertainty_sum': 160.0,
+        'gcs_matured_pdr_pct': 95.0,
+    }
+    diag_ev = {'sum_net_gcs_arrivals_events': 300.0, 'sum_net_gcs_bits_events': 300_000.0}
+    res_ev = compute_derived_network_metrics(summ_ev, diagnostics=diag_ev)
+    assert res_ev['comm_cost_kbit_per_target'] == pytest.approx(20.0)
+    assert res_ev['info_bandwidth_eff'] == pytest.approx(240.0 / 300.0)
+    assert res_ev['recon_pdr_pct'] == pytest.approx(100.0 * 0.95 * (240.0 / 400.0))
+
+    # Gate targets < 1.0 so step=0 never explodes comm_cost_kbit_per_target
+    res_low_tgt = compute_derived_network_metrics(
+        {**summ_ev, 'mean_gcs_true_targets': 0.2}, diagnostics=diag_ev
+    )
+    assert 'comm_cost_kbit_per_target' not in res_low_tgt
+    assert 'info_bandwidth_eff' in res_low_tgt
+
+    # Training per-step path scales net_gcs_bits_events by mean_episode_length
+    res_tr = compute_derived_network_metrics(
+        summ_ev, step_extra={'net_gcs_arrivals_events': 1.5, 'net_gcs_bits_events': 1500.0}
+    )
+    assert res_tr['comm_cost_kbit_per_target'] == pytest.approx(20.0)
+    assert res_tr['info_bandwidth_eff'] == pytest.approx(240.0 / 300.0)
+    assert res_tr['recon_pdr_pct'] == pytest.approx(100.0 * 0.95 * (240.0 / 400.0))

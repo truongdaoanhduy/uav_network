@@ -212,11 +212,17 @@ def resolve_steady_state_start_s(
     return fallback
 
 # Passive counters for local replay and export. Online history is narrower.
-WANDB_NET_KEYS = ('gcs_payload_pct', 'direct_ack_phy_fail_pct', 'gcs_payload_bps')
+WANDB_NET_KEYS = (
+    'gcs_payload_pct', 'direct_ack_phy_fail_pct', 'gcs_payload_bps',
+    'comm_cost_kbit_per_target', 'info_bandwidth_eff', 'recon_pdr_pct',
+)
 
 # Use the same phase-specific allowlist for live runs, retries and HF replay.
 _TASK_KEYS = ('episode_return', 'gcs_confirmed_targets', 'gcs_uncertainty_sum', 'safety_violations')
-ONLINE_CURVE_KEYS = (*_TASK_KEYS, 'gcs_payload_pct')
+ONLINE_CURVE_KEYS = (
+    *_TASK_KEYS, 'gcs_payload_pct',
+    'comm_cost_kbit_per_target', 'info_bandwidth_eff', 'recon_pdr_pct',
+)
 ONLINE_TEST_KEYS = ONLINE_CURVE_KEYS
 _ONLINE_KEYS = frozenset(
     {'Training/vector_step', 'Evaluation/vector_step', 'Test/best_actor_step',
@@ -240,6 +246,8 @@ except ModuleNotFoundError:  # Lightweight HF replay without the simulator packa
 # Gate tiny-sample payload ratios (e.g., step=0 random init with ~3 pkts/ep).
 MIN_GCS_PAYLOAD_ARRIVALS_PER_EP = 20.0
 MIN_GCS_PAYLOAD_ARRIVALS_PER_STEP = 0.1
+INITIAL_UNCERTAINTY_SUM = 400.0
+MIN_CONFIRMED_TARGETS_FOR_COST = 1.0
 
 
 def _delivery_scalars(
@@ -372,8 +380,13 @@ def compute_derived_network_metrics(
     )
     targets = _resolve_summary_scalar(
         summ, ext,
-        ('mean_gcs_true_targets', 'gcs_true_targets'),
+        ('mean_gcs_true_targets', 'gcs_true_targets', 'gcs_confirmed_targets'),
         'gcs_confirmed_targets',
+    )
+    uncertainty = _resolve_summary_scalar(
+        summ, ext,
+        ('mean_gcs_uncertainty_sum', 'gcs_uncertainty_sum'),
+        'gcs_uncertainty_sum',
     )
     delay_ms = _resolve_summary_scalar(
         summ, ext,
@@ -393,6 +406,28 @@ def compute_derived_network_metrics(
     ):
         cov = min(1.0, max(0.0, targets / valid_targets))
         out['task_norm_comm_eff'] = p * cov
+
+    # 2b) Convergence-oriented FANET coupled metrics (unified across Train/Eval/Test).
+    if diag:
+        ep_bits = _nonneg(diag.get('sum_net_gcs_bits_events'))
+        arr_chk = _nonneg(diag.get('sum_net_gcs_arrivals_events'))
+        min_arr = MIN_GCS_PAYLOAD_ARRIVALS_PER_EP
+    else:
+        sb = _nonneg(ext.get('net_gcs_bits_events'))
+        ep_len = _pos(summ.get('mean_episode_length', summ.get('episode_length')))
+        ep_bits = sb * ep_len if sb is not None and ep_len is not None else None
+        arr_chk = _nonneg(ext.get('net_gcs_arrivals_events'))
+        min_arr = MIN_GCS_PAYLOAD_ARRIVALS_PER_STEP
+    kbit = ep_bits / 1000.0 if ep_bits is not None and ep_bits > 0.0 else None
+    arr_ok = arr_chk is not None and arr_chk >= min_arr
+    if kbit is not None and arr_ok and targets is not None and targets >= MIN_CONFIRMED_TARGETS_FOR_COST:
+        out['comm_cost_kbit_per_target'] = kbit / targets
+    if uncertainty is not None and uncertainty <= INITIAL_UNCERTAINTY_SUM + 1e-6:
+        delta_u = max(0.0, INITIAL_UNCERTAINTY_SUM - uncertainty)
+        if kbit is not None and arr_ok:
+            out['info_bandwidth_eff'] = delta_u / kbit
+        if p is not None:
+            out['recon_pdr_pct'] = 100.0 * p * (delta_u / INITIAL_UNCERTAINTY_SUM)
 
     if p is not None and valid_ttl_ms is not None:
         if p == 0.0:
