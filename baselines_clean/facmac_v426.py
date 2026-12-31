@@ -30,6 +30,7 @@ from baselines_clean.hidden_norm_v421 import (
     normalized_copy,
 )
 from baselines_clean.learner_diagnostics_v420 import critic_diagnostics, policy_diagnostics
+from baselines_clean.pre_tanh_regularization_v420 import masked_pre_tanh_penalty, pre_tanh_xy_statistics
 from baselines_clean.matd3_components_v414 import (
     Neighbor82ActionAdapter,
     _BatchedEnsembleMLP,
@@ -284,6 +285,11 @@ class FACMACV426(nn.Module):
         self.target_actor = copy.deepcopy(self.actor).requires_grad_(False)
         self.target_critic = copy.deepcopy(self.critic).requires_grad_(False)
         self.register_buffer("_agent_mask_eye", torch.eye(self.num_agents, dtype=torch.bool))
+        self.register_buffer(
+            "_learned_cont_mask",
+            torch.tensor(self.adapter.learned_cont_mask, dtype=torch.float32),
+            persistent=False,
+        )
         self.to(self.device)
         self.target_actor.eval()
         self.target_critic.eval()
@@ -340,7 +346,7 @@ class FACMACV426(nn.Module):
             if explore:
                 sigma = self.cfg.expl_noise if noise_scale is None else float(noise_scale)
                 if sigma > 0.0:
-                    raw_cont = raw_cont + torch.randn_like(raw_cont) * sigma
+                    raw_cont = (raw_cont + torch.randn_like(raw_cont) * sigma).clamp(-1.0, 1.0)
             act_cont = self.adapter.apply_continuous(raw_cont, alive)
             if self.disc_dim > 0:
                 assert disc_logits is not None
@@ -424,9 +430,11 @@ class FACMACV426(nn.Module):
                 pi_agent_q_in = self._pack_agent_q_in(obs, pi_cont, pi_disc_oh)
                 q_pi = self.critic.q_tot_forward(pi_agent_q_in, state, valid_agent)
                 actor_loss = -(q_pi * w).sum() / w.sum().clamp_min(1.0)
+                pre_pen = masked_pre_tanh_penalty(
+                    pre_act if float(self.cfg.pre_tanh_reg) > 0.0 else pre_act.detach(),
+                    valid_agent, self._learned_cont_mask, share_actor=self.share_actor,
+                )
                 if float(self.cfg.pre_tanh_reg) > 0.0:
-                    m_a = valid_agent.to(torch.float32)
-                    pre_pen = (pre_act.square().mean(dim=-1) * m_a).sum() / m_a.sum().clamp_min(1.0)
                     actor_loss = actor_loss + float(self.cfg.pre_tanh_reg) * pre_pen
                 self.actor_opt.zero_grad(set_to_none=True)
                 actor_loss.backward()
@@ -453,6 +461,7 @@ class FACMACV426(nn.Module):
                 pi_disc_idx.detach() if pi_disc_idx is not None else None,
                 p_min_w=self.cfg.p_min_w, p_max_w=self.cfg.p_max_w,
             ),
+            **pre_tanh_xy_statistics(pre_act.detach(), raw_cont.detach(), valid_agent),
             "critic_loss": critic_loss.detach(),
             "actor_loss": actor_loss.detach(),
             "actor_updated": torch.tensor(True, dtype=torch.bool, device=self.device),
