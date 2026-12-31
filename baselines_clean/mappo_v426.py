@@ -195,6 +195,7 @@ class MAPPOV426(nn.Module):
             "_learned_cont_mask",
             torch.tensor(self.adapter.learned_cont_mask, dtype=torch.bool),
         )
+        self._all_cont_learned: bool = bool(all(self.adapter.learned_cont_mask))
 
         self.actor = _MASACActor(
             num_agents=self.num_agents,
@@ -229,7 +230,7 @@ class MAPPOV426(nn.Module):
         log_det = 2.0 * (_LOG_2 - u_cont - F.softplus(-2.0 * u_cont))
         per_dim_lp = log_gauss - log_det
         per_dim_ent = log_std + 0.5 * (1.0 + _LOG_2PI)
-        if not bool(self._learned_cont_mask.all()):
+        if not self._all_cont_learned:
             mask_f = self._learned_cont_mask.to(dtype=torch.float32)
             per_dim_lp = per_dim_lp * mask_f
             per_dim_ent = per_dim_ent * mask_f
