@@ -57,9 +57,9 @@ class MAPPOConfigV426:
     entropy_coef: float = 0.01
     use_value_norm: bool = True
     normalize_advantage: bool = True
-    rollout_steps: int = 50
-    ppo_epochs: int = 5
-    num_minibatches: int = 4
+    rollout_steps: int = 128
+    ppo_epochs: int = 8
+    num_minibatches: int = 64
     actor_lr: float = 3e-4
     critic_lr: float = 3e-4
     grad_clip_norm: float = 10.0
@@ -81,7 +81,7 @@ class MAPPOConfigV426:
 class ValueNormFP32(nn.Module):
     """Zero-sync FP32 running mean/std normalizer for PPO value targets."""
 
-    def __init__(self, beta: float = 0.99999, epsilon: float = 1e-5) -> None:
+    def __init__(self, beta: float = 0.999, epsilon: float = 1e-5) -> None:
         super().__init__()
         self.beta = float(beta)
         self.epsilon = float(epsilon)
@@ -93,7 +93,7 @@ class ValueNormFP32(nn.Module):
         debiased = self.debiasing_term.clamp_min(self.epsilon)
         mean = self.running_mean / debiased
         mean_sq = self.running_mean_sq / debiased
-        var = (mean_sq - mean * mean).clamp_min(1e-2)
+        var = (mean_sq - mean * mean).clamp_min(1e-6)
         active = self.debiasing_term >= self.epsilon
         eff_mean = torch.where(active, mean, torch.zeros_like(mean))
         eff_std = torch.where(active, var.sqrt(), torch.ones_like(var))
@@ -276,6 +276,7 @@ class MAPPOV426(nn.Module):
             disc_oh = F.one_hot(disc_idx, self.disc_dim).to(dtype=torch.float32)
             _, act_disc = self.adapter.apply_discrete_dead_mask(disc_oh, disc_idx, alive)
             log_prob_d = log_probs_d.gather(-1, act_disc.unsqueeze(-1)).squeeze(-1)
+            act_disc = act_disc.to(dtype=torch.uint8)
             log_prob = torch.where(alive, log_prob_c + log_prob_d, torch.zeros_like(log_prob_c))
         else:
             act_disc = None
@@ -316,7 +317,7 @@ class MAPPOV426(nn.Module):
             log_probs_d = F.log_softmax(masked_logits, dim=-1)
             probs_d = F.softmax(masked_logits, dim=-1)
             safe_lp_d = torch.where(valid_disc, log_probs_d, torch.zeros_like(log_probs_d))
-            log_prob_d = safe_lp_d.gather(-1, act_disc.unsqueeze(-1)).squeeze(-1)
+            log_prob_d = safe_lp_d.gather(-1, act_disc.to(dtype=torch.int64).unsqueeze(-1)).squeeze(-1)
             ent_d = -(probs_d * safe_lp_d).sum(dim=-1)
             log_prob = torch.where(alive, log_prob_c + log_prob_d, torch.zeros_like(log_prob_c))
         else:

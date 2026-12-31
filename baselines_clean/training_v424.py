@@ -102,9 +102,9 @@ def run(cli, config):
         elif args.algo == 'mappo':
             model_extra = dict(
                 reward_scale=float(config.reward_scale),
-                rollout_steps=(4 if cli.profile == 'smoke' else 50),
-                ppo_epochs=(2 if cli.profile == 'smoke' else 5),
-                num_minibatches=(2 if cli.profile == 'smoke' else 4),
+                rollout_steps=(4 if cli.profile == 'smoke' else 128),
+                ppo_epochs=(2 if cli.profile == 'smoke' else 8),
+                num_minibatches=(2 if cli.profile == 'smoke' else 64),
             )
         else:
             model_extra = dict(reward_scale=float(config.reward_scale))
