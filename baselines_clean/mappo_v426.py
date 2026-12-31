@@ -51,7 +51,7 @@ class MAPPOConfigV426:
     clip_eps: float = 0.2
     value_clip_eps: float = 0.2
     use_clipped_value_loss: bool = True
-    use_huber_loss: bool = True
+    use_huber_loss: bool = False
     huber_delta: float = 10.0
     value_loss_coef: float = 0.5
     entropy_coef: float = 0.01
@@ -62,7 +62,7 @@ class MAPPOConfigV426:
     num_minibatches: int = 64
     actor_lr: float = 3e-4
     critic_lr: float = 3e-4
-    grad_clip_norm: float = 10.0
+    grad_clip_norm: float = 0.5
     reward_scale: float = 0.001
     tau: float = 0.01
     motion_dim: int = 2
