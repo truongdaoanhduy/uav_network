@@ -79,7 +79,7 @@ WANDB_EVAL_CORE=(
 )
 WANDB_TEST_CORE=(
     'episode_return','gcs_confirmed_targets','gcs_uncertainty_sum','safety_violations',
-    'gcs_matured_pdr_pct','ss_gcs_pdr_pct','pdr_weighted_pct','gcs_e2e_delay_ms','e2e_delay_ms_p95',
+    'gcs_matured_pdr_pct','ss_gcs_pdr_pct','pdr_weighted_pct','gcs_e2e_delay_ms','e2e_delay_ms_p95','avg_hops',
     *WANDB_NET_KEYS,
 )
 WANDB_ESSENTIAL_CORE=WANDB_EVAL_CORE

@@ -282,13 +282,14 @@ def test_stale_eval_dir_rejected_on_actor_sha_or_contract_mismatch(tmp_path: Pat
 
 def test_live_and_bridge_only_publish_two_network_metrics_per_phase(tmp_path):
     tasks = {'episode_return', 'gcs_confirmed_targets', 'gcs_uncertainty_sum', 'safety_violations'}
-    curves = {'gcs_payload_pct', 'comm_cost_kbit_per_target', 'info_bandwidth_eff', 'recon_pdr_pct'}
-    quality = {'gcs_matured_pdr_pct', 'ss_gcs_pdr_pct', 'gcs_e2e_delay_ms'}
+    curves = {'gcs_payload_pct', 'comm_cost_kbit_per_target'}
+    test_qos = {'gcs_matured_pdr_pct', 'gcs_e2e_delay_ms', 'e2e_delay_ms_p95', 'avg_hops'}
+    quality = {'gcs_matured_pdr_pct', 'ss_gcs_pdr_pct', 'gcs_e2e_delay_ms', 'avg_hops'}
     losses = {'actor_loss', 'critic_loss'}
     def point(section, keys):
         axis = 'best_actor_step' if section == 'Test' else 'vector_step'
         return {section + '/' + key: 1.0 for key in keys | tasks | {axis}}
-    raw = curves | quality | {'direct_ack_phy_fail_pct', 'gcs_payload_bps'}
+    raw = curves | quality | {'direct_ack_phy_fail_pct', 'gcs_payload_bps', 'info_bandwidth_eff', 'recon_pdr_pct'}
     train = point('Training', raw | losses)
     ev = point('Evaluation', raw)
     test = point('Test', raw | {'pdr_weighted_pct', 'e2e_delay_ms_p95', 'heldout_episodes'})
@@ -305,8 +306,8 @@ def test_live_and_bridge_only_publish_two_network_metrics_per_phase(tmp_path):
     for wb in (live, bridge):
         run = wb.runs[0]
         assert [{k: v for k, v in row.items() if '/' in k} for row in run.logged] == [
-            point('Training', curves | losses), point('Evaluation', curves), point('Test', curves)]
-        assert {k for k, _ in run.defined if k.startswith('Test/')} == set(point('Test', curves))
+            point('Training', curves | losses), point('Evaluation', curves), point('Test', curves | test_qos)]
+        assert {k for k, _ in run.defined if k.startswith('Test/')} == set(point('Test', curves | test_qos))
         assert all('env_step' in row and 'training_episodes' in row for row in run.logged)
     assert series['test_cdf'] == cdf and 'Test/pdr_weighted_pct' in series['test']
 

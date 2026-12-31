@@ -36,7 +36,7 @@ _EVAL_CORE = (
 _TEST_CORE = (
     'episode_return', 'gcs_confirmed_targets', 'gcs_uncertainty_sum', 'safety_violations',
     'gcs_matured_pdr_pct', 'ss_gcs_pdr_pct', 'pdr_weighted_pct', 'gcs_e2e_delay_ms', 'e2e_delay_ms_p95',
-    *WANDB_NET_KEYS,
+    'avg_hops', *WANDB_NET_KEYS,
 )
 _ESSENTIAL_KEYS = frozenset(
     {'training_episodes', 'env_step', 'test_percentile', 'Training/vector_step', 'Training/critic_loss', 'Training/actor_loss',

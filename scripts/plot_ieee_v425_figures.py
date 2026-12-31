@@ -48,6 +48,7 @@ FIG1_PANELS = (
     ('mean_gcs_uncertainty_sum', 'gcs_uncertainty_sum', '(c) Residual Uncertainty', 'Uncertainty Sum', False, True),
     ('mean_safety_uav_step_events', 'safety_uav_step_events', '(d) Safety Violations', 'Violations / Ep', False, True),
     ('gcs_payload_pct', 'gcs_payload_pct', '(e) GCS Payload Efficiency', 'Payload Efficiency (%)', 'derived', True),
+    ('comm_cost_kbit_per_target', 'comm_cost_kbit_per_target', '(f) Comm Cost / Target', 'Cost (kbit / Target)', 'derived', True),
 )
 
 

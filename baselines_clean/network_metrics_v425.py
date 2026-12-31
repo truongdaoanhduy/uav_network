@@ -237,10 +237,12 @@ WANDB_NET_KEYS = (
 # Use the same phase-specific allowlist for live runs, retries and HF replay.
 _TASK_KEYS = ('episode_return', 'gcs_confirmed_targets', 'gcs_uncertainty_sum', 'safety_violations')
 ONLINE_CURVE_KEYS = (
-    *_TASK_KEYS, 'gcs_payload_pct',
-    'comm_cost_kbit_per_target', 'info_bandwidth_eff', 'recon_pdr_pct',
+    *_TASK_KEYS, 'gcs_payload_pct', 'comm_cost_kbit_per_target',
 )
-ONLINE_TEST_KEYS = ONLINE_CURVE_KEYS
+ONLINE_TEST_KEYS = (
+    *ONLINE_CURVE_KEYS, 'gcs_matured_pdr_pct', 'gcs_e2e_delay_ms',
+    'e2e_delay_ms_p95', 'avg_hops',
+)
 _ONLINE_KEYS = frozenset(
     {'Training/vector_step', 'Evaluation/vector_step', 'Test/best_actor_step',
      'Training/actor_loss', 'Training/critic_loss'}
