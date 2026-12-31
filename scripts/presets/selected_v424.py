@@ -32,7 +32,7 @@ class SelectedBaselineV424(SelectedBaselineV423):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('phase', choices=('train', 'evaluate'))
-    p.add_argument('--algo', choices=('matd3', 'masac', 'maddpg', 'mappo'), required=True)
+    p.add_argument('--algo', choices=('matd3', 'masac', 'maddpg', 'mappo', 'facmac'), required=True)
     p.add_argument('--config', type=Path, default=ROOT/'configs/baselines/selected_v424.yaml')
     p.add_argument('--profile', choices=('production', 'smoke'), default='production')
     p.add_argument('--device', default='cuda:0')

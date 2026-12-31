@@ -23,8 +23,8 @@ class MATD3V424(MATD3V423):
 
 
 def build_model_v424(algo, *, xy_mapping='box_tanh', **kwargs):
-    if algo not in ('matd3', 'masac', 'maddpg', 'mappo'):
-        raise ValueError('Expected matd3/masac/maddpg/mappo')
+    if algo not in ('matd3', 'masac', 'maddpg', 'mappo', 'facmac'):
+        raise ValueError('Expected matd3/masac/maddpg/mappo/facmac')
     if xy_mapping != 'box_tanh':
         raise ValueError('Only box_tanh XY mapping is supported (BenchMARL/original tanh)')
     if kwargs.get('project_xy', False):
@@ -56,4 +56,7 @@ def build_model_v424(algo, *, xy_mapping='box_tanh', **kwargs):
     if algo == 'mappo':
         from baselines_clean.mappo_v426 import MAPPOV426
         return MAPPOV426(xy_mapping_v424='box_tanh', **defaults)
+    if algo == 'facmac':
+        from baselines_clean.facmac_v426 import FACMACV426
+        return FACMACV426(xy_mapping_v424='box_tanh', **defaults)
     return MATD3V424(xy_mapping_v424='box_tanh', **defaults)

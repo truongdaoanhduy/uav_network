@@ -43,7 +43,7 @@ def effective_args(cli, config):
         actor_snapshot_every=config.actor_snapshot_stride, training_fig10_metrics=True,
         training_top20=True,
         xy_geometry='box',
-        pre_tanh_reg=(float(config.pre_tanh_reg) if cli.algo in ('matd3', 'maddpg') else 0.),
+        pre_tanh_reg=(float(config.pre_tanh_reg) if cli.algo in ('matd3', 'maddpg', 'facmac') else 0.),
         reward_scale=float(config.reward_scale),
         warmup_outer_steps=(0 if cli.algo == 'mappo' else 4))
     if cli.profile == 'smoke':
@@ -96,7 +96,7 @@ def run(cli, config):
                          lambda_b=config.lambda_b, w_aoi=config.w_aoi)
     env.strict_host_checks = bool(args.strict_host_checks)
     try:
-        if args.algo in ('matd3', 'maddpg'):
+        if args.algo in ('matd3', 'maddpg', 'facmac'):
             model_extra = dict(pre_tanh_reg=float(config.pre_tanh_reg),
                                reward_scale=float(config.reward_scale))
         elif args.algo == 'mappo':
