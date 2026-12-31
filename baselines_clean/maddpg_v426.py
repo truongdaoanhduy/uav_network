@@ -263,6 +263,7 @@ class MADDPGV426(nn.Module):
                     disc_logits, valid_disc, tau=self.cfg.gumbel_tau, add_gumbel_noise=explore
                 )
                 _, act_disc = self.adapter.apply_discrete_dead_mask(disc_oh, disc_idx, alive)
+                act_disc = act_disc.to(dtype=torch.uint8)
             else:
                 act_disc = None
             return act_cont, act_disc

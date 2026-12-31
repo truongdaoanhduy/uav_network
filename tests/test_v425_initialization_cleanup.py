@@ -16,7 +16,7 @@ def test_training_unwinds_world_after_initialization_failure(tmp_path, monkeypat
         raise RuntimeError('simulated allocation failure')
     monkeypatch.setattr(training, 'make_world_v424', factory)
     monkeypatch.setattr(training, 'build_model_v424' if failure == 'model' else
-                        'build_replay_buffer', fail)
+                        'build_training_buffer_v426', fail)
     with pytest.raises(RuntimeError, match='simulated allocation failure'):
         main(['train', '--algo', 'matd3', '--profile', 'smoke', '--device', 'cpu',
               '--outer-steps', '8', '--checkpoint-dir', str(tmp_path/'run')])

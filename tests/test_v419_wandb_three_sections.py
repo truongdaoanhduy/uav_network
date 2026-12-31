@@ -136,7 +136,7 @@ def test_3_sections_one_run_and_only_plot_values(tmp_path):
     assert test['Test/best_actor_step']==150
     assert test['Test/gcs_confirmed_targets']==4
     assert not any(k.endswith('_distribution') for k in test)
-    assert 'Test/pdr_weighted_pct' not in test and 'Test/e2e_delay_ms_p95' not in test
+    assert 'Test/pdr_weighted_pct' not in test and 'Test/e2e_delay_ms_p95' in test
     assert f.init_calls[0]['settings'].options['console']=='off'
     assert f.init_calls[0]['settings'].options['x_disable_stats'] is True
     assert f.init_calls[0]['settings'].options['x_disable_machine_info'] is True

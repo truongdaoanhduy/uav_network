@@ -140,7 +140,7 @@ def test_v424_bn_polyak_ema_drift_and_batched_actors_eval_lock():
     snap = h.snapshot(m, obs)
     assert snap['bn_running_stats_rms_drift'] > 0.0
     m_none = build_model_v424('matd3', device='cpu', hidden_norm='none', num_agents=2, obs_dim=12, cont_dim=2, disc_dim=0, hidden_dims=(8, 8))
-    assert math.isnan(HealthDiagnosticsV424('cpu').snapshot(m_none, obs)['bn_running_stats_rms_drift'])
+    assert 'bn_running_stats_rms_drift' not in HealthDiagnosticsV424('cpu').snapshot(m_none, obs)
     install_batched_actors(m, [m.actor.state_dict()], episodes=2)
     m.train(True)
     assert not m.actor.template.training

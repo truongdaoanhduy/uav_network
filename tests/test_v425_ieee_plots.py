@@ -106,8 +106,8 @@ def test_script_respects_500_line_policy():
     from scripts.plot_ieee_v425_figures import FIG1_PANELS
     lines = (REPO_ROOT / 'scripts' / 'plot_ieee_v425_figures.py').read_text(encoding='utf8').splitlines()
     assert len(lines) <= 500
-    assert len(FIG1_PANELS) == 5
-    assert FIG1_PANELS[-1][0] == 'gcs_payload_pct'
+    assert len(FIG1_PANELS) == 6
+    assert FIG1_PANELS[-1][0] == 'comm_cost_kbit_per_target'
 
 
 def test_ema_and_empirical_cdf_invariants():

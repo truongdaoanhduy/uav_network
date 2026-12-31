@@ -28,9 +28,13 @@ def test_full_boundary_capacity_preserves_next_state_after_wrap(device, all_term
 def test_training_v424_forwards_configured_boundary_capacity():
     import ast
     from pathlib import Path
-    source = (Path(__file__).resolve().parents[1] / 'baselines_clean/training_v424.py').read_text(encoding='utf8')
-    tree = ast.parse(source)
-    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
+    root = Path(__file__).resolve().parents[1] / 'baselines_clean'
+    train_tree = ast.parse((root / 'training_v424.py').read_text(encoding='utf8'))
+    delegate_calls = [n for n in ast.walk(train_tree) if isinstance(n, ast.Call)
+                      and isinstance(n.func, ast.Name) and n.func.id == 'build_training_buffer_v426']
+    assert len(delegate_calls) == 1
+    helper_tree = ast.parse((root / 'mappo_training_v426.py').read_text(encoding='utf8'))
+    calls = [n for n in ast.walk(helper_tree) if isinstance(n, ast.Call)
              and isinstance(n.func, ast.Name) and n.func.id == 'build_replay_buffer']
     assert len(calls) == 1
     kw = {k.arg: ast.unparse(k.value) for k in calls[0].keywords}
