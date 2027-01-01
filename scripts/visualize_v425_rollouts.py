@@ -31,6 +31,7 @@ for _p in (str(ROOT), str(ROOT / "research" / "zhang_xue" / "src")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+from baselines_clean.provenance_v424 import world_contract_v424
 from baselines_clean.runtime_v424 import close_world_v424, make_world_v424
 from baselines_clean.unified_e2e_agents_v414 import agent_act
 from baselines_clean.unified_e2e_common_v414 import configure_strict_fp32
@@ -103,7 +104,7 @@ def _hf_download_run(repo_id: str, algo: str, seed_tag: int, cache_dir: Path, ph
         raise ValueError(f"{algo}: best_validation.json missing best_actor_sha256")
     if actual_sha != expected_sha:
         raise ValueError(f"{algo}: SHA256 mismatch ({actual_sha} != {expected_sha})")
-    w_dig = str(contract.get("world_contract", {}).get("source_digest") or "").strip()
+    w_dig = str((contract.get("world_contract") or {}).get("source_digest") or "").strip()
     if not w_dig:
         raise ValueError(f"{algo}: runtime contract missing world_contract.source_digest")
     if w_dig != phys_digest:
@@ -117,6 +118,12 @@ def _hf_download_run(repo_id: str, algo: str, seed_tag: int, cache_dir: Path, ph
 def _load_actor(bundle: Dict[str, Any], device: torch.device):
     model = build_model(bundle["contract"], device)
     payload = torch.load(bundle["ckpt_path"], map_location="cpu", weights_only=True)
+    if not isinstance(payload, dict) or "actor_state" not in payload:
+        raise ValueError(f"{bundle['algo']}: checkpoint missing actor_state")
+    if "algo" in payload and str(payload["algo"]).lower() != str(bundle["algo"]).lower():
+        raise ValueError(f"{bundle['algo']}: checkpoint algo mismatch ({payload['algo']!r})")
+    if "vector_step" in payload and int(payload["vector_step"]) != int(bundle["best_step"]):
+        raise ValueError(f"{bundle['algo']}: checkpoint step mismatch ({payload['vector_step']} != {bundle['best_step']})")
     model.actor.load_state_dict(payload["actor_state"], strict=True)
     model.eval()
     return model
@@ -144,6 +151,8 @@ def _extract_static_scene(env) -> Dict[str, Any]:
 def _run_warp_rollout(bundle: Dict[str, Any], eval_seed: int, device: torch.device, max_steps: int) -> Dict[str, Any]:
     configure_strict_fp32()
     horizon = int(bundle["contract"].get("horizon", 200))
+    if horizon <= 0 or max_steps < 0:
+        raise ValueError(f"Invalid rollout steps: horizon={horizon}, max_steps={max_steps}")
     steps = min(horizon, max_steps) if max_steps > 0 else horizon
     sc = bundle["contract"].get("scenario_contract") or {}
     env = make_world_v424(
@@ -155,6 +164,12 @@ def _run_warp_rollout(bundle: Dict[str, Any], eval_seed: int, device: torch.devi
     )
     model = None
     try:
+        expected_wc = bundle["contract"].get("world_contract")
+        if expected_wc and world_contract_v424(env.world) != expected_wc:
+            raise ValueError(f"{bundle['algo']}: V424 world physics contract differs from training")
+        expected_sc = bundle["contract"].get("scenario_contract")
+        if expected_sc and env._scenario_rule_v424.contract != expected_sc:
+            raise ValueError(f"{bundle['algo']}: V424 scenario contract differs from training")
         model = _load_actor(bundle, device)
         obs = env.reset(seed=eval_seed)
         w = env.world
@@ -169,6 +184,8 @@ def _run_warp_rollout(bundle: Dict[str, Any], eval_seed: int, device: torch.devi
                 float(w.logmf), float(w.params.ds_aoi_eta),
                 int(w.params.static_raw_count), int(w.params.zhang_max_fusion_v364),
             ])
+            if str(w.device).startswith("cuda"):
+                wp.synchronize_device(w.device)
             gcs_u = wp_u_buf.numpy().reshape(20, 20).copy()
             tp_key = "gcs_tp_active" if w.params.enable_tp_unlatch else "gcs_tp"
             confirmed_mask = w.buffers[tp_key].numpy()[0][scene["truth_indices"]] > 0
@@ -190,6 +207,8 @@ def _run_warp_rollout(bundle: Dict[str, Any], eval_seed: int, device: torch.devi
                 _, reward, _term, _trunc, done, info = env.step(cont, disc, auto_reset=False)
                 cum_ret += float(reward[0].item())
                 cum_gcs_tx += int(round(float(info["gcs_tx_count"][0].item())))
+                if str(w.device).startswith("cuda"):
+                    wp.synchronize_device(w.device)
                 dest = w.network._dest_buf.numpy()[0].astype(np.int32)
                 g_off = int(round(float(info["gcs_offered"][0].item())))
                 g_rx = int(round(float(info["gcs_received"][0].item())))
@@ -202,41 +221,45 @@ def _run_warp_rollout(bundle: Dict[str, Any], eval_seed: int, device: torch.devi
         return {"scene": scene, "frames": frames, "horizon": steps}
     finally:
         del model
-        close_world_v424(env)
-        if device.type == "cuda":
-            torch.cuda.empty_cache()
+        try:
+            close_world_v424(env)
+        finally:
+            if device.type == "cuda":
+                torch.cuda.empty_cache()
 
 
 def _save_comparison_png(results: List[Dict[str, Any]], eval_seed: int, out_png: Path) -> None:
     if not results:
         return
     fig, axes = plt.subplots(1, len(results), figsize=(4.1 * len(results), 4.4), dpi=130, facecolor="#0b1120")
-    axes = [axes] if len(results) == 1 else list(axes)
-    for ax, item in zip(axes, results):
-        scene, frames = item["rollout"]["scene"], item["rollout"]["frames"]
-        fr = frames[-1]
-        pos_hist = np.stack([f["pos_xy"] for f in frames], axis=0)
-        ax.set_facecolor("#0f172a")
-        ax.imshow(fr["gcs_u"], origin="lower", extent=[0, 1000, 0, 1000], cmap="viridis_r", vmin=0.0, vmax=1.0, alpha=0.92)
-        for cx, cy, hx, hy, _ in scene["buildings"]:
-            ax.add_patch(Rectangle((cx - hx, cy - hy), 2 * hx, 2 * hy, fc="#1e293b", ec="#94a3b8", lw=0.5, alpha=0.85))
-        for bx, by, br in scene["blackouts"]:
-            ax.add_patch(Circle((bx, by), br, fc="#ef4444", ec="#fca5a5", lw=0.7, ls="--", alpha=0.14))
-        for u in range(6):
-            ax.plot(pos_hist[:, u, 0], pos_hist[:, u, 1], color=UAV_COLORS[u], lw=1.0, alpha=0.8)
-        txy, ok = scene["targets_xy"], fr["confirmed_mask"]
-        ax.scatter(txy[~ok, 0], txy[~ok, 1], color="#fb923c", marker="^", s=16)
-        ax.scatter(txy[ok, 0], txy[ok, 1], color="#4ade80", marker="*", s=48, edgecolors="#052e16", lw=0.3)
-        ax.scatter([0.0], [0.0], color="#facc15", marker="D", s=40, edgecolors="#fff", lw=0.6)
-        ax.set_xlim(0, 1000); ax.set_ylim(0, 1000); ax.set_xticks([]); ax.set_yticks([])
-        lbl = ALGO_LABELS.get(item["algo"], item["algo"].upper())
-        ax.set_title(f"{lbl} (step {item['best_step']})\nRet {fr['cum_return']:+.0f} | Tgt {fr['confirmed_count']}/25 | Unc {fr['unc_sum']:.0f}",
-                     color="#f8fafc", fontsize=9.2, fontweight="bold", pad=5)
-    fig.suptitle(f"V425 Best Checkpoints — Identical Held-Out Warp World (Seed {eval_seed})",
-                 color="#f8fafc", fontsize=12, fontweight="bold", y=0.98)
-    fig.tight_layout(rect=[0, 0, 1, 0.93])
-    fig.savefig(out_png, facecolor=fig.get_facecolor())
-    plt.close(fig)
+    try:
+        axes = [axes] if len(results) == 1 else list(axes)
+        for ax, item in zip(axes, results):
+            scene, frames = item["rollout"]["scene"], item["rollout"]["frames"]
+            fr = frames[-1]
+            pos_hist = np.stack([f["pos_xy"] for f in frames], axis=0)
+            ax.set_facecolor("#0f172a")
+            ax.imshow(fr["gcs_u"], origin="lower", extent=[0, 1000, 0, 1000], cmap="viridis_r", vmin=0.0, vmax=1.0, alpha=0.92)
+            for cx, cy, hx, hy, _ in scene["buildings"]:
+                ax.add_patch(Rectangle((cx - hx, cy - hy), 2 * hx, 2 * hy, fc="#1e293b", ec="#94a3b8", lw=0.5, alpha=0.85))
+            for bx, by, br in scene["blackouts"]:
+                ax.add_patch(Circle((bx, by), br, fc="#ef4444", ec="#fca5a5", lw=0.7, ls="--", alpha=0.14))
+            for u in range(6):
+                ax.plot(pos_hist[:, u, 0], pos_hist[:, u, 1], color=UAV_COLORS[u], lw=1.0, alpha=0.8)
+            txy, ok = scene["targets_xy"], np.asarray(fr["confirmed_mask"], dtype=bool)
+            ax.scatter(txy[~ok, 0], txy[~ok, 1], color="#fb923c", marker="^", s=16)
+            ax.scatter(txy[ok, 0], txy[ok, 1], color="#4ade80", marker="*", s=48, edgecolors="#052e16", lw=0.3)
+            ax.scatter([0.0], [0.0], color="#facc15", marker="D", s=40, edgecolors="#fff", lw=0.6)
+            ax.set_xlim(0, 1000); ax.set_ylim(0, 1000); ax.set_xticks([]); ax.set_yticks([])
+            lbl = ALGO_LABELS.get(item["algo"], item["algo"].upper())
+            ax.set_title(f"{lbl} (step {item['best_step']})\nRet {fr['cum_return']:+.0f} | Tgt {fr['confirmed_count']}/25 | Unc {fr['unc_sum']:.0f}",
+                         color="#f8fafc", fontsize=9.2, fontweight="bold", pad=5)
+        fig.suptitle(f"V425 Best Checkpoints — Identical Held-Out Warp World (Seed {eval_seed})",
+                     color="#f8fafc", fontsize=12, fontweight="bold", y=0.98)
+        fig.tight_layout(rect=[0, 0, 1, 0.93])
+        fig.savefig(out_png, facecolor=fig.get_facecolor())
+    finally:
+        plt.close(fig)
 
 
 def main() -> None:
