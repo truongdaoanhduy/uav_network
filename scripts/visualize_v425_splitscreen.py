@@ -1,4 +1,4 @@
-"""Render a synchronized Full-HD 3D split-screen MP4 comparing all algorithms side by side."""
+"""Render synchronized 3D (2x3 Full-HD) and 2D (1x5) split-screen MP4 clips comparing all algorithms."""
 from __future__ import annotations
 
 import math
@@ -9,9 +9,10 @@ from typing import Any, Dict, List
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.patches import Circle, Rectangle
 import numpy as np
 
-from scripts.visualize_v425_3d_scene import Scene3DArtist
+from scripts.visualize_v425_3d_scene import Scene3DArtist, UAV_COLORS
 
 ALGO_LABELS = {
     "matd3": "MATD3", "masac": "MASAC", "maddpg": "MADDPG",
@@ -23,13 +24,19 @@ ALGO_COLORS = {
 }
 
 
-def render_splitscreen_video(
-    results: List[Dict[str, Any]],
-    eval_seed: int,
-    out_mp4: Path,
-    ffmpeg: str,
-    fps: int = 12,
-    dpi: int = 100,
+def _open_ffmpeg(ffmpeg: str, w_px: int, h_px: int, fps: int, out_mp4: Path) -> subprocess.Popen:
+    out_mp4.parent.mkdir(parents=True, exist_ok=True)
+    return subprocess.Popen(
+        [ffmpeg, "-y", "-f", "rawvideo", "-vcodec", "rawvideo", "-s", f"{w_px}x{h_px}",
+         "-pix_fmt", "rgb24", "-r", str(fps), "-i", "-", "-an", "-vcodec", "libx264",
+         "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "veryfast", "-movflags", "+faststart", str(out_mp4)],
+        stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+    )
+
+
+def render_splitscreen_3d_video(
+    results: List[Dict[str, Any]], eval_seed: int, out_mp4: Path,
+    ffmpeg: str, fps: int = 12, dpi: int = 100,
 ) -> None:
     """Render one synchronized Full-HD 3D H.264 MP4 showing all algorithms running t=0..T."""
     n = len(results)
@@ -73,7 +80,6 @@ def render_splitscreen_video(
             "frames": frames, "pos_hist": pos_hist, "artist3d": artist3d, "title": title,
         })
 
-    # Bottom-right live 5-algorithm comparison telemetry panel (when 2x3 layout)
     ax_cmp, cmp_lines_tgt, cmp_lines_unc = None, {}, {}
     if use_grid2x3:
         ax_cmp = fig.add_subplot(gs[1, 2], facecolor="#0f172a")
@@ -94,16 +100,10 @@ def render_splitscreen_video(
             cmp_lines_unc[pn["algo"]] = ax_cmp2.plot([], [], color=c, lw=1.2, ls="--", alpha=0.65)[0]
         ax_cmp.legend(loc="upper left", fontsize=8.0, facecolor="#0b1120", edgecolor="#334155", labelcolor="#e2e8f0", ncol=2)
 
-    out_mp4.parent.mkdir(parents=True, exist_ok=True)
     fig.canvas.draw()
     w_px, h_px = fig.canvas.get_width_height()
-    crop_w, crop_h = w_px - (w_px % 2), h_px - (h_px % 2)
-    proc = subprocess.Popen(
-        [ffmpeg, "-y", "-f", "rawvideo", "-vcodec", "rawvideo", "-s", f"{crop_w}x{crop_h}",
-         "-pix_fmt", "rgb24", "-r", str(fps), "-i", "-", "-an", "-vcodec", "libx264",
-         "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "veryfast", "-movflags", "+faststart", str(out_mp4)],
-        stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-    )
+    cw, ch = w_px - (w_px % 2), h_px - (h_px % 2)
+    proc = _open_ffmpeg(ffmpeg, cw, ch, fps, out_mp4)
     hist_t: List[int] = []
     hist_tgt = {pn["algo"]: [] for pn in panels}
     hist_unc = {pn["algo"]: [] for pn in panels}
@@ -128,13 +128,115 @@ def render_splitscreen_video(
                     cmp_lines_tgt[pn["algo"]].set_data(hist_t, hist_tgt[pn["algo"]])
                     cmp_lines_unc[pn["algo"]].set_data(hist_t, hist_unc[pn["algo"]])
             fig.canvas.draw()
-            rgb = np.asarray(fig.canvas.buffer_rgba())[:crop_h, :crop_w, :3].tobytes()
             assert proc.stdin is not None
-            proc.stdin.write(rgb)
+            proc.stdin.write(np.asarray(fig.canvas.buffer_rgba())[:ch, :cw, :3].tobytes())
         assert proc.stdin is not None
         proc.stdin.close()
         stderr = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
         if proc.wait() != 0:
             raise RuntimeError(f"ffmpeg 3D splitscreen failed: {stderr[-500:]}")
+    finally:
+        plt.close(fig)
+
+
+def render_splitscreen_2d_video(
+    results: List[Dict[str, Any]], eval_seed: int, out_mp4: Path,
+    ffmpeg: str, fps: int = 12, dpi: int = 100,
+) -> None:
+    """Render one synchronized 2D 1xN H.264 MP4 showing all algorithms side by side."""
+    n = len(results)
+    if n < 2:
+        return
+    fig_w = round(3.84 * n, 2)
+    fig, axes = plt.subplots(1, n, figsize=(fig_w, 5.4), dpi=dpi, facecolor="#0b1120")
+    axes = list(axes)
+    fig.subplots_adjust(left=0.012, right=0.988, top=0.77, bottom=0.05, wspace=0.08)
+
+    n_frames = min(len(item["rollout"]["frames"]) for item in results)
+    n_steps = n_frames - 1
+    banner = fig.suptitle(
+        f"NVIDIA Warp FP32 — 2D Synchronized 5-Algorithm Rollout  •  Step 0/{n_steps}  •  Held-Out Seed {eval_seed}",
+        color="#f8fafc", fontsize=13.5, fontweight="bold", y=0.96,
+    )
+    fig.text(
+        0.5, 0.012,
+        "Orange ▲ = Unconfirmed  |  Green ★ = Confirmed  |  Green Line = UAV→GCS TX  |  Cyan Dashed = UAV→UAV Relay  |  Brighter = Lower Uncertainty",
+        color="#94a3b8", fontsize=8.4, ha="center",
+    )
+
+    panels = []
+    for ax, item in zip(axes, results):
+        scene, frames = item["rollout"]["scene"], item["rollout"]["frames"]
+        pos_hist = np.stack([f["pos_xy"] for f in frames[:n_frames]], axis=0)
+        ax.set_facecolor("#0f172a")
+        im_u = ax.imshow(frames[0]["gcs_u"], origin="lower", extent=[0, 1000, 0, 1000],
+                         cmap="viridis_r", vmin=0.0, vmax=1.0, aspect="equal", alpha=0.92)
+        for cx, cy, hx, hy, _ in scene["buildings"]:
+            ax.add_patch(Rectangle((cx - hx, cy - hy), 2 * hx, 2 * hy, fc="#1e293b", ec="#94a3b8", lw=0.5, alpha=0.85))
+        for bx, by, br in scene["blackouts"]:
+            ax.add_patch(Circle((bx, by), br, fc="#ef4444", ec="#fca5a5", lw=0.8, ls="--", alpha=0.16))
+        ax.scatter([0.0], [0.0], color="#facc15", marker="D", s=46, edgecolors="#fff", lw=0.6, zorder=8)
+        ax.set_xlim(0, 1000); ax.set_ylim(0, 1000); ax.set_xticks([]); ax.set_yticks([])
+        for sp in ax.spines.values():
+            sp.set_color("#334155"); sp.set_linewidth(1.0)
+        sc_un = ax.scatter([], [], color="#fb923c", marker="^", s=18, alpha=0.9, zorder=6)
+        sc_ok = ax.scatter([], [], color="#4ade80", marker="*", s=54, edgecolors="#052e16", lw=0.35, zorder=7)
+        trails, pts, links = [], [], []
+        for u in range(6):
+            c = UAV_COLORS[u]
+            trails.append(ax.plot([], [], color=c, lw=1.1, alpha=0.72, zorder=6)[0])
+            pts.append(ax.plot([], [], marker="o", ms=4.8, color=c, mec="#fff", mew=0.45, ls="", zorder=8)[0])
+            links.append(ax.plot([], [], lw=1.2, alpha=0.88, zorder=7)[0])
+        lbl = ALGO_LABELS.get(item["algo"], item["algo"].upper())
+        title = ax.set_title("", color="#f8fafc", fontsize=9.2, fontweight="bold", pad=6)
+        panels.append({
+            "lbl": lbl, "best_step": item["best_step"], "scene": scene, "frames": frames,
+            "pos_hist": pos_hist, "im_u": im_u, "sc_un": sc_un, "sc_ok": sc_ok,
+            "trails": trails, "pts": pts, "links": links, "title": title,
+        })
+
+    fig.canvas.draw()
+    w_px, h_px = fig.canvas.get_width_height()
+    cw, ch = w_px - (w_px % 2), h_px - (h_px % 2)
+    proc = _open_ffmpeg(ffmpeg, cw, ch, fps, out_mp4)
+    try:
+        for idx in range(n_frames):
+            banner.set_text(
+                f"NVIDIA Warp FP32 — 2D Synchronized 5-Algorithm Rollout  •  Step {idx:3d}/{n_steps}  •  Held-Out Seed {eval_seed}"
+            )
+            i0 = max(0, idx - 35)
+            for pn in panels:
+                fr = pn["frames"][idx]
+                pn["im_u"].set_data(fr["gcs_u"])
+                txy, ok = pn["scene"]["targets_xy"], fr["confirmed_mask"]
+                un = ~ok
+                pn["sc_un"].set_offsets(txy[un] if un.any() else np.empty((0, 2)))
+                pn["sc_ok"].set_offsets(txy[ok] if ok.any() else np.empty((0, 2)))
+                pos, dest, ph = fr["pos_xy"], fr["dest"], pn["pos_hist"]
+                for u in range(6):
+                    px, py = float(pos[u, 0]), float(pos[u, 1])
+                    pn["trails"][u].set_data(ph[i0 : idx + 1, u, 0], ph[i0 : idx + 1, u, 1])
+                    pn["pts"][u].set_data([px], [py])
+                    d_u = int(dest[u])
+                    if d_u == 6:
+                        pn["links"][u].set(color="#4ade80", ls="-")
+                        pn["links"][u].set_data([px, 0.0], [py, 0.0])
+                    elif 0 <= d_u < 6 and d_u != u:
+                        pn["links"][u].set(color="#22d3ee", ls="--")
+                        pn["links"][u].set_data([px, float(pos[d_u, 0])], [py, float(pos[d_u, 1])])
+                    else:
+                        pn["links"][u].set_data([], [])
+                pn["title"].set_text(
+                    f"{pn['lbl']} (step {pn['best_step']})\n"
+                    f"Ret {fr['cum_return']:+.0f} | Tgt {fr['confirmed_count']:2d}/25 | Unc {fr['unc_sum']:5.1f}"
+                )
+            fig.canvas.draw()
+            assert proc.stdin is not None
+            proc.stdin.write(np.asarray(fig.canvas.buffer_rgba())[:ch, :cw, :3].tobytes())
+        assert proc.stdin is not None
+        proc.stdin.close()
+        stderr = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
+        if proc.wait() != 0:
+            raise RuntimeError(f"ffmpeg 2D splitscreen failed: {stderr[-500:]}")
     finally:
         plt.close(fig)

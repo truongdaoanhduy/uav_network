@@ -39,7 +39,8 @@ from baselines_clean.unified_e2e_common_v414 import configure_strict_fp32
 from baselines_clean.v419_actor_bank import sha256_file
 from scripts.eval_pool4000.worker_v424 import build_model
 from scripts.gpu.one_hop_checkpoint_v383 import source_digest
-from scripts.visualize_v425_3d_scene import Scene3DArtist
+from scripts.visualize_v425_single_clips import render_single_2d_video, render_single_3d_video
+from scripts.visualize_v425_splitscreen import render_splitscreen_2d_video, render_splitscreen_3d_video
 from zhang_xue.gpu.state_v67 import HAS_WARP, NetworkBuffersV67, wp
 
 if HAS_WARP:
@@ -196,134 +197,6 @@ def _run_warp_rollout(bundle: Dict[str, Any], eval_seed: int, device: torch.devi
         close_world_v424(env)
 
 
-def _render_algo_video(
-    bundle: Dict[str, Any], rollout: Dict[str, Any], eval_seed: int, out_mp4: Path, fps: int, dpi: int
-) -> None:
-    ffmpeg = _find_ffmpeg()
-    scene, frames, algo = rollout["scene"], rollout["frames"], bundle["algo"]
-    label = ALGO_LABELS.get(algo, algo.upper())
-    ho = bundle["heldout"]
-    test_str = (
-        f"Test4000 Ref: Ret {ho.get('mean_episode_return', 0):+.1f} | "
-        f"Tgt {ho.get('mean_gcs_true_targets', 0):.2f}/25 | "
-        f"Unc {ho.get('mean_gcs_uncertainty_sum', 0):.1f} | "
-        f"PDR {ho.get('gcs_matured_pdr_pct', 0):.1f}%"
-    )
-    fig = plt.figure(figsize=(16.0, 9.0), dpi=dpi, facecolor="#0b1120")
-    gs = fig.add_gridspec(2, 2, width_ratios=[1.75, 1.0], height_ratios=[1.22, 0.88],
-                          left=0.02, right=0.98, top=0.89, bottom=0.06, wspace=0.10, hspace=0.26)
-    ax3d = fig.add_subplot(gs[:, 0], projection="3d", facecolor="#0b1120")
-    ax2d = fig.add_subplot(gs[0, 1], facecolor="#0f172a")
-    ax_m = fig.add_subplot(gs[1, 1], facecolor="#0f172a")
-    ax_m2 = ax_m.twinx()
-
-    artist3d = Scene3DArtist(ax3d, scene, frames[0]["gcs_u"], compact=False)
-    ax3d.set_title("3D NVIDIA Warp Urban Arena (6 UAVs, 15 Shaded Buildings, 5 RF Blackout Cylinders, 25 Targets)",
-                   color="#e2e8f0", fontsize=10.2, fontweight="bold", pad=4)
-
-    im_u = ax2d.imshow(frames[0]["gcs_u"], origin="lower", extent=[0, 1000, 0, 1000],
-                       cmap="viridis_r", vmin=0.0, vmax=1.0, aspect="equal", alpha=0.92)
-    cbar = fig.colorbar(im_u, ax=ax2d, fraction=0.044, pad=0.02)
-    cbar.set_label("GCS Uncertainty u", color="#cbd5e1", fontsize=7.5)
-    cbar.ax.tick_params(colors="#94a3b8", labelsize=7)
-    for cx, cy, hx, hy, _ in scene["buildings"]:
-        ax2d.add_patch(Rectangle((cx - hx, cy - hy), 2 * hx, 2 * hy, fc="#1e293b", ec="#94a3b8", lw=0.6, alpha=0.85))
-    for bx, by, br in scene["blackouts"]:
-        ax2d.add_patch(Circle((bx, by), br, fc="#ef4444", ec="#fca5a5", lw=0.9, ls="--", alpha=0.16))
-    ax2d.scatter([0.0], [0.0], color="#facc15", marker="D", s=55, edgecolors="#fff", lw=0.7, zorder=8)
-    ax2d.set_xlim(0, 1000); ax2d.set_ylim(0, 1000); ax2d.tick_params(colors="#94a3b8", labelsize=7)
-    ax2d.set_title("2D GCS Dempster-Shafer Uncertainty Map", color="#e2e8f0", fontsize=9.2, fontweight="bold", pad=4)
-
-    n_steps = len(frames) - 1
-    ax_m.set_xlim(0, max(1, n_steps)); ax_m.set_ylim(0, 26); ax_m2.set_ylim(0, 410)
-    ax_m.set_xlabel("Warp Step t (dt = 1.0 s)", color="#cbd5e1", fontsize=8)
-    ax_m.set_ylabel("Confirmed Targets", color="#4ade80", fontsize=8)
-    ax_m2.set_ylabel("GCS Uncertainty Sum", color="#38bdf8", fontsize=8)
-    ax_m.tick_params(colors="#94a3b8", labelsize=7); ax_m2.tick_params(axis="y", colors="#38bdf8", labelsize=7)
-    ax_m.grid(color="#1e293b", lw=0.6, ls="--")
-    for sp in (*ax_m.spines.values(), *ax_m2.spines.values()):
-        sp.set_color("#334155")
-    line_tgt, = ax_m.plot([], [], color="#4ade80", lw=2.0)
-    line_unc, = ax_m2.plot([], [], color="#38bdf8", lw=1.8, ls="-.")
-    ax_m.set_title("Live Rollout Telemetry (Deterministic Best Actor)", color="#e2e8f0", fontsize=9.2, fontweight="bold", pad=4)
-
-    fig.suptitle(
-        f"3D NVIDIA Warp MARL Rollout  |  {label}  "
-        f"(Best Step {bundle['best_step']}  •  SHA256 {bundle['ckpt_sha256'][:12]}  •  Seed {eval_seed})",
-        color="#f8fafc", fontsize=13.5, fontweight="bold", y=0.968,
-    )
-    hud_text = fig.text(0.5, 0.922, "", color="#cbd5e1", fontsize=9.0, ha="center",
-                        bbox=dict(boxstyle="round,pad=0.28", facecolor="#1e293b", edgecolor="#334155"))
-    fig.text(0.5, 0.014, f"{test_str}   |   Physics Contract Digest: {source_digest()}",
-             color="#94a3b8", fontsize=8.0, ha="center")
-
-    txy = scene["targets_xy"]
-    sc2_un = ax2d.scatter([], [], color="#fb923c", marker="^", s=22, alpha=0.9, zorder=6)
-    sc2_ok = ax2d.scatter([], [], color="#4ade80", marker="*", s=64, edgecolors="#052e16", lw=0.4, zorder=7)
-    trails2, pts2, links2 = [], [], []
-    for u in range(6):
-        c = UAV_COLORS[u]
-        trails2.append(ax2d.plot([], [], color=c, lw=1.2, alpha=0.7, zorder=6)[0])
-        pts2.append(ax2d.plot([], [], marker="o", ms=5.2, color=c, mec="#fff", mew=0.5, ls="", zorder=8)[0])
-        links2.append(ax2d.plot([], [], lw=1.3, alpha=0.85, zorder=7)[0])
-
-    out_mp4.parent.mkdir(parents=True, exist_ok=True)
-    fig.canvas.draw()
-    w_px, h_px = fig.canvas.get_width_height()
-    crop_w, crop_h = w_px - (w_px % 2), h_px - (h_px % 2)
-    proc = subprocess.Popen(
-        [ffmpeg, "-y", "-f", "rawvideo", "-vcodec", "rawvideo", "-s", f"{crop_w}x{crop_h}",
-         "-pix_fmt", "rgb24", "-r", str(fps), "-i", "-", "-an", "-vcodec", "libx264",
-         "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "veryfast", "-movflags", "+faststart", str(out_mp4)],
-        stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-    )
-    hist_t, hist_tgt, hist_unc = [], [], []
-    pos_hist = np.stack([fr["pos_xy"] for fr in frames], axis=0)
-    try:
-        for idx, fr in enumerate(frames):
-            t_i = fr["step"]
-            hist_t.append(t_i); hist_tgt.append(fr["confirmed_count"]); hist_unc.append(fr["unc_sum"])
-            azim = -58.0 + 0.34 * t_i
-            elev = 28.0 + 3.5 * math.sin(2.0 * math.pi * t_i / max(1, n_steps))
-            artist3d.update(fr, pos_hist, idx, azim=azim, elev=elev)
-
-            im_u.set_data(fr["gcs_u"])
-            ok = fr["confirmed_mask"]; un = ~ok
-            ux, uy, ox, oy = txy[un, 0], txy[un, 1], txy[ok, 0], txy[ok, 1]
-            sc2_un.set_offsets(np.column_stack([ux, uy]) if len(ux) else np.empty((0, 2)))
-            sc2_ok.set_offsets(np.column_stack([ox, oy]) if len(ox) else np.empty((0, 2)))
-            i0, pos, dest = max(0, idx - 40), fr["pos_xy"], fr["dest"]
-            for u in range(6):
-                px, py = float(pos[u, 0]), float(pos[u, 1])
-                trails2[u].set_data(pos_hist[i0 : idx + 1, u, 0], pos_hist[i0 : idx + 1, u, 1])
-                pts2[u].set_data([px], [py])
-                d_u = int(dest[u])
-                if d_u == 6:
-                    links2[u].set(color="#4ade80", ls="-"); links2[u].set_data([px, 0.0], [py, 0.0])
-                elif 0 <= d_u < 6 and d_u != u:
-                    links2[u].set(color="#22d3ee", ls="--")
-                    links2[u].set_data([px, float(pos[d_u, 0])], [py, float(pos[d_u, 1])])
-                else:
-                    links2[u].set_data([], [])
-            line_tgt.set_data(hist_t, hist_tgt); line_unc.set_data(hist_t, hist_unc)
-            pdr_live = (100.0 * fr["gcs_received"] / fr["gcs_offered"]) if fr["gcs_offered"] > 0 else 0.0
-            hud_text.set_text(
-                f"Step {t_i:3d}/{n_steps}   |   Return: {fr['cum_return']:+8.1f}   |   "
-                f"Confirmed: {fr['confirmed_count']:2d}/25   |   GCS Unc: {fr['unc_sum']:5.1f}   |   "
-                f"Safety Viol: {fr['safety_viol']:3d}   |   GCS RX/Off: {fr['gcs_received']}/{fr['gcs_offered']} ({pdr_live:4.1f}%)"
-            )
-            fig.canvas.draw()
-            assert proc.stdin is not None
-            proc.stdin.write(np.asarray(fig.canvas.buffer_rgba())[:crop_h, :crop_w, :3].tobytes())
-        assert proc.stdin is not None
-        proc.stdin.close()
-        stderr = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
-        if proc.wait() != 0:
-            raise RuntimeError(f"ffmpeg failed: {stderr[-500:]}")
-    finally:
-        plt.close(fig)
-
-
 def _save_comparison_png(results: List[Dict[str, Any]], eval_seed: int, out_png: Path) -> None:
     if not results:
         return
@@ -357,7 +230,7 @@ def _save_comparison_png(results: List[Dict[str, Any]], eval_seed: int, out_png:
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description="Render 5 NVIDIA Warp rollout MP4 videos for V425 best checkpoints.")
+    p = argparse.ArgumentParser(description="Render separate 3D & 2D NVIDIA Warp MP4 clips (per-algo + combined).")
     p.add_argument("--repo-id", default="duy95/uav_v425_baselines")
     p.add_argument("--algos", default=",".join(DEFAULT_ALGOS))
     p.add_argument("--train-seed", type=int, default=44)
@@ -368,13 +241,14 @@ def main() -> None:
     p.add_argument("--max-steps", type=int, default=0, help="0 = full horizon (200 steps)")
     p.add_argument("--out-dir", default="artifacts/uav_v425_videos")
     p.add_argument("--cache-dir", default="artifacts/hf_v425_cache")
-    p.add_argument("--zip", action="store_true", help="Bundle all MP4s + PNG + manifest into one ZIP")
+    p.add_argument("--zip", action="store_true", help="Optional: also bundle all MP4s into one ZIP")
     args = p.parse_args()
 
     device = torch.device(("cuda" if torch.cuda.is_available() else "cpu") if args.device == "auto" else args.device)
     algos = [a.strip().lower() for a in args.algos.split(",") if a.strip()]
     out_dir = Path(args.out_dir); out_dir.mkdir(parents=True, exist_ok=True)
     cache_dir = Path(args.cache_dir); cache_dir.mkdir(parents=True, exist_ok=True)
+    ffmpeg = _find_ffmpeg()
     print(f"[VIS] device={device} | algos={algos} | eval_seed={args.eval_seed} | fps={args.fps}")
     results, manifest_rows = [], []
 
@@ -383,19 +257,24 @@ def main() -> None:
         print(f"\n[VIS] === {algo.upper()} ===")
         bundle = _hf_download_run(args.repo_id, algo, args.train_seed, cache_dir)
         rollout = _run_warp_rollout(bundle, args.eval_seed, device, args.max_steps)
-        mp4_name = f"uav_v425_{algo}_best_step{bundle['best_step']}_seed{args.eval_seed}.mp4"
-        mp4_path = out_dir / mp4_name
-        _render_algo_video(bundle, rollout, args.eval_seed, mp4_path, fps=args.fps, dpi=args.dpi)
+
+        rel_3d = f"3d/uav_v425_{algo}_3d_best_step{bundle['best_step']}_seed{args.eval_seed}.mp4"
+        rel_2d = f"2d/uav_v425_{algo}_2d_best_step{bundle['best_step']}_seed{args.eval_seed}.mp4"
+        mp4_3d, mp4_2d = out_dir / rel_3d, out_dir / rel_2d
+        render_single_3d_video(bundle, rollout, args.eval_seed, mp4_3d, ffmpeg, fps=args.fps, dpi=args.dpi)
+        render_single_2d_video(bundle, rollout, args.eval_seed, mp4_2d, ffmpeg, fps=args.fps, dpi=args.dpi)
         last = rollout["frames"][-1]
         print(
-            f"[VIS] {algo.upper()} done in {time.perf_counter() - t0:.1f}s -> {mp4_path.name} "
-            f"({mp4_path.stat().st_size / 1e6:.2f} MB) | Ret={last['cum_return']:+.1f} "
-            f"Tgt={last['confirmed_count']}/25 Unc={last['unc_sum']:.1f}"
+            f"[VIS] {algo.upper()} done in {time.perf_counter() - t0:.1f}s -> "
+            f"{rel_3d} ({mp4_3d.stat().st_size / 1e6:.2f} MB) + "
+            f"{rel_2d} ({mp4_2d.stat().st_size / 1e6:.2f} MB) | "
+            f"Ret={last['cum_return']:+.1f} Tgt={last['confirmed_count']}/25 Unc={last['unc_sum']:.1f}"
         )
         results.append({"algo": algo, "best_step": bundle["best_step"], "rollout": rollout})
         manifest_rows.append({
             "algo": algo, "best_actor_step": bundle["best_step"], "actor_sha256": bundle["ckpt_sha256"],
-            "mp4_file": mp4_name, "mp4_sha256": sha256_file(mp4_path), "mp4_bytes": mp4_path.stat().st_size,
+            "mp4_3d_file": rel_3d, "mp4_3d_sha256": sha256_file(mp4_3d), "mp4_3d_bytes": mp4_3d.stat().st_size,
+            "mp4_2d_file": rel_2d, "mp4_2d_sha256": sha256_file(mp4_2d), "mp4_2d_bytes": mp4_2d.stat().st_size,
             "rollout_eval_seed": args.eval_seed, "rollout_steps": rollout["horizon"],
             "rollout_return": last["cum_return"], "rollout_confirmed_targets": last["confirmed_count"],
             "rollout_gcs_uncertainty_sum": last["unc_sum"], "rollout_safety_violations": last["safety_viol"],
@@ -405,27 +284,37 @@ def main() -> None:
 
     comp_png = out_dir / f"uav_v425_5algos_comparison_seed{args.eval_seed}.png"
     _save_comparison_png(results, args.eval_seed, comp_png)
-    split_mp4 = out_dir / f"uav_v425_5algos_sidebyside_seed{args.eval_seed}.mp4"
-    split_name = None
+
+    rel_sp3d = f"combined/uav_v425_5algos_3d_sidebyside_seed{args.eval_seed}.mp4"
+    rel_sp2d = f"combined/uav_v425_5algos_2d_sidebyside_seed{args.eval_seed}.mp4"
+    sp3d_name, sp2d_name = None, None
     if len(results) >= 2:
-        from scripts.visualize_v425_splitscreen import render_splitscreen_video
         t_sp = time.perf_counter()
-        render_splitscreen_video(results, args.eval_seed, split_mp4, _find_ffmpeg(), fps=args.fps, dpi=args.dpi)
-        split_name = split_mp4.name
-        print(f"[VIS] Split-screen clip ready in {time.perf_counter() - t_sp:.1f}s -> {split_name} ({split_mp4.stat().st_size / 1e6:.2f} MB)")
+        render_splitscreen_3d_video(results, args.eval_seed, out_dir / rel_sp3d, ffmpeg, fps=args.fps, dpi=args.dpi)
+        sp3d_name = rel_sp3d
+        print(f"[VIS] 3D combined ready in {time.perf_counter() - t_sp:.1f}s -> {rel_sp3d} ({(out_dir / rel_sp3d).stat().st_size / 1e6:.2f} MB)")
+        t_sp2 = time.perf_counter()
+        render_splitscreen_2d_video(results, args.eval_seed, out_dir / rel_sp2d, ffmpeg, fps=args.fps, dpi=args.dpi)
+        sp2d_name = rel_sp2d
+        print(f"[VIS] 2D combined ready in {time.perf_counter() - t_sp2:.1f}s -> {rel_sp2d} ({(out_dir / rel_sp2d).stat().st_size / 1e6:.2f} MB)")
+
     manifest_p = out_dir / f"uav_v425_visualization_manifest_seed{args.eval_seed}.json"
     manifest_p.write_text(json.dumps({
         "repo_id": args.repo_id, "eval_seed": args.eval_seed, "device": str(device),
-        "world_source_digest": source_digest(), "splitscreen_mp4": split_name, "videos": manifest_rows,
+        "world_source_digest": source_digest(),
+        "splitscreen_3d_mp4": sp3d_name, "splitscreen_2d_mp4": sp2d_name,
+        "videos": manifest_rows,
     }, indent=2), encoding="utf-8")
 
     if args.zip:
         zip_p = out_dir / f"uav_v425_5algos_videos_seed{args.eval_seed}.zip"
         with zipfile.ZipFile(zip_p, "w", compression=zipfile.ZIP_STORED) as zf:
-            if split_name:
-                zf.write(split_mp4, arcname=split_name)
+            for rel in [sp3d_name, sp2d_name]:
+                if rel:
+                    zf.write(out_dir / rel, arcname=rel)
             for row in manifest_rows:
-                zf.write(out_dir / row["mp4_file"], arcname=row["mp4_file"])
+                zf.write(out_dir / row["mp4_3d_file"], arcname=row["mp4_3d_file"])
+                zf.write(out_dir / row["mp4_2d_file"], arcname=row["mp4_2d_file"])
             zf.write(comp_png, arcname=comp_png.name); zf.write(manifest_p, arcname=manifest_p.name)
         print(f"\n[VIS] ZIP ready: {zip_p} ({zip_p.stat().st_size / 1e6:.2f} MB)")
 
