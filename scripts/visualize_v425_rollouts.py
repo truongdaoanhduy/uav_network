@@ -37,8 +37,7 @@ from baselines_clean.unified_e2e_common_v414 import configure_strict_fp32
 from baselines_clean.v419_actor_bank import sha256_file
 from scripts.eval_pool4000.worker_v424 import build_model
 from scripts.gpu.one_hop_checkpoint_v383 import source_digest
-from scripts.visualize_v425_single_clips import render_single_2d_video, render_single_3d_video
-from scripts.visualize_v425_splitscreen import render_splitscreen_2d_video, render_splitscreen_3d_video
+from scripts.visualize_v425_splitscreen import run_render_job
 from zhang_xue.gpu.state_v67 import HAS_WARP, NetworkBuffersV67, wp
 
 if HAS_WARP:
@@ -227,23 +226,6 @@ def _save_comparison_png(results: List[Dict[str, Any]], eval_seed: int, out_png:
     plt.close(fig)
 
 
-def _run_render_job(job: Tuple[str, Any, Dict[str, Any]]) -> Tuple[str, float, int]:
-    kind, out_mp4_str, kw = job
-    t0 = time.perf_counter()
-    out_mp4 = Path(out_mp4_str)
-    if kind == "single_3d":
-        render_single_3d_video(out_mp4=out_mp4, **kw)
-    elif kind == "single_2d":
-        render_single_2d_video(out_mp4=out_mp4, **kw)
-    elif kind == "split_3d":
-        render_splitscreen_3d_video(out_mp4=out_mp4, **kw)
-    elif kind == "split_2d":
-        render_splitscreen_2d_video(out_mp4=out_mp4, **kw)
-    else:
-        raise ValueError(f"Unknown render job kind: {kind}")
-    return out_mp4.name, time.perf_counter() - t0, out_mp4.stat().st_size
-
-
 def main() -> None:
     p = argparse.ArgumentParser(description="Render separate 3D & 2D NVIDIA Warp MP4 clips (per-algo + combined).")
     p.add_argument("--repo-id", default="duy95/uav_v425_baselines")
@@ -317,12 +299,14 @@ def main() -> None:
     t_render = time.perf_counter()
     if n_workers == 1 or len(jobs) <= 1:
         for job in jobs:
-            fname, dt, sz = _run_render_job(job)
+            fname, dt, sz = run_render_job(job)
             print(f"[VIS] Rendered {fname} in {dt:.1f}s ({sz / 1e6:.2f} MB)")
     else:
+        for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+            os.environ.setdefault(_v, "1")
         ctx = multiprocessing.get_context("spawn")
         with ProcessPoolExecutor(max_workers=min(n_workers, len(jobs)), mp_context=ctx) as ex:
-            futs = [ex.submit(_run_render_job, job) for job in jobs]
+            futs = [ex.submit(run_render_job, job) for job in jobs]
             for fut in as_completed(futs):
                 fname, dt, sz = fut.result()
                 print(f"[VIS] Rendered {fname} in {dt:.1f}s ({sz / 1e6:.2f} MB)")

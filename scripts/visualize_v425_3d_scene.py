@@ -69,7 +69,10 @@ class Scene3DArtist:
         for pane in (ax.xaxis.pane, ax.yaxis.pane, ax.zaxis.pane):
             pane.set_facecolor((0.05, 0.08, 0.15, 0.92))
             pane.set_edgecolor("#1e293b")
-        ax.grid(color="#1e293b", linewidth=0.4, alpha=0.5)
+        ax.grid(True)
+        for axis in (ax.xaxis, ax.yaxis, ax.zaxis):
+            if hasattr(axis, "_axinfo") and "grid" in axis._axinfo:
+                axis._axinfo["grid"].update({"color": (0x1E / 255, 0x29 / 255, 0x3B / 255, 0.5), "linewidth": 0.4})
 
         # 1. Live 3D ground DS uncertainty floor (400 tiles at z=0)
         self.floor_poly = Poly3DCollection(
@@ -180,6 +183,7 @@ class Scene3DArtist:
                 self.links[u].set(color="#22d3ee", ls="--")
                 self.links[u].set_data_3d([px, qx], [py, qy], [self.z_uav, self.z_uav])
             else:
-                self.links[u].set_data_3d([], [], [])
+                _e = np.empty(0, dtype=float)
+                self.links[u].set_data_3d(_e, _e, _e)
 
         self.ax.view_init(elev=elev, azim=azim)

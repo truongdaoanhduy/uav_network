@@ -8,6 +8,9 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, List
 
+for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+    os.environ.setdefault(_v, "1")
+
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -67,8 +70,6 @@ def render_single_3d_video(
     out_mp4: Path, ffmpeg: str, fps: int = 12, dpi: int = 100, phys_digest: str = "",
 ) -> None:
     """Render one standalone pure-3D HD (1280x720) MP4 clip for a single algorithm."""
-    os.environ.setdefault("OMP_NUM_THREADS", "1")
-    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     scene, frames, algo = rollout["scene"], rollout["frames"], bundle["algo"]
     label = ALGO_LABELS.get(algo, algo.upper())
     n_steps = len(frames) - 1
@@ -128,8 +129,6 @@ def render_single_2d_video(
     out_mp4: Path, ffmpeg: str, fps: int = 12, dpi: int = 100, phys_digest: str = "",
 ) -> None:
     """Render one standalone 2D top-down + live telemetry HD (1280x720) MP4 clip for a single algorithm."""
-    os.environ.setdefault("OMP_NUM_THREADS", "1")
-    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     scene, frames, algo = rollout["scene"], rollout["frames"], bundle["algo"]
     label = ALGO_LABELS.get(algo, algo.upper())
     n_steps = len(frames) - 1

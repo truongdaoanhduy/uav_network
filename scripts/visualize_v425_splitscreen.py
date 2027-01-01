@@ -5,8 +5,12 @@ import math
 import os
 import subprocess
 import tempfile
+import time
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
+
+for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+    os.environ.setdefault(_v, "1")
 
 import matplotlib
 matplotlib.use("Agg")
@@ -15,6 +19,7 @@ from matplotlib.patches import Circle, Rectangle
 import numpy as np
 
 from scripts.visualize_v425_3d_scene import Scene3DArtist, UAV_COLORS
+from scripts.visualize_v425_single_clips import render_single_2d_video, render_single_3d_video
 
 ALGO_LABELS = {
     "matd3": "MATD3", "masac": "MASAC", "maddpg": "MADDPG",
@@ -61,8 +66,6 @@ def render_splitscreen_3d_video(
     ffmpeg: str, fps: int = 12, dpi: int = 100,
 ) -> None:
     """Render one synchronized Full-HD 3D H.264 MP4 showing all algorithms running t=0..T."""
-    os.environ.setdefault("OMP_NUM_THREADS", "1")
-    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     n = len(results)
     if n < 2:
         return
@@ -73,7 +76,7 @@ def render_splitscreen_3d_video(
     n_frames = min(len(item["rollout"]["frames"]) for item in results)
     n_steps = n_frames - 1
     banner = fig.suptitle(
-        f"NVIDIA Warp FP32 — 3D Synchronized 5-Algorithm Rollout  •  Step 0/{n_steps}  •  Held-Out Seed {eval_seed}",
+        f"NVIDIA Warp FP32 — 3D Synchronized {n}-Algorithm Rollout  •  Step 0/{n_steps}  •  Held-Out Seed {eval_seed}",
         color="#f8fafc", fontsize=15 if use_grid2x3 else 13, fontweight="bold", y=0.975,
     )
     fig.text(
@@ -117,7 +120,7 @@ def render_splitscreen_3d_video(
         ax_cmp.grid(color="#1e293b", lw=0.6, ls="--")
         for sp in (*ax_cmp.spines.values(), *ax_cmp2.spines.values()):
             sp.set_color("#334155")
-        ax_cmp.set_title("Live 5-Algorithm Comparison (Same Held-Out World)", color="#f8fafc", fontsize=10.0, fontweight="bold", pad=6)
+        ax_cmp.set_title(f"Live {n}-Algorithm Comparison (Same Held-Out World)", color="#f8fafc", fontsize=10.0, fontweight="bold", pad=6)
         for pn in panels:
             c = ALGO_COLORS.get(pn["algo"], "#38bdf8")
             cmp_lines_tgt[pn["algo"]] = ax_cmp.plot([], [], color=c, lw=2.0, label=pn["lbl"])[0]
@@ -136,7 +139,7 @@ def render_splitscreen_3d_video(
         try:
             for idx in range(n_frames):
                 banner.set_text(
-                    f"NVIDIA Warp FP32 — 3D Synchronized 5-Algorithm Rollout  •  Step {idx:3d}/{n_steps}  •  Held-Out Seed {eval_seed}"
+                    f"NVIDIA Warp FP32 — 3D Synchronized {n}-Algorithm Rollout  •  Step {idx:3d}/{n_steps}  •  Held-Out Seed {eval_seed}"
                 )
                 azim = -58.0 + 0.34 * idx
                 elev = 28.0 + 3.5 * math.sin(2.0 * math.pi * idx / max(1, n_steps))
@@ -171,8 +174,6 @@ def render_splitscreen_2d_video(
     ffmpeg: str, fps: int = 12, dpi: int = 100,
 ) -> None:
     """Render one synchronized 2D 1xN H.264 MP4 showing all algorithms side by side."""
-    os.environ.setdefault("OMP_NUM_THREADS", "1")
-    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     n = len(results)
     if n < 2:
         return
@@ -184,7 +185,7 @@ def render_splitscreen_2d_video(
     n_frames = min(len(item["rollout"]["frames"]) for item in results)
     n_steps = n_frames - 1
     banner = fig.suptitle(
-        f"NVIDIA Warp FP32 — 2D Synchronized 5-Algorithm Rollout  •  Step 0/{n_steps}  •  Held-Out Seed {eval_seed}",
+        f"NVIDIA Warp FP32 — 2D Synchronized {n}-Algorithm Rollout  •  Step 0/{n_steps}  •  Held-Out Seed {eval_seed}",
         color="#f8fafc", fontsize=13.5, fontweight="bold", y=0.96,
     )
     fig.text(
@@ -233,7 +234,7 @@ def render_splitscreen_2d_video(
         try:
             for idx in range(n_frames):
                 banner.set_text(
-                    f"NVIDIA Warp FP32 — 2D Synchronized 5-Algorithm Rollout  •  Step {idx:3d}/{n_steps}  •  Held-Out Seed {eval_seed}"
+                    f"NVIDIA Warp FP32 — 2D Synchronized {n}-Algorithm Rollout  •  Step {idx:3d}/{n_steps}  •  Held-Out Seed {eval_seed}"
                 )
                 i0 = max(0, idx - 35)
                 for pn in panels:
@@ -272,3 +273,21 @@ def render_splitscreen_2d_video(
         finally:
             plt.close(fig)
             _close_ffmpeg(proc, err_f, "2D splitscreen", had_exc)
+
+
+def run_render_job(job: Tuple[str, str, Dict[str, Any]]) -> Tuple[str, float, int]:
+    """Lightweight spawn-safe render dispatcher (imports zero torch/warp in child workers)."""
+    kind, out_mp4_str, kw = job
+    t0 = time.perf_counter()
+    out_mp4 = Path(out_mp4_str)
+    if kind == "single_3d":
+        render_single_3d_video(out_mp4=out_mp4, **kw)
+    elif kind == "single_2d":
+        render_single_2d_video(out_mp4=out_mp4, **kw)
+    elif kind == "split_3d":
+        render_splitscreen_3d_video(out_mp4=out_mp4, **kw)
+    elif kind == "split_2d":
+        render_splitscreen_2d_video(out_mp4=out_mp4, **kw)
+    else:
+        raise ValueError(f"Unknown render job kind: {kind}")
+    return out_mp4.name, time.perf_counter() - t0, out_mp4.stat().st_size
