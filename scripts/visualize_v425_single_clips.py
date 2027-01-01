@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import math
+import os
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -12,7 +14,6 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Circle, Rectangle
 import numpy as np
 
-from scripts.gpu.one_hop_checkpoint_v383 import source_digest
 from scripts.visualize_v425_3d_scene import Scene3DArtist, UAV_COLORS
 
 ALGO_LABELS = {
@@ -21,14 +22,34 @@ ALGO_LABELS = {
 }
 
 
-def _open_ffmpeg(ffmpeg: str, w_px: int, h_px: int, fps: int, out_mp4: Path) -> subprocess.Popen:
+def _open_ffmpeg(ffmpeg: str, w_px: int, h_px: int, fps: int, out_mp4: Path, err_f) -> subprocess.Popen:
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
     return subprocess.Popen(
-        [ffmpeg, "-y", "-f", "rawvideo", "-vcodec", "rawvideo", "-s", f"{w_px}x{h_px}",
+        [ffmpeg, "-y", "-nostats", "-loglevel", "warning",
+         "-f", "rawvideo", "-vcodec", "rawvideo", "-s", f"{w_px}x{h_px}",
          "-pix_fmt", "rgb24", "-r", str(fps), "-i", "-", "-an", "-vcodec", "libx264",
-         "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "veryfast", "-movflags", "+faststart", str(out_mp4)],
-        stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+         "-threads", "1", "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "veryfast",
+         "-movflags", "+faststart", str(out_mp4)],
+        stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=err_f,
     )
+
+
+def _close_ffmpeg(proc: subprocess.Popen, err_f, label: str, had_exc: bool) -> None:
+    if proc.stdin is not None and not proc.stdin.closed:
+        try:
+            proc.stdin.close()
+        except Exception:
+            pass
+    if had_exc:
+        if proc.poll() is None:
+            proc.kill()
+        proc.wait()
+        return
+    rc = proc.wait()
+    if rc != 0:
+        err_f.seek(0)
+        stderr = err_f.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"ffmpeg {label} failed (rc={rc}): {stderr[-500:]}")
 
 
 def _test_ref_str(bundle: Dict[str, Any]) -> str:
@@ -43,9 +64,11 @@ def _test_ref_str(bundle: Dict[str, Any]) -> str:
 
 def render_single_3d_video(
     bundle: Dict[str, Any], rollout: Dict[str, Any], eval_seed: int,
-    out_mp4: Path, ffmpeg: str, fps: int = 12, dpi: int = 100,
+    out_mp4: Path, ffmpeg: str, fps: int = 12, dpi: int = 100, phys_digest: str = "",
 ) -> None:
     """Render one standalone pure-3D HD (1280x720) MP4 clip for a single algorithm."""
+    os.environ.setdefault("OMP_NUM_THREADS", "1")
+    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     scene, frames, algo = rollout["scene"], rollout["frames"], bundle["algo"]
     label = ALGO_LABELS.get(algo, algo.upper())
     n_steps = len(frames) - 1
@@ -63,7 +86,7 @@ def render_single_3d_video(
                    bbox=dict(boxstyle="round,pad=0.26", facecolor="#1e293b", edgecolor="#334155"))
     fig.text(
         0.5, 0.014,
-        f"{_test_ref_str(bundle)}   |   Physics Digest: {source_digest()}   |   "
+        f"{_test_ref_str(bundle)}   |   Physics Digest: {phys_digest}   |   "
         "Green Beam=UAV→GCS  •  Cyan=Relay  •  Red Cylinder=Blackout",
         color="#94a3b8", fontsize=7.6, ha="center",
     )
@@ -71,37 +94,42 @@ def render_single_3d_video(
     fig.canvas.draw()
     w_px, h_px = fig.canvas.get_width_height()
     cw, ch = w_px - (w_px % 2), h_px - (h_px % 2)
-    proc = _open_ffmpeg(ffmpeg, cw, ch, fps, out_mp4)
     pos_hist = np.stack([fr["pos_xy"] for fr in frames], axis=0)
-    try:
-        for idx, fr in enumerate(frames):
-            t_i = fr["step"]
-            azim = -58.0 + 0.34 * t_i
-            elev = 28.0 + 3.5 * math.sin(2.0 * math.pi * t_i / max(1, n_steps))
-            artist3d.update(fr, pos_hist, idx, azim=azim, elev=elev)
-            pdr = (100.0 * fr["gcs_received"] / fr["gcs_offered"]) if fr["gcs_offered"] > 0 else 0.0
-            hud.set_text(
-                f"Step {t_i:3d}/{n_steps}   |   Return: {fr['cum_return']:+8.1f}   |   "
-                f"Confirmed: {fr['confirmed_count']:2d}/25   |   GCS Unc: {fr['unc_sum']:5.1f}   |   "
-                f"Safety Viol: {fr['safety_viol']:3d}   |   GCS RX/Off: {fr['gcs_received']}/{fr['gcs_offered']} ({pdr:4.1f}%)"
-            )
-            fig.canvas.draw()
-            assert proc.stdin is not None
-            proc.stdin.write(np.asarray(fig.canvas.buffer_rgba())[:ch, :cw, :3].tobytes())
-        assert proc.stdin is not None
-        proc.stdin.close()
-        stderr = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
-        if proc.wait() != 0:
-            raise RuntimeError(f"ffmpeg 3D single failed: {stderr[-500:]}")
-    finally:
-        plt.close(fig)
+    with tempfile.TemporaryFile() as err_f:
+        proc = _open_ffmpeg(ffmpeg, cw, ch, fps, out_mp4, err_f)
+        had_exc = False
+        try:
+            for idx, fr in enumerate(frames):
+                t_i = fr["step"]
+                azim = -58.0 + 0.34 * t_i
+                elev = 28.0 + 3.5 * math.sin(2.0 * math.pi * t_i / max(1, n_steps))
+                artist3d.update(fr, pos_hist, idx, azim=azim, elev=elev)
+                pdr = (100.0 * fr["gcs_received"] / fr["gcs_offered"]) if fr["gcs_offered"] > 0 else 0.0
+                hud.set_text(
+                    f"Step {t_i:3d}/{n_steps}   |   Return: {fr['cum_return']:+8.1f}   |   "
+                    f"Confirmed: {fr['confirmed_count']:2d}/25   |   GCS Unc: {fr['unc_sum']:5.1f}   |   "
+                    f"Safety Viol: {fr['safety_viol']:3d}   |   GCS RX/Off: {fr['gcs_received']}/{fr['gcs_offered']} ({pdr:4.1f}%)"
+                )
+                fig.canvas.draw()
+                rgb = np.asarray(fig.canvas.buffer_rgba())[:ch, :cw, :3]
+                assert rgb.shape == (ch, cw, 3), f"Unexpected 3D frame shape: {rgb.shape} != {(ch, cw, 3)}"
+                assert proc.stdin is not None
+                proc.stdin.write(rgb.tobytes())
+        except Exception:
+            had_exc = True
+            raise
+        finally:
+            plt.close(fig)
+            _close_ffmpeg(proc, err_f, "3D single", had_exc)
 
 
 def render_single_2d_video(
     bundle: Dict[str, Any], rollout: Dict[str, Any], eval_seed: int,
-    out_mp4: Path, ffmpeg: str, fps: int = 12, dpi: int = 100,
+    out_mp4: Path, ffmpeg: str, fps: int = 12, dpi: int = 100, phys_digest: str = "",
 ) -> None:
     """Render one standalone 2D top-down + live telemetry HD (1280x720) MP4 clip for a single algorithm."""
+    os.environ.setdefault("OMP_NUM_THREADS", "1")
+    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     scene, frames, algo = rollout["scene"], rollout["frames"], bundle["algo"]
     label = ALGO_LABELS.get(algo, algo.upper())
     n_steps = len(frames) - 1
@@ -151,7 +179,7 @@ def render_single_2d_video(
     )
     hud = fig.text(0.5, 0.912, "", color="#cbd5e1", fontsize=8.8, ha="center",
                    bbox=dict(boxstyle="round,pad=0.26", facecolor="#1e293b", edgecolor="#334155"))
-    fig.text(0.5, 0.016, f"{_test_ref_str(bundle)}   |   Physics Digest: {source_digest()}",
+    fig.text(0.5, 0.016, f"{_test_ref_str(bundle)}   |   Physics Digest: {phys_digest}",
              color="#94a3b8", fontsize=7.8, ha="center")
 
     txy = scene["targets_xy"]
@@ -167,47 +195,50 @@ def render_single_2d_video(
     fig.canvas.draw()
     w_px, h_px = fig.canvas.get_width_height()
     cw, ch = w_px - (w_px % 2), h_px - (h_px % 2)
-    proc = _open_ffmpeg(ffmpeg, cw, ch, fps, out_mp4)
     hist_t: List[int] = []
     hist_tgt: List[int] = []
     hist_unc: List[float] = []
     pos_hist = np.stack([fr["pos_xy"] for fr in frames], axis=0)
-    try:
-        for idx, fr in enumerate(frames):
-            t_i = fr["step"]
-            hist_t.append(t_i); hist_tgt.append(fr["confirmed_count"]); hist_unc.append(fr["unc_sum"])
-            im_u.set_data(fr["gcs_u"])
-            ok = fr["confirmed_mask"]; un = ~ok
-            ux, uy, ox, oy = txy[un, 0], txy[un, 1], txy[ok, 0], txy[ok, 1]
-            sc_un.set_offsets(np.column_stack([ux, uy]) if len(ux) else np.empty((0, 2)))
-            sc_ok.set_offsets(np.column_stack([ox, oy]) if len(ox) else np.empty((0, 2)))
-            i0, pos, dest = max(0, idx - 40), fr["pos_xy"], fr["dest"]
-            for u in range(6):
-                px, py = float(pos[u, 0]), float(pos[u, 1])
-                trails[u].set_data(pos_hist[i0 : idx + 1, u, 0], pos_hist[i0 : idx + 1, u, 1])
-                pts[u].set_data([px], [py])
-                d_u = int(dest[u])
-                if d_u == 6:
-                    links[u].set(color="#4ade80", ls="-"); links[u].set_data([px, 0.0], [py, 0.0])
-                elif 0 <= d_u < 6 and d_u != u:
-                    links[u].set(color="#22d3ee", ls="--")
-                    links[u].set_data([px, float(pos[d_u, 0])], [py, float(pos[d_u, 1])])
-                else:
-                    links[u].set_data([], [])
-            line_tgt.set_data(hist_t, hist_tgt); line_unc.set_data(hist_t, hist_unc)
-            pdr = (100.0 * fr["gcs_received"] / fr["gcs_offered"]) if fr["gcs_offered"] > 0 else 0.0
-            hud.set_text(
-                f"Step {t_i:3d}/{n_steps}   |   Return: {fr['cum_return']:+8.1f}   |   "
-                f"Confirmed: {fr['confirmed_count']:2d}/25   |   GCS Unc: {fr['unc_sum']:5.1f}   |   "
-                f"Safety Viol: {fr['safety_viol']:3d}   |   GCS RX/Off: {fr['gcs_received']}/{fr['gcs_offered']} ({pdr:4.1f}%)"
-            )
-            fig.canvas.draw()
-            assert proc.stdin is not None
-            proc.stdin.write(np.asarray(fig.canvas.buffer_rgba())[:ch, :cw, :3].tobytes())
-        assert proc.stdin is not None
-        proc.stdin.close()
-        stderr = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
-        if proc.wait() != 0:
-            raise RuntimeError(f"ffmpeg 2D single failed: {stderr[-500:]}")
-    finally:
-        plt.close(fig)
+    with tempfile.TemporaryFile() as err_f:
+        proc = _open_ffmpeg(ffmpeg, cw, ch, fps, out_mp4, err_f)
+        had_exc = False
+        try:
+            for idx, fr in enumerate(frames):
+                t_i = fr["step"]
+                hist_t.append(t_i); hist_tgt.append(fr["confirmed_count"]); hist_unc.append(fr["unc_sum"])
+                im_u.set_data(fr["gcs_u"])
+                ok = fr["confirmed_mask"]; un = ~ok
+                ux, uy, ox, oy = txy[un, 0], txy[un, 1], txy[ok, 0], txy[ok, 1]
+                sc_un.set_offsets(np.column_stack([ux, uy]) if len(ux) else np.empty((0, 2)))
+                sc_ok.set_offsets(np.column_stack([ox, oy]) if len(ox) else np.empty((0, 2)))
+                i0, pos, dest = max(0, idx - 40), fr["pos_xy"], fr["dest"]
+                for u in range(6):
+                    px, py = float(pos[u, 0]), float(pos[u, 1])
+                    trails[u].set_data(pos_hist[i0 : idx + 1, u, 0], pos_hist[i0 : idx + 1, u, 1])
+                    pts[u].set_data([px], [py])
+                    d_u = int(dest[u])
+                    if d_u == 6:
+                        links[u].set(color="#4ade80", ls="-"); links[u].set_data([px, 0.0], [py, 0.0])
+                    elif 0 <= d_u < 6 and d_u != u:
+                        links[u].set(color="#22d3ee", ls="--")
+                        links[u].set_data([px, float(pos[d_u, 0])], [py, float(pos[d_u, 1])])
+                    else:
+                        links[u].set_data([], [])
+                line_tgt.set_data(hist_t, hist_tgt); line_unc.set_data(hist_t, hist_unc)
+                pdr = (100.0 * fr["gcs_received"] / fr["gcs_offered"]) if fr["gcs_offered"] > 0 else 0.0
+                hud.set_text(
+                    f"Step {t_i:3d}/{n_steps}   |   Return: {fr['cum_return']:+8.1f}   |   "
+                    f"Confirmed: {fr['confirmed_count']:2d}/25   |   GCS Unc: {fr['unc_sum']:5.1f}   |   "
+                    f"Safety Viol: {fr['safety_viol']:3d}   |   GCS RX/Off: {fr['gcs_received']}/{fr['gcs_offered']} ({pdr:4.1f}%)"
+                )
+                fig.canvas.draw()
+                rgb = np.asarray(fig.canvas.buffer_rgba())[:ch, :cw, :3]
+                assert rgb.shape == (ch, cw, 3), f"Unexpected 2D frame shape: {rgb.shape} != {(ch, cw, 3)}"
+                assert proc.stdin is not None
+                proc.stdin.write(rgb.tobytes())
+        except Exception:
+            had_exc = True
+            raise
+        finally:
+            plt.close(fig)
+            _close_ffmpeg(proc, err_f, "2D single", had_exc)

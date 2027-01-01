@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Tuple
 
-import matplotlib.cm as cm
+import matplotlib as mpl
 import numpy as np
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
@@ -14,7 +14,7 @@ def _lit_building_faces(
     cx: float, cy: float, hx: float, hy: float, h: float
 ) -> Tuple[List[List[Tuple[float, float, float]]], List[str]]:
     x0, x1, y0, y1 = cx - hx, cx + hx, cy - hy, cy + hy
-    z0 = 1.2
+    z0 = 0.0
     faces = [
         [(x0, y0, z0), (x1, y0, z0), (x1, y0, h), (x0, y0, h)],  # south (lit)
         [(x1, y0, z0), (x1, y1, z0), (x1, y1, h), (x1, y0, h)],  # east (mid)
@@ -45,7 +45,7 @@ class Scene3DArtist:
         self.compact = compact
         self.fov_r = float(scene["fov_radius_m"])
         self.z_uav = float(scene["uav_alt_m"])
-        self.cmap = cm.get_cmap("viridis_r")
+        self.cmap = mpl.colormaps["viridis_r"]
         self.theta = np.linspace(0.0, 2.0 * np.pi, 24 if compact else 32)
         self.cos_t, self.sin_t = np.cos(self.theta), np.sin(self.theta)
         self.cone_angles = np.linspace(0.0, 2.0 * np.pi, 4, endpoint=False)
@@ -76,12 +76,12 @@ class Scene3DArtist:
             _build_ground_tiles(),
             edgecolors=(0.12, 0.18, 0.28, 0.25),
             linewidths=0.25,
-            zsort="min",
+            zsort="average",
         )
         self._set_floor_colors(init_gcs_u)
         ax.add_collection3d(self.floor_poly)
 
-        # 2. Directional-lit 3D extruded buildings
+        # 2. Directional-lit 3D extruded buildings (flush at z0=0.0)
         b_faces, b_cols = [], []
         for b in scene["buildings"]:
             fs, cs = _lit_building_faces(*b)
@@ -90,7 +90,7 @@ class Scene3DArtist:
         if b_faces:
             b_poly = Poly3DCollection(
                 b_faces, facecolors=b_cols, edgecolors="#94a3b8",
-                linewidths=0.45 if not compact else 0.3, alpha=0.88,
+                linewidths=0.45 if not compact else 0.3, alpha=0.88, zsort="average",
             )
             ax.add_collection3d(b_poly)
 
@@ -107,16 +107,20 @@ class Scene3DArtist:
 
         # 4. 3D GCS antenna tower at (0, 0)
         ax.plot([0.0, 0.0], [0.0, 0.0], [0.0, 32.0], color="#facc15", lw=2.2, zorder=10)
-        ax.scatter([0.0], [0.0], [34.0], color="#facc15", marker="D", s=48 if compact else 82,
-                   edgecolors="#ffffff", lw=0.7, depthshade=False, zorder=11)
+        ax.plot([0.0], [0.0], [34.0], color="#facc15", marker="D", ms=6.8 if compact else 9.0,
+                mec="#ffffff", mew=0.7, ls="", zorder=11)
         if not compact:
             ax.text(22, 22, 38, "GCS", color="#facc15", fontsize=8.5, fontweight="bold")
 
-        # 5. Targets (unconfirmed vs GCS-confirmed)
-        self.sc_un = ax.scatter([], [], [], color="#fb923c", marker="^",
-                                s=20 if compact else 34, edgecolors="#431407", lw=0.3, depthshade=False)
-        self.sc_ok = ax.scatter([], [], [], color="#4ade80", marker="*",
-                                s=58 if compact else 98, edgecolors="#052e16", lw=0.4, depthshade=False)
+        # 5. Targets via public Line3D marker API (avoids private _offsets3d mutation)
+        self.line_un = ax.plot(
+            [], [], [], color="#fb923c", marker="^", ms=4.5 if compact else 6.0,
+            mec="#431407", mew=0.35, ls="",
+        )[0]
+        self.line_ok = ax.plot(
+            [], [], [], color="#4ade80", marker="*", ms=7.6 if compact else 10.0,
+            mec="#052e16", mew=0.45, ls="",
+        )[0]
 
         # 6. 6 UAV 3D quadcopters, trails, sensor FOV cones, and 1-hop RF beams
         self.trails, self.drops, self.fov_rings, self.pts, self.arm1, self.arm2, self.links = ([] for _ in range(7))
@@ -146,8 +150,8 @@ class Scene3DArtist:
         ok = fr["confirmed_mask"]
         un = ~ok
         ux, uy, ox, oy = txy[un, 0], txy[un, 1], txy[ok, 0], txy[ok, 1]
-        self.sc_un._offsets3d = (ux, uy, np.full_like(ux, 4.0))
-        self.sc_ok._offsets3d = (ox, oy, np.full_like(ox, 6.0))
+        self.line_un.set_data_3d(ux, uy, np.full_like(ux, 4.0))
+        self.line_ok.set_data_3d(ox, oy, np.full_like(ox, 6.0))
 
         i0 = max(0, idx - 38)
         pos, dest = fr["pos_xy"], fr["dest"]

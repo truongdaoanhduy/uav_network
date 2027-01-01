@@ -1,25 +1,23 @@
 #!/usr/bin/env python3
-"""Render real NVIDIA Warp rollout MP4 videos for the 5 V425 best checkpoints.
+"""Render real NVIDIA Warp rollout MP4 videos (separate 3D & 2D per algo + combined 5-algo clips).
 
-Downloads verified best checkpoints (SHA-256 checked) from HuggingFace
-(default: duy95/uav_v425_baselines), runs deterministic evaluation rollouts
-inside the authentic NVIDIA Warp FP32 simulator (make_world_v424) on an
-identical held-out world seed, and exports one H.264 MP4 per algorithm plus
-a 5-algorithm final-frame comparison PNG and JSON provenance manifest.
+Phase 1 runs deterministic GPU/Warp rollouts sequentially on an identical held-out seed.
+Phase 2 renders all MP4 clips in parallel across CPU cores using a spawn ProcessPoolExecutor
+(zero CUDA inheritance) scheduled longest-first.
 """
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ProcessPoolExecutor, as_completed
 import json
-import math
+import multiprocessing
 import os
 import shutil
-import subprocess
 import sys
 import time
 import zipfile
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 import matplotlib
 matplotlib.use("Agg")
@@ -229,6 +227,23 @@ def _save_comparison_png(results: List[Dict[str, Any]], eval_seed: int, out_png:
     plt.close(fig)
 
 
+def _run_render_job(job: Tuple[str, Any, Dict[str, Any]]) -> Tuple[str, float, int]:
+    kind, out_mp4_str, kw = job
+    t0 = time.perf_counter()
+    out_mp4 = Path(out_mp4_str)
+    if kind == "single_3d":
+        render_single_3d_video(out_mp4=out_mp4, **kw)
+    elif kind == "single_2d":
+        render_single_2d_video(out_mp4=out_mp4, **kw)
+    elif kind == "split_3d":
+        render_splitscreen_3d_video(out_mp4=out_mp4, **kw)
+    elif kind == "split_2d":
+        render_splitscreen_2d_video(out_mp4=out_mp4, **kw)
+    else:
+        raise ValueError(f"Unknown render job kind: {kind}")
+    return out_mp4.name, time.perf_counter() - t0, out_mp4.stat().st_size
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description="Render separate 3D & 2D NVIDIA Warp MP4 clips (per-algo + combined).")
     p.add_argument("--repo-id", default="duy95/uav_v425_baselines")
@@ -239,6 +254,7 @@ def main() -> None:
     p.add_argument("--fps", type=int, default=12)
     p.add_argument("--dpi", type=int, default=100)
     p.add_argument("--max-steps", type=int, default=0, help="0 = full horizon (200 steps)")
+    p.add_argument("--workers", type=int, default=0, help="0 = auto CPU workers (max 4, spawn)")
     p.add_argument("--out-dir", default="artifacts/uav_v425_videos")
     p.add_argument("--cache-dir", default="artifacts/hf_v425_cache")
     p.add_argument("--zip", action="store_true", help="Optional: also bundle all MP4s into one ZIP")
@@ -249,28 +265,76 @@ def main() -> None:
     out_dir = Path(args.out_dir); out_dir.mkdir(parents=True, exist_ok=True)
     cache_dir = Path(args.cache_dir); cache_dir.mkdir(parents=True, exist_ok=True)
     ffmpeg = _find_ffmpeg()
-    print(f"[VIS] device={device} | algos={algos} | eval_seed={args.eval_seed} | fps={args.fps}")
-    results, manifest_rows = [], []
+    phys_digest = source_digest()
+    n_workers = max(1, min(4, os.cpu_count() or 1)) if args.workers <= 0 else args.workers
+    print(f"[VIS] device={device} | algos={algos} | eval_seed={args.eval_seed} | fps={args.fps} | workers={n_workers}")
 
+    # Phase 1: Authentic NVIDIA Warp rollouts (GPU/CUDA) -> plain CPU NumPy frames
+    bundles, results = [], []
     for algo in algos:
         t0 = time.perf_counter()
-        print(f"\n[VIS] === {algo.upper()} ===")
         bundle = _hf_download_run(args.repo_id, algo, args.train_seed, cache_dir)
         rollout = _run_warp_rollout(bundle, args.eval_seed, device, args.max_steps)
+        last = rollout["frames"][-1]
+        print(
+            f"[VIS] Rollout {algo.upper()} ({time.perf_counter() - t0:.1f}s) | "
+            f"Ret={last['cum_return']:+.1f} Tgt={last['confirmed_count']}/25 Unc={last['unc_sum']:.1f}"
+        )
+        bundles.append((bundle, rollout))
+        results.append({"algo": algo, "best_step": bundle["best_step"], "rollout": rollout})
 
+    comp_png = out_dir / f"uav_v425_5algos_comparison_seed{args.eval_seed}.png"
+    _save_comparison_png(results, args.eval_seed, comp_png)
+
+    # Phase 2: Schedule all MP4 renders longest-first across CPU workers (spawn = zero CUDA fork)
+    jobs: List[Tuple[str, str, Dict[str, Any]]] = []
+    rel_sp3d = f"combined/uav_v425_5algos_3d_sidebyside_seed{args.eval_seed}.mp4"
+    rel_sp2d = f"combined/uav_v425_5algos_2d_sidebyside_seed{args.eval_seed}.mp4"
+    sp3d_name = rel_sp3d if len(results) >= 2 else None
+    sp2d_name = rel_sp2d if len(results) >= 2 else None
+
+    if sp3d_name:
+        jobs.append(("split_3d", str(out_dir / sp3d_name), {
+            "results": results, "eval_seed": args.eval_seed, "ffmpeg": ffmpeg, "fps": args.fps, "dpi": args.dpi,
+        }))
+    for bundle, rollout in bundles:
+        rel_3d = f"3d/uav_v425_{bundle['algo']}_3d_best_step{bundle['best_step']}_seed{args.eval_seed}.mp4"
+        jobs.append(("single_3d", str(out_dir / rel_3d), {
+            "bundle": bundle, "rollout": rollout, "eval_seed": args.eval_seed,
+            "ffmpeg": ffmpeg, "fps": args.fps, "dpi": args.dpi, "phys_digest": phys_digest,
+        }))
+    if sp2d_name:
+        jobs.append(("split_2d", str(out_dir / sp2d_name), {
+            "results": results, "eval_seed": args.eval_seed, "ffmpeg": ffmpeg, "fps": args.fps, "dpi": args.dpi,
+        }))
+    for bundle, rollout in bundles:
+        rel_2d = f"2d/uav_v425_{bundle['algo']}_2d_best_step{bundle['best_step']}_seed{args.eval_seed}.mp4"
+        jobs.append(("single_2d", str(out_dir / rel_2d), {
+            "bundle": bundle, "rollout": rollout, "eval_seed": args.eval_seed,
+            "ffmpeg": ffmpeg, "fps": args.fps, "dpi": args.dpi, "phys_digest": phys_digest,
+        }))
+
+    t_render = time.perf_counter()
+    if n_workers == 1 or len(jobs) <= 1:
+        for job in jobs:
+            fname, dt, sz = _run_render_job(job)
+            print(f"[VIS] Rendered {fname} in {dt:.1f}s ({sz / 1e6:.2f} MB)")
+    else:
+        ctx = multiprocessing.get_context("spawn")
+        with ProcessPoolExecutor(max_workers=min(n_workers, len(jobs)), mp_context=ctx) as ex:
+            futs = [ex.submit(_run_render_job, job) for job in jobs]
+            for fut in as_completed(futs):
+                fname, dt, sz = fut.result()
+                print(f"[VIS] Rendered {fname} in {dt:.1f}s ({sz / 1e6:.2f} MB)")
+    print(f"[VIS] All {len(jobs)} clips rendered in {time.perf_counter() - t_render:.1f}s wall-clock.")
+
+    manifest_rows = []
+    for bundle, rollout in bundles:
+        algo = bundle["algo"]
         rel_3d = f"3d/uav_v425_{algo}_3d_best_step{bundle['best_step']}_seed{args.eval_seed}.mp4"
         rel_2d = f"2d/uav_v425_{algo}_2d_best_step{bundle['best_step']}_seed{args.eval_seed}.mp4"
         mp4_3d, mp4_2d = out_dir / rel_3d, out_dir / rel_2d
-        render_single_3d_video(bundle, rollout, args.eval_seed, mp4_3d, ffmpeg, fps=args.fps, dpi=args.dpi)
-        render_single_2d_video(bundle, rollout, args.eval_seed, mp4_2d, ffmpeg, fps=args.fps, dpi=args.dpi)
         last = rollout["frames"][-1]
-        print(
-            f"[VIS] {algo.upper()} done in {time.perf_counter() - t0:.1f}s -> "
-            f"{rel_3d} ({mp4_3d.stat().st_size / 1e6:.2f} MB) + "
-            f"{rel_2d} ({mp4_2d.stat().st_size / 1e6:.2f} MB) | "
-            f"Ret={last['cum_return']:+.1f} Tgt={last['confirmed_count']}/25 Unc={last['unc_sum']:.1f}"
-        )
-        results.append({"algo": algo, "best_step": bundle["best_step"], "rollout": rollout})
         manifest_rows.append({
             "algo": algo, "best_actor_step": bundle["best_step"], "actor_sha256": bundle["ckpt_sha256"],
             "mp4_3d_file": rel_3d, "mp4_3d_sha256": sha256_file(mp4_3d), "mp4_3d_bytes": mp4_3d.stat().st_size,
@@ -282,26 +346,10 @@ def main() -> None:
             "test4000_reference": bundle["heldout"],
         })
 
-    comp_png = out_dir / f"uav_v425_5algos_comparison_seed{args.eval_seed}.png"
-    _save_comparison_png(results, args.eval_seed, comp_png)
-
-    rel_sp3d = f"combined/uav_v425_5algos_3d_sidebyside_seed{args.eval_seed}.mp4"
-    rel_sp2d = f"combined/uav_v425_5algos_2d_sidebyside_seed{args.eval_seed}.mp4"
-    sp3d_name, sp2d_name = None, None
-    if len(results) >= 2:
-        t_sp = time.perf_counter()
-        render_splitscreen_3d_video(results, args.eval_seed, out_dir / rel_sp3d, ffmpeg, fps=args.fps, dpi=args.dpi)
-        sp3d_name = rel_sp3d
-        print(f"[VIS] 3D combined ready in {time.perf_counter() - t_sp:.1f}s -> {rel_sp3d} ({(out_dir / rel_sp3d).stat().st_size / 1e6:.2f} MB)")
-        t_sp2 = time.perf_counter()
-        render_splitscreen_2d_video(results, args.eval_seed, out_dir / rel_sp2d, ffmpeg, fps=args.fps, dpi=args.dpi)
-        sp2d_name = rel_sp2d
-        print(f"[VIS] 2D combined ready in {time.perf_counter() - t_sp2:.1f}s -> {rel_sp2d} ({(out_dir / rel_sp2d).stat().st_size / 1e6:.2f} MB)")
-
     manifest_p = out_dir / f"uav_v425_visualization_manifest_seed{args.eval_seed}.json"
     manifest_p.write_text(json.dumps({
         "repo_id": args.repo_id, "eval_seed": args.eval_seed, "device": str(device),
-        "world_source_digest": source_digest(),
+        "world_source_digest": phys_digest,
         "splitscreen_3d_mp4": sp3d_name, "splitscreen_2d_mp4": sp2d_name,
         "videos": manifest_rows,
     }, indent=2), encoding="utf-8")

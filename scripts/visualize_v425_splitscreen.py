@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import math
+import os
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -24,14 +26,34 @@ ALGO_COLORS = {
 }
 
 
-def _open_ffmpeg(ffmpeg: str, w_px: int, h_px: int, fps: int, out_mp4: Path) -> subprocess.Popen:
+def _open_ffmpeg(ffmpeg: str, w_px: int, h_px: int, fps: int, out_mp4: Path, err_f) -> subprocess.Popen:
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
     return subprocess.Popen(
-        [ffmpeg, "-y", "-f", "rawvideo", "-vcodec", "rawvideo", "-s", f"{w_px}x{h_px}",
+        [ffmpeg, "-y", "-nostats", "-loglevel", "warning",
+         "-f", "rawvideo", "-vcodec", "rawvideo", "-s", f"{w_px}x{h_px}",
          "-pix_fmt", "rgb24", "-r", str(fps), "-i", "-", "-an", "-vcodec", "libx264",
-         "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "veryfast", "-movflags", "+faststart", str(out_mp4)],
-        stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+         "-threads", "1", "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "veryfast",
+         "-movflags", "+faststart", str(out_mp4)],
+        stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=err_f,
     )
+
+
+def _close_ffmpeg(proc: subprocess.Popen, err_f, label: str, had_exc: bool) -> None:
+    if proc.stdin is not None and not proc.stdin.closed:
+        try:
+            proc.stdin.close()
+        except Exception:
+            pass
+    if had_exc:
+        if proc.poll() is None:
+            proc.kill()
+        proc.wait()
+        return
+    rc = proc.wait()
+    if rc != 0:
+        err_f.seek(0)
+        stderr = err_f.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"ffmpeg {label} failed (rc={rc}): {stderr[-500:]}")
 
 
 def render_splitscreen_3d_video(
@@ -39,6 +61,8 @@ def render_splitscreen_3d_video(
     ffmpeg: str, fps: int = 12, dpi: int = 100,
 ) -> None:
     """Render one synchronized Full-HD 3D H.264 MP4 showing all algorithms running t=0..T."""
+    os.environ.setdefault("OMP_NUM_THREADS", "1")
+    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     n = len(results)
     if n < 2:
         return
@@ -103,40 +127,43 @@ def render_splitscreen_3d_video(
     fig.canvas.draw()
     w_px, h_px = fig.canvas.get_width_height()
     cw, ch = w_px - (w_px % 2), h_px - (h_px % 2)
-    proc = _open_ffmpeg(ffmpeg, cw, ch, fps, out_mp4)
     hist_t: List[int] = []
     hist_tgt = {pn["algo"]: [] for pn in panels}
     hist_unc = {pn["algo"]: [] for pn in panels}
-    try:
-        for idx in range(n_frames):
-            banner.set_text(
-                f"NVIDIA Warp FP32 — 3D Synchronized 5-Algorithm Rollout  •  Step {idx:3d}/{n_steps}  •  Held-Out Seed {eval_seed}"
-            )
-            azim = -58.0 + 0.34 * idx
-            elev = 28.0 + 3.5 * math.sin(2.0 * math.pi * idx / max(1, n_steps))
-            hist_t.append(idx)
-            for pn in panels:
-                fr = pn["frames"][idx]
-                pn["artist3d"].update(fr, pn["pos_hist"], idx, azim=azim, elev=elev)
-                pn["title"].set_text(
-                    f"{pn['lbl']} (step {pn['best_step']})  |  Ret {fr['cum_return']:+.0f}\n"
-                    f"Targets {fr['confirmed_count']:2d}/25  •  Unc {fr['unc_sum']:5.1f}  •  Viol {fr['safety_viol']:3d}"
+    with tempfile.TemporaryFile() as err_f:
+        proc = _open_ffmpeg(ffmpeg, cw, ch, fps, out_mp4, err_f)
+        had_exc = False
+        try:
+            for idx in range(n_frames):
+                banner.set_text(
+                    f"NVIDIA Warp FP32 — 3D Synchronized 5-Algorithm Rollout  •  Step {idx:3d}/{n_steps}  •  Held-Out Seed {eval_seed}"
                 )
-                hist_tgt[pn["algo"]].append(fr["confirmed_count"])
-                hist_unc[pn["algo"]].append(fr["unc_sum"])
-                if ax_cmp is not None:
-                    cmp_lines_tgt[pn["algo"]].set_data(hist_t, hist_tgt[pn["algo"]])
-                    cmp_lines_unc[pn["algo"]].set_data(hist_t, hist_unc[pn["algo"]])
-            fig.canvas.draw()
-            assert proc.stdin is not None
-            proc.stdin.write(np.asarray(fig.canvas.buffer_rgba())[:ch, :cw, :3].tobytes())
-        assert proc.stdin is not None
-        proc.stdin.close()
-        stderr = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
-        if proc.wait() != 0:
-            raise RuntimeError(f"ffmpeg 3D splitscreen failed: {stderr[-500:]}")
-    finally:
-        plt.close(fig)
+                azim = -58.0 + 0.34 * idx
+                elev = 28.0 + 3.5 * math.sin(2.0 * math.pi * idx / max(1, n_steps))
+                hist_t.append(idx)
+                for pn in panels:
+                    fr = pn["frames"][idx]
+                    pn["artist3d"].update(fr, pn["pos_hist"], idx, azim=azim, elev=elev)
+                    pn["title"].set_text(
+                        f"{pn['lbl']} (step {pn['best_step']})  |  Ret {fr['cum_return']:+.0f}\n"
+                        f"Targets {fr['confirmed_count']:2d}/25  •  Unc {fr['unc_sum']:5.1f}  •  Viol {fr['safety_viol']:3d}"
+                    )
+                    hist_tgt[pn["algo"]].append(fr["confirmed_count"])
+                    hist_unc[pn["algo"]].append(fr["unc_sum"])
+                    if ax_cmp is not None:
+                        cmp_lines_tgt[pn["algo"]].set_data(hist_t, hist_tgt[pn["algo"]])
+                        cmp_lines_unc[pn["algo"]].set_data(hist_t, hist_unc[pn["algo"]])
+                fig.canvas.draw()
+                rgb = np.asarray(fig.canvas.buffer_rgba())[:ch, :cw, :3]
+                assert rgb.shape == (ch, cw, 3), f"Unexpected 3D split shape: {rgb.shape} != {(ch, cw, 3)}"
+                assert proc.stdin is not None
+                proc.stdin.write(rgb.tobytes())
+        except Exception:
+            had_exc = True
+            raise
+        finally:
+            plt.close(fig)
+            _close_ffmpeg(proc, err_f, "3D splitscreen", had_exc)
 
 
 def render_splitscreen_2d_video(
@@ -144,6 +171,8 @@ def render_splitscreen_2d_video(
     ffmpeg: str, fps: int = 12, dpi: int = 100,
 ) -> None:
     """Render one synchronized 2D 1xN H.264 MP4 showing all algorithms side by side."""
+    os.environ.setdefault("OMP_NUM_THREADS", "1")
+    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     n = len(results)
     if n < 2:
         return
@@ -198,45 +227,48 @@ def render_splitscreen_2d_video(
     fig.canvas.draw()
     w_px, h_px = fig.canvas.get_width_height()
     cw, ch = w_px - (w_px % 2), h_px - (h_px % 2)
-    proc = _open_ffmpeg(ffmpeg, cw, ch, fps, out_mp4)
-    try:
-        for idx in range(n_frames):
-            banner.set_text(
-                f"NVIDIA Warp FP32 — 2D Synchronized 5-Algorithm Rollout  •  Step {idx:3d}/{n_steps}  •  Held-Out Seed {eval_seed}"
-            )
-            i0 = max(0, idx - 35)
-            for pn in panels:
-                fr = pn["frames"][idx]
-                pn["im_u"].set_data(fr["gcs_u"])
-                txy, ok = pn["scene"]["targets_xy"], fr["confirmed_mask"]
-                un = ~ok
-                pn["sc_un"].set_offsets(txy[un] if un.any() else np.empty((0, 2)))
-                pn["sc_ok"].set_offsets(txy[ok] if ok.any() else np.empty((0, 2)))
-                pos, dest, ph = fr["pos_xy"], fr["dest"], pn["pos_hist"]
-                for u in range(6):
-                    px, py = float(pos[u, 0]), float(pos[u, 1])
-                    pn["trails"][u].set_data(ph[i0 : idx + 1, u, 0], ph[i0 : idx + 1, u, 1])
-                    pn["pts"][u].set_data([px], [py])
-                    d_u = int(dest[u])
-                    if d_u == 6:
-                        pn["links"][u].set(color="#4ade80", ls="-")
-                        pn["links"][u].set_data([px, 0.0], [py, 0.0])
-                    elif 0 <= d_u < 6 and d_u != u:
-                        pn["links"][u].set(color="#22d3ee", ls="--")
-                        pn["links"][u].set_data([px, float(pos[d_u, 0])], [py, float(pos[d_u, 1])])
-                    else:
-                        pn["links"][u].set_data([], [])
-                pn["title"].set_text(
-                    f"{pn['lbl']} (step {pn['best_step']})\n"
-                    f"Ret {fr['cum_return']:+.0f} | Tgt {fr['confirmed_count']:2d}/25 | Unc {fr['unc_sum']:5.1f}"
+    with tempfile.TemporaryFile() as err_f:
+        proc = _open_ffmpeg(ffmpeg, cw, ch, fps, out_mp4, err_f)
+        had_exc = False
+        try:
+            for idx in range(n_frames):
+                banner.set_text(
+                    f"NVIDIA Warp FP32 — 2D Synchronized 5-Algorithm Rollout  •  Step {idx:3d}/{n_steps}  •  Held-Out Seed {eval_seed}"
                 )
-            fig.canvas.draw()
-            assert proc.stdin is not None
-            proc.stdin.write(np.asarray(fig.canvas.buffer_rgba())[:ch, :cw, :3].tobytes())
-        assert proc.stdin is not None
-        proc.stdin.close()
-        stderr = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
-        if proc.wait() != 0:
-            raise RuntimeError(f"ffmpeg 2D splitscreen failed: {stderr[-500:]}")
-    finally:
-        plt.close(fig)
+                i0 = max(0, idx - 35)
+                for pn in panels:
+                    fr = pn["frames"][idx]
+                    pn["im_u"].set_data(fr["gcs_u"])
+                    txy, ok = pn["scene"]["targets_xy"], fr["confirmed_mask"]
+                    un = ~ok
+                    pn["sc_un"].set_offsets(txy[un] if un.any() else np.empty((0, 2)))
+                    pn["sc_ok"].set_offsets(txy[ok] if ok.any() else np.empty((0, 2)))
+                    pos, dest, ph = fr["pos_xy"], fr["dest"], pn["pos_hist"]
+                    for u in range(6):
+                        px, py = float(pos[u, 0]), float(pos[u, 1])
+                        pn["trails"][u].set_data(ph[i0 : idx + 1, u, 0], ph[i0 : idx + 1, u, 1])
+                        pn["pts"][u].set_data([px], [py])
+                        d_u = int(dest[u])
+                        if d_u == 6:
+                            pn["links"][u].set(color="#4ade80", ls="-")
+                            pn["links"][u].set_data([px, 0.0], [py, 0.0])
+                        elif 0 <= d_u < 6 and d_u != u:
+                            pn["links"][u].set(color="#22d3ee", ls="--")
+                            pn["links"][u].set_data([px, float(pos[d_u, 0])], [py, float(pos[d_u, 1])])
+                        else:
+                            pn["links"][u].set_data([], [])
+                    pn["title"].set_text(
+                        f"{pn['lbl']} (step {pn['best_step']})\n"
+                        f"Ret {fr['cum_return']:+.0f} | Tgt {fr['confirmed_count']:2d}/25 | Unc {fr['unc_sum']:5.1f}"
+                    )
+                fig.canvas.draw()
+                rgb = np.asarray(fig.canvas.buffer_rgba())[:ch, :cw, :3]
+                assert rgb.shape == (ch, cw, 3), f"Unexpected 2D split shape: {rgb.shape} != {(ch, cw, 3)}"
+                assert proc.stdin is not None
+                proc.stdin.write(rgb.tobytes())
+        except Exception:
+            had_exc = True
+            raise
+        finally:
+            plt.close(fig)
+            _close_ffmpeg(proc, err_f, "2D splitscreen", had_exc)
