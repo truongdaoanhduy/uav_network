@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -24,7 +25,6 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Circle, Rectangle
-from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 import numpy as np
 import torch
 
@@ -39,6 +39,7 @@ from baselines_clean.unified_e2e_common_v414 import configure_strict_fp32
 from baselines_clean.v419_actor_bank import sha256_file
 from scripts.eval_pool4000.worker_v424 import build_model
 from scripts.gpu.one_hop_checkpoint_v383 import source_digest
+from scripts.visualize_v425_3d_scene import Scene3DArtist
 from zhang_xue.gpu.state_v67 import HAS_WARP, NetworkBuffersV67, wp
 
 if HAS_WARP:
@@ -195,17 +196,6 @@ def _run_warp_rollout(bundle: Dict[str, Any], eval_seed: int, device: torch.devi
         close_world_v424(env)
 
 
-def _building_faces(cx: float, cy: float, hx: float, hy: float, h: float):
-    x0, x1, y0, y1 = cx - hx, cx + hx, cy - hy, cy + hy
-    return [
-        [(x0, y0, 0), (x1, y0, 0), (x1, y0, h), (x0, y0, h)],
-        [(x1, y0, 0), (x1, y1, 0), (x1, y1, h), (x1, y0, h)],
-        [(x1, y1, 0), (x0, y1, 0), (x0, y1, h), (x1, y1, h)],
-        [(x0, y1, 0), (x0, y0, 0), (x0, y0, h), (x0, y1, h)],
-        [(x0, y0, h), (x1, y0, h), (x1, y1, h), (x0, y1, h)],
-    ]
-
-
 def _render_algo_video(
     bundle: Dict[str, Any], rollout: Dict[str, Any], eval_seed: int, out_mp4: Path, fps: int, dpi: int
 ) -> None:
@@ -219,33 +209,17 @@ def _render_algo_video(
         f"Unc {ho.get('mean_gcs_uncertainty_sum', 0):.1f} | "
         f"PDR {ho.get('gcs_matured_pdr_pct', 0):.1f}%"
     )
-    fov_r, z_uav = scene["fov_radius_m"], scene["uav_alt_m"]
-    theta = np.linspace(0.0, 2.0 * np.pi, 32)
-    cos_t, sin_t = np.cos(theta), np.sin(theta)
-
-    fig = plt.figure(figsize=(14.4, 7.2), dpi=dpi, facecolor="#0b1120")
-    gs = fig.add_gridspec(2, 2, width_ratios=[1.28, 1.0], height_ratios=[1.25, 0.85],
-                          left=0.03, right=0.98, top=0.89, bottom=0.07, wspace=0.14, hspace=0.28)
-    ax3d = fig.add_subplot(gs[:, 0], projection="3d", facecolor="#0f172a")
+    fig = plt.figure(figsize=(16.0, 9.0), dpi=dpi, facecolor="#0b1120")
+    gs = fig.add_gridspec(2, 2, width_ratios=[1.75, 1.0], height_ratios=[1.22, 0.88],
+                          left=0.02, right=0.98, top=0.89, bottom=0.06, wspace=0.10, hspace=0.26)
+    ax3d = fig.add_subplot(gs[:, 0], projection="3d", facecolor="#0b1120")
     ax2d = fig.add_subplot(gs[0, 1], facecolor="#0f172a")
     ax_m = fig.add_subplot(gs[1, 1], facecolor="#0f172a")
     ax_m2 = ax_m.twinx()
 
-    ax3d.set_xlim(0, 1000); ax3d.set_ylim(0, 1000); ax3d.set_zlim(0, 140)
-    ax3d.set_xlabel("X (m)", color="#cbd5e1", fontsize=8, labelpad=2)
-    ax3d.set_ylabel("Y (m)", color="#cbd5e1", fontsize=8, labelpad=2)
-    ax3d.set_zlabel("Z (m)", color="#cbd5e1", fontsize=8, labelpad=2)
-    ax3d.tick_params(colors="#94a3b8", labelsize=7)
-    for pane in (ax3d.xaxis.pane, ax3d.yaxis.pane, ax3d.zaxis.pane):
-        pane.set_facecolor((0.06, 0.09, 0.16, 0.9)); pane.set_edgecolor("#1e293b")
-    all_faces = [f for b in scene["buildings"] for f in _building_faces(*b)]
-    ax3d.add_collection3d(Poly3DCollection(all_faces, facecolors="#334155", edgecolors="#64748b", lw=0.45, alpha=0.55))
-    for bx, by, br in scene["blackouts"]:
-        ax3d.plot(bx + br * cos_t, by + br * sin_t, np.zeros_like(theta), color="#ef4444", lw=1.1, ls="--", alpha=0.75)
-    ax3d.scatter([0.0], [0.0], [4.0], color="#facc15", marker="D", s=85, edgecolors="#ffffff", lw=0.8, zorder=10)
-    ax3d.text(18, 18, 18, "GCS", color="#facc15", fontsize=8.5, fontweight="bold")
-    ax3d.set_title("3D NVIDIA Warp Tactical Arena (6 UAVs, 15 Buildings, 5 Blackouts, 25 Targets)",
-                   color="#e2e8f0", fontsize=9.5, fontweight="bold", pad=4)
+    artist3d = Scene3DArtist(ax3d, scene, frames[0]["gcs_u"], compact=False)
+    ax3d.set_title("3D NVIDIA Warp Urban Arena (6 UAVs, 15 Shaded Buildings, 5 RF Blackout Cylinders, 25 Targets)",
+                   color="#e2e8f0", fontsize=10.2, fontweight="bold", pad=4)
 
     im_u = ax2d.imshow(frames[0]["gcs_u"], origin="lower", extent=[0, 1000, 0, 1000],
                        cmap="viridis_r", vmin=0.0, vmax=1.0, aspect="equal", alpha=0.92)
@@ -258,8 +232,7 @@ def _render_algo_video(
         ax2d.add_patch(Circle((bx, by), br, fc="#ef4444", ec="#fca5a5", lw=0.9, ls="--", alpha=0.16))
     ax2d.scatter([0.0], [0.0], color="#facc15", marker="D", s=55, edgecolors="#fff", lw=0.7, zorder=8)
     ax2d.set_xlim(0, 1000); ax2d.set_ylim(0, 1000); ax2d.tick_params(colors="#94a3b8", labelsize=7)
-    ax2d.set_title("2D GCS Dempster-Shafer Uncertainty Map & Confirmed Targets",
-                   color="#e2e8f0", fontsize=9, fontweight="bold", pad=4)
+    ax2d.set_title("2D GCS Dempster-Shafer Uncertainty Map", color="#e2e8f0", fontsize=9.2, fontweight="bold", pad=4)
 
     n_steps = len(frames) - 1
     ax_m.set_xlim(0, max(1, n_steps)); ax_m.set_ylim(0, 26); ax_m2.set_ylim(0, 410)
@@ -272,40 +245,34 @@ def _render_algo_video(
         sp.set_color("#334155")
     line_tgt, = ax_m.plot([], [], color="#4ade80", lw=2.0)
     line_unc, = ax_m2.plot([], [], color="#38bdf8", lw=1.8, ls="-.")
-    ax_m.set_title("Live Rollout Telemetry (Deterministic Best Actor)", color="#e2e8f0", fontsize=9, fontweight="bold", pad=4)
+    ax_m.set_title("Live Rollout Telemetry (Deterministic Best Actor)", color="#e2e8f0", fontsize=9.2, fontweight="bold", pad=4)
 
     fig.suptitle(
-        f"NVIDIA Warp MARL Rollout Verification  |  {label}  "
+        f"3D NVIDIA Warp MARL Rollout  |  {label}  "
         f"(Best Step {bundle['best_step']}  •  SHA256 {bundle['ckpt_sha256'][:12]}  •  Seed {eval_seed})",
-        color="#f8fafc", fontsize=12.5, fontweight="bold", y=0.968,
+        color="#f8fafc", fontsize=13.5, fontweight="bold", y=0.968,
     )
-    hud_text = fig.text(0.5, 0.922, "", color="#cbd5e1", fontsize=8.8, ha="center",
+    hud_text = fig.text(0.5, 0.922, "", color="#cbd5e1", fontsize=9.0, ha="center",
                         bbox=dict(boxstyle="round,pad=0.28", facecolor="#1e293b", edgecolor="#334155"))
-    fig.text(0.5, 0.015, f"{test_str}   |   Physics Contract Digest: {source_digest()}",
-             color="#94a3b8", fontsize=7.8, ha="center")
+    fig.text(0.5, 0.014, f"{test_str}   |   Physics Contract Digest: {source_digest()}",
+             color="#94a3b8", fontsize=8.0, ha="center")
 
     txy = scene["targets_xy"]
-    sc3_un = ax3d.scatter([], [], [], color="#fb923c", marker="^", s=26, alpha=0.85, depthshade=False)
-    sc3_ok = ax3d.scatter([], [], [], color="#4ade80", marker="*", s=78, edgecolors="#052e16", lw=0.4, depthshade=False)
     sc2_un = ax2d.scatter([], [], color="#fb923c", marker="^", s=22, alpha=0.9, zorder=6)
     sc2_ok = ax2d.scatter([], [], color="#4ade80", marker="*", s=64, edgecolors="#052e16", lw=0.4, zorder=7)
-    trails3, drops3, fovs3, pts3, trails2, pts2, links3, links2 = ([] for _ in range(8))
+    trails2, pts2, links2 = [], [], []
     for u in range(6):
         c = UAV_COLORS[u]
-        trails3.append(ax3d.plot([], [], [], color=c, lw=1.4, alpha=0.75)[0])
-        drops3.append(ax3d.plot([], [], [], color=c, lw=0.6, ls=":", alpha=0.5)[0])
-        fovs3.append(ax3d.plot([], [], [], color=c, lw=0.8, alpha=0.35)[0])
-        pts3.append(ax3d.plot([], [], [], marker="o", ms=6.2, color=c, mec="#fff", mew=0.6, ls="")[0])
         trails2.append(ax2d.plot([], [], color=c, lw=1.2, alpha=0.7, zorder=6)[0])
         pts2.append(ax2d.plot([], [], marker="o", ms=5.2, color=c, mec="#fff", mew=0.5, ls="", zorder=8)[0])
-        links3.append(ax3d.plot([], [], [], lw=1.6, alpha=0.85)[0])
         links2.append(ax2d.plot([], [], lw=1.3, alpha=0.85, zorder=7)[0])
 
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
     fig.canvas.draw()
     w_px, h_px = fig.canvas.get_width_height()
+    crop_w, crop_h = w_px - (w_px % 2), h_px - (h_px % 2)
     proc = subprocess.Popen(
-        [ffmpeg, "-y", "-f", "rawvideo", "-vcodec", "rawvideo", "-s", f"{w_px}x{h_px}",
+        [ffmpeg, "-y", "-f", "rawvideo", "-vcodec", "rawvideo", "-s", f"{crop_w}x{crop_h}",
          "-pix_fmt", "rgb24", "-r", str(fps), "-i", "-", "-an", "-vcodec", "libx264",
          "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "veryfast", "-movflags", "+faststart", str(out_mp4)],
         stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
@@ -316,31 +283,28 @@ def _render_algo_video(
         for idx, fr in enumerate(frames):
             t_i = fr["step"]
             hist_t.append(t_i); hist_tgt.append(fr["confirmed_count"]); hist_unc.append(fr["unc_sum"])
+            azim = -58.0 + 0.34 * t_i
+            elev = 28.0 + 3.5 * math.sin(2.0 * math.pi * t_i / max(1, n_steps))
+            artist3d.update(fr, pos_hist, idx, azim=azim, elev=elev)
+
             im_u.set_data(fr["gcs_u"])
             ok = fr["confirmed_mask"]; un = ~ok
             ux, uy, ox, oy = txy[un, 0], txy[un, 1], txy[ok, 0], txy[ok, 1]
-            sc3_un._offsets3d = (ux, uy, np.zeros_like(ux)); sc3_ok._offsets3d = (ox, oy, np.zeros_like(ox))
             sc2_un.set_offsets(np.column_stack([ux, uy]) if len(ux) else np.empty((0, 2)))
             sc2_ok.set_offsets(np.column_stack([ox, oy]) if len(ox) else np.empty((0, 2)))
             i0, pos, dest = max(0, idx - 40), fr["pos_xy"], fr["dest"]
             for u in range(6):
                 px, py = float(pos[u, 0]), float(pos[u, 1])
-                tx_h, ty_h = pos_hist[i0 : idx + 1, u, 0], pos_hist[i0 : idx + 1, u, 1]
-                trails3[u].set_data_3d(tx_h, ty_h, np.full_like(tx_h, z_uav))
-                drops3[u].set_data_3d([px, px], [py, py], [0.0, z_uav])
-                fovs3[u].set_data_3d(px + fov_r * cos_t, py + fov_r * sin_t, np.zeros_like(theta))
-                pts3[u].set_data_3d([px], [py], [z_uav])
-                trails2[u].set_data(tx_h, ty_h); pts2[u].set_data([px], [py])
+                trails2[u].set_data(pos_hist[i0 : idx + 1, u, 0], pos_hist[i0 : idx + 1, u, 1])
+                pts2[u].set_data([px], [py])
                 d_u = int(dest[u])
                 if d_u == 6:
-                    links3[u].set(color="#4ade80", ls="-"); links3[u].set_data_3d([px, 0.0], [py, 0.0], [z_uav, 4.0])
                     links2[u].set(color="#4ade80", ls="-"); links2[u].set_data([px, 0.0], [py, 0.0])
                 elif 0 <= d_u < 6 and d_u != u:
-                    qx, qy = float(pos[d_u, 0]), float(pos[d_u, 1])
-                    links3[u].set(color="#22d3ee", ls="--"); links3[u].set_data_3d([px, qx], [py, qy], [z_uav, z_uav])
-                    links2[u].set(color="#22d3ee", ls="--"); links2[u].set_data([px, qx], [py, qy])
+                    links2[u].set(color="#22d3ee", ls="--")
+                    links2[u].set_data([px, float(pos[d_u, 0])], [py, float(pos[d_u, 1])])
                 else:
-                    links3[u].set_data_3d([], [], []); links2[u].set_data([], [])
+                    links2[u].set_data([], [])
             line_tgt.set_data(hist_t, hist_tgt); line_unc.set_data(hist_t, hist_unc)
             pdr_live = (100.0 * fr["gcs_received"] / fr["gcs_offered"]) if fr["gcs_offered"] > 0 else 0.0
             hud_text.set_text(
@@ -348,10 +312,9 @@ def _render_algo_video(
                 f"Confirmed: {fr['confirmed_count']:2d}/25   |   GCS Unc: {fr['unc_sum']:5.1f}   |   "
                 f"Safety Viol: {fr['safety_viol']:3d}   |   GCS RX/Off: {fr['gcs_received']}/{fr['gcs_offered']} ({pdr_live:4.1f}%)"
             )
-            ax3d.view_init(elev=30, azim=-56 + 0.14 * t_i)
             fig.canvas.draw()
             assert proc.stdin is not None
-            proc.stdin.write(np.asarray(fig.canvas.buffer_rgba())[:, :, :3].tobytes())
+            proc.stdin.write(np.asarray(fig.canvas.buffer_rgba())[:crop_h, :crop_w, :3].tobytes())
         assert proc.stdin is not None
         proc.stdin.close()
         stderr = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
