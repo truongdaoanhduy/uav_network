@@ -38,7 +38,7 @@ def _open_ffmpeg(ffmpeg: str, w_px: int, h_px: int, fps: int, out_mp4: Path, err
     )
 
 
-def _close_ffmpeg(proc: subprocess.Popen, err_f, label: str, had_exc: bool) -> None:
+def _close_ffmpeg(proc: subprocess.Popen, err_f, label: str, had_exc: bool, out_mp4: Path | None = None) -> None:
     if proc.stdin is not None and not proc.stdin.closed:
         try:
             proc.stdin.close()
@@ -46,8 +46,13 @@ def _close_ffmpeg(proc: subprocess.Popen, err_f, label: str, had_exc: bool) -> N
             pass
     if had_exc:
         if proc.poll() is None:
-            proc.kill()
+            try:
+                proc.kill()
+            except ProcessLookupError:
+                pass
         proc.wait()
+        if out_mp4 is not None:
+            out_mp4.unlink(missing_ok=True)
         try:
             err_f.seek(0)
             tail = err_f.read().decode("utf-8", errors="replace").strip()[-500:]
@@ -58,6 +63,8 @@ def _close_ffmpeg(proc: subprocess.Popen, err_f, label: str, had_exc: bool) -> N
         return
     rc = proc.wait()
     if rc != 0:
+        if out_mp4 is not None:
+            out_mp4.unlink(missing_ok=True)
         err_f.seek(0)
         stderr = err_f.read().decode("utf-8", errors="replace")
         raise RuntimeError(f"ffmpeg {label} failed (rc={rc}): {stderr[-500:]}")
@@ -79,6 +86,8 @@ def render_single_3d_video(
 ) -> None:
     """Render one standalone pure-3D HD (1280x720) MP4 clip for a single algorithm."""
     scene, frames, algo = rollout["scene"], rollout["frames"], bundle["algo"]
+    if not frames:
+        raise ValueError(f"render_single_3d_video({algo}): rollout contains no frames")
     label = ALGO_LABELS.get(algo, algo.upper())
     n_steps = len(frames) - 1
 
@@ -129,7 +138,7 @@ def render_single_3d_video(
             raise
         finally:
             plt.close(fig)
-            _close_ffmpeg(proc, err_f, "3D single", had_exc)
+            _close_ffmpeg(proc, err_f, "3D single", had_exc, out_mp4)
 
 
 def render_single_2d_video(
@@ -138,6 +147,8 @@ def render_single_2d_video(
 ) -> None:
     """Render one standalone 2D top-down + live telemetry HD (1280x720) MP4 clip for a single algorithm."""
     scene, frames, algo = rollout["scene"], rollout["frames"], bundle["algo"]
+    if not frames:
+        raise ValueError(f"render_single_2d_video({algo}): rollout contains no frames")
     label = ALGO_LABELS.get(algo, algo.upper())
     n_steps = len(frames) - 1
 
@@ -248,4 +259,4 @@ def render_single_2d_video(
             raise
         finally:
             plt.close(fig)
-            _close_ffmpeg(proc, err_f, "2D single", had_exc)
+            _close_ffmpeg(proc, err_f, "2D single", had_exc, out_mp4)

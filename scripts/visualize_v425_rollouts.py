@@ -76,7 +76,7 @@ def _find_ffmpeg() -> str:
         raise RuntimeError("ffmpeg not found; install ffmpeg or imageio-ffmpeg") from exc
 
 
-def _hf_download_run(repo_id: str, algo: str, seed_tag: int, cache_dir: Path) -> Dict[str, Any]:
+def _hf_download_run(repo_id: str, algo: str, seed_tag: int, cache_dir: Path, phys_digest: str) -> Dict[str, Any]:
     from huggingface_hub import hf_hub_download
 
     run_prefix = f"runs/v425_h200_ep40k_s50_st4_{algo}_seed{seed_tag}"
@@ -98,12 +98,16 @@ def _hf_download_run(repo_id: str, algo: str, seed_tag: int, cache_dir: Path) ->
     best_step = int(best_val["best_actor_step"])
     ckpt_p = _get(f"ckpt/actor_bank/actor_step{best_step:08d}.pt")
     actual_sha = sha256_file(ckpt_p)
-    expected_sha = str(best_val.get("best_actor_sha256") or "")
-    if expected_sha and actual_sha != expected_sha:
+    expected_sha = str(best_val.get("best_actor_sha256") or "").strip()
+    if not expected_sha:
+        raise ValueError(f"{algo}: best_validation.json missing best_actor_sha256")
+    if actual_sha != expected_sha:
         raise ValueError(f"{algo}: SHA256 mismatch ({actual_sha} != {expected_sha})")
-    w_dig = contract.get("world_contract", {}).get("source_digest")
-    if w_dig and w_dig != source_digest():
-        raise ValueError(f"{algo}: Warp physics source digest mismatch ({w_dig} != {source_digest()})")
+    w_dig = str(contract.get("world_contract", {}).get("source_digest") or "").strip()
+    if not w_dig:
+        raise ValueError(f"{algo}: runtime contract missing world_contract.source_digest")
+    if w_dig != phys_digest:
+        raise ValueError(f"{algo}: Warp physics source digest mismatch ({w_dig} != {phys_digest})")
     return {
         "algo": algo, "contract": contract, "best_val": best_val, "heldout": heldout_metrics,
         "best_step": best_step, "ckpt_path": ckpt_p, "ckpt_sha256": actual_sha,
@@ -144,10 +148,12 @@ def _run_warp_rollout(bundle: Dict[str, Any], eval_seed: int, device: torch.devi
     sc = bundle["contract"].get("scenario_contract") or {}
     env = make_world_v424(
         num_envs=1, horizon=horizon, device=device, seed=eval_seed,
+        e_max_j=sc.get("e_max_j"),
         battery_drain_enabled=bool(sc.get("battery_drain_enabled", False)),
         continuous_aoi_penalty_w=float(sc.get("continuous_aoi_penalty_w", 0.0)),
         lambda_b=float(sc.get("lambda_b", 0.0)), w_aoi=float(sc.get("w_aoi", 0.0)),
     )
+    model = None
     try:
         model = _load_actor(bundle, device)
         obs = env.reset(seed=eval_seed)
@@ -179,7 +185,7 @@ def _run_warp_rollout(bundle: Dict[str, Any], eval_seed: int, device: torch.devi
         active = True
         for t in range(1, steps + 1):
             if active:
-                with torch.no_grad():
+                with torch.inference_mode():
                     cont, disc = agent_act(model, obs, deterministic=True)
                 _, reward, _term, _trunc, done, info = env.step(cont, disc, auto_reset=False)
                 cum_ret += float(reward[0].item())
@@ -195,7 +201,10 @@ def _run_warp_rollout(bundle: Dict[str, Any], eval_seed: int, device: torch.devi
             frames.append(_snap(t, dest, g_off, g_rx, not active))
         return {"scene": scene, "frames": frames, "horizon": steps}
     finally:
+        del model
         close_world_v424(env)
+        if device.type == "cuda":
+            torch.cuda.empty_cache()
 
 
 def _save_comparison_png(results: List[Dict[str, Any]], eval_seed: int, out_png: Path) -> None:
@@ -247,7 +256,13 @@ def main() -> None:
     args = p.parse_args()
 
     device = torch.device(("cuda" if torch.cuda.is_available() else "cpu") if args.device == "auto" else args.device)
-    algos = [a.strip().lower() for a in args.algos.split(",") if a.strip()]
+    algos = list(dict.fromkeys(a.strip().lower() for a in args.algos.split(",") if a.strip()))
+    if not algos:
+        raise ValueError("--algos must specify at least 1 algorithm")
+    if len(algos) > 5:
+        raise ValueError(f"--algos supports at most 5 unique algorithms, got {len(algos)}: {algos}")
+    if args.fps <= 0 or args.dpi <= 0 or args.max_steps < 0:
+        raise ValueError(f"Invalid render params: fps={args.fps}, dpi={args.dpi}, max_steps={args.max_steps}")
     out_dir = Path(args.out_dir); out_dir.mkdir(parents=True, exist_ok=True)
     cache_dir = Path(args.cache_dir); cache_dir.mkdir(parents=True, exist_ok=True)
     ffmpeg = _find_ffmpeg()
@@ -259,7 +274,7 @@ def main() -> None:
     bundles, results = [], []
     for algo in algos:
         t0 = time.perf_counter()
-        bundle = _hf_download_run(args.repo_id, algo, args.train_seed, cache_dir)
+        bundle = _hf_download_run(args.repo_id, algo, args.train_seed, cache_dir, phys_digest)
         rollout = _run_warp_rollout(bundle, args.eval_seed, device, args.max_steps)
         last = rollout["frames"][-1]
         print(
@@ -309,11 +324,17 @@ def main() -> None:
         for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
             os.environ.setdefault(_v, "1")
         ctx = multiprocessing.get_context("spawn")
-        with ProcessPoolExecutor(max_workers=min(n_workers, len(jobs)), mp_context=ctx) as ex:
+        ex = ProcessPoolExecutor(max_workers=min(n_workers, len(jobs)), mp_context=ctx)
+        try:
             futs = [ex.submit(run_render_job, job) for job in jobs]
             for fut in as_completed(futs):
                 fname, dt, sz = fut.result()
                 print(f"[VIS] Rendered {fname} in {dt:.1f}s ({sz / 1e6:.2f} MB)")
+        except Exception:
+            ex.shutdown(wait=False, cancel_futures=True)
+            raise
+        else:
+            ex.shutdown(wait=True)
     print(f"[VIS] All {len(jobs)} clips rendered in {time.perf_counter() - t_render:.1f}s wall-clock.")
 
     manifest_rows = []
@@ -351,7 +372,9 @@ def main() -> None:
             for row in manifest_rows:
                 zf.write(out_dir / row["mp4_3d_file"], arcname=row["mp4_3d_file"])
                 zf.write(out_dir / row["mp4_2d_file"], arcname=row["mp4_2d_file"])
-            zf.write(comp_png, arcname=comp_png.name); zf.write(manifest_p, arcname=manifest_p.name)
+            if comp_png.is_file():
+                zf.write(comp_png, arcname=comp_png.name)
+            zf.write(manifest_p, arcname=manifest_p.name)
         print(f"\n[VIS] ZIP ready: {zip_p} ({zip_p.stat().st_size / 1e6:.2f} MB)")
 
 

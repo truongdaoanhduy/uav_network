@@ -3,8 +3,6 @@ from __future__ import annotations
 
 import math
 import os
-import subprocess
-import sys
 import tempfile
 import time
 from pathlib import Path
@@ -20,7 +18,12 @@ from matplotlib.patches import Circle, Rectangle
 import numpy as np
 
 from scripts.visualize_v425_3d_scene import Scene3DArtist, UAV_COLORS
-from scripts.visualize_v425_single_clips import render_single_2d_video, render_single_3d_video
+from scripts.visualize_v425_single_clips import (
+    _close_ffmpeg,
+    _open_ffmpeg,
+    render_single_2d_video,
+    render_single_3d_video,
+)
 
 ALGO_LABELS = {
     "matd3": "MATD3", "masac": "MASAC", "maddpg": "MADDPG",
@@ -30,43 +33,6 @@ ALGO_COLORS = {
     "mappo": "#d946ef", "masac": "#22c55e", "facmac": "#94a3b8",
     "matd3": "#f97316", "maddpg": "#ef4444",
 }
-
-
-def _open_ffmpeg(ffmpeg: str, w_px: int, h_px: int, fps: int, out_mp4: Path, err_f) -> subprocess.Popen:
-    out_mp4.parent.mkdir(parents=True, exist_ok=True)
-    return subprocess.Popen(
-        [ffmpeg, "-y", "-nostats", "-loglevel", "warning",
-         "-f", "rawvideo", "-vcodec", "rawvideo", "-s", f"{w_px}x{h_px}",
-         "-pix_fmt", "rgb24", "-r", str(fps), "-i", "-", "-an", "-vcodec", "libx264",
-         "-threads", "1", "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "veryfast",
-         "-movflags", "+faststart", str(out_mp4)],
-        stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=err_f,
-    )
-
-
-def _close_ffmpeg(proc: subprocess.Popen, err_f, label: str, had_exc: bool) -> None:
-    if proc.stdin is not None and not proc.stdin.closed:
-        try:
-            proc.stdin.close()
-        except Exception:
-            pass
-    if had_exc:
-        if proc.poll() is None:
-            proc.kill()
-        proc.wait()
-        try:
-            err_f.seek(0)
-            tail = err_f.read().decode("utf-8", errors="replace").strip()[-500:]
-            if tail:
-                print(f"[ffmpeg {label} stderr on abort]: {tail}", file=sys.stderr)
-        except Exception:
-            pass
-        return
-    rc = proc.wait()
-    if rc != 0:
-        err_f.seek(0)
-        stderr = err_f.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"ffmpeg {label} failed (rc={rc}): {stderr[-500:]}")
 
 
 def render_splitscreen_3d_video(
@@ -84,6 +50,8 @@ def render_splitscreen_3d_video(
     fig = plt.figure(figsize=(fig_w, fig_h), dpi=dpi, facecolor="#0b1120")
 
     n_frames = min(len(item["rollout"]["frames"]) for item in results)
+    if n_frames < 1:
+        raise ValueError("render_splitscreen_3d_video: all rollouts must contain at least 1 frame")
     n_steps = n_frames - 1
     banner = fig.suptitle(
         f"NVIDIA Warp FP32 — 3D Synchronized {n}-Algorithm Rollout  •  Step 0/{n_steps}  •  Held-Out Seed {eval_seed}",
@@ -131,18 +99,18 @@ def render_splitscreen_3d_video(
         for sp in (*ax_cmp.spines.values(), *ax_cmp2.spines.values()):
             sp.set_color("#334155")
         ax_cmp.set_title(f"Live {n}-Algorithm Comparison (Same Held-Out World)", color="#f8fafc", fontsize=10.0, fontweight="bold", pad=6)
-        for pn in panels:
+        for p_i, pn in enumerate(panels):
             c = ALGO_COLORS.get(pn["algo"], "#38bdf8")
-            cmp_lines_tgt[pn["algo"]] = ax_cmp.plot([], [], color=c, lw=2.0, label=pn["lbl"])[0]
-            cmp_lines_unc[pn["algo"]] = ax_cmp2.plot([], [], color=c, lw=1.2, ls="--", alpha=0.65)[0]
+            cmp_lines_tgt[p_i] = ax_cmp.plot([], [], color=c, lw=2.0, label=pn["lbl"])[0]
+            cmp_lines_unc[p_i] = ax_cmp2.plot([], [], color=c, lw=1.2, ls="--", alpha=0.65)[0]
         ax_cmp.legend(loc="upper left", fontsize=8.0, facecolor="#0b1120", edgecolor="#334155", labelcolor="#e2e8f0", ncol=2)
 
     fig.canvas.draw()
     w_px, h_px = fig.canvas.get_width_height()
     cw, ch = w_px - (w_px % 2), h_px - (h_px % 2)
     hist_t: List[int] = []
-    hist_tgt = {pn["algo"]: [] for pn in panels}
-    hist_unc = {pn["algo"]: [] for pn in panels}
+    hist_tgt = {p_i: [] for p_i in range(len(panels))}
+    hist_unc = {p_i: [] for p_i in range(len(panels))}
     with tempfile.TemporaryFile() as err_f:
         proc = _open_ffmpeg(ffmpeg, cw, ch, fps, out_mp4, err_f)
         had_exc = False
@@ -154,18 +122,18 @@ def render_splitscreen_3d_video(
                 azim = -58.0 + 0.34 * idx
                 elev = 28.0 + 3.5 * math.sin(2.0 * math.pi * idx / max(1, n_steps))
                 hist_t.append(idx)
-                for pn in panels:
+                for p_i, pn in enumerate(panels):
                     fr = pn["frames"][idx]
                     pn["artist3d"].update(fr, pn["pos_hist"], idx, azim=azim, elev=elev)
                     pn["title"].set_text(
                         f"{pn['lbl']} (step {pn['best_step']})  |  Ret {fr['cum_return']:+.0f}\n"
                         f"Targets {fr['confirmed_count']:2d}/25  •  Unc {fr['unc_sum']:5.1f}  •  Viol {fr['safety_viol']:3d}"
                     )
-                    hist_tgt[pn["algo"]].append(fr["confirmed_count"])
-                    hist_unc[pn["algo"]].append(fr["unc_sum"])
+                    hist_tgt[p_i].append(fr["confirmed_count"])
+                    hist_unc[p_i].append(fr["unc_sum"])
                     if ax_cmp is not None:
-                        cmp_lines_tgt[pn["algo"]].set_data(hist_t, hist_tgt[pn["algo"]])
-                        cmp_lines_unc[pn["algo"]].set_data(hist_t, hist_unc[pn["algo"]])
+                        cmp_lines_tgt[p_i].set_data(hist_t, hist_tgt[p_i])
+                        cmp_lines_unc[p_i].set_data(hist_t, hist_unc[p_i])
                 fig.canvas.draw()
                 rgb = np.asarray(fig.canvas.buffer_rgba())[:ch, :cw, :3]
                 assert rgb.shape == (ch, cw, 3), f"Unexpected 3D split shape: {rgb.shape} != {(ch, cw, 3)}"
@@ -176,7 +144,7 @@ def render_splitscreen_3d_video(
             raise
         finally:
             plt.close(fig)
-            _close_ffmpeg(proc, err_f, "3D splitscreen", had_exc)
+            _close_ffmpeg(proc, err_f, "3D splitscreen", had_exc, out_mp4)
 
 
 def render_splitscreen_2d_video(
@@ -187,12 +155,16 @@ def render_splitscreen_2d_video(
     n = len(results)
     if n < 2:
         return
+    if n > 5:
+        raise ValueError(f"render_splitscreen_2d_video supports at most 5 algorithms, got {n}")
+    n_frames = min(len(item["rollout"]["frames"]) for item in results)
+    if n_frames < 1:
+        raise ValueError("render_splitscreen_2d_video: all rollouts must contain at least 1 frame")
     fig_w = round(3.84 * n, 2)
     fig, axes = plt.subplots(1, n, figsize=(fig_w, 5.4), dpi=dpi, facecolor="#0b1120")
     axes = list(axes)
     fig.subplots_adjust(left=0.012, right=0.988, top=0.77, bottom=0.05, wspace=0.08)
 
-    n_frames = min(len(item["rollout"]["frames"]) for item in results)
     n_steps = n_frames - 1
     banner = fig.suptitle(
         f"NVIDIA Warp FP32 — 2D Synchronized {n}-Algorithm Rollout  •  Step 0/{n_steps}  •  Held-Out Seed {eval_seed}",
@@ -282,7 +254,7 @@ def render_splitscreen_2d_video(
             raise
         finally:
             plt.close(fig)
-            _close_ffmpeg(proc, err_f, "2D splitscreen", had_exc)
+            _close_ffmpeg(proc, err_f, "2D splitscreen", had_exc, out_mp4)
 
 
 def run_render_job(job: Tuple[str, str, Dict[str, Any]]) -> Tuple[str, float, int]:
@@ -300,4 +272,4 @@ def run_render_job(job: Tuple[str, str, Dict[str, Any]]) -> Tuple[str, float, in
         render_splitscreen_2d_video(out_mp4=out_mp4, **kw)
     else:
         raise ValueError(f"Unknown render job kind: {kind}")
-    return out_mp4.name, time.perf_counter() - t0, out_mp4.stat().st_size
+    return out_mp4.name, time.perf_counter() - t0, (out_mp4.stat().st_size if out_mp4.is_file() else 0)
