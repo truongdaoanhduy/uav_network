@@ -263,6 +263,8 @@ def main() -> None:
         raise ValueError(f"--algos supports at most 5 unique algorithms, got {len(algos)}: {algos}")
     if args.fps <= 0 or args.dpi <= 0 or args.max_steps < 0:
         raise ValueError(f"Invalid render params: fps={args.fps}, dpi={args.dpi}, max_steps={args.max_steps}")
+    if not HAS_WARP:
+        raise RuntimeError("NVIDIA Warp is required to run V425 rollout visualization.")
     out_dir = Path(args.out_dir); out_dir.mkdir(parents=True, exist_ok=True)
     cache_dir = Path(args.cache_dir); cache_dir.mkdir(parents=True, exist_ok=True)
     ffmpeg = _find_ffmpeg()
@@ -330,7 +332,7 @@ def main() -> None:
             for fut in as_completed(futs):
                 fname, dt, sz = fut.result()
                 print(f"[VIS] Rendered {fname} in {dt:.1f}s ({sz / 1e6:.2f} MB)")
-        except Exception:
+        except BaseException:
             ex.shutdown(wait=False, cancel_futures=True)
             raise
         else:

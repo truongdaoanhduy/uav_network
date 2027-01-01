@@ -45,13 +45,12 @@ def render_splitscreen_3d_video(
         return
     if n > 5:
         raise ValueError(f"render_splitscreen_3d_video supports at most 5 algorithms, got {n}")
-    use_grid2x3 = n >= 3
-    fig_w, fig_h = (19.2, 10.8) if use_grid2x3 else (14.4, 7.2)
-    fig = plt.figure(figsize=(fig_w, fig_h), dpi=dpi, facecolor="#0b1120")
-
     n_frames = min(len(item["rollout"]["frames"]) for item in results)
     if n_frames < 1:
         raise ValueError("render_splitscreen_3d_video: all rollouts must contain at least 1 frame")
+    use_grid2x3 = n >= 3
+    fig_w, fig_h = (19.2, 10.8) if use_grid2x3 else (14.4, 7.2)
+    fig = plt.figure(figsize=(fig_w, fig_h), dpi=dpi, facecolor="#0b1120")
     n_steps = n_frames - 1
     banner = fig.suptitle(
         f"NVIDIA Warp FP32 — 3D Synchronized {n}-Algorithm Rollout  •  Step 0/{n_steps}  •  Held-Out Seed {eval_seed}",
@@ -112,9 +111,10 @@ def render_splitscreen_3d_video(
     hist_tgt = {p_i: [] for p_i in range(len(panels))}
     hist_unc = {p_i: [] for p_i in range(len(panels))}
     with tempfile.TemporaryFile() as err_f:
-        proc = _open_ffmpeg(ffmpeg, cw, ch, fps, out_mp4, err_f)
+        proc = None
         had_exc = False
         try:
+            proc = _open_ffmpeg(ffmpeg, cw, ch, fps, out_mp4, err_f)
             for idx in range(n_frames):
                 banner.set_text(
                     f"NVIDIA Warp FP32 — 3D Synchronized {n}-Algorithm Rollout  •  Step {idx:3d}/{n_steps}  •  Held-Out Seed {eval_seed}"
@@ -139,12 +139,13 @@ def render_splitscreen_3d_video(
                 assert rgb.shape == (ch, cw, 3), f"Unexpected 3D split shape: {rgb.shape} != {(ch, cw, 3)}"
                 assert proc.stdin is not None
                 proc.stdin.write(rgb.tobytes())
-        except Exception:
+        except BaseException:
             had_exc = True
             raise
         finally:
             plt.close(fig)
-            _close_ffmpeg(proc, err_f, "3D splitscreen", had_exc, out_mp4)
+            if proc is not None:
+                _close_ffmpeg(proc, err_f, "3D splitscreen", had_exc, out_mp4)
 
 
 def render_splitscreen_2d_video(
@@ -211,9 +212,10 @@ def render_splitscreen_2d_video(
     w_px, h_px = fig.canvas.get_width_height()
     cw, ch = w_px - (w_px % 2), h_px - (h_px % 2)
     with tempfile.TemporaryFile() as err_f:
-        proc = _open_ffmpeg(ffmpeg, cw, ch, fps, out_mp4, err_f)
+        proc = None
         had_exc = False
         try:
+            proc = _open_ffmpeg(ffmpeg, cw, ch, fps, out_mp4, err_f)
             for idx in range(n_frames):
                 banner.set_text(
                     f"NVIDIA Warp FP32 — 2D Synchronized {n}-Algorithm Rollout  •  Step {idx:3d}/{n_steps}  •  Held-Out Seed {eval_seed}"
@@ -249,12 +251,13 @@ def render_splitscreen_2d_video(
                 assert rgb.shape == (ch, cw, 3), f"Unexpected 2D split shape: {rgb.shape} != {(ch, cw, 3)}"
                 assert proc.stdin is not None
                 proc.stdin.write(rgb.tobytes())
-        except Exception:
+        except BaseException:
             had_exc = True
             raise
         finally:
             plt.close(fig)
-            _close_ffmpeg(proc, err_f, "2D splitscreen", had_exc, out_mp4)
+            if proc is not None:
+                _close_ffmpeg(proc, err_f, "2D splitscreen", had_exc, out_mp4)
 
 
 def run_render_job(job: Tuple[str, str, Dict[str, Any]]) -> Tuple[str, float, int]:

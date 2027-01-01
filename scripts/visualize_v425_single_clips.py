@@ -114,9 +114,10 @@ def render_single_3d_video(
     cw, ch = w_px - (w_px % 2), h_px - (h_px % 2)
     pos_hist = np.stack([fr["pos_xy"] for fr in frames], axis=0)
     with tempfile.TemporaryFile() as err_f:
-        proc = _open_ffmpeg(ffmpeg, cw, ch, fps, out_mp4, err_f)
+        proc = None
         had_exc = False
         try:
+            proc = _open_ffmpeg(ffmpeg, cw, ch, fps, out_mp4, err_f)
             for idx, fr in enumerate(frames):
                 t_i = fr["step"]
                 azim = -58.0 + 0.34 * t_i
@@ -133,12 +134,13 @@ def render_single_3d_video(
                 assert rgb.shape == (ch, cw, 3), f"Unexpected 3D frame shape: {rgb.shape} != {(ch, cw, 3)}"
                 assert proc.stdin is not None
                 proc.stdin.write(rgb.tobytes())
-        except Exception:
+        except BaseException:
             had_exc = True
             raise
         finally:
             plt.close(fig)
-            _close_ffmpeg(proc, err_f, "3D single", had_exc, out_mp4)
+            if proc is not None:
+                _close_ffmpeg(proc, err_f, "3D single", had_exc, out_mp4)
 
 
 def render_single_2d_video(
@@ -218,9 +220,10 @@ def render_single_2d_video(
     hist_unc: List[float] = []
     pos_hist = np.stack([fr["pos_xy"] for fr in frames], axis=0)
     with tempfile.TemporaryFile() as err_f:
-        proc = _open_ffmpeg(ffmpeg, cw, ch, fps, out_mp4, err_f)
+        proc = None
         had_exc = False
         try:
+            proc = _open_ffmpeg(ffmpeg, cw, ch, fps, out_mp4, err_f)
             for idx, fr in enumerate(frames):
                 t_i = fr["step"]
                 hist_t.append(t_i); hist_tgt.append(fr["confirmed_count"]); hist_unc.append(fr["unc_sum"])
@@ -254,9 +257,10 @@ def render_single_2d_video(
                 assert rgb.shape == (ch, cw, 3), f"Unexpected 2D frame shape: {rgb.shape} != {(ch, cw, 3)}"
                 assert proc.stdin is not None
                 proc.stdin.write(rgb.tobytes())
-        except Exception:
+        except BaseException:
             had_exc = True
             raise
         finally:
             plt.close(fig)
-            _close_ffmpeg(proc, err_f, "2D single", had_exc, out_mp4)
+            if proc is not None:
+                _close_ffmpeg(proc, err_f, "2D single", had_exc, out_mp4)
