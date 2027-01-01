@@ -437,6 +437,7 @@
   "scripts/maintenance/verify_scenario_lock_v423.py": "e964206e3079018de62bbebf47db4920b61d08d8e272836409460309d052245c",
   "scripts/maintenance/verify_source_manifests.py": "909cb7fdd2a5f57b9511e04cce4e58a07118b53354c717ca06c9a1092159bd13",
   "scripts/plot_ieee_v425_figures.py": "ecb929a77106c904c70378e4dc0e176d478719b9270e54a6f3a35dfc3164955b",
+  "scripts/plot_zhang_fig10_eval.py": "b6bdf7e1d5682fc81115f51cb8040507f417503a06d66f236b194504e6cc55f8",
   "scripts/presets/selected_v421.py": "5f6b2b9479c2fe3398cca4d20a0849efeca5d3988f242aa95a974bf580d234fa",
   "scripts/presets/selected_v423.py": "2b9b31b9fe5f3efe7308e49e136979c3ba4b7b4bf0527225f9420ff3a953044d",
   "scripts/presets/selected_v424.py": "0966e646495aa1d3a8ce0018a2d6cacd090d23554742bc78ad23c04214c001a7",
