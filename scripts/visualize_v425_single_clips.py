@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 import os
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from typing import Any, Dict, List
@@ -47,6 +48,13 @@ def _close_ffmpeg(proc: subprocess.Popen, err_f, label: str, had_exc: bool) -> N
         if proc.poll() is None:
             proc.kill()
         proc.wait()
+        try:
+            err_f.seek(0)
+            tail = err_f.read().decode("utf-8", errors="replace").strip()[-500:]
+            if tail:
+                print(f"[ffmpeg {label} stderr on abort]: {tail}", file=sys.stderr)
+        except Exception:
+            pass
         return
     rc = proc.wait()
     if rc != 0:

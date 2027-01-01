@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 import os
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -53,6 +54,13 @@ def _close_ffmpeg(proc: subprocess.Popen, err_f, label: str, had_exc: bool) -> N
         if proc.poll() is None:
             proc.kill()
         proc.wait()
+        try:
+            err_f.seek(0)
+            tail = err_f.read().decode("utf-8", errors="replace").strip()[-500:]
+            if tail:
+                print(f"[ffmpeg {label} stderr on abort]: {tail}", file=sys.stderr)
+        except Exception:
+            pass
         return
     rc = proc.wait()
     if rc != 0:
@@ -69,6 +77,8 @@ def render_splitscreen_3d_video(
     n = len(results)
     if n < 2:
         return
+    if n > 5:
+        raise ValueError(f"render_splitscreen_3d_video supports at most 5 algorithms, got {n}")
     use_grid2x3 = n >= 3
     fig_w, fig_h = (19.2, 10.8) if use_grid2x3 else (14.4, 7.2)
     fig = plt.figure(figsize=(fig_w, fig_h), dpi=dpi, facecolor="#0b1120")

@@ -124,7 +124,11 @@ def _extract_static_scene(env) -> Dict[str, Any]:
         (float(r[0]), float(r[1]), float(r[2]), abs(float(r[3])) if float(r[3]) < 0.0 else float(r[2]), float(r[4]))
         for r in w.build_wp.numpy()
     ]
-    blackouts = [((float(r[0]) + 0.5) * 50.0, (float(r[1]) + 0.5) * 50.0, float(r[2])) for r in w.blackout_wp.numpy()]
+    bo_scale = 1.0 if int(w.params.blackout_shape_id) == 2 else 50.0
+    blackouts = [
+        ((float(r[0]) + 0.5) * 50.0, (float(r[1]) + 0.5) * 50.0, float(r[2] if len(r) >= 3 else w.blackout_r) * bo_scale)
+        for r in w.blackout_wp.numpy()
+    ]
     t_idx = np.where(w.buffers["truth"].numpy()[0].astype(np.uint8) > 0)[0]
     targets_xy = np.stack([(t_idx % 20 + 0.5) * 50.0, (t_idx // 20 + 0.5) * 50.0], axis=1)
     return {
