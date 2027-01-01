@@ -442,15 +442,25 @@ def main() -> None:
 
     comp_png = out_dir / f"uav_v425_5algos_comparison_seed{args.eval_seed}.png"
     _save_comparison_png(results, args.eval_seed, comp_png)
+    split_mp4 = out_dir / f"uav_v425_5algos_sidebyside_seed{args.eval_seed}.mp4"
+    split_name = None
+    if len(results) >= 2:
+        from scripts.visualize_v425_splitscreen import render_splitscreen_video
+        t_sp = time.perf_counter()
+        render_splitscreen_video(results, args.eval_seed, split_mp4, _find_ffmpeg(), fps=args.fps, dpi=args.dpi)
+        split_name = split_mp4.name
+        print(f"[VIS] Split-screen clip ready in {time.perf_counter() - t_sp:.1f}s -> {split_name} ({split_mp4.stat().st_size / 1e6:.2f} MB)")
     manifest_p = out_dir / f"uav_v425_visualization_manifest_seed{args.eval_seed}.json"
     manifest_p.write_text(json.dumps({
         "repo_id": args.repo_id, "eval_seed": args.eval_seed, "device": str(device),
-        "world_source_digest": source_digest(), "videos": manifest_rows,
+        "world_source_digest": source_digest(), "splitscreen_mp4": split_name, "videos": manifest_rows,
     }, indent=2), encoding="utf-8")
 
     if args.zip:
         zip_p = out_dir / f"uav_v425_5algos_videos_seed{args.eval_seed}.zip"
         with zipfile.ZipFile(zip_p, "w", compression=zipfile.ZIP_STORED) as zf:
+            if split_name:
+                zf.write(split_mp4, arcname=split_name)
             for row in manifest_rows:
                 zf.write(out_dir / row["mp4_file"], arcname=row["mp4_file"])
             zf.write(comp_png, arcname=comp_png.name); zf.write(manifest_p, arcname=manifest_p.name)
