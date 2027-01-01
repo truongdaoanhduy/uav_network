@@ -39,11 +39,6 @@ def _open_ffmpeg(ffmpeg: str, w_px: int, h_px: int, fps: int, out_mp4: Path, err
 
 
 def _close_ffmpeg(proc: subprocess.Popen, err_f, label: str, had_exc: bool, out_mp4: Path | None = None) -> None:
-    if proc.stdin is not None and not proc.stdin.closed:
-        try:
-            proc.stdin.close()
-        except Exception:
-            pass
     if had_exc:
         if proc.poll() is None:
             try:
@@ -51,6 +46,11 @@ def _close_ffmpeg(proc: subprocess.Popen, err_f, label: str, had_exc: bool, out_
             except ProcessLookupError:
                 pass
         proc.wait()
+        if proc.stdin is not None and not proc.stdin.closed:
+            try:
+                proc.stdin.close()
+            except Exception:
+                pass
         if out_mp4 is not None:
             out_mp4.unlink(missing_ok=True)
         try:
@@ -61,6 +61,11 @@ def _close_ffmpeg(proc: subprocess.Popen, err_f, label: str, had_exc: bool, out_
         except Exception:
             pass
         return
+    if proc.stdin is not None and not proc.stdin.closed:
+        try:
+            proc.stdin.close()
+        except Exception:
+            pass
     rc = proc.wait()
     if rc != 0:
         if out_mp4 is not None:
@@ -192,6 +197,11 @@ def render_single_2d_video(
             sp.set_color("#334155")
         line_tgt, = ax_m.plot([], [], color="#4ade80", lw=2.2, label="Confirmed Targets")
         line_unc, = ax_m2.plot([], [], color="#38bdf8", lw=1.9, ls="-.", label="GCS Uncertainty")
+        ax_m.legend(
+            [line_tgt, line_unc], [line_tgt.get_label(), line_unc.get_label()],
+            loc="upper left", facecolor="#1e293b", edgecolor="#334155",
+            labelcolor="#e2e8f0", fontsize=7.5, framealpha=0.88,
+        )
         ax_m.set_title("Live Rollout Telemetry (Deterministic Best Actor)",
                        color="#e2e8f0", fontsize=9.6, fontweight="bold", pad=6)
 

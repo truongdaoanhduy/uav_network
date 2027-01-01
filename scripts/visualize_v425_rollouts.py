@@ -24,39 +24,42 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Circle, Rectangle
 import numpy as np
-import torch
 
 ROOT = Path(__file__).resolve().parents[1]
 for _p in (str(ROOT), str(ROOT / "research" / "zhang_xue" / "src")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from baselines_clean.provenance_v424 import world_contract_v424
-from baselines_clean.runtime_v424 import close_world_v424, make_world_v424
-from baselines_clean.unified_e2e_agents_v414 import agent_act
-from baselines_clean.unified_e2e_common_v414 import configure_strict_fp32
-from baselines_clean.v419_actor_bank import sha256_file
-from scripts.eval_pool4000.worker_v424 import build_model
-from scripts.gpu.one_hop_checkpoint_v383 import source_digest
 from scripts.visualize_v425_splitscreen import run_render_job
-from zhang_xue.gpu.state_v67 import HAS_WARP, NetworkBuffersV67, wp
 
-if HAS_WARP:
-    from zhang_xue.gpu.kernels.ds_fp32_core_v404 import _fuse_uq88_fp32_v404
+HAS_WARP = False
+if __name__ != "__mp_main__":
+    import torch
+    from baselines_clean.provenance_v424 import world_contract_v424
+    from baselines_clean.runtime_v424 import close_world_v424, make_world_v424
+    from baselines_clean.unified_e2e_agents_v414 import agent_act
+    from baselines_clean.unified_e2e_common_v414 import configure_strict_fp32
+    from baselines_clean.v419_actor_bank import sha256_file
+    from scripts.eval_pool4000.worker_v424 import build_model
+    from scripts.gpu.one_hop_checkpoint_v383 import source_digest
+    from zhang_xue.gpu.state_v67 import HAS_WARP, NetworkBuffersV67, wp
 
-    @wp.kernel
-    def _extract_gcs_u_map_v425(
-        net: NetworkBuffersV67,
-        ep_step: wp.array(dtype=wp.int32),
-        out_u: wp.array(dtype=wp.float32),
-        logm: float,
-        eta: float,
-        raw_count: int,
-        zhang_max: int,
-    ):
-        c = wp.tid()
-        m = _fuse_uq88_fp32_v404(net, 0, 6, c, int(ep_step[0]), logm, eta, raw_count, zhang_max)
-        out_u[c] = m[2]
+    if HAS_WARP:
+        from zhang_xue.gpu.kernels.ds_fp32_core_v404 import _fuse_uq88_fp32_v404
+
+        @wp.kernel
+        def _extract_gcs_u_map_v425(
+            net: NetworkBuffersV67,
+            ep_step: wp.array(dtype=wp.int32),
+            out_u: wp.array(dtype=wp.float32),
+            logm: float,
+            eta: float,
+            raw_count: int,
+            zhang_max: int,
+        ):
+            c = wp.tid()
+            m = _fuse_uq88_fp32_v404(net, 0, 6, c, int(ep_step[0]), logm, eta, raw_count, zhang_max)
+            out_u[c] = m[2]
 
 DEFAULT_ALGOS = ("matd3", "masac", "maddpg", "facmac", "mappo")
 UAV_COLORS = ("#38bdf8", "#f472b6", "#facc15", "#a78bfa", "#fb923c", "#2dd4bf")
@@ -231,6 +234,10 @@ def _run_warp_rollout(bundle: Dict[str, Any], eval_seed: int, device: torch.devi
 def _save_comparison_png(results: List[Dict[str, Any]], eval_seed: int, out_png: Path) -> None:
     if not results:
         return
+    for item in results:
+        if not item["rollout"]["frames"]:
+            raise ValueError(f"_save_comparison_png({item['algo']}): rollout contains no frames")
+    out_png.parent.mkdir(parents=True, exist_ok=True)
     fig, axes = plt.subplots(1, len(results), figsize=(4.1 * len(results), 4.4), dpi=130, facecolor="#0b1120")
     try:
         axes = [axes] if len(results) == 1 else list(axes)
@@ -278,21 +285,26 @@ def main() -> None:
     p.add_argument("--zip", action="store_true", help="Optional: also bundle all MP4s into one ZIP")
     args = p.parse_args()
 
+    if args.device == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError("--device cuda requested, but CUDA is not available.")
     device = torch.device(("cuda" if torch.cuda.is_available() else "cpu") if args.device == "auto" else args.device)
     algos = list(dict.fromkeys(a.strip().lower() for a in args.algos.split(",") if a.strip()))
     if not algos:
         raise ValueError("--algos must specify at least 1 algorithm")
     if len(algos) > 5:
         raise ValueError(f"--algos supports at most 5 unique algorithms, got {len(algos)}: {algos}")
-    if args.fps <= 0 or args.dpi <= 0 or args.max_steps < 0:
-        raise ValueError(f"Invalid render params: fps={args.fps}, dpi={args.dpi}, max_steps={args.max_steps}")
+    if args.fps <= 0 or args.dpi <= 0 or args.max_steps < 0 or args.workers < 0:
+        raise ValueError(
+            f"Invalid render params: fps={args.fps}, dpi={args.dpi}, "
+            f"max_steps={args.max_steps}, workers={args.workers}"
+        )
     if not HAS_WARP:
         raise RuntimeError("NVIDIA Warp is required to run V425 rollout visualization.")
     out_dir = Path(args.out_dir); out_dir.mkdir(parents=True, exist_ok=True)
     cache_dir = Path(args.cache_dir); cache_dir.mkdir(parents=True, exist_ok=True)
     ffmpeg = _find_ffmpeg()
     phys_digest = source_digest()
-    n_workers = max(1, min(4, os.cpu_count() or 1)) if args.workers <= 0 else args.workers
+    n_workers = max(1, min(4, os.cpu_count() or 1)) if args.workers == 0 else args.workers
     print(f"[VIS] device={device} | algos={algos} | eval_seed={args.eval_seed} | fps={args.fps} | workers={n_workers}")
 
     # Phase 1: Authentic NVIDIA Warp rollouts (GPU/CUDA) -> plain CPU NumPy frames
