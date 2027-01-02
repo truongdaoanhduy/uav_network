@@ -39,6 +39,7 @@ from scripts.visualize_v425_3d_scene import (
     UAV_COLORS,
     UNC_CMAP,
 )
+from scripts.visualize_v425_single_clips import _safe_float, _safe_int
 from scripts.visualize_v425_splitscreen import run_render_job
 
 HAS_WARP = False
@@ -143,7 +144,11 @@ def _load_actor(bundle: Dict[str, Any], device: torch.device):
 def _extract_static_scene(env) -> Dict[str, Any]:
     w = env.world
     buildings = [
-        (float(r[0]), float(r[1]), float(r[2]), abs(float(r[3])) if float(r[3]) < 0.0 else float(r[2]), float(r[4]))
+        (
+            float(r[0]), float(r[1]), float(r[2]),
+            abs(float(r[3])) if float(r[3]) < 0.0 else float(r[2]),
+            float(r[4]) if len(r) >= 5 else 75.0,
+        )
         for r in w.build_wp.numpy()
     ]
     bo_scale = 1.0 if int(w.params.blackout_shape_id) == 2 else 50.0
@@ -268,22 +273,29 @@ def _save_comparison_png(results: List[Dict[str, Any]], eval_seed: int, out_png:
         for ax, item in zip(axes, results):
             scene, frames = item["rollout"]["scene"], item["rollout"]["frames"]
             fr = frames[-1]
-            pos_hist = np.stack([f["pos_xy"] for f in frames], axis=0)
+            pos_hist = np.stack([np.asarray(f["pos_xy"], dtype=float) for f in frames], axis=0)
             ax.set_facecolor(BG_AX)
             ax.imshow(fr["gcs_u"], origin="lower", extent=[0, 1000, 0, 1000], cmap=UNC_CMAP, vmin=0.0, vmax=1.0, alpha=0.95)
-            for cx, cy, hx, hy, _ in scene["buildings"]:
-                ax.add_patch(Rectangle((cx - hx, cy - hy), 2 * hx, 2 * hy, fc="#cbd5e1", ec="#475569", lw=0.6, alpha=0.82))
-            for bx, by, br in scene["blackouts"]:
-                ax.add_patch(Circle((bx, by), br, fc="#ef4444", ec="#dc2626", lw=1.1, ls="--", alpha=0.20, hatch="///"))
-                ax.text(
-                    bx, by, "NO RF", color="#991b1b", fontsize=5.8, fontweight="bold", ha="center", va="center",
-                    bbox=dict(boxstyle="round,pad=0.14", fc="#fee2e2", ec="#dc2626", lw=0.5, alpha=0.88),
-                )
-            for u in range(6):
-                ax.plot(pos_hist[:, u, 0], pos_hist[:, u, 1], color=UAV_COLORS[u], lw=1.15, alpha=0.85)
+            for b in scene.get("buildings", []):
+                if len(b) >= 4 and all(np.isfinite(v) for v in b[:4]) and b[2] > 0.0 and b[3] > 0.0:
+                    cx, cy, hx, hy = float(b[0]), float(b[1]), float(b[2]), float(b[3])
+                    ax.add_patch(Rectangle((cx - hx, cy - hy), 2 * hx, 2 * hy, fc="#cbd5e1", ec="#475569", lw=0.6, alpha=0.82))
+            for bx, by, br in scene.get("blackouts", []):
+                if np.isfinite(bx) and np.isfinite(by) and np.isfinite(br) and br > 0.0:
+                    ax.add_patch(Circle((float(bx), float(by)), float(br), fc="#ef4444", ec="#dc2626", lw=1.1, ls="--", alpha=0.20, hatch="///"))
+                    ax.text(
+                        float(bx), float(by), "NO RF", color="#991b1b", fontsize=5.8, fontweight="bold", ha="center", va="center",
+                        bbox=dict(boxstyle="round,pad=0.14", fc="#fee2e2", ec="#dc2626", lw=0.5, alpha=0.88),
+                    )
+            for u in range(min(6, pos_hist.shape[1])):
+                tx_h, ty_h = pos_hist[:, u, 0], pos_hist[:, u, 1]
+                fin = np.isfinite(tx_h) & np.isfinite(ty_h)
+                ax.plot(tx_h[fin], ty_h[fin], color=UAV_COLORS[u], lw=1.15, alpha=0.85)
             txy = np.asarray(scene["targets_xy"], dtype=float).reshape(-1, 2)
             n_tgt = max(1, len(txy))
-            ok = np.asarray(fr["confirmed_mask"], dtype=bool)
+            ok = np.asarray(fr["confirmed_mask"], dtype=bool).reshape(-1)
+            if ok.shape[0] != txy.shape[0]:
+                raise ValueError(f"confirmed_mask length {ok.shape[0]} != targets_xy count {txy.shape[0]}")
             ax.scatter(txy[~ok, 0], txy[~ok, 1], color="#ea580c", marker="^", s=20, edgecolors="#ffffff", lw=0.4)
             ax.scatter(txy[ok, 0], txy[ok, 1], color="#16a34a", marker="*", s=54, edgecolors="#052e16", lw=0.4)
             ax.scatter([0.0], [0.0], color="#f59e0b", marker="D", s=44, edgecolors="#78350f", lw=0.8)
@@ -294,7 +306,8 @@ def _save_comparison_png(results: List[Dict[str, Any]], eval_seed: int, out_png:
             lbl = ALGO_LABELS.get(item["algo"], item["algo"].upper())
             ax.set_title(
                 f"{lbl} (step {item['best_step']})\n"
-                f"Ret {fr['cum_return']:+.0f} | Tgt {fr['confirmed_count']}/{n_tgt} | Unc {fr['unc_sum']:.0f} | Viol {fr['safety_viol']}",
+                f"Ret {_safe_float(fr.get('cum_return')):+.0f} | Tgt {_safe_int(fr.get('confirmed_count'))}/{n_tgt} | "
+                f"Unc {_safe_float(fr.get('unc_sum')):.0f} | Viol {_safe_int(fr.get('safety_viol'))}",
                 color=TEXT_PRIMARY, fontsize=8.6, fontweight="bold", pad=5,
             )
         fig.suptitle(
@@ -365,9 +378,10 @@ def main() -> None:
         bundle = _hf_download_run(args.repo_id, algo, args.train_seed, cache_dir, phys_digest)
         rollout = _run_warp_rollout(bundle, args.eval_seed, device, args.max_steps)
         last = rollout["frames"][-1]
+        n_tgt_ro = max(1, len(rollout["scene"]["targets_xy"]))
         print(
             f"[VIS] Rollout {algo.upper()} ({time.perf_counter() - t0:.1f}s) | "
-            f"Ret={last['cum_return']:+.1f} Tgt={last['confirmed_count']}/25 "
+            f"Ret={last['cum_return']:+.1f} Tgt={last['confirmed_count']}/{n_tgt_ro} "
             f"Unc={last['unc_sum']:.1f} CumViol={last['safety_viol']}"
         )
         bundles.append((bundle, rollout))
@@ -445,6 +459,7 @@ def main() -> None:
             "mp4_2d_file": rel_2d, "mp4_2d_sha256": sha256_file(mp4_2d), "mp4_2d_bytes": mp4_2d.stat().st_size,
             "rollout_eval_seed": args.eval_seed, "rollout_steps": rollout["horizon"],
             "rollout_return": last["cum_return"], "rollout_confirmed_targets": last["confirmed_count"],
+            "rollout_total_targets": max(1, len(rollout["scene"]["targets_xy"])),
             "rollout_gcs_uncertainty_sum": last["unc_sum"], "rollout_safety_violations": last["safety_viol"],
             "rollout_gcs_offered": last["gcs_offered"], "rollout_gcs_received": last["gcs_received"],
             "test4000_reference": bundle["heldout"],

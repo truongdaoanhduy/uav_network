@@ -86,21 +86,39 @@ def _close_ffmpeg(proc: subprocess.Popen, err_f, label: str, had_exc: bool, out_
         raise RuntimeError(f"ffmpeg {label} failed (rc={rc}): {stderr[-500:]}")
 
 
+def _safe_float(val: Any, default: float = 0.0) -> float:
+    try:
+        v = float(val)
+        return v if np.isfinite(v) else default
+    except (TypeError, ValueError):
+        return default
+
+
+def _safe_int(val: Any, default: int = 0) -> int:
+    try:
+        v = float(val)
+        return int(v) if np.isfinite(v) else default
+    except (TypeError, ValueError):
+        return default
+
+
+def _safe_step(fr: Dict[str, Any], idx: int) -> int:
+    return _safe_int(fr.get("step", idx), idx)
+
+
 def _test_ref_str(bundle: Dict[str, Any]) -> str:
-    ho = bundle["heldout"]
+    ho = bundle.get("heldout") or {}
     return (
-        f"Test4000 Ref: Ret {ho.get('mean_episode_return', 0):+.1f} | "
-        f"Tgt {ho.get('mean_gcs_true_targets', 0):.2f}/25 | "
-        f"Unc {ho.get('mean_gcs_uncertainty_sum', 0):.1f} | "
-        f"PDR {ho.get('gcs_matured_pdr_pct', 0):.1f}%"
+        f"Test4000 Ref: Ret {_safe_float(ho.get('mean_episode_return')):+.1f} | "
+        f"Tgt {_safe_float(ho.get('mean_gcs_true_targets')):.2f}/25 | "
+        f"Unc {_safe_float(ho.get('mean_gcs_uncertainty_sum')):.1f} | "
+        f"PDR {_safe_float(ho.get('gcs_matured_pdr_pct')):.1f}%"
     )
 
 
 def _format_viol(fr: Dict[str, Any]) -> str:
-    raw_cum = fr.get("safety_viol", 0)
-    raw_step = fr.get("step_safety_viol", 0)
-    cum = int(raw_cum) if raw_cum is not None and np.isfinite(raw_cum) else 0
-    step_v = int(raw_step) if raw_step is not None and np.isfinite(raw_step) else 0
+    cum = _safe_int(fr.get("safety_viol", 0), 0)
+    step_v = _safe_int(fr.get("step_safety_viol", 0), 0)
     return f"{cum:3d} (+{step_v})" if step_v > 0 else f"{cum:3d}"
 
 
@@ -128,7 +146,8 @@ def render_single_3d_video(
     if not frames:
         raise ValueError(f"render_single_3d_video({algo}): rollout contains no frames")
     label = ALGO_LABELS.get(algo, algo.upper())
-    n_steps = len(frames) - 1
+    steps_seq = [_safe_step(fr, i) for i, fr in enumerate(frames)]
+    step_max = max(steps_seq) if steps_seq else max(0, len(frames) - 1)
     n_targets = max(1, len(scene["targets_xy"]))
 
     fig = plt.figure(figsize=(12.8, 7.2), dpi=dpi, facecolor=BG_FIG)
@@ -157,25 +176,29 @@ def render_single_3d_video(
             color=TEXT_MUTED, fontsize=7.4, ha="center",
         )
 
-        fig.canvas.draw()
         w_px, h_px = fig.canvas.get_width_height()
         cw, ch = w_px - (w_px % 2), h_px - (h_px % 2)
-        pos_hist = np.stack([fr["pos_xy"] for fr in frames], axis=0)
+        if cw < 2 or ch < 2:
+            raise ValueError(f"render_single_3d_video: canvas too small ({cw}x{ch}) for dpi={dpi}")
+        fig.canvas.draw()
+        pos_hist = np.stack([np.asarray(fr["pos_xy"], dtype=float) for fr in frames], axis=0)
         with tempfile.TemporaryFile() as err_f:
             proc = None
             had_exc = False
             try:
                 proc = _open_ffmpeg(ffmpeg, cw, ch, fps, out_mp4, err_f)
                 for idx, fr in enumerate(frames):
-                    t_i = fr["step"]
+                    t_i = steps_seq[idx]
                     azim = -58.0 + 0.34 * t_i
-                    elev = 28.0 + 3.5 * math.sin(2.0 * math.pi * t_i / max(1, n_steps))
+                    elev = 28.0 + 3.5 * math.sin(2.0 * math.pi * t_i / max(1, step_max))
                     artist3d.update(fr, pos_hist, idx, azim=azim, elev=elev)
-                    pdr = (100.0 * fr["gcs_received"] / fr["gcs_offered"]) if fr["gcs_offered"] > 0 else 0.0
+                    g_off = _safe_int(fr.get("gcs_offered", 0), 0)
+                    g_rx = _safe_int(fr.get("gcs_received", 0), 0)
+                    pdr = (100.0 * g_rx / g_off) if g_off > 0 else 0.0
                     hud.set_text(
-                        f"Step {t_i:3d}/{n_steps}   |   Return: {fr['cum_return']:+8.1f}   |   "
-                        f"Confirmed: {fr['confirmed_count']:2d}/{n_targets}   |   GCS Unc: {fr['unc_sum']:5.1f}   |   "
-                        f"Cum Viol: {_format_viol(fr)}   |   GCS RX/Off: {fr['gcs_received']}/{fr['gcs_offered']} ({pdr:4.1f}%)"
+                        f"Step {t_i:3d}/{step_max}   |   Return: {_safe_float(fr.get('cum_return')):+8.1f}   |   "
+                        f"Confirmed: {_safe_int(fr.get('confirmed_count')):2d}/{n_targets}   |   GCS Unc: {_safe_float(fr.get('unc_sum')):5.1f}   |   "
+                        f"Cum Viol: {_format_viol(fr)}   |   GCS RX/Off: {g_rx}/{g_off} ({pdr:4.1f}%)"
                     )
                     fig.canvas.draw()
                     rgb = np.asarray(fig.canvas.buffer_rgba())[:ch, :cw, :3]
@@ -201,9 +224,15 @@ def render_single_2d_video(
     if not frames:
         raise ValueError(f"render_single_2d_video({algo}): rollout contains no frames")
     label = ALGO_LABELS.get(algo, algo.upper())
-    n_steps = len(frames) - 1
-    fov_r = float(scene["fov_radius_m"])
+    steps_seq = [_safe_step(fr, i) for i, fr in enumerate(frames)]
+    step_min = min(steps_seq) if steps_seq else 0
+    step_max = max(steps_seq) if steps_seq else max(0, len(frames) - 1)
+    x_lo, x_hi = (step_min - 0.5, step_min + 0.5) if step_max <= step_min else (step_min, step_max)
+    raw_fov = float(scene.get("fov_radius_m", 0.0))
+    fov_r = raw_fov if (np.isfinite(raw_fov) and raw_fov > 0.0) else 0.0
     n_targets = max(1, len(scene["targets_xy"]))
+    all_unc = [_safe_float(fr.get("unc_sum"), -1.0) for fr in frames]
+    unc_top = max(410.0, max((u for u in all_unc if u >= 0.0), default=0.0) * 1.08)
 
     fig = plt.figure(figsize=(12.8, 7.2), dpi=dpi, facecolor=BG_FIG)
     try:
@@ -218,9 +247,19 @@ def render_single_2d_video(
         cbar = fig.colorbar(im_u, ax=ax2d, fraction=0.044, pad=0.025)
         cbar.set_label("GCS Uncertainty u (Blue=Unexplored → White=Explored)", color=TEXT_PRIMARY, fontsize=7.6)
         cbar.ax.tick_params(colors=TEXT_MUTED, labelsize=7.5)
-        for cx, cy, hx, hy, _ in scene["buildings"]:
+        valid_buildings = [
+            (float(b[0]), float(b[1]), float(b[2]), float(b[3]))
+            for b in scene.get("buildings", [])
+            if len(b) >= 4 and all(np.isfinite(v) for v in b[:4]) and b[2] > 0.0 and b[3] > 0.0
+        ]
+        valid_blackouts = [
+            (float(bx), float(by), float(br))
+            for bx, by, br in scene.get("blackouts", [])
+            if np.isfinite(bx) and np.isfinite(by) and np.isfinite(br) and br > 0.0
+        ]
+        for cx, cy, hx, hy in valid_buildings:
             ax2d.add_patch(Rectangle((cx - hx, cy - hy), 2 * hx, 2 * hy, fc="#94a3b8", ec="#334155", lw=0.75, alpha=0.55, zorder=3))
-        for bx, by, br in scene["blackouts"]:
+        for bx, by, br in valid_blackouts:
             ax2d.add_patch(Circle((bx, by), br, fc="#ef4444", ec="#dc2626", lw=1.2, ls="--", alpha=0.24, hatch="///", zorder=4))
             ax2d.text(bx, by, "NO RF", color="#991b1b", fontsize=6.6, fontweight="bold", ha="center", va="center", zorder=5,
                       bbox=dict(boxstyle="round,pad=0.12", facecolor="#fee2e2", edgecolor="#ef4444", alpha=0.82, lw=0.5))
@@ -234,7 +273,7 @@ def render_single_2d_video(
         ax2d.set_title("2D Uncertainty Map, UAV FOVs, No-RF Zones & RF Links",
                        color=TEXT_PRIMARY, fontsize=9.6, fontweight="bold", pad=6)
 
-        ax_m.set_xlim(0, max(1, n_steps)); ax_m.set_ylim(0, n_targets + 1); ax_m2.set_ylim(0, 410)
+        ax_m.set_xlim(x_lo, x_hi); ax_m.set_ylim(0, n_targets + 1); ax_m2.set_ylim(0, unc_top)
         ax_m.set_xlabel("Warp Step t (dt = 1.0 s)", color=TEXT_PRIMARY, fontsize=8.5, fontweight="bold")
         ax_m.set_ylabel("Confirmed Targets", color="#16a34a", fontsize=8.5, fontweight="bold")
         ax_m2.set_ylabel("GCS Uncertainty Sum", color="#0284c7", fontsize=8.5, fontweight="bold")
@@ -243,8 +282,9 @@ def render_single_2d_video(
         ax_m.grid(color=GRID_COLOR, lw=0.75, ls="--")
         for sp in (*ax_m.spines.values(), *ax_m2.spines.values()):
             sp.set_color(BORDER_SUBTLE)
-        line_tgt, = ax_m.plot([], [], color="#16a34a", lw=2.3, label="Confirmed Targets")
-        line_unc, = ax_m2.plot([], [], color="#0284c7", lw=2.0, ls="-.", label="GCS Uncertainty")
+        pt_kw = {"marker": "o", "ms": 4.5} if len(frames) == 1 else {}
+        line_tgt, = ax_m.plot([], [], color="#16a34a", lw=2.3, label="Confirmed Targets", **pt_kw)
+        line_unc, = ax_m2.plot([], [], color="#0284c7", lw=2.0, ls="-.", label="GCS Uncertainty", **pt_kw)
         ax_m.legend(
             [line_tgt, line_unc], [line_tgt.get_label(), line_unc.get_label()],
             loc="upper left", facecolor=BG_AX, edgecolor=BORDER_SUBTLE,
@@ -266,13 +306,14 @@ def render_single_2d_video(
                  color=TEXT_MUTED, fontsize=7.8, ha="center")
 
         txy = np.asarray(scene["targets_xy"], dtype=float).reshape(-1, 2)
-        blackouts = scene["blackouts"]
+        blackouts = valid_blackouts
         sc_un = ax2d.scatter([], [], color="#ea580c", marker="^", s=30, edgecolors="#7c2d12", lw=0.4, alpha=0.95, zorder=7)
         sc_ok = ax2d.scatter([], [], color="#16a34a", marker="*", s=82, edgecolors="#052e16", lw=0.45, zorder=8)
         trails, pts, links, fov_patches, blk_warn = [], [], [], [], []
         for u in range(6):
             c = UAV_COLORS[u]
             fp = Circle((0.0, 0.0), fov_r, fc=c, ec=c, lw=1.0, alpha=0.18, zorder=5)
+            fp.set_visible(fov_r > 0.0)
             ax2d.add_patch(fp)
             fov_patches.append(fp)
             trails.append(ax2d.plot([], [], color=c, lw=1.4, alpha=0.78, zorder=7)[0])
@@ -280,51 +321,78 @@ def render_single_2d_video(
             blk_warn.append(ax2d.plot([], [], marker="o", ms=11.0, mfc="none", mec="#dc2626", mew=1.8, ls="", zorder=10)[0])
             links.append(ax2d.plot([], [], lw=1.7, alpha=0.92, zorder=8)[0])
 
-        fig.canvas.draw()
         w_px, h_px = fig.canvas.get_width_height()
         cw, ch = w_px - (w_px % 2), h_px - (h_px % 2)
+        if cw < 2 or ch < 2:
+            raise ValueError(f"render_single_2d_video: canvas too small ({cw}x{ch}) for dpi={dpi}")
+        fig.canvas.draw()
         hist_t: List[int] = []
-        hist_tgt: List[int] = []
+        hist_tgt: List[float] = []
         hist_unc: List[float] = []
-        pos_hist = np.stack([fr["pos_xy"] for fr in frames], axis=0)
+        pos_hist = np.stack([np.asarray(fr["pos_xy"], dtype=float) for fr in frames], axis=0)
         with tempfile.TemporaryFile() as err_f:
             proc = None
             had_exc = False
             try:
                 proc = _open_ffmpeg(ffmpeg, cw, ch, fps, out_mp4, err_f)
                 for idx, fr in enumerate(frames):
-                    t_i = fr["step"]
-                    hist_t.append(t_i); hist_tgt.append(fr["confirmed_count"]); hist_unc.append(fr["unc_sum"])
+                    t_i = steps_seq[idx]
+                    hist_t.append(t_i)
+                    hist_tgt.append(_safe_float(fr.get("confirmed_count"), np.nan))
+                    hist_unc.append(_safe_float(fr.get("unc_sum"), np.nan))
                     im_u.set_data(fr["gcs_u"])
-                    ok = np.asarray(fr["confirmed_mask"], dtype=bool); un = ~ok
+                    ok = np.asarray(fr["confirmed_mask"], dtype=bool).reshape(-1)
+                    if ok.shape[0] != txy.shape[0]:
+                        raise ValueError(f"confirmed_mask length {ok.shape[0]} != targets_xy count {txy.shape[0]}")
+                    un = ~ok
                     ux, uy, ox, oy = txy[un, 0], txy[un, 1], txy[ok, 0], txy[ok, 1]
                     sc_un.set_offsets(np.column_stack([ux, uy]) if len(ux) else np.empty((0, 2)))
                     sc_ok.set_offsets(np.column_stack([ox, oy]) if len(ox) else np.empty((0, 2)))
-                    i0, pos, dest = max(0, idx - 40), fr["pos_xy"], fr["dest"]
-                    for u in range(6):
+                    i0 = max(0, idx - 40)
+                    pos = np.asarray(fr["pos_xy"], dtype=float)
+                    dest = np.asarray(fr["dest"], dtype=float).reshape(-1)
+                    n_u = min(6, pos.shape[0])
+                    for u in range(n_u):
                         px, py = float(pos[u, 0]), float(pos[u, 1])
-                        fov_patches[u].center = (px, py)
-                        trails[u].set_data(pos_hist[i0 : idx + 1, u, 0], pos_hist[i0 : idx + 1, u, 1])
+                        if not (np.isfinite(px) and np.isfinite(py)):
+                            fov_patches[u].set_visible(False)
+                            trails[u].set_data([], [])
+                            pts[u].set_data([], [])
+                            blk_warn[u].set_data([], [])
+                            links[u].set_data([], [])
+                            continue
+                        fov_patches[u].set_visible(fov_r > 0.0)
+                        if fov_r > 0.0:
+                            fov_patches[u].center = (px, py)
+                        tx_h, ty_h = pos_hist[i0 : idx + 1, u, 0], pos_hist[i0 : idx + 1, u, 1]
+                        fin = np.isfinite(tx_h) & np.isfinite(ty_h)
+                        trails[u].set_data(tx_h[fin], ty_h[fin])
                         pts[u].set_data([px], [py])
                         in_blk = any((px - bx) ** 2 + (py - by) ** 2 <= br ** 2 for bx, by, br in blackouts)
                         if in_blk:
                             blk_warn[u].set_data([px], [py])
                         else:
                             blk_warn[u].set_data([], [])
-                        d_u = int(dest[u]) if np.isfinite(dest[u]) else -1
+                        d_u = int(dest[u]) if (u < dest.size and np.isfinite(dest[u])) else -1
                         if d_u == 6:
                             links[u].set(color="#16a34a", ls="-"); links[u].set_data([px, 0.0], [py, 0.0])
-                        elif 0 <= d_u < 6 and d_u != u:
-                            links[u].set(color="#0284c7", ls="--")
-                            links[u].set_data([px, float(pos[d_u, 0])], [py, float(pos[d_u, 1])])
+                        elif 0 <= d_u < n_u and d_u != u:
+                            qx, qy = float(pos[d_u, 0]), float(pos[d_u, 1])
+                            if np.isfinite(qx) and np.isfinite(qy):
+                                links[u].set(color="#0284c7", ls="--")
+                                links[u].set_data([px, qx], [py, qy])
+                            else:
+                                links[u].set_data([], [])
                         else:
                             links[u].set_data([], [])
                     line_tgt.set_data(hist_t, hist_tgt); line_unc.set_data(hist_t, hist_unc)
-                    pdr = (100.0 * fr["gcs_received"] / fr["gcs_offered"]) if fr["gcs_offered"] > 0 else 0.0
+                    g_off = _safe_int(fr.get("gcs_offered", 0), 0)
+                    g_rx = _safe_int(fr.get("gcs_received", 0), 0)
+                    pdr = (100.0 * g_rx / g_off) if g_off > 0 else 0.0
                     hud.set_text(
-                        f"Step {t_i:3d}/{n_steps}   |   Return: {fr['cum_return']:+8.1f}   |   "
-                        f"Confirmed: {fr['confirmed_count']:2d}/{n_targets}   |   GCS Unc: {fr['unc_sum']:5.1f}   |   "
-                        f"Cum Viol: {_format_viol(fr)}   |   GCS RX/Off: {fr['gcs_received']}/{fr['gcs_offered']} ({pdr:4.1f}%)"
+                        f"Step {t_i:3d}/{step_max}   |   Return: {_safe_float(fr.get('cum_return')):+8.1f}   |   "
+                        f"Confirmed: {_safe_int(fr.get('confirmed_count')):2d}/{n_targets}   |   GCS Unc: {_safe_float(fr.get('unc_sum')):5.1f}   |   "
+                        f"Cum Viol: {_format_viol(fr)}   |   GCS RX/Off: {g_rx}/{g_off} ({pdr:4.1f}%)"
                     )
                     fig.canvas.draw()
                     rgb = np.asarray(fig.canvas.buffer_rgba())[:ch, :cw, :3]

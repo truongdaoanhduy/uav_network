@@ -28,11 +28,15 @@ from scripts.visualize_v425_3d_scene import (
     TEXT_PRIMARY,
     UAV_COLORS,
     UNC_CMAP,
+    _draw_visual_legend_card,
 )
 from scripts.visualize_v425_single_clips import (
     _close_ffmpeg,
     _format_viol,
     _open_ffmpeg,
+    _safe_float,
+    _safe_int,
+    _safe_step,
     _scene_legend_handles,
     render_single_2d_video,
     render_single_3d_video,
@@ -46,67 +50,6 @@ ALGO_COLORS = {
     "mappo": "#9333ea", "masac": "#16a34a", "facmac": "#475569",
     "matd3": "#ea580c", "maddpg": "#dc2626",
 }
-
-
-def _draw_visual_legend_card(ax_leg, n_buildings: int, n_blackouts: int) -> None:
-    """Render a self-explanatory visual legend card in slot 6 of the 2x3 3D combined view."""
-    ax_leg.set_facecolor(BG_AX)
-    ax_leg.set_xlim(0.0, 1.0)
-    ax_leg.set_ylim(0.0, 1.0)
-    ax_leg.set_xticks([]); ax_leg.set_yticks([])
-    for sp in ax_leg.spines.values():
-        sp.set_color(BORDER_SUBTLE)
-        sp.set_linewidth(1.2)
-
-    ax_leg.text(
-        0.5, 0.942, "SCENARIO VISUAL GUIDE", color=TEXT_PRIMARY,
-        fontsize=11.5, fontweight="bold", ha="center", va="top",
-    )
-    ax_leg.text(
-        0.5, 0.875, "Multi-UAV Cooperative Search under RF Blackouts",
-        color=TEXT_MUTED, fontsize=8.4, ha="center", va="top",
-    )
-    ax_leg.plot([0.06, 0.94], [0.825, 0.825], color=BORDER_SUBTLE, lw=0.9)
-
-    handles = [
-        Patch(facecolor="#94a3b8", edgecolor="#475569", alpha=0.45,
-              label=f"{n_buildings} Glass 3D Buildings — Urban Obstacles (see-through)"),
-        Patch(facecolor="#ef4444", edgecolor="#dc2626", alpha=0.35, ls="--",
-              label=f"{n_blackouts} Red Cylinders — No-Networking (RF Blackout Zones)"),
-        Patch(facecolor="#0284c7", edgecolor="#0284c7", alpha=0.28,
-              label="6 Translucent 3D Cones — UAV Sensor FOV Footprint"),
-        Patch(facecolor="#60a5fa", edgecolor="#94a3b8", alpha=0.85,
-              label="Ground DS Floor — Blue (Unexplored) → White (Explored)"),
-        Line2D([0], [0], color="#16a34a", lw=2.6, ls="-",
-               label="Green Solid Beam — Direct UAV → GCS RF Link"),
-        Line2D([0], [0], color="#0284c7", lw=2.2, ls="--",
-               label="Blue Dashed Beam — Multi-Hop UAV → UAV Relay"),
-        Line2D([0], [0], color="#f59e0b", marker="D", ms=8.0, mec="#0f172a", ls="",
-               label="Gold Tower (0, 0) — Ground Control Station (GCS)"),
-        Line2D([0], [0], color="#ea580c", marker="^", ms=7.2, mec="#7c2d12", ls="",
-               label="Orange Triangle ▲ — Unconfirmed Ground Target"),
-        Line2D([0], [0], color="#16a34a", marker="*", ms=10.5, mec="#052e16", ls="",
-               label="Green Star ★ — Confirmed Target (Reported to GCS)"),
-        Line2D([0], [0], marker="o", ms=9.5, mfc="none", mec="#dc2626", mew=2.0, ls="",
-               label="Red Halo on UAV — Inside No-RF Blackout Zone"),
-    ]
-    ax_leg.legend(
-        handles=handles, loc="center", bbox_to_anchor=(0.5, 0.475),
-        frameon=False, fontsize=8.2, labelcolor=TEXT_PRIMARY,
-        handlelength=2.0, handletextpad=0.75, labelspacing=0.66,
-    )
-
-    note_box = FancyBboxPatch(
-        (0.05, 0.028), 0.90, 0.105, boxstyle="round,pad=0.012",
-        facecolor="#f1f5f9", edgecolor=BORDER_SUBTLE, lw=0.8,
-    )
-    ax_leg.add_patch(note_box)
-    ax_leg.text(
-        0.5, 0.080,
-        "Ret = Cumulative Return  •  Unc = GCS Uncertainty Sum\n"
-        "Viol = Cumulative Safety Violations (Monotonic)",
-        color=TEXT_MUTED, fontsize=7.6, fontweight="medium", ha="center", va="center", linespacing=1.35,
-    )
 
 
 def render_splitscreen_3d_video(
@@ -126,9 +69,10 @@ def render_splitscreen_3d_video(
     fig_w, fig_h = (19.2, 10.8) if use_grid2x3 else (14.4, 7.6)
     fig = plt.figure(figsize=(fig_w, fig_h), dpi=dpi, facecolor=BG_FIG)
     try:
-        n_steps = n_frames - 1
+        steps_seq = [_safe_step(results[0]["rollout"]["frames"][i], i) for i in range(n_frames)]
+        step_max = max(steps_seq) if steps_seq else max(0, n_frames - 1)
         banner = fig.suptitle(
-            f"NVIDIA Warp FP32 — 3D Synchronized {n}-Algorithm Rollout  •  Step 0/{n_steps}  •  Held-Out Seed {eval_seed}",
+            f"NVIDIA Warp FP32 — 3D Synchronized {n}-Algorithm Rollout  •  Step {steps_seq[0]:3d}/{step_max}  •  Held-Out Seed {eval_seed}",
             color=TEXT_PRIMARY, fontsize=15 if use_grid2x3 else 13, fontweight="bold", y=0.975,
         )
 
@@ -144,7 +88,7 @@ def render_splitscreen_3d_video(
             ax = fig.add_subplot(slot, projection="3d", facecolor=BG_FIG)
             scene = item["rollout"]["scene"]
             frames = item["rollout"]["frames"]
-            pos_hist = np.stack([f["pos_xy"] for f in frames[:n_frames]], axis=0)
+            pos_hist = np.stack([np.asarray(f["pos_xy"], dtype=float) for f in frames[:n_frames]], axis=0)
             artist3d = Scene3DArtist(ax, scene, frames[0]["gcs_u"], compact=True)
             lbl = ALGO_LABELS.get(item["algo"], item["algo"].upper())
             title = ax.set_title("", color=TEXT_PRIMARY, fontsize=10.0, fontweight="bold", pad=3)
@@ -165,26 +109,29 @@ def render_splitscreen_3d_video(
                 facecolor=BG_AX, edgecolor=BORDER_SUBTLE, labelcolor=TEXT_PRIMARY,
             )
 
-        fig.canvas.draw()
         w_px, h_px = fig.canvas.get_width_height()
         cw, ch = w_px - (w_px % 2), h_px - (h_px % 2)
+        if cw < 2 or ch < 2:
+            raise ValueError(f"render_splitscreen_3d_video: canvas too small ({cw}x{ch}) for dpi={dpi}")
+        fig.canvas.draw()
         with tempfile.TemporaryFile() as err_f:
             proc = None
             had_exc = False
             try:
                 proc = _open_ffmpeg(ffmpeg, cw, ch, fps, out_mp4, err_f)
                 for idx in range(n_frames):
+                    step_disp = steps_seq[idx]
                     banner.set_text(
-                        f"NVIDIA Warp FP32 — 3D Synchronized {n}-Algorithm Rollout  •  Step {idx:3d}/{n_steps}  •  Held-Out Seed {eval_seed}"
+                        f"NVIDIA Warp FP32 — 3D Synchronized {n}-Algorithm Rollout  •  Step {step_disp:3d}/{step_max}  •  Held-Out Seed {eval_seed}"
                     )
                     azim = -58.0 + 0.34 * idx
-                    elev = 28.0 + 3.5 * math.sin(2.0 * math.pi * idx / max(1, n_steps))
+                    elev = 28.0 + 3.5 * math.sin(2.0 * math.pi * idx / max(1, n_frames - 1))
                     for pn in panels:
                         fr = pn["frames"][idx]
                         pn["artist3d"].update(fr, pn["pos_hist"], idx, azim=azim, elev=elev)
                         pn["title"].set_text(
-                            f"{pn['lbl']} (step {pn['best_step']})  |  Ret {fr['cum_return']:+.0f}\n"
-                            f"Targets {fr['confirmed_count']:2d}/{pn['n_targets']}  •  Unc {fr['unc_sum']:5.1f}  •  Cum Viol {_format_viol(fr)}"
+                            f"{pn['lbl']} (step {pn['best_step']})  |  Ret {_safe_float(fr.get('cum_return')):+.0f}\n"
+                            f"Targets {_safe_int(fr.get('confirmed_count')):2d}/{pn['n_targets']}  •  Unc {_safe_float(fr.get('unc_sum')):5.1f}  •  Cum Viol {_format_viol(fr)}"
                         )
                     fig.canvas.draw()
                     rgb = np.asarray(fig.canvas.buffer_rgba())[:ch, :cw, :3]
@@ -238,8 +185,15 @@ def render_comparison_telemetry_video(
     )
     max_targets = max((len(item["rollout"]["scene"]["targets_xy"]) for item in results), default=25)
     max_targets = max(1, max_targets)
+    all_unc = [
+        float(fr["unc_sum"])
+        for item in results
+        for fr in item["rollout"]["frames"][:n_frames]
+        if fr.get("unc_sum") is not None and np.isfinite(fr["unc_sum"])
+    ]
+    unc_top = max(410.0, max(all_unc, default=0.0) * 1.08)
     all_steps = [
-        int(fr.get("step", idx))
+        _safe_step(fr, idx)
         for item in results
         for idx, fr in enumerate(item["rollout"]["frames"][:n_frames])
     ]
@@ -254,13 +208,13 @@ def render_comparison_telemetry_video(
         ax_ret, ax_vio = axes[1, 0], axes[1, 1]
 
         banner = fig.suptitle(
-            f"Live {n}-Algorithm Telemetry Comparison  •  Step 0/{n_steps}  •  Same Held-Out World (Seed {eval_seed})",
+            f"Live {n}-Algorithm Telemetry Comparison  •  Step {step_min:3d}/{step_max}  •  Same Held-Out World (Seed {eval_seed})",
             color=TEXT_PRIMARY, fontsize=14.5, fontweight="bold", y=0.965,
         )
 
         specs = [
             (ax_tgt, "Confirmed Targets (Higher is Better)", f"Targets (/{max_targets})", (0, max_targets + 1)),
-            (ax_unc, "GCS Dempster-Shafer Uncertainty Sum (Lower is Better)", "Uncertainty Sum", (0, 410)),
+            (ax_unc, "GCS Dempster-Shafer Uncertainty Sum (Lower is Better)", "Uncertainty Sum", (0, unc_top)),
             (ax_ret, "Cumulative Episode Return (Higher is Better)", "Return", (ret_min - ret_pad, ret_max + ret_pad)),
             (ax_vio, "Cumulative Safety Violations — Monotonic (Lower is Better)", "Cumulative Violations", (0, max(5, int(max_viol * 1.15) + 1))),
         ]
@@ -296,9 +250,11 @@ def render_comparison_telemetry_video(
             facecolor=BG_AX, edgecolor=BORDER_SUBTLE, labelcolor=TEXT_PRIMARY,
         )
 
-        fig.canvas.draw()
         w_px, h_px = fig.canvas.get_width_height()
         cw, ch = w_px - (w_px % 2), h_px - (h_px % 2)
+        if cw < 2 or ch < 2:
+            raise ValueError(f"render_comparison_telemetry_video: canvas too small ({cw}x{ch}) for dpi={dpi}")
+        fig.canvas.draw()
         h_t = {i: [] for i in range(n)}
         h_tgt = {i: [] for i in range(n)}
         h_unc = {i: [] for i in range(n)}
@@ -310,18 +266,17 @@ def render_comparison_telemetry_video(
             try:
                 proc = _open_ffmpeg(ffmpeg, cw, ch, fps, out_mp4, err_f)
                 for idx in range(n_frames):
-                    step_disp = int(results[0]["rollout"]["frames"][idx].get("step", idx))
+                    step_disp = _safe_step(results[0]["rollout"]["frames"][idx], idx)
                     banner.set_text(
-                        f"Live {n}-Algorithm Telemetry Comparison  •  Step {step_disp:3d}/{n_steps}  •  Same Held-Out World (Seed {eval_seed})"
+                        f"Live {n}-Algorithm Telemetry Comparison  •  Step {step_disp:3d}/{step_max}  •  Same Held-Out World (Seed {eval_seed})"
                     )
                     for i, item in enumerate(results):
                         fr = item["rollout"]["frames"][idx]
-                        h_t[i].append(int(fr.get("step", idx)))
-                        h_tgt[i].append(fr["confirmed_count"])
-                        h_unc[i].append(fr["unc_sum"])
-                        h_ret[i].append(fr["cum_return"])
-                        raw_v = fr.get("safety_viol", 0)
-                        h_vio[i].append(int(raw_v) if raw_v is not None and np.isfinite(raw_v) else 0)
+                        h_t[i].append(_safe_step(fr, idx))
+                        h_tgt[i].append(_safe_float(fr.get("confirmed_count"), np.nan))
+                        h_unc[i].append(_safe_float(fr.get("unc_sum"), np.nan))
+                        h_ret[i].append(_safe_float(fr.get("cum_return"), np.nan))
+                        h_vio[i].append(_safe_int(fr.get("safety_viol", 0), 0))
                         lines_tgt[i].set_data(h_t[i], h_tgt[i])
                         lines_unc[i].set_data(h_t[i], h_unc[i])
                         lines_ret[i].set_data(h_t[i], h_ret[i])
@@ -364,9 +319,10 @@ def render_splitscreen_2d_video(
         axes = list(axes)
         fig.subplots_adjust(left=0.012, right=0.988, top=0.78, bottom=bot_pad, wspace=0.08)
 
-        n_steps = n_frames - 1
+        steps_seq = [_safe_step(results[0]["rollout"]["frames"][i], i) for i in range(n_frames)]
+        step_max = max(steps_seq) if steps_seq else max(0, n_frames - 1)
         banner = fig.suptitle(
-            f"NVIDIA Warp FP32 — 2D Synchronized {n}-Algorithm Rollout  •  Step 0/{n_steps}  •  Held-Out Seed {eval_seed}",
+            f"NVIDIA Warp FP32 — 2D Synchronized {n}-Algorithm Rollout  •  Step {steps_seq[0]:3d}/{step_max}  •  Held-Out Seed {eval_seed}",
             color=TEXT_PRIMARY, fontsize=banner_fs, fontweight="bold", y=0.96,
         )
         fig.legend(
@@ -379,14 +335,26 @@ def render_splitscreen_2d_video(
         panels = []
         for ax, item in zip(axes, results):
             scene, frames = item["rollout"]["scene"], item["rollout"]["frames"]
-            fov_r = float(scene["fov_radius_m"])
-            pos_hist = np.stack([f["pos_xy"] for f in frames[:n_frames]], axis=0)
+            raw_fov = float(scene.get("fov_radius_m", 0.0))
+            fov_r = raw_fov if (np.isfinite(raw_fov) and raw_fov > 0.0) else 0.0
+            pos_hist = np.stack([np.asarray(f["pos_xy"], dtype=float) for f in frames[:n_frames]], axis=0)
+            valid_buildings = [
+                (float(b[0]), float(b[1]), float(b[2]), float(b[3]))
+                for b in scene.get("buildings", [])
+                if len(b) >= 4 and all(np.isfinite(v) for v in b[:4]) and b[2] > 0.0 and b[3] > 0.0
+            ]
+            valid_blackouts = [
+                (float(bx), float(by), float(br))
+                for bx, by, br in scene.get("blackouts", [])
+                if np.isfinite(bx) and np.isfinite(by) and np.isfinite(br) and br > 0.0
+            ]
+            targets_xy = np.asarray(scene["targets_xy"], dtype=float).reshape(-1, 2)
             ax.set_facecolor(BG_AX)
             im_u = ax.imshow(frames[0]["gcs_u"], origin="lower", extent=[0, 1000, 0, 1000],
                              cmap=UNC_CMAP, vmin=0.0, vmax=1.0, aspect="equal", alpha=0.95)
-            for cx, cy, hx, hy, _ in scene["buildings"]:
+            for cx, cy, hx, hy in valid_buildings:
                 ax.add_patch(Rectangle((cx - hx, cy - hy), 2 * hx, 2 * hy, fc="#94a3b8", ec="#334155", lw=0.6, alpha=0.55, zorder=3))
-            for bx, by, br in scene["blackouts"]:
+            for bx, by, br in valid_blackouts:
                 ax.add_patch(Circle((bx, by), br, fc="#ef4444", ec="#dc2626", lw=1.0, ls="--", alpha=0.24, hatch="///", zorder=4))
                 ax.text(
                     bx, by, "NO RF", color="#991b1b", fontsize=5.2, fontweight="bold", ha="center", va="center", zorder=5,
@@ -402,6 +370,7 @@ def render_splitscreen_2d_video(
             for u in range(6):
                 c = UAV_COLORS[u]
                 fp = Circle((0.0, 0.0), fov_r, fc=c, ec=c, lw=0.8, alpha=0.18, zorder=5)
+                fp.set_visible(fov_r > 0.0)
                 ax.add_patch(fp)
                 fov_patches.append(fp)
                 trails.append(ax.plot([], [], color=c, lw=1.1, alpha=0.75, zorder=7)[0])
@@ -411,58 +380,83 @@ def render_splitscreen_2d_video(
             lbl = ALGO_LABELS.get(item["algo"], item["algo"].upper())
             title = ax.set_title("", color=TEXT_PRIMARY, fontsize=9.2, fontweight="bold", pad=6)
             panels.append({
-                "lbl": lbl, "best_step": item["best_step"], "scene": scene, "frames": frames,
-                "n_targets": max(1, len(scene["targets_xy"])),
+                "lbl": lbl, "best_step": item["best_step"], "frames": frames,
+                "targets_xy": targets_xy, "n_targets": max(1, len(targets_xy)),
+                "blackouts": valid_blackouts, "fov_r": fov_r,
                 "pos_hist": pos_hist, "im_u": im_u, "sc_un": sc_un, "sc_ok": sc_ok,
                 "trails": trails, "pts": pts, "blk_warn": blk_warn, "links": links,
                 "fov_patches": fov_patches, "title": title,
             })
 
-        fig.canvas.draw()
         w_px, h_px = fig.canvas.get_width_height()
         cw, ch = w_px - (w_px % 2), h_px - (h_px % 2)
+        if cw < 2 or ch < 2:
+            raise ValueError(f"render_splitscreen_2d_video: canvas too small ({cw}x{ch}) for dpi={dpi}")
+        fig.canvas.draw()
         with tempfile.TemporaryFile() as err_f:
             proc = None
             had_exc = False
             try:
                 proc = _open_ffmpeg(ffmpeg, cw, ch, fps, out_mp4, err_f)
                 for idx in range(n_frames):
+                    step_disp = steps_seq[idx]
                     banner.set_text(
-                        f"NVIDIA Warp FP32 — 2D Synchronized {n}-Algorithm Rollout  •  Step {idx:3d}/{n_steps}  •  Held-Out Seed {eval_seed}"
+                        f"NVIDIA Warp FP32 — 2D Synchronized {n}-Algorithm Rollout  •  Step {step_disp:3d}/{step_max}  •  Held-Out Seed {eval_seed}"
                     )
                     i0 = max(0, idx - 35)
                     for pn in panels:
                         fr = pn["frames"][idx]
                         pn["im_u"].set_data(fr["gcs_u"])
-                        txy = np.asarray(pn["scene"]["targets_xy"], dtype=float).reshape(-1, 2)
-                        ok = np.asarray(fr["confirmed_mask"], dtype=bool)
+                        txy = pn["targets_xy"]
+                        ok = np.asarray(fr["confirmed_mask"], dtype=bool).reshape(-1)
+                        if ok.shape[0] != txy.shape[0]:
+                            raise ValueError(f"confirmed_mask length {ok.shape[0]} != targets_xy count {txy.shape[0]}")
                         un = ~ok
                         pn["sc_un"].set_offsets(txy[un] if un.any() else np.empty((0, 2)))
                         pn["sc_ok"].set_offsets(txy[ok] if ok.any() else np.empty((0, 2)))
-                        pos, dest, ph = fr["pos_xy"], fr["dest"], pn["pos_hist"]
-                        blackouts = pn["scene"]["blackouts"]
-                        for u in range(6):
+                        pos = np.asarray(fr["pos_xy"], dtype=float)
+                        dest = np.asarray(fr["dest"], dtype=float).reshape(-1)
+                        ph = pn["pos_hist"]
+                        blackouts = pn["blackouts"]
+                        fov_r = pn["fov_r"]
+                        n_u = min(6, pos.shape[0])
+                        for u in range(n_u):
                             px, py = float(pos[u, 0]), float(pos[u, 1])
-                            pn["fov_patches"][u].center = (px, py)
-                            pn["trails"][u].set_data(ph[i0 : idx + 1, u, 0], ph[i0 : idx + 1, u, 1])
+                            if not (np.isfinite(px) and np.isfinite(py)):
+                                pn["fov_patches"][u].set_visible(False)
+                                pn["trails"][u].set_data([], [])
+                                pn["pts"][u].set_data([], [])
+                                pn["blk_warn"][u].set_data([], [])
+                                pn["links"][u].set_data([], [])
+                                continue
+                            pn["fov_patches"][u].set_visible(fov_r > 0.0)
+                            if fov_r > 0.0:
+                                pn["fov_patches"][u].center = (px, py)
+                            tx_h, ty_h = ph[i0 : idx + 1, u, 0], ph[i0 : idx + 1, u, 1]
+                            fin = np.isfinite(tx_h) & np.isfinite(ty_h)
+                            pn["trails"][u].set_data(tx_h[fin], ty_h[fin])
                             pn["pts"][u].set_data([px], [py])
                             in_blk = any((px - bx) ** 2 + (py - by) ** 2 <= br ** 2 for bx, by, br in blackouts)
                             if in_blk:
                                 pn["blk_warn"][u].set_data([px], [py])
                             else:
                                 pn["blk_warn"][u].set_data([], [])
-                            d_u = int(dest[u]) if np.isfinite(dest[u]) else -1
+                            d_u = int(dest[u]) if (u < dest.size and np.isfinite(dest[u])) else -1
                             if d_u == 6:
                                 pn["links"][u].set(color="#16a34a", ls="-")
                                 pn["links"][u].set_data([px, 0.0], [py, 0.0])
-                            elif 0 <= d_u < 6 and d_u != u:
-                                pn["links"][u].set(color="#0284c7", ls="--")
-                                pn["links"][u].set_data([px, float(pos[d_u, 0])], [py, float(pos[d_u, 1])])
+                            elif 0 <= d_u < n_u and d_u != u:
+                                qx, qy = float(pos[d_u, 0]), float(pos[d_u, 1])
+                                if np.isfinite(qx) and np.isfinite(qy):
+                                    pn["links"][u].set(color="#0284c7", ls="--")
+                                    pn["links"][u].set_data([px, qx], [py, qy])
+                                else:
+                                    pn["links"][u].set_data([], [])
                             else:
                                 pn["links"][u].set_data([], [])
                         pn["title"].set_text(
                             f"{pn['lbl']} (step {pn['best_step']})  |  Viol {_format_viol(fr)}\n"
-                            f"Ret {fr['cum_return']:+.0f} | Tgt {fr['confirmed_count']:2d}/{pn['n_targets']} | Unc {fr['unc_sum']:5.1f}"
+                            f"Ret {_safe_float(fr.get('cum_return')):+.0f} | Tgt {_safe_int(fr.get('confirmed_count')):2d}/{pn['n_targets']} | Unc {_safe_float(fr.get('unc_sum')):5.1f}"
                         )
                     fig.canvas.draw()
                     rgb = np.asarray(fig.canvas.buffer_rgba())[:ch, :cw, :3]

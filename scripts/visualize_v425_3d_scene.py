@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Tuple
 
+from matplotlib.lines import Line2D
+from matplotlib.patches import FancyBboxPatch, Patch
 import numpy as np
 from matplotlib.colors import LinearSegmentedColormap, to_rgba
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
@@ -100,8 +102,10 @@ class Scene3DArtist:
         self.ax = ax
         self.scene = scene
         self.compact = compact
-        self.fov_r = float(scene["fov_radius_m"])
-        self.z_uav = float(scene["uav_alt_m"])
+        raw_fov = float(scene.get("fov_radius_m", 0.0))
+        self.fov_r = raw_fov if (np.isfinite(raw_fov) and raw_fov > 0.0) else 0.0
+        raw_z = float(scene.get("uav_alt_m", 60.0))
+        self.z_uav = raw_z if (np.isfinite(raw_z) and raw_z > 2.0) else 60.0
         self.cmap = UNC_CMAP
         self.theta = np.linspace(0.0, 2.0 * np.pi, 24 if compact else 36)
         self.cos_t, self.sin_t = np.cos(self.theta), np.sin(self.theta)
@@ -109,9 +113,17 @@ class Scene3DArtist:
         cone_ang = np.linspace(0.0, 2.0 * np.pi, self.cone_n, endpoint=False)
         self.cone_cos, self.cone_sin = np.cos(cone_ang), np.sin(cone_ang)
 
-        max_b_h = max((float(b[4]) for b in scene["buildings"] if np.isfinite(b[4])), default=0.0)
-        z_uav_safe = self.z_uav if np.isfinite(self.z_uav) else 60.0
-        self.z_uav = z_uav_safe
+        self.buildings = [
+            (float(b[0]), float(b[1]), float(b[2]), float(b[3]), float(b[4]))
+            for b in scene.get("buildings", [])
+            if len(b) >= 5 and all(np.isfinite(v) for v in b[:5]) and b[2] > 0.0 and b[3] > 0.0 and b[4] > 0.0
+        ]
+        self.blackouts = [
+            (float(bx), float(by), float(br))
+            for bx, by, br in scene.get("blackouts", [])
+            if np.isfinite(bx) and np.isfinite(by) and np.isfinite(br) and br > 0.0
+        ]
+        max_b_h = max((b[4] for b in self.buildings), default=0.0)
         z_raw = max(150.0, self.z_uav + 25.0, max_b_h + 15.0)
         z_max = float(np.ceil(z_raw / 10.0) * 10.0)
         ax.set_facecolor(BG_FIG)
@@ -151,10 +163,10 @@ class Scene3DArtist:
         ax.add_collection3d(self.floor_poly)
 
         # 2. Translucent red RF Blackout / No-Networking cylinders (filled walls + red ground zone + NO RF label)
-        h_blk = min(z_max - 5.0, self.z_uav + 18.0)
+        h_blk = max(2.0, min(z_max - 10.0, self.z_uav + 18.0))
         blk_walls: List[List[Tuple[float, float, float]]] = []
         blk_disks: List[List[Tuple[float, float, float]]] = []
-        for bx, by, br in scene["blackouts"]:
+        for bx, by, br in self.blackouts:
             walls, disk = _build_cylinder_polys(bx, by, br, 0.6, h_blk, n_seg=12 if compact else 16)
             blk_walls.extend(walls)
             blk_disks.append(disk)
@@ -181,9 +193,7 @@ class Scene3DArtist:
 
         # 3. Semi-transparent architectural glass 3D buildings (clear obstacles without hiding UAVs/FOV/blackouts)
         b_faces, b_cols = [], []
-        for b in scene["buildings"]:
-            if not all(np.isfinite(v) for v in b):
-                continue
+        for b in self.buildings:
             fs, cs = _lit_building_faces(*b)
             b_faces.extend(fs)
             b_cols.extend(cs)
@@ -259,7 +269,9 @@ class Scene3DArtist:
     def update(self, fr: Dict[str, Any], pos_hist: np.ndarray, idx: int, azim: float, elev: float = 29.0) -> None:
         self._set_floor_colors(fr["gcs_u"])
         txy = self.targets_xy
-        ok = np.asarray(fr["confirmed_mask"], dtype=bool)
+        ok = np.asarray(fr["confirmed_mask"], dtype=bool).reshape(-1)
+        if ok.shape[0] != txy.shape[0]:
+            raise ValueError(f"confirmed_mask length {ok.shape[0]} != targets_xy count {txy.shape[0]}")
         un = ~ok
         ux, uy, ox, oy = txy[un, 0], txy[un, 1], txy[ok, 0], txy[ok, 1]
         self.line_un.set_data_3d(ux, uy, np.full(ux.shape, 4.0, dtype=float))
@@ -268,11 +280,13 @@ class Scene3DArtist:
         pos_hist = np.asarray(pos_hist, dtype=float)
         idx = max(0, min(int(idx), len(pos_hist) - 1))
         i0 = max(0, idx - 38)
-        pos, dest = np.asarray(fr["pos_xy"], dtype=float), fr["dest"]
-        blackouts = self.scene["blackouts"]
+        pos = np.asarray(fr["pos_xy"], dtype=float)
+        dest = np.asarray(fr["dest"], dtype=float).reshape(-1)
+        blackouts = self.blackouts
         arm = 16.0 if self.compact else 20.0
         _empty = np.empty(0, dtype=float)
-        for u in range(6):
+        n_u = min(6, pos.shape[0])
+        for u in range(n_u):
             px, py = float(pos[u, 0]), float(pos[u, 1])
             if not (np.isfinite(px) and np.isfinite(py)):
                 for arr in (self.trails[u], self.drops[u], self.fov_rings[u], self.arm1[u], self.arm2[u], self.pts[u], self.blk_warn[u], self.links[u]):
@@ -284,12 +298,16 @@ class Scene3DArtist:
             tx_h, ty_h = tx_h[fin], ty_h[fin]
             self.trails[u].set_data_3d(tx_h, ty_h, np.full(tx_h.shape, self.z_uav, dtype=float))
             self.drops[u].set_data_3d([px, px], [py, py], [1.4, self.z_uav])
-            self.fov_rings[u].set_data_3d(
-                px + self.fov_r * self.cos_t, py + self.fov_r * self.sin_t, np.full_like(self.theta, 1.5)
-            )
-            self.fov_cones[u].set_verts(_fov_cone_verts(px, py, self.z_uav, self.fov_r, self.cone_cos, self.cone_sin))
-            self.fov_cones[u].set_facecolor(self.cone_face_rgba[u])
-            self.fov_cones[u].set_edgecolor(self.cone_edge_rgba[u])
+            if self.fov_r > 0.0:
+                self.fov_rings[u].set_data_3d(
+                    px + self.fov_r * self.cos_t, py + self.fov_r * self.sin_t, np.full_like(self.theta, 1.5)
+                )
+                self.fov_cones[u].set_verts(_fov_cone_verts(px, py, self.z_uav, self.fov_r, self.cone_cos, self.cone_sin))
+                self.fov_cones[u].set_facecolor(self.cone_face_rgba[u])
+                self.fov_cones[u].set_edgecolor(self.cone_edge_rgba[u])
+            else:
+                self.fov_rings[u].set_data_3d(_empty, _empty, _empty)
+                self.fov_cones[u].set_verts([])
             self.arm1[u].set_data_3d([px - arm, px + arm], [py - arm, py + arm], [self.z_uav, self.z_uav])
             self.arm2[u].set_data_3d([px - arm, px + arm], [py + arm, py - arm], [self.z_uav, self.z_uav])
             self.pts[u].set_data_3d([px], [py], [self.z_uav])
@@ -300,11 +318,11 @@ class Scene3DArtist:
             else:
                 self.blk_warn[u].set_data_3d(_empty, _empty, _empty)
 
-            d_u = int(dest[u]) if np.isfinite(dest[u]) else -1
+            d_u = int(dest[u]) if (u < dest.size and np.isfinite(dest[u])) else -1
             if d_u == 6:
                 self.links[u].set(color="#16a34a", ls="-")
                 self.links[u].set_data_3d([px, 0.0], [py, 0.0], [self.z_uav, 36.0])
-            elif 0 <= d_u < 6 and d_u != u:
+            elif 0 <= d_u < n_u and d_u != u:
                 qx, qy = float(pos[d_u, 0]), float(pos[d_u, 1])
                 if np.isfinite(qx) and np.isfinite(qy):
                     self.links[u].set(color="#0284c7", ls="--")
@@ -315,3 +333,64 @@ class Scene3DArtist:
                 self.links[u].set_data_3d(_empty, _empty, _empty)
 
         self.ax.view_init(elev=elev, azim=azim)
+
+
+def _draw_visual_legend_card(ax_leg, n_buildings: int, n_blackouts: int) -> None:
+    """Render a self-explanatory visual legend card in slot 6 of the 2x3 3D combined view."""
+    ax_leg.set_facecolor(BG_AX)
+    ax_leg.set_xlim(0.0, 1.0)
+    ax_leg.set_ylim(0.0, 1.0)
+    ax_leg.set_xticks([]); ax_leg.set_yticks([])
+    for sp in ax_leg.spines.values():
+        sp.set_color(BORDER_SUBTLE)
+        sp.set_linewidth(1.2)
+
+    ax_leg.text(
+        0.5, 0.942, "SCENARIO VISUAL GUIDE", color=TEXT_PRIMARY,
+        fontsize=11.5, fontweight="bold", ha="center", va="top",
+    )
+    ax_leg.text(
+        0.5, 0.875, "Multi-UAV Cooperative Search under RF Blackouts",
+        color=TEXT_MUTED, fontsize=8.4, ha="center", va="top",
+    )
+    ax_leg.plot([0.06, 0.94], [0.825, 0.825], color=BORDER_SUBTLE, lw=0.9)
+
+    handles = [
+        Patch(facecolor="#94a3b8", edgecolor="#475569", alpha=0.45,
+              label=f"{n_buildings} Glass 3D Buildings — Urban Obstacles (see-through)"),
+        Patch(facecolor="#ef4444", edgecolor="#dc2626", alpha=0.35, ls="--",
+              label=f"{n_blackouts} Red Cylinders — No-Networking (RF Blackout Zones)"),
+        Patch(facecolor="#0284c7", edgecolor="#0284c7", alpha=0.28,
+              label="6 Translucent 3D Cones — UAV Sensor FOV Footprint"),
+        Patch(facecolor="#60a5fa", edgecolor="#94a3b8", alpha=0.85,
+              label="Ground DS Floor — Blue (Unexplored) → White (Explored)"),
+        Line2D([0], [0], color="#16a34a", lw=2.6, ls="-",
+               label="Green Solid Beam — Direct UAV → GCS RF Link"),
+        Line2D([0], [0], color="#0284c7", lw=2.2, ls="--",
+               label="Blue Dashed Beam — Multi-Hop UAV → UAV Relay"),
+        Line2D([0], [0], color="#f59e0b", marker="D", ms=8.0, mec="#0f172a", ls="",
+               label="Gold Tower (0, 0) — Ground Control Station (GCS)"),
+        Line2D([0], [0], color="#ea580c", marker="^", ms=7.2, mec="#7c2d12", ls="",
+               label="Orange Triangle ▲ — Unconfirmed Ground Target"),
+        Line2D([0], [0], color="#16a34a", marker="*", ms=10.5, mec="#052e16", ls="",
+               label="Green Star ★ — Confirmed Target (Reported to GCS)"),
+        Line2D([0], [0], marker="o", ms=9.5, mfc="none", mec="#dc2626", mew=2.0, ls="",
+               label="Red Halo on UAV — Inside No-RF Blackout Zone"),
+    ]
+    ax_leg.legend(
+        handles=handles, loc="center", bbox_to_anchor=(0.5, 0.475),
+        frameon=False, fontsize=8.2, labelcolor=TEXT_PRIMARY,
+        handlelength=2.0, handletextpad=0.75, labelspacing=0.66,
+    )
+
+    note_box = FancyBboxPatch(
+        (0.05, 0.028), 0.90, 0.105, boxstyle="round,pad=0.012",
+        facecolor="#f1f5f9", edgecolor=BORDER_SUBTLE, lw=0.8,
+    )
+    ax_leg.add_patch(note_box)
+    ax_leg.text(
+        0.5, 0.080,
+        "Ret = Cumulative Return  •  Unc = GCS Uncertainty Sum\n"
+        "Viol = Cumulative Safety Violations (Monotonic)",
+        color=TEXT_MUTED, fontsize=7.6, fontweight="medium", ha="center", va="center", linespacing=1.35,
+    )
