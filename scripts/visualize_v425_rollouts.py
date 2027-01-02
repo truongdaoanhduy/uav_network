@@ -30,6 +30,15 @@ for _p in (str(ROOT), str(ROOT / "research" / "zhang_xue" / "src")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+from scripts.visualize_v425_3d_scene import (
+    BG_AX,
+    BG_FIG,
+    BORDER_SUBTLE,
+    TEXT_MUTED,
+    TEXT_PRIMARY,
+    UAV_COLORS,
+    UNC_CMAP,
+)
 from scripts.visualize_v425_splitscreen import run_render_job
 
 HAS_WARP = False
@@ -62,7 +71,6 @@ if __name__ != "__mp_main__":
             out_u[c] = m[2]
 
 DEFAULT_ALGOS = ("matd3", "masac", "maddpg", "facmac", "mappo")
-UAV_COLORS = ("#38bdf8", "#f472b6", "#facc15", "#a78bfa", "#fb923c", "#2dd4bf")
 ALGO_LABELS = {
     "matd3": "MATD3", "masac": "MASAC", "maddpg": "MADDPG",
     "facmac": "FACMAC", "mappo": "MAPPO",
@@ -179,9 +187,16 @@ def _run_warp_rollout(bundle: Dict[str, Any], eval_seed: int, device: torch.devi
         scene = _extract_static_scene(env)
         wp_u_buf = wp.zeros(400, dtype=wp.float32, device=w.device)
         frames: List[Dict[str, Any]] = []
-        cum_ret, cum_gcs_tx = 0.0, 0
+        cum_ret, cum_gcs_tx, cum_safety_viol = 0.0, 0, 0
 
-        def _snap(step_i: int, dest_arr: np.ndarray, gcs_off: int, gcs_rx: int, done_flag: bool):
+        def _snap(
+            step_i: int,
+            dest_arr: np.ndarray,
+            gcs_off: int,
+            gcs_rx: int,
+            step_viol: int,
+            done_flag: bool,
+        ):
             w._launch(_extract_gcs_u_map_v425, 400, [
                 w.network.state, w.buffers["episode_step"], wp_u_buf,
                 float(w.logmf), float(w.params.ds_aoi_eta),
@@ -196,12 +211,12 @@ def _run_warp_rollout(bundle: Dict[str, Any], eval_seed: int, device: torch.devi
                 "step": step_i, "pos_xy": w.buffers["pos_xy"].numpy()[0].copy(), "gcs_u": gcs_u,
                 "confirmed_mask": confirmed_mask, "confirmed_count": int(confirmed_mask.sum()),
                 "unc_sum": float(gcs_u.sum()), "cum_return": float(cum_ret),
-                "safety_viol": int(w.buffers["zhang_violations"].numpy()[0].sum()),
+                "safety_viol": int(cum_safety_viol), "step_safety_viol": int(step_viol),
                 "dest": dest_arr.copy(), "gcs_tx_cum": int(cum_gcs_tx),
                 "gcs_offered": int(gcs_off), "gcs_received": int(gcs_rx), "done": bool(done_flag),
             }
 
-        frames.append(_snap(0, np.full((6,), -1, dtype=np.int32), 0, 0, False))
+        frames.append(_snap(0, np.full((6,), -1, dtype=np.int32), 0, 0, 0, False))
         active = True
         for t in range(1, steps + 1):
             if active:
@@ -212,15 +227,18 @@ def _run_warp_rollout(bundle: Dict[str, Any], eval_seed: int, device: torch.devi
                 cum_gcs_tx += int(round(float(info["gcs_tx_count"][0].item())))
                 if str(w.device).startswith("cuda"):
                     wp.synchronize_device(w.device)
+                step_viol = int(w.buffers["zhang_violations"].numpy()[0].sum())
+                cum_safety_viol += step_viol
                 dest = w.network._dest_buf.numpy()[0].astype(np.int32)
                 g_off = int(round(float(info["gcs_offered"][0].item())))
                 g_rx = int(round(float(info["gcs_received"][0].item())))
                 active = not bool(done[0].item())
                 obs = info["reset_obs"]
             else:
+                step_viol = 0
                 dest = np.full((6,), -1, dtype=np.int32)
                 g_off, g_rx = frames[-1]["gcs_offered"], frames[-1]["gcs_received"]
-            frames.append(_snap(t, dest, g_off, g_rx, not active))
+            frames.append(_snap(t, dest, g_off, g_rx, step_viol, not active))
         return {"scene": scene, "frames": frames, "horizon": steps}
     finally:
         del model
@@ -238,32 +256,50 @@ def _save_comparison_png(results: List[Dict[str, Any]], eval_seed: int, out_png:
         if not item["rollout"]["frames"]:
             raise ValueError(f"_save_comparison_png({item['algo']}): rollout contains no frames")
     out_png.parent.mkdir(parents=True, exist_ok=True)
-    fig, axes = plt.subplots(1, len(results), figsize=(4.1 * len(results), 4.4), dpi=130, facecolor="#0b1120")
+    fig, axes = plt.subplots(1, len(results), figsize=(4.2 * len(results), 4.6), dpi=130, facecolor=BG_FIG)
     try:
         axes = [axes] if len(results) == 1 else list(axes)
         for ax, item in zip(axes, results):
             scene, frames = item["rollout"]["scene"], item["rollout"]["frames"]
             fr = frames[-1]
             pos_hist = np.stack([f["pos_xy"] for f in frames], axis=0)
-            ax.set_facecolor("#0f172a")
-            ax.imshow(fr["gcs_u"], origin="lower", extent=[0, 1000, 0, 1000], cmap="viridis_r", vmin=0.0, vmax=1.0, alpha=0.92)
+            ax.set_facecolor(BG_AX)
+            ax.imshow(fr["gcs_u"], origin="lower", extent=[0, 1000, 0, 1000], cmap=UNC_CMAP, vmin=0.0, vmax=1.0, alpha=0.95)
             for cx, cy, hx, hy, _ in scene["buildings"]:
-                ax.add_patch(Rectangle((cx - hx, cy - hy), 2 * hx, 2 * hy, fc="#1e293b", ec="#94a3b8", lw=0.5, alpha=0.85))
+                ax.add_patch(Rectangle((cx - hx, cy - hy), 2 * hx, 2 * hy, fc="#cbd5e1", ec="#475569", lw=0.6, alpha=0.82))
             for bx, by, br in scene["blackouts"]:
-                ax.add_patch(Circle((bx, by), br, fc="#ef4444", ec="#fca5a5", lw=0.7, ls="--", alpha=0.14))
+                ax.add_patch(Circle((bx, by), br, fc="#ef4444", ec="#dc2626", lw=1.1, ls="--", alpha=0.20, hatch="///"))
+                ax.text(
+                    bx, by, "NO RF", color="#991b1b", fontsize=5.8, fontweight="bold", ha="center", va="center",
+                    bbox=dict(boxstyle="round,pad=0.14", fc="#fee2e2", ec="#dc2626", lw=0.5, alpha=0.88),
+                )
             for u in range(6):
-                ax.plot(pos_hist[:, u, 0], pos_hist[:, u, 1], color=UAV_COLORS[u], lw=1.0, alpha=0.8)
+                ax.plot(pos_hist[:, u, 0], pos_hist[:, u, 1], color=UAV_COLORS[u], lw=1.15, alpha=0.85)
             txy, ok = scene["targets_xy"], np.asarray(fr["confirmed_mask"], dtype=bool)
-            ax.scatter(txy[~ok, 0], txy[~ok, 1], color="#fb923c", marker="^", s=16)
-            ax.scatter(txy[ok, 0], txy[ok, 1], color="#4ade80", marker="*", s=48, edgecolors="#052e16", lw=0.3)
-            ax.scatter([0.0], [0.0], color="#facc15", marker="D", s=40, edgecolors="#fff", lw=0.6)
+            ax.scatter(txy[~ok, 0], txy[~ok, 1], color="#ea580c", marker="^", s=20, edgecolors="#ffffff", lw=0.4)
+            ax.scatter(txy[ok, 0], txy[ok, 1], color="#16a34a", marker="*", s=54, edgecolors="#052e16", lw=0.4)
+            ax.scatter([0.0], [0.0], color="#f59e0b", marker="D", s=44, edgecolors="#78350f", lw=0.8)
+            for sp in ax.spines.values():
+                sp.set_color(BORDER_SUBTLE)
+                sp.set_linewidth(0.8)
             ax.set_xlim(0, 1000); ax.set_ylim(0, 1000); ax.set_xticks([]); ax.set_yticks([])
             lbl = ALGO_LABELS.get(item["algo"], item["algo"].upper())
-            ax.set_title(f"{lbl} (step {item['best_step']})\nRet {fr['cum_return']:+.0f} | Tgt {fr['confirmed_count']}/25 | Unc {fr['unc_sum']:.0f}",
-                         color="#f8fafc", fontsize=9.2, fontweight="bold", pad=5)
-        fig.suptitle(f"V425 Best Checkpoints — Identical Held-Out Warp World (Seed {eval_seed})",
-                     color="#f8fafc", fontsize=12, fontweight="bold", y=0.98)
-        fig.tight_layout(rect=[0, 0, 1, 0.93])
+            ax.set_title(
+                f"{lbl} (step {item['best_step']})\n"
+                f"Ret {fr['cum_return']:+.0f} | Tgt {fr['confirmed_count']}/25 | Unc {fr['unc_sum']:.0f} | Viol {fr['safety_viol']}",
+                color=TEXT_PRIMARY, fontsize=8.6, fontweight="bold", pad=5,
+            )
+        fig.suptitle(
+            f"V425 Best Checkpoints — Identical Held-Out Warp World (Seed {eval_seed})",
+            color=TEXT_PRIMARY, fontsize=12, fontweight="bold", y=0.98,
+        )
+        fig.text(
+            0.5, 0.015,
+            "Light Blue/White Floor = DS Uncertainty (Blue = Unexplored, White = Explored)  |  "
+            "Red Hatched = No-RF Blackout  |  Orange ▲ = Pending  |  Green ★ = Confirmed  |  Viol = Cumulative Safety Violations",
+            color=TEXT_MUTED, fontsize=7.6, ha="center", va="bottom",
+        )
+        fig.tight_layout(rect=[0, 0.04, 1, 0.93])
         fig.savefig(out_png, facecolor=fig.get_facecolor())
     finally:
         plt.close(fig)
@@ -316,7 +352,8 @@ def main() -> None:
         last = rollout["frames"][-1]
         print(
             f"[VIS] Rollout {algo.upper()} ({time.perf_counter() - t0:.1f}s) | "
-            f"Ret={last['cum_return']:+.1f} Tgt={last['confirmed_count']}/25 Unc={last['unc_sum']:.1f}"
+            f"Ret={last['cum_return']:+.1f} Tgt={last['confirmed_count']}/25 "
+            f"Unc={last['unc_sum']:.1f} CumViol={last['safety_viol']}"
         )
         bundles.append((bundle, rollout))
         results.append({"algo": algo, "best_step": bundle["best_step"], "rollout": rollout})
@@ -328,8 +365,10 @@ def main() -> None:
     jobs: List[Tuple[str, str, Dict[str, Any]]] = []
     rel_sp3d = f"combined/uav_v425_5algos_3d_sidebyside_seed{args.eval_seed}.mp4"
     rel_sp2d = f"combined/uav_v425_5algos_2d_sidebyside_seed{args.eval_seed}.mp4"
+    rel_cmp = f"combined/uav_v425_5algos_comparison_telemetry_seed{args.eval_seed}.mp4"
     sp3d_name = rel_sp3d if len(results) >= 2 else None
     sp2d_name = rel_sp2d if len(results) >= 2 else None
+    cmp_name = rel_cmp if len(results) >= 2 else None
 
     if sp3d_name:
         jobs.append(("split_3d", str(out_dir / sp3d_name), {
@@ -343,6 +382,10 @@ def main() -> None:
         }))
     if sp2d_name:
         jobs.append(("split_2d", str(out_dir / sp2d_name), {
+            "results": results, "eval_seed": args.eval_seed, "ffmpeg": ffmpeg, "fps": args.fps, "dpi": args.dpi,
+        }))
+    if cmp_name:
+        jobs.append(("cmp_telemetry", str(out_dir / cmp_name), {
             "results": results, "eval_seed": args.eval_seed, "ffmpeg": ffmpeg, "fps": args.fps, "dpi": args.dpi,
         }))
     for bundle, rollout in bundles:
@@ -396,14 +439,16 @@ def main() -> None:
     manifest_p.write_text(json.dumps({
         "repo_id": args.repo_id, "eval_seed": args.eval_seed, "device": str(device),
         "world_source_digest": phys_digest,
-        "splitscreen_3d_mp4": sp3d_name, "splitscreen_2d_mp4": sp2d_name,
+        "splitscreen_3d_mp4": sp3d_name,
+        "splitscreen_2d_mp4": sp2d_name,
+        "comparison_telemetry_mp4": cmp_name,
         "videos": manifest_rows,
     }, indent=2), encoding="utf-8")
 
     if args.zip:
         zip_p = out_dir / f"uav_v425_5algos_videos_seed{args.eval_seed}.zip"
         with zipfile.ZipFile(zip_p, "w", compression=zipfile.ZIP_STORED) as zf:
-            for rel in [sp3d_name, sp2d_name]:
+            for rel in [sp3d_name, sp2d_name, cmp_name]:
                 if rel:
                     zf.write(out_dir / rel, arcname=rel)
             for row in manifest_rows:
