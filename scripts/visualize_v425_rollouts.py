@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 from concurrent.futures import ProcessPoolExecutor, as_completed
 import json
+import math
 import multiprocessing
 import os
 import shutil
@@ -109,17 +110,19 @@ def _hf_download_run(repo_id: str, algo: str, seed_tag: int, cache_dir: Path, ph
     best_val = json.loads(_get("eval_pool4000/best_validation.json").read_text(encoding="utf-8"))
     heldout_raw = json.loads(_get("eval_pool4000/heldout_test.json").read_text(encoding="utf-8"))
     heldout_metrics = {
-        k: v for k, v in (heldout_raw.get("metrics") or {}).items()
+        k: (None if isinstance(v, float) and not math.isfinite(v) else v)
+        for k, v in (heldout_raw.get("metrics") or {}).items()
         if not isinstance(v, (list, dict))
     }
-    best_step = int(best_val["best_actor_step"])
+    raw_step = best_val["best_actor_step"]
+    if isinstance(raw_step, bool) or int(raw_step) < 0:
+        raise ValueError(f"{algo}: invalid best_actor_step={raw_step!r}")
+    best_step = int(raw_step)
     ckpt_p = _get(f"ckpt/actor_bank/actor_step{best_step:08d}.pt")
-    actual_sha = sha256_file(ckpt_p)
-    expected_sha = str(best_val.get("best_actor_sha256") or "").strip()
-    if not expected_sha:
-        raise ValueError(f"{algo}: best_validation.json missing best_actor_sha256")
-    if actual_sha != expected_sha:
-        raise ValueError(f"{algo}: SHA256 mismatch ({actual_sha} != {expected_sha})")
+    actual_sha = sha256_file(ckpt_p).lower()
+    expected_sha = str(best_val.get("best_actor_sha256") or "").strip().lower()
+    if not expected_sha or actual_sha != expected_sha:
+        raise ValueError(f"{algo}: SHA256 missing or mismatch ({actual_sha} != {expected_sha})")
     w_dig = str((contract.get("world_contract") or {}).get("source_digest") or "").strip()
     if not w_dig:
         raise ValueError(f"{algo}: runtime contract missing world_contract.source_digest")
@@ -138,7 +141,7 @@ def _load_actor(bundle: Dict[str, Any], device: torch.device):
         raise ValueError(f"{bundle['algo']}: checkpoint missing actor_state")
     if "algo" in payload and str(payload["algo"]).lower() != str(bundle["algo"]).lower():
         raise ValueError(f"{bundle['algo']}: checkpoint algo mismatch ({payload['algo']!r})")
-    if "vector_step" in payload and int(payload["vector_step"]) != int(bundle["best_step"]):
+    if "vector_step" in payload and (isinstance(payload["vector_step"], bool) or int(payload["vector_step"]) != int(bundle["best_step"])):
         raise ValueError(f"{bundle['algo']}: checkpoint step mismatch ({payload['vector_step']} != {bundle['best_step']})")
     model.actor.load_state_dict(payload["actor_state"], strict=True)
     model.eval()
@@ -245,7 +248,8 @@ def _run_warp_rollout(bundle: Dict[str, Any], eval_seed: int, device: torch.devi
                 g_off = int(round(float(info["gcs_offered"][0].item())))
                 g_rx = int(round(float(info["gcs_received"][0].item())))
                 active = not bool(done[0].item())
-                obs = info["reset_obs"]
+                if active:
+                    obs = info["reset_obs"]
             else:
                 step_viol = 0
                 dest = np.full((6,), -1, dtype=np.int32)
@@ -441,7 +445,10 @@ def main() -> None:
                 fname, dt, sz = fut.result()
                 print(f"[VIS] Rendered {fname} in {dt:.1f}s ({sz / 1e6:.2f} MB)")
         except BaseException:
-            ex.shutdown(wait=False, cancel_futures=True)
+            for _p in list((getattr(ex, "_processes", None) or {}).values()):
+                if _p.is_alive():
+                    _p.terminate()
+            ex.shutdown(wait=True, cancel_futures=True)
             raise
         else:
             ex.shutdown(wait=True)
@@ -459,9 +466,11 @@ def main() -> None:
             "mp4_3d_file": rel_3d, "mp4_3d_sha256": sha256_file(mp4_3d), "mp4_3d_bytes": mp4_3d.stat().st_size,
             "mp4_2d_file": rel_2d, "mp4_2d_sha256": sha256_file(mp4_2d), "mp4_2d_bytes": mp4_2d.stat().st_size,
             "rollout_eval_seed": args.eval_seed, "rollout_steps": rollout["horizon"],
-            "rollout_return": last["cum_return"], "rollout_confirmed_targets": last["confirmed_count"],
+            "rollout_return": (last["cum_return"] if math.isfinite(last["cum_return"]) else None),
+            "rollout_confirmed_targets": last["confirmed_count"],
             "rollout_total_targets": max(1, len(rollout["scene"]["targets_xy"])),
-            "rollout_gcs_uncertainty_sum": last["unc_sum"], "rollout_safety_violations": last["safety_viol"],
+            "rollout_gcs_uncertainty_sum": (last["unc_sum"] if math.isfinite(last["unc_sum"]) else None),
+            "rollout_safety_violations": last["safety_viol"],
             "rollout_gcs_offered": last["gcs_offered"], "rollout_gcs_received": last["gcs_received"],
             "test4000_reference": bundle["heldout"],
         })
@@ -469,24 +478,19 @@ def main() -> None:
     manifest_p = out_dir / f"uav_v425_visualization_manifest_seed{args.eval_seed}.json"
     manifest_p.write_text(json.dumps({
         "repo_id": args.repo_id, "eval_seed": args.eval_seed, "device": str(device),
-        "world_source_digest": phys_digest,
-        "splitscreen_3d_mp4": sp3d_name,
-        "splitscreen_2d_mp4": sp2d_name,
-        "comparison_telemetry_mp4": cmp_name,
-        "videos": manifest_rows,
-    }, indent=2), encoding="utf-8")
+        "world_source_digest": phys_digest, "splitscreen_3d_mp4": sp3d_name,
+        "splitscreen_2d_mp4": sp2d_name, "comparison_telemetry_mp4": cmp_name, "videos": manifest_rows,
+    }, indent=2, allow_nan=False), encoding="utf-8")
 
     if args.zip:
         zip_p = out_dir / f"uav_v425_5algos_videos_seed{args.eval_seed}.zip"
         with zipfile.ZipFile(zip_p, "w", compression=zipfile.ZIP_STORED) as zf:
-            for rel in [sp3d_name, sp2d_name, cmp_name]:
-                if rel:
-                    zf.write(out_dir / rel, arcname=rel)
+            for rel in (sp3d_name, sp2d_name, cmp_name):
+                if rel: zf.write(out_dir / rel, arcname=rel)
             for row in manifest_rows:
                 zf.write(out_dir / row["mp4_3d_file"], arcname=row["mp4_3d_file"])
                 zf.write(out_dir / row["mp4_2d_file"], arcname=row["mp4_2d_file"])
-            if comp_png.is_file():
-                zf.write(comp_png, arcname=comp_png.name)
+            if comp_png.is_file(): zf.write(comp_png, arcname=comp_png.name)
             zf.write(manifest_p, arcname=manifest_p.name)
         print(f"\n[VIS] ZIP ready: {zip_p} ({zip_p.stat().st_size / 1e6:.2f} MB)")
 

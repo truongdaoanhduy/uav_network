@@ -29,8 +29,12 @@ from scripts.visualize_v425_3d_scene import (
     TEXT_PRIMARY,
     UAV_COLORS,
     UNC_CMAP,
+    _as_confirmed_mask,
+    _as_dest_int,
     _as_gcs_u_2d,
     _as_pos_xy,
+    _as_targets_xy,
+    _build_pos_hist,
     _filter_blackouts,
     _filter_buildings,
     _safe_float,
@@ -59,9 +63,12 @@ def _close_ffmpeg(proc: subprocess.Popen, err_f, label: str, had_exc: bool, out_
         if proc.poll() is None:
             try:
                 proc.kill()
-            except ProcessLookupError:
+            except OSError:
                 pass
-        proc.wait()
+        try:
+            proc.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            pass
         if proc.stdin is not None and not proc.stdin.closed:
             try:
                 proc.stdin.close()
@@ -82,13 +89,24 @@ def _close_ffmpeg(proc: subprocess.Popen, err_f, label: str, had_exc: bool, out_
             proc.stdin.close()
         except Exception:
             pass
-    rc = proc.wait()
+    try:
+        rc = proc.wait(timeout=60)
+    except subprocess.TimeoutExpired:
+        try:
+            proc.kill()
+        except OSError:
+            pass
+        proc.wait()
+        rc = -9
     if rc != 0:
         if out_mp4 is not None:
             out_mp4.unlink(missing_ok=True)
-        err_f.seek(0)
-        stderr = err_f.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"ffmpeg {label} failed (rc={rc}): {stderr[-500:]}")
+        try:
+            err_f.seek(0)
+            stderr = err_f.read().decode("utf-8", errors="replace")[-500:]
+        except Exception:
+            stderr = ""
+        raise RuntimeError(f"ffmpeg {label} failed (rc={rc}): {stderr}")
 
 
 def _safe_int(val: Any, default: int = 0) -> int:
@@ -144,8 +162,10 @@ def render_single_3d_video(
         raise ValueError(f"render_single_3d_video({algo}): rollout contains no frames")
     label = ALGO_LABELS.get(algo, algo.upper())
     steps_seq = [_safe_step(fr, i) for i, fr in enumerate(frames)]
+    step_min = min(steps_seq) if steps_seq else 0
     step_max = max(steps_seq) if steps_seq else max(0, len(frames) - 1)
-    n_targets = max(1, len(scene["targets_xy"]))
+    step_span = max(1, step_max - step_min)
+    n_targets = max(1, _as_targets_xy(scene.get("targets_xy")).shape[0])
 
     fig = plt.figure(figsize=(12.8, 7.2), dpi=dpi, facecolor=BG_FIG)
     try:
@@ -178,7 +198,7 @@ def render_single_3d_video(
         if cw < 2 or ch < 2:
             raise ValueError(f"render_single_3d_video: canvas too small ({cw}x{ch}) for dpi={dpi}")
         fig.canvas.draw()
-        pos_hist = np.stack([_as_pos_xy(fr["pos_xy"]) for fr in frames], axis=0)
+        pos_hist = _build_pos_hist(frames)
         with tempfile.TemporaryFile() as err_f:
             proc = None
             had_exc = False
@@ -187,7 +207,7 @@ def render_single_3d_video(
                 for idx, fr in enumerate(frames):
                     t_i = steps_seq[idx]
                     azim = -58.0 + 0.34 * t_i
-                    elev = 28.0 + 3.5 * math.sin(2.0 * math.pi * t_i / max(1, step_max))
+                    elev = 28.0 + 3.5 * math.sin(2.0 * math.pi * (t_i - step_min) / step_span)
                     artist3d.update(fr, pos_hist, idx, azim=azim, elev=elev)
                     g_off = _safe_int(fr.get("gcs_offered", 0), 0)
                     g_rx = _safe_int(fr.get("gcs_received", 0), 0)
@@ -227,11 +247,13 @@ def render_single_2d_video(
     x_lo, x_hi = (step_min - 0.5, step_min + 0.5) if step_max <= step_min else (step_min, step_max)
     raw_fov = _safe_float(scene.get("fov_radius_m"), 0.0)
     fov_r = raw_fov if raw_fov > 0.0 else 0.0
-    n_targets = max(1, len(scene["targets_xy"]))
+    txy_init = _as_targets_xy(scene.get("targets_xy"))
+    n_targets = max(1, txy_init.shape[0])
     max_obs_tgt = max((v for fr in frames if np.isfinite(v := _safe_float(fr.get("confirmed_count"), np.nan))), default=0.0)
     tgt_top = max(n_targets, math.ceil(max_obs_tgt)) + 1
     all_unc = [_safe_float(fr.get("unc_sum"), -1.0) for fr in frames]
-    unc_top = max(410.0, max((u for u in all_unc if u >= 0.0), default=0.0) * 1.08)
+    raw_unc_top = max((u for u in all_unc if u >= 0.0), default=0.0) * 1.08
+    unc_top = max(410.0, raw_unc_top) if math.isfinite(raw_unc_top) else 410.0
 
     fig = plt.figure(figsize=(12.8, 7.2), dpi=dpi, facecolor=BG_FIG)
     try:
@@ -296,7 +318,7 @@ def render_single_2d_video(
         fig.text(0.5, 0.016, f"{_test_ref_str(bundle)}   |   Physics Digest: {phys_digest}",
                  color=TEXT_MUTED, fontsize=7.8, ha="center")
 
-        txy = np.asarray(scene["targets_xy"], dtype=float).reshape(-1, 2)
+        txy = txy_init
         blackouts = valid_blackouts
         sc_un = ax2d.scatter([], [], color="#ea580c", marker="^", s=30, edgecolors="#7c2d12", lw=0.4, alpha=0.95, zorder=7)
         sc_ok = ax2d.scatter([], [], color="#16a34a", marker="*", s=82, edgecolors="#052e16", lw=0.45, zorder=8)
@@ -320,7 +342,7 @@ def render_single_2d_video(
         hist_t: List[int] = []
         hist_tgt: List[float] = []
         hist_unc: List[float] = []
-        pos_hist = np.stack([_as_pos_xy(fr["pos_xy"]) for fr in frames], axis=0)
+        pos_hist = _build_pos_hist(frames)
         with tempfile.TemporaryFile() as err_f:
             proc = None
             had_exc = False
@@ -332,16 +354,14 @@ def render_single_2d_video(
                     hist_tgt.append(_safe_float(fr.get("confirmed_count"), np.nan))
                     hist_unc.append(_safe_float(fr.get("unc_sum"), np.nan))
                     im_u.set_data(_as_gcs_u_2d(fr["gcs_u"]))
-                    ok = np.asarray(fr["confirmed_mask"], dtype=bool).reshape(-1)
-                    if ok.shape[0] != txy.shape[0]:
-                        raise ValueError(f"confirmed_mask length {ok.shape[0]} != targets_xy count {txy.shape[0]}")
+                    ok = _as_confirmed_mask(fr.get("confirmed_mask"), txy.shape[0])
                     un = ~ok
                     ux, uy, ox, oy = txy[un, 0], txy[un, 1], txy[ok, 0], txy[ok, 1]
                     sc_un.set_offsets(np.column_stack([ux, uy]) if len(ux) else np.empty((0, 2)))
                     sc_ok.set_offsets(np.column_stack([ox, oy]) if len(ox) else np.empty((0, 2)))
                     i0 = max(0, idx - 40)
-                    pos = _as_pos_xy(fr["pos_xy"])
-                    dest = np.asarray(fr["dest"], dtype=float).reshape(-1)
+                    pos = _as_pos_xy(fr.get("pos_xy"))
+                    dest = _as_dest_int(fr.get("dest"))
                     n_u = min(6, pos.shape[0], pos_hist.shape[1])
                     for u in range(n_u):
                         px, py = float(pos[u, 0]), float(pos[u, 1])
@@ -357,14 +377,14 @@ def render_single_2d_video(
                             fov_patches[u].center = (px, py)
                         tx_h, ty_h = pos_hist[i0 : idx + 1, u, 0], pos_hist[i0 : idx + 1, u, 1]
                         fin = np.isfinite(tx_h) & np.isfinite(ty_h)
-                        trails[u].set_data(tx_h[fin], ty_h[fin])
+                        trails[u].set_data(np.where(fin, tx_h, np.nan), np.where(fin, ty_h, np.nan))
                         pts[u].set_data([px], [py])
-                        in_blk = any((px - bx) ** 2 + (py - by) ** 2 <= br ** 2 for bx, by, br in blackouts)
+                        in_blk = any(math.hypot(px - bx, py - by) <= br for bx, by, br in blackouts)
                         if in_blk:
                             blk_warn[u].set_data([px], [py])
                         else:
                             blk_warn[u].set_data([], [])
-                        d_u = int(dest[u]) if (u < dest.size and np.isfinite(dest[u])) else -1
+                        d_u = int(dest[u]) if u < dest.size else -1
                         if d_u == 6:
                             links[u].set(color="#16a34a", ls="-"); links[u].set_data([px, 0.0], [py, 0.0])
                         elif 0 <= d_u < n_u and d_u != u:

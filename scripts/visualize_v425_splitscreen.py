@@ -28,8 +28,12 @@ from scripts.visualize_v425_3d_scene import (
     TEXT_PRIMARY,
     UAV_COLORS,
     UNC_CMAP,
+    _as_confirmed_mask,
+    _as_dest_int,
     _as_gcs_u_2d,
     _as_pos_xy,
+    _as_targets_xy,
+    _build_pos_hist,
     _draw_visual_legend_card,
     _filter_blackouts,
     _filter_buildings,
@@ -74,7 +78,9 @@ def render_splitscreen_3d_video(
     fig = plt.figure(figsize=(fig_w, fig_h), dpi=dpi, facecolor=BG_FIG)
     try:
         steps_seq = [_safe_step(results[0]["rollout"]["frames"][i], i) for i in range(n_frames)]
+        step_min = min(steps_seq) if steps_seq else 0
         step_max = max(steps_seq) if steps_seq else max(0, n_frames - 1)
+        step_span = max(1, step_max - step_min)
         banner = fig.suptitle(
             f"NVIDIA Warp FP32 — 3D Synchronized {n}-Algorithm Rollout  •  Step {steps_seq[0]:3d}/{step_max}  •  Held-Out Seed {eval_seed}",
             color=TEXT_PRIMARY, fontsize=15 if use_grid2x3 else 13, fontweight="bold", y=0.975,
@@ -92,13 +98,13 @@ def render_splitscreen_3d_video(
             ax = fig.add_subplot(slot, projection="3d", facecolor=BG_FIG)
             scene = item["rollout"]["scene"]
             frames = item["rollout"]["frames"]
-            pos_hist = np.stack([_as_pos_xy(f["pos_xy"]) for f in frames[:n_frames]], axis=0)
+            pos_hist = _build_pos_hist(frames[:n_frames])
             artist3d = Scene3DArtist(ax, scene, frames[0]["gcs_u"], compact=True)
             lbl = ALGO_LABELS.get(item["algo"], item["algo"].upper())
             title = ax.set_title("", color=TEXT_PRIMARY, fontsize=10.0, fontweight="bold", pad=3)
             panels.append({
-                "algo": item["algo"], "lbl": lbl, "best_step": item["best_step"],
-                "n_targets": max(1, len(scene["targets_xy"])),
+                "algo": item["algo"], "lbl": lbl, "best_step": item.get("best_step", "?"),
+                "n_targets": max(1, artist3d.targets_xy.shape[0]),
                 "frames": frames, "pos_hist": pos_hist, "artist3d": artist3d, "title": title,
             })
 
@@ -128,7 +134,7 @@ def render_splitscreen_3d_video(
                         f"NVIDIA Warp FP32 — 3D Synchronized {n}-Algorithm Rollout  •  Step {step_disp:3d}/{step_max}  •  Held-Out Seed {eval_seed}"
                     )
                     azim = -58.0 + 0.34 * step_disp
-                    elev = 28.0 + 3.5 * math.sin(2.0 * math.pi * step_disp / max(1, step_max))
+                    elev = 28.0 + 3.5 * math.sin(2.0 * math.pi * (step_disp - step_min) / step_span)
                     for pn in panels:
                         fr = pn["frames"][idx]
                         pn["artist3d"].update(fr, pn["pos_hist"], idx, azim=azim, elev=elev)
@@ -177,7 +183,7 @@ def render_comparison_telemetry_video(
         if np.isfinite(v := _safe_float(fr.get("safety_viol"), np.nan))
     ]
     max_viol = max(1, math.ceil(max(valid_viols, default=1.0)))
-    max_scene_tgt = max((len(item["rollout"]["scene"]["targets_xy"]) for item in results), default=25)
+    max_scene_tgt = max((_as_targets_xy(item["rollout"]["scene"].get("targets_xy")).shape[0] for item in results), default=25)
     max_obs_tgt = max(
         (v for item in results for fr in item["rollout"]["frames"][:n_frames]
          if np.isfinite(v := _safe_float(fr.get("confirmed_count"), np.nan))),
@@ -188,7 +194,8 @@ def render_comparison_telemetry_video(
         v for item in results for fr in item["rollout"]["frames"][:n_frames]
         if np.isfinite(v := _safe_float(fr.get("unc_sum"), np.nan))
     ]
-    unc_top = max(410.0, max(all_unc, default=0.0) * 1.08)
+    raw_unc_top = max(all_unc, default=0.0) * 1.08
+    unc_top = max(410.0, raw_unc_top) if math.isfinite(raw_unc_top) else 410.0
     all_steps = [
         _safe_step(fr, idx)
         for item in results
@@ -233,7 +240,7 @@ def render_comparison_telemetry_video(
         pt_kw = {"marker": "o", "ms": 4.5} if n_frames == 1 else {}
         for i, item in enumerate(results):
             algo = item["algo"]
-            lbl = f"{ALGO_LABELS.get(algo, algo.upper())} (step {item['best_step']})"
+            lbl = f"{ALGO_LABELS.get(algo, algo.upper())} (step {item.get('best_step', '?')})"
             c = ALGO_COLORS.get(algo, "#0284c7")
             lines_tgt[i] = ax_tgt.plot([], [], color=c, lw=2.3, label=lbl, **pt_kw)[0]
             lines_unc[i] = ax_unc.plot([], [], color=c, lw=2.3, **pt_kw)[0]
@@ -334,10 +341,10 @@ def render_splitscreen_2d_video(
             scene, frames = item["rollout"]["scene"], item["rollout"]["frames"]
             raw_fov = _safe_float(scene.get("fov_radius_m"), 0.0)
             fov_r = raw_fov if raw_fov > 0.0 else 0.0
-            pos_hist = np.stack([_as_pos_xy(f["pos_xy"]) for f in frames[:n_frames]], axis=0)
+            pos_hist = _build_pos_hist(frames[:n_frames])
             valid_buildings = _filter_buildings(scene, need_h=False)
             valid_blackouts = _filter_blackouts(scene)
-            targets_xy = np.asarray(scene["targets_xy"], dtype=float).reshape(-1, 2)
+            targets_xy = _as_targets_xy(scene.get("targets_xy"))
             ax.set_facecolor(BG_AX)
             im_u = ax.imshow(_as_gcs_u_2d(frames[0]["gcs_u"]), origin="lower", extent=[0, 1000, 0, 1000],
                              cmap=UNC_CMAP, vmin=0.0, vmax=1.0, aspect="equal", alpha=0.95)
@@ -369,7 +376,7 @@ def render_splitscreen_2d_video(
             lbl = ALGO_LABELS.get(item["algo"], item["algo"].upper())
             title = ax.set_title("", color=TEXT_PRIMARY, fontsize=9.2, fontweight="bold", pad=6)
             panels.append({
-                "lbl": lbl, "best_step": item["best_step"], "frames": frames,
+                "lbl": lbl, "best_step": item.get("best_step", "?"), "frames": frames,
                 "targets_xy": targets_xy, "n_targets": max(1, len(targets_xy)),
                 "blackouts": valid_blackouts, "fov_r": fov_r,
                 "pos_hist": pos_hist, "im_u": im_u, "sc_un": sc_un, "sc_ok": sc_ok,
@@ -397,14 +404,12 @@ def render_splitscreen_2d_video(
                         fr = pn["frames"][idx]
                         pn["im_u"].set_data(_as_gcs_u_2d(fr["gcs_u"]))
                         txy = pn["targets_xy"]
-                        ok = np.asarray(fr["confirmed_mask"], dtype=bool).reshape(-1)
-                        if ok.shape[0] != txy.shape[0]:
-                            raise ValueError(f"confirmed_mask length {ok.shape[0]} != targets_xy count {txy.shape[0]}")
+                        ok = _as_confirmed_mask(fr.get("confirmed_mask"), txy.shape[0])
                         un = ~ok
                         pn["sc_un"].set_offsets(txy[un] if un.any() else np.empty((0, 2)))
                         pn["sc_ok"].set_offsets(txy[ok] if ok.any() else np.empty((0, 2)))
-                        pos = _as_pos_xy(fr["pos_xy"])
-                        dest = np.asarray(fr["dest"], dtype=float).reshape(-1)
+                        pos = _as_pos_xy(fr.get("pos_xy"))
+                        dest = _as_dest_int(fr.get("dest"))
                         ph = pn["pos_hist"]
                         blackouts = pn["blackouts"]
                         fov_r = pn["fov_r"]
@@ -423,14 +428,14 @@ def render_splitscreen_2d_video(
                                 pn["fov_patches"][u].center = (px, py)
                             tx_h, ty_h = ph[i0 : idx + 1, u, 0], ph[i0 : idx + 1, u, 1]
                             fin = np.isfinite(tx_h) & np.isfinite(ty_h)
-                            pn["trails"][u].set_data(tx_h[fin], ty_h[fin])
+                            pn["trails"][u].set_data(np.where(fin, tx_h, np.nan), np.where(fin, ty_h, np.nan))
                             pn["pts"][u].set_data([px], [py])
-                            in_blk = any((px - bx) ** 2 + (py - by) ** 2 <= br ** 2 for bx, by, br in blackouts)
+                            in_blk = any(math.hypot(px - bx, py - by) <= br for bx, by, br in blackouts)
                             if in_blk:
                                 pn["blk_warn"][u].set_data([px], [py])
                             else:
                                 pn["blk_warn"][u].set_data([], [])
-                            d_u = int(dest[u]) if (u < dest.size and np.isfinite(dest[u])) else -1
+                            d_u = int(dest[u]) if u < dest.size else -1
                             if d_u == 6:
                                 pn["links"][u].set(color="#16a34a", ls="-")
                                 pn["links"][u].set_data([px, 0.0], [py, 0.0])

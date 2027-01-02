@@ -1,6 +1,7 @@
 """Shared Light-Studio 3D tactical arena renderer (clean DS floor, glass buildings, 3D FOV cones & No-RF domes)."""
 from __future__ import annotations
 
+import math
 from typing import Any, Dict, List, Tuple
 
 from matplotlib.lines import Line2D
@@ -51,7 +52,7 @@ def _filter_buildings(scene: Dict[str, Any], need_h: bool = False) -> List[Tuple
             vals = tuple(float(b[i]) for i in range(min_len))
         except (TypeError, ValueError):
             continue
-        if all(np.isfinite(v) for v in vals) and vals[2] > 0.0 and vals[3] > 0.0 and (not need_h or vals[4] > 0.0):
+        if all(np.isfinite(v) for v in vals) and 0.0 < vals[2] <= 1e4 and 0.0 < vals[3] <= 1e4 and (not need_h or 0.0 < vals[4] <= 1e4):
             out.append(vals)
     return out
 
@@ -65,7 +66,7 @@ def _filter_blackouts(scene: Dict[str, Any]) -> List[Tuple[float, float, float]]
             bx, by, br = float(item[0]), float(item[1]), float(item[2])
         except (TypeError, ValueError):
             continue
-        if np.isfinite(bx) and np.isfinite(by) and np.isfinite(br) and br > 0.0:
+        if np.isfinite(bx) and np.isfinite(by) and np.isfinite(br) and 0.0 < br <= 1e4:
             out.append((bx, by, br))
     return out
 
@@ -74,18 +75,69 @@ def _as_gcs_u_2d(gcs_u: Any) -> np.ndarray:
     arr = np.asarray(gcs_u, dtype=float)
     if arr.ndim == 1 and arr.size == 400:
         return arr.reshape(20, 20)
-    if arr.ndim == 2:
+    if arr.ndim == 2 and arr.shape == (20, 20):
         return arr
-    raise ValueError(f"Expected 2D or 400-element gcs_u array, got shape {arr.shape}")
+    raise ValueError(f"Expected (20, 20) or 400-element gcs_u array, got shape {arr.shape}")
 
 
-def _as_pos_xy(raw_pos: Any) -> np.ndarray:
-    arr = np.asarray(raw_pos, dtype=float)
+def _as_xy2(raw: Any, name: str) -> np.ndarray:
+    if raw is None:
+        return np.empty((0, 2), dtype=float)
+    arr = np.asarray(raw, dtype=float)
     if arr.size == 0:
         return np.empty((0, 2), dtype=float)
     if arr.ndim != 2 or arr.shape[1] < 2:
-        raise ValueError(f"Expected pos_xy with shape (N, >=2), got {arr.shape}")
-    return arr
+        raise ValueError(f"Expected {name} with shape (N, >=2), got {arr.shape}")
+    return arr[:, :2]
+
+
+def _as_pos_xy(raw_pos: Any) -> np.ndarray:
+    return _as_xy2(raw_pos, "pos_xy")
+
+
+def _as_targets_xy(raw: Any) -> np.ndarray:
+    return _as_xy2(raw, "targets_xy")
+
+
+def _build_pos_hist(frames: List[Dict[str, Any]]) -> np.ndarray:
+    parsed = [_as_pos_xy(f.get("pos_xy")) for f in frames]
+    max_n = min(6, max((p.shape[0] for p in parsed), default=0))
+    out = np.full((len(frames), max_n, 2), np.nan, dtype=float)
+    for i, p in enumerate(parsed):
+        k = min(max_n, p.shape[0])
+        if k > 0:
+            out[i, :k, :] = p[:k, :2]
+    return out
+
+
+def _as_confirmed_mask(raw: Any, n_targets: int) -> np.ndarray:
+    if raw is None:
+        return np.zeros(n_targets, dtype=bool)
+    vals = np.asarray(raw, dtype=object).reshape(-1)
+    if vals.shape[0] != n_targets:
+        raise ValueError(f"confirmed_mask length {vals.shape[0]} != targets_xy count {n_targets}")
+    out = np.zeros(n_targets, dtype=bool)
+    for i, v in enumerate(vals):
+        if isinstance(v, (bool, np.bool_)):
+            out[i] = bool(v)
+        elif isinstance(v, str):
+            out[i] = v.strip().lower() in ("1", "true", "yes")
+        elif v is not None:
+            out[i] = _safe_float(v, 0.0) != 0.0
+    return out
+
+
+def _as_dest_int(raw: Any) -> np.ndarray:
+    if raw is None:
+        return np.empty(0, dtype=np.int32)
+    vals = np.asarray(raw, dtype=object).reshape(-1)
+    out = np.full(vals.shape[0], -1, dtype=np.int32)
+    for i, v in enumerate(vals):
+        if v is not None and not isinstance(v, (bool, np.bool_)):
+            fv = _safe_float(v, float("nan"))
+            if math.isfinite(fv) and fv.is_integer():
+                out[i] = int(fv)
+    return out
 
 
 def _lit_building_faces(
@@ -275,7 +327,7 @@ class Scene3DArtist:
         self.trails, self.drops, self.fov_rings, self.pts, self.arm1, self.arm2, self.links, self.blk_warn = (
             [] for _ in range(8)
         )
-        self.targets_xy = np.asarray(scene["targets_xy"], dtype=float).reshape(-1, 2)
+        self.targets_xy = _as_targets_xy(scene.get("targets_xy"))
         self.fov_cones: List[Poly3DCollection] = []
         self.cone_face_rgba: List[Tuple[float, float, float, float]] = []
         self.cone_edge_rgba: List[Tuple[float, float, float, float]] = []
@@ -305,9 +357,7 @@ class Scene3DArtist:
             self.links.append(ax.plot([], [], [], lw=1.6 if compact else 2.3, alpha=0.95, zorder=9)[0])
 
     def _set_floor_colors(self, gcs_u: np.ndarray) -> None:
-        flat_u = np.asarray(gcs_u, dtype=float).reshape(-1)
-        if flat_u.size != 400:
-            raise ValueError(f"Expected 400 GCS uncertainty cells (20x20), got {flat_u.size}")
+        flat_u = _as_gcs_u_2d(gcs_u).reshape(-1)
         bad = ~np.isfinite(flat_u)
         rgba = self.cmap(np.clip(np.where(bad, 0.0, flat_u), 0.0, 1.0))
         rgba[:, 3] = np.where(bad, 0.0, 0.92)
@@ -316,9 +366,7 @@ class Scene3DArtist:
     def update(self, fr: Dict[str, Any], pos_hist: np.ndarray, idx: int, azim: float, elev: float = 29.0) -> None:
         self._set_floor_colors(fr["gcs_u"])
         txy = self.targets_xy
-        ok = np.asarray(fr["confirmed_mask"], dtype=bool).reshape(-1)
-        if ok.shape[0] != txy.shape[0]:
-            raise ValueError(f"confirmed_mask length {ok.shape[0]} != targets_xy count {txy.shape[0]}")
+        ok = _as_confirmed_mask(fr.get("confirmed_mask"), txy.shape[0])
         un = ~ok
         ux, uy, ox, oy = txy[un, 0], txy[un, 1], txy[ok, 0], txy[ok, 1]
         self.line_un.set_data_3d(ux, uy, np.full(ux.shape, 4.0, dtype=float))
@@ -329,8 +377,8 @@ class Scene3DArtist:
             raise ValueError(f"Expected pos_hist with shape (T>=1, N, >=2), got {pos_hist.shape}")
         idx = max(0, min(int(idx), pos_hist.shape[0] - 1))
         i0 = max(0, idx - 38)
-        pos = _as_pos_xy(fr["pos_xy"])
-        dest = np.asarray(fr["dest"], dtype=float).reshape(-1)
+        pos = _as_pos_xy(fr.get("pos_xy"))
+        dest = _as_dest_int(fr.get("dest"))
         blackouts = self.blackouts
         arm = 16.0 if self.compact else 20.0
         _empty = np.empty(0, dtype=float)
@@ -344,8 +392,10 @@ class Scene3DArtist:
                 continue
             tx_h, ty_h = pos_hist[i0 : idx + 1, u, 0], pos_hist[i0 : idx + 1, u, 1]
             fin = np.isfinite(tx_h) & np.isfinite(ty_h)
-            tx_h, ty_h = tx_h[fin], ty_h[fin]
-            self.trails[u].set_data_3d(tx_h, ty_h, np.full(tx_h.shape, self.z_uav, dtype=float))
+            self.trails[u].set_data_3d(
+                np.where(fin, tx_h, np.nan), np.where(fin, ty_h, np.nan),
+                np.where(fin, self.z_uav, np.nan),
+            )
             self.drops[u].set_data_3d([px, px], [py, py], [1.4, self.z_uav])
             if self.fov_r > 0.0:
                 self.fov_rings[u].set_data_3d(
@@ -361,13 +411,13 @@ class Scene3DArtist:
             self.arm2[u].set_data_3d([px - arm, px + arm], [py + arm, py - arm], [self.z_uav, self.z_uav])
             self.pts[u].set_data_3d([px], [py], [self.z_uav])
 
-            in_blk = any((px - bx) ** 2 + (py - by) ** 2 <= br ** 2 for bx, by, br in blackouts)
+            in_blk = any(math.hypot(px - bx, py - by) <= br for bx, by, br in blackouts)
             if in_blk:
                 self.blk_warn[u].set_data_3d([px], [py], [self.z_uav])
             else:
                 self.blk_warn[u].set_data_3d(_empty, _empty, _empty)
 
-            d_u = int(dest[u]) if (u < dest.size and np.isfinite(dest[u])) else -1
+            d_u = int(dest[u]) if u < dest.size else -1
             if d_u == 6:
                 self.links[u].set(color="#16a34a", ls="-")
                 self.links[u].set_data_3d([px, 0.0], [py, 0.0], [self.z_uav, 36.0])
