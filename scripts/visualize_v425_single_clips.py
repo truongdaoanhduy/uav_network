@@ -177,7 +177,7 @@ def render_single_3d_video(
 ) -> None:
     """Render one standalone Light-Studio 3D HD (1280x720) MP4 clip with visual legend."""
     _check_vid_args(fps, dpi)
-    scene, frames, algo = rollout["scene"], rollout["frames"], str(bundle.get("algo", "unknown"))
+    scene, frames, algo = rollout["scene"], rollout["frames"], str(bundle.get("algo") or "unknown")
     if not frames:
         raise ValueError(f"render_single_3d_video({algo}): rollout contains no frames")
     label = ALGO_LABELS.get(algo, algo.upper())
@@ -258,7 +258,7 @@ def render_single_2d_video(
 ) -> None:
     """Render one standalone Light-Studio 2D top-down + live telemetry HD (1280x720) MP4 clip."""
     _check_vid_args(fps, dpi)
-    scene, frames, algo = rollout["scene"], rollout["frames"], str(bundle.get("algo", "unknown"))
+    scene, frames, algo = rollout["scene"], rollout["frames"], str(bundle.get("algo") or "unknown")
     if not frames:
         raise ValueError(f"render_single_2d_video({algo}): rollout contains no frames")
     label = ALGO_LABELS.get(algo, algo.upper())

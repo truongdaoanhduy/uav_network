@@ -36,7 +36,7 @@ from scripts.visualize_v425_3d_scene import (
     _as_confirmed_mask, _as_gcs_u_2d, _as_targets_xy, _build_pos_hist,
     _filter_blackouts, _filter_buildings,
 )
-from scripts.visualize_v425_single_clips import _safe_float, _safe_int
+from scripts.visualize_v425_single_clips import _check_vid_args, _safe_float, _safe_int
 from scripts.visualize_v425_splitscreen import run_render_job
 
 HAS_WARP = False
@@ -174,8 +174,8 @@ def _run_warp_rollout(bundle: Dict[str, Any], eval_seed: int, device: torch.devi
         num_envs=1, horizon=horizon, device=device, seed=eval_seed,
         e_max_j=sc.get("e_max_j"),
         battery_drain_enabled=bool(sc.get("battery_drain_enabled", False)),
-        continuous_aoi_penalty_w=float(sc.get("continuous_aoi_penalty_w", 0.0)),
-        lambda_b=float(sc.get("lambda_b", 0.0)), w_aoi=float(sc.get("w_aoi", 0.0)),
+        continuous_aoi_penalty_w=float(0.0 if sc.get("continuous_aoi_penalty_w") is None else sc["continuous_aoi_penalty_w"]),
+        lambda_b=float(0.0 if sc.get("lambda_b") is None else sc["lambda_b"]), w_aoi=float(0.0 if sc.get("w_aoi") is None else sc["w_aoi"]),
     )
     model = None
     try:
@@ -299,7 +299,7 @@ def _save_comparison_png(results: List[Dict[str, Any]], eval_seed: int, out_png:
                 sp.set_color(BORDER_SUBTLE)
                 sp.set_linewidth(0.8)
             ax.set_xlim(0, 1000); ax.set_ylim(0, 1000); ax.set_xticks([]); ax.set_yticks([])
-            algo_k = str(item.get("algo", "unknown"))
+            algo_k = str(item.get("algo") or "unknown")
             lbl = ALGO_LABELS.get(algo_k, algo_k.upper())
             ax.set_title(
                 f"{lbl} (step {item.get('best_step', '?')})\n"
@@ -354,11 +354,9 @@ def main() -> None:
         raise ValueError("--algos must specify at least 1 algorithm")
     if len(algos) > 5:
         raise ValueError(f"--algos supports at most 5 unique algorithms, got {len(algos)}: {algos}")
-    if args.fps <= 0 or args.dpi <= 0 or args.max_steps < 0 or args.workers < 0:
-        raise ValueError(
-            f"Invalid render params: fps={args.fps}, dpi={args.dpi}, "
-            f"max_steps={args.max_steps}, workers={args.workers}"
-        )
+    _check_vid_args(args.fps, args.dpi)
+    if args.max_steps < 0 or args.workers < 0:
+        raise ValueError(f"Invalid render params: max_steps={args.max_steps}, workers={args.workers}")
     if not HAS_WARP:
         raise RuntimeError("NVIDIA Warp is required to run V425 rollout visualization.")
     out_dir = Path(args.out_dir); out_dir.mkdir(parents=True, exist_ok=True)

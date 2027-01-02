@@ -35,6 +35,7 @@ UNC_CMAP = LinearSegmentedColormap.from_list(
 
 
 def _safe_float(val: Any, default: float = 0.0) -> float:
+    if isinstance(val, (bool, np.bool_)): return default
     try:
         v = float(val)
         return v if np.isfinite(v) else default
@@ -45,7 +46,7 @@ def _safe_float(val: Any, default: float = 0.0) -> float:
 def _filter_buildings(scene: Dict[str, Any], need_h: bool = False) -> List[Tuple[float, ...]]:
     out: List[Tuple[float, ...]] = []
     min_len = 5 if need_h else 4
-    for b in (scene.get("buildings") or ()):
+    for b in (() if (raw := scene.get("buildings")) is None else raw):
         if not isinstance(b, (list, tuple, np.ndarray)) or getattr(b, "ndim", 1) == 0 or len(b) < min_len:
             continue
         try:
@@ -59,7 +60,7 @@ def _filter_buildings(scene: Dict[str, Any], need_h: bool = False) -> List[Tuple
 
 def _filter_blackouts(scene: Dict[str, Any]) -> List[Tuple[float, float, float]]:
     out: List[Tuple[float, float, float]] = []
-    for item in (scene.get("blackouts") or ()):
+    for item in (() if (raw := scene.get("blackouts")) is None else raw):
         if not isinstance(item, (list, tuple, np.ndarray)) or getattr(item, "ndim", 1) == 0 or len(item) < 3:
             continue
         try:

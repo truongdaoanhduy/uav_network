@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 import os
+import stat
 import tempfile
 import time
 from pathlib import Path
@@ -463,6 +464,14 @@ def render_splitscreen_2d_video(
         plt.close(fig)
 
 
+def _file_sig(p: Path):
+    try:
+        st = p.stat()
+        return (st.st_ino, st.st_size, st.st_mtime_ns) if stat.S_ISREG(st.st_mode) else None
+    except OSError:
+        return None
+
+
 def run_render_job(job: Tuple[str, str, Dict[str, Any]]) -> Tuple[str, float, int]:
     """Lightweight spawn-safe render dispatcher (imports zero torch/warp in child workers)."""
     kind, out_mp4_str, kw = job
@@ -470,7 +479,7 @@ def run_render_job(job: Tuple[str, str, Dict[str, Any]]) -> Tuple[str, float, in
         raise ValueError("run_render_job: kw must not include 'out_mp4'")
     t0 = time.perf_counter()
     out_mp4 = Path(out_mp4_str)
-    prev_ns = out_mp4.stat().st_mtime_ns if out_mp4.is_file() else None
+    prev_sig = _file_sig(out_mp4)
     if kind == "single_3d":
         render_single_3d_video(out_mp4=out_mp4, **kw)
     elif kind == "single_2d":
@@ -483,5 +492,6 @@ def run_render_job(job: Tuple[str, str, Dict[str, Any]]) -> Tuple[str, float, in
         render_comparison_telemetry_video(out_mp4=out_mp4, **kw)
     else:
         raise ValueError(f"Unknown render job kind: {kind}")
-    written = out_mp4.is_file() and (prev_ns is None or out_mp4.stat().st_mtime_ns != prev_ns)
-    return out_mp4.name, time.perf_counter() - t0, (out_mp4.stat().st_size if written else 0)
+    cur_sig = _file_sig(out_mp4)
+    written = cur_sig is not None and cur_sig != prev_sig
+    return out_mp4.name, time.perf_counter() - t0, (cur_sig[1] if written else 0)
