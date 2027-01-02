@@ -35,7 +35,7 @@ UNC_CMAP = LinearSegmentedColormap.from_list(
 
 
 def _safe_float(val: Any, default: float = 0.0) -> float:
-    if isinstance(val, (bool, np.bool_)) or (isinstance(val, np.ndarray) and val.ndim == 0 and val.dtype == bool): return default
+    if isinstance(val, (bool, np.bool_)) or (isinstance(val, np.ndarray) and val.size == 1 and isinstance(val.item(), (bool, np.bool_))): return default
     try:
         v = float(val)
         return v if np.isfinite(v) else default
@@ -46,7 +46,7 @@ def _safe_float(val: Any, default: float = 0.0) -> float:
 def _filter_buildings(scene: Dict[str, Any], need_h: bool = False) -> List[Tuple[float, ...]]:
     out: List[Tuple[float, ...]] = []
     min_len = 5 if need_h else 4
-    for b in (raw if isinstance((raw := scene.get("buildings")), (list, tuple, np.ndarray)) and getattr(raw, "ndim", 1) > 0 else ()):
+    for b in (raw if isinstance(scene, dict) and isinstance((raw := scene.get("buildings")), (list, tuple, np.ndarray)) and getattr(raw, "ndim", 1) > 0 else ()):
         if not isinstance(b, (list, tuple, np.ndarray)) or getattr(b, "ndim", 1) == 0 or len(b) < min_len:
             continue
         try:
@@ -60,7 +60,7 @@ def _filter_buildings(scene: Dict[str, Any], need_h: bool = False) -> List[Tuple
 
 def _filter_blackouts(scene: Dict[str, Any]) -> List[Tuple[float, float, float]]:
     out: List[Tuple[float, float, float]] = []
-    for item in (raw if isinstance((raw := scene.get("blackouts")), (list, tuple, np.ndarray)) and getattr(raw, "ndim", 1) > 0 else ()):
+    for item in (raw if isinstance(scene, dict) and isinstance((raw := scene.get("blackouts")), (list, tuple, np.ndarray)) and getattr(raw, "ndim", 1) > 0 else ()):
         if not isinstance(item, (list, tuple, np.ndarray)) or getattr(item, "ndim", 1) == 0 or len(item) < 3:
             continue
         try:
@@ -101,7 +101,7 @@ def _as_targets_xy(raw: Any) -> np.ndarray:
 
 
 def _build_pos_hist(frames: List[Dict[str, Any]]) -> np.ndarray:
-    parsed = [_as_pos_xy(f.get("pos_xy")) for f in frames]
+    parsed = [_as_pos_xy(f.get("pos_xy") if isinstance(f, dict) else None) for f in frames]
     max_n = min(6, max((p.shape[0] for p in parsed), default=0))
     out = np.full((len(frames), max_n, 2), np.nan, dtype=float)
     for i, p in enumerate(parsed):
@@ -208,7 +208,7 @@ class Scene3DArtist:
 
     def __init__(self, ax, scene: Dict[str, Any], init_gcs_u: np.ndarray, compact: bool = False) -> None:
         self.ax = ax
-        self.scene = scene
+        self.scene = scene = scene if isinstance(scene, dict) else {}
         self.compact = compact
         raw_fov = _safe_float(scene.get("fov_radius_m"), 0.0)
         self.fov_r = raw_fov if 0.0 < raw_fov <= 1e4 else 0.0
@@ -365,7 +365,7 @@ class Scene3DArtist:
         self.floor_poly.set_facecolor(rgba)
 
     def update(self, fr: Dict[str, Any], pos_hist: np.ndarray, idx: int, azim: float, elev: float = 29.0) -> None:
-        self._set_floor_colors(fr.get("gcs_u"))
+        fr = fr if isinstance(fr, dict) else {}; self._set_floor_colors(fr.get("gcs_u"))
         txy = self.targets_xy
         ok = _as_confirmed_mask(fr.get("confirmed_mask"), txy.shape[0])
         fin_t = np.isfinite(txy[:, 0]) & np.isfinite(txy[:, 1])

@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
     os.environ.setdefault(_v, "1")
@@ -46,7 +46,7 @@ ALGO_LABELS = {
 }
 
 
-def _open_ffmpeg(ffmpeg: str, w_px: int, h_px: int, fps: int, out_mp4: Path, err_f) -> subprocess.Popen:
+def _open_ffmpeg(ffmpeg: str, w_px: int, h_px: int, fps: float, out_mp4: Path, err_f) -> subprocess.Popen:
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
     return subprocess.Popen(
         [ffmpeg, "-y", "-nostats", "-loglevel", "warning",
@@ -100,10 +100,12 @@ def _close_ffmpeg(proc: subprocess.Popen, err_f, label: str, had_exc: bool, out_
             proc.stdin.close()
         except Exception:
             pass
+    timed_out = False
     try:
         rc = proc.wait(timeout=60)
     except subprocess.TimeoutExpired:
         _kill_and_reap(proc)
+        timed_out = True
         rc = -9
     except BaseException:
         _kill_and_reap(proc)
@@ -116,7 +118,8 @@ def _close_ffmpeg(proc: subprocess.Popen, err_f, label: str, had_exc: bool, out_
             stderr = err_f.read().decode("utf-8", errors="replace")[-500:]
         except Exception:
             stderr = ""
-        raise RuntimeError(f"ffmpeg {label} failed (rc={rc}): {stderr}")
+        to_note = " (timed out after 60s)" if timed_out else ""
+        raise RuntimeError(f"ffmpeg {label} failed (rc={rc}){to_note}: {stderr}")
 
 
 def _check_vid_args(fps: Any, dpi: Any) -> Tuple[float, float]:
@@ -137,21 +140,16 @@ def _finite_in(val: Any, lo: float, hi: float, default: float = np.nan) -> float
 
 
 def _safe_int(val: Any, default: int = 0) -> int:
-    if isinstance(val, (bool, np.bool_)):
-        return default
-    try:
-        v = float(val)
-        return int(round(v)) if math.isfinite(v) else default
-    except (TypeError, ValueError, OverflowError):
-        return default
+    v = _safe_float(val, float("nan"))
+    return int(round(v)) if math.isfinite(v) else default
 
 
 def _safe_step(fr: Dict[str, Any], idx: int) -> int:
-    return max(-10**9, min(10**9, _safe_int(fr.get("step", idx), idx)))
+    return max(-10**9, min(10**9, _safe_int(fr.get("step", idx) if isinstance(fr, dict) else idx, idx)))
 
 
 def _test_ref_str(bundle: Dict[str, Any]) -> str:
-    raw_ho = bundle.get("heldout")
+    raw_ho = bundle.get("heldout") if isinstance(bundle, dict) else None
     ho = raw_ho if isinstance(raw_ho, dict) else {}
     return (
         f"Test4000 Ref: Ret {_safe_float(ho.get('mean_episode_return')):+.1f} | "
@@ -162,6 +160,7 @@ def _test_ref_str(bundle: Dict[str, Any]) -> str:
 
 
 def _format_viol(fr: Dict[str, Any]) -> str:
+    fr = fr if isinstance(fr, dict) else {}
     cum = _safe_int(fr.get("safety_viol", 0), 0)
     step_v = _safe_int(fr.get("step_safety_viol", 0), 0)
     return f"{cum:3d} (+{step_v})" if step_v > 0 else f"{cum:3d}"
@@ -184,11 +183,15 @@ def _scene_legend_handles() -> List[Any]:
 
 def render_single_3d_video(
     bundle: Dict[str, Any], rollout: Dict[str, Any], eval_seed: int,
-    out_mp4: Path, ffmpeg: str, fps: int = 12, dpi: int = 100, phys_digest: str = "",
+    out_mp4: Path, ffmpeg: str, fps: float = 12, dpi: float = 100, phys_digest: str = "",
 ) -> bool:
     """Render one standalone Light-Studio 3D HD (1280x720) MP4 clip with visual legend."""
     fps, dpi = _check_vid_args(fps, dpi)
-    scene, frames, algo = rollout["scene"], rollout["frames"], str(bundle.get("algo") or "unknown")
+    bundle = bundle if isinstance(bundle, dict) else {}
+    rollout = rollout if isinstance(rollout, dict) else {}
+    scene = rollout.get("scene") if isinstance(rollout.get("scene"), dict) else {}
+    frames = [fr if isinstance(fr, dict) else {} for fr in (rollout.get("frames") if isinstance(rollout.get("frames"), list) else [])]
+    algo = str(bundle.get("algo") or "unknown").strip().lower()
     if not frames:
         raise ValueError(f"render_single_3d_video({algo}): rollout contains no frames")
     label = ALGO_LABELS.get(algo, algo.upper())
@@ -205,7 +208,7 @@ def render_single_3d_video(
 
         fig.suptitle(
             f"3D NVIDIA Warp Rollout  |  {label}  "
-            f"(Best Step {bundle.get('best_step', '?')}  •  SHA256 {str(bundle.get('ckpt_sha256') or 'unknown')[:12]}  •  Seed {eval_seed})",
+            f"(Best Step {bundle.get('best_step') if bundle.get('best_step') is not None else '?'}  •  SHA256 {str(bundle.get('ckpt_sha256') or 'unknown')[:12]}  •  Seed {eval_seed})",
             color=TEXT_PRIMARY, fontsize=13.0, fontweight="bold", y=0.968,
         )
         hud = fig.text(
@@ -228,7 +231,6 @@ def render_single_3d_video(
         cw, ch = w_px - (w_px % 2), h_px - (h_px % 2)
         if cw < 2 or ch < 2:
             raise ValueError(f"render_single_3d_video: canvas too small ({cw}x{ch}) for dpi={dpi}")
-        fig.canvas.draw()
         pos_hist = _build_pos_hist(frames)
         with tempfile.TemporaryFile() as err_f:
             proc = None
@@ -250,8 +252,8 @@ def render_single_3d_video(
                     )
                     fig.canvas.draw()
                     rgb = np.asarray(fig.canvas.buffer_rgba())[:ch, :cw, :3]
-                    assert rgb.shape == (ch, cw, 3), f"Unexpected 3D frame shape: {rgb.shape} != {(ch, cw, 3)}"
-                    assert proc.stdin is not None
+                    if rgb.shape != (ch, cw, 3) or proc.stdin is None:
+                        raise RuntimeError(f"Unexpected 3D frame shape: {rgb.shape} != {(ch, cw, 3)}")
                     proc.stdin.write(rgb.tobytes())
             except BaseException:
                 had_exc = True
@@ -266,11 +268,15 @@ def render_single_3d_video(
 
 def render_single_2d_video(
     bundle: Dict[str, Any], rollout: Dict[str, Any], eval_seed: int,
-    out_mp4: Path, ffmpeg: str, fps: int = 12, dpi: int = 100, phys_digest: str = "",
+    out_mp4: Path, ffmpeg: str, fps: float = 12, dpi: float = 100, phys_digest: str = "",
 ) -> bool:
     """Render one standalone Light-Studio 2D top-down + live telemetry HD (1280x720) MP4 clip."""
     fps, dpi = _check_vid_args(fps, dpi)
-    scene, frames, algo = rollout["scene"], rollout["frames"], str(bundle.get("algo") or "unknown")
+    bundle = bundle if isinstance(bundle, dict) else {}
+    rollout = rollout if isinstance(rollout, dict) else {}
+    scene = rollout.get("scene") if isinstance(rollout.get("scene"), dict) else {}
+    frames = [fr if isinstance(fr, dict) else {} for fr in (rollout.get("frames") if isinstance(rollout.get("frames"), list) else [])]
+    algo = str(bundle.get("algo") or "unknown").strip().lower()
     if not frames:
         raise ValueError(f"render_single_2d_video({algo}): rollout contains no frames")
     label = ALGO_LABELS.get(algo, algo.upper())
@@ -341,7 +347,7 @@ def render_single_2d_video(
 
         fig.suptitle(
             f"2D NVIDIA Warp Rollout  |  {label}  "
-            f"(Best Step {bundle.get('best_step', '?')}  •  SHA256 {str(bundle.get('ckpt_sha256') or 'unknown')[:12]}  •  Seed {eval_seed})",
+            f"(Best Step {bundle.get('best_step') if bundle.get('best_step') is not None else '?'}  •  SHA256 {str(bundle.get('ckpt_sha256') or 'unknown')[:12]}  •  Seed {eval_seed})",
             color=TEXT_PRIMARY, fontsize=13.0, fontweight="bold", y=0.965,
         )
         hud = fig.text(
@@ -371,7 +377,6 @@ def render_single_2d_video(
         cw, ch = w_px - (w_px % 2), h_px - (h_px % 2)
         if cw < 2 or ch < 2:
             raise ValueError(f"render_single_2d_video: canvas too small ({cw}x{ch}) for dpi={dpi}")
-        fig.canvas.draw()
         hist_t: List[int] = []
         hist_tgt: List[float] = []
         hist_unc: List[float] = []
@@ -446,8 +451,8 @@ def render_single_2d_video(
                     )
                     fig.canvas.draw()
                     rgb = np.asarray(fig.canvas.buffer_rgba())[:ch, :cw, :3]
-                    assert rgb.shape == (ch, cw, 3), f"Unexpected 2D frame shape: {rgb.shape} != {(ch, cw, 3)}"
-                    assert proc.stdin is not None
+                    if rgb.shape != (ch, cw, 3) or proc.stdin is None:
+                        raise RuntimeError(f"Unexpected 2D frame shape: {rgb.shape} != {(ch, cw, 3)}")
                     proc.stdin.write(rgb.tobytes())
             except BaseException:
                 had_exc = True

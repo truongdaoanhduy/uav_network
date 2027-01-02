@@ -56,7 +56,7 @@ ALGO_COLORS = {
 
 def render_splitscreen_3d_video(
     results: List[Dict[str, Any]], eval_seed: int, out_mp4: Path,
-    ffmpeg: str, fps: int = 12, dpi: int = 100,
+    ffmpeg: str, fps: float = 12, dpi: float = 100,
 ) -> bool:
     """Render one synchronized Light-Studio Full-HD 3D MP4 (5 arenas + Visual Legend Card)."""
     fps, dpi = _check_vid_args(fps, dpi)
@@ -95,11 +95,11 @@ def render_splitscreen_3d_video(
             frames = item["rollout"]["frames"]
             pos_hist = _build_pos_hist(frames[:n_frames])
             artist3d = Scene3DArtist(ax, scene, frames[0].get("gcs_u"), compact=True)
-            algo = str(item.get("algo") or "unknown")
+            algo = str(item.get("algo") or "unknown").strip().lower()
             lbl = ALGO_LABELS.get(algo, algo.upper())
             title = ax.set_title("", color=TEXT_PRIMARY, fontsize=10.0, fontweight="bold", pad=3)
             panels.append({
-                "algo": algo, "lbl": lbl, "best_step": item.get("best_step", "?"),
+                "algo": algo, "lbl": lbl, "best_step": item.get("best_step") if item.get("best_step") is not None else "?",
                 "n_targets": max(1, artist3d.targets_xy.shape[0]),
                 "frames": frames, "pos_hist": pos_hist, "artist3d": artist3d, "title": title,
             })
@@ -118,7 +118,6 @@ def render_splitscreen_3d_video(
         cw, ch = w_px - (w_px % 2), h_px - (h_px % 2)
         if cw < 2 or ch < 2:
             raise ValueError(f"render_splitscreen_3d_video: canvas too small ({cw}x{ch}) for dpi={dpi}")
-        fig.canvas.draw()
         with tempfile.TemporaryFile() as err_f:
             proc = None
             had_exc = False
@@ -140,8 +139,8 @@ def render_splitscreen_3d_video(
                         )
                     fig.canvas.draw()
                     rgb = np.asarray(fig.canvas.buffer_rgba())[:ch, :cw, :3]
-                    assert rgb.shape == (ch, cw, 3), f"Unexpected 3D split shape: {rgb.shape} != {(ch, cw, 3)}"
-                    assert proc.stdin is not None
+                    if rgb.shape != (ch, cw, 3) or proc.stdin is None:
+                        raise RuntimeError(f"Unexpected 3D split shape: {rgb.shape} != {(ch, cw, 3)}")
                     proc.stdin.write(rgb.tobytes())
             except BaseException:
                 had_exc = True
@@ -156,7 +155,7 @@ def render_splitscreen_3d_video(
 
 def render_comparison_telemetry_video(
     results: List[Dict[str, Any]], eval_seed: int, out_mp4: Path,
-    ffmpeg: str, fps: int = 12, dpi: int = 100,
+    ffmpeg: str, fps: float = 12, dpi: float = 100,
 ) -> bool:
     """Render one standalone Light-Studio 2x2 Live Telemetry Comparison MP4 across all algorithms."""
     fps, dpi = _check_vid_args(fps, dpi)
@@ -227,10 +226,11 @@ def render_comparison_telemetry_video(
         legend_handles = []
         pt_kw = {"marker": "o", "ms": 4.5} if n_frames == 1 else {}
         for i, item in enumerate(results):
-            algo = str(item.get("algo") or "unknown")
-            lbl = f"{ALGO_LABELS.get(algo, algo.upper())} (step {item.get('best_step', '?')})"
+            algo = str(item.get("algo") or "unknown").strip().lower()
+            bstep = item.get("best_step") if item.get("best_step") is not None else "?"
+            lbl = f"{ALGO_LABELS.get(algo, algo.upper())} (step {bstep})"
             c = ALGO_COLORS.get(algo, "#0284c7")
-            lines_tgt[i] = ax_tgt.plot([], [], color=c, lw=2.3, label=lbl, **pt_kw)[0]
+            lines_tgt[i] = ax_tgt.plot([], [], color=c, lw=2.3, **pt_kw)[0]
             lines_unc[i] = ax_unc.plot([], [], color=c, lw=2.3, **pt_kw)[0]
             lines_ret[i] = ax_ret.plot([], [], color=c, lw=2.3, **pt_kw)[0]
             lines_vio[i] = ax_vio.plot([], [], color=c, lw=2.3, **pt_kw)[0]
@@ -246,7 +246,6 @@ def render_comparison_telemetry_video(
         cw, ch = w_px - (w_px % 2), h_px - (h_px % 2)
         if cw < 2 or ch < 2:
             raise ValueError(f"render_comparison_telemetry_video: canvas too small ({cw}x{ch}) for dpi={dpi}")
-        fig.canvas.draw()
         h_t = {i: [] for i in range(n)}
         h_tgt = {i: [] for i in range(n)}
         h_unc = {i: [] for i in range(n)}
@@ -275,8 +274,8 @@ def render_comparison_telemetry_video(
                         lines_vio[i].set_data(h_t[i], h_vio[i])
                     fig.canvas.draw()
                     rgb = np.asarray(fig.canvas.buffer_rgba())[:ch, :cw, :3]
-                    assert rgb.shape == (ch, cw, 3), f"Unexpected telemetry shape: {rgb.shape} != {(ch, cw, 3)}"
-                    assert proc.stdin is not None
+                    if rgb.shape != (ch, cw, 3) or proc.stdin is None:
+                        raise RuntimeError(f"Unexpected telemetry shape: {rgb.shape} != {(ch, cw, 3)}")
                     proc.stdin.write(rgb.tobytes())
             except BaseException:
                 had_exc = True
@@ -291,7 +290,7 @@ def render_comparison_telemetry_video(
 
 def render_splitscreen_2d_video(
     results: List[Dict[str, Any]], eval_seed: int, out_mp4: Path,
-    ffmpeg: str, fps: int = 12, dpi: int = 100,
+    ffmpeg: str, fps: float = 12, dpi: float = 100,
 ) -> bool:
     """Render one synchronized Light-Studio 2D 1xN H.264 MP4 showing all algorithms side by side."""
     fps, dpi = _check_vid_args(fps, dpi)
@@ -363,11 +362,11 @@ def render_splitscreen_2d_video(
                 pts.append(ax.plot([], [], marker="o", ms=5.0, color=c, mec="#0f172a", mew=0.5, ls="", zorder=9)[0])
                 blk_warn.append(ax.plot([], [], marker="o", ms=9.0, mfc="none", mec="#dc2626", mew=1.6, ls="", zorder=10)[0])
                 links.append(ax.plot([], [], lw=1.4, alpha=0.92, zorder=8)[0])
-            algo = str(item.get("algo") or "unknown")
+            algo = str(item.get("algo") or "unknown").strip().lower()
             lbl = ALGO_LABELS.get(algo, algo.upper())
             title = ax.set_title("", color=TEXT_PRIMARY, fontsize=9.2, fontweight="bold", pad=6)
             panels.append({
-                "lbl": lbl, "best_step": item.get("best_step", "?"), "frames": frames,
+                "lbl": lbl, "best_step": item.get("best_step") if item.get("best_step") is not None else "?", "frames": frames,
                 "targets_xy": targets_xy, "n_targets": max(1, len(targets_xy)),
                 "blackouts": valid_blackouts, "fov_r": fov_r,
                 "pos_hist": pos_hist, "im_u": im_u, "sc_un": sc_un, "sc_ok": sc_ok,
@@ -379,7 +378,6 @@ def render_splitscreen_2d_video(
         cw, ch = w_px - (w_px % 2), h_px - (h_px % 2)
         if cw < 2 or ch < 2:
             raise ValueError(f"render_splitscreen_2d_video: canvas too small ({cw}x{ch}) for dpi={dpi}")
-        fig.canvas.draw()
         with tempfile.TemporaryFile() as err_f:
             proc = None
             had_exc = False
@@ -452,8 +450,8 @@ def render_splitscreen_2d_video(
                         )
                     fig.canvas.draw()
                     rgb = np.asarray(fig.canvas.buffer_rgba())[:ch, :cw, :3]
-                    assert rgb.shape == (ch, cw, 3), f"Unexpected 2D split shape: {rgb.shape} != {(ch, cw, 3)}"
-                    assert proc.stdin is not None
+                    if rgb.shape != (ch, cw, 3) or proc.stdin is None:
+                        raise RuntimeError(f"Unexpected 2D split shape: {rgb.shape} != {(ch, cw, 3)}")
                     proc.stdin.write(rgb.tobytes())
             except BaseException:
                 had_exc = True

@@ -101,11 +101,10 @@ def _hf_download_run(repo_id: str, algo: str, seed_tag: int, cache_dir: Path, ph
     contract = json.loads(_get("eval_pool4000/v424_runtime_contract.json").read_text(encoding="utf-8"))
     best_val = json.loads(_get("eval_pool4000/best_validation.json").read_text(encoding="utf-8"))
     heldout_raw = json.loads(_get("eval_pool4000/heldout_test.json").read_text(encoding="utf-8"))
-    heldout_metrics = {
-        k: (None if isinstance(v, float) and not math.isfinite(v) else v)
-        for k, v in (heldout_raw.get("metrics") or {}).items()
-        if not isinstance(v, (list, dict))
-    }
+    if not (isinstance(contract, dict) and isinstance(best_val, dict) and isinstance(heldout_raw, dict)):
+        raise ValueError(f"{algo}: runtime/validation/heldout JSON must be objects")
+    raw_m = heldout_raw.get("metrics") if isinstance(heldout_raw.get("metrics"), dict) else {}
+    heldout_metrics = {k: (None if isinstance(v, float) and not math.isfinite(v) else v) for k, v in raw_m.items() if not isinstance(v, (list, dict))}
     raw_step = best_val.get("best_actor_step")
     if not isinstance(raw_step, int) or isinstance(raw_step, bool) or raw_step < 0:
         raise ValueError(f"{algo}: invalid best_actor_step={raw_step!r}")
@@ -115,7 +114,7 @@ def _hf_download_run(repo_id: str, algo: str, seed_tag: int, cache_dir: Path, ph
     expected_sha = str(best_val.get("best_actor_sha256") or "").strip().lower()
     if not expected_sha or actual_sha != expected_sha:
         raise ValueError(f"{algo}: SHA256 missing or mismatch ({actual_sha} != {expected_sha})")
-    w_dig = str((contract.get("world_contract") or {}).get("source_digest") or "").strip()
+    wc = contract.get("world_contract"); w_dig = str(wc.get("source_digest") or "").strip() if isinstance(wc, dict) else ""
     if not w_dig:
         raise ValueError(f"{algo}: runtime contract missing world_contract.source_digest")
     if w_dig.lower() != phys_digest.lower():
@@ -169,7 +168,10 @@ def _run_warp_rollout(bundle: Dict[str, Any], eval_seed: int, device: torch.devi
     if not isinstance(horizon, int) or isinstance(horizon, bool) or not isinstance(max_steps, int) or isinstance(max_steps, bool) or horizon <= 0 or max_steps < 0:
         raise ValueError(f"Invalid rollout steps: horizon={horizon!r}, max_steps={max_steps!r}")
     steps = min(horizon, max_steps) if max_steps > 0 else horizon
-    sc = bundle["contract"].get("scenario_contract") or {}
+    sc_raw = bundle["contract"].get("scenario_contract")
+    if sc_raw is not None and not isinstance(sc_raw, dict):
+        raise ValueError(f"{bundle['algo']}: invalid scenario_contract")
+    sc = sc_raw or {}
     env = make_world_v424(
         num_envs=1, horizon=horizon, device=device, seed=eval_seed,
         e_max_j=sc.get("e_max_j"),
@@ -299,10 +301,10 @@ def _save_comparison_png(results: List[Dict[str, Any]], eval_seed: int, out_png:
                 sp.set_color(BORDER_SUBTLE)
                 sp.set_linewidth(0.8)
             ax.set_xlim(0, 1000); ax.set_ylim(0, 1000); ax.set_xticks([]); ax.set_yticks([])
-            algo_k = str(item.get("algo") or "unknown")
+            algo_k = str(item.get("algo") or "unknown").strip().lower()
             lbl = ALGO_LABELS.get(algo_k, algo_k.upper())
             ax.set_title(
-                f"{lbl} (step {item.get('best_step', '?')})\n"
+                f"{lbl} (step {item.get('best_step') if item.get('best_step') is not None else '?'})\n"
                 f"Ret {_safe_float(fr.get('cum_return')):+.0f} | Tgt {_safe_int(fr.get('confirmed_count'))}/{n_tgt} | "
                 f"Unc {_safe_float(fr.get('unc_sum')):.0f} | Viol {_safe_int(fr.get('safety_viol'))}",
                 color=TEXT_PRIMARY, fontsize=8.6, fontweight="bold", pad=5,
@@ -436,15 +438,15 @@ def main() -> None:
                 fname, dt, sz = fut.result()
                 print(f"[VIS] Rendered {fname} in {dt:.1f}s ({sz / 1e6:.2f} MB)")
         except BaseException:
-            for _p in list((getattr(ex, "_processes", None) or {}).values()):
-                try:
-                    if _p.is_alive():
-                        _p.terminate(); _p.join(timeout=2)
-                    if _p.is_alive():
-                        _p.kill()
-                except OSError:
-                    pass
-            ex.shutdown(wait=True, cancel_futures=True)
+            try:
+                for _p in list((getattr(ex, "_processes", None) or {}).values()):
+                    try:
+                        if _p.is_alive(): _p.terminate(); _p.join(timeout=2)
+                        if _p.is_alive(): _p.kill()
+                    except (OSError, ValueError):
+                        pass
+            finally:
+                ex.shutdown(wait=True, cancel_futures=True)
             raise
         else:
             ex.shutdown(wait=True)
