@@ -206,7 +206,7 @@ def _fov_cone_verts(
 class Scene3DArtist:
     """Manages in-place Light-Studio 3D artists for one NVIDIA Warp multi-UAV tactical arena."""
 
-    def __init__(self, ax, scene: Dict[str, Any], init_gcs_u: np.ndarray, compact: bool = False) -> None:
+    def __init__(self, ax, scene: Dict[str, Any], init_gcs_u: Any, compact: bool = False) -> None:
         self.ax = ax
         self.scene = scene = scene if isinstance(scene, dict) else {}
         self.compact = compact
@@ -357,7 +357,7 @@ class Scene3DArtist:
                                          mfc="none", mec="#dc2626", mew=1.8, ls="", zorder=12)[0])
             self.links.append(ax.plot([], [], [], lw=1.6 if compact else 2.3, alpha=0.95, zorder=9)[0])
 
-    def _set_floor_colors(self, gcs_u: np.ndarray) -> None:
+    def _set_floor_colors(self, gcs_u: Any) -> None:
         flat_u = _as_gcs_u_2d(gcs_u).reshape(-1)
         bad = ~np.isfinite(flat_u)
         rgba = self.cmap(np.clip(np.where(bad, 0.0, flat_u), 0.0, 1.0))
@@ -365,7 +365,7 @@ class Scene3DArtist:
         self.floor_poly.set_facecolor(rgba)
 
     def update(self, fr: Dict[str, Any], pos_hist: np.ndarray, idx: int, azim: float, elev: float = 29.0) -> None:
-        fr = fr if isinstance(fr, dict) else {}; self._set_floor_colors(fr.get("gcs_u"))
+        fr = fr if isinstance(fr, dict) else {}; (u := fr.get("gcs_u")) is not None and self._set_floor_colors(u)
         txy = self.targets_xy
         ok = _as_confirmed_mask(fr.get("confirmed_mask"), txy.shape[0])
         fin_t = np.isfinite(txy[:, 0]) & np.isfinite(txy[:, 1])

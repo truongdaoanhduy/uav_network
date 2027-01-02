@@ -100,6 +100,10 @@ def _close_ffmpeg(proc: subprocess.Popen, err_f, label: str, had_exc: bool, out_
             proc.stdin.close()
         except Exception:
             pass
+        except BaseException:
+            _kill_and_reap(proc)
+            _safe_unlink(out_mp4)
+            raise
     timed_out = False
     try:
         rc = proc.wait(timeout=60)
