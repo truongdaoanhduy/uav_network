@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import math
 import os
-import stat
 import tempfile
 import time
 from pathlib import Path
@@ -58,12 +57,12 @@ ALGO_COLORS = {
 def render_splitscreen_3d_video(
     results: List[Dict[str, Any]], eval_seed: int, out_mp4: Path,
     ffmpeg: str, fps: int = 12, dpi: int = 100,
-) -> None:
+) -> bool:
     """Render one synchronized Light-Studio Full-HD 3D MP4 (5 arenas + Visual Legend Card)."""
-    _check_vid_args(fps, dpi)
+    fps, dpi = _check_vid_args(fps, dpi)
     n = len(results)
     if n < 2:
-        return
+        return False
     if n > 5:
         raise ValueError(f"render_splitscreen_3d_video supports at most 5 algorithms, got {n}")
     n_frames = min(len(item["rollout"]["frames"]) for item in results)
@@ -152,17 +151,18 @@ def render_splitscreen_3d_video(
                     _close_ffmpeg(proc, err_f, "3D splitscreen", had_exc, out_mp4)
     finally:
         plt.close(fig)
+    return True
 
 
 def render_comparison_telemetry_video(
     results: List[Dict[str, Any]], eval_seed: int, out_mp4: Path,
     ffmpeg: str, fps: int = 12, dpi: int = 100,
-) -> None:
+) -> bool:
     """Render one standalone Light-Studio 2x2 Live Telemetry Comparison MP4 across all algorithms."""
-    _check_vid_args(fps, dpi)
+    fps, dpi = _check_vid_args(fps, dpi)
     n = len(results)
     if n < 2:
-        return
+        return False
     if n > 5:
         raise ValueError(f"render_comparison_telemetry_video supports at most 5 algorithms, got {n}")
     n_frames = min(len(item["rollout"]["frames"]) for item in results)
@@ -286,17 +286,18 @@ def render_comparison_telemetry_video(
                     _close_ffmpeg(proc, err_f, "telemetry comparison", had_exc, out_mp4)
     finally:
         plt.close(fig)
+    return True
 
 
 def render_splitscreen_2d_video(
     results: List[Dict[str, Any]], eval_seed: int, out_mp4: Path,
     ffmpeg: str, fps: int = 12, dpi: int = 100,
-) -> None:
+) -> bool:
     """Render one synchronized Light-Studio 2D 1xN H.264 MP4 showing all algorithms side by side."""
-    _check_vid_args(fps, dpi)
+    fps, dpi = _check_vid_args(fps, dpi)
     n = len(results)
     if n < 2:
-        return
+        return False
     if n > 5:
         raise ValueError(f"render_splitscreen_2d_video supports at most 5 algorithms, got {n}")
     n_frames = min(len(item["rollout"]["frames"]) for item in results)
@@ -462,14 +463,7 @@ def render_splitscreen_2d_video(
                     _close_ffmpeg(proc, err_f, "2D splitscreen", had_exc, out_mp4)
     finally:
         plt.close(fig)
-
-
-def _file_sig(p: Path):
-    try:
-        st = p.stat()
-        return (st.st_ino, st.st_size, st.st_mtime_ns) if stat.S_ISREG(st.st_mode) else None
-    except OSError:
-        return None
+    return True
 
 
 def run_render_job(job: Tuple[str, str, Dict[str, Any]]) -> Tuple[str, float, int]:
@@ -479,19 +473,16 @@ def run_render_job(job: Tuple[str, str, Dict[str, Any]]) -> Tuple[str, float, in
         raise ValueError("run_render_job: kw must not include 'out_mp4'")
     t0 = time.perf_counter()
     out_mp4 = Path(out_mp4_str)
-    prev_sig = _file_sig(out_mp4)
     if kind == "single_3d":
-        render_single_3d_video(out_mp4=out_mp4, **kw)
+        wrote = render_single_3d_video(out_mp4=out_mp4, **kw)
     elif kind == "single_2d":
-        render_single_2d_video(out_mp4=out_mp4, **kw)
+        wrote = render_single_2d_video(out_mp4=out_mp4, **kw)
     elif kind == "split_3d":
-        render_splitscreen_3d_video(out_mp4=out_mp4, **kw)
+        wrote = render_splitscreen_3d_video(out_mp4=out_mp4, **kw)
     elif kind == "split_2d":
-        render_splitscreen_2d_video(out_mp4=out_mp4, **kw)
+        wrote = render_splitscreen_2d_video(out_mp4=out_mp4, **kw)
     elif kind == "cmp_telemetry":
-        render_comparison_telemetry_video(out_mp4=out_mp4, **kw)
+        wrote = render_comparison_telemetry_video(out_mp4=out_mp4, **kw)
     else:
         raise ValueError(f"Unknown render job kind: {kind}")
-    cur_sig = _file_sig(out_mp4)
-    written = cur_sig is not None and cur_sig != prev_sig
-    return out_mp4.name, time.perf_counter() - t0, (cur_sig[1] if written else 0)
+    return out_mp4.name, time.perf_counter() - t0, (out_mp4.stat().st_size if wrote and out_mp4.is_file() else 0)

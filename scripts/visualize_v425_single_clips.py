@@ -58,24 +58,35 @@ def _open_ffmpeg(ffmpeg: str, w_px: int, h_px: int, fps: int, out_mp4: Path, err
     )
 
 
+def _safe_unlink(p: Path | None) -> None:
+    if p is not None:
+        try:
+            p.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+def _kill_and_reap(proc: subprocess.Popen) -> None:
+    if proc.poll() is None:
+        try:
+            proc.kill()
+        except OSError:
+            pass
+    try:
+        proc.wait(timeout=15)
+    except subprocess.TimeoutExpired:
+        pass
+
+
 def _close_ffmpeg(proc: subprocess.Popen, err_f, label: str, had_exc: bool, out_mp4: Path | None = None) -> None:
     if had_exc:
-        if proc.poll() is None:
-            try:
-                proc.kill()
-            except OSError:
-                pass
-        try:
-            proc.wait(timeout=15)
-        except subprocess.TimeoutExpired:
-            pass
+        _kill_and_reap(proc)
         if proc.stdin is not None and not proc.stdin.closed:
             try:
                 proc.stdin.close()
             except Exception:
                 pass
-        if out_mp4 is not None:
-            out_mp4.unlink(missing_ok=True)
+        _safe_unlink(out_mp4)
         try:
             err_f.seek(0)
             tail = err_f.read().decode("utf-8", errors="replace").strip()[-500:]
@@ -92,18 +103,14 @@ def _close_ffmpeg(proc: subprocess.Popen, err_f, label: str, had_exc: bool, out_
     try:
         rc = proc.wait(timeout=60)
     except subprocess.TimeoutExpired:
-        try:
-            proc.kill()
-        except OSError:
-            pass
-        try:
-            proc.wait(timeout=15)
-        except subprocess.TimeoutExpired:
-            pass
+        _kill_and_reap(proc)
         rc = -9
+    except BaseException:
+        _kill_and_reap(proc)
+        _safe_unlink(out_mp4)
+        raise
     if rc != 0:
-        if out_mp4 is not None:
-            out_mp4.unlink(missing_ok=True)
+        _safe_unlink(out_mp4)
         try:
             err_f.seek(0)
             stderr = err_f.read().decode("utf-8", errors="replace")[-500:]
@@ -112,13 +119,16 @@ def _close_ffmpeg(proc: subprocess.Popen, err_f, label: str, had_exc: bool, out_
         raise RuntimeError(f"ffmpeg {label} failed (rc={rc}): {stderr}")
 
 
-def _check_vid_args(fps: Any, dpi: Any) -> None:
+def _check_vid_args(fps: Any, dpi: Any) -> Tuple[float, float]:
+    out: List[float] = []
     for name, val, lo, hi in (("fps", fps, 1e-3, 240.0), ("dpi", dpi, 10.0, 600.0)):
         if isinstance(val, (bool, np.bool_)):
             raise ValueError(f"{name} must be finite in [{lo}, {hi}], got {val!r}")
         v = _safe_float(val, float("nan"))
         if not (math.isfinite(v) and lo <= v <= hi):
             raise ValueError(f"{name} must be finite in [{lo}, {hi}], got {val!r}")
+        out.append(v)
+    return out[0], out[1]
 
 
 def _finite_in(val: Any, lo: float, hi: float, default: float = np.nan) -> float:
@@ -141,7 +151,8 @@ def _safe_step(fr: Dict[str, Any], idx: int) -> int:
 
 
 def _test_ref_str(bundle: Dict[str, Any]) -> str:
-    ho = bundle.get("heldout") or {}
+    raw_ho = bundle.get("heldout")
+    ho = raw_ho if isinstance(raw_ho, dict) else {}
     return (
         f"Test4000 Ref: Ret {_safe_float(ho.get('mean_episode_return')):+.1f} | "
         f"Tgt {_safe_float(ho.get('mean_gcs_true_targets')):.2f}/25 | "
@@ -174,9 +185,9 @@ def _scene_legend_handles() -> List[Any]:
 def render_single_3d_video(
     bundle: Dict[str, Any], rollout: Dict[str, Any], eval_seed: int,
     out_mp4: Path, ffmpeg: str, fps: int = 12, dpi: int = 100, phys_digest: str = "",
-) -> None:
+) -> bool:
     """Render one standalone Light-Studio 3D HD (1280x720) MP4 clip with visual legend."""
-    _check_vid_args(fps, dpi)
+    fps, dpi = _check_vid_args(fps, dpi)
     scene, frames, algo = rollout["scene"], rollout["frames"], str(bundle.get("algo") or "unknown")
     if not frames:
         raise ValueError(f"render_single_3d_video({algo}): rollout contains no frames")
@@ -250,14 +261,15 @@ def render_single_3d_video(
                     _close_ffmpeg(proc, err_f, "3D single", had_exc, out_mp4)
     finally:
         plt.close(fig)
+    return True
 
 
 def render_single_2d_video(
     bundle: Dict[str, Any], rollout: Dict[str, Any], eval_seed: int,
     out_mp4: Path, ffmpeg: str, fps: int = 12, dpi: int = 100, phys_digest: str = "",
-) -> None:
+) -> bool:
     """Render one standalone Light-Studio 2D top-down + live telemetry HD (1280x720) MP4 clip."""
-    _check_vid_args(fps, dpi)
+    fps, dpi = _check_vid_args(fps, dpi)
     scene, frames, algo = rollout["scene"], rollout["frames"], str(bundle.get("algo") or "unknown")
     if not frames:
         raise ValueError(f"render_single_2d_video({algo}): rollout contains no frames")
@@ -445,3 +457,4 @@ def render_single_2d_video(
                     _close_ffmpeg(proc, err_f, "2D single", had_exc, out_mp4)
     finally:
         plt.close(fig)
+    return True

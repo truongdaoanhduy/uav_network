@@ -35,7 +35,7 @@ UNC_CMAP = LinearSegmentedColormap.from_list(
 
 
 def _safe_float(val: Any, default: float = 0.0) -> float:
-    if isinstance(val, (bool, np.bool_)): return default
+    if isinstance(val, (bool, np.bool_)) or (isinstance(val, np.ndarray) and val.ndim == 0 and val.dtype == bool): return default
     try:
         v = float(val)
         return v if np.isfinite(v) else default
@@ -46,11 +46,11 @@ def _safe_float(val: Any, default: float = 0.0) -> float:
 def _filter_buildings(scene: Dict[str, Any], need_h: bool = False) -> List[Tuple[float, ...]]:
     out: List[Tuple[float, ...]] = []
     min_len = 5 if need_h else 4
-    for b in (() if (raw := scene.get("buildings")) is None else raw):
+    for b in (raw if isinstance((raw := scene.get("buildings")), (list, tuple, np.ndarray)) and getattr(raw, "ndim", 1) > 0 else ()):
         if not isinstance(b, (list, tuple, np.ndarray)) or getattr(b, "ndim", 1) == 0 or len(b) < min_len:
             continue
         try:
-            vals = tuple(float(b[i]) for i in range(min_len))
+            vals = tuple(_safe_float(b[i], float("nan")) for i in range(min_len))
         except (TypeError, ValueError, OverflowError):
             continue
         if all(np.isfinite(v) for v in vals) and 0.0 < vals[2] <= 1e4 and 0.0 < vals[3] <= 1e4 and (not need_h or 0.0 < vals[4] <= 1e4):
@@ -60,11 +60,11 @@ def _filter_buildings(scene: Dict[str, Any], need_h: bool = False) -> List[Tuple
 
 def _filter_blackouts(scene: Dict[str, Any]) -> List[Tuple[float, float, float]]:
     out: List[Tuple[float, float, float]] = []
-    for item in (() if (raw := scene.get("blackouts")) is None else raw):
+    for item in (raw if isinstance((raw := scene.get("blackouts")), (list, tuple, np.ndarray)) and getattr(raw, "ndim", 1) > 0 else ()):
         if not isinstance(item, (list, tuple, np.ndarray)) or getattr(item, "ndim", 1) == 0 or len(item) < 3:
             continue
         try:
-            bx, by, br = float(item[0]), float(item[1]), float(item[2])
+            bx, by, br = (_safe_float(item[i], float("nan")) for i in range(3))
         except (TypeError, ValueError, OverflowError):
             continue
         if np.isfinite(bx) and np.isfinite(by) and np.isfinite(br) and 0.0 < br <= 1e4:
@@ -122,7 +122,7 @@ def _as_confirmed_mask(raw: Any, n_targets: int) -> np.ndarray:
         if isinstance(v, (bool, np.bool_)):
             out[i] = bool(v)
         elif isinstance(v, str):
-            out[i] = v.strip().lower() in ("1", "true", "yes")
+            out[i] = v.strip().lower() in ("1", "true", "yes") or _safe_float(v, 0.0) != 0.0
         elif v is not None:
             out[i] = (int(v) != 0) if isinstance(v, (int, np.integer)) else (_safe_float(v, 0.0) != 0.0)
     return out
@@ -376,7 +376,7 @@ class Scene3DArtist:
         pos_hist = np.asarray(pos_hist, dtype=float)
         if pos_hist.ndim != 3 or pos_hist.shape[0] == 0 or pos_hist.shape[2] < 2:
             raise ValueError(f"Expected pos_hist with shape (T>=1, N, >=2), got {pos_hist.shape}")
-        idx = max(0, min(int(idx), pos_hist.shape[0] - 1))
+        idx = 0 if isinstance(idx, (bool, np.bool_)) else max(0, min(int(_safe_float(idx, 0.0)), pos_hist.shape[0] - 1))
         i0 = max(0, idx - 38)
         pos = _as_pos_xy(fr.get("pos_xy"))
         dest = _as_dest_int(fr.get("dest"))
@@ -436,7 +436,7 @@ class Scene3DArtist:
                 arr.set_data_3d(_empty, _empty, _empty)
             self.fov_cones[u].set_verts([])
 
-        self.ax.view_init(elev=elev, azim=azim)
+        if np.isfinite(e := _safe_float(elev, float("nan"))) and np.isfinite(a := _safe_float(azim, float("nan"))): self.ax.view_init(elev=e, azim=a)
 
 
 def _draw_visual_legend_card(ax_leg, n_buildings: int, n_blackouts: int) -> None:

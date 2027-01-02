@@ -253,7 +253,7 @@ def _run_warp_rollout(bundle: Dict[str, Any], eval_seed: int, device: torch.devi
         try:
             close_world_v424(env)
         finally:
-            if device.type == "cuda":
+            if str(device).startswith("cuda"):
                 torch.cuda.empty_cache()
 
 
@@ -346,19 +346,20 @@ def main() -> None:
     p.add_argument("--zip", action="store_true", help="Optional: also bundle all MP4s into one ZIP")
     args = p.parse_args()
 
-    if args.device == "cuda" and not torch.cuda.is_available():
-        raise RuntimeError("--device cuda requested, but CUDA is not available.")
-    device = torch.device(("cuda" if torch.cuda.is_available() else "cpu") if args.device == "auto" else args.device)
     algos = list(dict.fromkeys(a.strip().lower() for a in args.algos.split(",") if a.strip()))
     if not algos:
         raise ValueError("--algos must specify at least 1 algorithm")
-    if len(algos) > 5:
-        raise ValueError(f"--algos supports at most 5 unique algorithms, got {len(algos)}: {algos}")
+    bad_algos = [a for a in algos if a not in ALGO_LABELS]
+    if bad_algos:
+        raise ValueError(f"--algos contains unsupported algorithm(s): {bad_algos}; allowed={sorted(ALGO_LABELS)}")
     _check_vid_args(args.fps, args.dpi)
     if args.max_steps < 0 or args.workers < 0:
         raise ValueError(f"Invalid render params: max_steps={args.max_steps}, workers={args.workers}")
     if not HAS_WARP:
         raise RuntimeError("NVIDIA Warp is required to run V425 rollout visualization.")
+    if args.device == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError("--device cuda requested, but CUDA is not available.")
+    device = torch.device(("cuda" if torch.cuda.is_available() else "cpu") if args.device == "auto" else args.device)
     out_dir = Path(args.out_dir); out_dir.mkdir(parents=True, exist_ok=True)
     cache_dir = Path(args.cache_dir); cache_dir.mkdir(parents=True, exist_ok=True)
     ffmpeg = _find_ffmpeg()
