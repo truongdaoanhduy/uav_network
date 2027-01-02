@@ -97,8 +97,10 @@ def _test_ref_str(bundle: Dict[str, Any]) -> str:
 
 
 def _format_viol(fr: Dict[str, Any]) -> str:
-    cum = int(fr["safety_viol"])
-    step_v = int(fr.get("step_safety_viol", 0))
+    raw_cum = fr.get("safety_viol", 0)
+    raw_step = fr.get("step_safety_viol", 0)
+    cum = int(raw_cum) if raw_cum is not None and np.isfinite(raw_cum) else 0
+    step_v = int(raw_step) if raw_step is not None and np.isfinite(raw_step) else 0
     return f"{cum:3d} (+{step_v})" if step_v > 0 else f"{cum:3d}"
 
 
@@ -127,10 +129,11 @@ def render_single_3d_video(
         raise ValueError(f"render_single_3d_video({algo}): rollout contains no frames")
     label = ALGO_LABELS.get(algo, algo.upper())
     n_steps = len(frames) - 1
+    n_targets = max(1, len(scene["targets_xy"]))
 
     fig = plt.figure(figsize=(12.8, 7.2), dpi=dpi, facecolor=BG_FIG)
     try:
-        ax3d = fig.add_axes([0.02, 0.11, 0.96, 0.77], projection="3d", facecolor=BG_FIG)
+        ax3d = fig.add_axes([0.02, 0.125, 0.96, 0.745], projection="3d", facecolor=BG_FIG)
         artist3d = Scene3DArtist(ax3d, scene, frames[0]["gcs_u"], compact=False)
 
         fig.suptitle(
@@ -171,7 +174,7 @@ def render_single_3d_video(
                     pdr = (100.0 * fr["gcs_received"] / fr["gcs_offered"]) if fr["gcs_offered"] > 0 else 0.0
                     hud.set_text(
                         f"Step {t_i:3d}/{n_steps}   |   Return: {fr['cum_return']:+8.1f}   |   "
-                        f"Confirmed: {fr['confirmed_count']:2d}/25   |   GCS Unc: {fr['unc_sum']:5.1f}   |   "
+                        f"Confirmed: {fr['confirmed_count']:2d}/{n_targets}   |   GCS Unc: {fr['unc_sum']:5.1f}   |   "
                         f"Cum Viol: {_format_viol(fr)}   |   GCS RX/Off: {fr['gcs_received']}/{fr['gcs_offered']} ({pdr:4.1f}%)"
                     )
                     fig.canvas.draw()
@@ -200,6 +203,7 @@ def render_single_2d_video(
     label = ALGO_LABELS.get(algo, algo.upper())
     n_steps = len(frames) - 1
     fov_r = float(scene["fov_radius_m"])
+    n_targets = max(1, len(scene["targets_xy"]))
 
     fig = plt.figure(figsize=(12.8, 7.2), dpi=dpi, facecolor=BG_FIG)
     try:
@@ -230,7 +234,7 @@ def render_single_2d_video(
         ax2d.set_title("2D Uncertainty Map, UAV FOVs, No-RF Zones & RF Links",
                        color=TEXT_PRIMARY, fontsize=9.6, fontweight="bold", pad=6)
 
-        ax_m.set_xlim(0, max(1, n_steps)); ax_m.set_ylim(0, 26); ax_m2.set_ylim(0, 410)
+        ax_m.set_xlim(0, max(1, n_steps)); ax_m.set_ylim(0, n_targets + 1); ax_m2.set_ylim(0, 410)
         ax_m.set_xlabel("Warp Step t (dt = 1.0 s)", color=TEXT_PRIMARY, fontsize=8.5, fontweight="bold")
         ax_m.set_ylabel("Confirmed Targets", color="#16a34a", fontsize=8.5, fontweight="bold")
         ax_m2.set_ylabel("GCS Uncertainty Sum", color="#0284c7", fontsize=8.5, fontweight="bold")
@@ -261,10 +265,11 @@ def render_single_2d_video(
         fig.text(0.5, 0.016, f"{_test_ref_str(bundle)}   |   Physics Digest: {phys_digest}",
                  color=TEXT_MUTED, fontsize=7.8, ha="center")
 
-        txy = scene["targets_xy"]
+        txy = np.asarray(scene["targets_xy"], dtype=float).reshape(-1, 2)
+        blackouts = scene["blackouts"]
         sc_un = ax2d.scatter([], [], color="#ea580c", marker="^", s=30, edgecolors="#7c2d12", lw=0.4, alpha=0.95, zorder=7)
         sc_ok = ax2d.scatter([], [], color="#16a34a", marker="*", s=82, edgecolors="#052e16", lw=0.45, zorder=8)
-        trails, pts, links, fov_patches = [], [], [], []
+        trails, pts, links, fov_patches, blk_warn = [], [], [], [], []
         for u in range(6):
             c = UAV_COLORS[u]
             fp = Circle((0.0, 0.0), fov_r, fc=c, ec=c, lw=1.0, alpha=0.18, zorder=5)
@@ -272,6 +277,7 @@ def render_single_2d_video(
             fov_patches.append(fp)
             trails.append(ax2d.plot([], [], color=c, lw=1.4, alpha=0.78, zorder=7)[0])
             pts.append(ax2d.plot([], [], marker="o", ms=6.0, color=c, mec="#0f172a", mew=0.65, ls="", zorder=9)[0])
+            blk_warn.append(ax2d.plot([], [], marker="o", ms=11.0, mfc="none", mec="#dc2626", mew=1.8, ls="", zorder=10)[0])
             links.append(ax2d.plot([], [], lw=1.7, alpha=0.92, zorder=8)[0])
 
         fig.canvas.draw()
@@ -300,7 +306,12 @@ def render_single_2d_video(
                         fov_patches[u].center = (px, py)
                         trails[u].set_data(pos_hist[i0 : idx + 1, u, 0], pos_hist[i0 : idx + 1, u, 1])
                         pts[u].set_data([px], [py])
-                        d_u = int(dest[u])
+                        in_blk = any((px - bx) ** 2 + (py - by) ** 2 <= br ** 2 for bx, by, br in blackouts)
+                        if in_blk:
+                            blk_warn[u].set_data([px], [py])
+                        else:
+                            blk_warn[u].set_data([], [])
+                        d_u = int(dest[u]) if np.isfinite(dest[u]) else -1
                         if d_u == 6:
                             links[u].set(color="#16a34a", ls="-"); links[u].set_data([px, 0.0], [py, 0.0])
                         elif 0 <= d_u < 6 and d_u != u:
@@ -312,7 +323,7 @@ def render_single_2d_video(
                     pdr = (100.0 * fr["gcs_received"] / fr["gcs_offered"]) if fr["gcs_offered"] > 0 else 0.0
                     hud.set_text(
                         f"Step {t_i:3d}/{n_steps}   |   Return: {fr['cum_return']:+8.1f}   |   "
-                        f"Confirmed: {fr['confirmed_count']:2d}/25   |   GCS Unc: {fr['unc_sum']:5.1f}   |   "
+                        f"Confirmed: {fr['confirmed_count']:2d}/{n_targets}   |   GCS Unc: {fr['unc_sum']:5.1f}   |   "
                         f"Cum Viol: {_format_viol(fr)}   |   GCS RX/Off: {fr['gcs_received']}/{fr['gcs_offered']} ({pdr:4.1f}%)"
                     )
                     fig.canvas.draw()

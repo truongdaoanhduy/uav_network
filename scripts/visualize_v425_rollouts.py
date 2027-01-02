@@ -194,6 +194,7 @@ def _run_warp_rollout(bundle: Dict[str, Any], eval_seed: int, device: torch.devi
             dest_arr: np.ndarray,
             gcs_off: int,
             gcs_rx: int,
+            cum_viol: int,
             step_viol: int,
             done_flag: bool,
         ):
@@ -211,25 +212,27 @@ def _run_warp_rollout(bundle: Dict[str, Any], eval_seed: int, device: torch.devi
                 "step": step_i, "pos_xy": w.buffers["pos_xy"].numpy()[0].copy(), "gcs_u": gcs_u,
                 "confirmed_mask": confirmed_mask, "confirmed_count": int(confirmed_mask.sum()),
                 "unc_sum": float(gcs_u.sum()), "cum_return": float(cum_ret),
-                "safety_viol": int(cum_safety_viol), "step_safety_viol": int(step_viol),
+                "safety_viol": int(cum_viol), "step_safety_viol": int(step_viol),
                 "dest": dest_arr.copy(), "gcs_tx_cum": int(cum_gcs_tx),
                 "gcs_offered": int(gcs_off), "gcs_received": int(gcs_rx), "done": bool(done_flag),
             }
 
-        frames.append(_snap(0, np.full((6,), -1, dtype=np.int32), 0, 0, 0, False))
+        frames.append(_snap(0, np.full((6,), -1, dtype=np.int32), 0, 0, 0, 0, False))
         active = True
         for t in range(1, steps + 1):
             if active:
                 with torch.inference_mode():
                     cont, disc = agent_act(model, obs, deterministic=True)
                 _, reward, _term, _trunc, done, info = env.step(cont, disc, auto_reset=False)
-                cum_ret += float(reward[0].item())
-                cum_gcs_tx += int(round(float(info["gcs_tx_count"][0].item())))
                 if str(w.device).startswith("cuda"):
                     wp.synchronize_device(w.device)
+                cum_ret += float(reward[0].item())
+                cum_gcs_tx += int(round(float(info["gcs_tx_count"][0].item())))
+                # zhang_violations is a per-step counter; accumulate monotonically across active steps
                 step_viol = int(w.buffers["zhang_violations"].numpy()[0].sum())
                 cum_safety_viol += step_viol
                 dest = w.network._dest_buf.numpy()[0].astype(np.int32)
+                # pdr_gcs_offered / pdr_gcs_received are cumulative episode counters
                 g_off = int(round(float(info["gcs_offered"][0].item())))
                 g_rx = int(round(float(info["gcs_received"][0].item())))
                 active = not bool(done[0].item())
@@ -238,7 +241,7 @@ def _run_warp_rollout(bundle: Dict[str, Any], eval_seed: int, device: torch.devi
                 step_viol = 0
                 dest = np.full((6,), -1, dtype=np.int32)
                 g_off, g_rx = frames[-1]["gcs_offered"], frames[-1]["gcs_received"]
-            frames.append(_snap(t, dest, g_off, g_rx, step_viol, not active))
+            frames.append(_snap(t, dest, g_off, g_rx, cum_safety_viol, step_viol, not active))
         return {"scene": scene, "frames": frames, "horizon": steps}
     finally:
         del model
@@ -256,9 +259,12 @@ def _save_comparison_png(results: List[Dict[str, Any]], eval_seed: int, out_png:
         if not item["rollout"]["frames"]:
             raise ValueError(f"_save_comparison_png({item['algo']}): rollout contains no frames")
     out_png.parent.mkdir(parents=True, exist_ok=True)
-    fig, axes = plt.subplots(1, len(results), figsize=(4.2 * len(results), 4.6), dpi=130, facecolor=BG_FIG)
+    n_res = len(results)
+    fig_w = max(8.8, 4.2 * n_res)
+    fig_h = 5.0 if n_res <= 2 else 4.6
+    fig, axes = plt.subplots(1, n_res, figsize=(fig_w, fig_h), dpi=130, facecolor=BG_FIG)
     try:
-        axes = [axes] if len(results) == 1 else list(axes)
+        axes = [axes] if n_res == 1 else list(axes)
         for ax, item in zip(axes, results):
             scene, frames = item["rollout"]["scene"], item["rollout"]["frames"]
             fr = frames[-1]
@@ -275,7 +281,9 @@ def _save_comparison_png(results: List[Dict[str, Any]], eval_seed: int, out_png:
                 )
             for u in range(6):
                 ax.plot(pos_hist[:, u, 0], pos_hist[:, u, 1], color=UAV_COLORS[u], lw=1.15, alpha=0.85)
-            txy, ok = scene["targets_xy"], np.asarray(fr["confirmed_mask"], dtype=bool)
+            txy = np.asarray(scene["targets_xy"], dtype=float).reshape(-1, 2)
+            n_tgt = max(1, len(txy))
+            ok = np.asarray(fr["confirmed_mask"], dtype=bool)
             ax.scatter(txy[~ok, 0], txy[~ok, 1], color="#ea580c", marker="^", s=20, edgecolors="#ffffff", lw=0.4)
             ax.scatter(txy[ok, 0], txy[ok, 1], color="#16a34a", marker="*", s=54, edgecolors="#052e16", lw=0.4)
             ax.scatter([0.0], [0.0], color="#f59e0b", marker="D", s=44, edgecolors="#78350f", lw=0.8)
@@ -286,20 +294,27 @@ def _save_comparison_png(results: List[Dict[str, Any]], eval_seed: int, out_png:
             lbl = ALGO_LABELS.get(item["algo"], item["algo"].upper())
             ax.set_title(
                 f"{lbl} (step {item['best_step']})\n"
-                f"Ret {fr['cum_return']:+.0f} | Tgt {fr['confirmed_count']}/25 | Unc {fr['unc_sum']:.0f} | Viol {fr['safety_viol']}",
+                f"Ret {fr['cum_return']:+.0f} | Tgt {fr['confirmed_count']}/{n_tgt} | Unc {fr['unc_sum']:.0f} | Viol {fr['safety_viol']}",
                 color=TEXT_PRIMARY, fontsize=8.6, fontweight="bold", pad=5,
             )
         fig.suptitle(
             f"V425 Best Checkpoints — Identical Held-Out Warp World (Seed {eval_seed})",
-            color=TEXT_PRIMARY, fontsize=12, fontweight="bold", y=0.98,
+            color=TEXT_PRIMARY, fontsize=10.8 if n_res <= 2 else 12.0, fontweight="bold", y=0.98,
+        )
+        footer_txt = (
+            "Light Blue/White Floor = DS Uncertainty (Blue = Unexplored, White = Explored)  |  Red Hatched = No-RF Blackout\n"
+            "Orange ▲ = Pending Target  |  Green ★ = Confirmed Target  |  Viol = Cumulative Safety Violations"
+            if n_res <= 2
+            else (
+                "Light Blue/White Floor = DS Uncertainty (Blue = Unexplored, White = Explored)  |  "
+                "Red Hatched = No-RF Blackout  |  Orange ▲ = Pending  |  Green ★ = Confirmed  |  Viol = Cumulative Safety Violations"
+            )
         )
         fig.text(
-            0.5, 0.015,
-            "Light Blue/White Floor = DS Uncertainty (Blue = Unexplored, White = Explored)  |  "
-            "Red Hatched = No-RF Blackout  |  Orange ▲ = Pending  |  Green ★ = Confirmed  |  Viol = Cumulative Safety Violations",
-            color=TEXT_MUTED, fontsize=7.6, ha="center", va="bottom",
+            0.5, 0.015, footer_txt,
+            color=TEXT_MUTED, fontsize=7.4 if n_res <= 2 else 7.6, ha="center", va="bottom",
         )
-        fig.tight_layout(rect=[0, 0.04, 1, 0.93])
+        fig.tight_layout(rect=[0, 0.075 if n_res <= 2 else 0.04, 1, 0.93])
         fig.savefig(out_png, facecolor=fig.get_facecolor())
     finally:
         plt.close(fig)

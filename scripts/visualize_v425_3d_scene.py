@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Tuple
 
 import numpy as np
-from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.colors import LinearSegmentedColormap, to_rgba
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
 # High-contrast Light-Studio palette (IEEE / scientific figure clarity)
@@ -109,18 +109,20 @@ class Scene3DArtist:
         cone_ang = np.linspace(0.0, 2.0 * np.pi, self.cone_n, endpoint=False)
         self.cone_cos, self.cone_sin = np.cos(cone_ang), np.sin(cone_ang)
 
-        max_b_h = max((float(b[4]) for b in scene["buildings"]), default=0.0)
-        z_max = max(150.0, self.z_uav + 25.0, max_b_h + 15.0)
+        max_b_h = max((float(b[4]) for b in scene["buildings"] if np.isfinite(b[4])), default=0.0)
+        z_uav_safe = self.z_uav if np.isfinite(self.z_uav) else 60.0
+        self.z_uav = z_uav_safe
+        z_raw = max(150.0, self.z_uav + 25.0, max_b_h + 15.0)
+        z_max = float(np.ceil(z_raw / 10.0) * 10.0)
         ax.set_facecolor(BG_FIG)
         ax.set_xlim(0, 1000)
         ax.set_ylim(0, 1000)
         ax.set_zlim(0, z_max)
+        # Intentional tactical overlay layering: keep floor behind buildings and UAV/FOV/RF readable
         if hasattr(ax, "computed_zorder"):
             ax.computed_zorder = False
-        try:
+        if hasattr(ax, "set_box_aspect"):
             ax.set_box_aspect((1.0, 1.0, 0.36))
-        except Exception:
-            pass
         if compact:
             ax.set_xticks([0, 500, 1000]); ax.set_yticks([0, 500, 1000]); ax.set_zticks([0, z_max * 0.5, z_max])
             ax.tick_params(colors=TEXT_MUTED, labelsize=6.2, pad=-2)
@@ -180,6 +182,8 @@ class Scene3DArtist:
         # 3. Semi-transparent architectural glass 3D buildings (clear obstacles without hiding UAVs/FOV/blackouts)
         b_faces, b_cols = [], []
         for b in scene["buildings"]:
+            if not all(np.isfinite(v) for v in b):
+                continue
             fs, cs = _lit_building_faces(*b)
             b_faces.extend(fs)
             b_cols.extend(cs)
@@ -214,13 +218,20 @@ class Scene3DArtist:
         self.trails, self.drops, self.fov_rings, self.pts, self.arm1, self.arm2, self.links, self.blk_warn = (
             [] for _ in range(8)
         )
+        self.targets_xy = np.asarray(scene["targets_xy"], dtype=float).reshape(-1, 2)
         self.fov_cones: List[Poly3DCollection] = []
+        self.cone_face_rgba: List[Tuple[float, float, float, float]] = []
+        self.cone_edge_rgba: List[Tuple[float, float, float, float]] = []
         for u in range(6):
             c = UAV_COLORS[u]
+            f_rgba = to_rgba(c, 0.17)
+            e_rgba = to_rgba(c, 0.35)
+            self.cone_face_rgba.append(f_rgba)
+            self.cone_edge_rgba.append(e_rgba)
             # Solid translucent 3D FOV cone + ground footprint disk
             cone_poly = Poly3DCollection(
-                [], facecolors=c, edgecolors=c,
-                linewidths=0.35 if not compact else 0.25, alpha=0.17, zsort="average", zorder=7,
+                [], facecolors=f_rgba, edgecolors=e_rgba,
+                linewidths=0.35 if not compact else 0.25, zsort="average", zorder=7,
             )
             ax.add_collection3d(cone_poly)
             self.fov_cones.append(cone_poly)
@@ -247,28 +258,38 @@ class Scene3DArtist:
 
     def update(self, fr: Dict[str, Any], pos_hist: np.ndarray, idx: int, azim: float, elev: float = 29.0) -> None:
         self._set_floor_colors(fr["gcs_u"])
-        txy = self.scene["targets_xy"]
+        txy = self.targets_xy
         ok = np.asarray(fr["confirmed_mask"], dtype=bool)
         un = ~ok
         ux, uy, ox, oy = txy[un, 0], txy[un, 1], txy[ok, 0], txy[ok, 1]
         self.line_un.set_data_3d(ux, uy, np.full(ux.shape, 4.0, dtype=float))
         self.line_ok.set_data_3d(ox, oy, np.full(ox.shape, 6.0, dtype=float))
 
+        pos_hist = np.asarray(pos_hist, dtype=float)
         idx = max(0, min(int(idx), len(pos_hist) - 1))
         i0 = max(0, idx - 38)
-        pos, dest = fr["pos_xy"], fr["dest"]
+        pos, dest = np.asarray(fr["pos_xy"], dtype=float), fr["dest"]
         blackouts = self.scene["blackouts"]
         arm = 16.0 if self.compact else 20.0
         _empty = np.empty(0, dtype=float)
         for u in range(6):
             px, py = float(pos[u, 0]), float(pos[u, 1])
+            if not (np.isfinite(px) and np.isfinite(py)):
+                for arr in (self.trails[u], self.drops[u], self.fov_rings[u], self.arm1[u], self.arm2[u], self.pts[u], self.blk_warn[u], self.links[u]):
+                    arr.set_data_3d(_empty, _empty, _empty)
+                self.fov_cones[u].set_verts([])
+                continue
             tx_h, ty_h = pos_hist[i0 : idx + 1, u, 0], pos_hist[i0 : idx + 1, u, 1]
+            fin = np.isfinite(tx_h) & np.isfinite(ty_h)
+            tx_h, ty_h = tx_h[fin], ty_h[fin]
             self.trails[u].set_data_3d(tx_h, ty_h, np.full(tx_h.shape, self.z_uav, dtype=float))
             self.drops[u].set_data_3d([px, px], [py, py], [1.4, self.z_uav])
             self.fov_rings[u].set_data_3d(
                 px + self.fov_r * self.cos_t, py + self.fov_r * self.sin_t, np.full_like(self.theta, 1.5)
             )
             self.fov_cones[u].set_verts(_fov_cone_verts(px, py, self.z_uav, self.fov_r, self.cone_cos, self.cone_sin))
+            self.fov_cones[u].set_facecolor(self.cone_face_rgba[u])
+            self.fov_cones[u].set_edgecolor(self.cone_edge_rgba[u])
             self.arm1[u].set_data_3d([px - arm, px + arm], [py - arm, py + arm], [self.z_uav, self.z_uav])
             self.arm2[u].set_data_3d([px - arm, px + arm], [py + arm, py - arm], [self.z_uav, self.z_uav])
             self.pts[u].set_data_3d([px], [py], [self.z_uav])
@@ -279,14 +300,17 @@ class Scene3DArtist:
             else:
                 self.blk_warn[u].set_data_3d(_empty, _empty, _empty)
 
-            d_u = int(dest[u])
+            d_u = int(dest[u]) if np.isfinite(dest[u]) else -1
             if d_u == 6:
                 self.links[u].set(color="#16a34a", ls="-")
                 self.links[u].set_data_3d([px, 0.0], [py, 0.0], [self.z_uav, 36.0])
             elif 0 <= d_u < 6 and d_u != u:
                 qx, qy = float(pos[d_u, 0]), float(pos[d_u, 1])
-                self.links[u].set(color="#0284c7", ls="--")
-                self.links[u].set_data_3d([px, qx], [py, qy], [self.z_uav, self.z_uav])
+                if np.isfinite(qx) and np.isfinite(qy):
+                    self.links[u].set(color="#0284c7", ls="--")
+                    self.links[u].set_data_3d([px, qx], [py, qy], [self.z_uav, self.z_uav])
+                else:
+                    self.links[u].set_data_3d(_empty, _empty, _empty)
             else:
                 self.links[u].set_data_3d(_empty, _empty, _empty)
 
