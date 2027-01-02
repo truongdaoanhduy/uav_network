@@ -123,7 +123,7 @@ def _as_confirmed_mask(raw: Any, n_targets: int) -> np.ndarray:
         elif isinstance(v, str):
             out[i] = v.strip().lower() in ("1", "true", "yes")
         elif v is not None:
-            out[i] = _safe_float(v, 0.0) != 0.0
+            out[i] = (int(v) != 0) if isinstance(v, (int, np.integer)) else (_safe_float(v, 0.0) != 0.0)
     return out
 
 

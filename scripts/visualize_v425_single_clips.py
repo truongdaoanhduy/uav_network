@@ -113,12 +113,12 @@ def _close_ffmpeg(proc: subprocess.Popen, err_f, label: str, had_exc: bool, out_
 
 
 def _check_vid_args(fps: Any, dpi: Any) -> None:
-    for name, val in (("fps", fps), ("dpi", dpi)):
+    for name, val, lo, hi in (("fps", fps, 1e-3, 240.0), ("dpi", dpi, 10.0, 600.0)):
         if isinstance(val, (bool, np.bool_)):
-            raise ValueError(f"{name} must be finite and > 0, got {val!r}")
+            raise ValueError(f"{name} must be finite in [{lo}, {hi}], got {val!r}")
         v = _safe_float(val, float("nan"))
-        if not (math.isfinite(v) and v > 0.0):
-            raise ValueError(f"{name} must be finite and > 0, got {val!r}")
+        if not (math.isfinite(v) and lo <= v <= hi):
+            raise ValueError(f"{name} must be finite in [{lo}, {hi}], got {val!r}")
 
 
 def _finite_in(val: Any, lo: float, hi: float, default: float = np.nan) -> float:
@@ -127,15 +127,17 @@ def _finite_in(val: Any, lo: float, hi: float, default: float = np.nan) -> float
 
 
 def _safe_int(val: Any, default: int = 0) -> int:
+    if isinstance(val, (bool, np.bool_)):
+        return default
     try:
         v = float(val)
-        return int(v) if np.isfinite(v) else default
-    except (TypeError, ValueError):
+        return int(round(v)) if math.isfinite(v) else default
+    except (TypeError, ValueError, OverflowError):
         return default
 
 
 def _safe_step(fr: Dict[str, Any], idx: int) -> int:
-    return _safe_int(fr.get("step", idx), idx)
+    return max(-10**9, min(10**9, _safe_int(fr.get("step", idx), idx)))
 
 
 def _test_ref_str(bundle: Dict[str, Any]) -> str:
@@ -224,12 +226,12 @@ def render_single_3d_video(
                 proc = _open_ffmpeg(ffmpeg, cw, ch, fps, out_mp4, err_f)
                 for idx, fr in enumerate(frames):
                     t_i = steps_seq[idx]
-                    azim = -58.0 + 0.34 * t_i
-                    elev = 28.0 + 3.5 * math.sin(2.0 * math.pi * (t_i - step_min) / step_span)
+                    azim = -58.0 + 0.34 * (t_i % 18000)
+                    elev = 28.0 + 3.5 * math.sin(2.0 * math.pi * ((t_i - step_min) / step_span))
                     artist3d.update(fr, pos_hist, idx, azim=azim, elev=elev)
                     g_off = _safe_int(fr.get("gcs_offered", 0), 0)
                     g_rx = _safe_int(fr.get("gcs_received", 0), 0)
-                    pdr = (100.0 * g_rx / g_off) if g_off > 0 else 0.0
+                    pdr = (100.0 * (g_rx / g_off)) if g_off > 0 else 0.0
                     hud.set_text(
                         f"Step {t_i:3d}/{step_max}   |   Return: {_safe_float(fr.get('cum_return')):+8.1f}   |   "
                         f"Confirmed: {_safe_int(fr.get('confirmed_count')):2d}/{n_targets}   |   GCS Unc: {_safe_float(fr.get('unc_sum')):5.1f}   |   "
@@ -374,10 +376,10 @@ def render_single_2d_video(
                     hist_unc.append(_finite_in(fr.get("unc_sum"), 0.0, 1e12))
                     im_u.set_data(_as_gcs_u_2d(fr.get("gcs_u")))
                     ok = _as_confirmed_mask(fr.get("confirmed_mask"), txy.shape[0])
-                    un = ~ok
-                    ux, uy, ox, oy = txy[un, 0], txy[un, 1], txy[ok, 0], txy[ok, 1]
-                    sc_un.set_offsets(np.column_stack([ux, uy]) if len(ux) else np.empty((0, 2)))
-                    sc_ok.set_offsets(np.column_stack([ox, oy]) if len(ox) else np.empty((0, 2)))
+                    fin_t = np.isfinite(txy[:, 0]) & np.isfinite(txy[:, 1])
+                    un, ok_f = (~ok) & fin_t, ok & fin_t
+                    sc_un.set_offsets(txy[un] if un.any() else np.empty((0, 2)))
+                    sc_ok.set_offsets(txy[ok_f] if ok_f.any() else np.empty((0, 2)))
                     i0 = max(0, idx - 40)
                     pos = _as_pos_xy(fr.get("pos_xy"))
                     dest = _as_dest_int(fr.get("dest"))
@@ -424,7 +426,7 @@ def render_single_2d_video(
                     line_tgt.set_data(hist_t, hist_tgt); line_unc.set_data(hist_t, hist_unc)
                     g_off = _safe_int(fr.get("gcs_offered", 0), 0)
                     g_rx = _safe_int(fr.get("gcs_received", 0), 0)
-                    pdr = (100.0 * g_rx / g_off) if g_off > 0 else 0.0
+                    pdr = (100.0 * (g_rx / g_off)) if g_off > 0 else 0.0
                     hud.set_text(
                         f"Step {t_i:3d}/{step_max}   |   Return: {_safe_float(fr.get('cum_return')):+8.1f}   |   "
                         f"Confirmed: {_safe_int(fr.get('confirmed_count')):2d}/{n_targets}   |   GCS Unc: {_safe_float(fr.get('unc_sum')):5.1f}   |   "

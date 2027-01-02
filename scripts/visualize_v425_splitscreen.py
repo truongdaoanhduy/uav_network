@@ -72,7 +72,7 @@ def render_splitscreen_3d_video(
     fig_w, fig_h = (19.2, 10.8) if use_grid2x3 else (14.4, 7.6)
     fig = plt.figure(figsize=(fig_w, fig_h), dpi=dpi, facecolor=BG_FIG)
     try:
-        steps_seq = [_safe_step(results[0]["rollout"]["frames"][i], i) for i in range(n_frames)]
+        steps_seq = [max(_safe_step(it["rollout"]["frames"][i], i) for it in results) for i in range(n_frames)]
         step_min = min(steps_seq) if steps_seq else 0
         step_max = max(steps_seq) if steps_seq else max(0, n_frames - 1)
         step_span = max(1, step_max - step_min)
@@ -95,10 +95,11 @@ def render_splitscreen_3d_video(
             frames = item["rollout"]["frames"]
             pos_hist = _build_pos_hist(frames[:n_frames])
             artist3d = Scene3DArtist(ax, scene, frames[0].get("gcs_u"), compact=True)
-            lbl = ALGO_LABELS.get(item["algo"], item["algo"].upper())
+            algo = str(item.get("algo") or "unknown")
+            lbl = ALGO_LABELS.get(algo, algo.upper())
             title = ax.set_title("", color=TEXT_PRIMARY, fontsize=10.0, fontweight="bold", pad=3)
             panels.append({
-                "algo": item["algo"], "lbl": lbl, "best_step": item.get("best_step", "?"),
+                "algo": algo, "lbl": lbl, "best_step": item.get("best_step", "?"),
                 "n_targets": max(1, artist3d.targets_xy.shape[0]),
                 "frames": frames, "pos_hist": pos_hist, "artist3d": artist3d, "title": title,
             })
@@ -128,8 +129,8 @@ def render_splitscreen_3d_video(
                     banner.set_text(
                         f"NVIDIA Warp FP32 — 3D Synchronized {n}-Algorithm Rollout  •  Step {step_disp:3d}/{step_max}  •  Held-Out Seed {eval_seed}"
                     )
-                    azim = -58.0 + 0.34 * step_disp
-                    elev = 28.0 + 3.5 * math.sin(2.0 * math.pi * (step_disp - step_min) / step_span)
+                    azim = -58.0 + 0.34 * (step_disp % 18000)
+                    elev = 28.0 + 3.5 * math.sin(2.0 * math.pi * ((step_disp - step_min) / step_span))
                     for pn in panels:
                         fr = pn["frames"][idx]
                         pn["artist3d"].update(fr, pn["pos_hist"], idx, azim=azim, elev=elev)
@@ -225,7 +226,7 @@ def render_comparison_telemetry_video(
         legend_handles = []
         pt_kw = {"marker": "o", "ms": 4.5} if n_frames == 1 else {}
         for i, item in enumerate(results):
-            algo = item["algo"]
+            algo = str(item.get("algo") or "unknown")
             lbl = f"{ALGO_LABELS.get(algo, algo.upper())} (step {item.get('best_step', '?')})"
             c = ALGO_COLORS.get(algo, "#0284c7")
             lines_tgt[i] = ax_tgt.plot([], [], color=c, lw=2.3, label=lbl, **pt_kw)[0]
@@ -310,7 +311,7 @@ def render_splitscreen_2d_video(
         axes = list(axes)
         fig.subplots_adjust(left=0.012, right=0.988, top=0.78, bottom=bot_pad, wspace=0.08)
 
-        steps_seq = [_safe_step(results[0]["rollout"]["frames"][i], i) for i in range(n_frames)]
+        steps_seq = [max(_safe_step(it["rollout"]["frames"][i], i) for it in results) for i in range(n_frames)]
         step_max = max(steps_seq) if steps_seq else max(0, n_frames - 1)
         banner = fig.suptitle(
             f"NVIDIA Warp FP32 — 2D Synchronized {n}-Algorithm Rollout  •  Step {steps_seq[0]:3d}/{step_max}  •  Held-Out Seed {eval_seed}",
@@ -360,7 +361,8 @@ def render_splitscreen_2d_video(
                 pts.append(ax.plot([], [], marker="o", ms=5.0, color=c, mec="#0f172a", mew=0.5, ls="", zorder=9)[0])
                 blk_warn.append(ax.plot([], [], marker="o", ms=9.0, mfc="none", mec="#dc2626", mew=1.6, ls="", zorder=10)[0])
                 links.append(ax.plot([], [], lw=1.4, alpha=0.92, zorder=8)[0])
-            lbl = ALGO_LABELS.get(item["algo"], item["algo"].upper())
+            algo = str(item.get("algo") or "unknown")
+            lbl = ALGO_LABELS.get(algo, algo.upper())
             title = ax.set_title("", color=TEXT_PRIMARY, fontsize=9.2, fontweight="bold", pad=6)
             panels.append({
                 "lbl": lbl, "best_step": item.get("best_step", "?"), "frames": frames,
@@ -392,9 +394,10 @@ def render_splitscreen_2d_video(
                         pn["im_u"].set_data(_as_gcs_u_2d(fr.get("gcs_u")))
                         txy = pn["targets_xy"]
                         ok = _as_confirmed_mask(fr.get("confirmed_mask"), txy.shape[0])
-                        un = ~ok
+                        fin_t = np.isfinite(txy[:, 0]) & np.isfinite(txy[:, 1])
+                        un, ok_f = (~ok) & fin_t, ok & fin_t
                         pn["sc_un"].set_offsets(txy[un] if un.any() else np.empty((0, 2)))
-                        pn["sc_ok"].set_offsets(txy[ok] if ok.any() else np.empty((0, 2)))
+                        pn["sc_ok"].set_offsets(txy[ok_f] if ok_f.any() else np.empty((0, 2)))
                         pos = _as_pos_xy(fr.get("pos_xy"))
                         dest = _as_dest_int(fr.get("dest"))
                         ph = pn["pos_hist"]
@@ -463,8 +466,11 @@ def render_splitscreen_2d_video(
 def run_render_job(job: Tuple[str, str, Dict[str, Any]]) -> Tuple[str, float, int]:
     """Lightweight spawn-safe render dispatcher (imports zero torch/warp in child workers)."""
     kind, out_mp4_str, kw = job
+    if "out_mp4" in kw:
+        raise ValueError("run_render_job: kw must not include 'out_mp4'")
     t0 = time.perf_counter()
     out_mp4 = Path(out_mp4_str)
+    prev_ns = out_mp4.stat().st_mtime_ns if out_mp4.is_file() else None
     if kind == "single_3d":
         render_single_3d_video(out_mp4=out_mp4, **kw)
     elif kind == "single_2d":
@@ -477,4 +483,5 @@ def run_render_job(job: Tuple[str, str, Dict[str, Any]]) -> Tuple[str, float, in
         render_comparison_telemetry_video(out_mp4=out_mp4, **kw)
     else:
         raise ValueError(f"Unknown render job kind: {kind}")
-    return out_mp4.name, time.perf_counter() - t0, (out_mp4.stat().st_size if out_mp4.is_file() else 0)
+    written = out_mp4.is_file() and (prev_ns is None or out_mp4.stat().st_mtime_ns != prev_ns)
+    return out_mp4.name, time.perf_counter() - t0, (out_mp4.stat().st_size if written else 0)

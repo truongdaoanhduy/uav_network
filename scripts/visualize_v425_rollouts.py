@@ -262,7 +262,7 @@ def _save_comparison_png(results: List[Dict[str, Any]], eval_seed: int, out_png:
         return
     for item in results:
         if not item["rollout"]["frames"]:
-            raise ValueError(f"_save_comparison_png({item['algo']}): rollout contains no frames")
+            raise ValueError(f"_save_comparison_png({item.get('algo', '?')}): rollout contains no frames")
     out_png.parent.mkdir(parents=True, exist_ok=True)
     n_res = len(results)
     fig_w = max(8.8, 4.2 * n_res)
@@ -291,8 +291,9 @@ def _save_comparison_png(results: List[Dict[str, Any]], eval_seed: int, out_png:
             txy = _as_targets_xy(scene.get("targets_xy"))
             n_tgt = max(1, len(txy))
             ok = _as_confirmed_mask(fr.get("confirmed_mask"), txy.shape[0])
-            ax.scatter(txy[~ok, 0], txy[~ok, 1], color="#ea580c", marker="^", s=20, edgecolors="#ffffff", lw=0.4)
-            ax.scatter(txy[ok, 0], txy[ok, 1], color="#16a34a", marker="*", s=54, edgecolors="#052e16", lw=0.4)
+            fin_t = np.isfinite(txy[:, 0]) & np.isfinite(txy[:, 1])
+            ax.scatter(txy[(~ok) & fin_t, 0], txy[(~ok) & fin_t, 1], color="#ea580c", marker="^", s=20, edgecolors="#ffffff", lw=0.4)
+            ax.scatter(txy[ok & fin_t, 0], txy[ok & fin_t, 1], color="#16a34a", marker="*", s=54, edgecolors="#052e16", lw=0.4)
             ax.scatter([0.0], [0.0], color="#f59e0b", marker="D", s=44, edgecolors="#78350f", lw=0.8)
             for sp in ax.spines.values():
                 sp.set_color(BORDER_SUBTLE)
@@ -377,8 +378,8 @@ def main() -> None:
         n_tgt_ro = max(1, len(rollout["scene"]["targets_xy"]))
         print(
             f"[VIS] Rollout {algo.upper()} ({time.perf_counter() - t0:.1f}s) | "
-            f"Ret={last['cum_return']:+.1f} Tgt={last['confirmed_count']}/{n_tgt_ro} "
-            f"Unc={last['unc_sum']:.1f} CumViol={last['safety_viol']}"
+            f"Ret={_safe_float(last.get('cum_return')):+.1f} Tgt={_safe_int(last.get('confirmed_count'))}/{n_tgt_ro} "
+            f"Unc={_safe_float(last.get('unc_sum')):.1f} CumViol={_safe_int(last.get('safety_viol'))}"
         )
         bundles.append((bundle, rollout))
         results.append({"algo": algo, "best_step": bundle["best_step"], "rollout": rollout})
