@@ -38,7 +38,7 @@ def _safe_float(val: Any, default: float = 0.0) -> float:
     try:
         v = float(val)
         return v if np.isfinite(v) else default
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return default
 
 
@@ -46,11 +46,11 @@ def _filter_buildings(scene: Dict[str, Any], need_h: bool = False) -> List[Tuple
     out: List[Tuple[float, ...]] = []
     min_len = 5 if need_h else 4
     for b in (scene.get("buildings") or ()):
-        if not isinstance(b, (list, tuple, np.ndarray)) or len(b) < min_len:
+        if not isinstance(b, (list, tuple, np.ndarray)) or getattr(b, "ndim", 1) == 0 or len(b) < min_len:
             continue
         try:
             vals = tuple(float(b[i]) for i in range(min_len))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             continue
         if all(np.isfinite(v) for v in vals) and 0.0 < vals[2] <= 1e4 and 0.0 < vals[3] <= 1e4 and (not need_h or 0.0 < vals[4] <= 1e4):
             out.append(vals)
@@ -60,11 +60,11 @@ def _filter_buildings(scene: Dict[str, Any], need_h: bool = False) -> List[Tuple
 def _filter_blackouts(scene: Dict[str, Any]) -> List[Tuple[float, float, float]]:
     out: List[Tuple[float, float, float]] = []
     for item in (scene.get("blackouts") or ()):
-        if not isinstance(item, (list, tuple, np.ndarray)) or len(item) < 3:
+        if not isinstance(item, (list, tuple, np.ndarray)) or getattr(item, "ndim", 1) == 0 or len(item) < 3:
             continue
         try:
             bx, by, br = float(item[0]), float(item[1]), float(item[2])
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             continue
         if np.isfinite(bx) and np.isfinite(by) and np.isfinite(br) and 0.0 < br <= 1e4:
             out.append((bx, by, br))
@@ -135,7 +135,7 @@ def _as_dest_int(raw: Any) -> np.ndarray:
     for i, v in enumerate(vals):
         if v is not None and not isinstance(v, (bool, np.bool_)):
             fv = _safe_float(v, float("nan"))
-            if math.isfinite(fv) and fv.is_integer():
+            if math.isfinite(fv) and fv.is_integer() and -2147483648 <= fv <= 2147483647:
                 out[i] = int(fv)
     return out
 
@@ -210,9 +210,9 @@ class Scene3DArtist:
         self.scene = scene
         self.compact = compact
         raw_fov = _safe_float(scene.get("fov_radius_m"), 0.0)
-        self.fov_r = raw_fov if raw_fov > 0.0 else 0.0
+        self.fov_r = raw_fov if 0.0 < raw_fov <= 1e4 else 0.0
         raw_z = _safe_float(scene.get("uav_alt_m"), 60.0)
-        self.z_uav = raw_z if raw_z > 2.0 else 60.0
+        self.z_uav = raw_z if 2.0 < raw_z <= 1e4 else 60.0
         self.cmap = UNC_CMAP
         self.theta = np.linspace(0.0, 2.0 * np.pi, 24 if compact else 36)
         self.cos_t, self.sin_t = np.cos(self.theta), np.sin(self.theta)
@@ -364,11 +364,11 @@ class Scene3DArtist:
         self.floor_poly.set_facecolor(rgba)
 
     def update(self, fr: Dict[str, Any], pos_hist: np.ndarray, idx: int, azim: float, elev: float = 29.0) -> None:
-        self._set_floor_colors(fr["gcs_u"])
+        self._set_floor_colors(fr.get("gcs_u"))
         txy = self.targets_xy
         ok = _as_confirmed_mask(fr.get("confirmed_mask"), txy.shape[0])
-        un = ~ok
-        ux, uy, ox, oy = txy[un, 0], txy[un, 1], txy[ok, 0], txy[ok, 1]
+        fin_t = np.isfinite(txy[:, 0]) & np.isfinite(txy[:, 1])
+        ux, uy, ox, oy = txy[(~ok) & fin_t, 0], txy[(~ok) & fin_t, 1], txy[ok & fin_t, 0], txy[ok & fin_t, 1]
         self.line_un.set_data_3d(ux, uy, np.full(ux.shape, 4.0, dtype=float))
         self.line_ok.set_data_3d(ox, oy, np.full(ox.shape, 6.0, dtype=float))
 

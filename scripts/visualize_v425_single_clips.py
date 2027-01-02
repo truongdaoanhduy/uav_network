@@ -96,7 +96,10 @@ def _close_ffmpeg(proc: subprocess.Popen, err_f, label: str, had_exc: bool, out_
             proc.kill()
         except OSError:
             pass
-        proc.wait()
+        try:
+            proc.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            pass
         rc = -9
     if rc != 0:
         if out_mp4 is not None:
@@ -107,6 +110,20 @@ def _close_ffmpeg(proc: subprocess.Popen, err_f, label: str, had_exc: bool, out_
         except Exception:
             stderr = ""
         raise RuntimeError(f"ffmpeg {label} failed (rc={rc}): {stderr}")
+
+
+def _check_vid_args(fps: Any, dpi: Any) -> None:
+    for name, val in (("fps", fps), ("dpi", dpi)):
+        if isinstance(val, (bool, np.bool_)):
+            raise ValueError(f"{name} must be finite and > 0, got {val!r}")
+        v = _safe_float(val, float("nan"))
+        if not (math.isfinite(v) and v > 0.0):
+            raise ValueError(f"{name} must be finite and > 0, got {val!r}")
+
+
+def _finite_in(val: Any, lo: float, hi: float, default: float = np.nan) -> float:
+    v = _safe_float(val, default)
+    return v if (math.isfinite(v) and lo <= v <= hi) else default
 
 
 def _safe_int(val: Any, default: int = 0) -> int:
@@ -157,7 +174,8 @@ def render_single_3d_video(
     out_mp4: Path, ffmpeg: str, fps: int = 12, dpi: int = 100, phys_digest: str = "",
 ) -> None:
     """Render one standalone Light-Studio 3D HD (1280x720) MP4 clip with visual legend."""
-    scene, frames, algo = rollout["scene"], rollout["frames"], bundle["algo"]
+    _check_vid_args(fps, dpi)
+    scene, frames, algo = rollout["scene"], rollout["frames"], str(bundle.get("algo", "unknown"))
     if not frames:
         raise ValueError(f"render_single_3d_video({algo}): rollout contains no frames")
     label = ALGO_LABELS.get(algo, algo.upper())
@@ -170,7 +188,7 @@ def render_single_3d_video(
     fig = plt.figure(figsize=(12.8, 7.2), dpi=dpi, facecolor=BG_FIG)
     try:
         ax3d = fig.add_axes([0.02, 0.125, 0.96, 0.745], projection="3d", facecolor=BG_FIG)
-        artist3d = Scene3DArtist(ax3d, scene, frames[0]["gcs_u"], compact=False)
+        artist3d = Scene3DArtist(ax3d, scene, frames[0].get("gcs_u"), compact=False)
 
         fig.suptitle(
             f"3D NVIDIA Warp Rollout  |  {label}  "
@@ -237,7 +255,8 @@ def render_single_2d_video(
     out_mp4: Path, ffmpeg: str, fps: int = 12, dpi: int = 100, phys_digest: str = "",
 ) -> None:
     """Render one standalone Light-Studio 2D top-down + live telemetry HD (1280x720) MP4 clip."""
-    scene, frames, algo = rollout["scene"], rollout["frames"], bundle["algo"]
+    _check_vid_args(fps, dpi)
+    scene, frames, algo = rollout["scene"], rollout["frames"], str(bundle.get("algo", "unknown"))
     if not frames:
         raise ValueError(f"render_single_2d_video({algo}): rollout contains no frames")
     label = ALGO_LABELS.get(algo, algo.upper())
@@ -246,13 +265,13 @@ def render_single_2d_video(
     step_max = max(steps_seq) if steps_seq else max(0, len(frames) - 1)
     x_lo, x_hi = (step_min - 0.5, step_min + 0.5) if step_max <= step_min else (step_min, step_max)
     raw_fov = _safe_float(scene.get("fov_radius_m"), 0.0)
-    fov_r = raw_fov if raw_fov > 0.0 else 0.0
+    fov_r = raw_fov if 0.0 < raw_fov <= 1e4 else 0.0
     txy_init = _as_targets_xy(scene.get("targets_xy"))
     n_targets = max(1, txy_init.shape[0])
-    max_obs_tgt = max((v for fr in frames if np.isfinite(v := _safe_float(fr.get("confirmed_count"), np.nan))), default=0.0)
+    max_obs_tgt = max((v for fr in frames if np.isfinite(v := _finite_in(fr.get("confirmed_count"), 0.0, 1e9))), default=0.0)
     tgt_top = max(n_targets, math.ceil(max_obs_tgt)) + 1
-    all_unc = [_safe_float(fr.get("unc_sum"), -1.0) for fr in frames]
-    raw_unc_top = max((u for u in all_unc if u >= 0.0), default=0.0) * 1.08
+    all_unc = [v for fr in frames if np.isfinite(v := _finite_in(fr.get("unc_sum"), 0.0, 1e12))]
+    raw_unc_top = max(all_unc, default=0.0) * 1.08
     unc_top = max(410.0, raw_unc_top) if math.isfinite(raw_unc_top) else 410.0
 
     fig = plt.figure(figsize=(12.8, 7.2), dpi=dpi, facecolor=BG_FIG)
@@ -263,7 +282,7 @@ def render_single_2d_video(
         ax_m = fig.add_subplot(gs[0, 1], facecolor=BG_AX)
         ax_m2 = ax_m.twinx()
 
-        im_u = ax2d.imshow(_as_gcs_u_2d(frames[0]["gcs_u"]), origin="lower", extent=[0, 1000, 0, 1000],
+        im_u = ax2d.imshow(_as_gcs_u_2d(frames[0].get("gcs_u")), origin="lower", extent=[0, 1000, 0, 1000],
                            cmap=UNC_CMAP, vmin=0.0, vmax=1.0, aspect="equal", alpha=0.95)
         cbar = fig.colorbar(im_u, ax=ax2d, fraction=0.044, pad=0.025)
         cbar.set_label("GCS Uncertainty u (Blue=Unexplored → White=Explored)", color=TEXT_PRIMARY, fontsize=7.6)
@@ -351,9 +370,9 @@ def render_single_2d_video(
                 for idx, fr in enumerate(frames):
                     t_i = steps_seq[idx]
                     hist_t.append(t_i)
-                    hist_tgt.append(_safe_float(fr.get("confirmed_count"), np.nan))
-                    hist_unc.append(_safe_float(fr.get("unc_sum"), np.nan))
-                    im_u.set_data(_as_gcs_u_2d(fr["gcs_u"]))
+                    hist_tgt.append(_finite_in(fr.get("confirmed_count"), 0.0, 1e9))
+                    hist_unc.append(_finite_in(fr.get("unc_sum"), 0.0, 1e12))
+                    im_u.set_data(_as_gcs_u_2d(fr.get("gcs_u")))
                     ok = _as_confirmed_mask(fr.get("confirmed_mask"), txy.shape[0])
                     un = ~ok
                     ux, uy, ox, oy = txy[un, 0], txy[un, 1], txy[ok, 0], txy[ok, 1]

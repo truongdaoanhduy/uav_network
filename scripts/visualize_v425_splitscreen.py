@@ -39,15 +39,9 @@ from scripts.visualize_v425_3d_scene import (
     _filter_buildings,
 )
 from scripts.visualize_v425_single_clips import (
-    _close_ffmpeg,
-    _format_viol,
-    _open_ffmpeg,
-    _safe_float,
-    _safe_int,
-    _safe_step,
-    _scene_legend_handles,
-    render_single_2d_video,
-    render_single_3d_video,
+    _check_vid_args, _close_ffmpeg, _finite_in, _format_viol, _open_ffmpeg,
+    _safe_float, _safe_int, _safe_step, _scene_legend_handles,
+    render_single_2d_video, render_single_3d_video,
 )
 
 ALGO_LABELS = {
@@ -65,6 +59,7 @@ def render_splitscreen_3d_video(
     ffmpeg: str, fps: int = 12, dpi: int = 100,
 ) -> None:
     """Render one synchronized Light-Studio Full-HD 3D MP4 (5 arenas + Visual Legend Card)."""
+    _check_vid_args(fps, dpi)
     n = len(results)
     if n < 2:
         return
@@ -99,7 +94,7 @@ def render_splitscreen_3d_video(
             scene = item["rollout"]["scene"]
             frames = item["rollout"]["frames"]
             pos_hist = _build_pos_hist(frames[:n_frames])
-            artist3d = Scene3DArtist(ax, scene, frames[0]["gcs_u"], compact=True)
+            artist3d = Scene3DArtist(ax, scene, frames[0].get("gcs_u"), compact=True)
             lbl = ALGO_LABELS.get(item["algo"], item["algo"].upper())
             title = ax.set_title("", color=TEXT_PRIMARY, fontsize=10.0, fontweight="bold", pad=3)
             panels.append({
@@ -162,6 +157,7 @@ def render_comparison_telemetry_video(
     ffmpeg: str, fps: int = 12, dpi: int = 100,
 ) -> None:
     """Render one standalone Light-Studio 2x2 Live Telemetry Comparison MP4 across all algorithms."""
+    _check_vid_args(fps, dpi)
     n = len(results)
     if n < 2:
         return
@@ -172,28 +168,18 @@ def render_comparison_telemetry_video(
         raise ValueError("render_comparison_telemetry_video: all rollouts must contain at least 1 frame")
     n_steps = n_frames - 1
 
-    all_ret = [
-        v for item in results for fr in item["rollout"]["frames"][:n_frames]
-        if np.isfinite(v := _safe_float(fr.get("cum_return"), np.nan))
-    ]
+    all_ret = [v for it in results for fr in it["rollout"]["frames"][:n_frames] if np.isfinite(v := _finite_in(fr.get("cum_return"), -1e12, 1e12))]
     ret_min, ret_max = (min(all_ret), max(all_ret)) if all_ret else (-100.0, 100.0)
-    ret_pad = max(100.0, 0.08 * (ret_max - ret_min))
-    valid_viols = [
-        v for item in results for fr in item["rollout"]["frames"][:n_frames]
-        if np.isfinite(v := _safe_float(fr.get("safety_viol"), np.nan))
-    ]
+    span = ret_max - ret_min
+    ret_pad = max(100.0, 0.08 * span) if math.isfinite(span) else 0.0
+    ret_ylim = (ret_min - ret_pad, ret_max + ret_pad) if (math.isfinite(ret_min - ret_pad) and math.isfinite(ret_max + ret_pad)) else (-100.0, 100.0)
+    valid_viols = [v for it in results for fr in it["rollout"]["frames"][:n_frames] if np.isfinite(v := _finite_in(fr.get("safety_viol"), 0.0, 1e12))]
     max_viol = max(1, math.ceil(max(valid_viols, default=1.0)))
-    max_scene_tgt = max((_as_targets_xy(item["rollout"]["scene"].get("targets_xy")).shape[0] for item in results), default=25)
-    max_obs_tgt = max(
-        (v for item in results for fr in item["rollout"]["frames"][:n_frames]
-         if np.isfinite(v := _safe_float(fr.get("confirmed_count"), np.nan))),
-        default=0.0,
-    )
+    vio_top = max(5, (max_viol * 115 + 99) // 100 + 1)
+    max_scene_tgt = max((_as_targets_xy(it["rollout"]["scene"].get("targets_xy")).shape[0] for it in results), default=25)
+    max_obs_tgt = max((v for it in results for fr in it["rollout"]["frames"][:n_frames] if np.isfinite(v := _finite_in(fr.get("confirmed_count"), 0.0, 1e9))), default=0.0)
     max_targets = max(1, max_scene_tgt, math.ceil(max_obs_tgt))
-    all_unc = [
-        v for item in results for fr in item["rollout"]["frames"][:n_frames]
-        if np.isfinite(v := _safe_float(fr.get("unc_sum"), np.nan))
-    ]
+    all_unc = [v for it in results for fr in it["rollout"]["frames"][:n_frames] if np.isfinite(v := _finite_in(fr.get("unc_sum"), 0.0, 1e12))]
     raw_unc_top = max(all_unc, default=0.0) * 1.08
     unc_top = max(410.0, raw_unc_top) if math.isfinite(raw_unc_top) else 410.0
     all_steps = [
@@ -219,8 +205,8 @@ def render_comparison_telemetry_video(
         specs = [
             (ax_tgt, "Confirmed Targets (Higher is Better)", f"Targets (/{max_targets})", (0, max_targets + 1)),
             (ax_unc, "GCS Dempster-Shafer Uncertainty Sum (Lower is Better)", "Uncertainty Sum", (0, unc_top)),
-            (ax_ret, "Cumulative Episode Return (Higher is Better)", "Return", (ret_min - ret_pad, ret_max + ret_pad)),
-            (ax_vio, "Cumulative Safety Violations — Monotonic (Lower is Better)", "Cumulative Violations", (0, max(5, int(max_viol * 1.15) + 1))),
+            (ax_ret, "Cumulative Episode Return (Higher is Better)", "Return", ret_ylim),
+            (ax_vio, "Cumulative Safety Violations — Monotonic (Lower is Better)", "Cumulative Violations", (0, vio_top)),
         ]
         for ax, title, ylabel, ylim in specs:
             ax.set_facecolor(BG_AX)
@@ -270,17 +256,17 @@ def render_comparison_telemetry_video(
             try:
                 proc = _open_ffmpeg(ffmpeg, cw, ch, fps, out_mp4, err_f)
                 for idx in range(n_frames):
-                    step_disp = _safe_step(results[0]["rollout"]["frames"][idx], idx)
+                    step_disp = max(_safe_step(it["rollout"]["frames"][idx], idx) for it in results)
                     banner.set_text(
                         f"Live {n}-Algorithm Telemetry Comparison  •  Step {step_disp:3d}/{step_max}  •  Same Held-Out World (Seed {eval_seed})"
                     )
                     for i, item in enumerate(results):
                         fr = item["rollout"]["frames"][idx]
                         h_t[i].append(_safe_step(fr, idx))
-                        h_tgt[i].append(_safe_float(fr.get("confirmed_count"), np.nan))
-                        h_unc[i].append(_safe_float(fr.get("unc_sum"), np.nan))
-                        h_ret[i].append(_safe_float(fr.get("cum_return"), np.nan))
-                        h_vio[i].append(_safe_float(fr.get("safety_viol"), np.nan))
+                        h_tgt[i].append(_finite_in(fr.get("confirmed_count"), 0.0, 1e9))
+                        h_unc[i].append(_finite_in(fr.get("unc_sum"), 0.0, 1e12))
+                        h_ret[i].append(_finite_in(fr.get("cum_return"), -1e12, 1e12))
+                        h_vio[i].append(_finite_in(fr.get("safety_viol"), 0.0, 1e12))
                         lines_tgt[i].set_data(h_t[i], h_tgt[i])
                         lines_unc[i].set_data(h_t[i], h_unc[i])
                         lines_ret[i].set_data(h_t[i], h_ret[i])
@@ -305,6 +291,7 @@ def render_splitscreen_2d_video(
     ffmpeg: str, fps: int = 12, dpi: int = 100,
 ) -> None:
     """Render one synchronized Light-Studio 2D 1xN H.264 MP4 showing all algorithms side by side."""
+    _check_vid_args(fps, dpi)
     n = len(results)
     if n < 2:
         return
@@ -340,13 +327,13 @@ def render_splitscreen_2d_video(
         for ax, item in zip(axes, results):
             scene, frames = item["rollout"]["scene"], item["rollout"]["frames"]
             raw_fov = _safe_float(scene.get("fov_radius_m"), 0.0)
-            fov_r = raw_fov if raw_fov > 0.0 else 0.0
+            fov_r = raw_fov if 0.0 < raw_fov <= 1e4 else 0.0
             pos_hist = _build_pos_hist(frames[:n_frames])
             valid_buildings = _filter_buildings(scene, need_h=False)
             valid_blackouts = _filter_blackouts(scene)
             targets_xy = _as_targets_xy(scene.get("targets_xy"))
             ax.set_facecolor(BG_AX)
-            im_u = ax.imshow(_as_gcs_u_2d(frames[0]["gcs_u"]), origin="lower", extent=[0, 1000, 0, 1000],
+            im_u = ax.imshow(_as_gcs_u_2d(frames[0].get("gcs_u")), origin="lower", extent=[0, 1000, 0, 1000],
                              cmap=UNC_CMAP, vmin=0.0, vmax=1.0, aspect="equal", alpha=0.95)
             for cx, cy, hx, hy in valid_buildings:
                 ax.add_patch(Rectangle((cx - hx, cy - hy), 2 * hx, 2 * hy, fc="#94a3b8", ec="#334155", lw=0.6, alpha=0.55, zorder=3))
@@ -402,7 +389,7 @@ def render_splitscreen_2d_video(
                     i0 = max(0, idx - 35)
                     for pn in panels:
                         fr = pn["frames"][idx]
-                        pn["im_u"].set_data(_as_gcs_u_2d(fr["gcs_u"]))
+                        pn["im_u"].set_data(_as_gcs_u_2d(fr.get("gcs_u")))
                         txy = pn["targets_xy"]
                         ok = _as_confirmed_mask(fr.get("confirmed_mask"), txy.shape[0])
                         un = ~ok

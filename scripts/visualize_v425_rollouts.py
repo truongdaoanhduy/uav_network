@@ -32,17 +32,9 @@ for _p in (str(ROOT), str(ROOT / "research" / "zhang_xue" / "src")):
         sys.path.insert(0, _p)
 
 from scripts.visualize_v425_3d_scene import (
-    BG_AX,
-    BG_FIG,
-    BORDER_SUBTLE,
-    TEXT_MUTED,
-    TEXT_PRIMARY,
-    UAV_COLORS,
-    UNC_CMAP,
-    _as_gcs_u_2d,
-    _as_pos_xy,
-    _filter_blackouts,
-    _filter_buildings,
+    BG_AX, BG_FIG, BORDER_SUBTLE, TEXT_MUTED, TEXT_PRIMARY, UAV_COLORS, UNC_CMAP,
+    _as_confirmed_mask, _as_gcs_u_2d, _as_targets_xy, _build_pos_hist,
+    _filter_blackouts, _filter_buildings,
 )
 from scripts.visualize_v425_single_clips import _safe_float, _safe_int
 from scripts.visualize_v425_splitscreen import run_render_job
@@ -114,10 +106,10 @@ def _hf_download_run(repo_id: str, algo: str, seed_tag: int, cache_dir: Path, ph
         for k, v in (heldout_raw.get("metrics") or {}).items()
         if not isinstance(v, (list, dict))
     }
-    raw_step = best_val["best_actor_step"]
-    if isinstance(raw_step, bool) or int(raw_step) < 0:
+    raw_step = best_val.get("best_actor_step")
+    if not isinstance(raw_step, int) or isinstance(raw_step, bool) or raw_step < 0:
         raise ValueError(f"{algo}: invalid best_actor_step={raw_step!r}")
-    best_step = int(raw_step)
+    best_step = raw_step
     ckpt_p = _get(f"ckpt/actor_bank/actor_step{best_step:08d}.pt")
     actual_sha = sha256_file(ckpt_p).lower()
     expected_sha = str(best_val.get("best_actor_sha256") or "").strip().lower()
@@ -126,7 +118,7 @@ def _hf_download_run(repo_id: str, algo: str, seed_tag: int, cache_dir: Path, ph
     w_dig = str((contract.get("world_contract") or {}).get("source_digest") or "").strip()
     if not w_dig:
         raise ValueError(f"{algo}: runtime contract missing world_contract.source_digest")
-    if w_dig != phys_digest:
+    if w_dig.lower() != phys_digest.lower():
         raise ValueError(f"{algo}: Warp physics source digest mismatch ({w_dig} != {phys_digest})")
     return {
         "algo": algo, "contract": contract, "best_val": best_val, "heldout": heldout_metrics,
@@ -141,7 +133,7 @@ def _load_actor(bundle: Dict[str, Any], device: torch.device):
         raise ValueError(f"{bundle['algo']}: checkpoint missing actor_state")
     if "algo" in payload and str(payload["algo"]).lower() != str(bundle["algo"]).lower():
         raise ValueError(f"{bundle['algo']}: checkpoint algo mismatch ({payload['algo']!r})")
-    if "vector_step" in payload and (isinstance(payload["vector_step"], bool) or int(payload["vector_step"]) != int(bundle["best_step"])):
+    if "vector_step" in payload and (not isinstance(payload["vector_step"], int) or isinstance(payload["vector_step"], bool) or payload["vector_step"] != int(bundle["best_step"])):
         raise ValueError(f"{bundle['algo']}: checkpoint step mismatch ({payload['vector_step']} != {bundle['best_step']})")
     model.actor.load_state_dict(payload["actor_state"], strict=True)
     model.eval()
@@ -173,9 +165,9 @@ def _extract_static_scene(env) -> Dict[str, Any]:
 
 def _run_warp_rollout(bundle: Dict[str, Any], eval_seed: int, device: torch.device, max_steps: int) -> Dict[str, Any]:
     configure_strict_fp32()
-    horizon = int(bundle["contract"].get("horizon", 200))
-    if horizon <= 0 or max_steps < 0:
-        raise ValueError(f"Invalid rollout steps: horizon={horizon}, max_steps={max_steps}")
+    horizon = bundle["contract"].get("horizon", 200)
+    if not isinstance(horizon, int) or isinstance(horizon, bool) or not isinstance(max_steps, int) or isinstance(max_steps, bool) or horizon <= 0 or max_steps < 0:
+        raise ValueError(f"Invalid rollout steps: horizon={horizon!r}, max_steps={max_steps!r}")
     steps = min(horizon, max_steps) if max_steps > 0 else horizon
     sc = bundle["contract"].get("scenario_contract") or {}
     env = make_world_v424(
@@ -239,14 +231,14 @@ def _run_warp_rollout(bundle: Dict[str, Any], eval_seed: int, device: torch.devi
                 if str(w.device).startswith("cuda"):
                     wp.synchronize_device(w.device)
                 cum_ret += float(reward[0].item())
-                cum_gcs_tx += int(round(float(info["gcs_tx_count"][0].item())))
+                cum_gcs_tx += _safe_int(info["gcs_tx_count"][0].item(), 0)
                 # zhang_violations is a per-step counter; accumulate monotonically across active steps
                 step_viol = int(w.buffers["zhang_violations"].numpy()[0].sum())
                 cum_safety_viol += step_viol
                 dest = w.network._dest_buf.numpy()[0].astype(np.int32)
                 # pdr_gcs_offered / pdr_gcs_received are cumulative episode counters
-                g_off = int(round(float(info["gcs_offered"][0].item())))
-                g_rx = int(round(float(info["gcs_received"][0].item())))
+                g_off = _safe_int(info["gcs_offered"][0].item(), 0)
+                g_rx = _safe_int(info["gcs_received"][0].item(), 0)
                 active = not bool(done[0].item())
                 if active:
                     obs = info["reset_obs"]
@@ -281,9 +273,9 @@ def _save_comparison_png(results: List[Dict[str, Any]], eval_seed: int, out_png:
         for ax, item in zip(axes, results):
             scene, frames = item["rollout"]["scene"], item["rollout"]["frames"]
             fr = frames[-1]
-            pos_hist = np.stack([_as_pos_xy(f["pos_xy"]) for f in frames], axis=0)
+            pos_hist = _build_pos_hist(frames)
             ax.set_facecolor(BG_AX)
-            ax.imshow(_as_gcs_u_2d(fr["gcs_u"]), origin="lower", extent=[0, 1000, 0, 1000], cmap=UNC_CMAP, vmin=0.0, vmax=1.0, alpha=0.95)
+            ax.imshow(_as_gcs_u_2d(fr.get("gcs_u")), origin="lower", extent=[0, 1000, 0, 1000], cmap=UNC_CMAP, vmin=0.0, vmax=1.0, alpha=0.95)
             for cx, cy, hx, hy in _filter_buildings(scene, need_h=False):
                 ax.add_patch(Rectangle((cx - hx, cy - hy), 2 * hx, 2 * hy, fc="#cbd5e1", ec="#475569", lw=0.6, alpha=0.82))
             for bx, by, br in _filter_blackouts(scene):
@@ -295,12 +287,10 @@ def _save_comparison_png(results: List[Dict[str, Any]], eval_seed: int, out_png:
             for u in range(min(6, pos_hist.shape[1])):
                 tx_h, ty_h = pos_hist[:, u, 0], pos_hist[:, u, 1]
                 fin = np.isfinite(tx_h) & np.isfinite(ty_h)
-                ax.plot(tx_h[fin], ty_h[fin], color=UAV_COLORS[u], lw=1.15, alpha=0.85)
-            txy = np.asarray(scene["targets_xy"], dtype=float).reshape(-1, 2)
+                ax.plot(np.where(fin, tx_h, np.nan), np.where(fin, ty_h, np.nan), color=UAV_COLORS[u], lw=1.15, alpha=0.85)
+            txy = _as_targets_xy(scene.get("targets_xy"))
             n_tgt = max(1, len(txy))
-            ok = np.asarray(fr["confirmed_mask"], dtype=bool).reshape(-1)
-            if ok.shape[0] != txy.shape[0]:
-                raise ValueError(f"confirmed_mask length {ok.shape[0]} != targets_xy count {txy.shape[0]}")
+            ok = _as_confirmed_mask(fr.get("confirmed_mask"), txy.shape[0])
             ax.scatter(txy[~ok, 0], txy[~ok, 1], color="#ea580c", marker="^", s=20, edgecolors="#ffffff", lw=0.4)
             ax.scatter(txy[ok, 0], txy[ok, 1], color="#16a34a", marker="*", s=54, edgecolors="#052e16", lw=0.4)
             ax.scatter([0.0], [0.0], color="#f59e0b", marker="D", s=44, edgecolors="#78350f", lw=0.8)
@@ -308,9 +298,10 @@ def _save_comparison_png(results: List[Dict[str, Any]], eval_seed: int, out_png:
                 sp.set_color(BORDER_SUBTLE)
                 sp.set_linewidth(0.8)
             ax.set_xlim(0, 1000); ax.set_ylim(0, 1000); ax.set_xticks([]); ax.set_yticks([])
-            lbl = ALGO_LABELS.get(item["algo"], item["algo"].upper())
+            algo_k = str(item.get("algo", "unknown"))
+            lbl = ALGO_LABELS.get(algo_k, algo_k.upper())
             ax.set_title(
-                f"{lbl} (step {item['best_step']})\n"
+                f"{lbl} (step {item.get('best_step', '?')})\n"
                 f"Ret {_safe_float(fr.get('cum_return')):+.0f} | Tgt {_safe_int(fr.get('confirmed_count'))}/{n_tgt} | "
                 f"Unc {_safe_float(fr.get('unc_sum')):.0f} | Viol {_safe_int(fr.get('safety_viol'))}",
                 color=TEXT_PRIMARY, fontsize=8.6, fontweight="bold", pad=5,
@@ -446,8 +437,13 @@ def main() -> None:
                 print(f"[VIS] Rendered {fname} in {dt:.1f}s ({sz / 1e6:.2f} MB)")
         except BaseException:
             for _p in list((getattr(ex, "_processes", None) or {}).values()):
-                if _p.is_alive():
-                    _p.terminate()
+                try:
+                    if _p.is_alive():
+                        _p.terminate(); _p.join(timeout=2)
+                    if _p.is_alive():
+                        _p.kill()
+                except OSError:
+                    pass
             ex.shutdown(wait=True, cancel_futures=True)
             raise
         else:
