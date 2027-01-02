@@ -38,6 +38,10 @@ from scripts.visualize_v425_3d_scene import (
     TEXT_PRIMARY,
     UAV_COLORS,
     UNC_CMAP,
+    _as_gcs_u_2d,
+    _as_pos_xy,
+    _filter_blackouts,
+    _filter_buildings,
 )
 from scripts.visualize_v425_single_clips import _safe_float, _safe_int
 from scripts.visualize_v425_splitscreen import run_render_job
@@ -273,20 +277,17 @@ def _save_comparison_png(results: List[Dict[str, Any]], eval_seed: int, out_png:
         for ax, item in zip(axes, results):
             scene, frames = item["rollout"]["scene"], item["rollout"]["frames"]
             fr = frames[-1]
-            pos_hist = np.stack([np.asarray(f["pos_xy"], dtype=float) for f in frames], axis=0)
+            pos_hist = np.stack([_as_pos_xy(f["pos_xy"]) for f in frames], axis=0)
             ax.set_facecolor(BG_AX)
-            ax.imshow(fr["gcs_u"], origin="lower", extent=[0, 1000, 0, 1000], cmap=UNC_CMAP, vmin=0.0, vmax=1.0, alpha=0.95)
-            for b in scene.get("buildings", []):
-                if len(b) >= 4 and all(np.isfinite(v) for v in b[:4]) and b[2] > 0.0 and b[3] > 0.0:
-                    cx, cy, hx, hy = float(b[0]), float(b[1]), float(b[2]), float(b[3])
-                    ax.add_patch(Rectangle((cx - hx, cy - hy), 2 * hx, 2 * hy, fc="#cbd5e1", ec="#475569", lw=0.6, alpha=0.82))
-            for bx, by, br in scene.get("blackouts", []):
-                if np.isfinite(bx) and np.isfinite(by) and np.isfinite(br) and br > 0.0:
-                    ax.add_patch(Circle((float(bx), float(by)), float(br), fc="#ef4444", ec="#dc2626", lw=1.1, ls="--", alpha=0.20, hatch="///"))
-                    ax.text(
-                        float(bx), float(by), "NO RF", color="#991b1b", fontsize=5.8, fontweight="bold", ha="center", va="center",
-                        bbox=dict(boxstyle="round,pad=0.14", fc="#fee2e2", ec="#dc2626", lw=0.5, alpha=0.88),
-                    )
+            ax.imshow(_as_gcs_u_2d(fr["gcs_u"]), origin="lower", extent=[0, 1000, 0, 1000], cmap=UNC_CMAP, vmin=0.0, vmax=1.0, alpha=0.95)
+            for cx, cy, hx, hy in _filter_buildings(scene, need_h=False):
+                ax.add_patch(Rectangle((cx - hx, cy - hy), 2 * hx, 2 * hy, fc="#cbd5e1", ec="#475569", lw=0.6, alpha=0.82))
+            for bx, by, br in _filter_blackouts(scene):
+                ax.add_patch(Circle((bx, by), br, fc="#ef4444", ec="#dc2626", lw=1.1, ls="--", alpha=0.20, hatch="///"))
+                ax.text(
+                    bx, by, "NO RF", color="#991b1b", fontsize=5.8, fontweight="bold", ha="center", va="center",
+                    bbox=dict(boxstyle="round,pad=0.14", fc="#fee2e2", ec="#dc2626", lw=0.5, alpha=0.88),
+                )
             for u in range(min(6, pos_hist.shape[1])):
                 tx_h, ty_h = pos_hist[:, u, 0], pos_hist[:, u, 1]
                 fin = np.isfinite(tx_h) & np.isfinite(ty_h)

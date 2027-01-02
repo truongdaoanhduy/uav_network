@@ -15,7 +15,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
-from matplotlib.patches import Circle, FancyBboxPatch, Patch, Rectangle
+from matplotlib.patches import Circle, Rectangle
 import numpy as np
 
 from scripts.visualize_v425_3d_scene import (
@@ -28,7 +28,11 @@ from scripts.visualize_v425_3d_scene import (
     TEXT_PRIMARY,
     UAV_COLORS,
     UNC_CMAP,
+    _as_gcs_u_2d,
+    _as_pos_xy,
     _draw_visual_legend_card,
+    _filter_blackouts,
+    _filter_buildings,
 )
 from scripts.visualize_v425_single_clips import (
     _close_ffmpeg,
@@ -88,7 +92,7 @@ def render_splitscreen_3d_video(
             ax = fig.add_subplot(slot, projection="3d", facecolor=BG_FIG)
             scene = item["rollout"]["scene"]
             frames = item["rollout"]["frames"]
-            pos_hist = np.stack([np.asarray(f["pos_xy"], dtype=float) for f in frames[:n_frames]], axis=0)
+            pos_hist = np.stack([_as_pos_xy(f["pos_xy"]) for f in frames[:n_frames]], axis=0)
             artist3d = Scene3DArtist(ax, scene, frames[0]["gcs_u"], compact=True)
             lbl = ALGO_LABELS.get(item["algo"], item["algo"].upper())
             title = ax.set_title("", color=TEXT_PRIMARY, fontsize=10.0, fontweight="bold", pad=3)
@@ -98,10 +102,9 @@ def render_splitscreen_3d_video(
                 "frames": frames, "pos_hist": pos_hist, "artist3d": artist3d, "title": title,
             })
 
-        ref_scene = results[0]["rollout"]["scene"]
         if use_grid2x3:
             ax_leg = fig.add_subplot(gs[1, 2])
-            _draw_visual_legend_card(ax_leg, len(ref_scene["buildings"]), len(ref_scene["blackouts"]))
+            _draw_visual_legend_card(ax_leg, len(panels[0]["artist3d"].buildings), len(panels[0]["artist3d"].blackouts))
         else:
             fig.legend(
                 handles=_scene_legend_handles(), loc="lower center", ncol=3,
@@ -124,8 +127,8 @@ def render_splitscreen_3d_video(
                     banner.set_text(
                         f"NVIDIA Warp FP32 — 3D Synchronized {n}-Algorithm Rollout  •  Step {step_disp:3d}/{step_max}  •  Held-Out Seed {eval_seed}"
                     )
-                    azim = -58.0 + 0.34 * idx
-                    elev = 28.0 + 3.5 * math.sin(2.0 * math.pi * idx / max(1, n_frames - 1))
+                    azim = -58.0 + 0.34 * step_disp
+                    elev = 28.0 + 3.5 * math.sin(2.0 * math.pi * step_disp / max(1, step_max))
                     for pn in panels:
                         fr = pn["frames"][idx]
                         pn["artist3d"].update(fr, pn["pos_hist"], idx, azim=azim, elev=elev)
@@ -164,32 +167,26 @@ def render_comparison_telemetry_video(
     n_steps = n_frames - 1
 
     all_ret = [
-        float(fr["cum_return"])
-        for item in results
-        for fr in item["rollout"]["frames"][:n_frames]
-        if fr.get("cum_return") is not None and np.isfinite(fr["cum_return"])
+        v for item in results for fr in item["rollout"]["frames"][:n_frames]
+        if np.isfinite(v := _safe_float(fr.get("cum_return"), np.nan))
     ]
-    if all_ret:
-        ret_min, ret_max = min(all_ret), max(all_ret)
-    else:
-        ret_min, ret_max = -100.0, 100.0
+    ret_min, ret_max = (min(all_ret), max(all_ret)) if all_ret else (-100.0, 100.0)
     ret_pad = max(100.0, 0.08 * (ret_max - ret_min))
-    max_viol = max(
-        (
-            int(fr["safety_viol"])
-            for item in results
-            for fr in item["rollout"]["frames"][:n_frames]
-            if fr.get("safety_viol") is not None and np.isfinite(fr["safety_viol"])
-        ),
-        default=1,
+    valid_viols = [
+        v for item in results for fr in item["rollout"]["frames"][:n_frames]
+        if np.isfinite(v := _safe_float(fr.get("safety_viol"), np.nan))
+    ]
+    max_viol = max(1, math.ceil(max(valid_viols, default=1.0)))
+    max_scene_tgt = max((len(item["rollout"]["scene"]["targets_xy"]) for item in results), default=25)
+    max_obs_tgt = max(
+        (v for item in results for fr in item["rollout"]["frames"][:n_frames]
+         if np.isfinite(v := _safe_float(fr.get("confirmed_count"), np.nan))),
+        default=0.0,
     )
-    max_targets = max((len(item["rollout"]["scene"]["targets_xy"]) for item in results), default=25)
-    max_targets = max(1, max_targets)
+    max_targets = max(1, max_scene_tgt, math.ceil(max_obs_tgt))
     all_unc = [
-        float(fr["unc_sum"])
-        for item in results
-        for fr in item["rollout"]["frames"][:n_frames]
-        if fr.get("unc_sum") is not None and np.isfinite(fr["unc_sum"])
+        v for item in results for fr in item["rollout"]["frames"][:n_frames]
+        if np.isfinite(v := _safe_float(fr.get("unc_sum"), np.nan))
     ]
     unc_top = max(410.0, max(all_unc, default=0.0) * 1.08)
     all_steps = [
@@ -276,7 +273,7 @@ def render_comparison_telemetry_video(
                         h_tgt[i].append(_safe_float(fr.get("confirmed_count"), np.nan))
                         h_unc[i].append(_safe_float(fr.get("unc_sum"), np.nan))
                         h_ret[i].append(_safe_float(fr.get("cum_return"), np.nan))
-                        h_vio[i].append(_safe_int(fr.get("safety_viol", 0), 0))
+                        h_vio[i].append(_safe_float(fr.get("safety_viol"), np.nan))
                         lines_tgt[i].set_data(h_t[i], h_tgt[i])
                         lines_unc[i].set_data(h_t[i], h_unc[i])
                         lines_ret[i].set_data(h_t[i], h_ret[i])
@@ -335,22 +332,14 @@ def render_splitscreen_2d_video(
         panels = []
         for ax, item in zip(axes, results):
             scene, frames = item["rollout"]["scene"], item["rollout"]["frames"]
-            raw_fov = float(scene.get("fov_radius_m", 0.0))
-            fov_r = raw_fov if (np.isfinite(raw_fov) and raw_fov > 0.0) else 0.0
-            pos_hist = np.stack([np.asarray(f["pos_xy"], dtype=float) for f in frames[:n_frames]], axis=0)
-            valid_buildings = [
-                (float(b[0]), float(b[1]), float(b[2]), float(b[3]))
-                for b in scene.get("buildings", [])
-                if len(b) >= 4 and all(np.isfinite(v) for v in b[:4]) and b[2] > 0.0 and b[3] > 0.0
-            ]
-            valid_blackouts = [
-                (float(bx), float(by), float(br))
-                for bx, by, br in scene.get("blackouts", [])
-                if np.isfinite(bx) and np.isfinite(by) and np.isfinite(br) and br > 0.0
-            ]
+            raw_fov = _safe_float(scene.get("fov_radius_m"), 0.0)
+            fov_r = raw_fov if raw_fov > 0.0 else 0.0
+            pos_hist = np.stack([_as_pos_xy(f["pos_xy"]) for f in frames[:n_frames]], axis=0)
+            valid_buildings = _filter_buildings(scene, need_h=False)
+            valid_blackouts = _filter_blackouts(scene)
             targets_xy = np.asarray(scene["targets_xy"], dtype=float).reshape(-1, 2)
             ax.set_facecolor(BG_AX)
-            im_u = ax.imshow(frames[0]["gcs_u"], origin="lower", extent=[0, 1000, 0, 1000],
+            im_u = ax.imshow(_as_gcs_u_2d(frames[0]["gcs_u"]), origin="lower", extent=[0, 1000, 0, 1000],
                              cmap=UNC_CMAP, vmin=0.0, vmax=1.0, aspect="equal", alpha=0.95)
             for cx, cy, hx, hy in valid_buildings:
                 ax.add_patch(Rectangle((cx - hx, cy - hy), 2 * hx, 2 * hy, fc="#94a3b8", ec="#334155", lw=0.6, alpha=0.55, zorder=3))
@@ -370,7 +359,7 @@ def render_splitscreen_2d_video(
             for u in range(6):
                 c = UAV_COLORS[u]
                 fp = Circle((0.0, 0.0), fov_r, fc=c, ec=c, lw=0.8, alpha=0.18, zorder=5)
-                fp.set_visible(fov_r > 0.0)
+                fp.set_visible(False)
                 ax.add_patch(fp)
                 fov_patches.append(fp)
                 trails.append(ax.plot([], [], color=c, lw=1.1, alpha=0.75, zorder=7)[0])
@@ -406,7 +395,7 @@ def render_splitscreen_2d_video(
                     i0 = max(0, idx - 35)
                     for pn in panels:
                         fr = pn["frames"][idx]
-                        pn["im_u"].set_data(fr["gcs_u"])
+                        pn["im_u"].set_data(_as_gcs_u_2d(fr["gcs_u"]))
                         txy = pn["targets_xy"]
                         ok = np.asarray(fr["confirmed_mask"], dtype=bool).reshape(-1)
                         if ok.shape[0] != txy.shape[0]:
@@ -414,12 +403,12 @@ def render_splitscreen_2d_video(
                         un = ~ok
                         pn["sc_un"].set_offsets(txy[un] if un.any() else np.empty((0, 2)))
                         pn["sc_ok"].set_offsets(txy[ok] if ok.any() else np.empty((0, 2)))
-                        pos = np.asarray(fr["pos_xy"], dtype=float)
+                        pos = _as_pos_xy(fr["pos_xy"])
                         dest = np.asarray(fr["dest"], dtype=float).reshape(-1)
                         ph = pn["pos_hist"]
                         blackouts = pn["blackouts"]
                         fov_r = pn["fov_r"]
-                        n_u = min(6, pos.shape[0])
+                        n_u = min(6, pos.shape[0], ph.shape[1])
                         for u in range(n_u):
                             px, py = float(pos[u, 0]), float(pos[u, 1])
                             if not (np.isfinite(px) and np.isfinite(py)):
@@ -454,6 +443,12 @@ def render_splitscreen_2d_video(
                                     pn["links"][u].set_data([], [])
                             else:
                                 pn["links"][u].set_data([], [])
+                        for u in range(n_u, 6):
+                            pn["fov_patches"][u].set_visible(False)
+                            pn["trails"][u].set_data([], [])
+                            pn["pts"][u].set_data([], [])
+                            pn["blk_warn"][u].set_data([], [])
+                            pn["links"][u].set_data([], [])
                         pn["title"].set_text(
                             f"{pn['lbl']} (step {pn['best_step']})  |  Viol {_format_viol(fr)}\n"
                             f"Ret {_safe_float(fr.get('cum_return')):+.0f} | Tgt {_safe_int(fr.get('confirmed_count')):2d}/{pn['n_targets']} | Unc {_safe_float(fr.get('unc_sum')):5.1f}"

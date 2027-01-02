@@ -33,6 +33,61 @@ UNC_CMAP = LinearSegmentedColormap.from_list(
 )
 
 
+def _safe_float(val: Any, default: float = 0.0) -> float:
+    try:
+        v = float(val)
+        return v if np.isfinite(v) else default
+    except (TypeError, ValueError):
+        return default
+
+
+def _filter_buildings(scene: Dict[str, Any], need_h: bool = False) -> List[Tuple[float, ...]]:
+    out: List[Tuple[float, ...]] = []
+    min_len = 5 if need_h else 4
+    for b in (scene.get("buildings") or ()):
+        if not isinstance(b, (list, tuple, np.ndarray)) or len(b) < min_len:
+            continue
+        try:
+            vals = tuple(float(b[i]) for i in range(min_len))
+        except (TypeError, ValueError):
+            continue
+        if all(np.isfinite(v) for v in vals) and vals[2] > 0.0 and vals[3] > 0.0 and (not need_h or vals[4] > 0.0):
+            out.append(vals)
+    return out
+
+
+def _filter_blackouts(scene: Dict[str, Any]) -> List[Tuple[float, float, float]]:
+    out: List[Tuple[float, float, float]] = []
+    for item in (scene.get("blackouts") or ()):
+        if not isinstance(item, (list, tuple, np.ndarray)) or len(item) < 3:
+            continue
+        try:
+            bx, by, br = float(item[0]), float(item[1]), float(item[2])
+        except (TypeError, ValueError):
+            continue
+        if np.isfinite(bx) and np.isfinite(by) and np.isfinite(br) and br > 0.0:
+            out.append((bx, by, br))
+    return out
+
+
+def _as_gcs_u_2d(gcs_u: Any) -> np.ndarray:
+    arr = np.asarray(gcs_u, dtype=float)
+    if arr.ndim == 1 and arr.size == 400:
+        return arr.reshape(20, 20)
+    if arr.ndim == 2:
+        return arr
+    raise ValueError(f"Expected 2D or 400-element gcs_u array, got shape {arr.shape}")
+
+
+def _as_pos_xy(raw_pos: Any) -> np.ndarray:
+    arr = np.asarray(raw_pos, dtype=float)
+    if arr.size == 0:
+        return np.empty((0, 2), dtype=float)
+    if arr.ndim != 2 or arr.shape[1] < 2:
+        raise ValueError(f"Expected pos_xy with shape (N, >=2), got {arr.shape}")
+    return arr
+
+
 def _lit_building_faces(
     cx: float, cy: float, hx: float, hy: float, h: float
 ) -> Tuple[List[List[Tuple[float, float, float]]], List[str]]:
@@ -102,10 +157,10 @@ class Scene3DArtist:
         self.ax = ax
         self.scene = scene
         self.compact = compact
-        raw_fov = float(scene.get("fov_radius_m", 0.0))
-        self.fov_r = raw_fov if (np.isfinite(raw_fov) and raw_fov > 0.0) else 0.0
-        raw_z = float(scene.get("uav_alt_m", 60.0))
-        self.z_uav = raw_z if (np.isfinite(raw_z) and raw_z > 2.0) else 60.0
+        raw_fov = _safe_float(scene.get("fov_radius_m"), 0.0)
+        self.fov_r = raw_fov if raw_fov > 0.0 else 0.0
+        raw_z = _safe_float(scene.get("uav_alt_m"), 60.0)
+        self.z_uav = raw_z if raw_z > 2.0 else 60.0
         self.cmap = UNC_CMAP
         self.theta = np.linspace(0.0, 2.0 * np.pi, 24 if compact else 36)
         self.cos_t, self.sin_t = np.cos(self.theta), np.sin(self.theta)
@@ -113,16 +168,8 @@ class Scene3DArtist:
         cone_ang = np.linspace(0.0, 2.0 * np.pi, self.cone_n, endpoint=False)
         self.cone_cos, self.cone_sin = np.cos(cone_ang), np.sin(cone_ang)
 
-        self.buildings = [
-            (float(b[0]), float(b[1]), float(b[2]), float(b[3]), float(b[4]))
-            for b in scene.get("buildings", [])
-            if len(b) >= 5 and all(np.isfinite(v) for v in b[:5]) and b[2] > 0.0 and b[3] > 0.0 and b[4] > 0.0
-        ]
-        self.blackouts = [
-            (float(bx), float(by), float(br))
-            for bx, by, br in scene.get("blackouts", [])
-            if np.isfinite(bx) and np.isfinite(by) and np.isfinite(br) and br > 0.0
-        ]
+        self.buildings = _filter_buildings(scene, need_h=True)
+        self.blackouts = _filter_blackouts(scene)
         max_b_h = max((b[4] for b in self.buildings), default=0.0)
         z_raw = max(150.0, self.z_uav + 25.0, max_b_h + 15.0)
         z_max = float(np.ceil(z_raw / 10.0) * 10.0)
@@ -278,14 +325,16 @@ class Scene3DArtist:
         self.line_ok.set_data_3d(ox, oy, np.full(ox.shape, 6.0, dtype=float))
 
         pos_hist = np.asarray(pos_hist, dtype=float)
-        idx = max(0, min(int(idx), len(pos_hist) - 1))
+        if pos_hist.ndim != 3 or pos_hist.shape[0] == 0 or pos_hist.shape[2] < 2:
+            raise ValueError(f"Expected pos_hist with shape (T>=1, N, >=2), got {pos_hist.shape}")
+        idx = max(0, min(int(idx), pos_hist.shape[0] - 1))
         i0 = max(0, idx - 38)
-        pos = np.asarray(fr["pos_xy"], dtype=float)
+        pos = _as_pos_xy(fr["pos_xy"])
         dest = np.asarray(fr["dest"], dtype=float).reshape(-1)
         blackouts = self.blackouts
         arm = 16.0 if self.compact else 20.0
         _empty = np.empty(0, dtype=float)
-        n_u = min(6, pos.shape[0])
+        n_u = min(6, pos.shape[0], pos_hist.shape[1])
         for u in range(n_u):
             px, py = float(pos[u, 0]), float(pos[u, 1])
             if not (np.isfinite(px) and np.isfinite(py)):
@@ -331,6 +380,10 @@ class Scene3DArtist:
                     self.links[u].set_data_3d(_empty, _empty, _empty)
             else:
                 self.links[u].set_data_3d(_empty, _empty, _empty)
+        for u in range(n_u, 6):
+            for arr in (self.trails[u], self.drops[u], self.fov_rings[u], self.arm1[u], self.arm2[u], self.pts[u], self.blk_warn[u], self.links[u]):
+                arr.set_data_3d(_empty, _empty, _empty)
+            self.fov_cones[u].set_verts([])
 
         self.ax.view_init(elev=elev, azim=azim)
 

@@ -29,6 +29,11 @@ from scripts.visualize_v425_3d_scene import (
     TEXT_PRIMARY,
     UAV_COLORS,
     UNC_CMAP,
+    _as_gcs_u_2d,
+    _as_pos_xy,
+    _filter_blackouts,
+    _filter_buildings,
+    _safe_float,
 )
 
 ALGO_LABELS = {
@@ -84,14 +89,6 @@ def _close_ffmpeg(proc: subprocess.Popen, err_f, label: str, had_exc: bool, out_
         err_f.seek(0)
         stderr = err_f.read().decode("utf-8", errors="replace")
         raise RuntimeError(f"ffmpeg {label} failed (rc={rc}): {stderr[-500:]}")
-
-
-def _safe_float(val: Any, default: float = 0.0) -> float:
-    try:
-        v = float(val)
-        return v if np.isfinite(v) else default
-    except (TypeError, ValueError):
-        return default
 
 
 def _safe_int(val: Any, default: int = 0) -> int:
@@ -157,7 +154,7 @@ def render_single_3d_video(
 
         fig.suptitle(
             f"3D NVIDIA Warp Rollout  |  {label}  "
-            f"(Best Step {bundle['best_step']}  •  SHA256 {bundle['ckpt_sha256'][:12]}  •  Seed {eval_seed})",
+            f"(Best Step {bundle.get('best_step', '?')}  •  SHA256 {str(bundle.get('ckpt_sha256') or 'unknown')[:12]}  •  Seed {eval_seed})",
             color=TEXT_PRIMARY, fontsize=13.0, fontweight="bold", y=0.968,
         )
         hud = fig.text(
@@ -181,7 +178,7 @@ def render_single_3d_video(
         if cw < 2 or ch < 2:
             raise ValueError(f"render_single_3d_video: canvas too small ({cw}x{ch}) for dpi={dpi}")
         fig.canvas.draw()
-        pos_hist = np.stack([np.asarray(fr["pos_xy"], dtype=float) for fr in frames], axis=0)
+        pos_hist = np.stack([_as_pos_xy(fr["pos_xy"]) for fr in frames], axis=0)
         with tempfile.TemporaryFile() as err_f:
             proc = None
             had_exc = False
@@ -228,9 +225,11 @@ def render_single_2d_video(
     step_min = min(steps_seq) if steps_seq else 0
     step_max = max(steps_seq) if steps_seq else max(0, len(frames) - 1)
     x_lo, x_hi = (step_min - 0.5, step_min + 0.5) if step_max <= step_min else (step_min, step_max)
-    raw_fov = float(scene.get("fov_radius_m", 0.0))
-    fov_r = raw_fov if (np.isfinite(raw_fov) and raw_fov > 0.0) else 0.0
+    raw_fov = _safe_float(scene.get("fov_radius_m"), 0.0)
+    fov_r = raw_fov if raw_fov > 0.0 else 0.0
     n_targets = max(1, len(scene["targets_xy"]))
+    max_obs_tgt = max((v for fr in frames if np.isfinite(v := _safe_float(fr.get("confirmed_count"), np.nan))), default=0.0)
+    tgt_top = max(n_targets, math.ceil(max_obs_tgt)) + 1
     all_unc = [_safe_float(fr.get("unc_sum"), -1.0) for fr in frames]
     unc_top = max(410.0, max((u for u in all_unc if u >= 0.0), default=0.0) * 1.08)
 
@@ -242,21 +241,13 @@ def render_single_2d_video(
         ax_m = fig.add_subplot(gs[0, 1], facecolor=BG_AX)
         ax_m2 = ax_m.twinx()
 
-        im_u = ax2d.imshow(frames[0]["gcs_u"], origin="lower", extent=[0, 1000, 0, 1000],
+        im_u = ax2d.imshow(_as_gcs_u_2d(frames[0]["gcs_u"]), origin="lower", extent=[0, 1000, 0, 1000],
                            cmap=UNC_CMAP, vmin=0.0, vmax=1.0, aspect="equal", alpha=0.95)
         cbar = fig.colorbar(im_u, ax=ax2d, fraction=0.044, pad=0.025)
         cbar.set_label("GCS Uncertainty u (Blue=Unexplored → White=Explored)", color=TEXT_PRIMARY, fontsize=7.6)
         cbar.ax.tick_params(colors=TEXT_MUTED, labelsize=7.5)
-        valid_buildings = [
-            (float(b[0]), float(b[1]), float(b[2]), float(b[3]))
-            for b in scene.get("buildings", [])
-            if len(b) >= 4 and all(np.isfinite(v) for v in b[:4]) and b[2] > 0.0 and b[3] > 0.0
-        ]
-        valid_blackouts = [
-            (float(bx), float(by), float(br))
-            for bx, by, br in scene.get("blackouts", [])
-            if np.isfinite(bx) and np.isfinite(by) and np.isfinite(br) and br > 0.0
-        ]
+        valid_buildings = _filter_buildings(scene, need_h=False)
+        valid_blackouts = _filter_blackouts(scene)
         for cx, cy, hx, hy in valid_buildings:
             ax2d.add_patch(Rectangle((cx - hx, cy - hy), 2 * hx, 2 * hy, fc="#94a3b8", ec="#334155", lw=0.75, alpha=0.55, zorder=3))
         for bx, by, br in valid_blackouts:
@@ -273,7 +264,7 @@ def render_single_2d_video(
         ax2d.set_title("2D Uncertainty Map, UAV FOVs, No-RF Zones & RF Links",
                        color=TEXT_PRIMARY, fontsize=9.6, fontweight="bold", pad=6)
 
-        ax_m.set_xlim(x_lo, x_hi); ax_m.set_ylim(0, n_targets + 1); ax_m2.set_ylim(0, unc_top)
+        ax_m.set_xlim(x_lo, x_hi); ax_m.set_ylim(0, tgt_top); ax_m2.set_ylim(0, unc_top)
         ax_m.set_xlabel("Warp Step t (dt = 1.0 s)", color=TEXT_PRIMARY, fontsize=8.5, fontweight="bold")
         ax_m.set_ylabel("Confirmed Targets", color="#16a34a", fontsize=8.5, fontweight="bold")
         ax_m2.set_ylabel("GCS Uncertainty Sum", color="#0284c7", fontsize=8.5, fontweight="bold")
@@ -295,7 +286,7 @@ def render_single_2d_video(
 
         fig.suptitle(
             f"2D NVIDIA Warp Rollout  |  {label}  "
-            f"(Best Step {bundle['best_step']}  •  SHA256 {bundle['ckpt_sha256'][:12]}  •  Seed {eval_seed})",
+            f"(Best Step {bundle.get('best_step', '?')}  •  SHA256 {str(bundle.get('ckpt_sha256') or 'unknown')[:12]}  •  Seed {eval_seed})",
             color=TEXT_PRIMARY, fontsize=13.0, fontweight="bold", y=0.965,
         )
         hud = fig.text(
@@ -313,7 +304,7 @@ def render_single_2d_video(
         for u in range(6):
             c = UAV_COLORS[u]
             fp = Circle((0.0, 0.0), fov_r, fc=c, ec=c, lw=1.0, alpha=0.18, zorder=5)
-            fp.set_visible(fov_r > 0.0)
+            fp.set_visible(False)
             ax2d.add_patch(fp)
             fov_patches.append(fp)
             trails.append(ax2d.plot([], [], color=c, lw=1.4, alpha=0.78, zorder=7)[0])
@@ -329,7 +320,7 @@ def render_single_2d_video(
         hist_t: List[int] = []
         hist_tgt: List[float] = []
         hist_unc: List[float] = []
-        pos_hist = np.stack([np.asarray(fr["pos_xy"], dtype=float) for fr in frames], axis=0)
+        pos_hist = np.stack([_as_pos_xy(fr["pos_xy"]) for fr in frames], axis=0)
         with tempfile.TemporaryFile() as err_f:
             proc = None
             had_exc = False
@@ -340,7 +331,7 @@ def render_single_2d_video(
                     hist_t.append(t_i)
                     hist_tgt.append(_safe_float(fr.get("confirmed_count"), np.nan))
                     hist_unc.append(_safe_float(fr.get("unc_sum"), np.nan))
-                    im_u.set_data(fr["gcs_u"])
+                    im_u.set_data(_as_gcs_u_2d(fr["gcs_u"]))
                     ok = np.asarray(fr["confirmed_mask"], dtype=bool).reshape(-1)
                     if ok.shape[0] != txy.shape[0]:
                         raise ValueError(f"confirmed_mask length {ok.shape[0]} != targets_xy count {txy.shape[0]}")
@@ -349,9 +340,9 @@ def render_single_2d_video(
                     sc_un.set_offsets(np.column_stack([ux, uy]) if len(ux) else np.empty((0, 2)))
                     sc_ok.set_offsets(np.column_stack([ox, oy]) if len(ox) else np.empty((0, 2)))
                     i0 = max(0, idx - 40)
-                    pos = np.asarray(fr["pos_xy"], dtype=float)
+                    pos = _as_pos_xy(fr["pos_xy"])
                     dest = np.asarray(fr["dest"], dtype=float).reshape(-1)
-                    n_u = min(6, pos.shape[0])
+                    n_u = min(6, pos.shape[0], pos_hist.shape[1])
                     for u in range(n_u):
                         px, py = float(pos[u, 0]), float(pos[u, 1])
                         if not (np.isfinite(px) and np.isfinite(py)):
@@ -385,6 +376,12 @@ def render_single_2d_video(
                                 links[u].set_data([], [])
                         else:
                             links[u].set_data([], [])
+                    for u in range(n_u, 6):
+                        fov_patches[u].set_visible(False)
+                        trails[u].set_data([], [])
+                        pts[u].set_data([], [])
+                        blk_warn[u].set_data([], [])
+                        links[u].set_data([], [])
                     line_tgt.set_data(hist_t, hist_tgt); line_unc.set_data(hist_t, hist_unc)
                     g_off = _safe_int(fr.get("gcs_offered", 0), 0)
                     g_rx = _safe_int(fr.get("gcs_received", 0), 0)
